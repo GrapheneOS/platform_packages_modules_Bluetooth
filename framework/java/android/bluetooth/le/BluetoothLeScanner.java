@@ -37,6 +37,7 @@ import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
 import android.app.PendingIntent;
+import android.app.compat.gms.GmsCompat;
 import android.bluetooth.Attributable;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -362,6 +363,11 @@ public final class BluetoothLeScanner {
         }
         if (Flags.enforceNonNullWorksource() && workSource == null) {
             throw new IllegalArgumentException("WorkSource is null");
+        }
+        if (GmsCompat.isEnabled()
+                && !GmsCompat.hasPermission(android.Manifest.permission.UPDATE_DEVICE_STATS)) {
+            startScan(filters, settings, callback);
+            return;
         }
         IBluetoothScan scan = mAdapter.getBluetoothScan();
         if (scan == null) {
