@@ -646,7 +646,13 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return Collections.emptyList();
         }
 
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothAdapter#getActiveDevices */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
+
         return service.getActiveDevices(profile);
     }
 
@@ -977,7 +983,12 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                                 + (", app=" + source.getPackageName())
                                 + (" uid=" + source.getUid() + " pid=" + source.getPid()));
 
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothDevice#setPairingConfirmation */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
         if (deviceProp == null || !deviceProp.isBonding()) {
@@ -1419,7 +1430,13 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothDevice#setMetadata */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
+
         return service.setMetadata(device, key, value);
     }
 
@@ -1431,7 +1448,13 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return null;
         }
 
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothDevice#getMetadata */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
+
         return service.getMetadata(device, key);
     }
 

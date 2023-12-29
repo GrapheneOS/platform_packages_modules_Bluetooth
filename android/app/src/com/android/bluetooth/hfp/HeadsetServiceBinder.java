@@ -91,12 +91,17 @@ class HeadsetServiceBinder extends IBluetoothHeadset.Stub implements IProfileSer
             return false;
         }
 
-        service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
-        if (Flags.enforceBluetoothPrivilegedForHeadset()) {
-            if (CompatChanges.isChangeEnabled(
-                    ChangeIds.ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET, source.getUid())) {
-                service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
+            if (Flags.enforceBluetoothPrivilegedForHeadset()) {
+                if (CompatChanges.isChangeEnabled(
+                        ChangeIds.ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET, source.getUid())) {
+                    service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+                }
             }
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothHeadset#connect */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
         }
         service.associateDevice(device, source);
         return service.connect(device);
@@ -153,8 +158,13 @@ class HeadsetServiceBinder extends IBluetoothHeadset.Stub implements IProfileSer
             return false;
         }
 
-        service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            /* see android.bluetooth.BluetoothHeadset#setConnectionPolicy */
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
         service.associateDevice(device, source);
         return service.setConnectionPolicy(device, connectionPolicy);
     }

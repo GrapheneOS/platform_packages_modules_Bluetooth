@@ -16,6 +16,7 @@
 
 package com.android.bluetooth
 
+import android.annotation.SuppressLint
 import android.app.BroadcastOptions
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
@@ -101,6 +102,16 @@ object Util {
     @JvmStatic
     fun enforceInstrumentationTestMode() {
         check(isInstrumentationTestMode) { "Not in BluetoothInstrumentationTest" }
+    }
+
+    @SuppressLint("AndroidFrameworkRequiresPermission")
+    @JvmStatic
+    fun enforceBluetoothPrivilegedAndroidAutoOrThrow(context: Context, e: SecurityException) {
+        val perm = android.Manifest.permission.BLUETOOTH_PRIVILEGED_ANDROID_AUTO
+        if (context.checkCallingPermission(perm) == PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        throw e
     }
 
     @JvmStatic
