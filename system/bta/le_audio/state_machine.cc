@@ -2977,12 +2977,15 @@ private:
          * configuration/reconfiguration
          */
         if (!ParseAseStatusCodecConfiguredStateParams(rsp, len, data)) {
-          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
-                  group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
+          if (!com_android_bluetooth_flags_leaudio_state_machine_improvement() || ase->active) {
+            state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                    group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
+          }
           return;
         }
 
-        if (group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
+        if (group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING &&
+            (!com_android_bluetooth_flags_leaudio_state_machine_improvement() || ase->active)) {
           /* We are here because of the reconnection of the single device.
            * Reconfigure CIG if current CIG supported Max Transport Latency for
            * a direction, cannot be supported by the newly connected member
@@ -3005,6 +3008,13 @@ private:
 
         qos_config_update(rsp, ase->qos_preferences, ase->qos_config);
         SetAseState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+
+        if (com_android_bluetooth_flags_leaudio_state_machine_improvement()) {
+          if (!ase->active) {
+            log::info("Stored received QoS preference for non-active ASE {}", ase->id);
+            return;
+          }
+        }
 
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) {
           /* This is autonomus change of the remote device */
@@ -3127,8 +3137,10 @@ private:
          * configuration/reconfiguration
          */
         if (!ParseAseStatusCodecConfiguredStateParams(rsp, len, data)) {
-          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
-                  group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
+          if (!com_android_bluetooth_flags_leaudio_state_machine_improvement() || ase->active) {
+            state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                    group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_PARAMETERS);
+          }
           return;
         }
 
@@ -3136,14 +3148,20 @@ private:
         ase->reconfigure = false;
         qos_config_update(rsp, ase->qos_preferences, ase->qos_config);
 
+        if (com_android_bluetooth_flags_leaudio_state_machine_improvement()) {
+          if (!ase->active) {
+            log::info("Stored received QoS preference for non-active ASE {}", ase->id);
+            return;
+          }
+        }
+
         auto cig_state = group->cig.GetState();
         if (com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications()) {
-          if (!ase->active) {
+          if (!com_android_bluetooth_flags_leaudio_state_machine_improvement() && !ase->active) {
             log::warn("Remote {} configures inactive ase_id: {}, ignore it.",
                       leAudioDevice->address_, ase->id);
             return;
           }
-
           if (cig_state == CigState::CREATING) {
             log::warn("Remote {} reconfigured ase {} while CIG is creating",
                       leAudioDevice->address_, ase->id);
