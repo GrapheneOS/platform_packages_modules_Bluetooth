@@ -119,7 +119,7 @@ class AutoOn(
         timer = null
 
         if (!isSupported()) {
-            val defaultFeatureValue = true
+            val defaultFeatureValue = false
             setEnabledUnchecked(defaultFeatureValue)
             Log.i(TAG, "Feature reset to default: $defaultFeatureValue")
         } else {
