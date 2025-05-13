@@ -119,11 +119,13 @@ std::string ahal_codec_configuration::ToString() const {
 
   std::format_to(out,
                  "ahal_codec_configuration: {{\n"
+                 "  codec_id: {{ {} }}\n"
                  "  codec_config: {{ {} }}\n"
                  "  peer_mtu: {}\n"
                  "  preferred_encoding_interval_us: {}\n"
                  "  codec_bitrate: {}\n",
-                 codec_config.ToString(), peer_mtu, preferred_encoding_interval_us, codec_bitrate);
+                 ::bluetooth::a2dp::CodecIdToString(codec_id), codec_config.ToString(), peer_mtu,
+                 preferred_encoding_interval_us, codec_bitrate);
 
   std::format_to(out, "  codec_specific_information_elements: [\n    ");
 

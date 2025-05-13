@@ -551,6 +551,7 @@ static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_addres
             .preferred_encoding_interval_us = bta_av_co_get_encoder_preferred_interval_us(),
             .codec_bitrate = a2dp_codec_config->getTrackBitRate(),
             .codec_config = a2dp_codec_config->getCodecConfig(),
+            .codec_id = a2dp_codec_config->codecId(),
     };
     a2dp_codec_config->copyOutOtaCodecConfig(config.codec_specific_information_elements);
 

@@ -211,8 +211,10 @@ bool setup_codec(const ahal_codec_configuration& config) {
     A2dpStreamConfiguration a2dp_stream_configuration;
 
     a2dp_stream_configuration.peerMtu = config.peer_mtu;
-    a2dp_stream_configuration.codecId =
-            provider_info->GetCodec(config.codec_config.codec_type).value()->id;
+    auto id = convertCodecId(config.codec_id);
+    log::assert_that(id.has_value(), "convertCodecId failed");
+
+    a2dp_stream_configuration.codecId = id.value();
 
     size_t parameters_start = 0;
     size_t parameters_end = 0;

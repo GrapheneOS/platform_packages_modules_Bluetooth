@@ -85,6 +85,7 @@ struct ahal_codec_configuration {
   int codec_bitrate;
   uint8_t codec_specific_information_elements[AVDT_CODEC_SIZE];
   btav_a2dp_codec_config_t codec_config;
+  ::bluetooth::a2dp::CodecId codec_id;
 
   std::string ToString() const;
 };
