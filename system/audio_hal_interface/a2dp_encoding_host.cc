@@ -99,7 +99,6 @@ void ack_stream_started(Status /*ack*/) {}
 void ack_stream_suspended(Status /*ack*/) {}
 size_t read(uint8_t* /*p_buf*/, uint32_t /*len*/) { return 0; }
 void flush_source() {}
-bool is_opus_supported() { return true; }
 
 namespace provider {
 

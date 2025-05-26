@@ -133,9 +133,6 @@ void set_remote_delay(uint16_t delay_report);
 // Query the PCM capabilities for the software encoding data path.
 btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates();
 
-// Check whether OPUS is supported
-bool is_opus_supported();
-
 // Definitions for A2DP hardware offload codec extensibility.
 namespace provider {
 

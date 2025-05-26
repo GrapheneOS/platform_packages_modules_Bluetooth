@@ -212,6 +212,7 @@ cc_library_static {
         "cxx-bridge-header",
     ],
     static_libs: [
+        "android.hardware.bluetooth.audio@2.1",
         "bluetooth_flags_c_lib",
         "libPlatformProperties",
         "libaconfig_storage_read_api_cc",

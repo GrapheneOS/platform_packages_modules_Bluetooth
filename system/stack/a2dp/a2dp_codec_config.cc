@@ -59,6 +59,7 @@
 #include <bluetooth/sysprop.h>
 
 #include "audio_hal_interface/a2dp_encoding.h"
+#include "audio_hal_interface/hal_version_manager.h"
 #include "bta/include/bta_av_api.h"
 #include "stack/include/bt_hdr.h"
 
@@ -666,7 +667,8 @@ bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) 
 
 #if !defined(UNIT_TESTS)
     if (codec_index == BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS) {
-      if (!bluetooth::audio::a2dp::is_opus_supported()) {
+      if (bluetooth::audio::HalVersionManager::GetHalTransport() !=
+          bluetooth::audio::BluetoothAudioHalTransport::AIDL) {
         // We are using HIDL HAL which does not support OPUS codec
         // Mark OPUS as disabled
         opus_enabled = false;
