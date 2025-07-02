@@ -74,7 +74,7 @@ TEST(GetElementAttributesRequestPacketTest, invalidTest) {
 
 TEST(GetElementAttributesResponseBuilderTest, builderLengthTest) {
   // Attributes have a size of 8 + string length
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 2);
   ASSERT_EQ(builder->size(), 11u);
   builder->AddAttributeEntry(Attribute::TITLE, "test");
   ASSERT_EQ(builder->size(), 23u);
@@ -83,7 +83,7 @@ TEST(GetElementAttributesResponseBuilderTest, builderLengthTest) {
 }
 
 TEST(GetElementAttributesResponseBuilderTest, builderTest) {
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
   builder->AddAttributeEntry(Attribute::TITLE, "Test Song");
   builder->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   builder->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -99,48 +99,15 @@ TEST(GetElementAttributesResponseBuilderTest, builderTest) {
   ASSERT_EQ(test_packet->GetData(), get_elements_attributes_response_full);
 }
 
-TEST(GetElementAttributesResponseBuilderTest, builderMtuTest) {
-  std::vector<AttributeEntry> test_data = {
-          {Attribute::TITLE, "Test Song 1"},        {Attribute::ARTIST_NAME, "Test Artist"},
-          {Attribute::ALBUM_NAME, "Test Album"},    {Attribute::TRACK_NUMBER, "1"},
-          {Attribute::TOTAL_NUMBER_OF_TRACKS, "2"}, {Attribute::GENRE, "Test Genre"},
-          {Attribute::PLAYING_TIME, "10 200"},      {Attribute::TITLE, "Test Song 2"},
-          {Attribute::ARTIST_NAME, "Test Artist"},  {Attribute::ALBUM_NAME, "Test Album"},
-          {Attribute::TRACK_NUMBER, "2"},           {Attribute::TOTAL_NUMBER_OF_TRACKS, "2"},
-          {Attribute::GENRE, "Test Genre"},         {Attribute::PLAYING_TIME, "1500"},
-  };
-
-  using Builder = GetElementAttributesResponseBuilder;
-  using Helper = FragmentationBuilderHelper<Builder>;
-  size_t mtu = size_t(-1);
-  Helper helper(mtu, [](size_t mtu) { return Builder::MakeBuilder(mtu); });
-
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu, false, false));
-
-  mtu = test_data[0].size() + Builder::kHeaderSize();
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu));
-
-  mtu = test_data[0].size() + test_data[1].size() + Builder::kHeaderSize();
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu));
-
-  mtu = test_data[0].size() + (Builder::kHeaderSize() * 2) + 1;
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu, true, false));
-
-  mtu = Builder::kHeaderSize() + AttributeEntry::kHeaderSize() + 1;
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu));
-
-  mtu = Builder::kHeaderSize() + AttributeEntry::kHeaderSize();
-  EXPECT_NO_FATAL_FAILURE(helper.runTest(test_data, mtu, false, false));
-}
-
 TEST(GetElementAttributesResponseBuilderTest, truncateBuilderTest) {
   auto attribute = AttributeEntry(Attribute::TITLE, "1234");
   size_t truncated_size = VendorPacket::kMinSize();
   truncated_size += 1;                 // Number of attributes
   truncated_size += attribute.size();  // Attribute size
 
-  auto truncated_builder = GetElementAttributesResponseBuilder::MakeBuilder(truncated_size);
-  ASSERT_TRUE(truncated_builder->AddAttributeEntry(Attribute::TITLE, "1234truncated"));
+  auto truncated_builder =
+          GetElementAttributesResponseBuilder::MakeBuilder(truncated_size, PacketType::SINGLE, 1);
+  ASSERT_TRUE(truncated_builder->AddAttributeEntry(Attribute::TITLE, "1234"));
   ASSERT_EQ(truncated_builder->size(), truncated_size);
 
   ASSERT_FALSE(truncated_builder->AddAttributeEntry(Attribute::ARTIST_NAME, "Can not add"));
@@ -148,7 +115,7 @@ TEST(GetElementAttributesResponseBuilderTest, truncateBuilderTest) {
   auto truncated_packet = TestGetElemAttrReqPacket::Make();
   truncated_builder->Serialize(truncated_packet);
 
-  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto builder = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
   builder->AddAttributeEntry(attribute);
   auto test_packet = TestGetElemAttrReqPacket::Make();
   builder->Serialize(test_packet);

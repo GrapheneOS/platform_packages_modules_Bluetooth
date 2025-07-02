@@ -15,6 +15,7 @@
     "AVCTP/CT/NFR/BV-01-C",
     "AVCTP/CT/NFR/BV-04-C",
     "AVCTP/TG/FRA/BV-02-C",
+    "AVCTP/TG/FRA/BV-03-C",
     // Fails with verdict:
     // The IUT incorrectly rejected the invalid GET CONFIGURATION command sent
     // by the tester. The IUT is expected to reject the GET CONFIGURATION

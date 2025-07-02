@@ -28,6 +28,7 @@
 #include "avrcp_internal.h"
 #include "hardware/avrcp/avrcp.h"
 #include "packet/avrcp/avrcp_browse_packet.h"
+#include "packet/avrcp/avrcp_frag_abort.h"
 #include "packet/avrcp/avrcp_packet.h"
 #include "packet/avrcp/capabilities_packet.h"
 #include "packet/avrcp/change_path.h"
@@ -361,6 +362,8 @@ private:
   SongInfo last_song_info_;
   PlayStatus last_play_status_;
   PlayState last_media_player_status_ = PlayState::PAUSED;
+  std::vector<Attribute> last_attributes_requested_;
+  int frag_attr_cnt_ = 0;
 
   base::CancelableClosure play_pos_update_cb_;
 

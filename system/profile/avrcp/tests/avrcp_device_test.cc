@@ -627,12 +627,14 @@ TEST_F(AvrcpDeviceTest, getElementAttributesTest) {
     std::move(cb).Run(info);
   }));
 
-  auto compare_to_partial = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto compare_to_partial =
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
   compare_to_partial->AddAttributeEntry(Attribute::TITLE, "Test Song");
   EXPECT_CALL(response_cb, Call(2, false, matchPacket(std::move(compare_to_partial)))).Times(1);
   SendMessage(2, TestAvrcpPacket::Make(get_element_attributes_request_partial));
 
-  auto compare_to_full = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto compare_to_full =
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
   compare_to_full->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_full->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_full->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -666,7 +668,8 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
   }));
   SetBipClientStatus(false);
 
-  auto compare_to_no_art = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto compare_to_no_art =
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 7);
   compare_to_no_art->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_no_art->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_no_art->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -679,7 +682,8 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
 
   SetBipClientStatus(true);
 
-  auto compare_to_full = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto compare_to_full =
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 8);
   compare_to_full->AddAttributeEntry(Attribute::TITLE, "Test Song");
   compare_to_full->AddAttributeEntry(Attribute::ARTIST_NAME, "Test Artist");
   compare_to_full->AddAttributeEntry(Attribute::ALBUM_NAME, "Test Album");
@@ -693,7 +697,8 @@ TEST_F(AvrcpDeviceTest, getElementAttributesWithCoverArtTest) {
 }
 
 TEST_F(AvrcpDeviceTest, getElementAttributesMtuTest) {
-  auto truncated_packet = GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF);
+  auto truncated_packet =
+          GetElementAttributesResponseBuilder::MakeBuilder(0xFFFF, PacketType::SINGLE, 1);
   truncated_packet->AddAttributeEntry(Attribute::TITLE, "1234");
 
   MockMediaInterface interface;
@@ -707,7 +712,7 @@ TEST_F(AvrcpDeviceTest, getElementAttributesMtuTest) {
 
   device.RegisterInterfaces(&interface, &a2dp_interface, nullptr, nullptr);
 
-  SongInfo info = {"test_id", {AttributeEntry(Attribute::TITLE, "1234truncated")}};
+  SongInfo info = {"test_id", {AttributeEntry(Attribute::TITLE, "1234")}};
   EXPECT_CALL(interface, GetSongInfo(_, _)).WillRepeatedly(WithArg<1>([&](auto cb) {
     std::move(cb).Run(info);
   }));

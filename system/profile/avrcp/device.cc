@@ -29,6 +29,7 @@
 #include "avrcp_common.h"
 #include "btif/include/btif_av.h"
 #include "internal_include/stack_config.h"
+#include "packet/avrcp/avrcp_frag_abort.h"
 #include "packet/avrcp/avrcp_reject_packet.h"
 #include "packet/avrcp/general_reject_packet.h"
 #include "packet/avrcp/get_current_player_application_setting_value.h"
@@ -240,6 +241,69 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
               set_addressed_player_request->GetPlayerId(),
               base::Bind(&Device::HandleSetAddressedPlayer, weak_ptr_factory_.GetWeakPtr(), label,
                          set_addressed_player_request));
+    } break;
+
+    case CommandPdu::PACKET_CONTINUE: {
+      log::info("PACKET_CONTINUE frag_attr_cnt_: {}", frag_attr_cnt_);
+      size_t attr_size = 0;
+      if (last_attributes_requested_.size() != 0) {
+        for (int i = 0; const auto& attribute : last_attributes_requested_) {
+          if (last_song_info_.attributes.find(attribute) != last_song_info_.attributes.end()) {
+            i++;
+            if (frag_attr_cnt_ >= i) {
+              continue;
+            }
+            attr_size += last_song_info_.attributes.find(attribute)->size();
+          }
+        }
+      } else {
+        for (int i = 0; const auto& attribute : last_song_info_.attributes) {
+          i++;
+          if (frag_attr_cnt_ >= i) {
+            continue;
+          }
+          attr_size += attribute.size();
+        }
+      }
+      PacketType type = PacketType::END;
+      if (attr_size > (ctrl_mtu_ - 11)) {  // VendorPacket::kMinSize(10) + num_of_attr(1)
+        type = PacketType::CONTINUE;
+      }
+      log::info("PACKET_CONTINUE attr_size: {}", attr_size);
+
+      auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type, 0);
+      if (last_attributes_requested_.size() != 0) {
+        for (int i = 0; const auto& attribute : last_attributes_requested_) {
+          i++;
+          if (frag_attr_cnt_ >= i) {
+            continue;
+          }
+          if (last_song_info_.attributes.find(attribute) != last_song_info_.attributes.end()) {
+            if (!response->AddAttributeEntry(*last_song_info_.attributes.find(attribute))) {
+              frag_attr_cnt_ = i - 1;
+              break;
+            }
+          }
+        }
+      } else {
+        for (int i = 0; const auto& attribute : last_song_info_.attributes) {
+          i++;
+          if (frag_attr_cnt_ >= i) {
+            continue;
+          }
+          if (!response->AddAttributeEntry(attribute)) {
+            frag_attr_cnt_ = i - 1;
+            break;
+          }
+        }
+      }
+      send_message(label, false, std::move(response));
+    } break;
+    // Fragmented attributes will be replaced by nex attributes, no need to reset them.
+    case CommandPdu::PACKET_CONTINUE_ABORT: {
+      log::info("PACKET_CONTINUE_ABORT");
+      auto response = FragAbortBuilder::MakeBuilder((CommandPdu)pkt->GetCommandPdu());
+      send_message(label, false, std::move(response));
     } break;
 
     case CommandPdu::LIST_PLAYER_APPLICATION_SETTING_ATTRIBUTES: {
@@ -887,8 +951,6 @@ void Device::GetElementAttributesResponse(uint8_t label,
   auto attributes_requested = get_element_attributes_pkt->GetAttributesRequested();
   bool all_attributes_flag = com_android_bluetooth_flags_get_all_element_attributes_empty();
 
-  auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_);
-
   // Filter out DEFAULT_COVER_ART handle if this device has no client
   if (!HasBipClient()) {
     filter_cover_art(info);
@@ -896,18 +958,52 @@ void Device::GetElementAttributesResponse(uint8_t label,
 
   last_song_info_ = info;
 
-  if (attributes_requested.size() != 0) {
+  size_t attr_size = 0;
+  uint8_t attr_cnt = 0;
+
+  if (attributes_requested.size() > 0) {
     for (const auto& attribute : attributes_requested) {
+      auto it = info.attributes.find(attribute);
+      if (it != info.attributes.end()) {
+        attr_cnt++;
+        attr_size += it->size();
+      }
+    }
+  } else {
+    for (const auto& attribute : info.attributes) {
+      attr_cnt++;
+      attr_size += attribute.size();
+    }
+  }
+
+  // VendorPacket::kMinSize(10) + num_of_attr(1)
+  PacketType type = (attr_size > (ctrl_mtu_ - 11)) ? PacketType::START : PacketType::SINGLE;
+  auto response = GetElementAttributesResponseBuilder::MakeBuilder(ctrl_mtu_, type, attr_cnt);
+
+  last_song_info_ = info;
+  last_attributes_requested_ = attributes_requested;
+  if (attributes_requested.size() > 0) {
+    for (int i = 0; const auto& attribute : attributes_requested) {
       if (info.attributes.find(attribute) != info.attributes.end()) {
-        response->AddAttributeEntry(*info.attributes.find(attribute));
+        if (response->AddAttributeEntry(*info.attributes.find(attribute))) {
+          i++;
+        } else {
+          frag_attr_cnt_ = i;
+          break;
+        }
       } else if (all_attributes_flag) {
         response->AddAttributeEntry(attribute, std::string());
       }
     }
   } else {  // zero attributes requested which means all attributes requested
     if (!all_attributes_flag) {
-      for (const auto& attribute : info.attributes) {
-        response->AddAttributeEntry(attribute);
+      for (int i = 0; const auto& attribute : info.attributes) {
+        if (response->AddAttributeEntry(attribute)) {
+          i++;
+        } else {
+          frag_attr_cnt_ = i;
+          break;
+        }
       }
     } else {
       std::vector<Attribute> all_attributes = {Attribute::TITLE,

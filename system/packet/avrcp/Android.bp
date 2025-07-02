@@ -24,6 +24,7 @@ cc_library_static {
     ],
     srcs: [
         "avrcp_browse_packet.cc",
+        "avrcp_frag_abort.cc",
         "avrcp_packet.cc",
         "avrcp_reject_packet.cc",
         "capabilities_packet.cc",
