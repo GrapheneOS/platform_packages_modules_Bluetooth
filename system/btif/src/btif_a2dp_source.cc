@@ -191,6 +191,7 @@ public:
         sw_audio_is_encoding(false),
         encoder_interface(nullptr),
         encoder_interval_ms(0),
+        offload_enabled(false),
         state_(kStateOff) {}
 
   void Reset() {
@@ -205,6 +206,7 @@ public:
     encoder_interval_ms = 0;
     stats.Reset();
     accumulated_stats.Reset();
+    // Do not reset offload_enabled - it is set once at Bluetooth startup
     state_ = kStateOff;
   }
 
@@ -232,6 +234,7 @@ public:
   uint64_t encoder_interval_ms; /* Local copy of the encoder interval */
   BtifMediaStats stats;
   BtifMediaStats accumulated_stats;
+  bool offload_enabled;
 
 private:
   BtifA2dpSource::RunState state_;
@@ -248,8 +251,8 @@ static bluetooth::common::MessageLoopThread btif_a2dp_source_thread(
 static BtifA2dpSource btif_a2dp_source_cb;
 static uint8_t btif_a2dp_source_dynamic_audio_buffer_size = MAX_OUTPUT_A2DP_FRAME_QUEUE_SZ;
 
-static void btif_a2dp_source_init_delayed(void);
-static bool btif_a2dp_source_startup(void);
+static void btif_a2dp_source_init_delayed(bool offload_enabled);
+static bool btif_a2dp_source_startup();
 static void btif_a2dp_source_start_session_delayed(const RawAddress& peer_address,
                                                    std::promise<void> start_session_promise);
 static void btif_a2dp_source_audio_tx_start_event(void);
@@ -317,7 +320,7 @@ static void btif_a2dp_source_accumulate_stats(BtifMediaStats* src, BtifMediaStat
   src->Reset();
 }
 
-bool btif_a2dp_source_init(void) {
+bool btif_a2dp_source_init(bool offload_enabled) {
   log::info("");
 
   // Start A2DP Source media task
@@ -329,7 +332,7 @@ bool btif_a2dp_source_init(void) {
 #endif
   }
 
-  do_in_main_thread(base::BindOnce(&btif_a2dp_source_init_delayed));
+  do_in_main_thread(base::BindOnce(&btif_a2dp_source_init_delayed, offload_enabled));
   return true;
 }
 
@@ -415,17 +418,17 @@ class A2dpStreamCallbacks : public bluetooth::audio::a2dp::StreamCallbacks {
 
 static const A2dpStreamCallbacks a2dp_stream_callbacks;
 
-static void btif_a2dp_source_init_delayed(void) {
+static void btif_a2dp_source_init_delayed(bool offload_enabled) {
   log::info("");
+  btif_a2dp_source_cb.offload_enabled = offload_enabled;
   // When codec extensibility is enabled in the audio HAL interface,
   // the provider needs to be initialized earlier in order to ensure
   // get_a2dp_configuration and parse_a2dp_configuration can be
   // invoked before the stream is started.
-  bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks,
-                               btif_av_is_a2dp_offload_enabled());
+  bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks, offload_enabled);
 }
 
-static bool btif_a2dp_source_startup(void) {
+static bool btif_a2dp_source_startup() {
   log::info("state={}", btif_a2dp_source_cb.StateStr());
 
   if (btif_a2dp_source_cb.State() != BtifA2dpSource::kStateOff) {
@@ -438,7 +441,7 @@ static bool btif_a2dp_source_startup(void) {
   btif_a2dp_source_cb.tx_audio_queue = fixed_queue_new(SIZE_MAX);
 
   if (!bluetooth::audio::a2dp::init(get_main_thread(), &a2dp_stream_callbacks,
-                                    btif_av_is_a2dp_offload_enabled())) {
+                                    btif_a2dp_source_cb.offload_enabled)) {
     log::warn("Failed to setup the bluetooth audio HAL");
   }
 

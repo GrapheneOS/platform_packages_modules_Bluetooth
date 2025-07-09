@@ -122,7 +122,7 @@ static BtifA2dpSinkControlBlock btif_a2dp_sink_cb("bt_a2dp_sink_worker_thread");
 
 static std::atomic<int> btif_a2dp_sink_state{BTIF_A2DP_SINK_STATE_OFF};
 
-static void btif_a2dp_sink_init_delayed();
+static void btif_a2dp_sink_init_delayed(bool offload_enabled);
 static void btif_a2dp_sink_startup_delayed();
 static void btif_a2dp_sink_start_session_delayed(const RawAddress& peer_address,
                                                  std::promise<void> peer_ready_promise);
@@ -143,7 +143,7 @@ static void btif_a2dp_sink_clear_track_event_req();
 static void btif_a2dp_sink_on_start_event();
 static void btif_a2dp_sink_on_suspend_event();
 
-bool btif_a2dp_sink_init() {
+bool btif_a2dp_sink_init(bool offload_enabled) {
   log::info("");
   LockGuard lock(g_mutex);
 
@@ -171,7 +171,8 @@ bool btif_a2dp_sink_init() {
     log::fatal("Failed to increase A2DP decoder thread priority");
 #endif
   }
-  btif_a2dp_sink_cb.worker_thread.DoInThread(base::BindOnce(btif_a2dp_sink_init_delayed));
+  btif_a2dp_sink_cb.worker_thread.DoInThread(
+          base::BindOnce(btif_a2dp_sink_init_delayed, offload_enabled));
   return true;
 }
 
@@ -179,13 +180,12 @@ class A2dpSinkStreamCallbacks : public bluetooth::audio::a2dp::StreamCallbacks {
 
 static const A2dpSinkStreamCallbacks a2dp_sink_stream_callbacks;
 
-static void btif_a2dp_sink_init_delayed() {
+static void btif_a2dp_sink_init_delayed(bool offload_enabled) {
   log::info("");
   btif_a2dp_sink_state = BTIF_A2DP_SINK_STATE_RUNNING;
 
   if (com_android_bluetooth_flags_a2dp_sink_offload()) {
-    bluetooth::audio::a2dp::init_decoder(&a2dp_sink_stream_callbacks,
-                                         btif_av_is_a2dp_offload_enabled());
+    bluetooth::audio::a2dp::init_decoder(&a2dp_sink_stream_callbacks, offload_enabled);
   }
 }
 
