@@ -51,8 +51,8 @@ enum class Status {
 /// The callbacks are always invoked from one of the binder threads.
 class StreamCallbacks {
 public:
-  virtual ~StreamCallbacks() {}
-  virtual Status StartStream(bool /*low_latency*/) const {
+  virtual ~StreamCallbacks() = default;
+  virtual Status StartStream([[maybe_unused]] bool low_latency) const {
     log::error("unimplemented");
     return Status::FAILURE;
   }
@@ -64,15 +64,16 @@ public:
     log::error("unimplemented");
     return Status::FAILURE;
   }
-  virtual Status SetLatencyMode(bool /*low_latency*/) const {
+  virtual Status SetLatencyMode([[maybe_unused]] bool low_latency) const {
     log::error("unimplemented");
     return Status::FAILURE;
   }
-  virtual Status SourceMetadataChanged(btav_a2dp_codec_audio_context_t /*audio_context*/) const {
+  virtual Status SourceMetadataChanged(
+          [[maybe_unused]] btav_a2dp_codec_audio_context_t audio_context) const {
     log::error("unimplemented");
     return Status::FAILURE;
   }
-  virtual Status UpdateSinkLatency(int64_t /* latency_ms */) const {
+  virtual Status UpdateSinkLatency([[maybe_unused]] int64_t latency_ms) const {
     log::error("unimplemented");
     return Status::FAILURE;
   }
