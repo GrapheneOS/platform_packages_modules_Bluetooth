@@ -3170,8 +3170,15 @@ public class BluetoothMapContentObserver {
                             Log.d(TAG, "pushMessage - failure on add to uri " + contentUri);
                             return -1;
                         }
-                        Cursor c = mResolver.query(uri, SMS_PROJECTION_SHORT, null, null, null);
-
+                        Cursor c =
+                                BluetoothMethodProxy.getInstance()
+                                        .contentResolverQuery(
+                                                mResolver,
+                                                uri,
+                                                SMS_PROJECTION_SHORT,
+                                                null,
+                                                null,
+                                                null);
                         /* Extract the data for the inserted message, and store in local mirror,
                          * to avoid sending a NewMessage Event. */
                         try {
@@ -3376,7 +3383,7 @@ public class BluetoothMapContentObserver {
         Uri uri = Mms.CONTENT_URI;
 
         synchronized (getMsgListMms()) {
-            uri = mResolver.insert(uri, values);
+            uri = BluetoothMethodProxy.getInstance().contentResolverInsert(mResolver, uri, values);
 
             if (uri == null) {
                 // unable to insert MMS
@@ -3386,7 +3393,10 @@ public class BluetoothMapContentObserver {
             /* As we already have all the values we need, we could skip the query, but
             doing the query ensures we get any changes made by the content provider
             at insert. */
-            Cursor c = mResolver.query(uri, MMS_PROJECTION_SHORT, null, null, null);
+            Cursor c =
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverQuery(
+                                    mResolver, uri, MMS_PROJECTION_SHORT, null, null, null);
             try {
                 if (c != null && c.moveToFirst()) {
                     long id = c.getLong(c.getColumnIndex(Mms._ID));
@@ -3460,7 +3470,9 @@ public class BluetoothMapContentObserver {
                         }
                         values.put(Mms.Part.TEXT, part.getDataAsString());
                         uri = Uri.parse(Mms.CONTENT_URI + "/" + handle + "/part");
-                        uri = mResolver.insert(uri, values);
+                        uri =
+                                BluetoothMethodProxy.getInstance()
+                                        .contentResolverInsert(mResolver, uri, values);
                         Log.v(TAG, "Added TEXT part");
 
                     } else if (part.mContentType != null
@@ -3486,7 +3498,9 @@ public class BluetoothMapContentObserver {
                         values.put(Mms.Part.TEXT, new String(part.mData, StandardCharsets.UTF_8));
 
                         uri = Uri.parse(Mms.CONTENT_URI + "/" + handle + "/part");
-                        uri = mResolver.insert(uri, values);
+                        uri =
+                                BluetoothMethodProxy.getInstance()
+                                        .contentResolverInsert(mResolver, uri, values);
                         Log.v(TAG, "Added SMIL part");
 
                     } else /*VIDEO/AUDIO/IMAGE*/ {
@@ -3514,7 +3528,8 @@ public class BluetoothMapContentObserver {
         values.put(Mms.Addr.CHARSET, 106);
 
         uri = Uri.parse(Mms.CONTENT_URI + "/" + handle + "/addr");
-        uri = mResolver.insert(uri, values);
+        uri = BluetoothMethodProxy.getInstance().contentResolverInsert(mResolver, uri, values);
+
         if (uri != null) {
             Log.v(TAG, " NEW URI " + uri.toString());
         }
@@ -3526,7 +3541,7 @@ public class BluetoothMapContentObserver {
         for (String address : toAddress) {
             values.put(Mms.Addr.ADDRESS, address);
             uri = Uri.parse(Mms.CONTENT_URI + "/" + handle + "/addr");
-            uri = mResolver.insert(uri, values);
+            uri = BluetoothMethodProxy.getInstance().contentResolverInsert(mResolver, uri, values);
             if (uri != null) {
                 Log.v(TAG, " NEW URI " + uri.toString());
             }
@@ -3573,7 +3588,9 @@ public class BluetoothMapContentObserver {
             values.put(Mms.Part.NAME, "part_" + count + ".dat");
         }
         Uri partUri = Uri.parse(Mms.CONTENT_URI + "/" + handle + "/part");
-        Uri res = mResolver.insert(partUri, values);
+        Uri res =
+                BluetoothMethodProxy.getInstance()
+                        .contentResolverInsert(mResolver, partUri, values);
 
         // Add data to part
         OutputStream os = mResolver.openOutputStream(res);
@@ -3813,7 +3830,9 @@ public class BluetoothMapContentObserver {
 
                 /* Delete from DB */
                 Uri msgUri = ContentUris.withAppendedId(Sms.CONTENT_URI, handle);
-                int nRows = mResolver.delete(msgUri, null, null);
+                int nRows =
+                        BluetoothMethodProxy.getInstance()
+                                .contentResolverDelete(mResolver, msgUri, null, null);
                 if (nRows > 0) {
                     Log.v(TAG, "Deleted message with Uri = " + msgUri);
                 }
@@ -4013,7 +4032,10 @@ public class BluetoothMapContentObserver {
         if (manager == null || !manager.isUserUnlocked()) {
             return;
         }
-        Cursor c = mResolver.query(Sms.CONTENT_URI, SMS_PROJECTION, where, null, null);
+        Cursor c =
+                BluetoothMethodProxy.getInstance()
+                        .contentResolverQuery(
+                                mResolver, Sms.CONTENT_URI, SMS_PROJECTION, where, null, null);
         try {
             if (c != null && c.moveToFirst()) {
                 do {
@@ -4039,7 +4061,10 @@ public class BluetoothMapContentObserver {
     private void failPendingMessages() {
         /* Move pending messages from outbox to failed */
         String where = "type = " + Sms.MESSAGE_TYPE_OUTBOX;
-        Cursor c = mResolver.query(Sms.CONTENT_URI, SMS_PROJECTION, where, null, null);
+        Cursor c =
+                BluetoothMethodProxy.getInstance()
+                        .contentResolverQuery(
+                                mResolver, Sms.CONTENT_URI, SMS_PROJECTION, where, null, null);
         try {
             if (c != null && c.moveToFirst()) {
                 do {
@@ -4063,8 +4088,12 @@ public class BluetoothMapContentObserver {
     private void removeDeletedMessages() {
         try {
             /* Remove messages from virtual "deleted" folder (thread_id -1) */
-            mResolver.delete(Sms.CONTENT_URI, "thread_id = " + DELETED_THREAD_ID, null);
-            mResolver.delete(Mms.CONTENT_URI, "thread_id = " + DELETED_THREAD_ID, null);
+            BluetoothMethodProxy.getInstance()
+                    .contentResolverDelete(
+                            mResolver, Sms.CONTENT_URI, "thread_id = " + DELETED_THREAD_ID, null);
+            BluetoothMethodProxy.getInstance()
+                    .contentResolverDelete(
+                            mResolver, Mms.CONTENT_URI, "thread_id = " + DELETED_THREAD_ID, null);
         } catch (SQLiteException e) {
             // TODO: Include this unexpected exception in Bluetooth metrics
             Log.w("SQLite exception while removing deleted messages.", e);
