@@ -19,6 +19,7 @@
 #include "storage_helper.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -35,9 +36,15 @@
 using bluetooth::le_audio::types::hdl_pair;
 
 namespace bluetooth::le_audio {
+// Magic value to identify the layout version of the PACS storage
 static constexpr uint8_t LEAUDIO_PACS_STORAGE_CURRENT_LAYOUT_MAGIC = 0x00;
+// Magic value to identify the layout version of the ASE storage
 static constexpr uint8_t LEAUDIO_ASE_STORAGE_CURRENT_LAYOUT_MAGIC = 0x00;
-static constexpr uint8_t LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC = 0x00;
+// Legacy (V0) magic value for GATT handles storage layout (without ASCS feature handle)
+static constexpr uint8_t LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC_V0 = 0x00;
+// Current magic value for GATT handles storage layout (includes ASCS feature handle)
+static constexpr uint8_t LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC = 0x01;
+// Size of the Codec ID in bytes (Coding Format: 1, Company ID: 2, Vendor Codec ID: 2)
 static constexpr uint8_t LEAUDIO_CODEC_ID_SZ = 5;
 
 static constexpr size_t LEAUDIO_STORAGE_MAGIC_SZ = sizeof(uint8_t) /* magic is always uint8_t */;
@@ -57,13 +64,17 @@ static constexpr size_t LEAUDIO_ASES_ENTRY_SZ =
         sizeof(uint16_t) /*handle*/ + sizeof(uint16_t) /*ccc handle*/ +
         sizeof(uint8_t) /*direction*/ + sizeof(uint8_t) /*ase id*/;
 
-static constexpr size_t LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ =
+static constexpr size_t LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ_V0 =
         LEAUDIO_STORAGE_MAGIC_SZ + sizeof(uint16_t) /*control point handle*/ +
         sizeof(uint16_t) /*ccc handle*/ + sizeof(uint16_t) /*sink audio location handle*/ +
         sizeof(uint16_t) /*ccc handle*/ + sizeof(uint16_t) /*source audio location handle*/ +
         sizeof(uint16_t) /*ccc handle*/ + sizeof(uint16_t) /*supported context type handle*/ +
         sizeof(uint16_t) /*ccc handle*/ + sizeof(uint16_t) /*available context type handle*/ +
         sizeof(uint16_t) /*ccc handle*/ + sizeof(uint16_t) /* tmas handle */;
+
+static constexpr size_t LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ =
+        LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ_V0 + sizeof(uint16_t) /*ascs feature handle*/ +
+        sizeof(uint16_t) /*ascs feature ccc handle*/;
 
 static bool serializePacs(const bluetooth::le_audio::types::PublishedAudioCapabilities& pacs,
                           std::vector<uint8_t>& out) {
@@ -345,12 +356,20 @@ bool SerializeHandles(const LeAudioDevice* leAudioDevice, std::vector<uint8_t>& 
     return false;
   }
 
+  uint8_t magic = LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC_V0;
+  size_t resize_sz = LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ_V0;
+
+  if (com_android_bluetooth_flags_leaudio_fast_enable_support()) {
+    magic = LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC;
+    resize_sz = LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ;
+  }
+
   /* Calculate the total size */
-  out.resize(LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ);
+  out.resize(resize_sz);
   auto* ptr = out.data();
 
   /* header */
-  UINT8_TO_STREAM(ptr, LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC);
+  UINT8_TO_STREAM(ptr, magic);
 
   if (leAudioDevice->ctp_hdls_.val_hdl == 0 || leAudioDevice->ctp_hdls_.ccc_hdl == 0) {
     log::warn("Invalid control point handles for device {}", leAudioDevice->address_);
@@ -381,6 +400,10 @@ bool SerializeHandles(const LeAudioDevice* leAudioDevice, std::vector<uint8_t>& 
   UINT16_TO_STREAM(ptr, leAudioDevice->audio_avail_hdls_.ccc_hdl);
 
   UINT16_TO_STREAM(ptr, leAudioDevice->tmap_role_hdl_);
+  if (com_android_bluetooth_flags_leaudio_fast_enable_support()) {
+    UINT16_TO_STREAM(ptr, leAudioDevice->ascs_feature_hdls_.val_hdl);
+    UINT16_TO_STREAM(ptr, leAudioDevice->ascs_feature_hdls_.ccc_hdl);
+  }
 
   return true;
 }
@@ -391,19 +414,29 @@ bool DeserializeHandles(LeAudioDevice* leAudioDevice, const std::vector<uint8_t>
     return false;
   }
 
-  if (in.size() != LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ) {
-    log::warn("There is not single ASE stored for device {}", leAudioDevice->address_);
+  if (in.size() < 1) {
     return false;
   }
-
   auto* ptr = in.data();
+
+  uint8_t expected_magic = LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC_V0;
+  uint16_t expected_handles_size = LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ_V0;
+  if (com_android_bluetooth_flags_leaudio_fast_enable_support()) {
+    expected_magic = LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC;
+    expected_handles_size = LEAUDIO_STORAGE_HANDLES_ENTRIES_SZ;
+  }
 
   uint8_t magic;
   STREAM_TO_UINT8(magic, ptr);
 
-  if (magic != LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC) {
-    log::error("Invalid magic ({}!={}) for device {}", magic,
-               LEAUDIO_PACS_STORAGE_CURRENT_LAYOUT_MAGIC, leAudioDevice->address_);
+  if (magic != expected_magic) {
+    log::warn("Magic does not match ({}!={}) for device {}. Service rediscovery is needed.", magic,
+              expected_magic, leAudioDevice->address_);
+    return false;
+  }
+
+  if (in.size() != expected_handles_size) {
+    log::error("Invalid size for handles stored for device {}", leAudioDevice->address_);
     return false;
   }
 
@@ -446,6 +479,14 @@ bool DeserializeHandles(LeAudioDevice* leAudioDevice, const std::vector<uint8_t>
 
   STREAM_TO_UINT16(leAudioDevice->tmap_role_hdl_, ptr);
   log::verbose("tmap_role_hdl_: 0x{:04x}", leAudioDevice->tmap_role_hdl_);
+
+  if (magic >= LEAUDIO_HANDLES_STORAGE_CURRENT_LAYOUT_MAGIC) {
+    STREAM_TO_UINT16(leAudioDevice->ascs_feature_hdls_.val_hdl, ptr);
+    STREAM_TO_UINT16(leAudioDevice->ascs_feature_hdls_.ccc_hdl, ptr);
+    log::verbose("ascs_feature_hdls_.val_hdl: 0x{:04x}, ascs_feature_hdls_.ccc_hdl: 0x{:04x}",
+                 leAudioDevice->ascs_feature_hdls_.val_hdl,
+                 leAudioDevice->ascs_feature_hdls_.ccc_hdl);
+  }
 
   leAudioDevice->known_service_handles_and_capa_ = true;
   return true;

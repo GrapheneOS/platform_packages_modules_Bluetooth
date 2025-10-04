@@ -117,9 +117,11 @@ public:
 
   types::PublishedAudioCapabilities snk_pacs_;
   types::PublishedAudioCapabilities src_pacs_;
-
+  struct types::hdl_pair ascs_feature_hdls_;
+  uint8_t ascs_feature_flags_;
   struct types::hdl_pair audio_avail_hdls_;
   struct types::hdl_pair audio_supp_cont_hdls_;
+
   std::vector<struct types::ase> ases_;
   struct types::hdl_pair ctp_hdls_;
   uint16_t tmap_role_hdl_;
@@ -151,6 +153,8 @@ public:
         group_id_(group_id),
         cis_failed_to_be_established_retry_cnt_(0),
         audio_directions_(0),
+        ascs_feature_hdls_({0, 0}),
+        ascs_feature_flags_(0),
         allowlist_flag_(false),
         acl_asymmetric_(false),
         acl_phy_update_done_(false),

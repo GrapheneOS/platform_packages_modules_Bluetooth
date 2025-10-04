@@ -637,6 +637,20 @@ void btif_storage_set_leaudio_source_audio_location(const RawAddress& addr,
           addr, source_location));
 }
 
+/** Store Le Audio device ASCS features */
+void btif_storage_set_leaudio_ascs_feature_flags(const RawAddress& addr,
+                                                 uint8_t ascs_feature_flags) {
+  do_in_jni_thread(BindOnce(
+          [](const RawAddress& addr, int ascs_feature_flags) {
+            std::string bdstr = addr.ToString();
+            log::debug("saving le audio device: {} ascs_feature_flags: {:#x}", addr,
+                       ascs_feature_flags);
+            btif_config_set_int(bdstr, BTIF_STORAGE_KEY_LEAUDIO_ASCS_FEATURE_FLAGS,
+                                ascs_feature_flags);
+          },
+          addr, ascs_feature_flags));
+}
+
 /** Store Le Audio device context types */
 void btif_storage_set_leaudio_supported_context_types(const RawAddress& addr,
                                                       uint16_t sink_supported_context_type,
@@ -716,6 +730,12 @@ void btif_storage_load_bonded_leaudio() {
       source_supported_context_type = value;
     }
 
+    int ascs_feature_flags = 0;
+    if (com_android_bluetooth_flags_leaudio_fast_enable_support() &&
+        btif_config_get_int(name, BTIF_STORAGE_KEY_LEAUDIO_ASCS_FEATURE_FLAGS, &value)) {
+      ascs_feature_flags = value;
+    }
+
     size_t buffer_size = btif_config_get_bin_length(name, BTIF_STORAGE_KEY_LEAUDIO_HANDLES_BIN);
     std::vector<uint8_t> handles(buffer_size);
     if (buffer_size > 0) {
@@ -751,8 +771,8 @@ void btif_storage_load_bonded_leaudio() {
     do_in_main_thread(BindOnce(&LeAudioClient::AddFromStorage, bd_addr, autoconnect,
                                sink_audio_location, source_audio_location,
                                sink_supported_context_type, source_supported_context_type,
-                               std::move(handles), std::move(sink_pacs), std::move(source_pacs),
-                               std::move(ases), std::move(gmap)));
+                               ascs_feature_flags, std::move(handles), std::move(sink_pacs),
+                               std::move(source_pacs), std::move(ases), std::move(gmap)));
   }
 }
 

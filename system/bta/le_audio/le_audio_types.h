@@ -86,6 +86,11 @@ static constexpr Uuid kSupportedAudioContextsCharacteristicUuid = Uuid::From16Bi
 static constexpr Uuid kSinkAudioStreamEndpointUuid = Uuid::From16Bit(0x2BC4);
 static constexpr Uuid kSourceAudioStreamEndpointUuid = Uuid::From16Bit(0x2BC5);
 static constexpr Uuid kAudioStreamEndpointControlPointCharacteristicUuid = Uuid::From16Bit(0x2BC6);
+/*  TODO b/535524647: replace with proper UUID definition when specification is approved.
+ *  Note: For IOP use Uuid::From16Bit(0x7FAB)
+ */
+static const Uuid kAudioStreamEndpointFeatures =
+        Uuid::FromString("072a900c-6509-427e-836e-07d9aca40a35").value();
 
 /* Telephony and Media Audio Service Characteristics */
 static constexpr Uuid kTelephonyMediaAudioProfileRoleCharacteristicUuid = Uuid::From16Bit(0x2B51);

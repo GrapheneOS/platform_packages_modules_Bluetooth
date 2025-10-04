@@ -2265,8 +2265,8 @@ public:
   void AddFromStorage(const RawAddress& address, bool autoconnect,
                       std::optional<int> sink_audio_location,
                       std::optional<int> source_audio_location, int sink_supported_context_types,
-                      int source_supported_context_types, const std::vector<uint8_t>& handles,
-                      const std::vector<uint8_t>& sink_pacs,
+                      int source_supported_context_types, int ascs_feature_flags,
+                      const std::vector<uint8_t>& handles, const std::vector<uint8_t>& sink_pacs,
                       const std::vector<uint8_t>& source_pacs, const std::vector<uint8_t>& ases,
                       const std::vector<uint8_t>& gmap) {
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByAddress(address);
@@ -2279,14 +2279,15 @@ public:
     log::info(
             "restoring: {}, autoconnect {}, sink_audio_location: {}, "
             "source_audio_location: {}, sink_supported_context_types : 0x{:04x}, "
-            "source_supported_context_types 0x{:04x}",
+            "source_supported_context_types 0x{:04x}, ascs_feature_flags: {:#x}",
             address, autoconnect,
             sink_audio_location ? std::to_string(sink_audio_location.value()) : "none",
             source_audio_location ? std::to_string(source_audio_location.value()) : "none",
-            sink_supported_context_types, source_supported_context_types);
+            sink_supported_context_types, source_supported_context_types, ascs_feature_flags);
 
     leAudioDevices_.Add(address, DeviceConnectState::DISCONNECTED);
     leAudioDevice = leAudioDevices_.FindByAddress(address);
+    leAudioDevice->ascs_feature_flags_ = ascs_feature_flags;
 
     int group_id =
             DeviceGroups::Get()->GetGroupId(address, bluetooth::le_audio::uuid::kCapServiceUuid);
@@ -2582,6 +2583,20 @@ public:
     /* Initial CCC read to check if remote device properly keeps CCC values */
     if (hdl == leAudioDevice->ctp_hdls_.ccc_hdl) {
       handleInitialCtpCccRead(leAudioDevice, len, value);
+      return;
+    }
+
+    if (hdl == leAudioDevice->ascs_feature_hdls_.val_hdl) {
+      if (len == 0) {
+        log::error("Invalid ASCS feature length {}", len);
+        return;
+      }
+      leAudioDevice->ascs_feature_flags_ = value[0];
+
+      if (notify) {
+        btif_storage_set_leaudio_ascs_feature_flags(leAudioDevice->address_,
+                                                    leAudioDevice->ascs_feature_flags_);
+      }
       return;
     }
 
@@ -3923,6 +3938,21 @@ public:
                 "Found ASE Control Point characteristic, handle: 0x{:04x}, ccc "
                 "handle: 0x{:04x}, addr: {}",
                 charac.value_handle, leAudioDevice->ctp_hdls_.ccc_hdl, leAudioDevice->address_);
+      } else if (com_android_bluetooth_flags_leaudio_fast_enable_support() &&
+                 charac.uuid == bluetooth::le_audio::uuid::kAudioStreamEndpointFeatures) {
+        leAudioDevice->ascs_feature_hdls_.val_hdl = charac.value_handle;
+        leAudioDevice->ascs_feature_hdls_.ccc_hdl = find_ccc_handle(charac);
+        log::info(
+                "Found ASE features characteristic, handle: 0x{:04x}, ccc handle: 0x{:04x}, addr: "
+                "{}",
+                leAudioDevice->ascs_feature_hdls_.val_hdl,
+                leAudioDevice->ascs_feature_hdls_.ccc_hdl, leAudioDevice->address_);
+        BtaGattQueue::ReadCharacteristic(conn_id, leAudioDevice->ascs_feature_hdls_.val_hdl,
+                                         OnGattReadRspStatic, NULL);
+        if (leAudioDevice->ascs_feature_hdls_.ccc_hdl != 0) {
+          subscribe_for_notification(conn_id, leAudioDevice->address_,
+                                     leAudioDevice->ascs_feature_hdls_);
+        }
       }
     }
 
@@ -6485,6 +6515,12 @@ public:
                 leAudioDevice->address_, leAudioDevice->audio_locations_.source->value.to_ulong());
       }
 
+      if (com_android_bluetooth_flags_leaudio_fast_enable_support() &&
+          leAudioDevice->ascs_feature_hdls_.val_hdl != 0) {
+        btif_storage_set_leaudio_ascs_feature_flags(leAudioDevice->address_,
+                                                    leAudioDevice->ascs_feature_flags_);
+      }
+
       instance->connectionReady(leAudioDevice);
     }
   }
@@ -8043,17 +8079,18 @@ DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
 void LeAudioClient::AddFromStorage(
         const RawAddress& addr, bool autoconnect, std::optional<int> sink_audio_location,
         std::optional<int> source_audio_location, int sink_supported_context_types,
-        int source_supported_context_types, const std::vector<uint8_t>& handles,
-        const std::vector<uint8_t>& sink_pacs, const std::vector<uint8_t>& source_pacs,
-        const std::vector<uint8_t>& ases, const std::vector<uint8_t>& gmap) {
+        int source_supported_context_types, int ascs_feature_flags,
+        const std::vector<uint8_t>& handles, const std::vector<uint8_t>& sink_pacs,
+        const std::vector<uint8_t>& source_pacs, const std::vector<uint8_t>& ases,
+        const std::vector<uint8_t>& gmap) {
   if (!instance) {
     log::error("Not initialized yet");
     return;
   }
 
   instance->AddFromStorage(addr, autoconnect, sink_audio_location, source_audio_location,
-                           sink_supported_context_types, source_supported_context_types, handles,
-                           sink_pacs, source_pacs, ases, gmap);
+                           sink_supported_context_types, source_supported_context_types,
+                           ascs_feature_flags, handles, sink_pacs, source_pacs, ases, gmap);
 }
 
 bool LeAudioClient::GetHandlesForStorage(const RawAddress& addr, std::vector<uint8_t>& out) {
