@@ -333,12 +333,6 @@ public class AdapterService extends Service {
 
     // End of injected mocks
 
-    /**
-     * Predicate that tests if the given {@link BluetoothDevice} is well-known to be used for
-     * physical location.
-     */
-    private final Predicate<BluetoothDevice> mLocationDenylistPredicate;
-
     // Only available on devices that have any of the various media or audio sink profile roles
     private Optional<MediaAudioServer> mMediaAudioServer = Optional.empty();
 
@@ -525,20 +519,6 @@ public class AdapterService extends Service {
         mSdpManagerNativeInterface = sdpManagerNativeInterface;
         mSilenceDeviceManager = new SilenceDeviceManager(this, mLooper);
         mStorage = new BluetoothStorageManager(this);
-        mLocationDenylistPredicate =
-                (device) -> {
-                    final MacAddress parsedAddress = MacAddress.fromString(device.getAddress());
-                    if (getLocationDenylistMac().test(parsedAddress.toByteArray())) {
-                        Log.v(TAG, "Skipping device matching denylist: " + device);
-                        return true;
-                    }
-                    final String name = getRemoteName(device);
-                    if (getLocationDenylistName().test(name)) {
-                        Log.v(TAG, "Skipping name matching denylist: " + name);
-                        return true;
-                    }
-                    return false;
-                };
     }
 
     <T> T syncPost(Supplier<T> supplier, T defaultValue) {
@@ -4915,12 +4895,6 @@ public class AdapterService extends Service {
     @GuardedBy("mDeviceConfigLock")
     private String mLeAudioAllowList;
 
-    public @NonNull Predicate<String> getLocationDenylistName() {
-        synchronized (mDeviceConfigLock) {
-            return mLocationDenylistName;
-        }
-    }
-
     public @NonNull Predicate<byte[]> getLocationDenylistMac() {
         synchronized (mDeviceConfigLock) {
             return mLocationDenylistMac;
@@ -5452,6 +5426,26 @@ public class AdapterService extends Service {
     }
 
     /**
+     * @return true if the given device is well-known to be used for physical location.
+     */
+    private boolean isDeviceUsedForPhysicalLocation(BluetoothDevice device) {
+        synchronized (mDeviceConfigLock) {
+            final MacAddress parsedAddress = MacAddress.fromString(device.getAddress());
+            if (mLocationDenylistMac.test(parsedAddress.toByteArray())) {
+                Log.v(TAG, "Device address match denylist: " + device);
+                return true;
+            }
+
+            final String name = getRemoteName(device);
+            if (mLocationDenylistName.test(name)) {
+                Log.v(TAG, "Device name match denylist: " + name);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Populate the (ACTION_FOUND) intent with the discovering packages and send the broadcast.
      *
      * @param device the device that was discovered
@@ -5497,18 +5491,16 @@ public class AdapterService extends Service {
      *
      * @param pkgName the package name of the discovering package
      * @param pkgInfo the package information of the discovering package
-     * @param discoveredDevice the discovered device to be sent in the intent
+     * @param device the discovered device to be sent in the intent
      * @param intent the intent to be sent
      */
     private void sendDiscoveryResult(
             @NonNull String pkgName,
             @NonNull DiscoveringPackageInfo pkgInfo,
-            @NonNull BluetoothDevice discoveredDevice,
+            @NonNull BluetoothDevice device,
             @NonNull Intent intent) {
-        if (pkgInfo.getHasDisavowedLocation()) {
-            if (mLocationDenylistPredicate.test(discoveredDevice)) {
-                return;
-            }
+        if (pkgInfo.getHasDisavowedLocation() && isDeviceUsedForPhysicalLocation(device)) {
+            return;
         }
 
         intent.setPackage(pkgName);
