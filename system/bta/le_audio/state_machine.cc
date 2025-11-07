@@ -334,7 +334,7 @@ public:
     CHECK(!group->IsInTransition());
 
     switch (group->GetState()) {
-      case AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED:
+      case AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED: {
         if (group->IsConfiguredForContext(context_type)) {
           if (group->Activate(context_type, metadata_context_types, ccid_lists)) {
             SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
@@ -343,9 +343,17 @@ public:
               if (com_android_bluetooth_flags_leaudio_fix_cis_handle_assign_on_cig_reuse()) {
                 if (AssignCisIdsToTheGroup(group)) {
                   group->AssignCisConnHandlesToAses();
-                  if (PrepareAndSendQoSToTheGroup(group)) {
+                  if (group->IsFastEnableSupported()) {
+                    if (PrepareAndSendFastEnableToTheGroup(group)) {
+                      return true;
+                    }
+                  } else if (PrepareAndSendQoSToTheGroup(group)) {
                     return true;
                   }
+                }
+              } else if (group->IsFastEnableSupported()) {
+                if (PrepareAndSendFastEnableToTheGroup(group)) {
+                  return true;
                 }
               } else if (PrepareAndSendQoSToTheGroup(group)) {
                 return true;
@@ -393,12 +401,19 @@ public:
 
         /* All ASEs should aim to achieve target state */
         SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
-        if (!PrepareAndSendCodecConfigToTheGroup(group)) {
+        bool result = false;
+        if (group->IsFastEnableSupported()) {
+          result = PrepareCigForFastEnable(group);
+        } else {
+          result = PrepareAndSendCodecConfigToTheGroup(group);
+        }
+
+        if (!result) {
           group->PrintDebugState();
           ClearGroup(group, true);
         }
         break;
-
+      }
       case AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED: {
         LeAudioDevice* leAudioDevice = group->GetFirstActiveDevice();
         if (!leAudioDevice) {
@@ -891,9 +906,13 @@ public:
       AddAbrCigConfigurations(group);
     }
 
-    /* No need to handle return here. If QoS fails, PrepareAndSendQoSToTheGroup will handle the
-     * error path. */
-    PrepareAndSendQoSToTheGroup(group);
+    if (group->IsFastEnableSupported()) {
+      PrepareAndSendFastEnableToTheGroup(group);
+    } else {
+      /* No need to handle return here. If QoS fails, PrepareAndSendQoSToTheGroup will handle the
+       * error path. */
+      PrepareAndSendQoSToTheGroup(group);
+    }
   }
 
   void ProcessHciNotifyOnCigRemoveRecovering(uint8_t status, LeAudioDeviceGroup* group) {
@@ -2637,6 +2656,124 @@ private:
     return true;
   }
 
+  bool PrepareAndSendFastEnableToTheGroup(LeAudioDeviceGroup* group) {
+    log::verbose("group_id: {}", group->group_id_);
+    auto leAudioDevice = group->GetFirstActiveDevice();
+    if (!leAudioDevice) {
+      log::error("No active device for the group");
+      return false;
+    }
+    for (; leAudioDevice; leAudioDevice = group->GetNextActiveDevice(leAudioDevice)) {
+      if (!PrepareAndSendFastEnable(group, leAudioDevice)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool PrepareDeviceAseForFastEnable(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+    log::info("group_id: {}", group->group_id_);
+    if (!group->cig.AssignCisIds(leAudioDevice)) {
+      log::error("unable to assign CIS IDs");
+      group->InvalidateCachedConfigurations(group->GetConfigurationContextType());
+      group->Deactivate();
+      ReleaseCisIds(group);
+      state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+              group->group_id_, StateMachineInvalidStatus::UNABLE_TO_ASSIGN_CISES);
+      return false;
+    }
+
+    return true;
+  }
+
+  bool PrepareCigForFastEnable(LeAudioDeviceGroup* group) {
+    log::info("group_id: {}", group->group_id_);
+    auto leAudioDevice = group->GetFirstActiveDevice();
+    if (!leAudioDevice) {
+      log::error("No active device for the group");
+      return false;
+    }
+
+    for (; leAudioDevice; leAudioDevice = group->GetNextActiveDevice(leAudioDevice)) {
+      if (!PrepareDeviceAseForFastEnable(group, leAudioDevice)) {
+        return false;
+      }
+    }
+    if (group->cig.GetState() == CigState::CREATED) {
+      log::info("CIG already created for group {}", group->group_id_);
+      return PrepareAndSendFastEnableToTheGroup(group);
+    }
+    return CigCreate(group);
+  }
+
+  bool PrepareAndSendFastEnable(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+    struct bluetooth::le_audio::client_parser::ascs::ctp_fast_enable conf;
+    std::vector<struct bluetooth::le_audio::client_parser::ascs::ctp_fast_enable> confs;
+    struct ase* ase;
+    std::stringstream msg_stream;
+    std::stringstream extra_stream;
+
+    msg_stream << kLogAseFastEnableOp;
+
+    ase = leAudioDevice->GetFirstActiveAse();
+    log::assert_that(ase, "shouldn't be called without an active ASE");
+
+    for (; ase != nullptr; ase = leAudioDevice->GetNextActiveAse(ase)) {
+      log::debug("device: {}, ase_id: {}, cis_id: {}, ase state: {}", leAudioDevice->address_,
+                 ase->id, ase->cis_id, ToString(ase->state));
+      conf.ase_id = ase->id;
+      conf.codec_id = ase->codec_config.id;
+      conf.config_id = 0;
+      if (!ase->codec_config.vendor_params.empty()) {
+        log::debug("Using vendor codec configuration.");
+        conf.codec_config = ase->codec_config.vendor_params;
+      } else {
+        conf.codec_config = ase->codec_config.params.RawPacket();
+      }
+
+      conf.cig_id = group->group_id_;
+      conf.cis_id = ase->cis_id;
+      conf.framing = ase->qos_config.framing;
+      conf.phy = ase->qos_config.phy;
+
+      /* Default values for coded rates and HDT */
+      conf.coded_rates = HCI_LE_CODED_RATE_NOT_APPLICABLE;
+      conf.hdt_rates = HCI_LE_HDT_RATE_NOT_APPLICABLE;
+
+      conf.max_sdu = ase->qos_config.max_sdu_size;
+      conf.retrans_nb = ase->qos_config.retrans_nb;
+      conf.pres_delay = ase->qos_config.presentation_delay;
+      conf.sdu_interval = ase->qos_config.sdu_interval;
+
+      SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+
+      msg_stream << "ASE_ID " << +conf.ase_id << ",";
+      if (ase->direction == bluetooth::le_audio::types::kLeAudioDirectionSink) {
+        conf.max_transport_latency = group->GetMaxTransportLatencyCToP();
+        extra_stream << "snk,";
+      } else {
+        conf.max_transport_latency = group->GetMaxTransportLatencyPToC();
+        extra_stream << "src,";
+      }
+      extra_stream << +conf.codec_id.coding_format << ";;";
+
+      conf.metadata = ase->metadata.RawPacket();
+      confs.push_back(conf);
+    }
+
+    leAudioDevice->last_ase_ctp_command_sent =
+            bluetooth::le_audio::client_parser::ascs::kCtpOpcodeFastEnable;
+
+    std::vector<uint8_t> value;
+    log::info("{} -> ", leAudioDevice->address_);
+    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpFastEnable(confs, value);
+    WriteToControlPoint(leAudioDevice, value);
+
+    log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
+                                msg_stream.str(), extra_stream.str());
+    return true;
+  }
+
   bool PrepareAndSendCodecConfigToTheGroup(LeAudioDeviceGroup* group) {
     log::info("group_id: {}", group->group_id_);
     auto leAudioDevice = group->GetFirstActiveDevice();
@@ -3581,8 +3718,8 @@ private:
 
       struct bluetooth::le_audio::client_parser::ascs::ctp_qos_conf conf;
       conf.ase_id = ase->id;
-      conf.cig = group->group_id_;
-      conf.cis = ase->cis_id;
+      conf.cig_id = group->group_id_;
+      conf.cis_id = ase->cis_id;
       conf.framing = ase->qos_config.framing;
       conf.phy = ase->qos_config.phy;
       conf.max_sdu = ase->qos_config.max_sdu_size;
@@ -3617,8 +3754,8 @@ private:
       SetAseExpectedState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
 
       // dir...cis_id,sdu,lat,rtn,phy,frm;;
-      extra_stream << +conf.cis << "," << +conf.max_sdu << "," << +conf.max_transport_latency << ","
-                   << +conf.retrans_nb << "," << +conf.phy << "," << +conf.framing << ";;";
+      extra_stream << +conf.cis_id << "," << +conf.max_sdu << "," << +conf.max_transport_latency
+                   << "," << +conf.retrans_nb << "," << +conf.phy << "," << +conf.framing << ";;";
     }
 
     if (number_of_streaming_ases > 0 && number_of_streaming_ases == number_of_active_ases) {
@@ -3780,6 +3917,16 @@ private:
     }
 
     switch (ase->state) {
+      case AseState::BTA_LE_AUDIO_ASE_STATE_IDLE:
+      case AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED:
+        if (!group->IsFastEnableSupported()) {
+          log::error("invalid state transition, from: {}, to: {}", static_cast<int>(ase->state),
+                     static_cast<int>(AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING));
+          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                  group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_TRANSITION);
+          break;
+        }
+        [[fallthrough]];
       case AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED:
         SetAseState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
 

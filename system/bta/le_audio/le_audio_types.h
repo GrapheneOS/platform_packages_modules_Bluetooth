@@ -205,6 +205,10 @@ constexpr uint16_t kLeAudioCodecFrameLen120 = 120;
 
 }  // namespace codec_spec_conf
 
+// ASCS Features
+constexpr uint8_t kAscsFastEnableSupported = 0x01;
+constexpr uint8_t kAscsFastEnableWhileStreamingSupported = 0x02;
+
 constexpr uint8_t kInvalidCisId = 0xFF;
 constexpr uint16_t kInvalidCisConnHandle = 0xFFFF;
 constexpr uint16_t kUpdatePacketSequenceNumberUninitialized = 0xFFFF;

@@ -332,6 +332,38 @@ bool LeAudioDevice::IsAudioSetConfigurationSupported(
   return true;
 }
 
+static void SetDefaultQosParameters(bluetooth::le_audio::types::ase* ase) {
+  log::info("");
+  if (ase->qos_config.retrans_nb != 0 && ase->qos_config.max_transport_latency != 0) {
+    return;
+  }
+
+  if (ase->qos_config.phy == 0) {
+    ase->qos_config.phy = 0x02;
+  }
+  ase->qos_config.presentation_delay = 40000;
+
+  switch (ase->target_latency) {
+    case types::kTargetLatencyLower:
+      log::info("Setting LOW LATENCY QoS");
+      ase->qos_config.retrans_nb = 2;
+      ase->qos_config.max_transport_latency = 10;
+      break;
+    case types::kTargetLatencyBalancedLatencyReliability:
+      log::info("Setting Balanced QoS");
+      ase->qos_config.retrans_nb = 4;
+      ase->qos_config.max_transport_latency = 20;
+      break;
+    case types::kTargetLatencyHigherReliability:
+    case types::kTargetLatencyUndefined:
+    default:
+      log::info("Setting HIGH Reliable QoS");
+      ase->qos_config.retrans_nb = 8;
+      ase->qos_config.max_transport_latency = 100;
+      break;
+  }
+}
+
 bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_conf,
                                   uint8_t num_of_devices, uint8_t direction,
                                   LeAudioContextType context_type,
@@ -531,14 +563,21 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
       ase->qos_config.retrans_nb = ase_cfg.qos.retransmission_number;
       ase->qos_config.max_transport_latency = ase_cfg.qos.max_transport_latency;
 
+      if (os::GetSystemPropertyBool(kFastEnableUseDefaultQoSProp, false)) {
+        SetDefaultQosParameters(ase);
+      }
+
       SetMetadataToAse(ase, ase_cfg.metadata, metadata_context_types, ccid_lists);
     }
 
-    log::debug(
-            "device={}, activated ASE id={}, direction={}, max_sdu_size={}, "
-            "cis_id={}, target_latency={}, phy={}",
-            address_, ase->id, direction_str, ase->qos_config.max_sdu_size, ase->cis_id,
-            ase_cfg.qos.target_latency, ase->qos_config.phy);
+    log::info(
+            "QoS parameters: device={}, activated ASE id={}, direction={}, cis_id={}, "
+            "target_latency={}, phy={}, sdu_interval={}, max_sdu_size={}, "
+            "retrans_nb={}, max_transport_latency={}, ase_ptr={}",
+            address_, ase->id, direction_str, ase->cis_id, ase_cfg.qos.target_latency,
+            ase->qos_config.phy, ase->qos_config.sdu_interval, ase->qos_config.max_sdu_size,
+            ase->qos_config.retrans_nb, ase->qos_config.max_transport_latency,
+            std::format_ptr(ase));
 
     /* Try to use the already active ASE */
     ase = GetNextActiveAseWithSameDirection(ase);

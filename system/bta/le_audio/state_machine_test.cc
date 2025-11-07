@@ -37,6 +37,7 @@
 #include "hci/controller_mock.h"
 #include "internal_include/stack_config.h"
 #include "le_audio/le_audio_types.h"
+#include "le_audio/le_audio_utils.h"
 #include "le_audio_set_configuration_provider.h"
 #include "mock_codec_manager.h"
 #include "mock_csis_client.h"
@@ -174,7 +175,7 @@ constexpr uint8_t kAseParamFramingUnframedSupported = 0x00;
 // constexpr uint8_t kAseParamPreferredPhy2M = 0x02;
 // constexpr uint8_t kAseParamPreferredPhyCoded = 0x04;
 
-constexpr uint8_t kAseCtpOpcodeMaxVal = client_parser::ascs::kCtpOpcodeRelease;
+constexpr uint8_t kAseCtpOpcodeMaxVal = client_parser::ascs::kCtpOpcodeFastEnable;
 
 }  // namespace ascs
 
@@ -220,6 +221,9 @@ public:
               (LeAudioDevice * device, std::vector<uint8_t> value, GATT_WRITE_OP_CB cb,
                void* cb_data));
   MOCK_METHOD((void), AseCtpEnableHandler,
+              (LeAudioDevice * device, std::vector<uint8_t> value, GATT_WRITE_OP_CB cb,
+               void* cb_data));
+  MOCK_METHOD((void), AseCtpFastEnableHandler,
               (LeAudioDevice * device, std::vector<uint8_t> value, GATT_WRITE_OP_CB cb,
                void* cb_data));
   MOCK_METHOD((void), AseCtpReceiverStartReadyHandler,
@@ -319,6 +323,7 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
+    set_com_android_bluetooth_flags_leaudio_fast_enable_support(true);
     set_com_android_bluetooth_flags_leaudio_fix_cis_handle_assign_on_cig_reuse(true);
     set_com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
@@ -527,6 +532,9 @@ protected:
         break;
       case client_parser::ascs::kCtpOpcodeRelease:
         ase_ctp_handler.AseCtpReleaseHandler(device, std::move(value), cb, cb_data);
+        break;
+      case client_parser::ascs::kCtpOpcodeFastEnable:
+        ase_ctp_handler.AseCtpFastEnableHandler(device, std::move(value), cb, cb_data);
         break;
       default:
         break;
@@ -888,7 +896,8 @@ protected:
 
   std::shared_ptr<LeAudioDevice> PrepareConnectedDevice(uint8_t id,
                                                         DeviceConnectState initial_connect_state,
-                                                        uint8_t num_ase_snk, uint8_t num_ase_src) {
+                                                        uint8_t num_ase_snk, uint8_t num_ase_src,
+                                                        uint8_t ascs_features_flag) {
     auto leAudioDevice = std::make_shared<LeAudioDevice>(GetTestAddress(id), initial_connect_state);
     leAudioDevice->conn_id_ = id;
     leAudioDevice->SetConnectionState(DeviceConnectState::CONNECTED);
@@ -899,6 +908,7 @@ protected:
     leAudioDevice->audio_supp_cont_hdls_.ccc_hdl = attr_handle++;
     leAudioDevice->ctp_hdls_.val_hdl = attr_handle++;
     leAudioDevice->ctp_hdls_.ccc_hdl = attr_handle++;
+    leAudioDevice->ascs_feature_flags_ = ascs_features_flag;
 
     // Add some Sink ASEs
     while (num_ase_snk) {
@@ -1401,7 +1411,7 @@ protected:
   std::shared_ptr<LeAudioDevice> AddDeviceToExistingGroup(
           int leaudio_group_id, LeAudioContextType context_type,
           types::AudioContexts update_contexts = types::AudioContexts(),
-          bool insert_default_pac_records = true) {
+          bool insert_default_pac_records = true, uint8_t ascs_feature_flag = 0x00) {
     auto group = GroupFindById(leaudio_group_id);
     if (!group) {
       log::error("No group_id: {}", leaudio_group_id);
@@ -1449,8 +1459,8 @@ protected:
         return nullptr;
     }
     auto id = group->Size() + 1;
-    auto leAudioDevice =
-            PrepareConnectedDevice(id, initial_connect_state, num_ase_snk, num_ase_src);
+    auto leAudioDevice = PrepareConnectedDevice(id, initial_connect_state, num_ase_snk, num_ase_src,
+                                                ascs_feature_flag);
 
     group->AddNode(leAudioDevice);
     if (!insert_default_pac_records) {
@@ -1485,7 +1495,8 @@ protected:
   void MultipleTestDevicePrepare(int leaudio_group_id, LeAudioContextType context_type,
                                  const uint16_t total_devices, types::AudioContexts update_contexts,
                                  bool insert_default_pac_records = true,
-                                 bool second_device_0_ases = false) {
+                                 bool second_device_0_ases = false,
+                                 uint8_t ascs_feature_flag = 0x00) {
     // Prepare fake connected device group
     DeviceConnectState initial_connect_state = DeviceConnectState::CONNECTING_BY_USER;
 
@@ -1526,10 +1537,11 @@ protected:
       bluetooth::le_audio::LeAudioDeviceGroup* group;
 
       if (device_cnt == 1 && second_device_0_ases == true) {
-        leAudioDevice = PrepareConnectedDevice(device_cnt, initial_connect_state, 0, 0);
-      } else {
         leAudioDevice =
-                PrepareConnectedDevice(device_cnt, initial_connect_state, num_ase_snk, num_ase_src);
+                PrepareConnectedDevice(device_cnt, initial_connect_state, 0, 0, ascs_feature_flag);
+      } else {
+        leAudioDevice = PrepareConnectedDevice(device_cnt, initial_connect_state, num_ase_snk,
+                                               num_ase_src, ascs_feature_flag);
       }
 
       group = GroupTheDevice(leaudio_group_id, std::move(leAudioDevice));
@@ -1570,9 +1582,9 @@ protected:
   LeAudioDeviceGroup* PrepareSingleTestDeviceGroup(
           int leaudio_group_id, LeAudioContextType context_type, uint16_t device_cnt = 1,
           types::AudioContexts update_contexts = types::AudioContexts(),
-          bool second_device_0_ases = false) {
+          bool second_device_0_ases = false, uint8_t ascs_feature_flags = 0x00) {
     MultipleTestDevicePrepare(leaudio_group_id, context_type, device_cnt, update_contexts, true,
-                              second_device_0_ases);
+                              second_device_0_ases, ascs_feature_flags);
     SyncOnMainLoop();
     return le_audio_device_groups_.count(leaudio_group_id)
                    ? le_audio_device_groups_[leaudio_group_id].get()
@@ -1817,7 +1829,7 @@ protected:
     for (auto i = 0u; i < num_ase; ++i) {
       /* Check if this is a valid ASE ID  */
       auto ase_id = *ase_p++;
-
+      log::info("ASE ID: {}", ase_id);
       /* Do additional verification with the device ASE only when opcode is different than codec
        * config. This is because, device will get ASE id when Codec Configured Notification arrives.
        */
@@ -1838,6 +1850,13 @@ protected:
           break;
         case client_parser::ascs::kCtpOpcodeUpdateMetadata:
         case client_parser::ascs::kCtpOpcodeEnable: {
+          auto meta_len = *ase_p++;
+          ase_p += meta_len;
+        } break;
+        case client_parser::ascs::kCtpOpcodeFastEnable: {
+          ase_p += 8;  // skip bytes to codec_config.size()
+          auto conf_len = *ase_p++;
+          ase_p += conf_len + 16;  // skip codec_config and QoS params
           auto meta_len = *ase_p++;
           ase_p += meta_len;
         } break;
@@ -1903,10 +1922,10 @@ protected:
 
   void PrepareEnableHandler(
           LeAudioDeviceGroup* group, int verify_ase_count = 0, bool inject_enabling = true,
-          bool incject_streaming = true,
+          bool inject_streaming = true,
           types::AudioContexts streaming_context_to_verify = types::AudioContexts()) {
     ON_CALL(ase_ctp_handler, AseCtpEnableHandler)
-            .WillByDefault(Invoke([group, verify_ase_count, inject_enabling, incject_streaming,
+            .WillByDefault(Invoke([group, verify_ase_count, inject_enabling, inject_streaming,
                                    streaming_context_to_verify,
                                    this](LeAudioDevice* device, std::vector<uint8_t> value,
                                          GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
@@ -1964,7 +1983,7 @@ protected:
                     InjectAseStateNotification(ase, device, group, ascs::kAseStateEnabling,
                                                &enable_params);
                   }
-                  if (incject_streaming) {
+                  if (inject_streaming) {
                     InjectAseStateNotification(ase, device, group, ascs::kAseStateStreaming,
                                                &enable_params);
                   }
@@ -1981,6 +2000,84 @@ protected:
   void PrepareEnableHandlerWithMetadataverify(LeAudioDeviceGroup* group,
                                               types::AudioContexts streaming_context_to_verify) {
     PrepareEnableHandler(group, 0, true, true, streaming_context_to_verify);
+  }
+
+  void PrepareFastEnableHandler(LeAudioDeviceGroup* group, int verify_ase_count = 0,
+                                bool inject_enabling = true, bool inject_streaming = true) {
+    ON_CALL(ase_ctp_handler, AseCtpFastEnableHandler)
+            .WillByDefault(Invoke([group, verify_ase_count, inject_enabling, inject_streaming,
+                                   this](LeAudioDevice* device, std::vector<uint8_t> value,
+                                         GATT_WRITE_OP_CB /*cb*/, void* /*cb_data*/) {
+              InjectCtpNotification(group, device, value);
+
+              const uint8_t* ase_p = &value[1];
+              auto num_ase = *ase_p++;
+
+              log::info("AseCtpFastEnableHandler num of ases: {}", num_ase);
+
+              // Verify ase count if needed
+              if (verify_ase_count) {
+                ASSERT_EQ(verify_ase_count, num_ase);
+              }
+
+              // Inject Streaming ASE state notification for each requested ASE
+              std::vector<struct types::ase*> ases;
+              std::vector<client_parser::ascs::ase_transient_state_params> enable_params_vec;
+              for (auto i = 0u; i < num_ase; ++i) {
+                /* Check if this is a valid ASE ID  */
+                uint8_t ase_id = *ase_p;
+                log::info("ASE id: {}", ase_id);
+                auto it = std::find_if(device->ases_.begin(), device->ases_.end(),
+                                       [ase_id](auto& ase) { return ase.id == ase_id; });
+                ASSERT_NE(it, device->ases_.end());
+                const auto ase = &(*it);
+                ases.push_back(ase);
+
+                ASSERT_EQ(ase->expected_state, types::AseState::BTA_LE_AUDIO_ASE_STATE_ENABLING);
+
+                ase_p += 9;  // skip ase_id and fields up to codec_config.size()
+                uint8_t codec_config_len = *ase_p++;
+                log::info("Config len: {}", codec_config_len);
+
+                ase_p += codec_config_len +
+                         16;  // skip codec_config and QoS params to point to metadata.size()
+                auto meta_len = *ase_p++;
+                log::info("Metadata len: {}", meta_len);
+
+                auto num_handled_bytes = ase_p - value.data();
+                client_parser::ascs::ase_transient_state_params enable_params = {
+                        .metadata =
+                                std::vector<uint8_t>(value.begin() + num_handled_bytes,
+                                                     value.begin() + num_handled_bytes + meta_len)};
+                enable_params_vec.push_back(enable_params);
+                ase_p += meta_len;
+              }
+
+              log::info("AseCtpFastEnableHandler - before sending notifications. Ase size: {}",
+                        ases.size());
+              for (int i = 0; i < static_cast<int>(ases.size()); i++) {
+                // Server does the 'ReceiverStartReady' on its own - goes to
+                // Streaming, when in Sink role
+                auto ase = ases[i];
+                auto enable_params = enable_params_vec[i];
+
+                if (ase->direction & bluetooth::le_audio::types::kLeAudioDirectionSink) {
+                  if (inject_enabling) {
+                    InjectAseStateNotification(ase, device, group, ascs::kAseStateEnabling,
+                                               &enable_params);
+                  }
+                  if (inject_streaming) {
+                    InjectAseStateNotification(ase, device, group, ascs::kAseStateStreaming,
+                                               &enable_params);
+                  }
+                } else {
+                  if (inject_enabling) {
+                    InjectAseStateNotification(ase, device, group, ascs::kAseStateEnabling,
+                                               &enable_params);
+                  }
+                }
+              }
+            }));
   }
 
   void PrepareDisableHandler(LeAudioDeviceGroup* group, int verify_ase_count = 0) {
@@ -3188,6 +3285,57 @@ TEST_F(StateMachineTest, testStreamCreationError) {
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+}
+
+TEST_F(StateMachineTest, testStreamSingle_FastEnable) {
+  /* Device is banded headphones with 1x snk + 0x src ase
+   * (1xunidirectional CIS) with channel count 2 (for stereo)
+   */
+
+  bluetooth::os::SetSystemProperty(kFastEnableUseDefaultQoSProp, "true");
+
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 4;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  // Prepare fake connected device group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, 1,
+                                             types::AudioContexts(), false, 0x03);
+
+  /* Ringtone with channel count 1 for single device and 1 ASE sink will
+   * end up with 1 Sink ASE being configured.
+   */
+  PrepareFastEnableHandler(group, 1);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  EXPECT_CALL(gatt_queue,
+              WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                  GATT_WRITE_NO_RSP, _, _))
+          .Times(1);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, RemoveCig(_, _)).Times(0);
+
+  InjectInitialIdleNotification(group);
+
+  // Validate GroupStreamStatus
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  // Start the configuration and stream Media content
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  // Check if group has transitioned to a proper state
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+
+  bluetooth::os::SetSystemProperty(kFastEnableUseDefaultQoSProp, "false");
 }
 
 TEST_F(StateMachineTest, testStreamSingle) {
