@@ -19,8 +19,11 @@ package android.bluetooth;
 import static android.bluetooth.BluetoothDevice.Transport;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresNoPermission;
+import android.os.Parcel;
+import android.os.Parcelable;
 
 import com.android.bluetooth.flags.Flags;
 
@@ -190,5 +193,99 @@ public final class BluetoothGattConnectionSettings {
             return new BluetoothGattConnectionSettings(
                     mAutoConnectEnabled, mOpportunisticEnabled, mTransport, mAutomaticMtuEnabled);
         }
+    }
+
+    @Hide
+    public static final class InnerParcel implements Parcelable {
+        private final boolean mIsDirectConnection;
+        private final int mTransport;
+        private final boolean mOpportunistic;
+        private final boolean mAutoMtuEnabled;
+
+        public InnerParcel(@NonNull Parcel in) {
+            this(in.readBoolean(), in.readInt(), in.readBoolean(), in.readBoolean());
+        }
+
+        public InnerParcel(
+                boolean isDirectConnection,
+                int transport,
+                boolean opportunistic,
+                boolean autoMtuEnabled) {
+            mIsDirectConnection = isDirectConnection;
+            mTransport = transport;
+            mOpportunistic = opportunistic;
+            mAutoMtuEnabled = autoMtuEnabled;
+        }
+
+        public InnerParcel(BluetoothGattConnectionSettings gattConectionSettings) {
+            this(
+                    !gattConectionSettings.isAutoConnectEnabled(),
+                    gattConectionSettings.getTransport(),
+                    gattConectionSettings.isOpportunisticEnabled(),
+                    gattConectionSettings.isAutomaticMtuEnabled());
+        }
+
+        @RequiresNoPermission
+        public boolean isDirectConnection() {
+            return mIsDirectConnection;
+        }
+
+        @RequiresNoPermission
+        public int getTransport() {
+            return mTransport;
+        }
+
+        @RequiresNoPermission
+        public boolean isOpportunistic() {
+            return mOpportunistic;
+        }
+
+        @RequiresNoPermission
+        public boolean isAutoMtuEnabled() {
+            return mAutoMtuEnabled;
+        }
+
+        @Override
+        public int describeContents() {
+            return 0;
+        }
+
+        @Override
+        public void writeToParcel(@NonNull Parcel out, int flags) {
+            out.writeBoolean(mIsDirectConnection);
+            out.writeInt(mTransport);
+            out.writeBoolean(mOpportunistic);
+            out.writeBoolean(mAutoMtuEnabled);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (o == null || getClass() != o.getClass()) return false;
+            InnerParcel that = (InnerParcel) o;
+            return mIsDirectConnection == that.mIsDirectConnection
+                    && mTransport == that.mTransport
+                    && mOpportunistic == that.mOpportunistic
+                    && mAutoMtuEnabled == that.mAutoMtuEnabled;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(
+                    mIsDirectConnection, mTransport, mOpportunistic, mAutoMtuEnabled);
+        }
+
+        public static final @NonNull Parcelable.Creator<InnerParcel> CREATOR =
+                new Creator<InnerParcel>() {
+                    @Override
+                    public InnerParcel createFromParcel(Parcel in) {
+                        return new InnerParcel(in);
+                    }
+
+                    @Override
+                    public InnerParcel[] newArray(int size) {
+                        return new InnerParcel[size];
+                    }
+                };
     }
 }

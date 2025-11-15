@@ -21,6 +21,7 @@ import android.app.compat.CompatChanges
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattConnectionSettings
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothGattCallback
@@ -313,7 +314,6 @@ class GattServiceTest(flags: FlagsWrapper) {
 
     @Test
     fun clientConnect() {
-        val addressType = BluetoothDevice.ADDRESS_TYPE_RANDOM
         val isDirect = false
         val transport = 2
         val opportunistic = true
@@ -322,11 +322,12 @@ class GattServiceTest(flags: FlagsWrapper) {
         service.clientConnect(
             gattCallback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             source,
         )
 
@@ -334,7 +335,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .gattClientConnect(
                 CLIENT_IF,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,
@@ -345,7 +346,6 @@ class GattServiceTest(flags: FlagsWrapper) {
 
     @Test
     fun clientConnect_withCrossDeviceAccessServiceTag_setsPreferRelaxMode() {
-        val addressType = BluetoothDevice.ADDRESS_TYPE_RANDOM
         val isDirect = false
         val transport = 2
         val opportunistic = true
@@ -360,11 +360,12 @@ class GattServiceTest(flags: FlagsWrapper) {
         service.clientConnect(
             gattCallback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             tagSource,
         )
 
@@ -372,7 +373,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .gattClientConnect(
                 CLIENT_IF,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,
@@ -387,7 +388,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     fun clientConnectOverLeFailed() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))
         assumeTrue(SdkLevel.isAtLeastC())
-        val addressType = BluetoothDevice.ADDRESS_TYPE_RANDOM
         val isDirect = true
         val transport = BluetoothDevice.TRANSPORT_LE
         val opportunistic = false
@@ -400,11 +400,12 @@ class GattServiceTest(flags: FlagsWrapper) {
         service.clientConnect(
             gattCallback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             source,
         )
 
@@ -413,7 +414,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .gattClientConnect(
                 CLIENT_IF,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,
@@ -437,7 +438,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     fun clientConnectDisconnectOverLe() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))
         assumeTrue(SdkLevel.isAtLeastC())
-        val addressType = BluetoothDevice.ADDRESS_TYPE_RANDOM
         val isDirect = true
         val transport = BluetoothDevice.TRANSPORT_LE
         val opportunistic = false
@@ -450,11 +450,12 @@ class GattServiceTest(flags: FlagsWrapper) {
         service.clientConnect(
             gattCallback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             source,
         )
 
@@ -463,7 +464,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .gattClientConnect(
                 CLIENT_IF,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,
@@ -483,7 +484,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     fun clientConnectOverLeDisconnectedByRemote() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))
         assumeTrue(SdkLevel.isAtLeastC())
-        val addressType = BluetoothDevice.ADDRESS_TYPE_RANDOM
         val isDirect = true
         val transport = BluetoothDevice.TRANSPORT_LE
         val opportunistic = false
@@ -496,11 +496,12 @@ class GattServiceTest(flags: FlagsWrapper) {
         service.clientConnect(
             gattCallback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             source,
         )
 
@@ -509,7 +510,7 @@ class GattServiceTest(flags: FlagsWrapper) {
             .gattClientConnect(
                 CLIENT_IF,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,

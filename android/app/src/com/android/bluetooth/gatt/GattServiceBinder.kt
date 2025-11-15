@@ -22,6 +22,7 @@ import android.annotation.RequiresPermission
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattConnectionSettings
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothStatusCodes.ERROR_PROFILE_SERVICE_NOT_BOUND
@@ -87,25 +88,10 @@ class GattServiceBinder(internal var gattService: GattService?) :
     override fun clientConnect(
         callback: IBluetoothGattCallback,
         device: BluetoothDevice,
-        addressType: Int,
-        isDirect: Boolean,
-        transport: Int,
-        opportunistic: Boolean,
-        autoMtuEnabled: Boolean,
+        innerParcel: BluetoothGattConnectionSettings.InnerParcel,
         source: AttributionSource,
     ) {
-        onGattThreadEnforceConnect(source) {
-            clientConnect(
-                callback,
-                device,
-                addressType,
-                isDirect,
-                transport,
-                opportunistic,
-                autoMtuEnabled,
-                source,
-            )
-        }
+        onGattThreadEnforceConnect(source) { clientConnect(callback, device, innerParcel, source) }
     }
 
     override fun clientDisconnect(

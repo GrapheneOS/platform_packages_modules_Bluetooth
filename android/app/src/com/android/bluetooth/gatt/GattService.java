@@ -48,6 +48,7 @@ import android.app.compat.CompatChanges;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattConnectionSettings;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothProfile;
@@ -798,11 +799,7 @@ public class GattService extends ProfileService {
     void clientConnect(
             IBluetoothGattCallback callback,
             BluetoothDevice device,
-            int addressType,
-            boolean isDirect,
-            int transport,
-            boolean opportunistic,
-            boolean autoMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel innerParcel,
             AttributionSource source) {
         enforceGattThread();
         var clientApp = mClientMap.getByCallbackId(callback);
@@ -816,14 +813,13 @@ public class GattService extends ProfileService {
         Log.d(
                 TAG,
                 ("clientConnect(): device=" + device)
-                        + (", transport=" + transportToString(transport))
-                        + (", addressType=" + addressType)
-                        + (", isDirect=" + isDirect)
-                        + (", opportunistic=" + opportunistic)
-                        + (", autoMtuEnabled=" + autoMtuEnabled)
+                        + ("Gatt Connection Settings: " + innerParcel)
                         + (", tag=" + tag)
                         + (", preferRelaxMode=" + preferRelaxMode));
         final var clientIf = clientApp.getId();
+        boolean isDirect = innerParcel.isDirectConnection();
+        boolean opportunistic = innerParcel.isOpportunistic();
+        int transport = innerParcel.getTransport();
         mMetricsReporter.logAppPackage(clientIf, device, source.getUid());
         mMetricsReporter.logClientForegroundInfo(source.getUid(), isDirect);
         mMetricsReporter.logConnectionStateChange(
@@ -880,12 +876,12 @@ public class GattService extends ProfileService {
         mNativeInterface.gattClientConnect(
                 clientIf,
                 device,
-                addressType,
+                device.getAddressType(),
                 isDirect,
                 transport,
                 opportunistic,
                 preferRelaxMode,
-                autoMtuEnabled);
+                innerParcel.isAutoMtuEnabled());
     }
 
     void clientDisconnect(

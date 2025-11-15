@@ -304,11 +304,8 @@ public final class BluetoothGatt implements BluetoothProfile {
                 mService.clientConnect(
                         mBluetoothGattCallback,
                         mDevice,
-                        mDevice.getAddressType(),
-                        !mAutoConnect,
-                        mTransport,
-                        mOpportunistic,
-                        isAutoMtuEnabled,
+                        new BluetoothGattConnectionSettings.InnerParcel(
+                                !mAutoConnect, mTransport, mOpportunistic, isAutoMtuEnabled),
                         mAttributionSource);
             } catch (RemoteException e) {
                 Log.e(TAG, "", e);
@@ -1117,11 +1114,8 @@ public final class BluetoothGatt implements BluetoothProfile {
             mService.clientConnect(
                     mBluetoothGattCallback,
                     mDevice,
-                    mDevice.getAddressType(),
-                    !mAutoConnect,
-                    mTransport,
-                    mOpportunistic,
-                    isAutoMtuEnabled,
+                    new BluetoothGattConnectionSettings.InnerParcel(
+                            !mAutoConnect, mTransport, mOpportunistic, isAutoMtuEnabled),
                     mAttributionSource);
             return true;
         } catch (RemoteException e) {
@@ -2213,4 +2207,5 @@ public final class BluetoothGatt implements BluetoothProfile {
         throw new UnsupportedOperationException(
                 "Use BluetoothManager#getDevicesMatchingConnectionStates instead.");
     }
+
 }

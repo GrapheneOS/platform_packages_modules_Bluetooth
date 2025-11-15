@@ -17,6 +17,7 @@
 package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGattConnectionSettings
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.IBluetoothGattCallback
@@ -126,22 +127,24 @@ class GattServiceBinderTest {
         binder.clientConnect(
             callback,
             device,
-            addressType,
-            isDirect,
-            transport,
-            opportunistic,
-            isAutomaticMtuEnabled,
+            BluetoothGattConnectionSettings.InnerParcel(
+                isDirect,
+                transport,
+                opportunistic,
+                isAutomaticMtuEnabled,
+            ),
             source,
         )
         verify(service)
             .clientConnect(
                 callback,
                 device,
-                addressType,
-                isDirect,
-                transport,
-                opportunistic,
-                isAutomaticMtuEnabled,
+                BluetoothGattConnectionSettings.InnerParcel(
+                    isDirect,
+                    transport,
+                    opportunistic,
+                    isAutomaticMtuEnabled,
+                ),
                 source,
             )
     }
