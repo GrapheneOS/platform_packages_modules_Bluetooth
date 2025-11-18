@@ -584,3 +584,14 @@ flag {
     }
 }
 
+
+
+flag {
+    name: "leaudio_dynamic_direction_opening_by_default"
+    namespace: "bluetooth"
+    description: "Remove dependency on GMAP-enabled remote devices"
+    bug: "510968128"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
