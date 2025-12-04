@@ -20,3 +20,6 @@
 //! Broadcast Sources and managing the lifecycle of Broadcast Isochronous Groups (BIG).
 
 mod configuration_provider;
+pub mod traits;
+
+pub use traits::{LeAudioBroadcastSink, LeAudioBroadcastSinkCallbacks};
