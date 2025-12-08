@@ -18,6 +18,7 @@
 //!
 //! This module contains the core logic for LE Audio features.
 
+pub mod broadcast_sink;
 pub mod iso_manager;
 pub mod periodic_advertising_sync;
 pub mod types;

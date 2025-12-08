@@ -161,6 +161,17 @@ pub struct CodecId {
     pub vendor_specific_codec_id: u16,
 }
 
+/// Parameters for configuring a data path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigureDataPathParameters {
+    /// Data path direction.
+    pub data_path_dir: DataPathDirection,
+    /// Data path ID.
+    pub data_path_id: DataPathId,
+    /// Vendor specific configuration.
+    pub vendor_specific_config: Vec<u8>,
+}
+
 /// Parameters for setting up an ISO data path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetupIsoDataPathParameters {

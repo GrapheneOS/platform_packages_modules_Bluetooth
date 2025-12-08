@@ -36,6 +36,7 @@ rust_defaults {
         "libfutures",
         "liblog_rust",
         "libnum_traits",
+        "libonce_cell",
         "libpdl_runtime",
         "libthiserror",
         "libtokio",

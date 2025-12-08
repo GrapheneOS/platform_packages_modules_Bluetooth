@@ -24,7 +24,9 @@ use std::time::Duration;
 use std::{fmt, io};
 use thiserror::Error;
 
-use crate::le_audio::iso_manager::traits::CodecId;
+use crate::le_audio::iso_manager::traits::{
+    CodecId, ConfigureDataPathParameters, DataPathDirection, DataPathId, SetupIsoDataPathParameters,
+};
 use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
 use crate::pdl::hci::AddressType;
 use crate::{Address, Uuid, pdl};
@@ -1485,6 +1487,69 @@ impl fmt::Debug for BroadcastSinkStatus {
         fmt::Display::fmt(self, f)
     }
 }
+
+// --- LE Audio Configuration ---
+
+/// Complete configuration for an LE Audio Data Path.
+/// This acts as a factory to generate HCI command parameters defined in traits.rs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeAudioDataPathConfiguration {
+    /// The ID of the data path.
+    pub data_path_id: DataPathId,
+    /// Codec ID used for HCI layer.
+    pub codec_id: CodecId,
+    /// Controller delay.
+    pub controller_delay: Duration,
+    /// Codec-specific configuration.
+    pub codec_configuration: Vec<u8>,
+    /// Vendor specific data path configuration (HCI_Configure_Data_Path).
+    pub vendor_specific_config: Vec<u8>,
+    /// The logical audio coding format (e.g., 0x06 for LC3), used by software codecs.
+    pub logical_coding_format: u8,
+}
+
+impl LeAudioDataPathConfiguration {
+    /// Returns the logical CodecId (e.g., LC3) used by software encoders/decoders.
+    pub fn get_logical_codec_id(&self) -> CodecId {
+        CodecId {
+            coding_format: self.logical_coding_format,
+            company_id: 0x0000,
+            vendor_specific_codec_id: 0x0000,
+        }
+    }
+
+    /// Generates parameters for the HCI_Configure_Data_Path command.
+    pub fn to_configure_params(
+        &self,
+        data_path_dir: DataPathDirection,
+    ) -> ConfigureDataPathParameters {
+        ConfigureDataPathParameters {
+            data_path_dir,
+            data_path_id: self.data_path_id,
+            vendor_specific_config: self.vendor_specific_config.clone(),
+        }
+    }
+
+    /// Generates parameters for the HCI_LE_Setup_ISO_Data_Path command.
+    pub fn to_setup_params(&self, data_path_dir: DataPathDirection) -> SetupIsoDataPathParameters {
+        SetupIsoDataPathParameters {
+            data_path_dir,
+            data_path_id: self.data_path_id,
+            codec_id: self.codec_id,
+            controller_delay: self.controller_delay,
+            codec_configuration: self.codec_configuration.clone(),
+        }
+    }
+}
+
+/// LC3 Codec ID.
+pub const LE_AUDIO_CODEC_ID_LC3: CodecId =
+    CodecId { coding_format: 0x06, company_id: 0x0000, vendor_specific_codec_id: 0x0000 };
+
+/// Transparent Codec ID. This indicates that the controller does not do any
+/// transcoding or resampling.
+pub const LE_AUDIO_CODEC_ID_TRANSPARENT: CodecId =
+    CodecId { coding_format: 0x03, company_id: 0x0000, vendor_specific_codec_id: 0x0000 };
 
 #[cfg(test)]
 mod test {
