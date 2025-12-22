@@ -19,14 +19,15 @@
 use bluetooth_macros::bt_handle;
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
+use pdl_runtime::Packet;
 use std::time::Duration;
 use std::{fmt, io};
 use thiserror::Error;
 
-use crate::Address;
 use crate::le_audio::iso_manager::traits::CodecId;
 use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
 use crate::pdl::hci::AddressType;
+use crate::{Address, Uuid, pdl};
 
 // --- Error Handling ---
 
@@ -36,6 +37,9 @@ pub enum Error {
     /// Data is too short or malformed.
     #[error("Truncated data")]
     TruncatedData,
+    /// The value encountered is invalid or unsupported.
+    #[error("Invalid value")]
+    InvalidValue,
 }
 
 /// Type alias for LE Audio results.
@@ -368,7 +372,7 @@ impl fmt::Display for AudioContext {
 
 // --- Codec_Specific_Configuration LTV (Assigned_Numbers - 6.12.5)---
 
-/// LTV Type for Codec Specific Configuration.
+/// LTV Type for Codec Specific Configuration (BAP v1.0.1, Section 5.2).
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
 pub enum CodecSpecificLtvType {
@@ -1012,6 +1016,16 @@ impl fmt::Display for Metadata {
     }
 }
 
+// Common Data Types (Assigned_Numbers - 2.3)
+
+/// Service Data - 16-bit UUID
+pub const AD_TYPES_SERVICE_DATA: u8 = 0x16;
+
+// --- Service UUIDs ---
+
+/// Basic Audio Announcement Service UUID (BAP)
+pub const UUID_BASIC_AUDIO_ANNOUNCEMENT_SERVICE: Uuid = Uuid::uuid16(0x1851);
+
 // --- BroadcastMetadata and BASE Structures (BAP_v1.0.2 - 3.7.2.2) ---
 
 /// Represents the Broadcast Audio Source Endpoint (BASE) structure at Level 1: Group level.
@@ -1025,6 +1039,37 @@ pub struct BroadcastAudioSourceEndpoint {
     pub presentation_delay: Duration,
     /// Level 2: Subgroup level configurations. A group shall have at least one subgroup.
     pub subgroups: Vec<BroadcastAudioSourceEndpointSubgroup>,
+}
+
+impl BroadcastAudioSourceEndpoint {
+    /// Parses the Basic Audio Announcement data from raw BASE service data bytes.
+    pub fn decode_from_base_service_data(data: &[u8]) -> Result<Self> {
+        let packet = pdl::le_audio::BroadcastAudioSourceEndpoint::decode_full(data)
+            .map_err(|_| Error::InvalidValue)?;
+
+        Ok(Self {
+            presentation_delay: Duration::from_micros(packet.presentation_delay as u64),
+            subgroups: packet
+                .subgroups
+                .iter()
+                .map(|subgroup| subgroup.try_into())
+                .collect::<Result<Vec<_>>>()?,
+        })
+    }
+
+    /// Extracts and parses BAP BASE from raw advertising data.
+    pub fn decode_from_advertising_data(data: &[u8]) -> Result<Option<Self>> {
+        for entry in LtvIterator::new(data) {
+            let entry = entry?;
+            if entry.r#type == AD_TYPES_SERVICE_DATA && entry.value.len() >= 2 {
+                let uuid = u16::from_le_bytes([entry.value[0], entry.value[1]]);
+                if Uuid::uuid16(uuid) == UUID_BASIC_AUDIO_ANNOUNCEMENT_SERVICE {
+                    return Ok(Some(Self::decode_from_base_service_data(&entry.value[2..])?));
+                }
+            }
+        }
+        Ok(None)
+    }
 }
 
 impl fmt::Display for BroadcastAudioSourceEndpoint {
@@ -1058,6 +1103,30 @@ pub struct BroadcastAudioSourceEndpointSubgroup {
     pub bis_configs: Vec<BroadcastAudioSourceEndpointBis>,
 }
 
+impl TryFrom<&pdl::le_audio::BroadcastAudioSourceEndpointSubgroup>
+    for BroadcastAudioSourceEndpointSubgroup
+{
+    type Error = Error;
+    fn try_from(subgroup: &pdl::le_audio::BroadcastAudioSourceEndpointSubgroup) -> Result<Self> {
+        Ok(Self {
+            codec_id: CodecId {
+                coding_format: subgroup.codec_id.coding_format,
+                company_id: subgroup.codec_id.company_id,
+                vendor_specific_codec_id: subgroup.codec_id.vendor_specific_codec_id,
+            },
+            codec_specific_config: CodecSpecificConfiguration::decode(
+                &subgroup.codec_specific_configs,
+            )?,
+            metadata: Metadata::decode(&subgroup.metadata)?,
+            bis_configs: subgroup
+                .bis_configs
+                .iter()
+                .map(|bis| bis.try_into())
+                .collect::<Result<Vec<_>>>()?,
+        })
+    }
+}
+
 impl fmt::Display for BroadcastAudioSourceEndpointSubgroup {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -1080,6 +1149,16 @@ pub struct BroadcastAudioSourceEndpointBis {
     /// BIS-specific codec parameters. According to BAP Rule 4, parameters at Level 3
     /// override identical parameters defined at Level 2 for this specific BIS.
     pub codec_specific_config: CodecSpecificConfiguration,
+}
+
+impl TryFrom<&pdl::le_audio::BroadcastAudioSourceEndpointBis> for BroadcastAudioSourceEndpointBis {
+    type Error = Error;
+    fn try_from(bis: &pdl::le_audio::BroadcastAudioSourceEndpointBis) -> Result<Self> {
+        Ok(Self {
+            bis_index: bis.bis_index,
+            codec_specific_config: CodecSpecificConfiguration::decode(&bis.codec_specific_configs)?,
+        })
+    }
 }
 
 impl fmt::Display for BroadcastAudioSourceEndpointBis {
@@ -1694,5 +1773,111 @@ mod test {
         let expected =
             vec![0x03, 0x01, 0x04, 0x00, 0x05, 0x03, b'T', b'e', b's', b't', 0x02, 0x08, 0x01];
         expect_that!(encoded, eq(&expected));
+    }
+
+    #[googletest::test]
+    fn parsing_empty_basic_audio_announcement_returns_decode_error() {
+        // Verify that providing an empty buffer to the announcement parser correctly results in
+        // an InvalidValue error instead of panicking.
+        let data = vec![];
+        let result = BroadcastAudioSourceEndpoint::decode_from_base_service_data(&data);
+        expect_that!(result, err(matches_pattern!(Error::InvalidValue)));
+    }
+
+    #[googletest::test]
+    fn parsing_valid_basic_audio_announcement_returns_expected_structure() {
+        // Verify that a correctly formatted BASE buffer is parsed into a complete
+        // BroadcastAudioSourceEndpoint structure with subgroups and BIS configurations.
+        let data = vec![
+            0x02, 0x01, 0x00, // Presentation Delay (LE: 0x000102)
+            0x01, // Num Subgroups
+            0x01, // Num BIS
+            0x06, // Codec ID (LC3)
+            0x00, 0x00, // Company ID
+            0x00, 0x00, // Vendor Codec ID
+            0x03, // Codec Config Len
+            0x02, 0x01, 0x03, // LTV: Sampling Freq (16kHz)
+            0x00, // Metadata Len
+            0x01, // BIS Index
+            0x00, // BIS Codec Config Len
+        ];
+
+        let base = BroadcastAudioSourceEndpoint::decode_from_base_service_data(&data)
+            .expect("Should parse valid data");
+        expect_that!(base.presentation_delay, eq(Duration::from_micros(0x000102)));
+        expect_that!(base.subgroups.len(), eq(1));
+
+        let subgroup = &base.subgroups[0];
+        expect_that!(subgroup.codec_id.coding_format, eq(0x06));
+        expect_that!(
+            subgroup.codec_specific_config.sampling_frequency,
+            some(eq(SamplingFrequency::Hz16000))
+        );
+    }
+
+    #[googletest::test]
+    fn parsing_truncated_basic_audio_announcement_returns_decode_error() {
+        // Verify that a BASE buffer that ends prematurely (missing codec ID) causes a
+        // decoding error.
+        let data = vec![
+            0x02, 0x01, 0x00, // Presentation Delay
+            0x01, // Num Subgroups
+            0x01, // Num BIS
+        ];
+        let result = BroadcastAudioSourceEndpoint::decode_from_base_service_data(&data);
+        expect_that!(result, err(matches_pattern!(Error::InvalidValue)));
+    }
+
+    #[googletest::test]
+    fn extraction_from_adv_data_returns_base_when_service_uuid_matches() {
+        // Verify that the parser correctly locates and extracts BAP BASE data from a raw
+        // advertising data stream when the correct Service Data UUID (0x1851) is present.
+        let mut data = vec![
+            0x02, 0x01, 0x06, // Flags structure
+            0x11, 0x16, 0x51, 0x18, // BAP Service Data Header (0x16, UUID: 0x1851)
+        ];
+        let base_data = vec![
+            0x02, 0x01, 0x00, // Presentation Delay
+            0x01, // Num Subgroups
+            0x01, // Num BIS
+            0x06, // Codec ID
+            0x00, 0x00, 0x00, 0x00, // Company and Vendor IDs
+            0x00, // Codec Config Len
+            0x00, // Metadata Len
+            0x01, // BIS Index
+            0x00, // BIS Codec Config Len
+        ];
+        data.extend(base_data);
+
+        let result = BroadcastAudioSourceEndpoint::decode_from_advertising_data(&data);
+        expect_that!(
+            result,
+            ok(some(matches_pattern!(BroadcastAudioSourceEndpoint {
+                presentation_delay: eq(&Duration::from_micros(0x000102)),
+                subgroups: len(eq(1)),
+            })))
+        );
+    }
+
+    #[googletest::test]
+    fn extraction_from_adv_data_fails_when_bap_service_uuid_is_missing() {
+        // Verify that the parser returns Ok(None) when the advertising data contains
+        // other service data but not the required BAP Service UUID.
+        let data = vec![
+            0x04, 0x16, 0xAA, 0xBB, 0xCC, // Different Service Data (UUID: 0xBBAA, data: 0xCC)
+        ];
+        let result = BroadcastAudioSourceEndpoint::decode_from_advertising_data(&data);
+        expect_that!(result, ok(none()));
+    }
+
+    #[googletest::test]
+    fn extraction_from_adv_data_fails_on_malformed_structures() {
+        // Verify that malformed advertising structures (length mismatch) are detected and
+        // reported as a TruncatedData error.
+        let data = vec![
+            0xFF, 0x01, 0x02, // Structure claims 255 bytes, but only 2 follow.
+        ];
+        let result = BroadcastAudioSourceEndpoint::decode_from_advertising_data(&data);
+        expect_that!(result, err(matches_pattern!(Error::TruncatedData)));
     }
 }
