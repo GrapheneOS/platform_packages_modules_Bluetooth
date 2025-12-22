@@ -57,6 +57,7 @@ rust_library {
         "src/lib.rs",
         // Generated sources must come second, this comment prevents bpfmt from breaking us.
         ":bluetooth_hci_rust_packets",
+        ":bluetooth_le_audio_rust_packets",
     ],
     host_supported: true,
 }
@@ -71,6 +72,7 @@ rust_test {
         "src/lib.rs",
         // Generated sources must come second, this comment prevents bpfmt from breaking us.
         ":bluetooth_hci_rust_packets",
+        ":bluetooth_le_audio_rust_packets",
     ],
     host_supported: true,
     target: {

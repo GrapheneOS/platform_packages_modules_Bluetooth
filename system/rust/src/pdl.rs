@@ -18,3 +18,5 @@
 
 /// Host Controller Interface (HCI) packets and common types.
 pub mod hci;
+/// LE Audio related profiles packets.
+pub mod le_audio;

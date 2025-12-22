@@ -1,0 +1,35 @@
+little_endian_packets
+
+// BASE level 3, Bis config.
+struct BroadcastAudioSourceEndpointBis {
+    bis_index: 8,
+    _count_(codec_specific_configs): 8,
+    codec_specific_configs: 8[],
+}
+
+struct CodecId {
+    coding_format: 8,
+    company_id: 16,
+    vendor_specific_codec_id: 16,
+}
+
+// BASE level 2, Subgroup config.
+struct BroadcastAudioSourceEndpointSubgroup {
+    _count_(bis_configs): 8,
+    codec_id: CodecId,
+
+    _count_(codec_specific_configs): 8,
+    codec_specific_configs: 8[],
+
+    _count_(metadata): 8,
+    metadata: 8[],
+
+    bis_configs: BroadcastAudioSourceEndpointBis[],
+}
+
+// BASE level 1, root.
+packet BroadcastAudioSourceEndpoint {
+    presentation_delay: 24,
+    _count_(subgroups): 8,
+    subgroups: BroadcastAudioSourceEndpointSubgroup[],
+}
