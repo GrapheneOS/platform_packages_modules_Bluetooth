@@ -21,5 +21,6 @@
 
 mod configuration_provider;
 pub mod traits;
+mod worker;
 
 pub use traits::{LeAudioBroadcastSink, LeAudioBroadcastSinkCallbacks};
