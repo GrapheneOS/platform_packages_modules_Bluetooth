@@ -162,6 +162,8 @@ struct btif_dm_pairing_cb_t {
   uint8_t autopair_attempts;
   uint8_t timeout_retries;
   uint8_t is_local_initiated;
+  // TODO b/474029825: Remove sdp_attempts when doing flag cleanup
+  // for com_android_bluetooth_flags_pairing_decoupled
   uint8_t sdp_attempts;
   bool is_le_only;
   bool is_le_nc; /* LE Numeric comparison */
@@ -172,6 +174,8 @@ struct btif_dm_pairing_cb_t {
   PairingType pairing_type;
   bool is_repairing;
 
+  // TODO b/474029825: Remove ServiceDiscoveryState entirely when doing flag cleanup
+  // for com_android_bluetooth_flags_pairing_decoupled
   enum ServiceDiscoveryState { NOT_STARTED, SCHEDULED, FINISHED };
 
   ServiceDiscoveryState gatt_over_le;
@@ -319,7 +323,7 @@ static bool is_empty_128bit(uint8_t* data) {
   return !memcmp(zero, data, sizeof(zero));
 }
 
-static bool is_bonding_or_sdp() {
+static bool is_pairing() {
   return pairing_cb.state == BT_BOND_STATE_BONDING ||
          (pairing_cb.state == BT_BOND_STATE_BONDED && pairing_cb.sdp_attempts);
 }
@@ -761,22 +765,33 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
             pairing_cb.fail_reason, pairing_initiator);
   }
 
-  if ((state == BT_BOND_STATE_NONE) && (pairing_cb.bd_addr != bd_addr) && is_bonding_or_sdp()) {
+  if ((state == BT_BOND_STATE_NONE) && (pairing_cb.bd_addr != bd_addr) && is_pairing()) {
     log::warn("Ignoring bond state changed for unexpected device: {} pairing: {}", bd_addr,
               pairing_cb.bd_addr);
     return;
   }
 
-  if (state == BT_BOND_STATE_BONDING ||
-      (state == BT_BOND_STATE_BONDED &&
-       (pairing_cb.sdp_attempts > 0 ||
-        pairing_cb.gatt_over_le == btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED))) {
-    // Save state for the device is bonding or SDP or GATT over LE discovery
-    pairing_cb.state = state;
-    pairing_cb.bd_addr = bd_addr;
-    pairing_cb.is_repairing = btm_is_bond_lost(bd_addr);
+  if (com_android_bluetooth_flags_pairing_decoupled()) {
+    if (state == BT_BOND_STATE_BONDING) {
+      // Save state for the device if it is bonding
+      pairing_cb.state = state;
+      pairing_cb.bd_addr = bd_addr;
+      pairing_cb.is_repairing = btm_is_bond_lost(bd_addr);
+    } else {
+      clear_pairing_cb();
+    }
   } else {
-    clear_pairing_cb();
+    if (state == BT_BOND_STATE_BONDING ||
+        (state == BT_BOND_STATE_BONDED &&
+         (pairing_cb.sdp_attempts > 0 ||
+          pairing_cb.gatt_over_le == btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED))) {
+      // Save state for the device is bonding or SDP or GATT over LE discovery
+      pairing_cb.state = state;
+      pairing_cb.bd_addr = bd_addr;
+      pairing_cb.is_repairing = btm_is_bond_lost(bd_addr);
+    } else {
+      clear_pairing_cb();
+    }
   }
 }
 
@@ -907,20 +922,45 @@ bool is_device_le_audio_capable(const RawAddress bd_addr) {
   return false;
 }
 
-/* use to check if device is LE Audio Capable during bonding */
-bool is_le_audio_capable_during_service_discovery(const RawAddress& bd_addr) {
+/* use to check if device is LE Audio Capable during pairing or service discovery */
+bool is_le_audio_capable(const RawAddress& bd_addr) {
   if (!GetInterfaceToProfiles()->profileSpecific_HACK->IsLeAudioClientRunning()) {
     /* If LE Audio profile is not enabled, do nothing. */
     return false;
   }
 
-  if (bd_addr != pairing_cb.bd_addr && bd_addr != pairing_cb.static_bdaddr) {
-    return false;
+  RawAddress identity_addr = bd_addr;
+  bool identity_addr_found = false;
+
+  if (!pairing_cb.bd_addr.IsEmpty()) {
+    if (bd_addr == pairing_cb.bd_addr) {
+      identity_addr = !pairing_cb.static_bdaddr.IsEmpty() ? pairing_cb.static_bdaddr : bd_addr;
+      identity_addr_found = true;
+    } else if (!pairing_cb.static_bdaddr.IsEmpty() && bd_addr == pairing_cb.static_bdaddr) {
+      identity_addr = pairing_cb.static_bdaddr;
+      identity_addr_found = true;
+    }
   }
 
-  if (btif_check_cod_le_audio(bd_addr) || metadata_cb.le_audio_cache.contains(bd_addr) ||
-      metadata_cb.le_audio_cache.contains(pairing_cb.bd_addr) ||
-      BTA_DmCheckLeAudioCapable(bd_addr)) {
+  if (!identity_addr_found) {
+    const BtmDevice* btm_device = btm_find_dev(bd_addr);
+    if (btm_device != nullptr && !btm_device->ble.identity_address_with_type.bda.IsEmpty()) {
+      identity_addr = btm_device->ble.identity_address_with_type.bda;
+      identity_addr_found = true;
+    }
+  }
+
+  if (metadata_cb.le_audio_cache.contains(bd_addr) ||
+      (identity_addr_found && metadata_cb.le_audio_cache.contains(identity_addr))) {
+    return true;
+  }
+
+  if (btif_check_cod_le_audio(bd_addr)) {
+    return true;
+  }
+
+  if (BTA_DmCheckLeAudioCapable(bd_addr) ||
+      (identity_addr_found && BTA_DmCheckLeAudioCapable(identity_addr))) {
     return true;
   }
 
@@ -1418,8 +1458,9 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
                              pairing_cb.pairing_type);
         }
 
-        if (pairing_cb.sdp_over_classic ==
-            btif_dm_pairing_cb_t::ServiceDiscoveryState::NOT_STARTED) {
+        if (!com_android_bluetooth_flags_pairing_decoupled() &&
+            pairing_cb.sdp_over_classic ==
+                    btif_dm_pairing_cb_t::ServiceDiscoveryState::NOT_STARTED) {
           pairing_cb.sdp_over_classic = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
 
           /*  Check SDP needs to be delayed for this device  */
@@ -2182,9 +2223,9 @@ static void btif_merge_existing_uuids(const RawAddress& addr, std::set<Uuid>* uu
   }
 }
 
-static void btif_on_service_discovery_results(RawAddress bd_addr,
-                                              const std::vector<bluetooth::Uuid>& uuids_param,
-                                              tBTA_STATUS result) {
+static void btif_on_service_discovery_results_(RawAddress bd_addr,
+                                               const std::vector<bluetooth::Uuid>& uuids_param,
+                                               tBTA_STATUS result) {
   std::set<Uuid> uuids;
   bool a2dp_sink_capable = false;
 
@@ -2275,7 +2316,7 @@ static void btif_on_service_discovery_results(RawAddress bd_addr,
    * before before passing services to upper layers. */
   if (results_for_bonding_device && a2dp_sink_capable &&
       pairing_cb.gatt_over_le != btif_dm_pairing_cb_t::ServiceDiscoveryState::FINISHED &&
-      is_le_audio_capable_during_service_discovery(bd_addr)) {
+      is_le_audio_capable(bd_addr)) {
     skip_reporting_wait_for_le = true;
   }
 
@@ -2348,10 +2389,89 @@ static void btif_on_service_discovery_results(RawAddress bd_addr,
   }
 }
 
-static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid>& services,
-                                 bool is_transport_le) {
+static void btif_on_service_discovery_results(RawAddress bd_addr,
+                                              const std::vector<bluetooth::Uuid>& uuids_param,
+                                              tBTA_STATUS result) {
+  if (!com_android_bluetooth_flags_pairing_decoupled()) {
+    btif_on_service_discovery_results_(bd_addr, uuids_param, result);
+    return;
+  }
+
+  std::set<Uuid> uuids;
+
+  std::vector<uint8_t> bredr_property_value;
+  std::vector<uint8_t> le_property_value;
+  bt_property_t uuid_props[2] = {};
+  bt_property_t& bredr_prop = uuid_props[0];
+  bt_property_t& le_prop = uuid_props[1];
+
+  if (result == BTA_SUCCESS && !uuids_param.empty()) {
+    log::info("New UUIDs for {}", bd_addr);
+    for (const auto& uuid : uuids_param) {
+      if (btif_should_ignore_uuid(uuid)) {
+        continue;
+      }
+      log::info("uuid:{}", uuid.ToString());
+      uuids.insert(uuid);
+    }
+
+    RawAddress identity_addr = bd_addr;
+    const BtmDevice* btm_device = btm_find_dev(bd_addr);
+    if (btm_device != nullptr && !btm_device->ble.identity_address_with_type.bda.IsEmpty()) {
+      identity_addr = btm_device->ble.identity_address_with_type.bda;
+    }
+
+    btif_merge_existing_uuids(bd_addr, &uuids);
+    if (bd_addr != identity_addr) {
+      btif_merge_existing_uuids(identity_addr, &uuids);
+    }
+
+    bredr_property_value.reserve(Uuid::kNumBytes128 * uuids.size());
+    for (auto& uuid : uuids) {
+      auto uuid_128bit = uuid.To128BitBE();
+      bredr_property_value.insert(bredr_property_value.end(), uuid_128bit.begin(),
+                                  uuid_128bit.end());
+    }
+
+    bredr_prop = {BT_PROPERTY_UUIDS, static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
+                  (void*)bredr_property_value.data()};
+
+    bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &bredr_prop);
+    ASSERTC(ret == BT_STATUS_SUCCESS, "storing remote classic services failed", ret);
+
+    std::set<Uuid> le_uuids;
+    btif_merge_existing_uuids(bd_addr, &le_uuids, BT_TRANSPORT_LE);
+    if (bd_addr != identity_addr) {
+      btif_merge_existing_uuids(identity_addr, &le_uuids, BT_TRANSPORT_LE);
+    }
+
+    le_property_value.reserve(Uuid::kNumBytes128 * le_uuids.size());
+    for (auto& uuid : le_uuids) {
+      auto uuid_128bit = uuid.To128BitBE();
+      le_property_value.insert(le_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
+    }
+    le_prop = {BT_PROPERTY_UUIDS_LE, static_cast<int>(Uuid::kNumBytes128 * le_uuids.size()),
+               (void*)le_property_value.data()};
+
+    tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
+    bt_property_t addr_type_prop = {BT_PROPERTY_REMOTE_ADDR_TYPE, sizeof(addr_type), &addr_type};
+    btif_storage_get_remote_device_property(bd_addr, &addr_type_prop);
+
+    /* Send the event to the BTIF */
+    GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
+            BT_STATUS_SUCCESS, bd_addr, addr_type, ARRAY_SIZE(uuid_props), uuid_props);
+  }
+
+  const tBTA_STATUS bta_status = result;
+  BTM_LogHistory(kBtmLogTagSdp, bd_addr, "Discovered services",
+                 std::format("bta_status:{} sdp_uuids:{}", bta_status_text(bta_status),
+                             uuids_param.size()));
+}
+
+static void btif_on_gatt_results_(RawAddress bd_addr, std::vector<bluetooth::Uuid>& services,
+                                  bool is_transport_le) {
   RawAddress static_addr_copy = pairing_cb.static_bdaddr;
-  bool lea_supported = is_le_audio_capable_during_service_discovery(bd_addr);
+  bool lea_supported = is_le_audio_capable(bd_addr);
 
   if (is_transport_le) {
     log::info("New GATT over LE UUIDs for {}", bd_addr);
@@ -2461,6 +2581,133 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
 
   std::vector<uint8_t> bredr_property_value;
 
+  for (auto& uuid : bredr_uuids) {
+    auto uuid_128bit = uuid.To128BitBE();
+    bredr_property_value.insert(bredr_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
+  }
+
+  prop.push_back(bt_property_t{BT_PROPERTY_UUIDS,
+                               static_cast<int>(Uuid::kNumBytes128 * bredr_uuids.size()),
+                               (void*)bredr_property_value.data()});
+
+  /* Send the event to the BTIF */
+  GetInterfaceToProfiles()->events->invoke_remote_device_properties_cb(
+          BT_STATUS_SUCCESS, bd_addr, addr_type, prop.size(), prop.data());
+}
+
+static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid>& services,
+                                 bool is_transport_le) {
+  if (!com_android_bluetooth_flags_pairing_decoupled()) {
+    btif_on_gatt_results_(bd_addr, services, is_transport_le);
+    return;
+  }
+
+  bool lea_supported = is_le_audio_capable(bd_addr);
+
+  if (!is_transport_le) {
+    log::debug("New GATT over SDP UUIDs for {}", bd_addr);
+    BTM_LogHistory(kBtmLogTag, bd_addr, "Discovered GATT services using SDP transport");
+  } else {
+    log::info("New GATT over LE UUIDs for {}", bd_addr);
+    BTM_LogHistory(kBtmLogTag, bd_addr, "Discovered GATT services using LE transport");
+
+    if (lea_supported) {
+      /* LE Audio profile should relax parameters when it connects. If
+       * profile is not enabled, relax parameters after timeout. */
+      log::debug("Scheduling conn params unlock for {}", bd_addr);
+      do_in_main_thread_delayed(
+              base::BindOnce(
+                      [](RawAddress bd_addr) {
+                        stack::l2cap::get_interface().L2CA_LockBleConnParamsForProfileConnection(
+                                bd_addr, false);
+                      },
+                      bd_addr),
+              std::chrono::seconds(15));
+    }
+  }
+
+  std::set<Uuid> uuids;
+  std::string discovered_services_log;
+  for (Uuid uuid : services) {
+    if (btif_is_interesting_le_service(uuid) && !btif_should_ignore_uuid(uuid)) {
+      discovered_services_log +=
+              std::format("[index:{} uuid:{}] ", static_cast<int>(uuids.size()), uuid.ToString());
+      uuids.insert(uuid);
+    }
+  }
+
+  if (uuids.empty()) {
+    log::info("No well known GATT services discovered");
+
+    /* If services were returned as part of SDP discovery, we will
+     * immediately send them with rest of SDP results in
+     * on_service_discovery_results
+     */
+    if (!is_transport_le) {
+      return;
+    }
+
+    if (!lea_supported) {
+      log::info("LE audio not supported, no need to report any UUIDs");
+      return;
+    }
+    log::info("Will return Classic SDP results, if done, to unblock bonding");
+  } else {
+    log::info("Well known GATT services discovered: {}", discovered_services_log);
+  }
+
+  std::vector<bt_property_t> prop;
+  std::vector<uint8_t> property_value;
+
+  property_value.reserve(Uuid::kNumBytes128 * uuids.size());
+  for (auto& uuid : uuids) {
+    auto uuid_128bit = uuid.To128BitBE();
+    property_value.insert(property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
+  }
+
+  prop.push_back(bt_property_t{(is_transport_le) ? BT_PROPERTY_UUIDS_LE : BT_PROPERTY_UUIDS,
+                               static_cast<int>(Uuid::kNumBytes128 * uuids.size()),
+                               (void*)property_value.data()});
+
+  /* Also write this to the NVRAM */
+  bt_status_t ret = btif_storage_set_remote_device_property(bd_addr, &prop[0]);
+  ASSERTC(ret == BT_STATUS_SUCCESS, "storing remote services failed", ret);
+
+  if (!is_transport_le) {
+    /* If services were returned as part of SDP discovery, we will immediately
+     * send them with rest of SDP results in on_service_discovery_results */
+    return;
+  }
+
+  RawAddress static_addr_copy = bd_addr;
+  tBLE_ADDR_TYPE addr_type = BLE_ADDR_PUBLIC;
+
+  const BtmDevice* btm_device = btm_find_dev(bd_addr);
+
+  if (btm_device != nullptr) {
+    addr_type = btm_device->ble.AddressType();
+    if (!btm_device->ble.identity_address_with_type.bda.IsEmpty()) {
+      static_addr_copy = btm_device->ble.identity_address_with_type.bda;
+    }
+  } else if (!pairing_cb.bd_addr.IsEmpty() && bd_addr == pairing_cb.bd_addr) {
+    if (!pairing_cb.static_bdaddr.IsEmpty()) {
+      static_addr_copy = pairing_cb.static_bdaddr;
+    }
+  } else {
+    bt_property_t addr_type_prop = {BT_PROPERTY_REMOTE_ADDR_TYPE, sizeof(addr_type), &addr_type};
+    btif_storage_get_remote_device_property(bd_addr, &addr_type_prop);
+  }
+
+  std::set<Uuid> bredr_uuids;
+  // Look up UUIDs using pseudo address (either RPA or static address)
+  btif_merge_existing_uuids(bd_addr, &bredr_uuids);
+  if (bd_addr != static_addr_copy) {
+    // Look up UUID using static address, if different than pseudo address
+    btif_merge_existing_uuids(static_addr_copy, &bredr_uuids);
+  }
+
+  std::vector<uint8_t> bredr_property_value;
+  bredr_property_value.reserve(Uuid::kNumBytes128 * bredr_uuids.size());
   for (auto& uuid : bredr_uuids) {
     auto uuid_128bit = uuid.To128BitBE();
     bredr_property_value.insert(bredr_property_value.end(), uuid_128bit.begin(), uuid_128bit.end());
@@ -2692,7 +2939,7 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       break;
 
     case BTA_DM_BOND_CANCEL_CMPL_EVT:
-      if (is_bonding_or_sdp()) {
+      if (is_pairing()) {
         bd_addr = pairing_cb.bd_addr;
         btm_set_bond_type_dev(pairing_cb.bd_addr, BOND_TYPE_UNKNOWN);
         bond_state_changed((bt_status_t)p_data->bond_cancel_cmpl.result, bd_addr, BT_TRANSPORT_AUTO,
@@ -3187,7 +3434,7 @@ void btif_dm_cancel_bond(const RawAddress bd_addr) {
   **  1. Restore scan modes
   **  2. special handling for HID devices
   */
-  if (is_bonding_or_sdp()) {
+  if (is_pairing()) {
     // clear sdp_attempts
     pairing_cb.sdp_attempts = 0;
 
@@ -3238,7 +3485,7 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
   if (com_android_bluetooth_flags_cancel_pairing_while_remove_bond()) {
     // Take the bond state before any other operations, as cancel_bond may change the bond state.
     bool is_bonded = get_security_client_interface().BTM_IsBonded(bd_addr, BT_TRANSPORT_AUTO);
-    if (is_bonding_or_sdp() && pairing_cb.bd_addr == bd_addr) {
+    if (is_pairing() && pairing_cb.bd_addr == bd_addr) {
       log::warn("Ongoing pairing/sdp detected, cancelling it first before removing bond.");
       btif_dm_cancel_bond(bd_addr);
     }
@@ -4000,7 +4247,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
 
     btif_dm_save_ble_keys(bd_addr);
 
-    if (is_le_audio_capable_during_service_discovery(bd_addr) && !btif_model_name_known(bd_addr) &&
+    if (is_le_audio_capable(bd_addr) && !btif_model_name_known(bd_addr) &&
         get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE)) {
       log::info("Read model name for le audio capable device");
       if (!DIS_ReadDISInfo(bd_addr, read_dis_cback, DIS_ATTR_MODEL_NUM_BIT)) {
@@ -4008,7 +4255,8 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
       }
     }
 
-    if (pairing_cb.gatt_over_le == btif_dm_pairing_cb_t::ServiceDiscoveryState::NOT_STARTED) {
+    if (!com_android_bluetooth_flags_pairing_decoupled() &&
+        pairing_cb.gatt_over_le == btif_dm_pairing_cb_t::ServiceDiscoveryState::NOT_STARTED) {
       log::info("scheduling GATT discovery over LE for {}", bd_addr);
       pairing_cb.gatt_over_le = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
       btif_dm_get_remote_services(bd_addr, BT_TRANSPORT_LE);
@@ -4465,7 +4713,7 @@ void btif_ble_test_end() { BTM_BleTestEnd(btif_dm_ble_test_end_cback); }
 
 void btif_dm_on_disable() {
   /* cancel any pending pairing requests */
-  if (is_bonding_or_sdp()) {
+  if (is_pairing()) {
     log::verbose("Cancel pending pairing request");
     btif_dm_cancel_bond(pairing_cb.bd_addr);
   }
@@ -4544,7 +4792,7 @@ void btif_debug_bond_event_dump(int fd) {
   }
 
   // Dump pairing state
-  if (is_bonding_or_sdp()) {
+  if (is_pairing()) {
     dprintf(fd,
             "\nPairing state:%s device:%s[%s] bond_type:%s is_locally_initiated:%s io_cap:%s "
             "is_ssp:%s is_le_only:%s is_le_nc:%s sdp_attempts:%d is_ctkd:%s pairing_type:%s "

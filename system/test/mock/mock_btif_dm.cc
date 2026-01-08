@@ -47,7 +47,7 @@ bool is_device_le_audio_capable(const RawAddress /* bd_addr */) {
   inc_func_call_count(__func__);
   return false;
 }
-bool is_le_audio_capable_during_service_discovery(const RawAddress& /* bd_addr */) {
+bool is_le_audio_capable(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);
   return false;
 }

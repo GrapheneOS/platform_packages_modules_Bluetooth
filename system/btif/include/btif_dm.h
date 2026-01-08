@@ -160,7 +160,7 @@ bool btif_is_interesting_le_service(const bluetooth::Uuid& uuid);
 bool btif_check_cod_hid(RawAddress bd_addr);
 bool btif_check_cod_hid_major(RawAddress bd_addr, uint32_t cod);
 bool is_device_le_audio_capable(RawAddress bd_addr);
-bool is_le_audio_capable_during_service_discovery(const RawAddress& bd_addr);
+bool is_le_audio_capable(const RawAddress& bd_addr);
 
 namespace bluetooth::legacy::testing {
 void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time,

@@ -604,7 +604,7 @@ public final class BondStateMachine extends StateMachine {
      * should wait before broadcasting the new state. This also logs the bond state changes.
      */
     @VisibleForTesting
-    void handleBondStateChanged(
+    void handleBondStateChanged_(
             BluetoothDevice device,
             int transport,
             int newState,
@@ -633,10 +633,10 @@ public final class BondStateMachine extends StateMachine {
                         + " transport: "
                         + Util.transportToString(transport));
 
-        // Internal bond state update.
+        // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
+        // list.
         if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
-            // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
-            // list.
+            // Internal bond state update.
             mRemoteDevices.onBondStateChange(
                     device, transport, newState, pairingAlgorithm, pairingVariant);
         }
@@ -720,13 +720,100 @@ public final class BondStateMachine extends StateMachine {
             sendMessageDelayed(msg, SERVICE_DISCOVERY_TIMEOUT_MS);
 
             if (oldState == BluetoothDevice.BOND_NONE) {
-                // Broadcast NONE->BONDING for NONE->BONDED case, as we wouldn't broadcast bonded
-                // now anyway.
+                // Broadcast NONE->BONDING for NONE->BONDED case, as we wouldn't broadcast
+                // bonded now anyway.
                 newState = BluetoothDevice.BOND_BONDING;
             } else {
                 return;
             }
         }
+
+        // Inform AdapterService of the state change & send Intent
+        mAdapterService.handleBondStateChanged(device, oldState, newState, transport);
+
+        // Skip broadcasting the bond state changed if the device is in bond-loss state.
+        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+            broadcastBondStateChangeIntent(device, oldState, newState, reason, pairingInitiator);
+        }
+    }
+
+    /**
+     * Ensures everything is correct before broadcasting the new state
+     *
+     * <p>This verifies the new and old states. This also logs the bond state changes.
+     */
+    @VisibleForTesting
+    void handleBondStateChanged(
+            BluetoothDevice device,
+            int transport,
+            int newState,
+            Integer pairingAlgorithm,
+            Integer pairingVariant,
+            int pairingInitiator,
+            int reason,
+            int hciReason) {
+        if (!Flags.pairingDecoupled()) {
+            handleBondStateChanged_(
+                    device,
+                    transport,
+                    newState,
+                    pairingAlgorithm,
+                    pairingVariant,
+                    pairingInitiator,
+                    reason,
+                    hciReason);
+            return;
+        }
+
+        // Retrieve the previous state.
+        DeviceProperties devProp = mRemoteDevices.getDeviceProperties(device);
+        int oldState = devProp != null ? devProp.getBondState() : BluetoothDevice.BOND_NONE;
+
+        if (newState == BluetoothDevice.BOND_BONDED
+                && devProp != null
+                && devProp.getLastBondedInitiator().isEmpty()) {
+            devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
+        } else if (newState == BluetoothDevice.BOND_NONE
+                && oldState == BluetoothDevice.BOND_BONDING) {
+            // Clear only if the device is not bonded on any transport.
+            if (!(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
+                mAdapterService.updateKeyMissingCount(device, false);
+            }
+        }
+
+        // Internal bond state update.
+        mAdapterProperties.onBondStateChanged(device, newState);
+
+        // Skip updating the bond state to RemoteDevices to protect updating the bonded devices
+        // list.
+        if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
+            mRemoteDevices.onBondStateChange(
+                    device, transport, newState, pairingAlgorithm, pairingVariant);
+        }
+
+        // No state update, return.
+        if (oldState == newState) {
+            return;
+        }
+
+        int deviceType = mRemoteDevices.getType(device);
+        int deviceClass = mRemoteDevices.getBluetoothClass(device);
+
+        MetricsLogger.getInstance().logBondStateMachineEvent(device, newState, reason, hciReason);
+        BluetoothStatsLog.write(
+                BluetoothStatsLog.BLUETOOTH_BOND_STATE_CHANGED,
+                mAdapterService.obfuscateAddress(device),
+                0,
+                deviceType,
+                newState,
+                BluetoothProtoEnums.BOND_SUB_STATE_LOCAL_BOND_STATE_INTENT_SENT,
+                reason,
+                mAdapterService.getMetricId(device));
+        BluetoothStatsLog.write(
+                BluetoothStatsLog.BLUETOOTH_CLASS_OF_DEVICE_REPORTED,
+                mAdapterService.obfuscateAddress(device),
+                deviceClass,
+                mAdapterService.getMetricId(device));
 
         // Inform AdapterService of the state change & send Intent
         mAdapterService.handleBondStateChanged(device, oldState, newState, transport);

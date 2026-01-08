@@ -49,6 +49,7 @@ import android.os.Bundle;
 import android.os.ParcelUuid;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -252,6 +253,7 @@ public class BondStateMachineTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_PAIRING_DECOUPLED)
     public void testUuidUpdateWithPendingDevice() {
         mRemoteDevices.reset();
         mStateMachine.mDevicesWaitingForUuids.clear();

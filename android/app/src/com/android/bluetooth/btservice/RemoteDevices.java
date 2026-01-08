@@ -2052,6 +2052,9 @@ public class RemoteDevices {
             if (deviceProperties != null) {
                 deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
             }
+            if (Flags.pairingDecoupled()) {
+                fetchUuids(device, transport);
+            }
         }
     }
 
