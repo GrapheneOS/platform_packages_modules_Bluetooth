@@ -336,17 +336,6 @@ bitflags::bitflags! {
     }
 }
 
-impl fmt::Display for AudioContext {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.is_empty() {
-            return write!(f, "UNINITIALIZED");
-        }
-        self.iter_names().map(|(name, _)| name).enumerate().try_for_each(|(index, name)| {
-            write!(f, "{}{}", if index > 0 { " | " } else { "" }, name)
-        })
-    }
-}
-
 impl From<u16> for AudioContext {
     fn from(value: u16) -> Self {
         Self::from_bits_retain(value)
@@ -356,6 +345,17 @@ impl From<u16> for AudioContext {
 impl From<AudioContext> for u16 {
     fn from(context: AudioContext) -> Self {
         context.bits()
+    }
+}
+
+impl fmt::Display for AudioContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_empty() {
+            return write!(f, "UNINITIALIZED");
+        }
+        self.iter_names().map(|(name, _)| name).enumerate().try_for_each(|(index, name)| {
+            write!(f, "{}{}", if index > 0 { " | " } else { "" }, name)
+        })
     }
 }
 
@@ -687,6 +687,324 @@ impl fmt::Display for CodecSpecificConfiguration {
     }
 }
 
+// --- Metadata LTV (Assigned_Numbers - 6.12.6) ---
+
+/// Metadata LTV Types.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum MetadataLtvType {
+    /// Bitmask of audio contexts preferred by the server for this stream.
+    PreferredAudioContexts = 0x01,
+    /// Bitmask of audio contexts currently active on this stream.
+    StreamingAudioContexts = 0x02,
+    /// A UTF-8 string providing descriptive information about the audio program.
+    ProgramInfo = 0x03,
+    ///A 3-byte ISO 639-3 language code identifying the language used in the stream.
+    Language = 0x04,
+    /// A list of Content Control IDs used to associate this stream with specific content control
+    /// services.
+    CcidList = 0x05,
+    /// Recommended minimum age or rating for the audio content.
+    ParentalRating = 0x06,
+    /// A URI providing additional information about the audio program.
+    ProgramInfoUri = 0x07,
+    /// Indicates whether audio is actively being transmitted on the stream (Inactive/Active).
+    AudioActiveState = 0x08,
+    /// Signals that the audio should be rendered with minimum delay.
+    BroadcastAudioImmediateRenderingFlag = 0x09,
+    /// Identifies the stream as an assisted listening enhancement.
+    AssistedListeningStream = 0x0A,
+    /// A UTF-8 string naming the broadcast source.
+    BroadcastName = 0x0B,
+    /// Container for future standardized metadata types.
+    ExtendedMetadata = 0xFE,
+    /// Proprietary metadata defined by the manufacturer.
+    VendorSpecific = 0xFF,
+}
+
+impl From<MetadataLtvType> for u8 {
+    fn from(val: MetadataLtvType) -> Self {
+        val as u8
+    }
+}
+
+/// Parental Rating metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ParentalRating(u8);
+
+impl ParentalRating {
+    /// No minimum age recommended.
+    pub const NO_RATING: u8 = 0x00;
+    /// Recommended for listeners of any age.
+    pub const ANY_AGE: u8 = 0x01;
+
+    /// Returns the recommended age if applicable (Y = value + 3).
+    pub fn as_age(&self) -> Option<u8> {
+        match self.0 {
+            Self::NO_RATING | Self::ANY_AGE => None,
+            val => Some(val.saturating_add(3)),
+        }
+    }
+}
+
+impl From<u8> for ParentalRating {
+    fn from(val: u8) -> Self {
+        Self(val)
+    }
+}
+
+impl From<ParentalRating> for u8 {
+    fn from(val: ParentalRating) -> Self {
+        val.0
+    }
+}
+
+impl fmt::Display for ParentalRating {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Self::NO_RATING => write!(f, "No Rating"),
+            Self::ANY_AGE => write!(f, "Any Age"),
+            val => write!(f, "Age {}+", val.saturating_add(3)),
+        }
+    }
+}
+
+/// Audio Active State metadata field.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, Default)]
+pub enum AudioActiveState {
+    /// No audio data is being transmitted.
+    #[default]
+    Inactive = 0x00,
+    /// Audio data is being transmitted.
+    Active = 0x01,
+}
+
+impl From<AudioActiveState> for u8 {
+    fn from(val: AudioActiveState) -> Self {
+        val as u8
+    }
+}
+
+impl Ltv for AudioActiveState {
+    const TYPE: u8 = MetadataLtvType::AudioActiveState as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() != 1 {
+            return None;
+        }
+        Self::from_u8(data[0])
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[*self as u8])
+    }
+}
+
+impl fmt::Display for AudioActiveState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Inactive => write!(f, "Inactive"),
+            Self::Active => write!(f, "Active"),
+        }
+    }
+}
+
+/// Structured container for Metadata.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Metadata {
+    /// Audio contexts preferred by the broadcaster (e.g., Media, Game).
+    pub preferred_audio_contexts: Option<AudioContext>,
+    /// Currently active audio contexts on the stream.
+    pub streaming_audio_contexts: Option<AudioContext>,
+    /// Optional title or description of the audio program.
+    pub program_info: Option<String>,
+    /// The language used in the stream (ISO 639-3 code).
+    pub language: Option<String>,
+    /// List of Content Control IDs (CCIDs) associated with the stream.
+    pub ccid_list: Vec<u8>,
+    /// Minimum recommended age or maturity rating for the content.
+    pub parental_rating: Option<ParentalRating>,
+    /// Link to external information regarding the audio program.
+    pub program_info_uri: Option<String>,
+    /// Raw bytes for any additional standardized metadata entries.
+    pub extended_metadata: Vec<u8>,
+    /// Manufacturer-specific metadata in raw byte format.
+    pub vendor_specific: Vec<u8>,
+    /// Indicates if the audio source is currently active or inactive.
+    pub audio_active_state: Option<AudioActiveState>,
+    /// Signals that the content is intended for immediate low-latency playback.
+    pub broadcast_audio_immediate_rendering_flag: bool,
+    /// Identifies the stream as an enhancement for assisted listening.
+    pub assisted_listening_stream: Option<u8>,
+    /// The human-readable name of the broadcast source.
+    pub broadcast_name: Option<String>,
+}
+
+impl Metadata {
+    /// Parses all metadata entries from a raw LTV buffer into a structured container.
+    pub fn decode(data: &[u8]) -> Result<Self> {
+        decode_from_ltv_entries(data, Self::default(), |mut acc, entry| {
+            match MetadataLtvType::from_u8(entry.r#type) {
+                Some(MetadataLtvType::PreferredAudioContexts) => {
+                    acc.preferred_audio_contexts =
+                        entry.as_le_u16().map(AudioContext::from_bits_retain);
+                }
+                Some(MetadataLtvType::StreamingAudioContexts) => {
+                    acc.streaming_audio_contexts =
+                        entry.as_le_u16().map(AudioContext::from_bits_retain);
+                }
+                Some(MetadataLtvType::ProgramInfo) => {
+                    acc.program_info = Some(entry.as_string());
+                }
+                Some(MetadataLtvType::Language) => {
+                    if entry.value.len() == 3 {
+                        acc.language = Some(entry.as_string());
+                    }
+                }
+                Some(MetadataLtvType::CcidList) => {
+                    acc.ccid_list = entry.value.to_vec();
+                }
+                Some(MetadataLtvType::ParentalRating) => {
+                    acc.parental_rating = entry.as_u8().map(ParentalRating::from);
+                }
+                Some(MetadataLtvType::ProgramInfoUri) => {
+                    acc.program_info_uri = Some(entry.as_string());
+                }
+                Some(MetadataLtvType::AudioActiveState) => {
+                    acc.audio_active_state = AudioActiveState::decode(entry.value);
+                }
+                Some(MetadataLtvType::BroadcastAudioImmediateRenderingFlag) => {
+                    acc.broadcast_audio_immediate_rendering_flag = true;
+                }
+                Some(MetadataLtvType::AssistedListeningStream) => {
+                    acc.assisted_listening_stream = entry.as_u8();
+                }
+                Some(MetadataLtvType::BroadcastName) => {
+                    acc.broadcast_name = Some(entry.as_string());
+                }
+                Some(MetadataLtvType::ExtendedMetadata) => {
+                    acc.extended_metadata = entry.value.to_vec();
+                }
+                Some(MetadataLtvType::VendorSpecific) => {
+                    acc.vendor_specific = entry.value.to_vec();
+                }
+                _ => {}
+            }
+            Ok(acc)
+        })
+    }
+
+    /// Encodes all set metadata back into a raw LTV buffer.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut res = Vec::with_capacity(64);
+        if let Some(v) = self.preferred_audio_contexts {
+            let _ = ltv_write(
+                &mut res,
+                MetadataLtvType::PreferredAudioContexts.into(),
+                &v.bits().to_le_bytes(),
+            );
+        }
+        if let Some(v) = self.streaming_audio_contexts {
+            let _ = ltv_write(
+                &mut res,
+                MetadataLtvType::StreamingAudioContexts.into(),
+                &v.bits().to_le_bytes(),
+            );
+        }
+        if let Some(v) = &self.program_info {
+            let _ = ltv_write(&mut res, MetadataLtvType::ProgramInfo.into(), v.as_bytes());
+        }
+        if let Some(v) = &self.language
+            && v.len() == 3
+        {
+            let _ = ltv_write(&mut res, MetadataLtvType::Language.into(), v.as_bytes());
+        }
+        if !self.ccid_list.is_empty() {
+            let _ = ltv_write(&mut res, MetadataLtvType::CcidList.into(), &self.ccid_list);
+        }
+        if let Some(v) = self.parental_rating {
+            let _ = ltv_write(&mut res, MetadataLtvType::ParentalRating.into(), &[u8::from(v)]);
+        }
+        if let Some(v) = &self.program_info_uri {
+            let _ = ltv_write(&mut res, MetadataLtvType::ProgramInfoUri.into(), v.as_bytes());
+        }
+        if let Some(v) = self.audio_active_state {
+            let _ = v.encode(&mut res);
+        }
+        if self.broadcast_audio_immediate_rendering_flag {
+            let _ = ltv_write(
+                &mut res,
+                MetadataLtvType::BroadcastAudioImmediateRenderingFlag.into(),
+                &[],
+            );
+        }
+        if let Some(v) = self.assisted_listening_stream {
+            let _ = ltv_write(&mut res, MetadataLtvType::AssistedListeningStream.into(), &[v]);
+        }
+        if let Some(v) = &self.broadcast_name {
+            let _ = ltv_write(&mut res, MetadataLtvType::BroadcastName.into(), v.as_bytes());
+        }
+        if !self.extended_metadata.is_empty() {
+            let _ = ltv_write(
+                &mut res,
+                MetadataLtvType::ExtendedMetadata.into(),
+                &self.extended_metadata,
+            );
+        }
+        if !self.vendor_specific.is_empty() {
+            let _ =
+                ltv_write(&mut res, MetadataLtvType::VendorSpecific.into(), &self.vendor_specific);
+        }
+        res
+    }
+}
+
+impl fmt::Display for Metadata {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Metadata {{ ")?;
+        if let Some(v) = self.preferred_audio_contexts {
+            write!(f, "preferred_audio_contexts: {}, ", v)?;
+        }
+        if let Some(v) = self.streaming_audio_contexts {
+            write!(f, "streaming_audio_contexts: {}, ", v)?;
+        }
+        if let Some(v) = &self.program_info {
+            write!(f, "program_info: \"{}\", ", v)?;
+        }
+        if let Some(v) = &self.language {
+            write!(f, "language: \"{}\", ", v)?;
+        }
+        if !self.ccid_list.is_empty() {
+            write!(f, "ccid_list: {:?}, ", self.ccid_list)?;
+        }
+        if let Some(v) = self.parental_rating {
+            write!(f, "parental_rating: {}, ", v)?;
+        }
+        if let Some(v) = &self.program_info_uri {
+            write!(f, "program_info_uri: \"{}\", ", v)?;
+        }
+        if let Some(v) = self.audio_active_state {
+            write!(f, "audio_active_state: {}, ", v)?;
+        }
+        if self.broadcast_audio_immediate_rendering_flag {
+            write!(f, "immediate_rendering, ")?;
+        }
+        if let Some(v) = self.assisted_listening_stream {
+            write!(f, "assisted_listening_stream: {}, ", v)?;
+        }
+        if let Some(v) = &self.broadcast_name {
+            write!(f, "broadcast_name: \"{}\", ", v)?;
+        }
+        if !self.extended_metadata.is_empty() {
+            write!(f, "extended_len: {}, ", self.extended_metadata.len())?;
+        }
+        if !self.vendor_specific.is_empty() {
+            write!(f, "vendor_len: {}, ", self.vendor_specific.len())?;
+        }
+        write!(f, "}}")
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -900,5 +1218,79 @@ mod test {
         // Expect: SF(0x02, 0x01, 0x08), FD(0x02, 0x02, 0x01), Octets(0x03, 0x04, 0x64, 0x00)
         let expected = [0x02, 0x01, 0x08, 0x02, 0x02, 0x01, 0x03, 0x04, 0x64, 0x00];
         expect_that!(encoded.as_slice(), eq(&expected));
+    }
+
+    #[googletest::test]
+    fn metadata_decode_from_bytes_populates_fields() {
+        // Verify that Metadata can be fully parsed from a sequence of LTV entries.
+        let mut data = Vec::new();
+        // Preferred Audio Context (Media | Conversational)
+        data.extend([0x03, 0x01, 0x06, 0x00]);
+        // Program Info ("Test")
+        data.extend([0x05, 0x03, b'T', b'e', b's', b't']);
+        // Audio Active State (Active)
+        data.extend([0x02, 0x08, 0x01]);
+        // Immediate Rendering Flag
+        data.extend([0x01, 0x09]);
+
+        let metadata = Metadata::decode(&data);
+        expect_that!(
+            metadata,
+            ok(matches_pattern!(Metadata {
+                preferred_audio_contexts: some(eq(
+                    &(AudioContext::MEDIA | AudioContext::CONVERSATIONAL)
+                )),
+                program_info: some(eq(&"Test".to_string())),
+                audio_active_state: some(eq(&AudioActiveState::Active)),
+                broadcast_audio_immediate_rendering_flag: eq(&true),
+                ..
+            }))
+        );
+    }
+
+    #[googletest::test]
+    fn metadata_decode_handles_language_with_strict_length() {
+        // Verify that Language metadata is only parsed when it meets the 3-byte requirement.
+        let invalid_data = [0x03, 0x04, b'e', b'n']; // 2 bytes instead of 3
+        let metadata = Metadata::decode(&invalid_data).unwrap();
+        expect_that!(metadata.language, none());
+
+        let valid_data = [0x04, 0x04, b'e', b'n', b'g'];
+        let metadata = Metadata::decode(&valid_data).unwrap();
+        expect_that!(metadata.language, some(eq(&"eng".to_string())));
+    }
+
+    #[googletest::test]
+    fn metadata_encode_handles_language_with_strict_length() {
+        // Verify that Language metadata is only encoded when it is exactly 3 bytes long.
+
+        // 1. Invalid length (2 bytes)
+        let metadata_invalid = Metadata { language: Some("en".to_string()), ..Default::default() };
+        expect_that!(metadata_invalid.encode().is_empty(), eq(true));
+
+        // 2. Valid length (3 bytes)
+        let metadata_valid = Metadata { language: Some("eng".to_string()), ..Default::default() };
+        let encoded = metadata_valid.encode();
+        // Expect: Len(4), Type(0x04), 'e', 'n', 'g'
+        let expected = [0x04, 0x04, b'e', b'n', b'g'];
+        expect_that!(encoded.as_slice(), eq(&expected));
+    }
+    #[googletest::test]
+    fn metadata_encode_returns_correct_buffer() {
+        // Verify that Metadata correctly encodes back into a raw LTV buffer.
+        let metadata = Metadata {
+            preferred_audio_contexts: Some(AudioContext::MEDIA),
+            program_info: Some("Test".to_string()),
+            audio_active_state: Some(AudioActiveState::Active),
+            ..Default::default()
+        };
+
+        let encoded = metadata.encode();
+        // Preferred Context: 0x03, 0x01, 0x04, 0x00 (Media is bit 2 -> 0x04)
+        // Program Info: 0x05, 0x03, 'T', 'e', 's', 't'
+        // Active State: 0x02, 0x08, 0x01
+        let expected =
+            vec![0x03, 0x01, 0x04, 0x00, 0x05, 0x03, b'T', b'e', b's', b't', 0x02, 0x08, 0x01];
+        expect_that!(encoded, eq(&expected));
     }
 }
