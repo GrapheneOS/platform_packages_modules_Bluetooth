@@ -384,6 +384,10 @@ public:
       return false;
     }
 
+    if (com_android_bluetooth_flags_leaudio_dynamic_direction_opening_by_default()) {
+      return true;
+    }
+
     // Enable dynamic direction opening for PTS tests even if GMAP is not supported
     bool dynamic_direction_opening_test =
             android::sysprop::bluetooth::LeAudio::is_dynamic_direction_opening_supported_test()
