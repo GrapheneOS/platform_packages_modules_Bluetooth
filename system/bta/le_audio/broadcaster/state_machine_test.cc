@@ -438,6 +438,35 @@ TEST_F(StateMachineTest, GetAdvertisingAddress) {
   broadcasts_[broadcast_id]->RequestOwnAddress();
 }
 
+TEST_F(StateMachineTest, RequestOwnAddressWithCallback) {
+  EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
+
+  auto broadcast_id = InstantiateStateMachine();
+  ASSERT_NE(broadcast_id, BroadcastStateMachine::kAdvSidUndefined);
+  ASSERT_FALSE(broadcasts_.empty());
+
+  std::promise<std::pair<uint8_t, RawAddress>> promise;
+  auto future = promise.get_future();
+
+  auto cb = base::BindOnce(
+          [](std::promise<std::pair<uint8_t, RawAddress>> p, uint8_t address_type,
+             RawAddress address) { p.set_value({address_type, address}); },
+          std::move(promise));
+
+  EXPECT_CALL(*mock_ble_advertising_manager_, GetOwnAddress)
+          .WillOnce(
+                  [](uint8_t /*inst_id*/, ::BleAdvertiserInterface::GetAddressCallback cb) {
+                    uint8_t address_type = 0x02;
+                    std::move(cb).Run(address_type, "11:22:33:44:55:66");
+                  });
+
+  broadcasts_[broadcast_id]->RequestOwnAddress(std::move(cb));
+
+  auto result = future.get();
+  EXPECT_EQ(result.first, 0x02);
+  EXPECT_EQ(result.second, RawAddress::FromString("11:22:33:44:55:66"));
+}
+
 TEST_F(StateMachineTest, Mute) {
   EXPECT_CALL(*(sm_callbacks_.get()), OnStateMachineCreateStatus(_, true)).Times(1);
 
