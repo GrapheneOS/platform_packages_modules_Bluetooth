@@ -146,3 +146,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "handle_abnormal_at_command"
+    namespace: "bluetooth"
+    description: "Error response when abnormal AT command is received"
+    bug: "476900218"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
