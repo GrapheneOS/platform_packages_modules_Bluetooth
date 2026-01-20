@@ -19,6 +19,7 @@
 pub mod core;
 pub mod le_audio;
 pub mod pdl;
+mod runtime;
 pub mod types;
 
 pub use types::*;
