@@ -20,6 +20,7 @@
 //! Broadcast Sources and managing the lifecycle of Broadcast Isochronous Groups (BIG).
 
 mod configuration_provider;
+mod handle;
 pub mod traits;
 mod worker;
 

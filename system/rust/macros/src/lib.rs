@@ -121,7 +121,7 @@ pub fn bt_handle(attr: TokenStream, item: TokenStream) -> TokenStream {
             impl #name {
                 /// Creates a new handle by explicitly applying a bitmask.
                 #[inline]
-                pub fn from_masked(val: #inner_ty) -> Self {
+                pub const fn from_masked(val: #inner_ty) -> Self {
                     Self(val & #mask)
                 }
             }
