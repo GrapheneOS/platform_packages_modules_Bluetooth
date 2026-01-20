@@ -26,6 +26,7 @@ use thiserror::Error;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::Address;
+use crate::le_audio::types::BroadcastId;
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
 /// Sync handle for periodic advertising synchronization.
@@ -44,7 +45,7 @@ pub struct AdvertisingSid(u8);
 pub struct PeriodicAdvertisingCreateSyncParameters {
     /// The unique identifier for the broadcast source.
     /// It would be used as registration id for native gd periodic synchronization.
-    pub broadcast_id: u32,
+    pub broadcast_id: BroadcastId,
     /// The advertising SID.
     pub advertising_sid: AdvertisingSid,
     /// The address type of the broadcaster.

@@ -102,7 +102,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> Result<PeriodicAdvertisingSyncInfo> {
         // Use broadcast_id (which maps to reg_id in start_sync) for pending request tracking.
-        let reg_id = params.broadcast_id as i32;
+        let reg_id = u32::from(params.broadcast_id) as i32;
 
         info!("start_sync: reg_id: {}, addr: {}", reg_id, params.advertiser_addr);
 
@@ -169,6 +169,7 @@ mod test {
 
     use crate::Address;
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
+    use crate::le_audio::types::BroadcastId;
     use crate::pdl::hci::AddressType;
 
     #[googletest::test]
@@ -242,7 +243,7 @@ mod test {
         // pending requests registry.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: 99,
+            broadcast_id: BroadcastId::try_from(99).unwrap(),
             advertising_sid: AdvertisingSid::from_masked(1),
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::default(),
@@ -294,7 +295,7 @@ mod test {
         // within the expected duration.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: 1,
+            broadcast_id: BroadcastId::try_from(1).unwrap(),
             advertising_sid: AdvertisingSid::from_masked(1),
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
@@ -317,7 +318,7 @@ mod test {
         // while one is already in progress returns an `AlreadyInProgress` error.
         let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: 1,
+            broadcast_id: BroadcastId::try_from(1).unwrap(),
             advertising_sid: AdvertisingSid::from_masked(1),
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),

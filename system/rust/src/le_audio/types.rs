@@ -16,10 +16,17 @@
 
 //! All LE Audio related type definition.
 
+use bluetooth_macros::bt_handle;
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
+use std::time::Duration;
 use std::{fmt, io};
 use thiserror::Error;
+
+use crate::Address;
+use crate::le_audio::iso_manager::traits::CodecId;
+use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
+use crate::pdl::hci::AddressType;
 
 // --- Error Handling ---
 
@@ -1002,6 +1009,209 @@ impl fmt::Display for Metadata {
             write!(f, "vendor_len: {}, ", self.vendor_specific.len())?;
         }
         write!(f, "}}")
+    }
+}
+
+// --- BroadcastMetadata and BASE Structures (BAP_v1.0.2 - 3.7.2.2) ---
+
+/// Represents the Broadcast Audio Source Endpoint (BASE) structure at Level 1: Group level.
+///
+/// Logically, a group (BIG) contains one or more subgroups. The parameters at this level
+/// apply to the entire group of broadcast audio streams.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastAudioSourceEndpoint {
+    /// Total time (in us) required to process and render audio from the broadcaster.
+    /// Range: 0x000000 - 0xFFFFFF.
+    pub presentation_delay: Duration,
+    /// Level 2: Subgroup level configurations. A group shall have at least one subgroup.
+    pub subgroups: Vec<BroadcastAudioSourceEndpointSubgroup>,
+}
+
+impl fmt::Display for BroadcastAudioSourceEndpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "BroadcastAudioSourceEndpoint {{ presentation_delay: {:?}, subgroups: [",
+            self.presentation_delay
+        )?;
+        for subgroup in &self.subgroups {
+            write!(f, "{}, ", subgroup)?;
+        }
+        write!(f, "] }}")
+    }
+}
+
+/// Represents a subgroup in the BASE structure at Level 2: Subgroup level.
+///
+/// A subgroup identifies a set of one or more broadcast Audio Streams (BISes) intended
+/// to be decoded and presented simultaneously (e.g., a TV channel or a stereo pair).
+/// Parameters defined here serve as defaults for all BISes within this subgroup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastAudioSourceEndpointSubgroup {
+    /// Codec information for the subgroup, including coding format and identifiers.
+    pub codec_id: CodecId,
+    /// Common codec-specific configuration parameters for all BISes in this subgroup.
+    pub codec_specific_config: CodecSpecificConfiguration,
+    /// Subgroup-level metadata (series of LTV structures) providing program info, language, etc.
+    pub metadata: Metadata,
+    /// Level 3: Individual BIS configurations. A subgroup shall have at least one BIS.
+    pub bis_configs: Vec<BroadcastAudioSourceEndpointBis>,
+}
+
+impl fmt::Display for BroadcastAudioSourceEndpointSubgroup {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Subgroup {{ codec_id: {:?}, codec_specific_config: {}, metadata: {}, bis_configs: [",
+            self.codec_id, self.codec_specific_config, self.metadata
+        )?;
+        for bis in &self.bis_configs {
+            write!(f, "{}, ", bis)?;
+        }
+        write!(f, "] }}")
+    }
+}
+
+/// Represents an individual stream in the BASE structure at Level 3: BIS level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastAudioSourceEndpointBis {
+    /// The specific index (1-31) identifying this BIS within the BIG.
+    pub bis_index: u8,
+    /// BIS-specific codec parameters. According to BAP Rule 4, parameters at Level 3
+    /// override identical parameters defined at Level 2 for this specific BIS.
+    pub codec_specific_config: CodecSpecificConfiguration,
+}
+
+impl fmt::Display for BroadcastAudioSourceEndpointBis {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "BisConfig {{ index: {}, codec_specific_config: {} }}",
+            self.bis_index, self.codec_specific_config
+        )
+    }
+}
+
+// --- Public Broadcast Announcement (PBP_v1.0.1 - 4) ---
+
+bitflags::bitflags! {
+    /// Public Broadcast Announcement features.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+    pub struct PublicBroadcastAnnouncementFeatures: u8 {
+        /// Bit 0: Encryption.
+        const ENCRYPTION = 0x01;
+        /// Bit 1: Standard Quality Public Broadcast Audio.
+        const STANDARD_QUALITY = 0x02;
+        /// Bit 2: High Quality Public Broadcast Audio.
+        const HIGH_QUALITY = 0x04;
+    }
+}
+
+impl fmt::Display for PublicBroadcastAnnouncementFeatures {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_empty() {
+            return write!(f, "NONE");
+        }
+        self.iter_names().map(|(name, _)| name).enumerate().try_for_each(|(index, name)| {
+            write!(f, "{}{}", if index > 0 { " | " } else { "" }, name)
+        })
+    }
+}
+
+/// Represents the data for a Public Broadcast Announcement (PBP v1.0).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicBroadcastAnnouncement {
+    /// Set of features offered by the public broadcast (e.g., encryption, quality).
+    pub features: PublicBroadcastAnnouncementFeatures,
+    /// Metadata associated with the public announcement.
+    pub metadata: Metadata,
+}
+
+impl fmt::Display for PublicBroadcastAnnouncement {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "PublicAnnouncement {{ features: {}, metadata: {} }}",
+            self.features, self.metadata
+        )
+    }
+}
+
+/// Unique identifier for a broadcast source (24-bit value in BT spec).
+#[bt_handle(mask = 0xffffff)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(transparent)]
+pub struct BroadcastId(u32);
+
+/// Represents a 16-byte Bluetooth broadcast code.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct BroadcastCode([u8; 16]);
+
+impl From<[u8; 16]> for BroadcastCode {
+    fn from(val: [u8; 16]) -> Self {
+        Self(val)
+    }
+}
+
+impl From<BroadcastCode> for [u8; 16] {
+    fn from(val: BroadcastCode) -> [u8; 16] {
+        val.0
+    }
+}
+
+impl fmt::Display for BroadcastCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for byte in self.0 {
+            write!(f, "{:02x}", byte)?;
+        }
+        Ok(())
+    }
+}
+
+/// Comprehensive metadata for a broadcast source, combining PA and BIG parameters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastMetadata {
+    /// Time interval between periodic advertising PDUs.
+    pub periodic_advertising_interval: Duration,
+    /// Bluetooth device address of the broadcast source.
+    pub source_addr: Address,
+    /// Type of the source Bluetooth device address.
+    pub source_addr_type: AddressType,
+    /// Advertising SID used by the source.
+    pub advertising_sid: AdvertisingSid,
+
+    /// Unique 24-bit identifier for the broadcast.
+    pub broadcast_id: BroadcastId,
+    /// User-friendly name of the broadcast.
+    pub broadcast_name: String,
+    /// Optional 16-byte code required to decrypt the broadcast.
+    pub broadcast_code: Option<BroadcastCode>,
+
+    /// Optional public announcement data (PBP).
+    pub public_announcement: Option<PublicBroadcastAnnouncement>,
+    /// Mandatory basic audio announcement data (BAP BASE).
+    pub base: BroadcastAudioSourceEndpoint,
+}
+
+impl fmt::Display for BroadcastMetadata {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "BroadcastMetadata {{ Source: {} ({:?}), SID: {}, ID: {}, name: \"{}\"",
+            self.source_addr,
+            self.source_addr_type,
+            u8::from(self.advertising_sid),
+            u32::from(self.broadcast_id),
+            self.broadcast_name
+        )?;
+        if let Some(code) = self.broadcast_code {
+            write!(f, ", code: {}", code)?;
+        }
+        if let Some(public) = &self.public_announcement {
+            write!(f, ", public: {}", public)?;
+        }
+        write!(f, ", base: {} }}", self.base)
     }
 }
 
