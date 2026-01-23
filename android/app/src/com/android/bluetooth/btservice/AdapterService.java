@@ -2874,6 +2874,10 @@ public class AdapterService extends Service {
         mNativeInterface.disconnectAllAcls();
     }
 
+    String getLocalAddress() {
+        return mAdapterProperties.getAddress();
+    }
+
     void setName(String name) {
         String newName = Text.truncateUtf8String(name, BLUETOOTH_NAME_MAX_LENGTH_BYTES);
         if (newName.equals(mLocalName)) {
