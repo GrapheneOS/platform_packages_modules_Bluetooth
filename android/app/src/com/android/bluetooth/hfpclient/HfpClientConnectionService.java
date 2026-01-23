@@ -23,7 +23,6 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.ParcelUuid;
 import android.telecom.Connection;
@@ -44,7 +43,7 @@ import java.util.Objects;
 public class HfpClientConnectionService extends ConnectionService {
     private static final String TAG = HfpClientConnectionService.class.getSimpleName();
 
-    public static final String HFP_SCHEME = "hfpc";
+    public static final String URI_SCHEME = "bt_calling";
 
     private TelecomManager mTelecomManager;
 
@@ -53,9 +52,9 @@ public class HfpClientConnectionService extends ConnectionService {
 
     private final Map<BluetoothDevice, HfpClientDeviceBlock> mDeviceBlocks = new HashMap<>();
 
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
     // SINGLETON MANAGEMENT                                                                       //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
 
     private static final Object INSTANCE_LOCK = new Object();
     private static HfpClientConnectionService sHfpClientConnectionService;
@@ -72,109 +71,12 @@ public class HfpClientConnectionService extends ConnectionService {
         }
     }
 
-    private void clearInstance() {
-        synchronized (INSTANCE_LOCK) {
-            if (sHfpClientConnectionService == this) {
-                setInstance(null);
-            }
-        }
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // MESSAGES FROM HEADSET CLIENT SERVICE                                                       //
-    // --------------------------------------------------------------------------------------------//
-
-    /** Send a device connection state changed event to this service */
-    public static void onConnectionStateChanged(
-            BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onConnectionStateChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onConnectionStateChangedInternal(device, newState, oldState);
-    }
-
-    /** Send a device call state changed event to this service */
-    public static void onCallChanged(BluetoothDevice device, HfpClientCall call) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onCallChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onCallChangedInternal(device, call);
-    }
-
-    /** Send a device audio state changed event to this service */
-    public static void onAudioStateChanged(BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.e(TAG, "onAudioStateChanged: HFP Client Connection Service not started");
-            return;
-        }
-        service.onAudioStateChangedInternal(device, newState, oldState);
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // HANDLE MESSAGES FROM HEADSET CLIENT SERVICE                                                //
-    // --------------------------------------------------------------------------------------------//
-
-    private void onConnectionStateChangedInternal(
-            BluetoothDevice device, int newState, int oldState) {
-        Log.d(
-                TAG,
-                "onConnectionStateChanged("
-                        + ("device=" + device)
-                        + (", oldState=" + oldState)
-                        + (", newState=" + device)
-                        + ")");
-
-        if (newState == STATE_CONNECTED) {
-            HfpClientDeviceBlock block = createBlockForDevice(device);
-            if (block == null) {
-                Log.w(TAG, "Block already exists for device= " + device + ", ignoring.");
-            }
-        } else if (newState == STATE_DISCONNECTED) {
-            // Disconnect any inflight calls from the connection service.
-            synchronized (HfpClientConnectionService.this) {
-                HfpClientDeviceBlock block = mDeviceBlocks.remove(device);
-                if (block == null) {
-                    Log.w(TAG, "Disconnect for device but no block, device=" + device);
-                    return;
-                }
-                block.cleanup();
-            }
-        }
-    }
-
-    private void onCallChangedInternal(BluetoothDevice device, HfpClientCall call) {
-        HfpClientDeviceBlock block = findBlockForDevice(device);
-        if (block == null) {
-            Log.w(TAG, "Call changed but no block for device=" + device);
-            return;
-        }
-
-        // If we are not connected, then when we actually do get connected the calls should be added
-        // (see ACTION_CONNECTION_STATE_CHANGED intent above).
-        block.handleCall(call);
-    }
-
-    private void onAudioStateChangedInternal(BluetoothDevice device, int newState, int oldState) {
-        HfpClientDeviceBlock block = findBlockForDevice(device);
-        if (block == null) {
-            Log.w(TAG, "Device audio state changed but no block for device=" + device);
-            return;
-        }
-        block.onAudioStateChange(newState, oldState);
-    }
-
-    // --------------------------------------------------------------------------------------------//
-    // SERVICE SETUP AND TEAR DOWN                                                                //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
+    // SERVICE LIFECYCLE                                                                          //
+    // -------------------------------------------------------------------------------------------//
 
     @Override
     public void onCreate() {
-        super.onCreate();
         Log.d(TAG, "onCreate");
         mTelecomManager = getSystemService(TelecomManager.class);
         if (mTelecomManager != null) mTelecomManager.clearPhoneAccounts();
@@ -197,36 +99,90 @@ public class HfpClientConnectionService extends ConnectionService {
         // case the service crashes we may need to force clean.
         disconnectAll();
 
-        clearInstance();
+        setInstance(null);
     }
 
-    private synchronized void disconnectAll() {
-        for (Iterator<Map.Entry<BluetoothDevice, HfpClientDeviceBlock>> it =
-                        mDeviceBlocks.entrySet().iterator();
-                it.hasNext(); ) {
-            it.next().getValue().cleanup();
-            it.remove();
+    // -------------------------------------------------------------------------------------------//
+    // MESSAGES FROM HEADSET CLIENT SERVICE                                                       //
+    // -------------------------------------------------------------------------------------------//
+
+    /** Send a device connection state changed event to this service */
+    public static void onConnectionStateChanged(
+            BluetoothDevice device, int newState, int oldState) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.e(TAG, "onConnectionStateChanged: HFP Client Connection Service not started");
+            return;
+        }
+
+        Log.d(
+                TAG,
+                "onConnectionStateChanged("
+                        + ("device=" + device)
+                        + (", oldState=" + oldState)
+                        + (", newState=" + device)
+                        + ")");
+
+        if (newState == STATE_CONNECTED) {
+            service.createBlockForDevice(device);
+        } else if (newState == STATE_DISCONNECTED) {
+            service.cleanupBlockForDevice(device);
         }
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "onStartCommand " + intent);
-        // In order to make sure that the service is sticky (recovers from errors when HFP
-        // connection is still active) and to stop it we need a special intent since stopService
-        // only recreates it.
-        if (intent != null
-                && intent.getBooleanExtra(HeadsetClientService.HFP_CLIENT_STOP_TAG, false)) {
-            // Stop the service.
-            stopSelf();
-            return 0;
+    /** Send a device call state changed event to this service */
+    public static void onCallChanged(BluetoothDevice device, HfpClientCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.e(TAG, "onCallChanged: HFP Client Connection Service not started");
+            return;
         }
-        return START_STICKY;
+
+        Log.d(
+                TAG,
+                "onCallChanged("
+                        + ("device=" + device)
+                        + (", call=" + call)
+                        + ")");
+
+        HfpClientDeviceBlock block = service.findBlockForDevice(device);
+        if (block == null) {
+            Log.w(TAG, "Call changed but no block for device=" + device);
+            return;
+        }
+
+        // If we are not connected, then when we actually do get connected the calls should be added
+        // (see ACTION_CONNECTION_STATE_CHANGED intent above).
+        block.handleCall(call);
     }
 
-    // --------------------------------------------------------------------------------------------//
+    /** Send a device audio state changed event to this service */
+    public static void onAudioStateChanged(BluetoothDevice device, int newState, int oldState) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.e(TAG, "onAudioStateChanged: HFP Client Connection Service not started");
+            return;
+        }
+
+        Log.d(
+                TAG,
+                "onAudioStateChanged("
+                        + ("device=" + device)
+                        + (", oldState=" + oldState)
+                        + (", newState=" + newState)
+                        + ")");
+
+        HfpClientDeviceBlock block = service.findBlockForDevice(device);
+        if (block == null) {
+            Log.w(TAG, "Device audio state changed but no block for device=" + device);
+            return;
+        }
+        block.onAudioStateChange(newState, oldState);
+    }
+
+    // -------------------------------------------------------------------------------------------//
     // TELECOM CONNECTION SERVICE FUNCTIONS                                                       //
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
 
     // This method is called whenever there is a new incoming call (or right after BT connection).
     @Override
@@ -313,46 +269,12 @@ public class HfpClientConnectionService extends ConnectionService {
         block.onConference(connection1, connection2);
     }
 
-    // --------------------------------------------------------------------------------------------//
+    // -------------------------------------------------------------------------------------------//
     // DEVICE MANAGEMENT                                                                          //
-    // --------------------------------------------------------------------------------------------//
-
-    private BluetoothDevice getDevice(PhoneAccountHandle handle) {
-        PhoneAccount account = mTelecomManager.getPhoneAccount(handle);
-        if (account == null) {
-            return null;
-        }
-        String btAddr = account.getAddress().getSchemeSpecificPart();
-        BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
-        return adapter.getRemoteDevice(btAddr);
-    }
-
-    // Block management functions
-    synchronized HfpClientDeviceBlock createBlockForDevice(BluetoothDevice device) {
-        Log.d(TAG, "Creating block for device " + device);
-        if (mDeviceBlocks.containsKey(device)) {
-            Log.e(TAG, "Device already exists " + device + " blocks " + mDeviceBlocks);
-            return null;
-        }
-
-        HfpClientDeviceBlock block = new HfpClientDeviceBlock(device, this, mServiceInterface);
-        mDeviceBlocks.put(device, block);
-        return block;
-    }
-
-    synchronized HfpClientDeviceBlock findBlockForDevice(BluetoothDevice device) {
-        Log.d(TAG, "Finding block for device " + device + " blocks " + mDeviceBlocks);
-        return mDeviceBlocks.get(device);
-    }
-
-    synchronized HfpClientDeviceBlock findBlockForHandle(PhoneAccountHandle handle) {
-        BluetoothDevice device = getDevice(handle);
-        Log.d(TAG, "Finding block for handle " + handle + " device " + device);
-        return mDeviceBlocks.get(device);
-    }
+    // -------------------------------------------------------------------------------------------//
 
     PhoneAccount createAccount(BluetoothDevice device) {
-        Uri addr = Uri.fromParts(HfpClientConnectionService.HFP_SCHEME, device.getAddress(), null);
+        Uri addr = Uri.fromParts(HfpClientConnectionService.URI_SCHEME, device.getAddress(), null);
         PhoneAccountHandle handle =
                 new PhoneAccountHandle(
                         new ComponentName(this, HfpClientConnectionService.class),
@@ -372,9 +294,67 @@ public class HfpClientConnectionService extends ConnectionService {
         return account;
     }
 
+    private BluetoothDevice getDevice(PhoneAccountHandle handle) {
+        PhoneAccount account = mTelecomManager.getPhoneAccount(handle);
+        if (account == null) {
+            return null;
+        }
+        String btAddr = account.getAddress().getSchemeSpecificPart();
+        BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
+        return adapter.getRemoteDevice(btAddr);
+    }
+
     private Map<BluetoothDevice, HfpClientDeviceBlock> getDeviceBlocks() {
         return mDeviceBlocks;
     }
+
+    synchronized HfpClientDeviceBlock findBlockForDevice(BluetoothDevice device) {
+        Log.d(TAG, "Finding block for device " + device + " blocks " + mDeviceBlocks);
+        return mDeviceBlocks.get(device);
+    }
+
+    synchronized HfpClientDeviceBlock findBlockForHandle(PhoneAccountHandle handle) {
+        BluetoothDevice device = getDevice(handle);
+        Log.d(TAG, "Finding block for handle " + handle + " device " + device);
+        return mDeviceBlocks.get(device);
+    }
+
+    synchronized HfpClientDeviceBlock createBlockForDevice(BluetoothDevice device) {
+        Log.d(TAG, "Creating block for device " + device);
+        if (mDeviceBlocks.containsKey(device)) {
+            Log.e(TAG, "Device already exists " + device + " blocks " + mDeviceBlocks);
+            return null;
+        }
+
+        HfpClientDeviceBlock block = new HfpClientDeviceBlock(device, this, mServiceInterface);
+        mDeviceBlocks.put(device, block);
+        return block;
+    }
+
+    synchronized void cleanupBlockForDevice(BluetoothDevice device) {
+        Log.d(TAG, "cleanupBlockForDevice(device=" + device + ")");
+
+        HfpClientDeviceBlock block = mDeviceBlocks.remove(device);
+        if (block == null) {
+            Log.d(TAG, "cleanupBlockForDevice(device=" + device + "): No block for device");
+            return;
+        }
+
+        block.cleanup();
+    }
+
+    private synchronized void disconnectAll() {
+        for (Iterator<Map.Entry<BluetoothDevice, HfpClientDeviceBlock>> it =
+                        mDeviceBlocks.entrySet().iterator();
+                it.hasNext(); ) {
+            it.next().getValue().cleanup();
+            it.remove();
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES AND DEBUG                                                                        //
+    // -------------------------------------------------------------------------------------------//
 
     /** Dump the state of the HfpClientConnectionService and internal objects */
     public static void dump(StringBuilder sb) {

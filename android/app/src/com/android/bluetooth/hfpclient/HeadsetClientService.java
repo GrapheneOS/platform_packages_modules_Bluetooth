@@ -63,7 +63,6 @@ public class HeadsetClientService extends ConnectableProfile {
 
     @VisibleForTesting static final int MAX_HFP_SCO_VOICE_CALL_VOLUME = 15; // HFP 1.5 spec.
     @VisibleForTesting static final int MIN_HFP_SCO_VOICE_CALL_VOLUME = 1; // HFP 1.5 spec.
-    static final String HFP_CLIENT_STOP_TAG = "hfp_client_stop_tag";
 
     // Maximum number of devices we can try connecting to in one session
     private static final int MAX_STATE_MACHINES_POSSIBLE = 100;
