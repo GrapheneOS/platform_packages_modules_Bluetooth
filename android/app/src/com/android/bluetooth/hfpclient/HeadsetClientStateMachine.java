@@ -343,18 +343,16 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     private void sendCallChangedIntent(HfpClientCall c) {
         debug("sendCallChangedIntent " + c);
-        Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CALL_CHANGED);
-        intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
 
         if (Util.isWatch(mAdapterService)) {
             debug("Send legacy call");
+            Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CALL_CHANGED);
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             intent.putExtra(
                     BluetoothHeadsetClient.EXTRA_CALL, HeadsetClientService.toLegacyCall(c));
-        } else {
-            intent.putExtra(BluetoothHeadsetClient.EXTRA_CALL, c);
+            mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         HfpClientConnectionService.onCallChanged(c.getDevice(), c);
     }
 

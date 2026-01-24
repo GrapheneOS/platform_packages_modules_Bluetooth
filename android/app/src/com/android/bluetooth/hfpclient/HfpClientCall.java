@@ -16,23 +16,13 @@
 
 package com.android.bluetooth.hfpclient;
 
-import static android.bluetooth.BluetoothUtils.writeStringToParcel;
-
-import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
-import android.os.Parcel;
-import android.os.Parcelable;
 import android.os.SystemClock;
 
 import java.util.UUID;
 
-/**
- * This class represents a single call, its state and properties.
- *
- * <p>HfpClientCall is Parcelable so it can be passed through the TelecomManager Connection Service
- * framework.
- */
-public final class HfpClientCall implements Parcelable {
+/** This class represents a single call, its state and properties. */
+public final class HfpClientCall {
 
     /* Call state */
     /** Call is active. */
@@ -247,44 +237,5 @@ public final class HfpClientCall implements Parcelable {
                 + (", mOutgoing: " + mOutgoing)
                 + (", mInBandRing: " + mInBandRing)
                 + "}";
-    }
-
-    /** {@link Parcelable.Creator} interface implementation. */
-    public static final @NonNull Parcelable.Creator<HfpClientCall> CREATOR =
-            new Parcelable.Creator<>() {
-                @Override
-                public HfpClientCall createFromParcel(Parcel in) {
-                    return new HfpClientCall(
-                            BluetoothDevice.CREATOR.createFromParcel(in),
-                            in.readInt(),
-                            UUID.fromString(in.readString()),
-                            in.readInt(),
-                            in.readString(),
-                            in.readInt() == 1,
-                            in.readInt() == 1,
-                            in.readInt() == 1);
-                }
-
-                @Override
-                public HfpClientCall[] newArray(int size) {
-                    return new HfpClientCall[size];
-                }
-            };
-
-    @Override
-    public void writeToParcel(Parcel out, int flags) {
-        mDevice.writeToParcel(out, flags);
-        out.writeInt(mId);
-        writeStringToParcel(out, mUUID.toString());
-        out.writeInt(mState);
-        writeStringToParcel(out, mNumber);
-        out.writeInt(mMultiParty ? 1 : 0);
-        out.writeInt(mOutgoing ? 1 : 0);
-        out.writeInt(mInBandRing ? 1 : 0);
-    }
-
-    @Override
-    public int describeContents() {
-        return 0;
     }
 }
