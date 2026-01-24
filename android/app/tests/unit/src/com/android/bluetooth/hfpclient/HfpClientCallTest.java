@@ -316,7 +316,7 @@ public class HfpClientCallTest {
 
         call.accept();
 
-        verify(mStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE);
+        verify(mStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_NONE);
     }
 
     @Test
@@ -384,7 +384,7 @@ public class HfpClientCallTest {
 
         call.unhold();
 
-        verify(mStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD);
+        verify(mStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD);
     }
 
     @Test

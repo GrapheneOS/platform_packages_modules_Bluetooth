@@ -290,7 +290,7 @@ class HfpClientConferenceCallTest {
     @Test
     fun testUnhold_default_callsStateMachineAcceptCallWithHold() {
         conferenceCall.unhold()
-        verify(mockStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+        verify(mockStateMachine).acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
     }
 
     @Test

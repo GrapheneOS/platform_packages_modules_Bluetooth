@@ -3177,7 +3177,9 @@ public class HeadsetClientStateMachineTest {
         }
 
         // 2. Assert conference existence
-        assertConference(expectedConference, mHeadsetClientStateMachine.getCurrentConferenceCall());
+        HfpClientConferenceCall currentConference =
+                mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertConference(expectedConference, currentConference);
     }
 
     private static void assertConferenceables(

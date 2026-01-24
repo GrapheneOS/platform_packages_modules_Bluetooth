@@ -94,24 +94,13 @@ class BluetoothConnection extends Connection {
     }
 
     void handleCallChanged() {
-        BluetoothConference conference = (BluetoothConference) getConference();
         Call.State state = mCurrentCall.getState();
 
         debug("Got call state change to " + state);
         switch (state) {
             case Call.State.INITIALIZING -> setInitializing();
-            case Call.State.ACTIVE -> {
-                setActive();
-                if (conference != null) {
-                    conference.setActive();
-                }
-            }
-            case Call.State.HELD -> {
-                setOnHold();
-                if (conference != null) {
-                    conference.setOnHold();
-                }
-            }
+            case Call.State.ACTIVE -> setActive();
+            case Call.State.HELD -> setOnHold();
             case Call.State.DIALING, Call.State.ALERTING -> setDialing();
             case Call.State.INCOMING, Call.State.WAITING -> setRinging();
             case Call.State.TERMINATED -> {

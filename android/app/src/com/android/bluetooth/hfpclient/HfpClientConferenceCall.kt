@@ -95,7 +95,7 @@ class HfpClientConferenceCall(
     }
 
     override fun unhold() {
-        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+        stateMachine.acceptCall(HeadsetClientHalConstants.CALL_ACCEPT_HOLD)
     }
 
     override fun merge(call: Call) {

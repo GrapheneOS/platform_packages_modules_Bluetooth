@@ -19,88 +19,172 @@ package com.android.bluetooth.hfpclient;
 import android.bluetooth.BluetoothDevice;
 import android.telecom.Conference;
 import android.telecom.Connection;
+import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccountHandle;
 import android.util.Log;
 
-import com.android.bluetooth.call_audio.sink.DirectCall;
+import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.ConferenceCall;
+
+import java.util.List;
+import java.util.UUID;
 
 class BluetoothConference extends Conference {
     private static final String TAG = BluetoothConference.class.getSimpleName();
 
     private final BluetoothDevice mDevice;
     private boolean mAssociated = false;
-    private final HeadsetClientServiceInterface mServiceInterface;
+    private boolean mClosed = false;
+    private boolean mLocalDisconnect = false;
+    private ConferenceCall mConferenceCall;
 
     BluetoothConference(
-            BluetoothDevice device,
-            PhoneAccountHandle handle,
-            HeadsetClientServiceInterface serviceInterface) {
+            BluetoothDevice device, PhoneAccountHandle handle, ConferenceCall conferenceCall) {
         super(handle);
         mDevice = device;
-        mServiceInterface = serviceInterface;
-        boolean manage = mServiceInterface.hasHfpClientEcc(device);
+        onConferenceUpdated(conferenceCall);
+    }
+
+    public synchronized void onConferenceUpdated(ConferenceCall conferenceCall) {
+        mConferenceCall = conferenceCall;
+        Call.State state =
+                mConferenceCall != null ? mConferenceCall.getState() : Call.State.TERMINATED;
+        switch (state) {
+            case Call.State.ACTIVE -> setActive();
+            case Call.State.HELD -> setOnHold();
+            case Call.State.TERMINATED -> {
+                if (mLocalDisconnect) {
+                    close(DisconnectCause.LOCAL);
+                } else {
+                    close(DisconnectCause.REMOTE);
+                }
+                return;
+            }
+            default -> error("onConferenceUpdated(): Unexpected state, state=" + state);
+        }
+
+        boolean manage = mConferenceCall.supportsFeature(Call.Feature.MANAGE_CONFERENCE);
         setConnectionCapabilities(
                 Connection.CAPABILITY_SUPPORT_HOLD
                         | Connection.CAPABILITY_HOLD
                         | (manage ? Connection.CAPABILITY_MANAGE_CONFERENCE : 0));
-        setActive();
     }
 
     public BluetoothDevice getDevice() {
         return mDevice;
     }
 
-    void onAssociated() {
+    public synchronized UUID getUUID() {
+        return mConferenceCall == null ? null : mConferenceCall.getUuid();
+    }
+
+    synchronized ConferenceCall getConferenceCall() {
+        return mConferenceCall;
+    }
+
+    synchronized void onAssociated() {
         mAssociated = true;
     }
 
-    boolean isAssociated() {
+    synchronized boolean isAssociated() {
         return mAssociated;
     }
 
     @Override
-    public void onDisconnect() {
-        Log.d(TAG, "onDisconnect");
-        mServiceInterface.terminateCall(mDevice, null);
-    }
-
-    @Override
-    public void onMerge(Connection connection) {
-        Log.d(TAG, "onMerge " + connection);
-        DirectCall call = ((BluetoothConnection) connection).getCall();
-        if (call == null) {
-            return;
+    public synchronized void onDisconnect() {
+        debug("onDisconnect");
+        if (!mClosed) {
+            mConferenceCall.terminate();
+            mLocalDisconnect = true;
         }
-        mServiceInterface.merge(mDevice, call);
     }
 
     @Override
-    public void onSeparate(Connection connection) {
-        Log.d(TAG, "onSeparate " + connection);
-        DirectCall call = ((BluetoothConnection) connection).getCall();
-        if (call == null) {
-            return;
+    public synchronized void onMerge(Connection connection) {
+        debug("onMerge " + connection);
+        if (!mClosed) {
+            Call call = ((BluetoothConnection) connection).getCall();
+            mConferenceCall.merge(call);
         }
-        int protocolId = call.getProtocolId();
-        mServiceInterface.enterPrivateMode(mDevice, protocolId);
-        removeConnection(connection);
     }
 
     @Override
-    public void onHold() {
-        Log.d(TAG, "onHold");
-        mServiceInterface.holdCall(mDevice);
+    public synchronized void onSeparate(Connection connection) {
+        debug("onSeparate " + connection);
+        if (!mClosed) {
+            Call call = ((BluetoothConnection) connection).getCall();
+            mConferenceCall.separate(call);
+        }
     }
 
     @Override
-    public void onUnhold() {
-        Log.d(TAG, "onUnhold");
-        mServiceInterface.acceptCall(mDevice, HeadsetClientServiceInterface.CALL_ACCEPT_HOLD);
+    public synchronized void onHold() {
+        debug("onHold");
+        if (!mClosed) {
+            mConferenceCall.hold();
+        }
     }
 
     @Override
-    public void onPlayDtmfTone(char c) {
-        Log.d(TAG, "onPlayDtmfTone " + c);
-        mServiceInterface.sendDTMF(mDevice, (byte) c);
+    public synchronized void onUnhold() {
+        debug("onUnhold");
+        if (!mClosed) {
+            mConferenceCall.unhold();
+        }
+    }
+
+    @Override
+    public synchronized void onPlayDtmfTone(char c) {
+        debug("onPlayDtmfTone " + c);
+        if (!mClosed) {
+            mConferenceCall.sendDtmf((byte) c);
+        }
+    }
+
+    public synchronized void setConferencedCalls(List<BluetoothConnection> newConnections) {
+        List<Connection> currentConnections = getConnections();
+        for (Connection currentConnection : currentConnections) {
+            if (!newConnections.contains(currentConnection)) {
+                info("Removing connection=" + currentConnection + " from conference");
+                removeConnection(currentConnection);
+            }
+        }
+
+        for (BluetoothConnection newConnection : newConnections) {
+            if (!currentConnections.contains(newConnection)) {
+                info("Adding connection=" + newConnection + " to conference");
+                addConnection(newConnection);
+            }
+        }
+    }
+
+    synchronized void close(int cause) {
+        if (!mClosed) {
+            setDisconnected(new DisconnectCause(cause));
+            mClosed = true;
+            mConferenceCall = null;
+            destroy();
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "BluetoothConference{"
+                + Connection.stateToString(getState())
+                + ","
+                + mConferenceCall
+                + "}";
+    }
+
+    private void debug(String message) {
+        Log.d(TAG, "[" + mDevice + "]: " + message);
+    }
+
+    private void info(String message) {
+        Log.i(TAG, "[" + mDevice + "]: " + message);
+    }
+
+    private void error(String message) {
+        Log.e(TAG, "[" + mDevice + "]: " + message);
     }
 }

@@ -2041,7 +2041,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         debug("acceptCall(policy=" + flag + "): call=" + c);
         switch (c.getHfpState()) {
             case CALL_STATE_INCOMING -> {
-                if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
+                if (flag != HeadsetClientHalConstants.CALL_ACCEPT_NONE) {
                     return;
                 }
                 action = HeadsetClientHalConstants.CALL_ACTION_ATA;
@@ -2049,7 +2049,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             case CALL_STATE_WAITING -> {
                 if (callsInState(CALL_STATE_ACTIVE) == 0) {
                     // if no active calls present only plain accept is allowed
-                    if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
+                    if (flag != HeadsetClientHalConstants.CALL_ACCEPT_NONE) {
                         return;
                     }
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
@@ -2058,11 +2058,11 @@ public class HeadsetClientStateMachine extends StateMachine {
 
                 // if active calls are present then we have the option to either terminate the
                 // existing call or hold the existing call. We hold the other call by default.
-                if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD
-                        || flag == BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
+                if (flag == HeadsetClientHalConstants.CALL_ACCEPT_HOLD
+                        || flag == HeadsetClientHalConstants.CALL_ACCEPT_NONE) {
                     debug("acceptCall(policy=" + flag + "): Use accept accept and hold");
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
-                } else if (flag == BluetoothHeadsetClient.CALL_ACCEPT_TERMINATE) {
+                } else if (flag == HeadsetClientHalConstants.CALL_ACCEPT_TERMINATE) {
                     debug("acceptCall(policy=" + flag + "): Use flag accept and reject");
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_1;
                 } else {
@@ -2071,9 +2071,9 @@ public class HeadsetClientStateMachine extends StateMachine {
                 }
             }
             case CALL_STATE_HELD -> {
-                if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD) {
+                if (flag == HeadsetClientHalConstants.CALL_ACCEPT_HOLD) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
-                } else if (flag == BluetoothHeadsetClient.CALL_ACCEPT_TERMINATE) {
+                } else if (flag == HeadsetClientHalConstants.CALL_ACCEPT_TERMINATE) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_1;
                 } else if (getCall(CALL_STATE_ACTIVE) != null) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_3;

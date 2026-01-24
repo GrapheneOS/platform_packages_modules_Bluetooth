@@ -531,55 +531,6 @@ public class HeadsetClientServiceTest {
         assertThat(retVal).isFalse();
     }
 
-    // merge
-
-    @Test
-    public void testMerge_deviceExists_mergeRequested() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-        HeadsetClientStateMachine stateMachine = Mockito.mock(HeadsetClientStateMachine.class);
-        mService.getStateMachineMap().put(device, stateMachine);
-
-        UUID uuid = UUID.randomUUID();
-        boolean retVal = mService.merge(device, uuid);
-
-        verify(stateMachine).merge(uuid);
-        assertThat(retVal).isTrue();
-    }
-
-    @Test
-    public void testMerge_deviceDoesNotExist_requestDropped() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-
-        UUID uuid = UUID.randomUUID();
-        boolean retVal = mService.merge(device, uuid);
-
-        assertThat(retVal).isFalse();
-    }
-
-    @Test
-    public void testMerge_deviceNull_requestDropped() {
-        startService();
-
-        UUID uuid = UUID.randomUUID();
-        boolean retVal = mService.merge(null, uuid);
-
-        assertThat(retVal).isFalse();
-    }
-
-    @Test
-    public void testMerge_uuidNull_requestDropped() {
-        startService();
-
-        BluetoothDevice device = getTestDevice(0);
-        boolean retVal = mService.merge(device, null);
-
-        assertThat(retVal).isFalse();
-    }
-
     private void startService() {
         mService = new HeadsetClientService(mAdapterService, mNativeInterface);
         mService.setAvailable(true);
