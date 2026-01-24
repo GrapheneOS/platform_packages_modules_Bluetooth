@@ -25,6 +25,7 @@ import java.util.UUID;
 public final class HfpClientCall {
 
     /* Call state */
+
     /** Call is active. */
     public static final int CALL_STATE_ACTIVE = 0;
 
@@ -62,7 +63,6 @@ public final class HfpClientCall {
     private final long mCreationElapsedMilli;
     private final boolean mInBandRing;
 
-    /** Creates HfpClientCall instance. */
     public HfpClientCall(
             BluetoothDevice device,
             int id,
@@ -94,38 +94,9 @@ public final class HfpClientCall {
         mCreationElapsedMilli = SystemClock.elapsedRealtime();
     }
 
-    /**
-     * Sets call's state.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param state new call state.
-     */
-    public void setState(int state) {
-        mState = state;
-    }
-
-    /**
-     * Sets call's number.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param number String representing phone number.
-     */
-    public void setNumber(String number) {
-        mNumber = number;
-    }
-
-    /**
-     * Sets this call as multi party call.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param multiParty if <code>true</code> sets this call as a part of multi party conference.
-     */
-    public void setMultiParty(boolean multiParty) {
-        mMultiParty = multiParty;
-    }
+    // -------------------------------------------------------------------------------------------//
+    // CALL STATE                                                                                 //
+    // -------------------------------------------------------------------------------------------//
 
     /**
      * Gets call's device.
@@ -155,12 +126,34 @@ public final class HfpClientCall {
     }
 
     /**
+     * Sets call's state.
+     *
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param state new call state.
+     */
+    public void setState(int state) {
+        mState = state;
+    }
+
+    /**
      * Gets call's current state.
      *
      * @return state of this particular phone call.
      */
     public int getState() {
         return mState;
+    }
+
+    /**
+     * Sets call's number.
+     *
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param number String representing phone number.
+     */
+    public void setNumber(String number) {
+        mNumber = number;
     }
 
     /**
@@ -173,12 +166,14 @@ public final class HfpClientCall {
     }
 
     /**
-     * Gets call's creation time in millis since epoch.
+     * Sets this call as multi party call.
      *
-     * @return long representing the creation time.
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param multiParty if <code>true</code> sets this call as a part of multi party conference.
      */
-    public long getCreationElapsedMilli() {
-        return mCreationElapsedMilli;
+    public void setMultiParty(boolean multiParty) {
+        mMultiParty = multiParty;
     }
 
     /**
@@ -188,6 +183,15 @@ public final class HfpClientCall {
      */
     public boolean isMultiParty() {
         return mMultiParty;
+    }
+
+    /**
+     * Gets call's creation time in millis since epoch.
+     *
+     * @return long representing the creation time.
+     */
+    public long getCreationElapsedMilli() {
+        return mCreationElapsedMilli;
     }
 
     /**
@@ -207,6 +211,10 @@ public final class HfpClientCall {
     public boolean isInBandRing() {
         return mInBandRing;
     }
+
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES AND DEBUG                                                                        //
+    // -------------------------------------------------------------------------------------------//
 
     /**
      * Generate a log string for this call
