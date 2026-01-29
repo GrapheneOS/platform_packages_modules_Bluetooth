@@ -52,6 +52,11 @@ import org.mockito.Spy;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class BluetoothPbapCallLogComposerTest {
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+
+    @Mock Cursor mMockCursor;
+
+    @Spy BluetoothMethodProxy mPbapCallProxy = BluetoothMethodProxy.getInstance();
 
     private static final Uri CALL_LOG_URI = CallLog.Calls.CONTENT_URI;
 
@@ -62,12 +67,6 @@ public class BluetoothPbapCallLogComposerTest {
     private static final String SORT_ORDER = null;
 
     private BluetoothPbapCallLogComposer mComposer;
-
-    @Spy BluetoothMethodProxy mPbapCallProxy = BluetoothMethodProxy.getInstance();
-
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-
-    @Mock Cursor mMockCursor;
 
     @Before
     public void setUp() throws Exception {

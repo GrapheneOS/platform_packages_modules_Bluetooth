@@ -103,8 +103,6 @@ public class HeadsetClientStateMachineTest {
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
-    private static final int FIVE_MINUTES_MS = 5 * 60 * 1000;
-
     @Mock private AdapterService mAdapterService;
     @Mock private PbapClientService mPbapClientService;
     @Mock private Resources mMockHfpResources;
@@ -116,6 +114,8 @@ public class HeadsetClientStateMachineTest {
     @Mock private HeadsetClientNativeInterface mNativeInterface;
 
     private final BluetoothDevice mDevice = getTestDevice(42);
+
+    private static final int FIVE_MINUTES_MS = 5 * 60 * 1000;
 
     private HeadsetClientStateMachine mHeadsetClientStateMachine;
     private InOrder mInOrder;
@@ -1533,8 +1533,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     /**
-     * Test that an incoming connection request for a device that's allowed to connect is
-     * accepted
+     * Test that an incoming connection request for a device that's allowed to connect is accepted
      */
     @Test
     public void testOnConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {

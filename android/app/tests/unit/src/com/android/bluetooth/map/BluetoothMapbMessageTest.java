@@ -49,7 +49,6 @@ public class BluetoothMapbMessageTest {
     private static final TYPE TEST_TYPE = TYPE.IM;
     private static final String TEST_FOLDER = "placeholder";
     private static final String TEST_ENCODING = "test_encoding";
-
     private static final String TEST_NAME = "test_name";
     private static final String TEST_FORMATTED_NAME = "test_formatted_name";
     private static final String TEST_FIRST_PHONE_NUMBER = "111-1111-1111";
@@ -63,7 +62,6 @@ public class BluetoothMapbMessageTest {
             new String[] {TEST_FIRST_BT_UCI, "test_second_bt_uci"};
     private static final String TEST_FIRST_BT_UID = "1111";
     private static final String[] TEST_BT_UIDS = new String[] {TEST_FIRST_BT_UID, "1112"};
-
     private static final VCard TEST_VCARD =
             new VCard(TEST_NAME, TEST_PHONE_NUMBERS, TEST_EMAIL_ADDRESSES);
 

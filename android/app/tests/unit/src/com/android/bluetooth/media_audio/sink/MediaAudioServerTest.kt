@@ -69,17 +69,16 @@ class MediaAudioServerTest {
     @Mock private lateinit var mockMediaPlayer: TestMediaPlayer
 
     private val device = TestUtils.getTestDevice(12)
+    private val device2 = TestUtils.getTestDevice(34)
+
     private lateinit var mediaSourceClassic: MediaSource
     private lateinit var mediaSourceLe: MediaSource
     private lateinit var audioSourceClassic: AudioSource
     private lateinit var audioSourceLe: AudioSource
-
-    private val device2 = TestUtils.getTestDevice(34)
     private lateinit var mediaSourceClassic2: MediaSource
     private lateinit var mediaSourceLe2: MediaSource
     private lateinit var audioSourceClassic2: AudioSource
     private lateinit var audioSourceLe2: AudioSource
-
     private lateinit var mediaAudioServer: MediaAudioServer
 
     @Before

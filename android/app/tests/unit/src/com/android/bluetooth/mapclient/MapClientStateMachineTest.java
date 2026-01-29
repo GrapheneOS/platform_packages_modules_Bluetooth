@@ -138,10 +138,8 @@ public class MapClientStateMachineTest {
     private static final long PENDING_INTENT_TIMEOUT_MS = 3_000;
     private static final boolean MESSAGE_SEEN = true;
     private static final boolean MESSAGE_NOT_SEEN = false;
-
     private static final String SMS_HANDLE = "0001";
     private static final String MMS_HANDLE = "0002";
-
     private static final String TEST_MESSAGE_HANDLE = "0123456789000032";
     private static final String TEST_MESSAGE = "Hello World!";
     private static final String SENT_PATH = "telecom/msg/sent";

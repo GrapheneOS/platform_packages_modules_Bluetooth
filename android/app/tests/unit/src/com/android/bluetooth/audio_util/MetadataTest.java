@@ -66,12 +66,10 @@ public class MetadataTest {
                     .scheme(ContentResolver.SCHEME_CONTENT)
                     .authority(TEST_AUTHORITY)
                     .build();
-
     private static final String IMAGE_HANDLE_1 = "0000001";
     private static final Uri IMAGE_URI_1 =
             TEST_CONTENT_URI.buildUpon().appendQueryParameter("handle", IMAGE_HANDLE_1).build();
     private static final Image DEFAULT_IMAGE = null;
-
     private static final String SONG_MEDIA_ID = "abc123";
     private static final String SONG_TITLE = "BT Test Song";
     private static final String SONG_ARTIST = "BT Test Artist";

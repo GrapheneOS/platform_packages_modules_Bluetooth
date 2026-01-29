@@ -46,13 +46,11 @@ public class PbapSdpRecordTest {
     private static final int RFCOMM_CHANNEL = 5;
     private static final int INVALID_L2CAP = -1;
     private static final int INVALID_RFCOMM = -1;
-
     private static final int SUPPORTED_REPOSITORIES =
             PbapSdpRecord.REPOSITORY_LOCAL_PHONEBOOK
                     | PbapSdpRecord.REPOSITORY_SIM_CARD
                     | PbapSdpRecord.REPOSITORY_SPEED_DIAL
                     | PbapSdpRecord.REPOSITORY_FAVORITES;
-
     private static final int SUPPORTED_FEATURES =
             PbapSdpRecord.FEATURE_DOWNLOADING
                     | PbapSdpRecord.FEATURE_BROWSING

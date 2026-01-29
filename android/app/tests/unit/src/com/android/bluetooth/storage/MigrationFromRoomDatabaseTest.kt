@@ -62,9 +62,10 @@ class MigrationFromRoomDatabaseTest {
     @Mock private lateinit var adapterService: AdapterService
 
     private lateinit var context: Context
+    private val device = getTestDevice(85)
+
     private lateinit var migration: MigrationFromRoomDatabase
     private lateinit var dbFile: File
-    private val device = getTestDevice(85)
 
     @Before
     fun setUp() {

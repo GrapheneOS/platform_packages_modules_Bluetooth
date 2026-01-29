@@ -104,7 +104,6 @@ public class SapServerTest {
 
     private HandlerThread mHandlerThread;
     private Handler mHandler;
-
     private SapServer mSapServer;
 
     @Before

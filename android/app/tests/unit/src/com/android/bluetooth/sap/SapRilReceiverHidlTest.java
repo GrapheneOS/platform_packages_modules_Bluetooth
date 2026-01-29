@@ -76,19 +76,17 @@ import java.util.Arrays;
 @RunWith(AndroidJUnit4.class)
 public class SapRilReceiverHidlTest {
 
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+
+    @Mock private Handler mServiceHandler;
+    @Mock private ISap mSapProxy;
+
+    @Spy private TestHandlerCallback mCallback = new TestHandlerCallback();
+
     private static final long TIMEOUT_MS = 1_000;
 
     private HandlerThread mHandlerThread;
     private Handler mServerMsgHandler;
-
-    @Spy private TestHandlerCallback mCallback = new TestHandlerCallback();
-
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
-
-    @Mock private Handler mServiceHandler;
-
-    @Mock private ISap mSapProxy;
-
     private SapRilReceiverHidl mReceiver;
 
     @Before

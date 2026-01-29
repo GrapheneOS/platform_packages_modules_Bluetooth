@@ -104,7 +104,6 @@ public class PbapClientStateMachineTest {
     ArgumentCaptor<PbapClientContactsStorage.Callback> mCaptor =
             ArgumentCaptor.forClass(PbapClientContactsStorage.Callback.class);
     private PbapClientContactsStorage.Callback mStorageCallback;
-
     private PbapClientStateMachine mPbapClientStateMachine = null;
     private PbapClientStateMachine.PbapClientObexClientCallback mObexCallback;
 

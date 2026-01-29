@@ -133,9 +133,9 @@ import java.util.stream.Collectors;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class BassClientServiceTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public Expect expect = Expect.create();
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Spy private BassObjectsFactory mObjectsFactory = BassObjectsFactory.getInstance();
     @Mock private BluetoothManager mBluetoothManager;
@@ -156,10 +156,8 @@ public class BassClientServiceTest {
     private static final int TEST_PA_SYNC_INTERVAL = 100;
     private static final int TEST_PRESENTATION_DELAY_MS = 345;
     private static final int TEST_RSSI = -40;
-
     private static final int TEST_SYNC_HANDLE = 0;
     private static final int TEST_SYNC_HANDLE_2 = TEST_SYNC_HANDLE + 1;
-
     private static final int TEST_CODEC_ID = 42;
 
     // For BluetoothLeAudioCodecConfigMetadata
@@ -175,10 +173,8 @@ public class BassClientServiceTest {
 
     private final Map<BluetoothDevice, BassClientStateMachine> mStateMachines =
             new LinkedHashMap<>();
-
     private final BluetoothDevice mCurrentDevice = getTestDevice(0);
     private final BluetoothDevice mCurrentDevice1 = getTestDevice(1);
-
     private final BluetoothDevice mSourceDevice =
             getRealDevice("00:11:22:33:44:55", ADDRESS_TYPE_RANDOM);
     private final BluetoothDevice mSourceDevice2 =
@@ -193,7 +189,6 @@ public class BassClientServiceTest {
     private BassClientService mBassClientService;
     private ArgumentCaptor<IScannerCallback> mBassScanCallbackCaptor;
     private TestLooper mLooper;
-
     private InOrder mInOrderAdapterService;
     private InOrder mInOrderScanController;
 

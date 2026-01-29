@@ -45,9 +45,10 @@ class MigrationFromAvrcpVolumeTest {
     @Mock private lateinit var adapterService: AdapterService
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val mDevice: BluetoothDevice = getTestDevice(42)
+
     private lateinit var migration: MigrationFromAvrcpVolume
     private lateinit var prefsDir: File
-    private val mDevice: BluetoothDevice = getTestDevice(42)
 
     @Before
     fun setUp() {

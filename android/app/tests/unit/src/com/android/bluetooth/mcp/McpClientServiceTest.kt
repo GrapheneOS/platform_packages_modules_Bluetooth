@@ -47,6 +47,7 @@ class McpClientServiceTest {
 
     private lateinit var service: McpClientService
     private lateinit var looper: TestLooper
+
     private val device = TestUtils.getTestDevice(0)
 
     @Before

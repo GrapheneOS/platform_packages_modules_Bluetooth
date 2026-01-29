@@ -46,9 +46,10 @@ class MigrationFromAccessPermissionsTest {
     @Mock private lateinit var adapterService: AdapterService
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val device = getTestDevice(42)
+
     private lateinit var migration: MigrationFromAccessPermissions
     private lateinit var prefsDir: File
-    private val device = getTestDevice(42)
 
     @Before
     fun setUp() {

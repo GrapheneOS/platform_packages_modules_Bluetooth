@@ -134,11 +134,9 @@ import java.util.Optional;
 @MediumTest
 @RunWith(ParameterizedAndroidJunit4.class)
 public class AdapterServiceTest {
-    private static final String TAG = AdapterServiceTest.class.getSimpleName();
-
+    @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
-    @Rule public final SetFlagsRule mSetFlagsRule;
 
     @Mock private Context mContext;
     @Mock private AdapterNativeInterface mNativeInterface;
@@ -163,6 +161,8 @@ public class AdapterServiceTest {
     @Mock private ScanNativeInterface mScanNativeInterface;
     @Mock private PeriodicScanNativeInterface mPeriodicScanNativeInterface;
     @Mock private AdapterNativeCallback mNativeCallback;
+
+    private static final String TAG = AdapterServiceTest.class.getSimpleName();
 
     private static final String TEST_BT_ADDR_1 = "00:11:22:33:44:55";
     private static final String TEST_BT_ADDR_2 = "00:11:22:33:44:66";

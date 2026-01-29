@@ -53,20 +53,20 @@ class HeadsetClientAudioRoutePolicyTest {
 
     private final val INITIAL_ROUTE_ENABLED_PROP: String =
         "bluetooth.headset_client.initial_audio_route.enabled"
+
+    @Mock private lateinit var mockDevice: BluetoothDevice
+    @Mock private lateinit var mockContext: Context
+    @Mock private lateinit var mockPackageManager: PackageManager
+
     private final val FORCE_ENABLED_PROP: String =
         "bluetooth.headset_client.audio_policy.force_enabled"
     private final val CONNECTING_TIME_PROP: String =
         "bluetooth.headset_client.audio_policy.connecting_time.config"
     private final val INBAND_RING_PROP: String =
         "bluetooth.headset_client.audio_policy.in_band_ringtone.config"
-
     private final val UNSET: Int = -1
     private final val FALSE: Int = 0
     private final val TRUE: Int = 1
-
-    @Mock private lateinit var mockDevice: BluetoothDevice
-    @Mock private lateinit var mockContext: Context
-    @Mock private lateinit var mockPackageManager: PackageManager
 
     @Before
     fun setup() {

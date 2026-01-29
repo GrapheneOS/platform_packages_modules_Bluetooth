@@ -44,7 +44,6 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class DistanceMeasurementBinderTest {
-
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var source: AttributionSource

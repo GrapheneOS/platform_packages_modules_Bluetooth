@@ -43,7 +43,6 @@ import java.util.Date;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class RequestTest {
-
     private static final String SIMPLE_MMS_MESSAGE =
             """
             BEGIN:BMSG\r
@@ -54,16 +53,13 @@ public class RequestTest {
             END:BENV\r
             END:BMSG\r
             """;
-
     private static final String TYPE_GET_FOLDER_LISTING = "x-obex/folder-listing";
     private static final String TYPE_GET_MESSAGE_LISTING = "x-bt/MAP-msg-listing";
     private static final String TYPE_MESSAGE = "x-bt/message";
     private static final String TYPE_SET_MESSAGE_STATUS = "x-bt/messageStatus";
     private static final String TYPE_SET_NOTIFICATION_REGISTRATION =
             "x-bt/MAP-NotificationRegistration";
-
     private static final String HANDLE = "0000001";
-
     private static final Bmessage TEST_MESSAGE = BmessageParser.createBmessage(SIMPLE_MMS_MESSAGE);
     private static final ArrayList<String> TEST_FOLDER_LIST =
             new ArrayList<String>(Arrays.asList("folder1"));

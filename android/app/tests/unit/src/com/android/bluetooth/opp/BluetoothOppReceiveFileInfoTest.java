@@ -44,7 +44,6 @@ import org.junit.runner.RunWith;
 /** Test cases for {@link BluetoothOppReceiveFileInfo}. */
 @RunWith(AndroidJUnit4.class)
 public class BluetoothOppReceiveFileInfoTest {
-
     private Context mContext;
     private BluetoothMethodProxy mCallProxy;
     private MatrixCursor mCursor;

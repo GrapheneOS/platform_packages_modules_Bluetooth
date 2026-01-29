@@ -38,7 +38,6 @@ public class ObexTimeTest {
     private static final String VALID_TIME_STRING = "20190101T121314";
     private static final String VALID_TIME_STRING_WITH_OFFSET_POS = "20190101T121314+0130";
     private static final String VALID_TIME_STRING_WITH_OFFSET_NEG = "20190101T121314-0130";
-
     private static final String INVALID_TIME_STRING_OFFSET_EXTRA_DIGITS = "20190101T121314-99999";
     private static final String INVALID_TIME_STRING_BAD_DELIMITER = "20190101Q121314";
 

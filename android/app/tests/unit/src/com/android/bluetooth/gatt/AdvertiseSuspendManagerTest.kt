@@ -44,8 +44,8 @@ import org.mockito.kotlin.verify
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class AdvertiseSuspendManagerTest {
-    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
+    @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var adapterSuspend: AdapterSuspend
     @Mock private lateinit var advertiseManager: AdvertiseManager

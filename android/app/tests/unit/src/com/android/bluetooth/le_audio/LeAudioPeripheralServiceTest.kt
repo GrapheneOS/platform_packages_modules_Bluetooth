@@ -66,11 +66,11 @@ class LeAudioPeripheralServiceTest {
     private var audioManager: AudioManager = mock()
     private val mockPolicyManager: PeripheralPolicyManager = mock()
 
-    private lateinit var service: LeAudioPeripheralService
-    private lateinit var testLooper: TestLooper
-
     private val device1: BluetoothDevice = getTestDevice(0)
     private val device2: BluetoothDevice = getTestDevice(1)
+
+    private lateinit var service: LeAudioPeripheralService
+    private lateinit var testLooper: TestLooper
 
     @Before
     fun setUp() {

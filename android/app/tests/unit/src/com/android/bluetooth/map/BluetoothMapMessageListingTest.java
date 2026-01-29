@@ -59,7 +59,6 @@ public class BluetoothMapMessageListingTest {
     private BluetoothMapMessageListingElement mListingElementEarliestWithReadFalse;
     private BluetoothMapMessageListingElement mListingElementMiddleWithReadFalse;
     private BluetoothMapMessageListingElement mListingElementLatestWithReadTrue;
-
     private BluetoothMapMessageListing mListing;
 
     @Before

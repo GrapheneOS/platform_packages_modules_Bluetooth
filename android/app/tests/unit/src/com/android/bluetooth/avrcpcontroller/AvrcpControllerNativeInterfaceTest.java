@@ -49,7 +49,9 @@ public class AvrcpControllerNativeInterfaceTest {
     @Mock private AvrcpControllerService mAvrcpController;
 
     private static final String REMOTE_DEVICE_ADDRESS = "00:00:00:00:00:00";
+
     private static final byte[] REMOTE_DEVICE_ADDRESS_AS_ARRAY = new byte[] {0, 0, 0, 0, 0, 0};
+
     private final BluetoothDevice device = getTestDevice(REMOTE_DEVICE_ADDRESS);
 
     private AvrcpControllerNativeInterface mNativeInterface;

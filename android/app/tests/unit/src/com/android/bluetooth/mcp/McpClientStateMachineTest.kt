@@ -53,6 +53,7 @@ class McpClientStateMachineTest {
 
     private lateinit var stateMachine: McpClientStateMachine
     private lateinit var looper: TestLooper
+
     private val device = TestUtils.getTestDevice(0)
 
     @Before

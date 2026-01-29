@@ -58,8 +58,9 @@ class AvrcpControllerVolumeHandlerTest {
     private val device = getTestDevice(43)
 
     /** [makeVolumeHandler] must be called per test */
-    private lateinit var volumeHandler: AvrcpControllerVolumeHandler
     private val looper = TestLooper()
+
+    private lateinit var volumeHandler: AvrcpControllerVolumeHandler
 
     @Before
     fun setUp() {

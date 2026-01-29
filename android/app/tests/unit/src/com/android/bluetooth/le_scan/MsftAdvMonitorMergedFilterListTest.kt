@@ -33,7 +33,6 @@ class MsftAdvMonitorMergedFilterListTest {
         private val SERVICE_DATA = byteArrayOf(0x01, 0x02, 0x03)
         private val ANOTHER_SERVICE_DATA_UUID =
             ParcelUuid.fromString("12345678-90AB-CDEF-1234-567890ABCDEF")
-
         private val SERVICE_UUID = ParcelUuid.fromString("AAAA5555-890A-BCDE-F123-4567890ABCDE")
         private val ANOTHER_SERVICE_UUID =
             ParcelUuid.fromString("BBBB6666-90AB-CDEF-1234-567890ABCDEF")

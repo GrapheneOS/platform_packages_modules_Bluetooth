@@ -99,7 +99,6 @@ public class AvrcpTargetServiceTest {
     private static final int PASSTHROUGH_ID_PLAY = 0x44;
     private static final int PASSTHROUGH_ID_STOP = 0x45;
     private static final int PASSTHROUGH_ID_PAUSE = 0x46;
-
     private static final String TEST_DATA = "-1";
 
     private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();

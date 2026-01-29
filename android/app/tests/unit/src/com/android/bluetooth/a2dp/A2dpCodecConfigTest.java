@@ -75,7 +75,6 @@ public class A2dpCodecConfigTest {
     private static final int LDAC_PRIORITY_DEFAULT = 9001;
     private static final int OPUS_PRIORITY_DEFAULT = 13001;
     private static final int PRIORITY_HIGH = 1000000;
-
     private static final BluetoothCodecConfig[] sCodecCapabilities =
             new BluetoothCodecConfig[] {
                 buildBluetoothCodecConfig(
@@ -147,7 +146,6 @@ public class A2dpCodecConfigTest {
                         0,
                         0) // Codec-specific fields
             };
-
     private static final BluetoothCodecConfig[] sDefaultCodecConfigs =
             new BluetoothCodecConfig[] {
                 buildBluetoothCodecConfig(

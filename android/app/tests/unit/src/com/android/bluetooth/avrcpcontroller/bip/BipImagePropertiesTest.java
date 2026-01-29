@@ -105,7 +105,6 @@ public class BipImagePropertiesTest {
     private static final String ATTACHMENT_2 =
             "  <attachment content-type=\"audio/basic\" name=\"ABCD1234.wav\" size=\"102400\" "
                     + "/>\r\n";
-
     private static final String IMAGE_PROPERTIES_END = "</image-properties>";
 
     private static InputStream toUtf8Stream(String s) {

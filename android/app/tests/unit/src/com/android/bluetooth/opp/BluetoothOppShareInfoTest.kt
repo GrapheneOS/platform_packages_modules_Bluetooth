@@ -28,7 +28,6 @@ import org.junit.runner.RunWith
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class BluetoothOppShareInfoTest {
-
     private lateinit var bluetoothOppShareInfo: BluetoothOppShareInfo
 
     @Before

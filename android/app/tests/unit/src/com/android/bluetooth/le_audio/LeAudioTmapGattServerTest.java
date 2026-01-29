@@ -52,9 +52,6 @@ import org.mockito.Mock;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class LeAudioTmapGattServerTest {
-    private static final int TEST_ROLE_MASK =
-            LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG | LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
-
     @Rule
     public final StaticMockitoRule mMockitoRule =
             new StaticMockitoRule(Config.class, SystemProperties.class);
@@ -62,6 +59,9 @@ public class LeAudioTmapGattServerTest {
     @Mock private LeAudioTmapGattServer.BluetoothGattServerProxy mGattServerProxy;
 
     private LeAudioTmapGattServer mServer;
+
+    private static final int TEST_ROLE_MASK =
+            LeAudioTmapGattServer.TMAP_ROLE_FLAG_CG | LeAudioTmapGattServer.TMAP_ROLE_FLAG_UMS;
 
     @Before
     public void setUp() {

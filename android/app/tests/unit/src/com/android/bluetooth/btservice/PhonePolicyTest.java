@@ -87,11 +87,12 @@ import java.util.Set;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class PhonePolicyTest extends BaseRealStorageManagerTest {
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     @Rule
     public final StaticMockitoRule mMockitoRule =
             new StaticMockitoRule(SystemProperties.class, McpClientService.class);
 
-    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
     @Mock private HeadsetService mHeadsetService;
@@ -109,11 +110,10 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
     private final BluetoothDevice mDevice3 = getTestDevice(2);
     private final BluetoothDevice mDevice4 = getTestDevice(3);
 
-    private PhonePolicy mPhonePolicy;
-    private boolean mOriginalDualModeState;
     private TestLooper mLooper;
-
+    private boolean mOriginalDualModeState;
     private List<BluetoothDevice> mLeAudioAllowedConnectionPolicyList;
+    private PhonePolicy mPhonePolicy;
 
     @Before
     public void setUp() throws Exception {

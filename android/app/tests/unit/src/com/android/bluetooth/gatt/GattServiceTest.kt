@@ -88,8 +88,8 @@ import platform.test.runner.parameterized.Parameters
 @SmallTest
 @RunWith(ParameterizedAndroidJunit4::class)
 class GattServiceTest(flags: FlagsWrapper) {
-    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule(flags.flags)
+    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val compatChangeRule = CoreCompatChangeRule()
 
     @Mock private lateinit var source: AttributionSource
@@ -107,9 +107,7 @@ class GattServiceTest(flags: FlagsWrapper) {
     private val context = InstrumentationRegistry.getInstrumentation().context
     private val companionDeviceManager =
         context.getSystemService<CompanionDeviceManager>(CompanionDeviceManager::class.java)
-
     private val device = getTestDevice(109)
-
     private val CLIENT_CONN =
         ContextMap.Connection(CLIENT_CONN_ID, device, BluetoothDevice.TRANSPORT_LE, CLIENT_IF)
     private val CLIENT_CONN_LIST = listOf<ContextMap.Connection>(CLIENT_CONN)

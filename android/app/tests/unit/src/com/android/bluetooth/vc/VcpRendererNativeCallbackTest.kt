@@ -40,9 +40,10 @@ class VcpRendererNativeCallbackTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var service: VcpRendererService
 
-    private lateinit var nativeCallback: VcpRendererNativeCallback
     private val device: BluetoothDevice = TestUtils.getTestDevice(0)
     private val deviceAddress: ByteArray = Util.getBytesFromAddress(device.address)
+
+    private lateinit var nativeCallback: VcpRendererNativeCallback
 
     @Before
     fun setUp() {

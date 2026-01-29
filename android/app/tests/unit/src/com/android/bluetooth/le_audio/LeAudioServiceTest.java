@@ -164,26 +164,12 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Spy private LeAudioObjectsFactory mObjectsFactory = LeAudioObjectsFactory.getInstance();
 
     private static final int MAX_LE_AUDIO_CONNECTIONS = 5;
+
     private static final int LE_AUDIO_GROUP_ID_INVALID = -1;
-
-    private final HashSet<BluetoothDevice> mBondedDevices = new HashSet<>();
-    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
-    private final BluetoothDevice mLeftDevice = getTestDevice(0);
-    private final BluetoothDevice mRightDevice = getTestDevice(1);
-    private final BluetoothDevice mSingleDevice = getTestDevice(2);
-    private final BluetoothDevice mSingleDevice_2 = getTestDevice(3);
-    private final BluetoothDevice mBroadcastDevice = getTestDevice("FF:FF:FF:FF:FF:FF");
-
     private static final int TEST_GROUP_ID = 1;
     private static final int TEST_GROUP_ID2 = 2;
-    private boolean onGroupStatusCallbackCalled = false;
-    private boolean onGroupStreamStatusCallbackCalled = false;
-    private boolean onGroupCodecConfChangedCallbackCalled = false;
-    private BluetoothLeAudioCodecStatus testCodecStatus = null;
-
     private static final BluetoothLeAudioCodecConfig EMPTY_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder().build();
-
     private static final BluetoothLeAudioCodecConfig LC3_16KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
@@ -196,7 +182,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                     .setCodecPriority(BluetoothLeAudioCodecConfig.CODEC_PRIORITY_DEFAULT)
                     .setSampleRate(BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig LC3_48KHZ_16KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3)
@@ -205,7 +190,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                             BluetoothLeAudioCodecConfig.SAMPLE_RATE_48000
                                     | BluetoothLeAudioCodecConfig.SAMPLE_RATE_16000)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig OPUS_48KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS)
@@ -218,7 +202,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                     .setMinOctetsPerFrame(90)
                     .setMaxOctetsPerFrame(100)
                     .build();
-
     private static final BluetoothLeAudioCodecConfig OPUS_HI_RES_96KHZ_CONFIG =
             new BluetoothLeAudioCodecConfig.Builder()
                     .setCodecType(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_OPUS_HI_RES)
@@ -231,25 +214,31 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                     .setMinOctetsPerFrame(90)
                     .setMaxOctetsPerFrame(120)
                     .build();
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_CAPABILITIES_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OUTPUT_CAPABILITIES_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_SELECTABLE_CONFIG =
             List.of(LC3_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> INPUT_EMPTY_CONFIG =
             List.of(EMPTY_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OUTPUT_SELECTABLE_CONFIG =
             List.of(LC3_48KHZ_16KHZ_CONFIG);
-
     private static final List<BluetoothLeAudioCodecConfig> OPUS_SELECTABLE_CONFIGS =
             List.of(LC3_48KHZ_16KHZ_CONFIG, OPUS_48KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
 
+    private final HashSet<BluetoothDevice> mBondedDevices = new HashSet<>();
+    private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
+    private final BluetoothDevice mLeftDevice = getTestDevice(0);
+    private final BluetoothDevice mRightDevice = getTestDevice(1);
+    private final BluetoothDevice mSingleDevice = getTestDevice(2);
+    private final BluetoothDevice mSingleDevice_2 = getTestDevice(3);
+    private final BluetoothDevice mBroadcastDevice = getTestDevice("FF:FF:FF:FF:FF:FF");
+
+    private boolean onGroupStatusCallbackCalled = false;
+    private boolean onGroupStreamStatusCallbackCalled = false;
+    private boolean onGroupCodecConfChangedCallbackCalled = false;
+    private BluetoothLeAudioCodecStatus testCodecStatus = null;
     private LeAudioService mService;
     private TestLooper mLooper;
     private InOrder mInOrder;

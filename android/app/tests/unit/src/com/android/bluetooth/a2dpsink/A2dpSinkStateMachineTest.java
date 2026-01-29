@@ -65,14 +65,13 @@ public class A2dpSinkStateMachineTest {
     @Mock private A2dpSinkService mService;
     @Mock private MediaAudioServer mMediaAudioServer;
     @Mock private A2dpSinkNativeInterface mNativeInterface;
+    @Mock private AudioSource.Callback mAudioSourceCallbacks;
 
     private final BluetoothDevice mDevice = getTestDevice(11);
 
     private TestLooper mLooper;
     private A2dpSinkStateMachine mStateMachine;
-
     private AudioSource mAudioSource;
-    @Mock private AudioSource.Callback mAudioSourceCallbacks;
 
     @Before
     public void setUp() throws Exception {

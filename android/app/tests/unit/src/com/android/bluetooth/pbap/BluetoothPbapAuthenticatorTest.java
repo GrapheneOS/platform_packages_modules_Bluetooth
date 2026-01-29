@@ -37,12 +37,11 @@ import org.mockito.Mock;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class BluetoothPbapAuthenticatorTest {
-
-    private BluetoothPbapAuthenticator mAuthenticator;
-
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock PbapStateMachine mMockPbapStateMachine;
+
+    private BluetoothPbapAuthenticator mAuthenticator;
 
     @Before
     public void setUp() throws Exception {

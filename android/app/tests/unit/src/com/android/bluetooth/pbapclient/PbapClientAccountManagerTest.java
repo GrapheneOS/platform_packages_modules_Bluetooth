@@ -75,13 +75,13 @@ public class PbapClientAccountManagerTest {
     private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
 
     private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
+
     private TestLooper mTestLooper;
-    ArgumentCaptor<BroadcastReceiver> mReceiverCaptor =
+    private ArgumentCaptor<BroadcastReceiver> mReceiverCaptor =
             ArgumentCaptor.forClass(BroadcastReceiver.class);
     private BroadcastReceiver mBroadcastReceiver;
-    ArgumentCaptor<List<Account>> mFromAccountsCaptor = ArgumentCaptor.forClass(List.class);
-    ArgumentCaptor<List<Account>> mToAccountsCaptor = ArgumentCaptor.forClass(List.class);
-
+    private ArgumentCaptor<List<Account>> mFromAccountsCaptor = ArgumentCaptor.forClass(List.class);
+    private ArgumentCaptor<List<Account>> mToAccountsCaptor = ArgumentCaptor.forClass(List.class);
     private PbapClientAccountManager mAccountManager;
 
     @Before

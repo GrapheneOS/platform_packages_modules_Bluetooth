@@ -72,24 +72,23 @@ import java.util.List;
 public class PbapClientContactsStorageTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
-    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
+    @Mock private Context mMockContext;
+    @Mock private File mMockDirectory;
+    @Mock private PbapClientAccountManager mMockAccountManager;
+    @Mock private PbapClientContactsStorage.Callback mMockStorageCallback;
 
+    private static final String ACCOUNT_TYPE = "com.android.bluetooth.pbapclient.account";
     private static final int TEST_CONTACTS_SIZE = 200;
     private static final int DATA_PER_CONTACT = 1;
 
     private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
+    private final List<Account> mMockedAccounts = new ArrayList<>();
 
-    @Mock private Context mMockContext;
     private MockContentResolver mMockContentResolver;
     private FakeContactsProvider mFakeContactsProvider;
     ArgumentCaptor<ArrayList<ContentProviderOperation>> mBatchesCaptor =
             ArgumentCaptor.forClass(ArrayList.class);
-    @Mock private File mMockDirectory;
-    @Mock private PbapClientAccountManager mMockAccountManager;
-    private final List<Account> mMockedAccounts = new ArrayList<>();
-    @Mock private PbapClientContactsStorage.Callback mMockStorageCallback;
     private PbapClientContactsStorage.PbapClientAccountManagerCallback mAccountManagerCallback;
-
     private PbapClientContactsStorage mStorage;
 
     @Before

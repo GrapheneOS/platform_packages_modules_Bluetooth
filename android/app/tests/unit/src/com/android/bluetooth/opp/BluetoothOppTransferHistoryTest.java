@@ -72,7 +72,6 @@ public class BluetoothOppTransferHistoryTest {
     private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
 
     private List<BluetoothOppTestUtils.CursorMockData> mCursorMockDataList;
-
     private Intent mIntent;
 
     @Before

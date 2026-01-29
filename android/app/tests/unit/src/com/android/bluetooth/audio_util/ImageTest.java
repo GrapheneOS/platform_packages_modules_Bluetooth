@@ -64,12 +64,10 @@ public class ImageTest {
                     .scheme(ContentResolver.SCHEME_CONTENT)
                     .authority(TEST_AUTHORITY)
                     .build();
-
     private static final String IMAGE_HANDLE_1 = "0000001";
     private static final Uri IMAGE_URI_1 =
             TEST_CONTENT_URI.buildUpon().appendQueryParameter("handle", IMAGE_HANDLE_1).build();
     private static final String IMAGE_STRING_1 = IMAGE_URI_1.toString();
-
     private static final String IMAGE_HANDLE_SECURITY_ERROR = "sec_error";
     private static final Uri IMAGE_URI_SECURITY_ERROR =
             TEST_CONTENT_URI

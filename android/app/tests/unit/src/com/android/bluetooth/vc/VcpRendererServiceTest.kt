@@ -40,9 +40,10 @@ class VcpRendererServiceTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var nativeInterface: VcpRendererNativeInterface
 
+    private val device: BluetoothDevice = TestUtils.getTestDevice(0)
+
     private lateinit var service: VcpRendererService
     private lateinit var looper: TestLooper
-    private val device: BluetoothDevice = TestUtils.getTestDevice(0)
 
     @Before
     fun setUp() {

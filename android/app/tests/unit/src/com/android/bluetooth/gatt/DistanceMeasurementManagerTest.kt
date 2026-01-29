@@ -62,8 +62,8 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class DistanceMeasurementManagerTest {
-    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
+    @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var nativeInterface: DistanceMeasurementNativeInterface
     @Mock private lateinit var adapterService: AdapterService

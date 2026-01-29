@@ -86,7 +86,6 @@ public class TbsGattTest {
     private List<String> mCurrentUriSchemes;
     private String mCurrentProviderName;
     private int mCurrentTechnology;
-
     private TbsGatt mTbsGatt;
 
     @Before

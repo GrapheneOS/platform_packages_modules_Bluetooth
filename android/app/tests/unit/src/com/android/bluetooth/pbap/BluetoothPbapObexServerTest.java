@@ -100,12 +100,10 @@ public class BluetoothPbapObexServerTest {
                 0x00, 0x00, 0x00, 0x00, 0x00,
                 0x00,
             };
-
     private static final byte[] WRONG_LENGTH_UUID =
             new byte[] {
                 0x79, 0x61, 0x35,
             };
-
     private static final String ILLEGAL_PATH = "some/random/path";
 
     @Before

@@ -45,6 +45,10 @@ public class BluetoothMapbMessageMimeTest {
     private static final String TEST_CONTENT_TYPE = "text/plain";
     private static final boolean TEST_TEXT_ONLY = true;
     private static final boolean TEST_INCLUDE_ATTACHMENTS = true;
+    private static final ArrayList<Rfc822Token> TEST_TO =
+            new ArrayList<>(Arrays.asList(new Rfc822Token("to_name", "to_address", null)));
+    private static final ArrayList<Rfc822Token> TEST_CC =
+            new ArrayList<>(Arrays.asList(new Rfc822Token("cc_name", "cc_address", null)));
 
     private final SimpleDateFormat format =
             new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
@@ -56,10 +60,6 @@ public class BluetoothMapbMessageMimeTest {
             new ArrayList<>(Arrays.asList(new Rfc822Token("from_name", "from_address", null)));
     private final ArrayList<Rfc822Token> TEST_SENDER =
             new ArrayList<>(Arrays.asList(new Rfc822Token("sender_name", "sender_address", null)));
-    private static final ArrayList<Rfc822Token> TEST_TO =
-            new ArrayList<>(Arrays.asList(new Rfc822Token("to_name", "to_address", null)));
-    private static final ArrayList<Rfc822Token> TEST_CC =
-            new ArrayList<>(Arrays.asList(new Rfc822Token("cc_name", "cc_address", null)));
     private final ArrayList<Rfc822Token> TEST_BCC =
             new ArrayList<>(Arrays.asList(new Rfc822Token("bcc_name", "bcc_address", null)));
     private final ArrayList<Rfc822Token> TEST_REPLY_TO =

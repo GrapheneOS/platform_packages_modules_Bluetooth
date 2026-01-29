@@ -43,6 +43,7 @@ class McpClientNativeCallbackTest {
     @Mock private lateinit var service: McpClientService
 
     private lateinit var nativeCallback: McpClientNativeCallback
+
     private val device: BluetoothDevice = TestUtils.getTestDevice(0)
     private val deviceAddress: ByteArray = Util.getBytesFromAddress(device.address)
 

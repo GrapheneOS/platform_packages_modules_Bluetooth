@@ -71,11 +71,13 @@ import java.util.Map;
 public class PbapClientObexClientTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
+    @Captor ArgumentCaptor<PbapPhonebookMetadata> mMetadataCaptor;
+    @Captor ArgumentCaptor<PbapPhonebook> mPhonebookCaptor;
+
+    @Mock PbapClientObexClient.Callback mMockCallback;
+
     private static final int TEST_L2CAP_PSM = 4098;
     private static final int TEST_RFCOMM_CHANNEL_ID = 3;
-
-    private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
-    private final BluetoothDevice mDevice = getTestDevice(1);
 
     // Normal supported features for our client
     private static final int SUPPORTED_FEATURES =
@@ -95,13 +97,11 @@ public class PbapClientObexClientTest {
     // Default configuration for VCard format -> prefer 3.0 to 2.1
     private static final byte DEFAULT_VCARD_VERSION = PbapPhonebook.FORMAT_VCARD_30;
 
+    private final BluetoothAdapter mAdapter = getBluetoothManager().getAdapter();
+    private final BluetoothDevice mDevice = getTestDevice(1);
+
     private TestLooper mTestLooper;
     private FakePbapObexServer mServer;
-
-    @Captor ArgumentCaptor<PbapPhonebookMetadata> mMetadataCaptor;
-    @Captor ArgumentCaptor<PbapPhonebook> mPhonebookCaptor;
-
-    @Mock PbapClientObexClient.Callback mMockCallback;
     PbapClientObexClient mObexClient;
 
     @Before

@@ -47,14 +47,12 @@ class MediaAudioDeviceTest {
     @Mock private lateinit var deviceCallback: MediaAudioDevice.Callback
 
     private val executor = TestExecutor()
+    private val device = getTestDevice(34)
 
     private lateinit var mediaSourceClassic: MediaSource
     private lateinit var mediaSourceLe: MediaSource
     private lateinit var audioSourceClassic: AudioSource
     private lateinit var audioSourceLe: AudioSource
-
-    private val device = getTestDevice(34)
-
     private lateinit var mediaAudioDevice: MediaAudioDevice
 
     @Before

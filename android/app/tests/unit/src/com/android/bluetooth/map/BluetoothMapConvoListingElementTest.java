@@ -63,7 +63,6 @@ public class BluetoothMapConvoListingElementTest {
                     2,
                     1,
                     "1111");
-
     private final BluetoothMapConvoContactElement TEST_CONTACT_ELEMENT_TWO =
             new BluetoothMapConvoContactElement(
                     "test_uci_two",
@@ -75,10 +74,8 @@ public class BluetoothMapConvoListingElementTest {
                     1,
                     2,
                     "1112");
-
     private final List<BluetoothMapConvoContactElement> TEST_CONTACTS =
             new ArrayList<>(Arrays.asList(TEST_CONTACT_ELEMENT_ONE, TEST_CONTACT_ELEMENT_TWO));
-
     private final SignedLongLong signedLongLong = new SignedLongLong(TEST_ID, 0);
 
     private BluetoothMapConvoListingElement mListingElement;

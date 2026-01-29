@@ -42,18 +42,18 @@ import org.mockito.Spy;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class SmsMmsContactsTest {
-    private static final long TEST_ID = 1;
-    private static final String TEST_NAME = "test_name";
-    private static final String TEST_PHONE_NUMBER = "111-1111-1111";
-    private static final String TEST_PHONE = "test_phone";
-    private static final String TEST_CONTACT_NAME_FILTER = "test_contact_name_filter";
-
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private ContentResolver mResolver;
     @Spy private BluetoothMethodProxy mMapMethodProxy = BluetoothMethodProxy.getInstance();
 
     private SmsMmsContacts mContacts;
+
+    private static final long TEST_ID = 1;
+    private static final String TEST_NAME = "test_name";
+    private static final String TEST_PHONE_NUMBER = "111-1111-1111";
+    private static final String TEST_PHONE = "test_phone";
+    private static final String TEST_CONTACT_NAME_FILTER = "test_contact_name_filter";
 
     @Before
     public void setUp() throws Exception {

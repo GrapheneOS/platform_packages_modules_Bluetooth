@@ -92,8 +92,8 @@ import java.util.Optional;
 @MediumTest
 @RunWith(ParameterizedAndroidJunit4.class)
 public class ActiveDeviceManagerTest {
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public final SetFlagsRule mSetFlagsRule;
+    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private A2dpService mA2dpService;
@@ -130,7 +130,6 @@ public class ActiveDeviceManagerTest {
     private ActiveDeviceManager mActiveDeviceManager;
     private boolean mOriginalDualModeAudioState;
     private TestLooper mTestLooper;
-
     private AudioDeviceCallback mAudioDeviceCallback;
 
     @Parameters(name = "{0}")

@@ -112,11 +112,11 @@ import java.util.function.BiConsumer;
 @MediumTest
 @RunWith(ParameterizedAndroidJunit4.class)
 public class RemoteDevicesTest {
+    @Rule public final SetFlagsRule mSetFlagsRule;
+
     @Rule
     public final StaticMockitoRule mMockitoRule =
             new StaticMockitoRule(Config.class, SystemProperties.class);
-
-    @Rule public final SetFlagsRule mSetFlagsRule;
 
     @Mock private AdapterService mAdapterService;
     @Mock private PackageManager mPackageManager;

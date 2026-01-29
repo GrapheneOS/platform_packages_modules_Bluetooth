@@ -51,8 +51,8 @@ import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class GattServerManagerTest {
-    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
+    @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var binder: IBinder
     @Mock private lateinit var binder2: IBinder
