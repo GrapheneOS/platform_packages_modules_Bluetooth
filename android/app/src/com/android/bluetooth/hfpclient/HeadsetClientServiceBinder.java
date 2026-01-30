@@ -287,10 +287,8 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         }
 
         List<HfpClientCall> calls = service.getCurrentCalls(device);
-        if (calls != null) {
-            for (HfpClientCall call : calls) {
-                currentCalls.add(HeadsetClientService.toLegacyCall(call));
-            }
+        for (HfpClientCall call : calls) {
+            currentCalls.add(HeadsetClientService.toLegacyCall(call));
         }
         return currentCalls;
     }

@@ -72,14 +72,6 @@ class HfpClientDeviceBlock {
 
         List<HfpClientCall> calls = mServiceInterface.getCurrentCalls(mDevice);
         debug("Got calls " + calls);
-        if (calls == null) {
-            // We can get null as a return if we are not connected. Hence there may
-            // be a race in getting the broadcast and HFP Client getting
-            // disconnected before broadcast gets delivered.
-            warn("Got connected but calls were null, ignoring the broadcast");
-            return;
-        }
-
         for (HfpClientCall call : calls) {
             handleCall(call);
         }

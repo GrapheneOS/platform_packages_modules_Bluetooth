@@ -23,6 +23,7 @@ import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -106,7 +107,7 @@ public class HeadsetClientServiceInterface {
     }
 
     public List<HfpClientCall> getCurrentCalls(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.getCurrentCalls(device), null);
+        return withHeadsetClient(hC -> hC.getCurrentCalls(device), Collections.emptyList());
     }
 
     public boolean hasHfpClientEcc(BluetoothDevice device) {
