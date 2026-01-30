@@ -31,11 +31,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// Helper class that manages the call handling for one device. HfpClientConnectionService holds a
-// list of such blocks and routes traffic from the UI.
-//
-// Lifecycle of a Device Block is managed entirely by the Service which creates it. In essence it
-// has only the active state otherwise the block should be GCed.
+/**
+ * This object manages the per-device account, list of calls, conference, and audio state on behalf
+ * of the owning Connection Service. It will translate calls to Telecom connections, and ensure they
+ * are added to Telecom.
+ *
+ * A device block should be created when a device first connects, and cleaned up when the device
+ * disconnects.
+ *
+ * Upon creation, a phone account will be created and registered with Telecom, allowing users to
+ * target this specific device when dialing calls or associate incoming calls with this device.
+ *
+ * Any associated calls will be destroyed when this block is cleaned up, along with the account.
+ */
 class HfpClientDeviceBlock {
     private static final String TAG = HfpClientDeviceBlock.class.getSimpleName();
 
@@ -44,9 +52,10 @@ class HfpClientDeviceBlock {
     private final BluetoothDevice mDevice;
     private final PhoneAccount mPhoneAccount;
     private final Map<UUID, HfpClientConnection> mConnections = new HashMap<>();
+    private HfpClientConference mConference;
+
     private final TelecomManager mTelecomManager;
     private final HfpClientConnectionService mConnServ;
-    private HfpClientConference mConference;
     private final Bundle mScoState;
     private final HeadsetClientServiceInterface mServiceInterface;
 
@@ -77,18 +86,51 @@ class HfpClientDeviceBlock {
         }
     }
 
+    /**
+     * Cleanup this device block
+     *
+     * This terminates existing conferences and calls associated with this device, and unregisters
+     * The phone account.
+     */
+    synchronized void cleanup() {
+        debug("Resetting state for device " + mDevice);
+        disconnectAll();
+        mTelecomManager.unregisterPhoneAccount(mPhoneAccount.getAccountHandle());
+    }
+
+    // -------------------------------------------------------------------------------------------//
+    // BLOCK STATE                                                                                //
+    // -------------------------------------------------------------------------------------------//
+
+    /**
+     * Get the device associated with this device block
+     */
     public BluetoothDevice getDevice() {
         return mDevice;
     }
 
+    /**
+     * Get the current audio state for this device
+     */
     public int getAudioState() {
         return mScoState.getInt(KEY_SCO_STATE);
     }
 
-    /* package */ Map<UUID, HfpClientConnection> getCalls() {
+    /**
+     * Get the current list of calls associated with this device
+     */
+    Map<UUID, HfpClientConnection> getCalls() {
         return mConnections;
     }
 
+    // -------------------------------------------------------------------------------------------//
+    // EVENTS FROM CONNECTION SERVICE                                                             //
+    // -------------------------------------------------------------------------------------------//
+
+    /**
+     * Notify this device block of a request from Telecom to get the connection associated with a
+     * given incoming call.
+     */
     synchronized HfpClientConnection onCreateIncomingConnection(UUID callUuid) {
         HfpClientConnection connection = mConnections.get(callUuid);
         if (connection != null) {
@@ -100,7 +142,11 @@ class HfpClientDeviceBlock {
         }
     }
 
-    HfpClientConnection onCreateOutgoingConnection(Uri address) {
+    /**
+     * Notify this device block of a request from Telecom to get the connection associated with a
+     * given outgoing call.
+     */
+    synchronized HfpClientConnection onCreateOutgoingConnection(Uri address) {
         HfpClientConnection connection = buildConnection(null, address);
         if (connection != null) {
             connection.onAdded();
@@ -108,18 +154,13 @@ class HfpClientDeviceBlock {
         return connection;
     }
 
-    synchronized void onAudioStateChange(int newState, int oldState) {
-        debug("Call audio state changed " + oldState + " -> " + newState);
-        mScoState.putInt(KEY_SCO_STATE, newState);
-
-        for (HfpClientConnection connection : mConnections.values()) {
-            connection.setExtras(mScoState);
-        }
-        if (mConference != null) {
-            mConference.setExtras(mScoState);
-        }
-    }
-
+    /**
+     * Notify this device block of a request from Telecom to get the connection associated with a
+     * given unknown call.
+     *
+     * Unknown calls cannot definitively be determined to be incoming or outgoing. This can happen
+     * when Bluetooth connects to a device with a call in progress.
+     */
     synchronized HfpClientConnection onCreateUnknownConnection(UUID callUuid) {
         HfpClientConnection connection = mConnections.get(callUuid);
 
@@ -132,7 +173,12 @@ class HfpClientDeviceBlock {
         }
     }
 
+    /**
+     * Notify this device block of a request from Telecom to conference two existing connections
+     */
     synchronized void onConference(Connection connection1, Connection connection2) {
+        debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
+
         if (mConference == null) {
             mConference =
                     new HfpClientConference(
@@ -149,15 +195,28 @@ class HfpClientDeviceBlock {
         }
     }
 
-    // Remove existing calls and the phone account associated, the object will get garbage
-    // collected soon
-    synchronized void cleanup() {
-        debug("Resetting state for device " + mDevice);
-        disconnectAll();
-        mTelecomManager.unregisterPhoneAccount(mPhoneAccount.getAccountHandle());
+    /**
+     * Notify this device block of a change in audio state
+     */
+    synchronized void onAudioStateChange(int newState, int oldState) {
+        debug("Call audio state changed " + oldState + " -> " + newState);
+        mScoState.putInt(KEY_SCO_STATE, newState);
+
+        for (HfpClientConnection connection : mConnections.values()) {
+            connection.setExtras(mScoState);
+        }
+        if (mConference != null) {
+            mConference.setExtras(mScoState);
+        }
     }
 
-    // Handle call change
+    // -------------------------------------------------------------------------------------------//
+    // CALL HANDLING                                                                              //
+    // -------------------------------------------------------------------------------------------//
+
+    /**
+     * Notify this block of an update to a given call.
+     */
     synchronized void handleCall(HfpClientCall call) {
         debug("Got call " + call.toString());
 
@@ -210,13 +269,17 @@ class HfpClientDeviceBlock {
         updateConferenceableConnections();
     }
 
-    // Find the connection specified by the key, also update the key with ID if present.
+    /**
+     * Find the connection object associated with the given call object, if present
+     */
     private synchronized HfpClientConnection findConnectionKey(HfpClientCall call) {
         debug("findConnectionKey local key set " + mConnections.toString());
         return mConnections.get(call.getUUID());
     }
 
-    // Disconnect all calls
+    /**
+     * Disconnect all calls and conferences
+     */
     private void disconnectAll() {
         for (HfpClientConnection connection : mConnections.values()) {
             connection.onHfpDisconnected();
@@ -240,6 +303,9 @@ class HfpClientDeviceBlock {
         return false;
     }
 
+    /**
+     * Create a new Telecom Connection based on a given call
+     */
     private synchronized HfpClientConnection buildConnection(HfpClientCall call, Uri number) {
         if (call == null && number == null) {
             error("Both call and number cannot be null.");
@@ -263,7 +329,16 @@ class HfpClientDeviceBlock {
         return connection;
     }
 
-    // Updates any conferenceable connections.
+    /**
+     * Updates any conferenceable connections
+     *
+     * This will inspect the current list of calls for the device and build a Telecom Conference if
+     * one exists. If one already exists, the state can be updated. It will ensure that the
+     * conference has the right child Connections and the child Connections has the right parent set
+     *
+     * Calls associated with this device that are _not_ currently in the Conference should be marked
+     * as conferenceable with the Conference.
+     */
     private void updateConferenceableConnections() {
         boolean addConf = false;
         debug("Existing connections: " + mConnections + " existing conference " + mConference);
@@ -312,6 +387,10 @@ class HfpClientDeviceBlock {
             mConnServ.addConference(mConference);
         }
     }
+
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES                                                                                  //
+    // -------------------------------------------------------------------------------------------//
 
     @Override
     public String toString() {
