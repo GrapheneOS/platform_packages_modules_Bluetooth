@@ -113,4 +113,8 @@ public class HeadsetClientServiceInterface {
         Set<Integer> features = getCurrentAgFeatures(device);
         return features != null && features.contains(HeadsetClientHalConstants.PEER_FEAT_ECC);
     }
+
+    public int getAudioState(BluetoothDevice device) {
+        return withHeadsetClient(hC -> hC.getAudioState(device), -1);
+    }
 }

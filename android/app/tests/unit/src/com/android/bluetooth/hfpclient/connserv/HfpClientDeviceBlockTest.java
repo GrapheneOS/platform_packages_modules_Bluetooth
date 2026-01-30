@@ -167,7 +167,7 @@ public class HfpClientDeviceBlockTest {
     }
 
     private HfpClientConnection createOutgoingConnectionWithScoState(int scoState) {
-        doReturn(scoState).when(mHeadsetClientService).getAudioState(mDevice);
+        doReturn(scoState).when(mMockServiceInterface).getAudioState(mDevice);
         doCallRealMethod().when(mConnServ).createAccount(any());
         mHfpClientDeviceBlock = new HfpClientDeviceBlock(mDevice, mConnServ, mMockServiceInterface);
         return mHfpClientDeviceBlock.onCreateOutgoingConnection(

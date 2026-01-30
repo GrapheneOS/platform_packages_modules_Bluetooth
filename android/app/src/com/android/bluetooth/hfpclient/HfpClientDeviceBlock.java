@@ -26,12 +26,9 @@ import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
-import com.android.bluetooth.btservice.AdapterService;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 // Helper class that manages the call handling for one device. HfpClientConnectionService holds a
@@ -68,8 +65,10 @@ class HfpClientDeviceBlock {
         mTelecomManager.enablePhoneAccount(mPhoneAccount.getAccountHandle(), true);
         mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccount.getAccountHandle());
 
-        mScoState = getScoStateFromDevice(device);
-        debug("SCO state = " + mScoState);
+        mScoState = new Bundle();
+        int audioState = mServiceInterface.getAudioState(device);
+        mScoState.putInt(KEY_SCO_STATE, audioState);
+        debug("SCO state = " + audioState);
 
         List<HfpClientCall> calls = mServiceInterface.getCurrentCalls(mDevice);
         debug("Got calls " + calls);
@@ -320,20 +319,6 @@ class HfpClientDeviceBlock {
             debug("Adding conference to stack.");
             mConnServ.addConference(mConference);
         }
-    }
-
-    private static Bundle getScoStateFromDevice(BluetoothDevice device) {
-        Bundle bundle = new Bundle();
-
-        final var headsetClient =
-                Optional.ofNullable(AdapterService.deprecatedGetAdapterService())
-                        .flatMap(AdapterService::getHeadsetClientService);
-        if (headsetClient.isEmpty()) {
-            return bundle;
-        }
-
-        bundle.putInt(KEY_SCO_STATE, headsetClient.get().getAudioState(device));
-        return bundle;
     }
 
     @Override
