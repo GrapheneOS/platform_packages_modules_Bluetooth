@@ -167,6 +167,8 @@ public class HeadsetClientStateMachineTest {
                 .when(mHeadsetClientService)
                 .getConnectionPolicy(mDevice);
 
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+
         // Inject an event for when incoming connection is requested
         StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
@@ -174,18 +176,15 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.onStackEvent(connStCh);
         mTestLooper.dispatchAll();
 
-        // Verify that only DISCONNECTED -> DISCONNECTED broadcast is fired
-        verifySendBroadcastMultiplePermissions(
-                hasAction(BluetoothHeadsetClient.ACTION_CONNECTION_STATE_CHANGED),
-                hasExtra(EXTRA_STATE, STATE_DISCONNECTED),
-                hasExtra(EXTRA_PREVIOUS_STATE, STATE_DISCONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+        // Verify we stay in disconnected
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
     }
 
     /** Test that an incoming connection with high priority is accepted */
     @Test
     public void testIncomingPriorityAccept() {
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+
         // Inject an event for when incoming connection is requested
         StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
@@ -194,10 +193,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         // Verify that one connection state broadcast is executed
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTING));
-
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connecting.class);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
 
         // Send a message to trigger SLC connection
         StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
@@ -210,9 +206,8 @@ public class HeadsetClientStateMachineTest {
         setUpAndroidAt(false);
 
         // Verify that one connection state broadcast is executed
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
@@ -227,16 +222,13 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         // Verify that one connection state broadcast is executed
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTING));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connecting.class);
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
 
         // Trigger timeout
         mTestLooper.moveTimeForward(HeadsetClientStateMachine.CONNECTING_TIMEOUT_MS);
         mTestLooper.dispatchAll();
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+
+        verifyStateChange(STATE_CONNECTING, STATE_DISCONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
@@ -492,7 +484,8 @@ public class HeadsetClientStateMachineTest {
         connStCh.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(connStCh);
         mTestLooper.dispatchAll();
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTING));
+
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
 
     /* Utility function to simulate SLC connection. */
@@ -516,9 +509,8 @@ public class HeadsetClientStateMachineTest {
         // Trigger Android SLC connection
         setUpAndroidAt(androidAtSupported);
 
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
@@ -1418,13 +1410,14 @@ public class HeadsetClientStateMachineTest {
     @Test
     public void testProcessStackEvent_ConnectionStateChanged_Connected_onConnectingState() {
         initToConnectingState();
+
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connecting.class);
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
     @Test
@@ -1435,8 +1428,8 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connecting.class);
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
     @Test
@@ -1459,8 +1452,8 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connecting.class);
+
+        verifyNoStateChange(STATE_CONNECTING, STATE_CONNECTED);
     }
 
     @Test
@@ -1473,8 +1466,9 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
@@ -1509,8 +1503,15 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.connect();
         mTestLooper.dispatchAll();
 
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        verify(mHeadsetClientService, never())
+                .sendBroadcastMultiplePermissions(
+                        MockitoHamcrest.argThat(
+                                AllOf.allOf(
+                                        hasExtra(EXTRA_PREVIOUS_STATE, STATE_CONNECTED),
+                                        hasExtra(EXTRA_STATE, STATE_CONNECTED))),
+                        any(String[].class),
+                        any(BroadcastOptions.class));
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
     }
 
     @Test
@@ -1527,8 +1528,6 @@ public class HeadsetClientStateMachineTest {
     @EnableFlags(Flags.FLAG_HFP_CLIENT_DISCONNECTING_STATE)
     public void testConnectedState_ProcessDisconnectMessage_TransitionToDisconnecting() {
         initToDisconnectingState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
     }
 
     @Test
@@ -1540,8 +1539,8 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+
+        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
@@ -1619,37 +1618,36 @@ public class HeadsetClientStateMachineTest {
     @Test
     public void testProcessStackEvent_ConnectionStateChanged_onAudioOnState() {
         initToAudioOnState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.AudioOn.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED;
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
     @Test
     public void testProcessStackEvent_AudioStateChanged_onAudioOnState() {
         initToAudioOnState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.AudioOn.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
     }
 
     @Test
     public void testOnAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
         initToConnectedState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
 
         // Trigger a CVSD codec stack event
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
@@ -1659,7 +1657,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_CVSD);
         mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
@@ -1668,8 +1666,7 @@ public class HeadsetClientStateMachineTest {
     @Test
     public void testOnAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
         initToConnectedState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
 
         // Trigger a MSBC codec stack event
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
@@ -1679,7 +1676,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_MSBC);
         mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
@@ -1688,8 +1685,7 @@ public class HeadsetClientStateMachineTest {
     @Test
     public void testOnAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
         initToConnectedState();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
 
         // Trigger a LC3 codec stack event
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
@@ -1699,7 +1695,7 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getAudioState())
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_LC3);
         mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
@@ -1716,9 +1712,7 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
 
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+       verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
 
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
@@ -1740,8 +1734,8 @@ public class HeadsetClientStateMachineTest {
                         mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(
                                 HeadsetClientStateMachine.CONNECT))
                 .isTrue();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1761,8 +1755,8 @@ public class HeadsetClientStateMachineTest {
                         mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(
                                 HeadsetClientStateMachine.CONNECT_AUDIO))
                 .isTrue();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1778,8 +1772,8 @@ public class HeadsetClientStateMachineTest {
                         mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(
                                 HeadsetClientStateMachine.DISCONNECT))
                 .isTrue();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1799,8 +1793,8 @@ public class HeadsetClientStateMachineTest {
                         mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(
                                 HeadsetClientStateMachine.DISCONNECT_AUDIO))
                 .isTrue();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1812,8 +1806,7 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.rejectCall();
         mTestLooper.dispatchAll();
 
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1825,8 +1818,7 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.onStackEvent(new StackEvent(StackEvent.EVENT_TYPE_CALL));
         mTestLooper.dispatchAll();
 
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnecting.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTING);
     }
 
     @Test
@@ -1845,8 +1837,9 @@ public class HeadsetClientStateMachineTest {
                         mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(
                                 HeadsetClientStateMachine.DISCONNECT))
                 .isTrue();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.AudioOn.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
     }
 
     @Test
@@ -1856,9 +1849,8 @@ public class HeadsetClientStateMachineTest {
         // Trigger timeout
         mTestLooper.moveTimeForward(HeadsetClientStateMachine.DISCONNECTING_TIMEOUT_MS);
         mTestLooper.dispatchAll();
-        verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_DISCONNECTED));
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Disconnected.class);
+
+        verifyStateChange(STATE_DISCONNECTING, STATE_DISCONNECTED);
 
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
@@ -1892,8 +1884,7 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
@@ -1906,8 +1897,9 @@ public class HeadsetClientStateMachineTest {
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.AudioOn.class);
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
     }
 
     private void initToDisconnectingState() {

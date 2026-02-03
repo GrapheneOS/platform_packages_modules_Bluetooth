@@ -147,8 +147,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private final Connected mConnected;
     private final Disconnecting mDisconnecting;
     private final AudioOn mAudioOn;
-    private State mCurrentState;
-    private State mPrevState;
+
+    private int mMostRecentState = STATE_DISCONNECTED;
 
     private final AdapterService mAdapterService;
     private final HeadsetClientService mService;
@@ -242,7 +242,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         mConnected = new Connected();
         mAudioOn = new AudioOn();
         mDisconnecting = new Disconnecting();
-        mCurrentState = mDisconnected;
 
         addState(mDisconnected);
         addState(mConnecting);
@@ -287,25 +286,11 @@ public class HeadsetClientStateMachine extends StateMachine {
     // Connection State
 
     public synchronized boolean isConnected() {
-        return (mCurrentState == mConnected || mCurrentState == mAudioOn);
+        return getConnectionState() == STATE_CONNECTED;
     }
 
     public synchronized int getConnectionState() {
-        IState currentState = mCurrentState;
-        if (currentState == mConnecting) {
-            return STATE_CONNECTING;
-        }
-
-        if (currentState == mConnected || currentState == mAudioOn) {
-            return STATE_CONNECTED;
-        }
-
-        if (Flags.hfpClientDisconnectingState()) {
-            if (currentState == mDisconnecting) {
-                return STATE_DISCONNECTING;
-            }
-        }
-        return STATE_DISCONNECTED;
+        return mMostRecentState;
     }
 
     public void connect() {
@@ -347,7 +332,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     // Audio State
 
     public synchronized boolean isAudioOn() {
-        return (mCurrentState == mAudioOn);
+        return getAudioState() == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED;
     }
 
     public synchronized int getAudioState() {
@@ -543,7 +528,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             debug("Enter");
-            mCurrentState = this;
 
             // cleanup
             mIndicatorNetworkState = HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
@@ -569,19 +553,11 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             removeMessages(QUERY_CURRENT_CALLS);
 
-            if (mPrevState == mConnecting) {
-                broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_CONNECTING);
-            } else if (mPrevState == mConnected || mPrevState == mAudioOn) {
-                broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
-            } else if (Flags.hfpClientDisconnectingState()) {
-                if (mPrevState == mDisconnecting) {
-                    broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
-                }
+            if (getConnectionState() != STATE_DISCONNECTED) {
+                mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, false));
             }
 
-            if (mHeadset.isPresent() && mPrevState != null) {
-                mHeadset.get().updateInbandRinging(mDevice, false);
-            }
+            onConnectionStateChanged(STATE_DISCONNECTED);
         }
 
         @Override
@@ -590,8 +566,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             switch (message.what) {
                 case CONNECT -> {
                     if (!mNativeInterface.connect(mDevice)) {
-                        // No state transition is involved, fire broadcast immediately
-                        broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTED);
                         break;
                     }
                     transitionTo(mConnecting);
@@ -631,19 +605,12 @@ public class HeadsetClientStateMachine extends StateMachine {
                                     && bondState != BluetoothDevice.BOND_BONDED)) {
                         warn("Reject connection, policy=" + policy + ", bondState=" + bondState);
                         mNativeInterface.disconnect(mDevice);
-                        broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTED);
                         return;
                     }
                     transitionTo(mConnecting);
                 }
                 default -> {}
             }
-        }
-
-        @Override
-        public void exit() {
-            debug("Exit");
-            mPrevState = this;
         }
     }
 
@@ -655,15 +622,8 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             debug("Enter");
-            mCurrentState = this;
-
-            // This message is either consumed in processMessage or
-            // removed in exit. It is safe to send a CONNECTING_TIMEOUT here since
-            // the only transition is when connection attempt is initiated.
+            onConnectionStateChanged(STATE_CONNECTING);
             sendMessageDelayed(CONNECTING_TIMEOUT, CONNECTING_TIMEOUT_MS);
-            if (mPrevState == mDisconnected) {
-                broadcastConnectionState(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
-            }
         }
 
         @Override
@@ -751,7 +711,27 @@ public class HeadsetClientStateMachine extends StateMachine {
             return HANDLED;
         }
 
-        // in Connecting state
+        /**
+         * Handle a connection state change from native
+         *
+         * There are two relevant state changes in the Connecting state:
+         *  - DISCONNECTED: This means our underlying RFCOMM link has been disconnected, meaning we
+         *    are not trying to connect anymore. We can transition back to Disconnected.
+         *  - SLC_CONNECTED: This means our underlying RFCOMM link has been connected, _and_ we have
+         *    gone through the handshake required to set up our service level connections. We
+         *    consider the SLC being complete and connected our "real" indicator of a connection.
+         *
+         * These states do not matter to us:
+         *  - CONNECTING: This should not be sent, as this is the state we're already in. To leave
+         *    this state, we either need to connect RFCOMM and the SLC, or become disconnected.
+         *  - SLC_DISCONNECTED: While we do wait around in this Connecting after the SLC_CONNECTED
+         *    event has been sent, we don't need to react to the SLD_DISCONNECTED event. Eventually,
+         *    the DISCONNECTED event should be sent to take us back to the Disconnected state.
+         *  - CONNECTED: We should pass through this on the way to SLC_CONNECTED, so we're not
+         *    interested in this transient state. We're only considered Connected when the SLC is up
+         *
+         * There is no native DISCONNECTING state.
+         */
         private void processConnectionEvent(int state, int peerFeat, int chldFeat) {
             debug(
                     ("Handle state=" + halConnectionStateToString(state))
@@ -805,16 +785,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                     }
                     debug("Checking for support for Android AT commands");
                 }
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED -> {
-                    warn("Incoming connection event started");
-                    // No state transition is involved, fire broadcast immediately
-                    broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_CONNECTING);
-                    broadcastConnectionState(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
-                }
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING -> {
-                    /* outgoing connecting started */
-                    debug("Outgoing connection started, ignore");
-                }
                 default -> {}
             }
         }
@@ -823,7 +793,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void exit() {
             debug("Exit");
             removeMessages(CONNECTING_TIMEOUT);
-            mPrevState = this;
         }
     }
 
@@ -836,16 +805,16 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         @Override
         public void enter() {
-            debug("Enter");
-            mCurrentState = this;
-            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
-            mCommandedSpeakerVolume = -1;
-
-            if (mPrevState == mConnecting) {
-                broadcastConnectionState(mDevice, STATE_CONNECTED, STATE_CONNECTING);
-                mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
+            if (getConnectionState() == STATE_CONNECTED) {
+                verbose("Re-entering Connected state");
+                return;
             }
+            debug("Enter");
 
+            mCommandedSpeakerVolume = -1;
+            onConnectionStateChanged(STATE_CONNECTED);
+
+            mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
             mService.updateBatteryLevel();
         }
 
@@ -1307,7 +1276,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void exit() {
             debug("Exit");
-            mPrevState = this;
         }
     }
 
@@ -1319,7 +1287,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             debug("Enter");
-            mCurrentState = this;
             onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         }
 
@@ -1328,14 +1295,17 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Handle msg=" + getMessageName(message.what));
             switch (message.what) {
                 case DISCONNECT -> {
+                    // While the native disconnect() API _does_ in fact request to disconnect the
+                    // SCO first, the native stack does not reliably deliver the audio state change
+                    // events here to the Java layer. In particular, any mixes of disconnect() with
+                    // disconnectAudio() or incoming SCO or RFCOMM state changes can cause the audio
+                    // state change events to fail to propagate. To work around this, we only call
+                    // disconnectAudio(), and different disconnect commands until we re-enter our
+                    // parent state. See the note in processConnectionEvent below for what happens
+                    // when an incoming RFCOMM connection state change happens with audio connected
                     disconnectSco();
                     deferMessage(message);
                 }
-                /*
-                 * just disconnect audio and wait for
-                 * StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED, that triggers State
-                 * Machines state changing
-                 */
                 case DISCONNECT_AUDIO -> disconnectSco();
                 case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
@@ -1361,13 +1331,21 @@ public class HeadsetClientStateMachine extends StateMachine {
             return HANDLED;
         }
 
-        // in AudioOn state. Can AG disconnect RFCOMM prior to SCO? Handle this
         private void processConnectionEvent(Message message, int state) {
             debug("Handle state=" + halConnectionStateToString(state));
             if (state != HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED) {
                 return;
             }
+
+            // By specification, if the underlying RFCOMM connection is disconnected, the SCO audio
+            // connection _must_ be terminated as well. It does not make any requirements around the
+            // _order_ in which that happens. Our native stack always disconnects the audio with a
+            // SCO SHUTDOWN command after receiving an RFCOMM disconnection event. However, a native
+            // state machine bug prevents the following audio state change event from being posted
+            // in that case. To work around that, we optimistically send an audio disconnection
+            // event here.
             processAudioEvent(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
+
             if (Flags.hfpClientDisconnectingState()) {
                 transitionTo(mDisconnecting);
                 // message is deferred to be processed in the disconnecting state
@@ -1377,7 +1355,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             }
         }
 
-        // in AudioOn state
         private void processAudioEvent(int state) {
             debug("Handle state=" + halAudioStateToString(state));
             if (state != HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED) {
@@ -1404,7 +1381,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void exit() {
             debug("Exit");
-            mPrevState = this;
+            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
             onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
         }
     }
@@ -1417,11 +1394,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         @Override
         public void enter() {
             debug("Enter");
-            mCurrentState = this;
-
-            if (mPrevState == mConnected || mPrevState == mAudioOn) {
-                broadcastConnectionState(mDevice, STATE_DISCONNECTING, STATE_CONNECTED);
-            }
+            onConnectionStateChanged(STATE_DISCONNECTING);
             sendMessageDelayed(DISCONNECTING_TIMEOUT, DISCONNECTING_TIMEOUT_MS);
         }
 
@@ -1469,7 +1442,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void exit() {
             debug("Exit");
             removeMessages(DISCONNECTING_TIMEOUT);
-            mPrevState = this;
         }
     }
 
@@ -2100,61 +2072,29 @@ public class HeadsetClientStateMachine extends StateMachine {
     // STATE BROADCASTS                                                                           //
     // -------------------------------------------------------------------------------------------//
 
-    // This method does not check for error condition (newState == prevState)
-    private void broadcastConnectionState(BluetoothDevice device, int newState, int prevState) {
-        debug("Connection state changed, " + prevState + " -> " + newState);
-        /*
-         * Notifying the connection state change of the profile before sending
-         * the intent for connection state change, as it was causing a race
-         * condition, with the UI not being updated with the correct connection
-         * state.
-         */
+    /** Set the current connection state */
+    protected void onConnectionStateChanged(int newState) {
+        if (mMostRecentState == newState) {
+            return;
+        }
+
+        int prevState = mMostRecentState;
+        mMostRecentState = newState;
+
+        debug(
+                "Connection state changed: "
+                        + BluetoothProfile.getConnectionStateName(prevState)
+                        + " -> "
+                        + BluetoothProfile.getConnectionStateName(newState));
+
         Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CONNECTION_STATE_CHANGED);
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
 
-        // add feature extras when connected
         if (newState == STATE_CONNECTED) {
-            if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_3WAY)
-                    == HeadsetClientHalConstants.PEER_FEAT_3WAY) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_3WAY_CALLING, true);
-            }
-            if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_VREC)
-                    == HeadsetClientHalConstants.PEER_FEAT_VREC) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION, true);
-            }
-            if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_REJECT)
-                    == HeadsetClientHalConstants.PEER_FEAT_REJECT) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_REJECT_CALL, true);
-            }
-            if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECC)
-                    == HeadsetClientHalConstants.PEER_FEAT_ECC) {
+            if (getCurrentAgFeatures().contains(HeadsetClientHalConstants.PEER_FEAT_ECC)) {
                 intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC, true);
-            }
-
-            // add individual CHLD support extras
-            if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC)
-                    == HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC) {
-                intent.putExtra(
-                        BluetoothHeadsetClient.EXTRA_AG_FEATURE_ACCEPT_HELD_OR_WAITING_CALL, true);
-            }
-            if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL)
-                    == HeadsetClientHalConstants.CHLD_FEAT_REL) {
-                intent.putExtra(
-                        BluetoothHeadsetClient.EXTRA_AG_FEATURE_RELEASE_HELD_OR_WAITING_CALL, true);
-            }
-            if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL_ACC)
-                    == HeadsetClientHalConstants.CHLD_FEAT_REL_ACC) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_RELEASE_AND_ACCEPT, true);
-            }
-            if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_MERGE)
-                    == HeadsetClientHalConstants.CHLD_FEAT_MERGE) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE, true);
-            }
-            if ((mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH)
-                    == HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH) {
-                intent.putExtra(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE_AND_DETACH, true);
             }
         }
 
@@ -2165,7 +2105,7 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         mAdapterService
                 .getRemoteDevices()
-                .handleHeadsetClientConnectionStateChanged(device, prevState, newState);
+                .handleHeadsetClientConnectionStateChanged(mDevice, prevState, newState);
         mAdapterService.notifyProfileConnectionStateChangeToScan(
                 BluetoothProfile.HEADSET_CLIENT, prevState, newState);
         mAdapterService
@@ -2173,11 +2113,11 @@ public class HeadsetClientStateMachine extends StateMachine {
                 .ifPresent(
                         pC ->
                                 pC.handleHeadsetClientConnectionStateChanged(
-                                        device, prevState, newState));
+                                        mDevice, prevState, newState));
         mAdapterService.updateProfileConnectionAdapterProperties(
-                device, BluetoothProfile.HEADSET_CLIENT, newState, prevState);
+                mDevice, BluetoothProfile.HEADSET_CLIENT, newState, prevState);
 
-        HfpClientConnectionService.onConnectionStateChanged(device, newState, prevState);
+        HfpClientConnectionService.onConnectionStateChanged(mDevice, newState, prevState);
     }
 
     void onAudioStateChanged(int newState) {
@@ -2286,6 +2226,12 @@ public class HeadsetClientStateMachine extends StateMachine {
     // -------------------------------------------------------------------------------------------//
     // UTILITIES                                                                                  //
     // -------------------------------------------------------------------------------------------//
+
+    private void verbose(String message) {
+        IState state = getCurrentState();
+        String stateStr = (state != null ? state.getName() : "None");
+        Log.v(TAG, "[" + mDevice + "] " + stateStr + ": " + message);
+    }
 
     private void debug(String message) {
         IState state = getCurrentState();
