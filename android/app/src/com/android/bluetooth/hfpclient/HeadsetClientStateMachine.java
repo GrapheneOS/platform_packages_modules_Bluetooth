@@ -916,7 +916,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                         error("Dial failed, call=" + c);
                         // Set the call to terminated remove.
                         c.setState(HfpClientCall.CALL_STATE_TERMINATED);
-                        sendCallChangedIntent(c);
+                        onCallChanged(c);
                         mCalls.remove(HF_ORIGINATED_CALL_ID);
                     }
                 }
@@ -1616,7 +1616,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 for (Integer idx : mCalls.keySet()) {
                     HfpClientCall c1 = mCalls.get(idx);
                     c1.setState(HfpClientCall.CALL_STATE_TERMINATED);
-                    sendCallChangedIntent(c1);
+                    onCallChanged(c1);
                 }
                 mCalls.clear();
 
@@ -1642,14 +1642,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (Integer idx : callRemovedIds) {
             HfpClientCall c = mCalls.remove(idx);
             c.setState(HfpClientCall.CALL_STATE_TERMINATED);
-            sendCallChangedIntent(c);
+            onCallChanged(c);
         }
 
         // Add the new calls.
         for (Integer idx : callAddedIds) {
             HfpClientCall c = mCallsUpdate.get(idx);
             mCalls.put(idx, c);
-            sendCallChangedIntent(c);
+            onCallChanged(c);
         }
 
         // Update the existing calls.
@@ -1668,7 +1668,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 cOrig.setMultiParty(cUpdate.isMultiParty());
 
                 // Send update with original object (UUID, idx).
-                sendCallChangedIntent(cOrig);
+                onCallChanged(cOrig);
             }
         }
 
@@ -2172,19 +2172,19 @@ public class HeadsetClientStateMachine extends StateMachine {
         };
     }
 
-    private void sendCallChangedIntent(HfpClientCall c) {
-        debug("Call state changed, call=" + c);
+    private void onCallChanged(HfpClientCall call) {
+        debug("Call state changed, call=" + call);
 
         if (Util.isWatch(mAdapterService)) {
-            debug("Send legacy call");
+            verbose("onCallChanged(call=" + call + "): Send legacy call broadcast");
             Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CALL_CHANGED);
             intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             intent.putExtra(
-                    BluetoothHeadsetClient.EXTRA_CALL, HeadsetClientService.toLegacyCall(c));
+                    BluetoothHeadsetClient.EXTRA_CALL, HeadsetClientService.toLegacyCall(call));
             mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        HfpClientConnectionService.onCallChanged(c.getDevice(), c);
+        HfpClientConnectionService.onCallChanged(mDevice, call);
     }
 
     private void sendNetworkStateChangedIntent(BluetoothDevice device) {
