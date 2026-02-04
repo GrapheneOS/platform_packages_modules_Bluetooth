@@ -980,16 +980,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             onOperatorNameChanged(event.valueString);
                         }
                         case StackEvent.EVENT_TYPE_BATTERY_LEVEL -> {
-                            debug("Battery level changed, value=" + event.valueInt);
-                            mIndicatorBatteryLevel = event.valueInt;
-                            mService.handleBatteryLevelChanged(mDevice, event.valueInt);
-
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL, event.valueInt);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                            onRemoteBatteryLevelChanged(event.valueInt);
                         }
                         case StackEvent.EVENT_TYPE_VR_STATE_CHANGED -> {
                             onVoiceRecognitionStateChanged(event.valueInt);
@@ -2205,6 +2196,23 @@ public class HeadsetClientStateMachine extends StateMachine {
                 intent,
                 new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
                 Util.getTempBroadcastOptions());
+    }
+
+    private void onRemoteBatteryLevelChanged(int level) {
+        if (level == mIndicatorBatteryLevel) {
+            return;
+        }
+
+        debug("Battery level changed, old=" + mIndicatorBatteryLevel + ", new=" + level);
+
+        mIndicatorBatteryLevel = level;
+
+        mService.handleBatteryLevelChanged(mDevice, mIndicatorBatteryLevel);
+
+        Intent intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
+        intent.putExtra(BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL, mIndicatorBatteryLevel);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
+        mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
     private void onVoiceRecognitionStateChanged(int newState) {
