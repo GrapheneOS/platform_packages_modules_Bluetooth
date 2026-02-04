@@ -445,7 +445,7 @@ public class HeadsetClientService extends ConnectableProfile {
         synchronized (mStateMachineMap) {
             HeadsetClientStateMachine sm = mStateMachineMap.get(device);
             if (sm != null) {
-                sm.setAudioRouteAllowed(allowed);
+                sm.setLegacyAudioRouteAllowed(allowed);
             }
         }
     }
@@ -454,7 +454,7 @@ public class HeadsetClientService extends ConnectableProfile {
         synchronized (mStateMachineMap) {
             HeadsetClientStateMachine sm = mStateMachineMap.get(device);
             if (sm != null) {
-                return sm.getAudioRouteAllowed();
+                return sm.getLegacyAudioRouteAllowed();
             }
         }
         return false;
