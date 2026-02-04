@@ -83,6 +83,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.Set;
@@ -843,6 +844,8 @@ public class HeadsetClientStateMachine extends StateMachine {
 
                 case DISCONNECT_AUDIO -> mNativeInterface.disconnectAudio(mDevice);
 
+                case QUERY_OPERATOR_NAME -> requestOperatorName();
+
                 case VOICE_RECOGNITION_START -> {
                     if (mVoiceRecognitionActive == HeadsetClientHalConstants.VR_STATE_STOPPED) {
                         debug("Start voice recognition");
@@ -965,57 +968,16 @@ public class HeadsetClientStateMachine extends StateMachine {
                             processAudioEvent(event.valueInt);
                         }
                         case StackEvent.EVENT_TYPE_NETWORK_STATE -> {
-                            debug("Network state changed, state=" + event.valueInt);
-                            mIndicatorNetworkState = event.valueInt;
-
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_NETWORK_STATUS, event.valueInt);
-
-                            if (mIndicatorNetworkState
-                                    == HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE) {
-                                mOperatorName = null;
-                                intent.putExtra(
-                                        BluetoothHeadsetClient.EXTRA_OPERATOR_NAME, mOperatorName);
-                            }
-
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                            sendNetworkStateChangedIntent(mDevice);
-
-                            if (mIndicatorNetworkState
-                                    == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE) {
-                                debug("Network available, querying operator name");
-                                if (mNativeInterface.queryCurrentOperatorName(mDevice)) {
-                                    addQueuedAction(QUERY_OPERATOR_NAME);
-                                }
-                            }
+                            onNetworkStatusChanged(event.valueInt);
                         }
                         case StackEvent.EVENT_TYPE_ROAMING_STATE -> {
-                            debug("Roaming state changed, state=" + event.valueInt);
-                            mIndicatorNetworkType = event.valueInt;
-
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING, event.valueInt);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                            sendNetworkStateChangedIntent(mDevice);
+                            onNetworkTypeChanged(event.valueInt);
                         }
                         case StackEvent.EVENT_TYPE_NETWORK_SIGNAL -> {
-                            debug("Network signal changed, value=" + event.valueInt);
-                            mIndicatorNetworkSignal = event.valueInt;
-
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH,
-                                    event.valueInt);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                            sendNetworkStateChangedIntent(mDevice);
+                            onNetworkSignalChanged(event.valueInt);
+                        }
+                        case StackEvent.EVENT_TYPE_OPERATOR_NAME -> {
+                            onOperatorNameChanged(event.valueString);
                         }
                         case StackEvent.EVENT_TYPE_BATTERY_LEVEL -> {
                             debug("Battery level changed, value=" + event.valueInt);
@@ -1028,18 +990,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                             intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
                             mService.sendBroadcast(
                                     intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                        }
-                        case StackEvent.EVENT_TYPE_OPERATOR_NAME -> {
-                            debug("Operator name changed, value=" + event.valueString);
-                            mOperatorName = event.valueString;
-
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_OPERATOR_NAME, event.valueString);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                            sendNetworkStateChangedIntent(mDevice);
                         }
                         case StackEvent.EVENT_TYPE_VR_STATE_CHANGED -> {
                             onVoiceRecognitionStateChanged(event.valueInt);
@@ -1686,6 +1636,13 @@ public class HeadsetClientStateMachine extends StateMachine {
     // CALL ACTIONS                                                                               //
     // -------------------------------------------------------------------------------------------//
 
+    private void requestOperatorName() {
+        debug("requestOperatorName()");
+        if (mNativeInterface.queryCurrentOperatorName(mDevice)) {
+            addQueuedAction(QUERY_OPERATOR_NAME);
+        }
+    }
+
     private void requestAcceptCall(int flag) {
         debug("acceptCall(policy=" + flag + ")");
 
@@ -2174,20 +2131,74 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onCallChanged(mDevice, call);
     }
 
-    private void sendNetworkStateChangedIntent(BluetoothDevice device) {
-        if (device == null) {
+    private void onNetworkStatusChanged(int newValue) {
+        if (mIndicatorNetworkState == newValue) {
             return;
         }
+
+        debug("Network status changed, old=" + mIndicatorNetworkState + ", new=" + newValue);
+
+        mIndicatorNetworkState = newValue;
+
+        if (mIndicatorNetworkState == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE) {
+            debug("Network available, querying operator name");
+            sendMessage(QUERY_OPERATOR_NAME);
+        } else if (mIndicatorNetworkState
+                == HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE) {
+            debug("Network state not available, set operator=null");
+            mOperatorName = null;
+        }
+
+        sendNetworkServiceStateChangedIntent();
+   }
+
+    private void onOperatorNameChanged(String newValue) {
+        if (Objects.equals(mOperatorName, newValue)) {
+            return;
+        }
+
+        debug("Operator name changed, old=" + mOperatorName + ", new=" + newValue);
+
+        mOperatorName = newValue;
+
+        sendNetworkServiceStateChangedIntent();
+    }
+
+    private void onNetworkSignalChanged(int newValue) {
+        if (mIndicatorNetworkSignal == newValue) {
+            return;
+        }
+
+        debug("Network signal changed, old=" + mIndicatorNetworkSignal + ", new=" + newValue);
+
+        mIndicatorNetworkSignal = newValue;
+
+        sendNetworkServiceStateChangedIntent();
+    }
+
+    private void onNetworkTypeChanged(int newValue) {
+        if (mIndicatorNetworkType == newValue) {
+            return;
+        }
+
+        debug("Network type changed, old=" + mIndicatorNetworkType + ", new=" + newValue);
+
+        mIndicatorNetworkType = newValue;
+
+        sendNetworkServiceStateChangedIntent();
+    }
+
+    private void sendNetworkServiceStateChangedIntent() {
         NetworkServiceState networkServiceState =
                 new NetworkServiceState(
-                        device,
+                        mDevice,
                         mIndicatorNetworkState == HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE,
                         mOperatorName,
                         mIndicatorNetworkSignal,
                         mIndicatorNetworkType == HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
 
         Intent intent = new Intent(BluetoothHeadsetClient.ACTION_NETWORK_SERVICE_STATE_CHANGED);
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         intent.putExtra(BluetoothHeadsetClient.EXTRA_NETWORK_SERVICE_STATE, networkServiceState);
 
         mService.sendBroadcastMultiplePermissions(
