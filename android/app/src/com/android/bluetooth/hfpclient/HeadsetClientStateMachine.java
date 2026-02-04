@@ -956,7 +956,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                     queryCallsStart();
                 }
                 case STACK_EVENT -> {
-                    Intent intent = null;
                     StackEvent event = (StackEvent) message.obj;
                     debug("Stack event, event=" + event);
 
@@ -1062,16 +1061,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             onSubscriberInfoChanged(event.valueString);
                         }
                         case StackEvent.EVENT_TYPE_IN_BAND_RINGTONE -> {
-                            debug("In-band ringtone state changed, info=" + event.valueInt);
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            mInBandRing =
-                                    event.valueInt
-                                            == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_IN_BAND_RING, event.valueInt);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                            onInBandRingtoneStateChanged(event.valueInt);
                         }
                         // Ringing is not handled at this indication and rather should be
                         // implemented (by the client of this service). Use the
@@ -2113,6 +2103,22 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         HfpClientConnectionService.onCallChanged(mDevice, call);
+    }
+
+    private void onInBandRingtoneStateChanged(int state) {
+        boolean newState = state == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
+        if (mInBandRing == newState) {
+            return;
+        }
+
+        debug("In-band ringtone state changed, old=" + mInBandRing + ", new=" + newState);
+
+        mInBandRing = newState;
+
+        Intent intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
+        intent.putExtra(BluetoothHeadsetClient.EXTRA_IN_BAND_RING, state);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
+        mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
     private void onSubscriberInfoChanged(String subscriber) {
