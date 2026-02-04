@@ -1059,14 +1059,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             }
                         }
                         case StackEvent.EVENT_TYPE_SUBSCRIBER_INFO -> {
-                            debug("Subscribed info changed, info=" + event.valueString);
-                            mSubscriberInfo = event.valueString;
-                            intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            intent.putExtra(
-                                    BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO, mSubscriberInfo);
-                            intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
-                            mService.sendBroadcast(
-                                    intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                            onSubscriberInfoChanged(event.valueString);
                         }
                         case StackEvent.EVENT_TYPE_IN_BAND_RINGTONE -> {
                             debug("In-band ringtone state changed, info=" + event.valueInt);
@@ -2122,6 +2115,21 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onCallChanged(mDevice, call);
     }
 
+    private void onSubscriberInfoChanged(String subscriber) {
+        if (Objects.equals(mSubscriberInfo, subscriber)) {
+            return;
+        }
+
+        debug("Subscribed info changed, old=" + mSubscriberInfo + ", new=" + subscriber);
+
+        mSubscriberInfo = subscriber;
+
+        Intent intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
+        intent.putExtra(BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO, mSubscriberInfo);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
+        mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+    }
+
     private void onNetworkStatusChanged(int newValue) {
         if (mIndicatorNetworkState == newValue) {
             return;
@@ -2141,7 +2149,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         sendNetworkServiceStateChangedIntent();
-   }
+    }
 
     private void onOperatorNameChanged(String newValue) {
         if (Objects.equals(mOperatorName, newValue)) {
