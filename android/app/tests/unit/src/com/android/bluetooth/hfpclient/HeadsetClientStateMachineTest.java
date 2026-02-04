@@ -843,6 +843,7 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection(false);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
         verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
@@ -859,6 +860,7 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection(true);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
@@ -873,6 +875,7 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection(true);
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
@@ -884,6 +887,7 @@ public class HeadsetClientStateMachineTest {
         testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
 
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+        mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isFalse();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,0,0");
@@ -911,10 +915,12 @@ public class HeadsetClientStateMachineTest {
 
         // First setAudioPolicy
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,2,1");
 
         // Next use Legacy
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
 
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -951,10 +957,12 @@ public class HeadsetClientStateMachineTest {
 
         // First setAudioPolicy
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,1,1");
 
         // Next use Legacy
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+        mTestLooper.dispatchAll();
 
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -989,10 +997,12 @@ public class HeadsetClientStateMachineTest {
 
         // First setAudioPolicy
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,2,1");
 
         // Next use Legacy
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
 
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1027,10 +1037,12 @@ public class HeadsetClientStateMachineTest {
 
         // First setAudioPolicy
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,1,1");
 
         // Next use Legacy
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+        mTestLooper.dispatchAll();
 
         BluetoothSinkAudioPolicy expected =
                 new BluetoothSinkAudioPolicy.Builder()
@@ -1278,6 +1290,7 @@ public class HeadsetClientStateMachineTest {
 
         // Test setAudioPolicy
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
         assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
     }
@@ -1296,6 +1309,7 @@ public class HeadsetClientStateMachineTest {
 
         // Test if not support audio policy feature
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
 
         assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
         verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
@@ -1316,9 +1330,28 @@ public class HeadsetClientStateMachineTest {
         // Test if fail to sendAndroidAt
         doReturn(false).when(mNativeInterface).sendAndroidAt(any(), anyString());
         mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
 
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
         assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
+    }
+
+    @Test
+    public void testSetAudioPolicy_deviceNotFullyConnectedYet_policySetCommandNotSent() {
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // Test if fail to sendAndroidAt
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
+        mTestLooper.dispatchAll();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
+        verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
     }
 
     @Test
@@ -1871,6 +1904,7 @@ public class HeadsetClientStateMachineTest {
 
     private void initToAudioOnState() {
         mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+        mTestLooper.dispatchAll();
         initToConnectedState();
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;

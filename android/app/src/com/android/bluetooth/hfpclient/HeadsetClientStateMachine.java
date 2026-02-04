@@ -114,6 +114,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     static final int SEND_VENDOR_AT_COMMAND = 21;
     static final int SEND_BIEV = 22;
     static final int SEND_ANDROID_AT_COMMAND = 23;
+    static final int SET_AUDIO_POLICY = 24;
+    static final int SET_LEGACY_AUDIO_ROUTE = 25;
     static final int STACK_EVENT = 100;
 
     // internal actions
@@ -330,9 +332,7 @@ public class HeadsetClientStateMachine extends StateMachine {
      * @param policies to be set policies
      */
     public void setAudioPolicy(BluetoothSinkAudioPolicy policies) {
-        debug("setAudioPolicy(policies=" + policies +")");
-        mAudioRoutePolicy.setAudioPolicy(policies);
-        sendAudioRoutePolicy();
+        sendMessage(SET_AUDIO_POLICY, policies);
     }
 
     public BluetoothSinkAudioPolicy getAudioPolicy() {
@@ -340,9 +340,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     public void setLegacyAudioRouteAllowed(boolean allowed) {
-        debug("setLegacyAudioRouteAllowed(allowed=" + allowed +")");
-        mAudioRoutePolicy.setLegacyAudioRouteAllowed(allowed);
-        sendAudioRoutePolicy();
+        sendMessage(SET_LEGACY_AUDIO_ROUTE, allowed ? 1 : 0);
     }
 
     public boolean getLegacyAudioRouteAllowed() {
@@ -608,6 +606,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                     transitionTo(mConnecting);
                 }
                 case DISCONNECT -> {} // ignore
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
                 case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
                     debug("Stack event type: " + event.type);
@@ -703,6 +705,10 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             switch (message.what) {
                 case CONNECT, CONNECT_AUDIO, DISCONNECT -> deferMessage(message);
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
                 case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
                     debug("Connecting: event type: " + event.type);
@@ -893,6 +899,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                         transitionTo(mDisconnecting);
                     }
                 }
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
 
                 case CONNECT_AUDIO -> {
                     if (!mNativeInterface.connectAudio(mDevice)) {
@@ -2050,14 +2060,43 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    private void sendAudioRoutePolicy() {
-        debug("sendAudioRoutePolicy()");
+    private void handleSetAudioPolicy(BluetoothSinkAudioPolicy policies) {
+        debug("setAudioPolicy(policies=" + policies + ")");
 
-        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
-            info("sendAudioRoutePolicy(): Audio Policy feature not supported!");
+        mAudioRoutePolicy.setAudioPolicy(policies);
+
+        if (getConnectionState() != STATE_CONNECTED) {
             return;
         }
 
+        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
+            info("Audio Policy feature not supported!");
+            return;
+        }
+
+        sendAudioRoutePolicy();
+    }
+
+    private void handleSetLegacyAudioRouteAllowed(boolean allowed) {
+        debug("setLegacyAudioRouteAllowed(allowed=" + allowed + ")");
+
+        mAudioRoutePolicy.setLegacyAudioRouteAllowed(allowed);
+
+        if (getConnectionState() != STATE_CONNECTED) {
+            debug("setLegacyAudioRouteAllowed(allowed=" + allowed + "): Not connected");
+            return;
+        }
+
+        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
+            info("setLegacyAudioRouteAllowed(allowed=" + allowed + "): Feature not supported");
+            return;
+        }
+
+        sendAudioRoutePolicy();
+    }
+
+    private void sendAudioRoutePolicy() {
+        debug("sendAudioRoutePolicy()");
         if (!mNativeInterface.sendAndroidAt(mDevice, mAudioRoutePolicy.toAndroidAtCommand())) {
             error("sendAudioRoutePolicy(): Couldn't send call audio policies");
             return;
@@ -2315,6 +2354,8 @@ public class HeadsetClientStateMachine extends StateMachine {
             case SUBSCRIBER_INFO -> "SUBSCRIBER_INFO";
             case CONNECTING_TIMEOUT -> "CONNECTING_TIMEOUT";
             case DISCONNECTING_TIMEOUT -> "DISCONNECTING_TIMEOUT";
+            case SET_AUDIO_POLICY -> "SET_AUDIO_POLICY";
+            case SET_LEGACY_AUDIO_ROUTE -> "SET_LEGACY_AUDIO_ROUTE";
             case STACK_EVENT -> "STACK_EVENT";
             default -> "UNKNOWN(" + what + ")";
         };
