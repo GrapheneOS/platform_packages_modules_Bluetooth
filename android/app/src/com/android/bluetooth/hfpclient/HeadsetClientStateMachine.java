@@ -1042,14 +1042,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             sendNetworkStateChangedIntent(mDevice);
                         }
                         case StackEvent.EVENT_TYPE_VR_STATE_CHANGED -> {
-                            debug(
-                                    "Voice recognition state changed"
-                                            + (", old=" + mVoiceRecognitionActive)
-                                            + (", new=" + event.valueInt));
-                            int oldState = mVoiceRecognitionActive;
-                            mVoiceRecognitionActive = event.valueInt;
-                            broadcastVoiceRecognitionStateChanged(
-                                    mDevice, oldState, mVoiceRecognitionActive);
+                            onVoiceRecognitionStateChanged(event.valueInt);
                         }
                         case StackEvent.EVENT_TYPE_CALL,
                                 StackEvent.EVENT_TYPE_CALLSETUP,
@@ -1110,20 +1103,14 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 }
                                 case VOICE_RECOGNITION_START -> {
                                     if (resultStatus == AT_OK) {
-                                        int oldState = mVoiceRecognitionActive;
-                                        mVoiceRecognitionActive =
-                                                HeadsetClientHalConstants.VR_STATE_STARTED;
-                                        broadcastVoiceRecognitionStateChanged(
-                                                mDevice, oldState, mVoiceRecognitionActive);
+                                        onVoiceRecognitionStateChanged(
+                                                HeadsetClientHalConstants.VR_STATE_STARTED);
                                     }
                                 }
                                 case VOICE_RECOGNITION_STOP -> {
                                     if (resultStatus == AT_OK) {
-                                        int oldState = mVoiceRecognitionActive;
-                                        mVoiceRecognitionActive =
-                                                HeadsetClientHalConstants.VR_STATE_STOPPED;
-                                        broadcastVoiceRecognitionStateChanged(
-                                                mDevice, oldState, mVoiceRecognitionActive);
+                                        onVoiceRecognitionStateChanged(
+                                                HeadsetClientHalConstants.VR_STATE_STOPPED);
                                     }
                                 }
                                 case SEND_ANDROID_AT_COMMAND -> debug("Received OK for AT+ANDROID");
@@ -2209,17 +2196,22 @@ public class HeadsetClientStateMachine extends StateMachine {
                 Util.getTempBroadcastOptions());
     }
 
-    private void broadcastVoiceRecognitionStateChanged(
-            BluetoothDevice device, int oldState, int newState) {
-        if (oldState == newState) {
+    private void onVoiceRecognitionStateChanged(int newState) {
+        if (mVoiceRecognitionActive == newState) {
             return;
         }
 
-        debug("Voice recognition state changed, " + oldState + " -> " + newState);
+        debug(
+                "Voice recognition state changed, "
+                        + bvraStateToString(mVoiceRecognitionActive)
+                        + " -> "
+                        + bvraStateToString(newState));
+
+        mVoiceRecognitionActive = newState;
 
         Intent intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
         intent.putExtra(BluetoothHeadsetClient.EXTRA_VOICE_RECOGNITION, newState);
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
     }
 
@@ -2322,6 +2314,14 @@ public class HeadsetClientStateMachine extends StateMachine {
             case HeadsetClientHalConstants.CODEC_MSBC -> "CODEC_MSBC";
             case HeadsetClientHalConstants.CODEC_LC3 -> "CODEC_LC3";
             default -> "UNKNOWN(" + codec + ")";
+        };
+    }
+
+    static String bvraStateToString(int state) {
+        return switch (state) {
+            case HeadsetClientHalConstants.VR_STATE_STARTED -> "VR_STATE_STARTED";
+            case HeadsetClientHalConstants.VR_STATE_STOPPED -> "VR_STATE_STOPPED";
+            default -> "UNKNOWN(" + state + ")";
         };
     }
 
