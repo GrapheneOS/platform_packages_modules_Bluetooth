@@ -644,6 +644,9 @@ public class HeadsetClientStateMachine extends StateMachine {
                             processConnectionEvent(
                                     event.valueInt, event.valueInt2, event.valueInt3);
                         }
+                        // Since we're potentially holding up transitioning to the connected state
+                        // while we await an Android SLC response, we must defer processing of other
+                        // messages, for processing once we hit connected.
                         case StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED,
                                 StackEvent.EVENT_TYPE_NETWORK_STATE,
                                 StackEvent.EVENT_TYPE_ROAMING_STATE,
@@ -753,33 +756,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                         return;
                     }
 
-                    // Send AT+NREC to remote if supported by audio
-                    if (HeadsetClientHalConstants.HANDSFREECLIENT_NREC_SUPPORTED
-                            && ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECNR)
-                                    == HeadsetClientHalConstants.PEER_FEAT_ECNR)) {
-                        if (mNativeInterface.sendATCmd(
-                                mDevice,
-                                HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_NREC,
-                                1,
-                                0,
-                                null)) {
-                            addQueuedAction(DISABLE_NREC);
-                        }
-                    }
-
-                    int amVol = mAudioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
-                    deferMessage(
-                            obtainMessage(HeadsetClientStateMachine.SET_SPEAKER_VOLUME, amVol, 0));
-                    // Mic is either in ON state (full volume) or OFF state. There is no way in
-                    // Android to change the MIC volume.
-                    deferMessage(
-                            obtainMessage(
-                                    HeadsetClientStateMachine.SET_MIC_VOLUME,
-                                    mAudioManager.isMicrophoneMute() ? 0 : 15,
-                                    0));
-                    // query subscriber info
-                    deferMessage(obtainMessage(HeadsetClientStateMachine.SUBSCRIBER_INFO));
-
+                    // See if we can do the Android specific SLC handshake. The response to this
+                    // will appear in as stack events above. Since we're holding up transitioning to
+                    // connected from here until we get a response, we defer processing of other
+                    // messages above, for processing once we hit connected.
                     if (!queryRemoteSupportedFeatures()) {
                         warn("Couldn't query Android AT remote supported!");
                         transitionTo(mConnected);
@@ -817,6 +797,32 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             mHeadset.ifPresent(headset -> headset.updateInbandRinging(mDevice, true));
             mService.updateBatteryLevel();
+
+            // Send AT+NREC to remote if supported by audio
+            if (HeadsetClientHalConstants.HANDSFREECLIENT_NREC_SUPPORTED
+                    && ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECNR)
+                            == HeadsetClientHalConstants.PEER_FEAT_ECNR)) {
+                if (mNativeInterface.sendATCmd(
+                        mDevice,
+                        HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_NREC,
+                        1,
+                        0,
+                        null)) {
+                    addQueuedAction(DISABLE_NREC);
+                }
+            }
+
+            // Set our initial volume level
+            sendMessage(
+                    SET_SPEAKER_VOLUME,
+                    mAudioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL));
+
+            // Set the initial microphone level. The microphone is either in ON state (full volume)
+            // or OFF state. There is no way in Android to change the microphone gain
+            sendMessage(SET_MIC_VOLUME, mAudioManager.isMicrophoneMute() ? 0 : 15);
+
+            // query subscriber info
+            sendMessage(SUBSCRIBER_INFO);
         }
 
         @Override
