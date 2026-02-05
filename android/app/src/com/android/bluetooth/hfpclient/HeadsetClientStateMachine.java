@@ -168,6 +168,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mIndicatorBatteryLevel;
     private boolean mInBandRing;
 
+    private int mCommandedSpeakerVolume = -1;
+
     private String mOperatorName;
     @VisibleForTesting String mSubscriberInfo;
 
@@ -273,7 +275,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     public void onBatteryLevelChanged(int level) {
-        sendMessage(SEND_BIEV, /* Battery Indicator */ 2, level);
+        sendMessage(SEND_BIEV, level);
     }
 
     public void onStackEvent(StackEvent event) {
@@ -782,8 +784,6 @@ public class HeadsetClientStateMachine extends StateMachine {
     // -------------------------------------------------------------------------------------------//
 
     class Connected extends State {
-        int mCommandedSpeakerVolume = -1;
-
         @Override
         public void enter() {
             if (getConnectionState() == STATE_CONNECTED) {
@@ -839,114 +839,39 @@ public class HeadsetClientStateMachine extends StateMachine {
                     handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
                 }
                 case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
-
                 case CONNECT_AUDIO -> {
-                    if (!mNativeInterface.connectAudio(mDevice)) {
-                        error("Couldn't connect Audio for device");
-                    } else {
+                    if (connectSco()) {
                         onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
                     }
                 }
-
-                case DISCONNECT_AUDIO -> mNativeInterface.disconnectAudio(mDevice);
-
+                case DISCONNECT_AUDIO -> disconnectSco();
                 case QUERY_OPERATOR_NAME -> requestOperatorName();
-
-                case VOICE_RECOGNITION_START -> {
-                    if (mVoiceRecognitionActive == HeadsetClientHalConstants.VR_STATE_STOPPED) {
-                        debug("Start voice recognition");
-                        if (mNativeInterface.startVoiceRecognition(mDevice)) {
-                            addQueuedAction(VOICE_RECOGNITION_START);
-                        }
-                    }
-                }
-
-                case VOICE_RECOGNITION_STOP -> {
-                    if (mVoiceRecognitionActive == HeadsetClientHalConstants.VR_STATE_STARTED) {
-                        debug("Stop voice recognition");
-                        if (mNativeInterface.stopVoiceRecognition(mDevice)) {
-                            addQueuedAction(VOICE_RECOGNITION_STOP);
-                        }
-                    }
-                }
-
+                case VOICE_RECOGNITION_START -> requestVoiceRecognitionStart();
+                case VOICE_RECOGNITION_STOP -> requestVoiceRecognitionStop();
                 case SEND_VENDOR_AT_COMMAND -> {
-                    int vendorId = message.arg1;
-                    String atCommand = (String) (message.obj);
-                    debug("Send vendor AT command, vendor=" + vendorId + ", command=" + atCommand);
-                    mVendorProcessor.sendCommand(vendorId, atCommand, mDevice);
+                    requestSendVendorAtCommand(message.arg1, (String) message.obj);
                 }
-
-                case SEND_BIEV -> {
-                    if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_HF_IND)
-                            == HeadsetClientHalConstants.PEER_FEAT_HF_IND) {
-                        int indicatorID = message.arg1;
-                        int value = message.arg2;
-                        mNativeInterface.sendATCmd(
-                                mDevice,
-                                HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_BIEV,
-                                indicatorID,
-                                value,
-                                null);
-                    }
+                case SEND_BIEV -> requestSendBatteryLevelChanged(message.arg1);
+                case SET_MIC_VOLUME -> {
+                    // Called only for Mute/Un-mute - Mic volume change is not allowed. Ignore
                 }
-
-                // Called only for Mute/Un-mute - Mic volume change is not allowed.
-                case SET_MIC_VOLUME -> {}
                 case SET_SPEAKER_VOLUME -> {
-                    // This message should always contain the volume in AudioManager max normalized.
                     int amVol = message.arg1;
-                    int hfVol = mService.amToHfVol(amVol);
-                    if (amVol != mCommandedSpeakerVolume) {
-                        debug(
-                                "Set volume"
-                                        + (", volume=" + amVol)
-                                        + (", pending=" + mCommandedSpeakerVolume));
-                        // Volume was changed by a 3rd party
-                        mCommandedSpeakerVolume = -1;
-                        if (mNativeInterface.setVolume(
-                                mDevice, HeadsetClientHalConstants.VOLUME_TYPE_SPK, hfVol)) {
-                            addQueuedAction(SET_SPEAKER_VOLUME);
-                        }
+                    if (message.arg1 == mCommandedSpeakerVolume) {
+                        debug("volume change matches most recently requested volume from AG");
+                        break;
                     }
+                    requestSetRemoteVolume(mService.amToHfVol(amVol));
                 }
-                case DIAL_NUMBER -> {
-                    // Add the call as an outgoing call.
-                    HfpClientCall c = (HfpClientCall) message.obj;
-                    debug("Dial, call=" + c);
-
-                    mCalls.put(HF_ORIGINATED_CALL_ID, c);
-
-                    if (mNativeInterface.dial(mDevice, c.getNumber())) {
-                        addQueuedAction(DIAL_NUMBER, c.getNumber());
-                        // Start looping on calling current calls.
-                        sendMessage(QUERY_CURRENT_CALLS);
-                    } else {
-                        error("Dial failed, call=" + c);
-                        // Set the call to terminated remove.
-                        c.setState(HfpClientCall.CALL_STATE_TERMINATED);
-                        onCallChanged(c);
-                        mCalls.remove(HF_ORIGINATED_CALL_ID);
-                    }
-                }
+                case DIAL_NUMBER -> requestPlaceCall((HfpClientCall) message.obj);
                 case ACCEPT_CALL -> requestAcceptCall(message.arg1);
                 case REJECT_CALL -> requestRejectCall();
                 case HOLD_CALL -> requestHoldCall();
                 case TERMINATE_CALL -> requestTerminateCall((UUID) message.obj);
                 case ENTER_PRIVATE_MODE -> requestEnterPrivateMode(message.arg1);
                 case EXPLICIT_CALL_TRANSFER -> requestExplicitCallTransfer();
-                case SEND_DTMF -> {
-                    debug("Send DTMF, code=" + (byte) message.arg1);
-                    if (mNativeInterface.sendDtmf(mDevice, (byte) message.arg1)) {
-                        addQueuedAction(SEND_DTMF);
-                    }
-                }
-                case SUBSCRIBER_INFO -> {
-                    debug("Request subscriber info");
-                    if (mNativeInterface.retrieveSubscriberInfo(mDevice)) {
-                        addQueuedAction(SUBSCRIBER_INFO);
-                    }
-                }
+                case SEND_DTMF -> requestDtmf((byte) message.arg1);
+                case SUBSCRIBER_INFO -> requestSubscriberInfo();
                 case QUERY_CURRENT_CALLS -> {
                     removeMessages(QUERY_CURRENT_CALLS);
                     debug("Query the calls list, poll_during_call=" + mClccPollDuringCall);
@@ -1288,13 +1213,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             transitionTo(mConnected);
         }
 
-        private void disconnectSco() {
-            if (mNativeInterface.disconnectAudio(mDevice)) {
-                routeHfpAudio(false);
-                returnAudioFocusIfNecessary();
-            }
-        }
-
         @Override
         public void exit() {
             debug("Exit");
@@ -1365,6 +1283,26 @@ public class HeadsetClientStateMachine extends StateMachine {
     // -------------------------------------------------------------------------------------------//
     // SCO MANAGEMENT                                                                             //
     // -------------------------------------------------------------------------------------------//
+
+    private boolean connectSco() {
+        info("connectSco(): Request to connect audio");
+        if (!mNativeInterface.connectAudio(mDevice)) {
+            error("connectSco(): Couldn't connect Audio for device");
+            return false;
+        }
+        return true;
+    }
+
+    private void disconnectSco() {
+        info("disconnectSco(): Request to disconnect audio");
+        if (!mNativeInterface.disconnectAudio(mDevice)) {
+            error("disconnectSco(): Couldn't disconnect Audio for device");
+            return;
+        }
+
+        routeHfpAudio(false);
+        returnAudioFocusIfNecessary();
+    }
 
     synchronized void routeHfpAudio(boolean enable) {
         debug("hfp_enable=" + enable);
@@ -1623,6 +1561,51 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
+    private void requestSubscriberInfo() {
+        debug("Request subscriber info");
+        if (mNativeInterface.retrieveSubscriberInfo(mDevice)) {
+            addQueuedAction(SUBSCRIBER_INFO);
+        } else {
+            error("Couldn't retrieve subscriber info");
+        }
+    }
+
+    private void requestSetRemoteVolume(int hfVol) {
+        debug("Set remote volume, volume=" + hfVol);
+        // Volume was changed by a 3rd party
+        mCommandedSpeakerVolume = -1;
+        if (mNativeInterface.setVolume(mDevice, HeadsetClientHalConstants.VOLUME_TYPE_SPK, hfVol)) {
+            addQueuedAction(SET_SPEAKER_VOLUME);
+        }
+    }
+
+    private void requestDtmf(byte code) {
+        debug("Send DTMF, code=" + code);
+        if (mNativeInterface.sendDtmf(mDevice, code)) {
+            addQueuedAction(SEND_DTMF);
+        } else {
+            error("Couldn't send DTMF");
+        }
+    }
+
+    private void requestPlaceCall(HfpClientCall call) {
+        debug("requestPlaceCall(call=" + call + ")");
+
+        mCalls.put(HF_ORIGINATED_CALL_ID, call);
+
+        if (mNativeInterface.dial(mDevice, call.getNumber())) {
+            addQueuedAction(DIAL_NUMBER, call.getNumber());
+            // Start looping on calling current calls.
+            sendMessage(QUERY_CURRENT_CALLS);
+        } else {
+            warn("requestPlaceCall(call=" + call + "): Dial failed, clearing call state");
+            // Set the call to terminated remove.
+            call.setState(HfpClientCall.CALL_STATE_TERMINATED);
+            onCallChanged(call);
+            mCalls.remove(HF_ORIGINATED_CALL_ID);
+        }
+    }
+
     private void requestAcceptCall(int flag) {
         debug("acceptCall(policy=" + flag + ")");
 
@@ -1846,6 +1829,41 @@ public class HeadsetClientStateMachine extends StateMachine {
                 mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1)) {
             addQueuedAction(EXPLICIT_CALL_TRANSFER);
         }
+    }
+
+    private void requestVoiceRecognitionStart() {
+        if (mVoiceRecognitionActive == HeadsetClientHalConstants.VR_STATE_STOPPED) {
+            debug("Start voice recognition");
+            if (mNativeInterface.startVoiceRecognition(mDevice)) {
+                addQueuedAction(VOICE_RECOGNITION_START);
+            }
+        }
+    }
+
+    private void requestVoiceRecognitionStop() {
+        if (mVoiceRecognitionActive == HeadsetClientHalConstants.VR_STATE_STARTED) {
+            debug("Stop voice recognition");
+            if (mNativeInterface.stopVoiceRecognition(mDevice)) {
+                addQueuedAction(VOICE_RECOGNITION_STOP);
+            }
+        }
+    }
+
+    private void requestSendBatteryLevelChanged(int level) {
+        if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_HF_IND)
+                == HeadsetClientHalConstants.PEER_FEAT_HF_IND) {
+            mNativeInterface.sendATCmd(
+                    mDevice,
+                    HeadsetClientHalConstants.HANDSFREECLIENT_AT_CMD_BIEV,
+                    /* Battery Indicator ID */ 2,
+                    level,
+                    null);
+        }
+    }
+
+    private void requestSendVendorAtCommand(int vendorId, String atCommand) {
+        debug("Send vendor AT command, vendor=" + vendorId + ", command=" + atCommand);
+        mVendorProcessor.sendCommand(vendorId, atCommand, mDevice);
     }
 
     // -------------------------------------------------------------------------------------------//
