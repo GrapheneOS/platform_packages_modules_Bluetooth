@@ -70,7 +70,6 @@ import android.util.Log;
 import android.util.Pair;
 
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.call_audio.sink.BluetoothCallingConnectionService;
@@ -216,6 +215,19 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mAudioState;
     private int mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
 
+    // We will poll the calls list in three cases:
+    //   (1) When we are waiting for an outgoing call we requested to be dialed to be serviced from
+    //       the phone and associated with a call ID
+    //   (2) When we have an incoming call that has not transitioned to an accepted/rejected state
+    //   (3) While we're in the call to get the most up to date status.
+    //
+    // This boolean configures _only_ (3). Cases (1) and (2) benefit from polling by decreasing any
+    // latency between call state changed that directly impact the UI/UX. Case (3) in theory should
+    // have call status change events that are sent which can be "good enough" in the case we want
+    // to save power.
+    //
+    // This is true by default since it provides a better experience, but can be turned off to save
+    // power on devices that need that.
     private final boolean mClccPollDuringCall;
 
     private int mVoiceRecognitionActive;
@@ -277,9 +289,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAudioRoutePolicy = new HeadsetClientAudioRoutePolicy(mDevice, adapterService);
 
         mClccPollDuringCall =
-                SystemProperties.getBoolean(
-                        "bluetooth.hfp.clcc_poll_during_call.enabled",
-                        mService.getResources().getBoolean(R.bool.hfp_clcc_poll_during_call));
+                SystemProperties.getBoolean("bluetooth.hfp.clcc_poll_during_call.enabled", true);
 
         mCalls.clear();
         mCallsUpdate.clear();
@@ -955,18 +965,19 @@ public class HeadsetClientStateMachine extends StateMachine {
                 }
                 case MERGE -> requestMergeCall((UUID) message.obj);
                 case QUERY_CURRENT_CALLS -> {
+                    requestCurrentCallsList();
+
+                    // Remove any stacked pending messages in preparation to put our own. This is
+                    // intentionally done unconditionally here (as compared to when we get the call
+                    // list results), as this message on the state machine will always happen, even
+                    // if the remote's response erroneously doesn't come back to us. This lets us
+                    // ensure the polling interval agnostic of the success of the request.
                     removeMessages(QUERY_CURRENT_CALLS);
-                    debug("Query the calls list, poll_during_call=" + mClccPollDuringCall);
-                    // If there are ongoing calls periodically check their status.
-                    if (mCalls.size() > 1 && mClccPollDuringCall) {
-                        sendMessageDelayed(
-                                QUERY_CURRENT_CALLS,
-                                mService.getResources()
-                                        .getInteger(R.integer.hfp_clcc_poll_interval_during_call));
-                    } else if (mCalls.size() > 0) {
+
+                    // Schedule a future query if we should
+                    if (shouldScheduleCallsListUpdate()) {
                         sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
                     }
-                    queryCallsStart();
                 }
                 case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
@@ -1005,7 +1016,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 StackEvent.EVENT_TYPE_CALL_WAITING ->
                                 sendMessage(QUERY_CURRENT_CALLS);
                         case StackEvent.EVENT_TYPE_CURRENT_CALLS -> {
-                            queryCallsUpdate(
+                            onCallStateReceived(
                                     event.valueInt,
                                     event.valueInt3,
                                     event.valueString,
@@ -1049,7 +1060,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             }
 
                             switch (action.first) {
-                                case QUERY_CURRENT_CALLS -> queryCallsDone();
+                                case QUERY_CURRENT_CALLS -> onCallsListReceived();
                                 case TERMINATE_CALL -> {
                                     debug("Terminate call result: " + event.valueInt);
                                     if (event.valueInt == AT_OK) {
@@ -1450,14 +1461,29 @@ public class HeadsetClientStateMachine extends StateMachine {
         return i;
     }
 
-    private boolean queryCallsStart() {
-        debug("queryCallsStart()");
+    private boolean requestCurrentCallsList() {
+        debug("requestCurrentCallsList()");
         mNativeInterface.queryCurrentCalls(mDevice);
         addQueuedAction(QUERY_CURRENT_CALLS, 0);
         return true;
     }
 
-    private void queryCallsUpdate(
+    /*
+     * Determine if we should continue polling for calls.
+     *
+     * We will continue to poll if we have any calls at all and if any of the following are true:
+     *   (1) We are configured to always poll with calls
+     *   (2) We are waiting for an outgoing call we placed to be associated with a call ID
+     *   (3) We have an incoming call that has not transitioned to a stable state
+     */
+    private boolean shouldScheduleCallsListUpdate() {
+        return mCalls.size() > 0
+                && (mClccPollDuringCall
+                        || (mCalls.containsKey(HF_ORIGINATED_CALL_ID))
+                        || getCall(CALL_STATE_INCOMING) != null);
+    }
+
+    private void onCallStateReceived(
             int id, int state, String number, boolean multiParty, boolean outgoing) {
         debug("queryCallsUpdate(id=" + id + ", state=" + state + ", conf=" + multiParty + ")");
         number = (number == null ? "" : number);
@@ -1485,16 +1511,16 @@ public class HeadsetClientStateMachine extends StateMachine {
                         + ("call=" + call + ", conference=" + mConferenceUpdate));
     }
 
-    private void queryCallsDone() {
-        debug("queryCallsDone()");
+    private void onCallsListReceived() {
+        debug("onCallsListReceived()");
 
         // PHASE 1: Determine new/updated/removed calls and conferences
 
         // mCalls has two types of calls:
-        // (a) Calls that are received from AG of a previous iteration of queryCallsStart()
+        // (a) Calls that are received from AG of a previous iteration of requestCurrentCallsList()
         // (b) Calls that are outgoing initiated from HF
         // mCallsUpdate has all calls received from queryCallsUpdate() in current iteration of
-        // queryCallsStart().
+        // requestCurrentCallsList().
         //
         // We use the following steps to make sure that calls are update correctly.
         //
@@ -1620,7 +1646,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         debug(
-                ("queryCallsDone(): currCallIdSet " + mCalls.keySet())
+                ("onCallsListReceived(): currCallIdSet " + mCalls.keySet())
                         + (" newCallIdSet " + newCallIdSet)
                         + (" callAddedIds " + callAddedIds)
                         + (" callRemovedIds " + callRemovedIds)
@@ -1637,7 +1663,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             for (Integer idx : removedConferencedCalls) {
                 HfpClientCall c = mCalls.get(idx);
                 mConference.removeCall(c);
-                debug("queryCallsDone(): call=" + c + " left the conference call");
+                debug("onCallsListReceived(): call=" + c + " left the conference call");
             }
             onConferenceChanged(mConference);
             for (Integer idx : removedConferencedCalls) {
@@ -1694,7 +1720,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mConference.setHfpState(HeadsetClientHalConstants.CALL_STATE_TERMINATED);
             onConferenceRemoved(mConference);
             mConference = null;
-            debug("queryCallsDone(): Terminated a conference call");
+            debug("onCallsListReceived(): Terminated a conference call");
         }
 
         // PHASE 5: Update added calls
@@ -1737,7 +1763,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mConference.setConferenceableCalls(newConferenceables);
 
             debug(
-                    "queryCallsDone(): Started a conference call"
+                    "onCallsListReceived(): Started a conference call"
                             + (", state=" + mConference.getState())
                             + (", members=" + mConference.getConferencedCalls())
                             + (", conferenceables=" + mConference.getConferenceableCalls()));
@@ -1770,7 +1796,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 mConference.setConferenceableCalls(newConferenceables);
 
                 debug(
-                        "queryCallsDone(): Conference changed"
+                        "onCallsListReceived(): Conference changed"
                                 + (", state=" + mConference.getState())
                                 + (", members=" + mConference.getConferencedCalls())
                                 + (", conferenceables=" + mConference.getConferenceableCalls()));
@@ -1830,24 +1856,15 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         // PHASE 8: Schedule next polling attempt if needed
 
-        if (mCalls.size() > 0) {
-            // Continue polling even if not enabled until the new outgoing call is associated with
-            // a valid call on the phone. The polling would at most continue until
-            // OUTGOING_TIMEOUT_MILLI. This handles the potential scenario where the phone creates
-            // and terminates a call before the first QUERY_CURRENT_CALLS completes.
-            if (mClccPollDuringCall || (mCalls.containsKey(HF_ORIGINATED_CALL_ID))) {
-                sendMessageDelayed(
-                        QUERY_CURRENT_CALLS,
-                        mService.getResources()
-                                .getInteger(R.integer.hfp_clcc_poll_interval_during_call));
-            } else {
-                if (getCall(CALL_STATE_INCOMING) != null) {
-                    debug("Still have incoming call; polling");
-                    sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
-                } else {
-                    removeMessages(QUERY_CURRENT_CALLS);
-                }
-            }
+        if (shouldScheduleCallsListUpdate()) {
+            sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
+        } else {
+            // If we've determined we don't need to continue polling, remove any pending messages
+            // here. Do not remove them unconditionally earlier, as poor timing of a removal here
+            // could cause a 2X polling delay. If the above if-branch is executed and places a
+            // delayed message on the queue, any poll message that pops will remove the above one
+            // and ensure we keep the same interval.
+            removeMessages(QUERY_CURRENT_CALLS);
         }
 
         mCallsUpdate.clear();

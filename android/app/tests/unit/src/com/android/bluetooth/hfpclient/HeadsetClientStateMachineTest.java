@@ -152,12 +152,9 @@ public class HeadsetClientStateMachineTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(true).when(mHeadsetClientService).okToConnect(any());
 
-        setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
+        setCallsListPollDuringCallProperty(null /* Unset, use provided default */);
 
-        doReturn(true).when(mMockHfpResources).getBoolean(eq(R.bool.hfp_clcc_poll_during_call));
-        doReturn(2000)
-                .when(mMockHfpResources)
-                .getInteger(eq(R.integer.hfp_clcc_poll_interval_during_call));
+        setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
 
         doReturn(Optional.of(mPbapClientService)).when(mAdapterService).getPbapClientService();
 
@@ -1935,6 +1932,105 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
+    public void testQueryCurrentCalls_noCalls_noQueryCallsListScheduled() {
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an incoming call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is called when processing EVENT_TYPE_CALL. This test asserts we don't schedule
+        // another one. We don't want any _additional_ calls, i.e. times(2)
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testQueryCurrentCalls_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        // One call to queryCurrentCalls happens after seeding the calls list with an active call.
+        // Another is _scheduled_ after processing the calls list. The EVENT_TYPE_CALL will happen
+        // before the scheduled call and replace it, calling it once and scheduling a new one.
+        // Forwaring time should result in exactly 3 queryCurrentCalls triggered
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(3)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
     public void testOnCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
         setUpServiceLevelConnection();
 
@@ -2315,6 +2411,103 @@ public class HeadsetClientStateMachineTest {
         addCalls(call1, call2);
 
         assertCallAndConferenceState(List.of(call1, call2), null);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_noMoreCalls_noQueryCallsListScheduled() {
+        setUpServiceLevelConnection();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withIncomingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_INCOMING, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an incoming call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an incoming call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withOutgoingCall_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+
+        // Indicate empty list of calls, so outgoing call is still pending
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Dialing a call will trigger one queryCurrentCalls to get the list. Another one
+        // will be _scheduled_ because have an outgoing call now (what we're testing). Moving time
+        // forward should then invoke the scheduled queryCurrentCalls, for a total of two calls.
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withActiveCallPollingNotAllowed_noQueryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is disabled and we don't have an incoming or outgoing call, no new queryCurrentCalls
+        // should be scheduled. Moving forward time should not call queryCurrentCalls again.
+        verify(mNativeInterface, times(1)).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withActiveCallPollingAllowed_queryCallsListScheduled() {
+        setCallsListPollDuringCallProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection();
+
+        addCalls(createCall(0, CALL_STATE_ACTIVE, "1", true, false));
+
+        // Adding an active call will trigger one queryCurrentCalls to get the list. Since polling
+        // is enabled, we should schedule another update. Moving forward time should call
+        // queryCurrentCalls again once that scheduled update is processed, for total of two calls
+        mTestLooper.moveTimeForward(120_000);
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface, times(2)).queryCurrentCalls(mDevice);
     }
 
     // conference -> requestConference
@@ -3068,6 +3261,21 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         verifyStateChange(STATE_CONNECTED, STATE_DISCONNECTING);
+    }
+
+    private static void setCallsListPollDuringCallProperty(Boolean value) {
+        String CALLS_LIST_POLL = "bluetooth.hfp.clcc_poll_during_call.enabled";
+        if (value == null) {
+            ExtendedMockito.doAnswer(
+                            inv -> {
+                                Object[] args = inv.getArguments();
+                                return (Boolean) args[1];
+                            })
+                    .when(() -> SystemProperties.getBoolean(eq(CALLS_LIST_POLL), anyBoolean()));
+        } else {
+            ExtendedMockito.doReturn(value)
+                    .when(() -> SystemProperties.getBoolean(eq(CALLS_LIST_POLL), anyBoolean()));
+        }
     }
 
     private static void setCallEstablishAllowedPolicyProperty(Boolean value) {
