@@ -57,6 +57,7 @@ constexpr uint16_t kLeScanWindowNone = 0;
 constexpr uint16_t kLeScanIntervalNone = 0;
 constexpr uint16_t kMsPerDiscoveryUnit =
         1280;  // Each discovery length unit is 1.28 seconds (1280ms) per Bluetooth Core Spec
+constexpr uint16_t kMsPerCsisScanUnit = 1000;
 
 constexpr uint8_t kScannableBit = 1;
 constexpr uint8_t kDirectedBit = 2;
@@ -221,6 +222,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     batch_scan_config_.ref_value = kInvalidScannerId;
     le_rx_path_loss_comp_ = get_rx_path_loss_compensation();
     discovery_timer_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
+    csis_scan_timer_ = std::make_unique<os::Alarm>(&handler_->thread(), true);
   }
 
   ~impl() {
@@ -698,6 +700,43 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
     // Stop discovery
     scan(false, ScanCallerType::DISCOVERY);
+  }
+
+  void start_csis_scan(uint8_t duration_sec) {
+    if (is_scan_active(ScanCallerType::CSIS)) {
+      if (duration_sec == 0) {
+        if (is_csis_scan_timer_active_) {
+          csis_scan_timer_->Cancel();
+          is_csis_scan_timer_active_ = false;
+        } else {
+          log::error("Scan with no duration started twice!");
+        }
+      }
+    }
+
+    // Start Csis scan
+    scan(true, ScanCallerType::CSIS);
+
+    // Set timer for Csis scan
+    if (duration_sec != 0) {
+      uint64_t duration_ms = duration_sec * kMsPerCsisScanUnit;
+      csis_scan_timer_->Schedule(common::BindOnce(&impl::stop_csis_scan, base::Unretained(this)),
+                                 std::chrono::milliseconds(duration_ms));
+      is_csis_scan_timer_active_ = true;
+    }
+  }
+
+  void stop_csis_scan() {
+    // if Csis scan is already inactive, reject it
+    if (!is_scan_active(ScanCallerType::CSIS)) {
+      log::error("Csis scan is inactive, cannot stop Csis scan");
+    }
+    // Cancel Csis scan timer
+    csis_scan_timer_->Cancel();
+    is_csis_scan_timer_active_ = false;
+
+    // Stop Csis scan
+    scan(false, ScanCallerType::CSIS);
   }
 
   void scan(bool start, ScanCallerType callerType) {
@@ -1864,8 +1903,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
   bool is_batch_scan_supported_ = false;
   bool is_periodic_advertising_sync_transfer_sender_supported_ = false;
   bool is_transport_discovery_data_filter_supported_ = false;
+  bool is_csis_scan_timer_active_ = false;
 
   std::unique_ptr<os::Alarm> discovery_timer_;
+  std::unique_ptr<os::Alarm> csis_scan_timer_;
   LeScanType le_scan_type_ = LeScanType::ACTIVE;
   uint32_t interval_ms_1m_{1000};
   uint16_t window_ms_1m_{1000};
@@ -2015,6 +2056,14 @@ void LeScanningManagerImpl::StartDiscovery(uint8_t duration) {
 
 void LeScanningManagerImpl::StopDiscovery() {
   pimpl_->handler_->CallOn(pimpl_.get(), &impl::stop_discovery);
+}
+
+void LeScanningManagerImpl::StartCsisScan(uint8_t duration_sec) {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::start_csis_scan, duration_sec);
+}
+
+void LeScanningManagerImpl::StopCsisScan() {
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::stop_csis_scan);
 }
 
 }  // namespace hci

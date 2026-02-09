@@ -109,6 +109,10 @@ public:
 
   void StopDiscovery() override;
 
+  void StartCsisScan(uint8_t duration_sec) override;
+
+  void StopCsisScan() override;
+
 private:
   struct impl;
   std::unique_ptr<impl> pimpl_;

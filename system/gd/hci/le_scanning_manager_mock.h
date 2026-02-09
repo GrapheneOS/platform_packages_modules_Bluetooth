@@ -86,6 +86,8 @@ public:
   MOCK_METHOD(bool, IsAdTypeFilterSupported, (), (const override));
   MOCK_METHOD(void, StartDiscovery, (uint8_t), (override));
   MOCK_METHOD(void, StopDiscovery, (), (override));
+  MOCK_METHOD(void, StartCsisScan, (uint8_t), (override));
+  MOCK_METHOD(void, StopCsisScan, (), (override));
 };
 
 }  // namespace testing
