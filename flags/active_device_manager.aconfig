@@ -50,3 +50,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+ flag {
+     name: "adm_improve_active_device_handling"
+     namespace: "bluetooth"
+     description: "Improves tracking and handling of active devices"
+     bug: "495282580"
+     metadata {
+         purpose: PURPOSE_BUGFIX
+     }
+}
