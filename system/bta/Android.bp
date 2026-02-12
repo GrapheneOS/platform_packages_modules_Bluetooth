@@ -64,6 +64,13 @@ filegroup {
 }
 
 filegroup {
+    name: "TestMockAudioHalClient",
+    srcs: [
+        "le_audio/audio_hal_client/mock_audio_hal_client.cc",
+    ],
+}
+
+filegroup {
     name: "LeAudioTypesSources",
     srcs: [
         "le_audio/broadcaster/broadcaster_types.cc",
