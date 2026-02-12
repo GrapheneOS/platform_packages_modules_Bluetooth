@@ -912,6 +912,27 @@ public:
     StartReconfigurationTimeout(active_group_id_);
   }
 
+  void NotifyNonSuspendedReconfigInitiated() {
+    if (CodecManager::GetInstance()->GetCodecLocation() !=
+        bluetooth::le_audio::types::CodecLocation::ADSP) {
+      return;
+    }
+    if (audio_sender_state_ > AudioState::IDLE) {
+      LeAudioLogHistory::Get()->AddLogHistory(kLogBtCallAf, active_group_id_, RawAddress::kEmpty,
+                                              "IsoReconfigInitiatedLocalSource",
+                                              "r_state: " + ToString(audio_receiver_state_) +
+                                                      "s_state: " + ToString(audio_sender_state_));
+      le_audio_source_hal_client_->NotifyNonSuspendedReconfigInitiated();
+    }
+    if (audio_receiver_state_ > AudioState::IDLE) {
+      LeAudioLogHistory::Get()->AddLogHistory(kLogBtCallAf, active_group_id_, RawAddress::kEmpty,
+                                              "IsoReconfigInitiatedLocalSink",
+                                              "r_state: " + ToString(audio_receiver_state_) +
+                                                      "s_state: " + ToString(audio_sender_state_));
+      le_audio_sink_hal_client_->NotifyNonSuspendedReconfigInitiated();
+    }
+  }
+
   void StreamSuspended(uint8_t remote_directions) {
     if (remote_directions & bluetooth::le_audio::types::kLeAudioDirectionSink) {
       LeAudioLogHistory::Get()->AddLogHistory(kLogBtCallAf, active_group_id_, RawAddress::kEmpty,
@@ -4455,6 +4476,27 @@ public:
     }
   }
 
+  void NotifyNonSuspendedReconfigComplete() {
+    if (CodecManager::GetInstance()->GetCodecLocation() !=
+        bluetooth::le_audio::types::CodecLocation::ADSP) {
+      return;
+    }
+    if (audio_sender_state_ > AudioState::IDLE) {
+      LeAudioLogHistory::Get()->AddLogHistory(kLogBtCallAf, active_group_id_, RawAddress::kEmpty,
+                                              "IsoReconfigCompleteLocalSource",
+                                              "r_state: " + ToString(audio_receiver_state_) +
+                                                      "s_state: " + ToString(audio_sender_state_));
+      le_audio_source_hal_client_->NotifyNonSuspendedReconfigComplete();
+    }
+    if (audio_receiver_state_ > AudioState::IDLE) {
+      LeAudioLogHistory::Get()->AddLogHistory(kLogBtCallAf, active_group_id_, RawAddress::kEmpty,
+                                              "IsoReconfigCompleteLocalSink",
+                                              "r_state: " + ToString(audio_receiver_state_) +
+                                                      "s_state: " + ToString(audio_sender_state_));
+      le_audio_sink_hal_client_->NotifyNonSuspendedReconfigComplete();
+    }
+  }
+
   void ConfirmLocalAudioSourceStreamingRequest() {
     le_audio_source_hal_client_->ConfirmStreamingRequest();
 
@@ -7023,6 +7065,9 @@ public:
             if (suspension_required || status == GroupStreamStatus::RELEASING) {
               log::info("Releasing for reconfiguration, don't send anything on CISes");
               SuspendedForReconfiguration();
+            } else {
+              log::info("No suspension required, notify the reconfiguration for the iso update");
+              NotifyNonSuspendedReconfigInitiated();
             }
           }
         }
@@ -7040,6 +7085,90 @@ public:
       return;
     }
     group->UpdateCisConfiguration(direction);
+  }
+
+  void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+          int group_id, uint16_t update_packet_sequence_number) {
+    bool is_active_group_operation =
+            (group_id == active_group_id_ || active_group_id_ == bluetooth::groups::kGroupUnknown);
+
+    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
+    if (!is_active_group_operation) {
+      log::error("Streaming group {} is no longer active. Stop the group.", group_id);
+      GroupStop(group_id);
+      return;
+    }
+
+    if (!group) {
+      log::error("Group {} does not exist anymore. This shall not happen", group_id);
+      return;
+    }
+
+    log::info(
+            "group_id: {}, audio_sender_state {}, audio_receiver_state {}, "
+            "is_active_group_operation {}. Update config to HAL",
+            group_id, bluetooth::common::ToString(audio_sender_state_),
+            bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
+    CodecManager::GetInstance()->UpdateActiveAudioConfig(
+            group->stream_conf.stream_params,
+            [weak_ptr = weak_factory_.GetWeakPtr()](
+                    const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
+              if (weak_ptr) {
+                weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+              }
+            },
+            ::bluetooth::le_audio::types::kLeAudioDirectionSink, true,
+            update_packet_sequence_number);
+  }
+
+  void OnIsoConfigurationUpdateCompleted(int group_id) {
+    bool is_active_group_operation =
+            (group_id == active_group_id_ || active_group_id_ == bluetooth::groups::kGroupUnknown);
+
+    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
+    if (!is_active_group_operation) {
+      log::error("Streaming group {} is no longer active. Stop the group.", group_id);
+      GroupStop(group_id);
+      return;
+    }
+
+    if (!group) {
+      log::error("Group {} does not exist anymore. This shall not happen", group_id);
+      return;
+    }
+
+    if ((audio_sender_state_ == AudioState::IDLE) && (audio_receiver_state_ == AudioState::IDLE)) {
+      /* Audio Framework is not interested in the stream anymore.
+       * Just stop streaming
+       */
+      log::warn("Stopping stream for group {} as AF not interested.", group_id);
+      speed_stop_setup(group_id);
+      groupStateMachine_->StopStream(group);
+      return;
+    }
+
+    log::info(
+            "group_id: {}, audio_sender_state {}, audio_receiver_state {}, "
+            "is_active_group_operation {}",
+            group_id, bluetooth::common::ToString(audio_sender_state_),
+            bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
+
+    /* It might happen that the configuration has already changed, while
+     * the group was in the ongoing reconfiguration. We should stop the
+     * stream and reconfigure once again.
+     */
+    if (isConfigurationChanged(group)) {
+      log::debug(
+              "The configuration {} is no longer valid. Stopping the stream to "
+              "reconfigure to {}",
+              ToString(group->GetConfigurationContextType()),
+              ToString(configuration_context_type_));
+      speed_stop_setup(group_id);
+      initReconfiguration(group, group->GetConfigurationContextType());
+      return;
+    }
+
+    NotifyNonSuspendedReconfigComplete();
   }
 
   void SetAudioSenderState(AudioState state) {
@@ -7472,6 +7601,28 @@ public:
               }
             },
             group_id, direction));
+  }
+
+  void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+          int group_id, uint16_t update_packet_sequence_number) {
+    do_in_main_thread(base::BindOnce(
+            [](int group_id, uint16_t update_packet_sequence_number) {
+              if (instance) {
+                instance->OnActiveConfigUpdatedWithUpdatePacketSeqNum(group_id,
+                                                            update_packet_sequence_number);
+              }
+            },
+            group_id, update_packet_sequence_number));
+  }
+
+  void OnIsoConfigurationUpdateCompleted(int group_id) {
+    do_in_main_thread(base::BindOnce(
+            [](int group_id) {
+              if (instance) {
+                instance->OnIsoConfigurationUpdateCompleted(group_id);
+              }
+            },
+            group_id));
   }
 };
 

@@ -86,6 +86,9 @@ public:
     virtual uint8_t OnGetEnabledDirections(int group_id) = 0;
     virtual void OnStateMachineInvalidStatusCb(int group_id,
                                                StateMachineInvalidStatus invalid_state) = 0;
+    virtual void OnActiveConfigUpdatedWithUpdatePacketSeqNum(int group_id,
+                                                   uint16_t update_packet_sequence_number) = 0;
+    virtual void OnIsoConfigurationUpdateCompleted(int group_id) = 0;
   };
 
   virtual ~LeAudioGroupStateMachine() = default;

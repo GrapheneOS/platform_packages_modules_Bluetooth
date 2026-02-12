@@ -181,6 +181,8 @@ LeAudioClientInterface::Sink::GetUnicastConfig(
 }
 void LeAudioClientInterface::Sink::SuspendedForReconfiguration() {}
 void LeAudioClientInterface::Sink::ReconfigurationComplete() {}
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Sink::NotifyNonSuspendedReconfigComplete() {}
 
 void LeAudioClientInterface::Source::Cleanup() {}
 void LeAudioClientInterface::Source::SetPcmParameters(const PcmParameters& /*params*/) {}
@@ -196,6 +198,8 @@ void LeAudioClientInterface::Source::UpdateAudioConfigToHal(
         const ::bluetooth::le_audio::stream_config& /*config*/) {}
 void LeAudioClientInterface::Source::SuspendedForReconfiguration() {}
 void LeAudioClientInterface::Source::ReconfigurationComplete() {}
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigInitiated() {}
+void LeAudioClientInterface::Source::NotifyNonSuspendedReconfigComplete() {}
 void LeAudioClientInterface::Source::UpdateBroadcastAudioConfigToHal(
         const ::bluetooth::le_audio::broadcast_offload_config& /*config*/) {}
 std::optional<::le_audio::broadcaster::BroadcastConfiguration>

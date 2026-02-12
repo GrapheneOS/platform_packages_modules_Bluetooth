@@ -1546,6 +1546,8 @@ public:
           log::info("waiting for more cis update events");
           return;
         }
+        state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+                group->group_id_, event->update_packet_sequence_number);
         PrepareAndSendQoSToTheGroup(group);
         break;
       }
@@ -1561,6 +1563,7 @@ public:
           group->SetNotifyStreamingWhenCisUpdateCompleted(false);
           log::info("CIS update complete, move to Streaming and notify HAL.");
           MoveToStreamingState(group);
+          state_machine_callbacks_->OnIsoConfigurationUpdateCompleted(group->group_id_);
         } else {
           log::info(
                   "CIS update complete, but group is not streaming yet, defer "
@@ -3754,8 +3757,11 @@ private:
             group->SetNotifyStreamingWhenCisUpdateCompleted(true);
             log::info("CIS update pending, defer MoveToStreamingState");
           } else {
-            group->ClearPendingConfiguration();
             MoveToStreamingState(group);
+            if (group->IsIsoParameterUpdateSupported() && group->IsPendingConfiguration()) {
+              group->ClearPendingConfiguration();
+              state_machine_callbacks_->OnIsoConfigurationUpdateCompleted(group->group_id_);
+            }
           }
           return;
         }

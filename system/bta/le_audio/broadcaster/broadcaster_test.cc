@@ -220,6 +220,10 @@ public:
               (const override));
   MOCK_METHOD((void), UpdateBroadcastAudioConfigToHal,
               (const ::bluetooth::le_audio::broadcast_offload_config&), (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigInitiated, (),
+              (override));
+  MOCK_METHOD((void), NotifyNonSuspendedReconfigComplete, (),
+              (override));
   MOCK_METHOD((void), SuspendedForReconfiguration, (), (override));
   MOCK_METHOD((void), ReconfigurationComplete, (), (override));
 

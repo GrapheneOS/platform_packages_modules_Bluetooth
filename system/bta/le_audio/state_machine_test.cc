@@ -182,6 +182,7 @@ static RawAddress GetTestAddress(uint8_t index) {
   return RawAddress(bytes);
 }
 
+// clang-format off
 class MockLeAudioGroupStateMachineCallbacks : public LeAudioGroupStateMachine::Callbacks {
 public:
   MockLeAudioGroupStateMachineCallbacks() = default;
@@ -197,7 +198,11 @@ public:
   MOCK_METHOD((void), OnUpdatedCisConfiguration, (int group_id, uint8_t direction), (override));
   MOCK_METHOD((void), OnStateMachineInvalidStatusCb,
               (int group_id, StateMachineInvalidStatus invalid_status), (override));
+  MOCK_METHOD((void), OnIsoConfigurationUpdateCompleted, (int group_id), (override));
+  MOCK_METHOD((void), OnActiveConfigUpdatedWithUpdatePacketSeqNum,
+              (int group_id, uint16_t update_packet_sequence_number), (override));
 };
+// clang-format on
 
 class MockAseRemoteStateMachine {
 public:

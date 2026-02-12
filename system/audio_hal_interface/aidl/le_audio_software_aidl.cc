@@ -883,6 +883,8 @@ AudioConfiguration stream_config_to_hal_audio_config(
     log::info("Non LC3 Codec config is used. Format: {}, Vendor: {}, Company: {}", id.coding_format,
               id.vendor_codec_id, id.vendor_company_id);
   }
+
+  ucast_config.updatePacketSequenceNumber = offload_config.update_packet_sequence_number;
   return AudioConfiguration(ucast_config);
 }
 
