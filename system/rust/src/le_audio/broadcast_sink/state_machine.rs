@@ -38,8 +38,8 @@ use crate::le_audio::broadcast_sink::traits::{
     Result as BroadcastSinkResult,
 };
 use crate::le_audio::iso_manager::traits::{
-    BigCreateSyncParameters, BigSync, DataPathDirection, IsoConnectionHandle, IsoDataStream,
-    IsoManager, IsoManagerError, RemoveIsoDataPathDirection, Result as IsoResult,
+    BigCreateSyncParameters, BigSync, CodecId, DataPathDirection, IsoConnectionHandle,
+    IsoDataStream, IsoManager, IsoManagerError, RemoveIsoDataPathDirection, Result as IsoResult,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncEvent,
@@ -85,6 +85,23 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
 
     Cleanup,
     Error(String),
+}
+
+// Events emitted by the state machine back to the worker.
+#[derive(Debug)]
+pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
+    StreamingStarted {
+        broadcast_id: lea_types::BroadcastId,
+        bis_handles: Vec<IsoConnectionHandle>,
+        codec_id: CodecId,
+        codec_config: lea_types::LeAudioCodecConfiguration,
+        pcm_config: lea_types::LeAudioCodecConfiguration,
+        octets_per_frame: usize,
+        big_sync: <Backend::IsoManager as IsoManager>::BigSync,
+    },
+    StreamingStopped {
+        broadcast_id: lea_types::BroadcastId,
+    },
 }
 
 // Helper to manage the lifecycle of a single asynchronous task.
@@ -174,6 +191,7 @@ struct StateMachineContext<Backend: BroadcastSinkBackend> {
     broadcast_id: lea_types::BroadcastId,
     backend: Arc<BackendContext<Backend>>,
     message_sender: mpsc::Sender<StateMachineMessage<Backend>>,
+    event_sender: mpsc::Sender<StateMachineEvent<Backend>>,
 }
 
 // State machine for a single broadcast sink.
@@ -202,10 +220,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     pub async fn run(
         message_sender: mpsc::Sender<StateMachineMessage<Backend>>,
         message_receiver: mpsc::Receiver<StateMachineMessage<Backend>>,
+        event_sender: mpsc::Sender<StateMachineEvent<Backend>>,
         backend: Arc<BackendContext<Backend>>,
         broadcast_id: lea_types::BroadcastId,
     ) {
-        let context = Arc::new(StateMachineContext { broadcast_id, backend, message_sender });
+        let context =
+            Arc::new(StateMachineContext { broadcast_id, backend, message_sender, event_sender });
 
         let mut state_machine = Self {
             context,
@@ -690,6 +710,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         };
 
+        let _ = self
+            .context
+            .event_sender
+            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .await;
+
         let (context, big_sync_data, state_name) =
             (self.context.clone(), big_sync_data.clone(), format!("{self}"));
         let mut task = ManagedTask::default();
@@ -796,9 +822,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
+        let (bis_handles, big_sync) = (
+            big_sync_data.established_conn_handles.iter().copied().collect::<Vec<_>>(),
+            big_sync_data.big_sync.clone(),
+        );
+
         let context = self.context.clone();
         let mut monitor = ManagedTask::default();
-        let big_sync_for_monitor = big_sync_data.big_sync.clone();
+        let big_sync_for_monitor = big_sync.clone();
         monitor.set(
             spawn(async move {
                 let reason = big_sync_for_monitor.on_lost().await;
@@ -806,6 +837,27 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             })
             .abort_handle(),
         );
+
+        let codec_config = lea_types::LeAudioCodecConfiguration {
+            num_channels: big_sync_data.config.num_bis,
+            sample_rate: big_sync_data.config.sampling_frequency,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: Duration::from_micros(big_sync_data.config.frame_duration.to_us() as u64),
+        };
+
+        let _ = self
+            .context
+            .event_sender
+            .send(StateMachineEvent::StreamingStarted {
+                broadcast_id: self.context.broadcast_id,
+                bis_handles,
+                codec_id: big_sync_data.config.data_path_configuration.get_logical_codec_id(),
+                codec_config: codec_config.clone(),
+                pcm_config: codec_config,
+                octets_per_frame: big_sync_data.config.octets_per_frame as usize,
+                big_sync: big_sync.clone(),
+            })
+            .await;
 
         let map = big_sync_data.conn_handle_to_bis_index.clone();
         self.transition_big(
@@ -863,6 +915,11 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         warn!("{self}: BIG Sync Lost: {reason:?}");
+        let _ = self
+            .context
+            .event_sender
+            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .await;
         self.transition_big(
             BigSyncState::Idle,
             lea_types::BroadcastSinkStatusChangedReason::BigSyncLost,

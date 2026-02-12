@@ -16,16 +16,22 @@
 
 #![allow(dead_code)]
 
-use log::error;
+use log::{error, info};
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
-use tokio::spawn;
 use tokio::sync::{Mutex, mpsc};
+use tokio::task::JoinHandle;
+use tokio::{select, spawn};
 
 use super::BackendContext;
-use crate::le_audio::broadcast_sink::state_machine::{StateMachine, StateMachineMessage};
+use crate::le_audio::audio_hal_client::sink::SinkAudioHalClientImpl;
+use crate::le_audio::broadcast_sink::state_machine::{
+    StateMachine, StateMachineEvent, StateMachineMessage,
+};
 use crate::le_audio::broadcast_sink::traits::{BroadcastSinkBackend, Error, Result};
+use crate::le_audio::codec::stream_handler::{DataPathControl, StreamHandler, run_data_path_task};
+use crate::le_audio::iso_manager::traits::{BigSync, IsoManager};
 use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
 use crate::le_audio::types as lea_types;
 
@@ -65,12 +71,21 @@ struct SourceRegistry<Backend: BroadcastSinkBackend + fmt::Debug> {
     state_machines: HashMap<lea_types::BroadcastId, mpsc::Sender<StateMachineMessage<Backend>>>,
 }
 
+// Registry of active audio data paths.
+struct StreamRegistry {
+    tasks: HashMap<lea_types::BroadcastId, JoinHandle<()>>,
+    controls: HashMap<lea_types::BroadcastId, mpsc::Sender<DataPathControl>>,
+}
+
 // Worker that runs the broadcast sink.
 pub struct Worker<Backend: BroadcastSinkBackend + fmt::Debug> {
     worker_message_receiver: mpsc::Receiver<WorkerMessage>,
+    state_machine_event_receiver: mpsc::Receiver<StateMachineEvent<Backend>>,
+    state_machine_event_sender: mpsc::Sender<StateMachineEvent<Backend>>,
 
     backend: Arc<BackendContext<Backend>>,
     sources: SourceRegistry<Backend>,
+    streams: StreamRegistry,
 }
 
 impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
@@ -80,17 +95,38 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
         iso_manager: Arc<Backend::IsoManager>,
         pa_sync_manager: Arc<Backend::PaSyncManager>,
     ) -> Self {
+        let (state_machine_event_sender, state_machine_event_receiver) =
+            mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+
         Self {
             worker_message_receiver,
+            state_machine_event_receiver,
+            state_machine_event_sender,
             backend: Arc::new(BackendContext::new(iso_manager, pa_sync_manager, callbacks)),
             sources: SourceRegistry { state_machines: HashMap::new() },
+            streams: StreamRegistry { tasks: HashMap::new(), controls: HashMap::new() },
         }
     }
 
     pub async fn run(mut self) {
-        while let Some(worker_message) = self.worker_message_receiver.recv().await {
-            if !self.handle_worker_message(worker_message).await {
-                break;
+        loop {
+            select! {
+                message = self.worker_message_receiver.recv() => {
+                    match message {
+                        Some(worker_message) => {
+                            if !self.handle_worker_message(worker_message).await {
+                                break;
+                            }
+                        }
+                        None => break,
+                    }
+                }
+                state_machine_event = self.state_machine_event_receiver.recv() => {
+                    match state_machine_event {
+                        Some(event) => self.handle_state_machine_event(event).await,
+                        None => break,
+                    }
+                }
             }
         }
     }
@@ -103,9 +139,11 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 let sender = self.sources.state_machines.entry(broadcast_id).or_insert_with(|| {
                     let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                     let backend = self.backend.clone();
+                    let state_machine_event_sender = self.state_machine_event_sender.clone();
                     spawn(StateMachine::<Backend>::run(
                         sender.clone(),
                         receiver,
+                        state_machine_event_sender,
                         backend,
                         broadcast_id,
                     ));
@@ -185,6 +223,77 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
             }
         }
         true
+    }
+
+    async fn handle_state_machine_event(&mut self, event: StateMachineEvent<Backend>) {
+        match event {
+            StateMachineEvent::StreamingStarted {
+                broadcast_id,
+                bis_handles,
+                codec_id,
+                codec_config,
+                pcm_config,
+                octets_per_frame,
+                big_sync,
+            } => {
+                info!("Starting data path for broadcast id: {broadcast_id}");
+                let hal_client = Box::new(SinkAudioHalClientImpl::new_broadcast());
+                let (control_sender, control_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+
+                let bis_objects = bis_handles
+                    .iter()
+                    .filter_map(|&handle| {
+                        big_sync.get_bis_connection(handle).map(|bis| (handle, bis))
+                    })
+                    .collect::<std::collections::BTreeMap<_, _>>();
+
+                let mut handler = StreamHandler::<
+                    <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
+                >::new_sink(
+                    hal_client, std::collections::BTreeMap::new(), bis_objects
+                );
+
+                if handler.setup_codecs(
+                    &bis_handles,
+                    codec_id,
+                    &codec_config,
+                    &pcm_config,
+                    octets_per_frame,
+                ) {
+                    let task = spawn(run_data_path_task(handler, control_receiver));
+                    self.streams.tasks.insert(broadcast_id, task);
+                    self.streams.controls.insert(broadcast_id, control_sender);
+                } else {
+                    error!("Failed to setup codecs for broadcast_id {broadcast_id}");
+                }
+            }
+            StateMachineEvent::StreamingStopped { broadcast_id } => {
+                info!("Stopping data path for broadcast_id: {broadcast_id}");
+                let control_sender = self.streams.controls.remove(&broadcast_id);
+                let task = self.streams.tasks.remove(&broadcast_id);
+
+                spawn(async move {
+                    if let Some(sender) = control_sender {
+                        let _ = sender.send(DataPathControl::Stop).await;
+                    }
+                    if let Some(t) = task {
+                        let _ = t.await;
+                    }
+                });
+            }
+        }
+    }
+
+    async fn send_to_state_machine(
+        &self,
+        broadcast_id: lea_types::BroadcastId,
+        message: StateMachineMessage<Backend>,
+    ) {
+        if let Some(sender) = self.sources.state_machines.get(&broadcast_id)
+            && let Err(error) = sender.send(message).await
+        {
+            error!("Failed to send message to state machine {broadcast_id}: {error}.");
+        }
     }
 }
 

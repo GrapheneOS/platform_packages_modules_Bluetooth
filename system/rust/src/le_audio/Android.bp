@@ -95,6 +95,7 @@ cc_library_static {
     srcs: [
         ":LeAudioTypesSources",
         ":TestCommonMockFunctions",
+        ":TestMockAudioHalClient",
         ":TestMockCodecInterface",
         ":TestMockCodecManager",
         ":TestMockMainShimLeScanning",
