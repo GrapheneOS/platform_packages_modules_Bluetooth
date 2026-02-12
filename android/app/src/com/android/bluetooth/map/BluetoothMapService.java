@@ -495,6 +495,10 @@ public class BluetoothMapService extends ConnectableProfile {
         Log.d(TAG, "Map state " + mState + " -> " + state);
         int prevState = mState;
         mState = state;
+        // This can happen when state changed after service is closed.
+        if (mRemoteDevice == null) {
+            return;
+        }
         getAdapterService()
                 .updateProfileConnectionAdapterProperties(
                         mRemoteDevice, getProfileId(), mState, prevState);
