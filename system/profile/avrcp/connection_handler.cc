@@ -61,13 +61,7 @@ ConnectionHandler* ConnectionHandler::Get() {
   return instance_;
 }
 
-static bool IsAbsoluteVolumeEnabled(RawAddress bdaddr) {
-  char volume_disabled[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get("persist.bluetooth.disableabsvol", volume_disabled, "false");
-  if (strncmp(volume_disabled, "true", 4) == 0) {
-    log::info("Absolute volume disabled by property");
-    return false;
-  }
+static bool IsAbsoluteVolumeAllowedByIop(RawAddress bdaddr) {
   if (interop_match_addr(INTEROP_DISABLE_ABSOLUTE_VOLUME, bdaddr)) {
     log::info("Absolute volume disabled by IOP table");
     return false;
@@ -563,7 +557,7 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_
           uint16_t categories = sdp_attribute->attr_value.v.u16;
           if (categories & AVRC_SUPF_CT_CAT2) {
             log::verbose("Device {} supports advanced control", bdaddr);
-            if (IsAbsoluteVolumeEnabled(bdaddr)) {
+            if (IsAbsoluteVolumeAllowedByIop(bdaddr)) {
               peer_features |= (BTA_AV_FEAT_ADV_CTRL);
             }
           }
@@ -609,7 +603,7 @@ void ConnectionHandler::SdpCb(RawAddress bdaddr, SdpCallback cb, tSDP_DISCOVERY_
           uint16_t categories = sdp_attribute->attr_value.v.u16;
           if (categories & AVRC_SUPF_CT_CAT2) {
             log::verbose("Device {} supports advanced control", bdaddr);
-            if (IsAbsoluteVolumeEnabled(bdaddr)) {
+            if (IsAbsoluteVolumeAllowedByIop(bdaddr)) {
               peer_features |= (BTA_AV_FEAT_ADV_CTRL);
             }
           }
