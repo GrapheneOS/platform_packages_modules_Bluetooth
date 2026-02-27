@@ -1379,10 +1379,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                     }
                     break;
 
-                case HOLD_CALL:
-                    requestHoldCall();
-                    break;
-
                 case STACK_EVENT:
                     StackEvent event = (StackEvent) message.obj;
                     debug("AudioOn: event type: " + event.type);
