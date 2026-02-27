@@ -18,7 +18,7 @@
 
 /******************************************************************************
  *
- *  nterface to AVRCP Application Programming Interface
+ *  Interface to AVRCP Application Programming Interface
  *
  ******************************************************************************/
 #ifndef AVRC_API_H
@@ -257,6 +257,17 @@ bool avrcp_controller_cover_art_enabled();
  *
  *****************************************************************************/
 bool avrcp_controller_browsing_enabled();
+
+/******************************************************************************
+ *
+ * Function         avrcp_controller_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for controller in config
+ *
+ * Returns          return true if absolute volume is enabled for controller
+ *
+ *****************************************************************************/
+bool avrcp_controller_absolute_volume_enabled();
 
 /******************************************************************************
  *

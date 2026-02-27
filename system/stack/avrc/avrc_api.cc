@@ -131,6 +131,22 @@ bool avrcp_controller_browsing_enabled() {
 
 /******************************************************************************
  *
+ * Function         avrcp_controller_absolute_volume_enabled
+ *
+ * Description      Check if absolute volume is enabled for controller in config
+ *
+ * Returns          return true if absolute volume is enabled for controller
+ *
+ *****************************************************************************/
+bool avrcp_controller_absolute_volume_enabled() {
+  android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy_values strategy =
+          android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy();
+  return strategy !=
+         android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy_values::RELATIVE;
+}
+
+/******************************************************************************
+ *
  * Function         avrc_ctrl_cback
  *
  * Description      This is the callback function used by AVCTP to report

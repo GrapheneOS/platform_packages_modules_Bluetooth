@@ -114,9 +114,17 @@ namespace android {
 namespace sysprop {
 namespace bluetooth {
 namespace Avrcp {
+enum class GetAvrcpControllerVolumeStrategy_values {
+  RELATIVE,
+  ABSOLUTE,
+  LOUD,
+};
 bool AbsoluteVolume() { return true; }
 bool IsAvrcpControllerCoverArtEnabled() { return true; }
 bool IsAvrcpControllerBrowsingEnabled() { return true; }
+GetAvrcpControllerVolumeStrategy_values GetAvrcpControllerVolumeStrategy() {
+  return GetAvrcpControllerVolumeStrategy_values::ABSOLUTE;
+}
 }  // namespace Avrcp
 
 namespace Bta {
