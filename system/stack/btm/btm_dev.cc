@@ -27,13 +27,13 @@
 #include "stack/btm/btm_dev.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <string>
 
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_storage.h"
 #include "btm_sec_api.h"
 #include "btm_security.h"

@@ -27,7 +27,6 @@ filegroup {
 filegroup {
     name: "TestMockMainShim",
     srcs: [
-        "mock/mock_main_shim_BtifConfigInterface.cc",
         "mock/mock_main_shim_acl.cc",
         "mock/mock_main_shim_acl_api.cc",
         "mock/mock_main_shim_acl_interface.cc",

@@ -35,6 +35,7 @@
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/string_helpers.h>
@@ -63,7 +64,6 @@
 #include "btif/include/stack_manager_t.h"
 #include "btif_api.h"
 #include "btif_bqr.h"
-#include "btif_config.h"
 #include "btif_iot_config.h"
 #include "btif_sdp.h"
 #include "btif_storage.h"

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "bt_status.h"
+#include "mock_btif_config.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/avct_api.h"
@@ -31,7 +32,6 @@
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
-#include "test/mock/mock_btif_config.h"
 
 using bluetooth::Uuid;
 using namespace bluetooth;

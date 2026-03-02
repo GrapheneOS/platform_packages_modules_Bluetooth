@@ -37,6 +37,7 @@
 #ifndef TARGET_FLOSS
 #include <cutils/multiuser.h>
 #endif
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
 #include <bluetooth/types/uuid.h>
@@ -48,7 +49,6 @@
 
 #include "bta/include/bta_gatts_co.h"
 #include "btif/include/btif_api.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_dm.h"
 #include "btif/include/btif_util.h"
 #include "btif/include/core_callbacks.h"

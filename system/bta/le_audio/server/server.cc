@@ -18,6 +18,7 @@
 #include <base/memory/weak_ptr.h>
 #include <bind_helpers.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -36,7 +37,6 @@
 #include "bta/le_audio/pacs/pacs.h"
 #include "bta_gatt_api.h"
 #include "bta_le_audio_server_api.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_profile_storage.h"
 #include "hardware/bt_le_audio_server.h"
 #include "hci/controller.h"

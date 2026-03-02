@@ -22,6 +22,7 @@
 #include <cstdint>
 
 #include "hal/snoop_logger.h"
+#include "mock_btif_config.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/port_api.h"
@@ -30,7 +31,6 @@
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack_rfcomm_test_utils.h"
-#include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using ::testing::NiceMock;

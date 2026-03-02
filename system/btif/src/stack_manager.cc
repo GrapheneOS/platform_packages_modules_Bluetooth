@@ -19,6 +19,7 @@
 #define LOG_TAG "bt_stack_manager"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <com_android_bluetooth_flags.h>
 #include <hardware/bluetooth.h>
 
@@ -34,7 +35,6 @@
 #include "btcore/include/osi_module.h"
 #include "btif/include/btif_api.h"
 #include "btif/include/btif_common.h"
-#include "btif/include/btif_config.h"
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_profile_queue.h"
 #include "btif/include/core_callbacks.h"
@@ -100,7 +100,6 @@ bluetooth::core::CoreInterface* GetInterfaceToProfiles() { return interfaceToPro
 bool stack_is_running() { return is_running; }
 
 // Internal functions
-extern const module_t btif_config_module;
 extern const module_t gd_shim_module;
 extern const module_t interop_module;
 extern const module_t osi_module;
@@ -113,7 +112,6 @@ struct module_lookup {
 };
 
 const struct module_lookup module_table[] = {
-        {BTIF_CONFIG_MODULE, &btif_config_module},
         {GD_SHIM_MODULE, &gd_shim_module},
         {INTEROP_MODULE, &interop_module},
         {OSI_MODULE, &osi_module},
@@ -150,7 +148,7 @@ void stack_init(bluetooth::core::CoreInterface* interface) {
   module_init(get_local_module(DEVICE_IOT_CONFIG_MODULE));
   module_init(get_local_module(OSI_MODULE));
   module_start_up(get_local_module(GD_SHIM_MODULE));
-  module_init(get_local_module(BTIF_CONFIG_MODULE));
+  btif_config_init();
   btif_init_bluetooth();
 
   module_init(get_local_module(INTEROP_MODULE));
@@ -174,7 +172,6 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
           [](ProfileStartCallback startProfiles, const std::string local_name,
              std::promise<void> enable_promise) {
             get_btm_client_interface().lifecycle.btm_init();
-            module_start_up(get_local_module(BTIF_CONFIG_MODULE));
 
             l2c_init();
             sdp_init();
@@ -233,7 +230,6 @@ void stack_disable(ProfileStopCallback stopProfiles) {
   bta_sys_disable();
   BTA_dm_on_hw_off();
 
-  module_shut_down(get_local_module(BTIF_CONFIG_MODULE));
   module_shut_down(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
   gatt_free();
@@ -265,7 +261,7 @@ void stack_cleanup() {
   module_clean_up(get_local_module(STACK_CONFIG_MODULE));
   module_clean_up(get_local_module(INTEROP_MODULE));
 
-  module_clean_up(get_local_module(BTIF_CONFIG_MODULE));
+  btif_config_clean_up();
   module_clean_up(get_local_module(DEVICE_IOT_CONFIG_MODULE));
 
   log::info("Gd shim module disabled");

@@ -31,10 +31,6 @@
 
 namespace bluetooth {
 
-namespace shim {
-class BtifConfigInterface;
-}
-
 namespace security::internal {
 class SecurityManagerImpl;
 }
@@ -125,20 +121,6 @@ public:
   // Get a list of bonded devices from config
   std::vector<Device> GetBondedDevices();
 
-protected:
-  friend shim::BtifConfigInterface;
-  friend hci::acl_manager::AclManagerLeImpl;
-  friend security::internal::SecurityManagerImpl;
-  // For unit test only
-  ConfigCache* GetMemoryOnlyConfigCache();
-  // Normally, underlying config will be saved at most 3 seconds after the first config change in a
-  // series of changes This method triggers the delayed saving automatically, the delay is equal to
-  // |config_save_delay_|
-  void SaveDelayed();
-  // In some cases, one may want to save the config immediately to disk. Call this method with
-  // caution as it runs immediately on the calling thread
-  void SaveImmediately();
-
   void SetProperty(std::string section, std::string property, std::string value);
 
   bool HasSection(const std::string& section) const;
@@ -169,6 +151,19 @@ protected:
               const std::vector<uint8_t>& value);
   std::optional<std::vector<uint8_t>> GetBin(const std::string& section,
                                              const std::string& property) const;
+
+protected:
+  friend hci::acl_manager::AclManagerLeImpl;
+  friend security::internal::SecurityManagerImpl;
+  // For unit test only
+  ConfigCache* GetMemoryOnlyConfigCache();
+  // Normally, underlying config will be saved at most 3 seconds after the first config change in a
+  // series of changes This method triggers the delayed saving automatically, the delay is equal to
+  // |config_save_delay_|
+  void SaveDelayed();
+  // In some cases, one may want to save the config immediately to disk. Call this method with
+  // caution as it runs immediately on the calling thread
+  void SaveImmediately();
 
   // Enable testing of internal methods
   friend class StorageModuleTest;

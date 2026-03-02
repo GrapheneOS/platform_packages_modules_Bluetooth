@@ -17,6 +17,7 @@
 #define LOG_TAG "BluetoothKeystoreServiceJni"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <jni.h>
 
 #include <cstring>
@@ -31,7 +32,6 @@
 #include "gd/os/parameter_provider.h"
 #include "hardware/bluetooth.h"
 #include "hardware/bt_keystore.h"
-#include "main/shim/config.h"
 
 using bluetooth::bluetooth_keystore::BluetoothKeystoreInterface;
 
@@ -165,8 +165,8 @@ static void initNative(JNIEnv* env, jobject object) {
 
   bluetooth::os::ParameterProvider::SetBtKeystoreInterface(bluetoothKeystoreInstance.get());
   bluetooth::os::ParameterProvider::SetCommonCriteriaConfigCompareResult(CONFIG_COMPARE_ALL_PASS);
-  do_in_jni_thread(base::BindOnce(
-          []() { bluetooth::shim::BtifConfigInterface::ConvertEncryptOrDecryptKeyIfNeeded(); }));
+  do_in_jni_thread(
+          base::BindOnce([]() { btif_config_convert_encrypt_or_decrypt_key_if_needed(); }));
 }
 
 static void cleanupNative(JNIEnv* env, jobject /* object */) {

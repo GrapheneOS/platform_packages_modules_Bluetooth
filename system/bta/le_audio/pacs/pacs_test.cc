@@ -24,11 +24,11 @@
 
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "btm_api_mock.h"
+#include "mock_btif_config.h"
 #include "pacs/pacs_packets.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
-#include "test/mock/mock_btif_config.h"
 
 using ::testing::_;
 using ::testing::DoAll;

@@ -25,6 +25,7 @@
 
 #include "bt_status.h"
 #include "btif_status.h"
+#include "mock_btif_config.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
@@ -38,7 +39,6 @@
 #include "stack/mock/mock_stack_l2cap_ble.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
-#include "test/mock/mock_btif_config.h"
 
 using bluetooth::Uuid;
 using ::testing::NiceMock;

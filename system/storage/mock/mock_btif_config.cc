@@ -22,15 +22,13 @@
  */
 
 // Mock include file to share data between tests and mock
-#include "test/mock/mock_btif_config.h"
+#include "mock_btif_config.h"
 
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
 #include <string>
-
-#include "btif/include/btif_config.h"
-#include "test/common/mock_functions.h"
 
 // Mocked compile conditionals, if any
 // Mocked internal structures, if any
@@ -63,68 +61,58 @@ struct btif_config_clear btif_config_clear;
 
 // Mocked functions, if any
 bool btif_get_device_clockoffset(const RawAddress& bda, int* p_clock_offset) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_get_device_clockoffset(bda, p_clock_offset);
 }
 bool btif_set_device_clockoffset(const RawAddress& bda, int clock_offset) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_set_device_clockoffset(bda, clock_offset);
 }
 bool btif_config_exist(const std::string& section, const std::string& key) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_exist(section, key);
 }
 bool btif_config_get_int(const std::string& section, const std::string& key, int* value) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_int(section, key, value);
 }
 bool btif_config_set_int(const std::string& section, const std::string& key, int value) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_set_int(section, key, value);
 }
 bool btif_config_get_uint64(const std::string& section, const std::string& key, uint64_t* value) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_uint64(section, key, value);
 }
 bool btif_config_set_uint64(const std::string& section, const std::string& key, uint64_t value) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_set_uint64(section, key, value);
 }
 bool btif_config_get_str(const std::string& section, const std::string& key, char* value,
                          int* size_bytes) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_str(section, key, value, size_bytes);
 }
 bool btif_config_set_str(const std::string& section, const std::string& key,
                          const std::string& value) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_set_str(section, key, value);
 }
 bool btif_config_get_bin(const std::string& section, const std::string& key, uint8_t* value,
                          size_t* length) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_bin(section, key, value, length);
 }
 size_t btif_config_get_bin_length(const std::string& section, const std::string& key) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_bin_length(section, key);
 }
 bool btif_config_set_bin(const std::string& section, const std::string& key, const uint8_t* value,
                          size_t length) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_set_bin(section, key, value, length);
 }
 std::vector<RawAddress> btif_config_get_paired_devices() {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_get_paired_devices();
 }
 bool btif_config_remove(const std::string& section, const std::string& key) {
-  inc_func_call_count(__func__);
   return test::mock::btif_config::btif_config_remove(section, key);
 }
-bool btif_config_clear(void) {
-  inc_func_call_count(__func__);
-  return test::mock::btif_config::btif_config_clear();
+void btif_config_remove_device(const std::string& section) {
+  test::mock::btif_config::btif_config_remove_device(section);
 }
+void btif_config_remove_device_with_key(const std::string& /*key*/) {}
+bool btif_config_clear(void) { return test::mock::btif_config::btif_config_clear(); }
 
+void btif_config_init() {}
+void btif_config_clean_up() {}
+void btif_config_convert_encrypt_or_decrypt_key_if_needed() {}
 // END mockcify generation

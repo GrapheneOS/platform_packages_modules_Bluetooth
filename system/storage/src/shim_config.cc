@@ -16,7 +16,7 @@
 
 #define LOG_TAG "bt_shim_storage"
 
-#include "main/shim/config.h"
+#include "shim_config.h"
 
 #include <algorithm>
 #include <cstdint>

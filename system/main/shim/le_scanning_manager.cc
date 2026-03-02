@@ -21,6 +21,7 @@
 #include <base/functional/bind.h>
 #include <base/threading/thread.h>
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
@@ -37,7 +38,6 @@
 #include "hci/msft.h"
 #include "include/hardware/ble_scanner.h"
 #include "main/shim/ble_scanner_interface_impl.h"
-#include "main/shim/config.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "main/shim/shim.h"
@@ -820,7 +820,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
   if (dev_class != kDevClassUnclassified) {
     int cod = 0;
     // Use appearance to update COD if it is unknown
-    if (!BtifConfigInterface::GetInt(bd_addr.ToString(), BTIF_STORAGE_KEY_DEV_CLASS, &cod) ||
+    if (!btif_config_get_int(bd_addr.ToString(), BTIF_STORAGE_KEY_DEV_CLASS, &cod) ||
         cod == COD_UNCLASSIFIED || cod == 0) {
       btif_update_remote_properties(bd_addr, bdname.name, dev_class, device_type);
     }

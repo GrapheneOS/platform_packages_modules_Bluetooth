@@ -19,17 +19,15 @@
 #pragma once
 
 #include <bluetooth/types/address.h>
-#include <bluetooth/types/ble_address_with_type.h>
-#include <stdbool.h>
-#include <stddef.h>
 
+#include <cstdbool>
+#include <cstddef>
 #include <list>
 #include <string>
 #include <vector>
 
-#include "osi/include/config.h"
-
-static const char BTIF_CONFIG_MODULE[] = "btif_config_module";
+void btif_config_init();
+void btif_config_clean_up();
 
 bool btif_config_exist(const std::string& section, const std::string& key);
 bool btif_config_get_int(const std::string& section, const std::string& key, int* value);
@@ -54,6 +52,7 @@ size_t btif_config_get_bin_length(const std::string& section, const std::string&
 
 std::vector<RawAddress> btif_config_get_paired_devices();
 
+void btif_config_convert_encrypt_or_decrypt_key_if_needed();
 bool btif_config_clear(void);
 bool btif_get_device_clockoffset(const RawAddress& bda, int* p_clock_offset);
 bool btif_set_device_clockoffset(const RawAddress& bda, int clock_offset);

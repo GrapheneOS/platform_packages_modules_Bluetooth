@@ -17,9 +17,9 @@
 #include "stack/rnr/remote_name_request.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/storage/btif_config.h>
 #include <com_android_bluetooth_flags.h>
 
-#include "btif/include/btif_config.h"
 #include "main/shim/acl_api.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_device_record.h"
