@@ -174,12 +174,9 @@ public class HeadsetClientStateMachine extends StateMachine {
     @VisibleForTesting ArrayDeque<Pair<Integer, Object>> mQueuedActions;
 
     @VisibleForTesting int mAudioState;
+    private int mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
 
     private final boolean mClccPollDuringCall;
-
-    @VisibleForTesting boolean mAudioWbs;
-
-    @VisibleForTesting boolean mAudioSWB;
 
     private int mVoiceRecognitionActive;
 
@@ -216,8 +213,8 @@ public class HeadsetClientStateMachine extends StateMachine {
         mVendorProcessor = new VendorCommandResponseProcessor(mService, mNativeInterface);
 
         mAudioState = BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
-        mAudioWbs = false;
-        mAudioSWB = false;
+        mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
+
         mVoiceRecognitionActive = HeadsetClientHalConstants.VR_STATE_STOPPED;
 
         mIndicatorNetworkState = HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
@@ -355,6 +352,10 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     public synchronized int getAudioState() {
         return mAudioState;
+    }
+
+    public synchronized int getAudioCodec() {
+        return mAudioCodec;
     }
 
     public boolean isInBandRinging() {
@@ -551,8 +552,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mIndicatorBatteryLevel = 0;
             mInBandRing = false;
 
-            mAudioWbs = false;
-            mAudioSWB = false;
+            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
 
             // will be set on connect
 
@@ -838,8 +838,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void enter() {
             debug("Enter");
             mCurrentState = this;
-            mAudioWbs = false;
-            mAudioSWB = false;
+            mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
             mCommandedSpeakerVolume = -1;
 
             if (mPrevState == mConnecting) {
@@ -1227,14 +1226,20 @@ public class HeadsetClientStateMachine extends StateMachine {
                 case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED,
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3,
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC -> {
-                    mAudioSWB = state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3;
-                    mAudioWbs = state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC;
                     if (!mAudioRoutePolicy.isCallEstablishAllowed()) {
                         info("Audio is not allowed! Disconnect SCO.");
                         sendMessage(HeadsetClientStateMachine.DISCONNECT_AUDIO);
                         // Don't continue connecting!
                         return;
                     }
+
+                    mAudioCodec = HeadsetClientHalConstants.CODEC_CVSD;
+                    if (state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3) {
+                        mAudioCodec = HeadsetClientHalConstants.CODEC_LC3;
+                    } else if (state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC) {
+                        mAudioCodec = HeadsetClientHalConstants.CODEC_MSBC;
+                    }
+                    info("Using codec=" + codecToString(mAudioCodec));
 
                     // Audio state is split in two parts, the audio focus is maintained by the
                     // entity exercising this service (typically the Telecom stack) and audio
@@ -1260,16 +1265,13 @@ public class HeadsetClientStateMachine extends StateMachine {
                     final int amVol = mAudioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
                     final int hfVol = mService.amToHfVol(amVol);
 
-                    if (mAudioSWB) {
-                        debug("Using the LC3 codec");
+                    if (mAudioCodec == HeadsetClientHalConstants.CODEC_LC3) {
                         debug("Setting sampling rate as 32000");
                         mAudioManager.setHfpSamplingRate(32000);
-                    } else if (mAudioWbs) {
-                        debug("Using the MSBC codec");
+                    } else if (mAudioCodec == HeadsetClientHalConstants.CODEC_MSBC) {
                         debug("Setting sampling rate as 16000");
                         mAudioManager.setHfpSamplingRate(16000);
                     } else {
-                        debug("Using the SBC codec");
                         debug("Setting sampling rate as 8000");
                         mAudioManager.setHfpSamplingRate(8000);
                     }
@@ -2142,10 +2144,12 @@ public class HeadsetClientStateMachine extends StateMachine {
     @VisibleForTesting
     void broadcastAudioState(BluetoothDevice device, int newState, int prevState) {
         int sco_codec = BluetoothHfpProtoEnums.SCO_CODEC_CVSD;
-        if (mAudioSWB) {
+        boolean usingMsbcCodec = false;
+        if (mAudioCodec == HeadsetClientHalConstants.CODEC_LC3) {
             sco_codec = BluetoothHfpProtoEnums.SCO_CODEC_LC3;
-        } else if (mAudioWbs) {
+        } else if (mAudioCodec == HeadsetClientHalConstants.CODEC_MSBC) {
             sco_codec = BluetoothHfpProtoEnums.SCO_CODEC_MSBC;
+            usingMsbcCodec = true;
         }
 
         BluetoothStatsLog.write(
@@ -2158,7 +2162,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         if (newState == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
-            intent.putExtra(BluetoothHeadsetClient.EXTRA_AUDIO_WBS, mAudioWbs);
+            intent.putExtra(BluetoothHeadsetClient.EXTRA_AUDIO_WBS, usingMsbcCodec);
         }
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
@@ -2319,6 +2323,16 @@ public class HeadsetClientStateMachine extends StateMachine {
         };
     }
 
+    static String codecToString(int codec) {
+        return switch (codec) {
+            case HeadsetClientHalConstants.CODEC_NONE -> "CODEC_NONE";
+            case HeadsetClientHalConstants.CODEC_CVSD -> "CODEC_CVSD";
+            case HeadsetClientHalConstants.CODEC_MSBC -> "CODEC_MSBC";
+            case HeadsetClientHalConstants.CODEC_LC3 -> "CODEC_LC3";
+            default -> "UNKNOWN(" + codec + ")";
+        };
+    }
+
     static String actionToString(int action) {
         return switch (action) {
             case ACCEPT_CALL -> "ACCEPT_CALL";
@@ -2393,9 +2407,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                         + mAdapterService.getRemoteName(mDevice)
                         + ") ====");
         ProfileService.println(sb, "  " + this.toString());
-        ProfileService.println(sb, "  mAudioState: " + mAudioState);
-        ProfileService.println(sb, "  mAudioWbs: " + mAudioWbs);
-        ProfileService.println(sb, "  mAudioSWB: " + mAudioSWB);
+        ProfileService.println(sb, "  mAudioState: " + halAudioStateToString(mAudioState));
+        ProfileService.println(sb, "  mAudioCodec: " + codecToString(mAudioCodec));
         ProfileService.println(sb, "  mIndicatorNetworkState: " + mIndicatorNetworkState);
         ProfileService.println(sb, "  mIndicatorNetworkType: " + mIndicatorNetworkType);
         ProfileService.println(sb, "  mIndicatorNetworkSignal: " + mIndicatorNetworkSignal);

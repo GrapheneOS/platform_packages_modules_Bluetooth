@@ -1667,39 +1667,60 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessStackEvent_audioStateChanged_codecMsbc_codecSet() {
+    public void testOnAudioStateChanged_toConnectedUsingCodecCvsd_stateAndCodecSet() {
         initToConnectedState();
         assertThat(mHeadsetClientStateMachine.getCurrentState())
                 .isInstanceOf(HeadsetClientStateMachine.Connected.class);
 
-        // Trigger a MSBC codec stack event. Expect to mAudioWbs = true.
-        mHeadsetClientStateMachine.mAudioWbs = false;
-        mHeadsetClientStateMachine.mAudioSWB = false;
+        // Trigger a CVSD codec stack event
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
+        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
+        event.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioCodec())
+                .isEqualTo(HeadsetClientHalConstants.CODEC_CVSD);
+    }
+
+    @Test
+    public void testOnAudioStateChanged_toConnectedUsingCodecMsbc_stateAndCodecSet() {
+        initToConnectedState();
+        assertThat(mHeadsetClientStateMachine.getCurrentState())
+                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
+
+        // Trigger a MSBC codec stack event
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC;
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.mAudioWbs).isTrue();
-        assertThat(mHeadsetClientStateMachine.mAudioSWB).isFalse();
+
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioCodec())
+                .isEqualTo(HeadsetClientHalConstants.CODEC_MSBC);
     }
 
     @Test
-    public void testProcessStackEvent_audioStateChanged_codecLc3_codecSet() {
+    public void testOnAudioStateChanged_toConnectedUsingCodecLc3_stateAndCodecSet() {
         initToConnectedState();
         assertThat(mHeadsetClientStateMachine.getCurrentState())
                 .isInstanceOf(HeadsetClientStateMachine.Connected.class);
 
-        // Trigger a LC3 codec stack event. Expect to mAudioSWB = true.
-        mHeadsetClientStateMachine.mAudioWbs = false;
-        mHeadsetClientStateMachine.mAudioSWB = false;
+        // Trigger a LC3 codec stack event
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3;
         event.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.mAudioWbs).isFalse();
-        assertThat(mHeadsetClientStateMachine.mAudioSWB).isTrue();
+
+        assertThat(mHeadsetClientStateMachine.getAudioState())
+                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+        assertThat(mHeadsetClientStateMachine.getAudioCodec())
+                .isEqualTo(HeadsetClientHalConstants.CODEC_LC3);
     }
 
     @Test

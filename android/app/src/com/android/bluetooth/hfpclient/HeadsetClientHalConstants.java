@@ -34,6 +34,14 @@ final class HeadsetClientHalConstants {
     static final int AUDIO_STATE_CONNECTED_MSBC = 3;
     static final int AUDIO_STATE_CONNECTED_LC3 = 4;
 
+    // match up with btm_api_types.h #defines.
+    // Note: There doesn't appear to be a central definition used everywhere, so we've arbitrarily
+    // picked this one. Update this if we pick or create a widely used central definition for codecs
+    static final int CODEC_NONE = 0;
+    static final int CODEC_CVSD = 1;
+    static final int CODEC_MSBC = 2;
+    static final int CODEC_LC3 = 3;
+
     // match up with bthf_client_vr_state_t enum of bt_hf_client.h
     static final int VR_STATE_STOPPED = 0;
     static final int VR_STATE_STARTED = 1;
