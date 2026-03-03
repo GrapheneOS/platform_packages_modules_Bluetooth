@@ -120,6 +120,7 @@ typedef enum {
 typedef enum {
   BTRC_NOTIFICATION_TYPE_INTERIM = 0,
   BTRC_NOTIFICATION_TYPE_CHANGED = 1,
+  BTRC_NOTIFICATION_TYPE_NOT_IMPLEMENTED = 2,
 } btrc_notification_type_t;
 
 typedef enum {
@@ -374,7 +375,8 @@ typedef struct {
   BtStatus (*set_addressed_player_cmd)(const RawAddress& bd_addr, uint16_t player_id);
 
   /** send rsp to set_abs_vol received from target */
-  BtStatus (*set_volume_rsp)(const RawAddress& bd_addr, uint8_t abs_vol, uint8_t label);
+  BtStatus (*set_volume_rsp)(const RawAddress& bd_addr, bool accept, uint8_t abs_vol,
+                             uint8_t label);
 
   /** send notification rsp for abs vol to target */
   BtStatus (*register_abs_vol_rsp)(const RawAddress& bd_addr, btrc_notification_type_t rsp_type,

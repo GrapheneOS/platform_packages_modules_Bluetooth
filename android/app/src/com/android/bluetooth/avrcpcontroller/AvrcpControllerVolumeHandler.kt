@@ -86,9 +86,6 @@ class AvrcpControllerVolumeHandler(
     /** The volume strategy in use by our device. */
     val volumeStrategy: Strategy = getDesiredVolumeStrategy()
 
-    private val isLoud: Boolean
-        get() = volumeStrategy == Strategy.LOUD
-
     private val isAbsolute: Boolean
         get() = volumeStrategy == Strategy.ABSOLUTE
 
@@ -134,18 +131,25 @@ class AvrcpControllerVolumeHandler(
          * Gets the current absolute volume level.
          *
          * @return A volume level based on a domain of [0, ABS_VOL_MAX]
+         * @return [ABS_VOL_ERROR] if [volumeStrategy] is RELATIVE
          */
         get() {
-            if (isLoud) {
-                return ABS_VOL_MAX
-            }
-            val localVolume: Int =
-                if (Flags.avrcpControllerAbsVolChangedNotification()) {
-                    cachedStreamVolume
-                } else {
-                    getStreamVolume()
+            when (volumeStrategy) {
+                Strategy.LOUD -> return ABS_VOL_MAX
+                Strategy.ABSOLUTE -> {
+                    val localVolume: Int =
+                        if (Flags.avrcpControllerAbsVolChangedNotification()) {
+                            cachedStreamVolume
+                        } else {
+                            getStreamVolume()
+                        }
+                    return localToAbsoluteVolume(localVolume)
                 }
-            return localToAbsoluteVolume(localVolume)
+                Strategy.RELATIVE -> {
+                    error("absoluteVolume: Unsupported volume strategy: ${Strategy.RELATIVE}")
+                    return ABS_VOL_ERROR
+                }
+            }
         }
 
     /**
@@ -157,15 +161,23 @@ class AvrcpControllerVolumeHandler(
      * @param label Volume notification label
      * @return The volume level to set according to strategy, based on a domain of [0, ABS_VOL_MAX].
      *   Does not have to be the same as the input.
+     * @return [ABS_VOL_ERROR] if [volumeStrategy] is RELATIVE
      */
     fun setAbsoluteVolume(absVol: Int, label: Int): Int {
         debug("setAbsoluteVolume: absVol=$absVol, label=$label")
-        if (isLoud) {
-            debug("Volume strategy is ${Strategy.LOUD}, responding with max volume")
-            return ABS_VOL_MAX
-        } else {
-            setAbsoluteVolumeInternal(absVol)
-            return absVol
+        when (volumeStrategy) {
+            Strategy.LOUD -> {
+                debug("Volume strategy is ${Strategy.LOUD}, responding with max volume")
+                return ABS_VOL_MAX
+            }
+            Strategy.ABSOLUTE -> {
+                setAbsoluteVolumeInternal(absVol)
+                return absVol
+            }
+            Strategy.RELATIVE -> {
+                error("setAbsoluteVolume: Unsupported volume strategy: ${Strategy.RELATIVE}")
+                return ABS_VOL_ERROR
+            }
         }
     }
 
@@ -348,6 +360,9 @@ class AvrcpControllerVolumeHandler(
         // Absolute Volume domain is [0, 127], with 0 -> 0% and 127 -> 100%. See Bluetooth AVRCP
         // specification, section 6.13.1, "Absolute Volume"
         private const val ABS_VOL_MAX = 127
+
+        // Absolute Volume error code: absolute volume is not supported
+        const val ABS_VOL_ERROR = 128
 
         private const val VOLUME_VALUE_MISSING = -1
 

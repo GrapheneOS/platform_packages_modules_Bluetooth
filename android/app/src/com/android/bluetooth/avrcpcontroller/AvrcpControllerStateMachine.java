@@ -1288,7 +1288,16 @@ class AvrcpControllerStateMachine extends StateMachine {
     private void handleSetAbsVolumeRequest(int absVol, int label) {
         debug("handleSetAbsVolumeRequest: absVol = " + absVol + ", label = " + label);
         int newVol = mVolumeHandler.setAbsoluteVolume(absVol, label);
-        mNativeInterface.sendSetAbsVolRsp(mDeviceAddress, newVol, label);
+
+        if (newVol == AvrcpControllerVolumeHandler.ABS_VOL_ERROR) {
+            error(
+                    "handleAbsVolumeRequest: Not configured to support absolute volume."
+                            + " Responding Not Implemented to label: "
+                            + label);
+            mNativeInterface.sendSetAbsVolNotImplementedRsp(mDeviceAddress, label);
+        } else {
+            mNativeInterface.sendSetAbsVolAcceptRsp(mDeviceAddress, newVol, label);
+        }
     }
 
     private void registerAbsoluteVolumeChanged(int label) {
@@ -1304,8 +1313,17 @@ class AvrcpControllerStateMachine extends StateMachine {
 
         mVolumeNotificationLabel = label;
         int absVol = mVolumeHandler.getAbsoluteVolume();
-        mNativeInterface.sendRegisterAbsVolInterimRsp(
-                mDeviceAddress, absVol, mVolumeNotificationLabel);
+
+        if (absVol == AvrcpControllerVolumeHandler.ABS_VOL_ERROR) {
+            error(
+                    "registerAbsoluteVolumeChanged: Not configured to support absolute volume."
+                            + " Responding Not Implemented to label: "
+                            + label);
+            mNativeInterface.sendRegisterAbsVolNotImplementedRsp(mDeviceAddress, label);
+        } else {
+            mNativeInterface.sendRegisterAbsVolInterimRsp(
+                    mDeviceAddress, absVol, mVolumeNotificationLabel);
+        }
     }
 
     private void notifyAbsoluteVolumeChanged(int absVol) {

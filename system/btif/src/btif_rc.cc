@@ -2922,7 +2922,8 @@ static BtStatus get_play_status_cmd(btif_rc_device_cb_t* p_dev) {
  * Returns          void
  *
  **************************************************************************/
-static BtStatus set_volume_rsp(const RawAddress& bd_addr, uint8_t abs_vol, uint8_t label) {
+static BtStatus set_volume_rsp(const RawAddress& bd_addr, bool accept, uint8_t abs_vol,
+                               uint8_t label) {
   tAVRC_RESPONSE avrc_rsp;
   BT_HDR* p_msg = NULL;
   btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_bda(bd_addr);
@@ -2933,8 +2934,16 @@ static BtStatus set_volume_rsp(const RawAddress& bd_addr, uint8_t abs_vol, uint8
 
   avrc_rsp.volume.opcode = AVRC_OP_VENDOR;
   avrc_rsp.volume.pdu = AVRC_PDU_SET_ABSOLUTE_VOLUME;
-  avrc_rsp.volume.status = AVRC_STS_NO_ERROR;
-  avrc_rsp.volume.volume = abs_vol;
+  if (accept) {
+    avrc_rsp.volume.status = AVRC_STS_NO_ERROR;
+    avrc_rsp.volume.volume = abs_vol;
+  } else {
+    log::error("Not configured to support absolute volume. Responding Not Implemented to label: {}",
+               label);
+    // #AVRC_BldResponse will take this status and enter #avrc_bld_rejected_rsp
+    avrc_rsp.rsp.status = AVRC_STS_BAD_CMD;
+    // abs_vol ignored in this case
+  }
 
   tAVRC_STS status = AVRC_BldResponse(p_dev->rc_handle, &avrc_rsp, &p_msg);
   BtStatus ret = BtifStatus(static_cast<BtifStatusCode>(status));
@@ -2942,7 +2951,8 @@ static BtStatus set_volume_rsp(const RawAddress& bd_addr, uint8_t abs_vol, uint8
     uint8_t* data_start = (uint8_t*)(p_msg + 1) + p_msg->offset;
     log::verbose("msgreq being sent out with label: {}", p_dev->rc_vol_label);
     if (p_msg != NULL) {
-      BTA_AvVendorRsp(p_dev->rc_handle, label, AVRC_RSP_ACCEPT, data_start, p_msg->len, 0);
+      BTA_AvVendorRsp(p_dev->rc_handle, label, accept ? AVRC_RSP_ACCEPT : AVRC_RSP_NOT_IMPL,
+                      data_start, p_msg->len, 0);
       ret = BtifStatus();
     }
   } else {
@@ -2954,7 +2964,7 @@ static BtStatus set_volume_rsp(const RawAddress& bd_addr, uint8_t abs_vol, uint8
 
 /***************************************************************************
  *
- * Function         send_register_abs_vol_rsp
+ * Function         volume_change_notification_rsp
  *
  * Description      Rsp for Notification of Absolute Volume
  *
@@ -2974,19 +2984,37 @@ static BtStatus volume_change_notification_rsp(const RawAddress& bd_addr,
 
   avrc_rsp.reg_notif.opcode = AVRC_OP_VENDOR;
   avrc_rsp.reg_notif.pdu = AVRC_PDU_REGISTER_NOTIFICATION;
-  avrc_rsp.reg_notif.status = AVRC_STS_NO_ERROR;
-  avrc_rsp.reg_notif.param.volume = abs_vol;
-  avrc_rsp.reg_notif.event_id = AVRC_EVT_VOLUME_CHANGE;
+  if (rsp_type != BTRC_NOTIFICATION_TYPE_NOT_IMPLEMENTED) {
+    // BTRC_NOTIFICATION_TYPE_INTERIM and BTRC_NOTIFICATION_TYPE_CHANGED
+    avrc_rsp.reg_notif.status = AVRC_STS_NO_ERROR;
+    avrc_rsp.reg_notif.param.volume = abs_vol;
+    avrc_rsp.reg_notif.event_id = AVRC_EVT_VOLUME_CHANGE;
+  } else {
+    log::error("Not configured to support absolute volume. Responding Not Implemented to label: {}",
+               label);
+    // #AVRC_BldResponse will take this status and enter #avrc_bld_rejected_rsp
+    avrc_rsp.rsp.status = AVRC_STS_BAD_CMD;
+    // abs_vol ignored in this case
+  }
 
   tAVRC_STS status = AVRC_BldResponse(p_dev->rc_handle, &avrc_rsp, &p_msg);
   BtStatus ret = BtifStatus(static_cast<BtifStatusCode>(status));
   if (status == AVRC_STS_NO_ERROR) {
     log::verbose("msgreq being sent out with label: {}", label);
     uint8_t* data_start = (uint8_t*)(p_msg + 1) + p_msg->offset;
-    BTA_AvVendorRsp(
-            p_dev->rc_handle, label,
-            (rsp_type == BTRC_NOTIFICATION_TYPE_INTERIM) ? AVRC_RSP_INTERIM : AVRC_RSP_CHANGED,
-            data_start, p_msg->len, 0);
+    tBTA_AV_CODE rsp_code;
+    switch (rsp_type) {
+      case BTRC_NOTIFICATION_TYPE_INTERIM:
+        rsp_code = AVRC_RSP_INTERIM;
+        break;
+      case BTRC_NOTIFICATION_TYPE_CHANGED:
+        rsp_code = AVRC_RSP_CHANGED;
+        break;
+      case BTRC_NOTIFICATION_TYPE_NOT_IMPLEMENTED:
+        rsp_code = AVRC_RSP_NOT_IMPL;
+        break;
+    }
+    BTA_AvVendorRsp(p_dev->rc_handle, label, rsp_code, data_start, p_msg->len, 0);
     ret = BtifStatus();
   } else {
     log::error("failed to build command. status: 0x{:02x}", status);

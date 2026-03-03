@@ -106,6 +106,15 @@ class AvrcpControllerVolumeHandlerTest {
 
     // getAbsoluteVolume
 
+    /** Test #getAbsoluteVolume: Strategy Relative */
+    @Test
+    fun testGetAbsoluteVolume_isStrategyRelative_returnsAbsVolError() {
+        makeVolumeHandler("relative")
+
+        val absVol = volumeHandler.absoluteVolume
+        assertThat(absVol).isEqualTo(AvrcpControllerVolumeHandler.ABS_VOL_ERROR)
+    }
+
     /** Test #getAbsoluteVolume: Strategy Loud */
     @Test
     fun testGetAbsoluteVolume_isStrategyLoud_getsAbsVolumeMax() {
@@ -125,6 +134,19 @@ class AvrcpControllerVolumeHandlerTest {
     }
 
     // setAbsoluteVolume
+
+    /** Test #setAbsoluteVolume: Strategy Relative */
+    @Test
+    fun testSetAbsoluteVolume_isStrategyRelative_returnsAbsVolError() {
+        makeVolumeHandler("relative")
+
+        val setLabel: Byte = 52
+        val absVol = setAbsoluteVolume(setLabel, 20)
+        assertThat(absVol).isEqualTo(AvrcpControllerVolumeHandler.ABS_VOL_ERROR)
+        // Relative devices should ignore the command and not set stream volume
+        verifyNoSetStreamVolume()
+        verify(callback, never()).onAbsoluteVolumeChanged(any<Int>())
+    }
 
     /** Test #setAbsoluteVolume: Strategy Loud */
     @Test
@@ -167,6 +189,16 @@ class AvrcpControllerVolumeHandlerTest {
     }
 
     // Volume changed events
+
+    /** Relative volume devices should not trigger the callback after a volume changed event */
+    @Test
+    fun testEvent_isStrategyRelative_verifiesNoCallback() {
+        makeVolumeHandler("relative")
+
+        // Volume changed event
+        sendVolumeChangedEvent(39)
+        verify(callback, never()).onAbsoluteVolumeChanged(any<Int>())
+    }
 
     /** Loud devices should not trigger the callback after a volume changed event */
     @Test

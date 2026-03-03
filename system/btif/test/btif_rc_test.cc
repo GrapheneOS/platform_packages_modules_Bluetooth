@@ -274,6 +274,7 @@ TEST_F(BtifRcWithCallbacksTest, send_groupnavigation_cmd_test) {
   ASSERT_EQ(status, BtifStatus());
   ASSERT_EQ(1, get_func_call_count("BTA_AvRemoteVendorUniqueCmd"));
 }
+
 TEST_F(BtifRcWithCallbacksTest, volume_change_notification_rsp_test) {
   BtStatus status = btif_rc_ctrl_get_interface()->register_abs_vol_rsp(
           kDeviceAddress, BTRC_NOTIFICATION_TYPE_INTERIM, 1, true);
@@ -281,7 +282,7 @@ TEST_F(BtifRcWithCallbacksTest, volume_change_notification_rsp_test) {
 }
 
 TEST_F(BtifRcWithCallbacksTest, set_volume_rsp_test) {
-  BtStatus status = btif_rc_ctrl_get_interface()->set_volume_rsp(kDeviceAddress, 100, 1);
+  BtStatus status = btif_rc_ctrl_get_interface()->set_volume_rsp(kDeviceAddress, true, 100, 1);
   ASSERT_EQ(status, BtifStatus());
 }
 

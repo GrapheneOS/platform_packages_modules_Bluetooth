@@ -439,6 +439,11 @@ public class AvrcpControllerStateMachineTest {
                 .sendRegisterAbsVolInterimRsp(any(), eq(absVolRsp), eq((int) label));
     }
 
+    /** Verify that an absolute volume not implemented response was sent to the native interface. */
+    private void verifyAbsoluteVolumeNotImplementedResponse(byte label) {
+        verify(mNativeInterface).sendRegisterAbsVolNotImplementedRsp(any(), eq((int) label));
+    }
+
     /** Send a set absolute volume command to the state machine and drive its looper. */
     private void setAbsoluteVolume(byte setLabel, int absVol) {
         mAvrcpStateMachine.sendMessage(
@@ -446,9 +451,16 @@ public class AvrcpControllerStateMachineTest {
         mLooper.dispatchAll();
     }
 
-    /** Verify that a set absolute volume response was sent to the native interface. */
-    private void verifySetAbsoluteVolumeResponse(byte setLabel, int absVolRsp) {
-        verify(mNativeInterface).sendSetAbsVolRsp(any(), eq(absVolRsp), eq((int) setLabel));
+    /** Verify that a set absolute volume accept response was sent to the native interface. */
+    private void verifySetAbsoluteVolumeAcceptResponse(byte setLabel, int absVolRsp) {
+        verify(mNativeInterface).sendSetAbsVolAcceptRsp(any(), eq(absVolRsp), eq((int) setLabel));
+    }
+
+    /**
+     * Verify that a set absolute volume not implemented response was sent to the native interface.
+     */
+    private void verifySetAbsoluteVolumeNotImplementedResponse(byte setLabel) {
+        verify(mNativeInterface).sendSetAbsVolNotImplementedRsp(any(), eq((int) setLabel));
     }
 
     /** Verify that {@code AudioManager.setStreamVolume} is called with the expected value. */
@@ -1263,6 +1275,17 @@ public class AvrcpControllerStateMachineTest {
                         eq(KEY_UP));
     }
 
+    /** Test that Absolute Volume Registration is not implemented: Strategy Relative */
+    @Test
+    public void testRegisterAbsVolumeNotification_isStrategyRelative_respondsNotImplemented() {
+        makeStateMachineForAbsVolumeTests("relative");
+        setUpConnectedState(true, true);
+
+        byte label = 42;
+        registerAbsoluteVolumeNotification(label);
+        verifyAbsoluteVolumeNotImplementedResponse(label);
+    }
+
     /** Test that Absolute Volume Registration is working: Strategy Loud */
     @Test
     public void testRegisterAbsVolumeNotification_isStrategyLoud_respondsAbsVolumeMax() {
@@ -1285,6 +1308,20 @@ public class AvrcpControllerStateMachineTest {
         verifyAbsoluteVolumeInterimResponse(label, 32);
     }
 
+    /** Test that set absolute volume is not implemented: Strategy Relative */
+    @Test
+    public void testSetAbsoluteVolume_isStrategyRelative_respondsNotImplemented() {
+        makeStateMachineForAbsVolumeTests("relative");
+        setUpConnectedState(true, true);
+
+        byte setLabel = 52;
+        setAbsoluteVolume(setLabel, 20);
+        verifySetAbsoluteVolumeNotImplementedResponse(setLabel);
+        // Relative devices should ignore the command and not set stream volume
+        verifyNoSetStreamVolume();
+        verifyNoAbsoluteVolumeChangedNotification();
+    }
+
     /** Test that set absolute volume is working: Strategy Loud */
     @Test
     public void testSetAbsoluteVolume_isStrategyLoud_respondsAbsVolumeMax() {
@@ -1293,7 +1330,7 @@ public class AvrcpControllerStateMachineTest {
 
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 127);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 127);
         // Loud devices should never set stream volume
         verifyNoSetStreamVolume();
         verifyNoAbsoluteVolumeChangedNotification();
@@ -1307,7 +1344,7 @@ public class AvrcpControllerStateMachineTest {
 
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 20);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 20);
         verifySetStreamVolume(16);
         verifyNoAbsoluteVolumeChangedNotification();
     }
@@ -1320,7 +1357,7 @@ public class AvrcpControllerStateMachineTest {
 
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 32);
-        verifySetAbsoluteVolumeResponse(setLabel, 32);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 32);
         // Setting absolute volume to match the current stream volume shouldn't change the stream
         // volume
         // Absolute volume 32 -> Local volume 25 == current stream volume
@@ -1419,7 +1456,7 @@ public class AvrcpControllerStateMachineTest {
         // Set absolute volume
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 20);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 20);
         verifySetStreamVolume(16);
         verifyNoAbsoluteVolumeChangedNotification();
 
@@ -1446,7 +1483,7 @@ public class AvrcpControllerStateMachineTest {
         // Set absolute volume
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 20);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 20);
         verifySetStreamVolume(16);
         verifyNoAbsoluteVolumeChangedNotification();
 
@@ -1484,7 +1521,7 @@ public class AvrcpControllerStateMachineTest {
         // Set absolute volume to a different volume than the event
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 20);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 20);
         verifySetStreamVolume(16);
         verifyNoAbsoluteVolumeChangedNotification();
     }
@@ -1518,7 +1555,7 @@ public class AvrcpControllerStateMachineTest {
         // Set absolute volume to the same volume as the event
         byte setLabel = 52;
         setAbsoluteVolume(setLabel, 20);
-        verifySetAbsoluteVolumeResponse(setLabel, 20);
+        verifySetAbsoluteVolumeAcceptResponse(setLabel, 20);
         // Setting absolute volume with the same volume as the previous event shouldn't change the
         // stream volume
         verifyNoSetStreamVolume();

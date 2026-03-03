@@ -34,9 +34,12 @@ import java.util.UUID;
 public class AvrcpControllerNativeInterface {
     private static final String TAG = AvrcpControllerNativeInterface.class.getSimpleName();
 
+    private static final int ABS_VOL_PARAM_UNUSED = 128;
+
     // Notification types for Avrcp protocol JNI (from bt_rc.h).
     private static final byte NOTIFICATION_RSP_TYPE_INTERIM = 0x00;
     private static final byte NOTIFICATION_RSP_TYPE_CHANGED = 0x01;
+    private static final byte NOTIFICATION_RSP_TYPE_NOT_IMPLEMENTED = 0x02;
 
     private final AdapterService mAdapterService;
     private final AvrcpControllerService mAvrcpController;
@@ -64,8 +67,12 @@ public class AvrcpControllerNativeInterface {
         setPlayerApplicationSettingValuesNative(address, numAttrib, attribIds, attribVal);
     }
 
-    void sendSetAbsVolRsp(byte[] address, int absVol, int label) {
-        sendSetAbsVolRspNative(address, absVol, label);
+    void sendSetAbsVolAcceptRsp(byte[] address, int absVol, int label) {
+        sendSetAbsVolRspNative(address, true, absVol, label);
+    }
+
+    void sendSetAbsVolNotImplementedRsp(byte[] address, int label) {
+        sendSetAbsVolRspNative(address, false, ABS_VOL_PARAM_UNUSED, label);
     }
 
     void sendRegisterAbsVolInterimRsp(byte[] address, int absVol, int label) {
@@ -74,6 +81,11 @@ public class AvrcpControllerNativeInterface {
 
     void sendRegisterAbsVolChangedRsp(byte[] address, int absVol, int label) {
         sendRegisterAbsVolRspNative(address, NOTIFICATION_RSP_TYPE_CHANGED, absVol, label);
+    }
+
+    void sendRegisterAbsVolNotImplementedRsp(byte[] address, int label) {
+        sendRegisterAbsVolRspNative(
+                address, NOTIFICATION_RSP_TYPE_NOT_IMPLEMENTED, ABS_VOL_PARAM_UNUSED, label);
     }
 
     void getCurrentMetadata(byte[] address) {
@@ -419,10 +431,12 @@ public class AvrcpControllerNativeInterface {
     /**
      * Send response to set absolute volume
      *
+     * @param accept whether to send an ACCEPT response
      * @param absVol new volume
      * @param label label
      */
-    private native void sendSetAbsVolRspNative(byte[] address, int absVol, int label);
+    private native void sendSetAbsVolRspNative(
+            byte[] address, boolean accept, int absVol, int label);
 
     /**
      * Register for any volume level changes
