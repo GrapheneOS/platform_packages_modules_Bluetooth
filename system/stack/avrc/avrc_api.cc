@@ -100,7 +100,7 @@ static void avrc_start_cmd_timer(uint8_t handle, uint8_t label, uint8_t msg_mask
  *
  *****************************************************************************/
 bool avrcp_absolute_volume_is_enabled() {
-  return android::sysprop::bluetooth::Avrcp::absolute_volume();
+  return android::sysprop::bluetooth::Avrcp::AbsoluteVolume();
 }
 
 /******************************************************************************
@@ -113,7 +113,7 @@ bool avrcp_absolute_volume_is_enabled() {
  *
  *****************************************************************************/
 bool avrcp_controller_cover_art_enabled() {
-  return android::sysprop::bluetooth::Avrcp::isAvrcpControllerCoverArtEnabled();
+  return android::sysprop::bluetooth::Avrcp::IsAvrcpControllerCoverArtEnabled();
 }
 
 /******************************************************************************
@@ -126,7 +126,7 @@ bool avrcp_controller_cover_art_enabled() {
  *
  *****************************************************************************/
 bool avrcp_controller_browsing_enabled() {
-  return android::sysprop::bluetooth::Avrcp::isAvrcpControllerBrowsingEnabled();
+  return android::sysprop::bluetooth::Avrcp::IsAvrcpControllerBrowsingEnabled();
 }
 
 /******************************************************************************

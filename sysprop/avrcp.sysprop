@@ -2,7 +2,7 @@ module: "android.sysprop.bluetooth.Avrcp"
 owner: Platform
 
 prop {
-    api_name: "absolute_volume"
+    api_name: "AbsoluteVolume"
     type: Boolean
     default_value: "true"
     scope: Internal
@@ -12,16 +12,17 @@ prop {
 
 # Max remote volume (0 - 127) that can be saved between reconnection
 prop {
-    api_name: "target_safe_media_volume"
+    api_name: "TargetSafeMediaVolume"
     type: Integer
-    scope: Internal
+    default_value: "-1"
+    scope: Public
     access: Readonly
     prop_name: "bluetooth.avrcp.target.safe_media_volume.config"
 }
 
 # Is cover art feature for AVRCP controller enabled
 prop {
-    api_name: "isAvrcpControllerCoverArtEnabled"
+    api_name: "IsAvrcpControllerCoverArtEnabled"
     type: Boolean
     default_value: "true"
     scope: Internal
@@ -31,7 +32,7 @@ prop {
 
 # Is browsing feature for AVRCP controller enabled
 prop {
-    api_name: "isAvrcpControllerBrowsingEnabled"
+    api_name: "IsAvrcpControllerBrowsingEnabled"
     type: Boolean
     default_value: "true"
     scope: Internal

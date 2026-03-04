@@ -24,7 +24,7 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.os.SystemProperties;
+import android.sysprop.bluetooth.Avrcp;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
@@ -58,9 +58,6 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
 
     // All volumes are stored at system volume values, not AVRCP values
     private static final String VOLUME_CHANGE_LOG_TITLE = "BTAudio Volume Events";
-
-    private static final String CONFIG_SAFE_MEDIA_VOLUME_PROP =
-            "bluetooth.avrcp.target.safe_media_volume.config";
 
     @VisibleForTesting static final int AVRCP_MAX_VOL = 127;
     private static final int VOLUME_CHANGE_LOGGER_SIZE = 30;
@@ -167,7 +164,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
         mAudioManager = mAdapterService.getSystemService(AudioManager.class);
         mNativeInterface = nativeInterface;
         mDeviceMaxVolume = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        mSafeMediaVolume = SystemProperties.getInt(CONFIG_SAFE_MEDIA_VOLUME_PROP, -1);
+        mSafeMediaVolume = Avrcp.TargetSafeMediaVolume();
 
         mNewDeviceVolume = mDeviceMaxVolume / 2;
 
