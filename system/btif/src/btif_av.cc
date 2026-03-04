@@ -3814,7 +3814,7 @@ BtStatus btif_av_source_execute_service(bool enable) {
       features |= BTA_AV_FEAT_DELAY_RPT;
     }
 
-    if (avrcp_absolute_volume_is_enabled()) {
+    if (avrcp_target_absolute_volume_enabled()) {
       features |= BTA_AV_FEAT_RCCT | BTA_AV_FEAT_ADV_CTRL;
     }
 

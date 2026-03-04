@@ -838,8 +838,8 @@ static tAVRC_STS bta_av_chk_notif_evt_id(tAVRC_MSG_VENDOR* p_vendor) {
     status = AVRC_STS_INTERNAL_ERR;
   } else {
     if (btif_av_both_enable()) {
-      for (xx = 0; xx < bta_av_cfg.num_evt_ids; xx++) {
-        if (*p == bta_av_cfg.p_meta_evt_ids[xx]) {
+      for (xx = 0; xx < get_bta_av_cfg()->num_evt_ids; xx++) {
+        if (*p == get_bta_av_cfg()->p_meta_evt_ids[xx]) {
           return status;
         }
       }
@@ -868,9 +868,9 @@ static void bta_av_proc_rsp(tAVRC_RESPONSE* p_rc_rsp) {
   uint16_t rc_ver = 0x105;
   const tBTA_AV_CFG* p_src_cfg = NULL;
   if (rc_ver != 0x103) {
-    p_src_cfg = &bta_av_cfg;
+    p_src_cfg = get_bta_av_cfg();
   } else {
-    p_src_cfg = &bta_av_cfg_compatibility;
+    p_src_cfg = get_bta_av_cfg_compatibility();
   }
   p_rc_rsp->get_caps.count = p_src_cfg->num_evt_ids;
   memcpy(p_rc_rsp->get_caps.param.event_id, p_src_cfg->p_meta_evt_ids, p_src_cfg->num_evt_ids);
@@ -2138,7 +2138,7 @@ static void bta_av_rc_disc_done_all(tBTA_AV_DATA* /* p_data */) {
       }
       if (peer_rc_version <= AVRC_REV_1_3) {
         log::debug("Using AVRCP 1.3 Capabilities with remote device");
-        p_bta_av_cfg = &bta_av_cfg_compatibility;
+        p_bta_av_cfg = get_bta_av_cfg_compatibility();
       }
     }
   }
@@ -2328,7 +2328,7 @@ void bta_av_rc_disc_done(tBTA_AV_DATA* p_data) {
       }
       if (peer_rc_version <= AVRC_REV_1_3) {
         log::debug("Using AVRCP 1.3 Capabilities with remote device");
-        p_bta_av_cfg = &bta_av_cfg_compatibility;
+        p_bta_av_cfg = get_bta_av_cfg_compatibility();
       }
     }
   }

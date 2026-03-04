@@ -125,6 +125,7 @@ bool IsAvrcpControllerBrowsingEnabled() { return true; }
 GetAvrcpControllerVolumeStrategy_values GetAvrcpControllerVolumeStrategy() {
   return GetAvrcpControllerVolumeStrategy_values::ABSOLUTE;
 }
+bool IsAvrcpTargetAbsoluteVolumeEnabled() { return true; }
 }  // namespace Avrcp
 
 namespace Bta {

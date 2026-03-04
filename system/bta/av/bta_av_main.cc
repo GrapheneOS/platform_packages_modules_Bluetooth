@@ -462,11 +462,11 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
   if (profile_initialized == UUID_SERVCLASS_AUDIO_SINK) {
     p_bta_av_cfg = get_bta_avk_cfg();
   } else if (profile_initialized == UUID_SERVCLASS_AUDIO_SOURCE) {
-    p_bta_av_cfg = &bta_av_cfg;
+    p_bta_av_cfg = get_bta_av_cfg();
 
     if (avrcp_version == AVRC_REV_1_3) {
       log::info("AVRCP 1.3 capabilites used");
-      p_bta_av_cfg = &bta_av_cfg_compatibility;
+      p_bta_av_cfg = get_bta_av_cfg_compatibility();
     }
   }
 
@@ -685,11 +685,11 @@ static void bta_av_api_register(tBTA_AV_DATA* p_data) {
     /* there are too much check depend on it's only source */
     if ((profile_initialized == UUID_SERVCLASS_AUDIO_SINK) &&
         (bta_av_cb.reg_role & (1 << AVDT_TSEP_SRC))) {
-      p_bta_av_cfg = &bta_av_cfg;
+      p_bta_av_cfg = get_bta_av_cfg();
 
       if (avrcp_version == AVRC_REV_1_3) {  // ver if need
         log::debug("AVRCP 1.3 capabilites used");
-        p_bta_av_cfg = &bta_av_cfg_compatibility;
+        p_bta_av_cfg = get_bta_av_cfg_compatibility();
       }
     }
   }

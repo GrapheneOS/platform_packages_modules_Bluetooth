@@ -44,7 +44,9 @@ using namespace bluetooth;
 const uint32_t bta_av_meta_caps_co_ids[] = {AVRC_CO_METADATA, AVRC_CO_BROADCOM};
 
 /* AVRCP supported categories */
-#define BTA_AV_RC_SUPF_CT (AVRC_SUPF_CT_CAT2)
+static uint16_t get_bta_av_rc_supf_ct() {
+  return avrcp_target_absolute_volume_enabled() ? AVRC_SUPF_CT_CAT2 : 0;
+}
 
 static uint16_t get_bta_avk_rc_supf_ct() {
   uint16_t controller_sup_features = AVRC_SUPF_CT_CAT1;
@@ -135,21 +137,23 @@ const uint8_t bta_av_meta_caps_evt_ids_avrcp13[] = {
 #endif /* BTA_AV_NUM_RC_EVT_IDS_AVRCP13 */
 
 /* This configuration to be used when we are Src + TG + CT( only for abs vol) */
-extern const tBTA_AV_CFG bta_av_cfg = {
-        AVRC_CO_METADATA, /* AVRCP Company ID */
-
-        BTA_AV_RC_SUPF_CT,        /* AVRCP controller categories */
-        BTA_AV_RC_SUPF_TG,        /* AVRCP target categories */
-        6,                        /* AVDTP audio channel max data queue size */
-        false,                    /* true, to accept AVRC 1.3 group nevigation command */
-        2,                        /* company id count in p_meta_co_ids */
-        BTA_AV_NUM_RC_EVT_IDS,    /* event id count in p_meta_evt_ids */
-        BTA_AV_RC_PASS_RSP_CODE,  /* the default response code for pass through commands */
-        bta_av_meta_caps_co_ids,  /* the metadata Get Capabilities response for company id */
-        bta_av_meta_caps_evt_ids, /* the metadata Get Capabilities response for event id */
-        BTA_AV_RC_CT_NAME,        /* Default AVRCP controller name */
-        BTA_AV_RC_TG_NAME         /* Default AVRCP target name */
-};
+const tBTA_AV_CFG* get_bta_av_cfg() {
+  static const tBTA_AV_CFG bta_av_cfg = {
+          AVRC_CO_METADATA,         /* AVRCP Company ID */
+          get_bta_av_rc_supf_ct(),  /* AVRCP controller categories */
+          BTA_AV_RC_SUPF_TG,        /* AVRCP target categories */
+          6,                        /* AVDTP audio channel max data queue size */
+          false,                    /* true, to accept AVRC 1.3 group navigation command */
+          2,                        /* company id count in p_meta_co_ids */
+          BTA_AV_NUM_RC_EVT_IDS,    /* event id count in p_meta_evt_ids */
+          BTA_AV_RC_PASS_RSP_CODE,  /* the default response code for pass through commands */
+          bta_av_meta_caps_co_ids,  /* the metadata Get Capabilities response for company id */
+          bta_av_meta_caps_evt_ids, /* the metadata Get Capabilities response for event id */
+          BTA_AV_RC_CT_NAME,        /* Default AVRCP controller name */
+          BTA_AV_RC_TG_NAME,        /* Default AVRCP target name */
+  };
+  return &bta_av_cfg;
+}
 
 /* This configuration to be used when we are Sink + CT + TG( only for abs vol) */
 const tBTA_AV_CFG* get_bta_avk_cfg() {
@@ -171,23 +175,24 @@ const tBTA_AV_CFG* get_bta_avk_cfg() {
 }
 
 /* This configuration to be used when we are using AVRCP1.3 */
-extern const tBTA_AV_CFG bta_av_cfg_compatibility = {
-        AVRC_CO_METADATA, /* AVRCP Company ID */
-
-        BTA_AV_RC_SUPF_CT,                /* AVRCP controller categories */
-        AVRC_SUPF_TG_CAT1,                /* Only support CAT1 for AVRCP1.3 */
-        6,                                /* AVDTP audio channel max data queue size */
-        false,                            /* true, to accept AVRC 1.3 group nevigation command */
-        2,                                /* company id count in p_meta_co_ids */
-        BTA_AV_NUM_RC_EVT_IDS_AVRCP13,    /* event id count for AVRCP1.3 */
-        BTA_AV_RC_PASS_RSP_CODE,          /* the default response code for pass through commands */
-        bta_av_meta_caps_co_ids,          /* the metadata Get Capabilities response
-                                             for company id */
-        bta_av_meta_caps_evt_ids_avrcp13, /* the metadata Get Capabilities
-                                             response for event id, compatible with AVRCP1.3 */
-        BTA_AV_RC_CT_NAME,                /* Default AVRCP controller name */
-        BTA_AV_RC_TG_NAME                 /* Default AVRCP target name */
-};
+const tBTA_AV_CFG* get_bta_av_cfg_compatibility() {
+  static const tBTA_AV_CFG bta_av_cfg_compatibility = {
+          AVRC_CO_METADATA,              /* AVRCP Company ID */
+          get_bta_av_rc_supf_ct(),       /* AVRCP controller categories */
+          AVRC_SUPF_TG_CAT1,             /* Only support CAT1 for AVRCP1.3 */
+          6,                             /* AVDTP audio channel max data queue size */
+          false,                         /* true, to accept AVRC 1.3 group navigation command */
+          2,                             /* company id count in p_meta_co_ids */
+          BTA_AV_NUM_RC_EVT_IDS_AVRCP13, /* event id count for AVRCP1.3 */
+          BTA_AV_RC_PASS_RSP_CODE,       /* the default response code for pass through commands */
+          bta_av_meta_caps_co_ids,       /* the metadata Get Capabilities response for company id */
+          bta_av_meta_caps_evt_ids_avrcp13, /* the metadata Get Capabilities response for event id,
+                                               compatible with AVRCP1.3 */
+          BTA_AV_RC_CT_NAME,                /* Default AVRCP controller name */
+          BTA_AV_RC_TG_NAME,                /* Default AVRCP target name */
+  };
+  return &bta_av_cfg_compatibility;
+}
 
 const tBTA_AV_CFG* p_bta_av_cfg = NULL;
 

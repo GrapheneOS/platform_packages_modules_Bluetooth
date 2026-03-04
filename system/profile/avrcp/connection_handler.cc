@@ -167,7 +167,7 @@ bool ConnectionHandler::ConnectDevice(const RawAddress& bdaddr) {
     for (const auto& pair : instance_->device_map_) {
       if (bdaddr == pair.second->GetAddress()) {
         log::warn("Connected by peer device with address {}", bdaddr);
-        if (features & BTA_AV_FEAT_ADV_CTRL) {
+        if (avrcp_target_absolute_volume_enabled() && features & BTA_AV_FEAT_ADV_CTRL) {
           pair.second->RegisterVolumeChanged();
         } else if (instance_->vol_ != nullptr) {
           instance_->vol_->DeviceConnected(pair.second->GetAddress());
@@ -263,7 +263,10 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   open_cb.conn = initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR;
   // TODO: We shouldn't need a controller bit to do absolute volume. The current AVRC_API requires
   // it though.
-  open_cb.control = AVRC_CT_TARGET | AVRC_CT_CONTROL | AVCT_PASSIVE;
+  open_cb.control = AVRC_CT_TARGET | AVCT_PASSIVE;
+  if (avrcp_target_absolute_volume_enabled()) {
+    open_cb.control |= AVRC_CT_CONTROL;
+  }
 
   uint8_t handle = 0;
   uint16_t status = avrc_->Open(&handle, &open_cb, bdaddr);
@@ -316,7 +319,7 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
       if (!btif_av_src_sink_coexist_enabled() ||
           (btif_av_src_sink_coexist_enabled() &&
            btif_av_peer_is_connected_sink(newDevice->GetAddress()))) {
-        if (feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
+        if (avrcp_target_absolute_volume_enabled() && feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
           newDevice->RegisterVolumeChanged();
         } else if (instance_->vol_ != nullptr) {
           instance_->vol_->DeviceConnected(newDevice->GetAddress());
@@ -419,7 +422,7 @@ void ConnectionHandler::AcceptorControlCb(uint8_t handle, uint8_t event, uint16_
         if (!btif_av_src_sink_coexist_enabled() ||
             (btif_av_src_sink_coexist_enabled() &&
              btif_av_peer_is_connected_sink(device->GetAddress()))) {
-          if (features & BTA_AV_FEAT_ADV_CTRL) {
+          if (avrcp_target_absolute_volume_enabled() && features & BTA_AV_FEAT_ADV_CTRL) {
             device->RegisterVolumeChanged();
           } else if (instance_->vol_ != nullptr) {
             instance_->vol_->DeviceConnected(device->GetAddress());
@@ -671,7 +674,7 @@ void ConnectionHandler::RegisterVolChanged(const RawAddress& bdaddr) {
   for (auto it = device_map_.begin(); it != device_map_.end(); it++) {
     if (bdaddr == it->second->GetAddress()) {
       const auto& feature_iter = feature_map_.find(bdaddr);
-      if (feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
+      if (avrcp_target_absolute_volume_enabled() && feature_iter->second & BTA_AV_FEAT_ADV_CTRL) {
         it->second->RegisterVolumeChanged();
       } else if (instance_->vol_ != nullptr) {
         instance_->vol_->DeviceConnected(bdaddr);

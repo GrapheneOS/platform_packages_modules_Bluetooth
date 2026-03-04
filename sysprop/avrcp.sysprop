@@ -50,3 +50,13 @@ prop {
     access: Readonly
     prop_name: "bluetooth.avrcp.controller.volume.strategy"
 }
+
+# Is absolute volume enabled for AVRCP Target
+prop {
+    api_name: "IsAvrcpTargetAbsoluteVolumeEnabled"
+    type: Boolean
+    default_value: "true"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.avrcp.target.absolute_volume.enabled"
+}

@@ -46,6 +46,11 @@ bool avrcp_controller_absolute_volume_enabled() {
   return true;
 }
 
+bool avrcp_target_absolute_volume_enabled() {
+  inc_func_call_count(__func__);
+  return true;
+}
+
 uint16_t AVRC_Close(uint8_t /* handle */) {
   inc_func_call_count(__func__);
   return 0;
