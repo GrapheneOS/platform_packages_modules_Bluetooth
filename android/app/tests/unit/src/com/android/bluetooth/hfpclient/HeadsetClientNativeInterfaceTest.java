@@ -245,7 +245,7 @@ public class HeadsetClientNativeInterfaceTest {
 
     @Test
     public void onCmdResult() {
-        int type = HeadsetClientStateMachine.AT_OK;
+        int type = StackEvent.CMD_RESULT_TYPE_OK;
         int cme = 10;
         mNativeInterface.onCmdResult(type, cme, TEST_DEVICE_ADDRESS);
 

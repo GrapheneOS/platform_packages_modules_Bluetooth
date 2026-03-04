@@ -69,7 +69,6 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.profile.ProfileService;
-import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.IState;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
@@ -94,44 +93,44 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final String TAG = HeadsetClientStateMachine.class.getSimpleName();
 
     // external actions
-    static final int AT_OK = 0;
-    static final int CONNECT = 1;
-    static final int DISCONNECT = 2;
-    static final int CONNECT_AUDIO = 3;
-    static final int DISCONNECT_AUDIO = 4;
-    static final int VOICE_RECOGNITION_START = 5;
-    static final int VOICE_RECOGNITION_STOP = 6;
-    static final int SET_MIC_VOLUME = 7;
-    static final int SET_SPEAKER_VOLUME = 8;
-    static final int DIAL_NUMBER = 10;
-    static final int ACCEPT_CALL = 12;
-    static final int REJECT_CALL = 13;
-    static final int HOLD_CALL = 14;
-    static final int TERMINATE_CALL = 15;
-    static final int ENTER_PRIVATE_MODE = 16;
-    static final int SEND_DTMF = 17;
-    static final int EXPLICIT_CALL_TRANSFER = 18;
-    static final int DISABLE_NREC = 20;
-    static final int SEND_VENDOR_AT_COMMAND = 21;
-    static final int SEND_BIEV = 22;
-    static final int SEND_ANDROID_AT_COMMAND = 23;
-    static final int SET_AUDIO_POLICY = 24;
-    static final int SET_LEGACY_AUDIO_ROUTE = 25;
-    static final int STACK_EVENT = 100;
+    private static final int AT_OK = 0;
+    private static final int CONNECT = 1;
+    private static final int DISCONNECT = 2;
+    private static final int CONNECT_AUDIO = 3;
+    private static final int DISCONNECT_AUDIO = 4;
+    private static final int VOICE_RECOGNITION_START = 5;
+    private static final int VOICE_RECOGNITION_STOP = 6;
+    private static final int SET_MIC_VOLUME = 7;
+    private static final int SET_SPEAKER_VOLUME = 8;
+    private static final int DIAL_NUMBER = 10;
+    private static final int ACCEPT_CALL = 12;
+    private static final int REJECT_CALL = 13;
+    private static final int HOLD_CALL = 14;
+    private static final int TERMINATE_CALL = 15;
+    private static final int ENTER_PRIVATE_MODE = 16;
+    private static final int SEND_DTMF = 17;
+    private static final int EXPLICIT_CALL_TRANSFER = 18;
+    private static final int DISABLE_NREC = 20;
+    private static final int SEND_VENDOR_AT_COMMAND = 21;
+    private static final int SEND_BIEV = 22;
+    private static final int SEND_ANDROID_AT_COMMAND = 23;
+    private static final int SET_AUDIO_POLICY = 24;
+    private static final int SET_LEGACY_AUDIO_ROUTE = 25;
+    private static final int STACK_EVENT = 100;
 
     // internal actions
-    @VisibleForTesting static final int QUERY_CURRENT_CALLS = 50;
-    @VisibleForTesting static final int QUERY_OPERATOR_NAME = 51;
-    @VisibleForTesting static final int SUBSCRIBER_INFO = 52;
-    @VisibleForTesting static final int CONNECTING_TIMEOUT = 53;
-    @VisibleForTesting static final int DISCONNECTING_TIMEOUT = 54;
+    private static final int QUERY_CURRENT_CALLS = 50;
+    private static final int QUERY_OPERATOR_NAME = 51;
+    private static final int SUBSCRIBER_INFO = 52;
+    private static final int CONNECTING_TIMEOUT = 53;
+    private static final int DISCONNECTING_TIMEOUT = 54;
 
     // Timeouts.
-    @VisibleForTesting static final int CONNECTING_TIMEOUT_MS = 10000; // 10s
-    @VisibleForTesting static final int DISCONNECTING_TIMEOUT_MS = 10000; // 10s
+    static final int CONNECTING_TIMEOUT_MS = 10000; // 10s
+    static final int DISCONNECTING_TIMEOUT_MS = 10000; // 10s
     private static final int ROUTING_DELAY_MS = 250;
 
-    static final int HF_ORIGINATED_CALL_ID = -1;
+    private static final int HF_ORIGINATED_CALL_ID = -1;
     private static final long OUTGOING_TIMEOUT_MILLI = 10 * 1000; // 10 seconds
     private static final long QUERY_CURRENT_CALLS_WAIT_MILLIS = 2 * 1000; // 2 seconds
 
@@ -157,7 +156,8 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     // Set of calls that represent the accurate state of calls that exists on AG and the calls that
     // are currently in process of being notified to the AG from HF.
-    @VisibleForTesting final Map<Integer, HfpClientCall> mCalls = new ConcurrentHashMap<>();
+    private final Map<Integer, HfpClientCall> mCalls = new ConcurrentHashMap<>();
+
     // Set of calls received from AG via the AT+CLCC command. We use this map to update the mCalls
     // which is eventually used to inform the telephony stack of any changes to call on HF.
     private final Map<Integer, HfpClientCall> mCallsUpdate = new ConcurrentHashMap<>();
@@ -171,10 +171,10 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mCommandedSpeakerVolume = -1;
 
     private String mOperatorName;
-    @VisibleForTesting String mSubscriberInfo;
+    private String mSubscriberInfo;
 
     // queue of send actions (pair action, action_data)
-    @VisibleForTesting ArrayDeque<Pair<Integer, Object>> mQueuedActions;
+    private final ArrayDeque<Pair<Integer, Object>> mQueuedActions = new ArrayDeque<>();
 
     private int mAudioState;
     private int mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
@@ -184,8 +184,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private int mVoiceRecognitionActive;
 
     // general peer features and call handling features
-    @VisibleForTesting int mPeerFeatures;
-    @VisibleForTesting int mChldFeatures;
+    private int mPeerFeatures;
+    private int mChldFeatures;
 
     // This is returned when requesting focus from AudioManager
     private AudioFocusRequest mAudioFocusRequest;
@@ -234,8 +234,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                 SystemProperties.getBoolean(
                         "bluetooth.hfp.clcc_poll_during_call.enabled",
                         mService.getResources().getBoolean(R.bool.hfp_clcc_poll_during_call));
-
-        mQueuedActions = new ArrayDeque<>();
 
         mCalls.clear();
         mCallsUpdate.clear();
@@ -413,6 +411,8 @@ public class HeadsetClientStateMachine extends StateMachine {
         sendMessage(EXPLICIT_CALL_TRANSFER);
     }
 
+    // TODO: Remove once CallAudioServer is introduced, with a testable way to verify call changes
+    // This way we don't continue to expose internal details like our cals list
     public synchronized List<HfpClientCall> getCurrentCalls() {
         return new ArrayList<>(mCalls.values());
     }
@@ -480,6 +480,9 @@ public class HeadsetClientStateMachine extends StateMachine {
     public synchronized Set<Integer> getCurrentAgFeatures() {
         HashSet<Integer> features = new HashSet<>();
 
+        // TODO: Adding integers here is bad, as they occupy the same domain as each other and step
+        // on each other's values. Use strings instead if we must
+
         if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_3WAY)) {
             features.add(HeadsetClientHalConstants.PEER_FEAT_3WAY);
         }
@@ -546,7 +549,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             mOperatorName = null;
             mSubscriberInfo = null;
 
-            mQueuedActions = new ArrayDeque<>();
+            mQueuedActions.clear();
 
             mCalls.clear();
             mCallsUpdate.clear();
@@ -633,7 +636,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         public synchronized boolean processMessage(Message message) {
             debug("Handle msg=" + getMessageName(message.what));
             switch (message.what) {
-                case CONNECT, CONNECT_AUDIO, DISCONNECT -> deferMessage(message);
+                case CONNECT, CONNECT_AUDIO, DISCONNECT, DISCONNECT_AUDIO -> deferMessage(message);
                 case SET_AUDIO_POLICY -> {
                     handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
                 }
@@ -1334,8 +1337,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     // CALL MANAGEMENT                                                                            //
     // -------------------------------------------------------------------------------------------//
 
-    @VisibleForTesting
-    HfpClientCall getCall(int... states) {
+    private HfpClientCall getCall(int... states) {
         for (HfpClientCall c : mCalls.values()) {
             for (int s : states) {
                 if (c.getState() == s) {
@@ -1360,8 +1362,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         return null;
     }
 
-    @VisibleForTesting
-    int callsInState(int state) {
+    private int callsInState(int state) {
         int i = 0;
         for (HfpClientCall c : mCalls.values()) {
             if (c.getState() == state) {
@@ -1822,6 +1823,7 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         // can't transfer call if there is not enough call parties
         if (mCalls.size() < 2) {
+            debug("transferCall(): not enough call parties, mCalls=" + mCalls);
             return;
         }
 
@@ -2103,7 +2105,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onAudioStateChanged(mDevice, newState, prevState);
     }
 
-    @VisibleForTesting
     static int getConnectionStateFromAudioState(int audioState) {
         return switch (audioState) {
             case BluetoothHeadsetClient.STATE_AUDIO_CONNECTED -> BluetoothAdapter.STATE_CONNECTED;
@@ -2398,12 +2399,12 @@ public class HeadsetClientStateMachine extends StateMachine {
             case TERMINATE_CALL -> "TERMINATE_CALL";
             case VOICE_RECOGNITION_START -> "VOICE_RECOGNITION_START";
             case VOICE_RECOGNITION_STOP -> "VOICE_RECOGNITION_STOP";
+            case SUBSCRIBER_INFO -> "SUBSCRIBER_INFO";
             default -> "UNKNOWN(" + action + ")";
         };
     }
 
-    @VisibleForTesting
-    static String getMessageName(int what) {
+    private static String getMessageName(int what) {
         return switch (what) {
             case -1 /* SM_QUIT_CMD */ -> "SM_QUIT_CMD";
             case -2 /* SM_INIT_CMD */ -> "SM_INIT_CMD";
