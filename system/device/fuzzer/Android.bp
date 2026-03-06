@@ -51,6 +51,7 @@ cc_fuzz {
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_storage_mock",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbtcore",

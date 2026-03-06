@@ -15,6 +15,8 @@
  */
 #pragma once
 
+#include <bluetooth/storage/config_cache.h>
+
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -26,7 +28,6 @@
 
 #include "hci/address.h"
 #include "os/handler.h"
-#include "storage/config_cache.h"
 #include "storage/device.h"
 
 namespace bluetooth {

@@ -15,6 +15,8 @@
  */
 #pragma once
 
+#include <bluetooth/storage/config_cache.h>
+#include <bluetooth/storage/config_cache_helper.h>
 #include <bluetooth/types/uuid.h>
 
 #include <functional>
@@ -29,8 +31,6 @@
 #include "hci/address_with_type.h"
 #include "hci/class_of_device.h"
 #include "hci/enum_helper.h"
-#include "storage/config_cache.h"
-#include "storage/config_cache_helper.h"
 #include "storage/config_keys.h"
 
 namespace bluetooth {
