@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.hfpclient
 
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC
+import android.bluetooth.BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION
 import android.bluetooth.BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL
 import android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING
 import android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH
@@ -28,6 +30,8 @@ import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.content.AttributionSource
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL
+import com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -268,9 +272,14 @@ class HeadsetClientServiceBinderTest {
 
     @Test
     fun getCurrentAgFeatures_callsServiceMethod() {
-        binder.getCurrentAgFeatures(device, source)
+        val featuresSet = setOf(PEER_FEAT_ENHANCED_CALL_CONTROL, PEER_FEAT_VOICE_RECOGNITION)
+        doReturn(featuresSet).whenever(service).getCurrentAgFeatures(device)
 
-        verify(service).getCurrentAgFeaturesBundle(device)
+        val features = binder.getCurrentAgFeatures(device, source)
+
+        assertThat(features).isNotNull()
+        assertThat(features.getBoolean(EXTRA_AG_FEATURE_VOICE_RECOGNITION)).isTrue()
+        assertThat(features.getBoolean(EXTRA_AG_FEATURE_ECC)).isTrue()
     }
 
     @Test

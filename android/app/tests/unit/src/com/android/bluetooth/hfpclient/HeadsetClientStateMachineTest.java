@@ -33,6 +33,25 @@ import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STA
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_INCOMING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_WAITING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_HOLD_AND_ACCEPT_CALL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_MERGE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_MERGE_AND_DETACH;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_PRIVATE_CONSULTATION_MODE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_RELEASE_AND_ACCEPT_CALL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CHLD_FEAT_RELEASE_SPECIFIC_CALL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_3WAY_CALLING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_CODEC_NEGOTIATION;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_ESCO_S4;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_EXTENDED_ERROR_CODES;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_INBAND;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_REJECT_CALL;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.PEER_FEAT_VOICE_TAG;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.VOLUME_TYPE_MIC;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -387,7 +406,7 @@ public class HeadsetClientStateMachineTest {
         event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.device = mDevice;
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
 
@@ -469,9 +488,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     private void setUpServiceLevelConnection(boolean androidAtSupported) {
-        int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_ECS
-                        | HeadsetClientHalConstants.PEER_FEAT_HF_IND;
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
         setUpServiceLevelConnection(peerFeatures, 0, androidAtSupported);
     }
 
@@ -791,9 +808,8 @@ public class HeadsetClientStateMachineTest {
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
     public void testTerminateCall_eccAndChld1xSupported_specificCallTerminated() {
         // ECS is mandatory for the connection to persist
-        int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
-        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
+        int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
         HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -818,8 +834,8 @@ public class HeadsetClientStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
     public void testTerminateCall_eccNotSupported_fallsBack() {
-        int peerFeatures = HeadsetClientHalConstants.PEER_FEAT_ECS; // ECC not supported
-        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS; // ECC not supported
+        int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -842,8 +858,7 @@ public class HeadsetClientStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
     public void testTerminateCall_chld1xNotSupported_fallsBack() {
-        int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
         int chldFeatures = 0; // CHLD_FEAT_REL_X not supported
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
@@ -867,9 +882,8 @@ public class HeadsetClientStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
     public void testTerminateCall_uuidNotFound_fallsBack() {
-        int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
-        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_CONTROL | PEER_FEAT_ENHANCED_CALL_STATUS;
+        int chldFeatures = CHLD_FEAT_RELEASE_SPECIFIC_CALL;
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
         HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
@@ -1303,104 +1317,64 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     public void testConnected_getCurrentAgFeatures_returnsSupportedFeatures() {
+        int chldFeatures = 0;
         int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_3WAY
-                        | HeadsetClientHalConstants.PEER_FEAT_ECNR
-                        | HeadsetClientHalConstants.PEER_FEAT_VREC
-                        | HeadsetClientHalConstants.PEER_FEAT_INBAND
-                        | HeadsetClientHalConstants.PEER_FEAT_VTAG
-                        | HeadsetClientHalConstants.PEER_FEAT_REJECT
-                        | HeadsetClientHalConstants.PEER_FEAT_ECS
-                        | HeadsetClientHalConstants.PEER_FEAT_ECC
-                        | HeadsetClientHalConstants.PEER_FEAT_EXTERR
-                        | HeadsetClientHalConstants.PEER_FEAT_CODEC
-                        | HeadsetClientHalConstants.PEER_FEAT_HF_IND
-                        | HeadsetClientHalConstants.PEER_FEAT_ESCO_S4;
-
-        int chldFeatures =
-                HeadsetClientHalConstants.CHLD_FEAT_REL
-                        | HeadsetClientHalConstants.CHLD_FEAT_REL_ACC
-                        | HeadsetClientHalConstants.CHLD_FEAT_REL_X
-                        | HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC
-                        | HeadsetClientHalConstants.CHLD_FEAT_PRIV_X
-                        | HeadsetClientHalConstants.CHLD_FEAT_MERGE
-                        | HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH;
+                PEER_FEAT_3WAY_CALLING
+                        | PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION
+                        | PEER_FEAT_VOICE_RECOGNITION
+                        | PEER_FEAT_INBAND
+                        | PEER_FEAT_VOICE_TAG
+                        | PEER_FEAT_REJECT_CALL
+                        | PEER_FEAT_ENHANCED_CALL_STATUS
+                        | PEER_FEAT_ENHANCED_CALL_CONTROL
+                        | PEER_FEAT_EXTENDED_ERROR_CODES
+                        | PEER_FEAT_CODEC_NEGOTIATION
+                        | PEER_FEAT_HF_INDICATORS
+                        | PEER_FEAT_ESCO_S4;
 
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
-        Set<Integer> features = mHeadsetClientStateMachine.getCurrentAgFeatures();
-
-        // TODO: Uncomment once bug is fixed
-        // assertThat(features.size()).isEqualTo(9);
-
-        assertThat(features.contains(HeadsetClientHalConstants.PEER_FEAT_3WAY)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.PEER_FEAT_VREC)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.PEER_FEAT_REJECT)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.PEER_FEAT_ECC)).isTrue();
-
-        assertThat(features.contains(HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.CHLD_FEAT_REL)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.CHLD_FEAT_REL_ACC)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.CHLD_FEAT_MERGE)).isTrue();
-        assertThat(features.contains(HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH)).isTrue();
+        assertThat(mHeadsetClientStateMachine.getCurrentAgFeatures())
+                .containsExactly(
+                        PEER_FEAT_3WAY_CALLING,
+                        PEER_FEAT_ECHO_CANCELLATION_NOISE_REDUCTION,
+                        PEER_FEAT_VOICE_RECOGNITION,
+                        PEER_FEAT_INBAND,
+                        PEER_FEAT_VOICE_TAG,
+                        PEER_FEAT_REJECT_CALL,
+                        PEER_FEAT_ENHANCED_CALL_STATUS,
+                        PEER_FEAT_ENHANCED_CALL_CONTROL,
+                        PEER_FEAT_EXTENDED_ERROR_CODES,
+                        PEER_FEAT_CODEC_NEGOTIATION,
+                        PEER_FEAT_HF_INDICATORS,
+                        PEER_FEAT_ESCO_S4);
     }
 
     @Test
-    public void testDisconnected_getCurrentAgFeaturesBundle_returnsEmpty() {
-        Bundle bundle = mHeadsetClientStateMachine.getCurrentAgFeaturesBundle();
-        assertThat(bundle.isEmpty()).isTrue();
-    }
-
-    @Test
-    public void testConnected_getCurrentAgFeaturesBundle_returnsSupportedFeatures() {
-        int peerFeatures =
-                HeadsetClientHalConstants.PEER_FEAT_3WAY
-                        | HeadsetClientHalConstants.PEER_FEAT_ECNR
-                        | HeadsetClientHalConstants.PEER_FEAT_VREC
-                        | HeadsetClientHalConstants.PEER_FEAT_INBAND
-                        | HeadsetClientHalConstants.PEER_FEAT_VTAG
-                        | HeadsetClientHalConstants.PEER_FEAT_REJECT
-                        | HeadsetClientHalConstants.PEER_FEAT_ECS
-                        | HeadsetClientHalConstants.PEER_FEAT_ECC
-                        | HeadsetClientHalConstants.PEER_FEAT_EXTERR
-                        | HeadsetClientHalConstants.PEER_FEAT_CODEC
-                        | HeadsetClientHalConstants.PEER_FEAT_HF_IND
-                        | HeadsetClientHalConstants.PEER_FEAT_ESCO_S4;
+    public void testConnected_getCurrentAgChldFeatures_returnsSupportedFeatures() {
+        // Required to proceed to connected
+        int peerFeatures = PEER_FEAT_ENHANCED_CALL_STATUS | PEER_FEAT_HF_INDICATORS;
 
         int chldFeatures =
-                HeadsetClientHalConstants.CHLD_FEAT_REL
-                        | HeadsetClientHalConstants.CHLD_FEAT_REL_ACC
-                        | HeadsetClientHalConstants.CHLD_FEAT_REL_X
-                        | HeadsetClientHalConstants.CHLD_FEAT_HOLD_ACC
-                        | HeadsetClientHalConstants.CHLD_FEAT_PRIV_X
-                        | HeadsetClientHalConstants.CHLD_FEAT_MERGE
-                        | HeadsetClientHalConstants.CHLD_FEAT_MERGE_DETACH;
+                CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL
+                        | CHLD_FEAT_RELEASE_AND_ACCEPT_CALL
+                        | CHLD_FEAT_RELEASE_SPECIFIC_CALL
+                        | CHLD_FEAT_HOLD_AND_ACCEPT_CALL
+                        | CHLD_FEAT_PRIVATE_CONSULTATION_MODE
+                        | CHLD_FEAT_MERGE
+                        | CHLD_FEAT_MERGE_AND_DETACH;
 
         setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
 
-        Bundle bundle = mHeadsetClientStateMachine.getCurrentAgFeaturesBundle();
-
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_3WAY_CALLING))
-                .isTrue();
-        assertThat(
-                        bundle.getBoolean(
-                                BluetoothHeadsetClient
-                                        .EXTRA_AG_FEATURE_ACCEPT_HELD_OR_WAITING_CALL))
-                .isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION))
-                .isTrue();
-        assertThat(
-                        bundle.getBoolean(
-                                BluetoothHeadsetClient
-                                        .EXTRA_AG_FEATURE_RELEASE_HELD_OR_WAITING_CALL))
-                .isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_REJECT_CALL)).isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_RELEASE_AND_ACCEPT))
-                .isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC)).isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE)).isTrue();
-        assertThat(bundle.getBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_MERGE_AND_DETACH))
-                .isTrue();
+        assertThat(mHeadsetClientStateMachine.getCurrentAgChldFeatures())
+                .containsExactly(
+                        CHLD_FEAT_RELEASE_HELD_OR_WAITING_CALL,
+                        CHLD_FEAT_RELEASE_AND_ACCEPT_CALL,
+                        CHLD_FEAT_RELEASE_SPECIFIC_CALL,
+                        CHLD_FEAT_HOLD_AND_ACCEPT_CALL,
+                        CHLD_FEAT_PRIVATE_CONSULTATION_MODE,
+                        CHLD_FEAT_MERGE,
+                        CHLD_FEAT_MERGE_AND_DETACH);
     }
 
     @Test
@@ -1584,7 +1558,7 @@ public class HeadsetClientStateMachineTest {
         // Send a message to trigger SLC connection
         StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        slcEvent.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        slcEvent.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
         slcEvent.device = mDevice;
         mHeadsetClientStateMachine.onStackEvent(slcEvent);
         mTestLooper.dispatchAll();
@@ -1689,7 +1663,7 @@ public class HeadsetClientStateMachineTest {
         event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.device = mDevice;
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
 
@@ -1756,7 +1730,7 @@ public class HeadsetClientStateMachineTest {
         event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.device = mDevice;
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        event.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        event.valueInt2 = PEER_FEAT_ENHANCED_CALL_STATUS;
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
 

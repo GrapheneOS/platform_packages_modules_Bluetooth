@@ -37,7 +37,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.media.AudioManager;
 import android.os.BatteryManager;
-import android.os.Bundle;
 import android.os.HandlerThread;
 import android.os.SystemProperties;
 import android.sysprop.BluetoothProperties;
@@ -786,19 +785,6 @@ public class HeadsetClientService extends ConnectableProfile {
             return 0;
         }
         return sm.getRemoteBatteryLevel();
-    }
-
-    Bundle getCurrentAgFeaturesBundle(BluetoothDevice device) {
-        HeadsetClientStateMachine sm = getStateMachine(device);
-        if (sm == null) {
-            Log.e(TAG, "SM does not exist for device " + device);
-            return null;
-        }
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
-            return null;
-        }
-        return sm.getCurrentAgFeaturesBundle();
     }
 
     Set<Integer> getCurrentAgFeatures(BluetoothDevice device) {

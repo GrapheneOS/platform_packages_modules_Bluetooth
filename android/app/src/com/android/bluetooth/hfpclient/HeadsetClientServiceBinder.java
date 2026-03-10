@@ -40,7 +40,6 @@ import android.bluetooth.BluetoothHeadsetClientCall;
 import android.bluetooth.IBluetoothHeadsetClient;
 import android.content.AttributionSource;
 import android.os.Bundle;
-import android.util.Log;
 
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
@@ -49,6 +48,7 @@ import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /** Handlers for incoming service calls */
 class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
@@ -192,7 +192,6 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
             BluetoothDevice device, boolean allowed, AttributionSource source) {
         HeadsetClientService service = getService(source);
         if (service == null) {
-            Log.w(TAG, "Service handle is null for setAudioRouteAllowed!");
             return;
         }
         service.setAudioRouteAllowed(device, allowed);
@@ -202,7 +201,6 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
     public boolean getAudioRouteAllowed(BluetoothDevice device, AttributionSource source) {
         HeadsetClientService service = getService(source);
         if (service == null) {
-            Log.w(TAG, "Service handle is null for getAudioRouteAllowed!");
             return false;
         }
         return service.getAudioRouteAllowed(device);
@@ -258,7 +256,6 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
             BluetoothDevice device, BluetoothHeadsetClientCall call, AttributionSource source) {
         HeadsetClientService service = getService(source);
         if (service == null) {
-            Log.w(TAG, "service is null");
             return false;
         }
         return service.terminateCall(device, call != null ? call.getUUID() : null);
@@ -377,6 +374,17 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         if (service == null) {
             return null;
         }
-        return service.getCurrentAgFeaturesBundle(device);
+
+        Set<Integer> features = service.getCurrentAgFeatures(device);
+
+        Bundle b = new Bundle();
+        if (features.contains(HeadsetClientHalConstants.PEER_FEAT_VOICE_RECOGNITION)) {
+            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_VOICE_RECOGNITION, true);
+        }
+        if (features.contains(HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_CONTROL)) {
+            b.putBoolean(BluetoothHeadsetClient.EXTRA_AG_FEATURE_ECC, true);
+        }
+
+        return b;
     }
 }

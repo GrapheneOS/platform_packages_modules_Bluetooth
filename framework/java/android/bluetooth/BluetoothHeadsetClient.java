@@ -318,69 +318,15 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
     public static final String EXTRA_VENDOR_EVENT_FULL_ARGS =
             "android.bluetooth.headsetclient.extra.VENDOR_EVENT_FULL_ARGS";
 
-    /* Extras for AG_FEATURES, extras type is boolean */
-    // TODO verify if all of those are actually useful
-    /** AG feature: three way calling. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_3WAY_CALLING =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_3WAY_CALLING";
-
     /** AG feature: voice recognition. */
     @Hide
     public static final String EXTRA_AG_FEATURE_VOICE_RECOGNITION =
             "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_VOICE_RECOGNITION";
 
-    /** AG feature: fetching phone number for voice tagging procedure. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_ATTACH_NUMBER_TO_VT =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_ATTACH_NUMBER_TO_VT";
-
-    /** AG feature: ability to reject incoming call. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_REJECT_CALL =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_REJECT_CALL";
-
     /** AG feature: enhanced call handling (terminate specific call, private consultation). */
     @Hide
     public static final String EXTRA_AG_FEATURE_ECC =
             "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_ECC";
-
-    /** AG feature: response and hold. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_RESPONSE_AND_HOLD =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_RESPONSE_AND_HOLD";
-
-    /** AG call handling feature: accept held or waiting call in three way calling scenarios. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_ACCEPT_HELD_OR_WAITING_CALL =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_ACCEPT_HELD_OR_WAITING_CALL";
-
-    /** AG call handling feature: release held or waiting call in three way calling scenarios. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_RELEASE_HELD_OR_WAITING_CALL =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_RELEASE_HELD_OR_WAITING_CALL";
-
-    /**
-     * AG call handling feature: release active call and accept held or waiting call in three way
-     * calling scenarios.
-     */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_RELEASE_AND_ACCEPT =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_RELEASE_AND_ACCEPT";
-
-    /** AG call handling feature: merge two calls, held and active - multi party conference mode. */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_MERGE =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_MERGE";
-
-    /**
-     * AG call handling feature: merge calls and disconnect from multi party conversation leaving
-     * peers connected to each other. Note that this feature needs to be supported by mobile network
-     * operator as it requires connection and billing transfer.
-     */
-    @Hide
-    public static final String EXTRA_AG_FEATURE_MERGE_AND_DETACH =
-            "android.bluetooth.headsetclient.extra.EXTRA_AG_FEATURE_MERGE_AND_DETACH";
 
     /* Action result codes */
     @Hide public static final int ACTION_RESULT_OK = 0;
@@ -940,9 +886,8 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * @param device remote device
      * @return <code>true</code> if command has been issued successfully; <code>false</code>
      *     otherwise; upon completion HFP sends {@link #ACTION_CALL_CHANGED} intent.
-     *     <p>Feature required for successful execution is being reported by: {@link
-     *     #EXTRA_AG_FEATURE_REJECT_CALL}. This method invocation will fail silently when feature is
-     *     not supported.
+     *     <p>This method invocation will fail silently when the reject call feature is not
+     *     supported.
      */
     @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
@@ -1038,9 +983,8 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      * @param device remote device
      * @return <code>true</code> if command has been issued successfully; <code>false</code>
      *     otherwise; upon completion HFP sends {@link #ACTION_CALL_CHANGED} intent.
-     *     <p>Feature required for successful execution is being reported by: {@link
-     *     #EXTRA_AG_FEATURE_MERGE_AND_DETACH}. This method invocation will fail silently when
-     *     feature is not supported.
+     *     <p>This method invocation will fail silently when the merge and detach feature is not
+     *     supported.
      */
     @Hide
     @RequiresBluetoothConnectPermission

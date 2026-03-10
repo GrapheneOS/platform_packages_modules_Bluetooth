@@ -54,8 +54,8 @@ public class HeadsetClientNativeInterfaceTest {
     @Test
     public void onConnectionStateChanged() {
         int state = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        int peerFeat = HeadsetClientHalConstants.PEER_FEAT_HF_IND;
-        int chldFeat = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        int peerFeat = HeadsetClientHalConstants.PEER_FEAT_HF_INDICATORS;
+        int chldFeat = HeadsetClientHalConstants.PEER_FEAT_ENHANCED_CALL_STATUS;
         mNativeInterface.onConnectionStateChanged(state, peerFeat, chldFeat, TEST_DEVICE_ADDRESS);
 
         ArgumentCaptor<StackEvent> event = ArgumentCaptor.forClass(StackEvent.class);
