@@ -42,6 +42,7 @@
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_hdr.h"
+#include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
@@ -1862,6 +1863,32 @@ tL2C_RCB* l2cu_find_ble_rcb_by_psm(uint16_t psm) {
 
   /* If here, no match found */
   return NULL;
+}
+
+/*******************************************************************************
+ *
+ * Function         is_sdp_connection_limit_reached
+ *
+ * Description      Look for the in use CCBs allocated for SDP and return true if
+ *                  the number of incoming SDP connections reached the limit.
+ *
+ * Returns          Returns true if the number of incoming SDP connections reached the limit.
+ *
+ ******************************************************************************/
+bool is_sdp_connection_limit_reached(const RawAddress& bd_addr) {
+  uint8_t count = 0;
+  for (const tL2C_CCB& ccb : l2cb.ccb_pool) {
+    if (ccb.in_use && (ccb.p_lcb && ccb.p_lcb->remote_bd_addr == bd_addr) &&
+        (ccb.connection_initiator == L2CAP_INITIATOR_REMOTE) &&
+        (ccb.p_rcb && ccb.p_rcb->psm == BT_PSM_SDP)) {
+      count++;
+      if (count >= MAX_SDP_CONNECTIONS) {
+        return true;
+      }
+    }
+  }
+  /* if here, count is less than MAX_SDP_CONNECTIONS */
+  return false;
 }
 
 /*************************************************************************************

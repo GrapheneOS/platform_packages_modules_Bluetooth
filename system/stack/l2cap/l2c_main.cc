@@ -390,6 +390,14 @@ static void process_l2cap_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
             break;
           }
         }
+
+        // Don't allow too many SDP connection requests to the given device
+        if (con_info.psm == BT_PSM_SDP && is_sdp_connection_limit_reached(p_lcb->remote_bd_addr)) {
+          log::warn("Too many SDP connection requests to the device: {}", p_lcb->remote_bd_addr);
+          l2cu_reject_connection(p_lcb, rcid, id, tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES);
+          break;
+        }
+
         tL2C_CCB* p_ccb = l2cu_allocate_ccb(p_lcb, 0);
         if (p_ccb == nullptr) {
           log::error("Unable to allocate CCB");

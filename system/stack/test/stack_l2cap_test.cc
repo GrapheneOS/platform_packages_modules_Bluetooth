@@ -20,24 +20,28 @@
 #include <gtest/gtest.h>
 #include <sys/socket.h>
 
+#include <algorithm>
+
 #include "hci/controller_mock.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_int_types.h"
-#include "stack/btm/internal/btm_api.h"
 #include "stack/include/bt_psm_types.h"
+#include "stack/include/bt_types.h"
+#include "stack/include/btm_status.h"
+#include "stack/include/l2cap_acl_interface.h"
 #include "stack/include/l2cap_controller_interface.h"
 #include "stack/include/l2cap_hci_link_interface.h"
 #include "stack/include/l2cap_module.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/l2cap/l2c_int.h"
+#include "stack/mock/mock_stack_acl.h"
+#include "stack/mock/mock_stack_btm_sec.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 tBTM_CB btm_cb;
 extern tL2C_CB l2cb;
 
-void l2c_link_send_to_lower_br_edr(tL2C_LCB* p_lcb, BT_HDR* p_buf);
-void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf);
-
+using testing::_;
 using testing::Return;
 
 namespace {
@@ -50,6 +54,7 @@ constexpr uint16_t kAclBufferSizeBle = 45;
 class StackL2capTest : public ::testing::Test {
 protected:
   void SetUp() override {
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<bluetooth::hci::testing::MockController>();
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetNumAclPacketBuffers)
@@ -60,13 +65,26 @@ protected:
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetLeBufferSize)
             .WillByDefault(Return(le_sizes));
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBle).WillByDefault(Return(true));
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, GetLeSuggestedDefaultDataLength)
+            .WillByDefault(Return(27));
     l2c_init();
+    test::mock::stack_btm_sec::btm_sec_l2cap_access_req.body =
+            [](const RawAddress& bd_addr, uint16_t, bool, tBTM_SEC_CALLBACK* p_callback,
+               void* p_ref_data) {
+              if (p_callback) {
+                (*p_callback)(bd_addr, BT_TRANSPORT_BR_EDR, p_ref_data, tBTM_STATUS::BTM_SUCCESS);
+              }
+              return tBTM_STATUS::BTM_SUCCESS;
+            };
   }
 
   void TearDown() override {
+    test::mock::stack_btm_sec::btm_sec_l2cap_access_req.body = {};
     l2c_free();
     bluetooth::hci::testing::mock_controller_.reset();
+    test::mock::stack_acl::SetInstance(nullptr);
   }
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 };
 
 TEST_F(StackL2capTest, l2cble_process_data_length_change_event) {
@@ -299,5 +317,100 @@ TEST_F(StackL2capTest, bt_psm_text) {
 
   for (const auto& it : map) {
     bluetooth::log::info("{} {} ", bt_psm_text(it.first), it.second);
+  }
+}
+
+TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
+  // Step 1. Registering the SDP L2CAP server.
+  ASSERT_EQ(L2CA_Register(BT_PSM_SDP,
+                          {
+                                  .pL2CA_ConnectInd_Cb = [](const RawAddress&, uint16_t, uint16_t,
+                                                            uint8_t) {},
+                                  .pL2CA_ConnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
+                                  .pL2CA_ConfigInd_Cb = [](uint16_t, tL2CAP_CFG_INFO*) {},
+                                  .pL2CA_ConfigCfm_Cb = [](uint16_t, uint16_t, tL2CAP_CFG_INFO*) {},
+                                  .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
+                                  .pL2CA_DisconnectCfm_Cb = [](uint16_t, uint16_t) {},
+                                  .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
+                                  .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
+                                  .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},
+                                  .pL2CA_Error_Cb = [](uint16_t, uint16_t) {},
+                                  .pL2CA_CreditBasedConnectInd_Cb = nullptr,
+                                  .pL2CA_CreditBasedConnectCfm_Cb = nullptr,
+                                  .pL2CA_CreditBasedReconfigCompleted_Cb = nullptr,
+                                  .pL2CA_CreditBasedCollisionInd_Cb = nullptr,
+                          },
+                          false, nullptr, 0, 0, 0),
+            BT_PSM_SDP);
+
+  l2c_link_init(kAclBufferCountClassic);
+
+  // Step 2. Configuring the context for an established BR/EDR connection.
+  RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  uint16_t acl_connection_handle = 0x0123;
+  tL2C_LCB* p_sdp_lcb = l2cu_allocate_lcb(bd_addr, false, BT_TRANSPORT_BR_EDR);
+  ASSERT_NE(p_sdp_lcb, nullptr);
+  l2cu_set_lcb_handle(*p_sdp_lcb, acl_connection_handle);
+  p_sdp_lcb->link_state = LST_CONNECTED;
+
+  l2cb.controller_xmit_window = 100;
+
+  // Template for L2CAP connection request
+  uint8_t req_template[] = {
+          0x23,
+          0x01,  // handle (0x0123)
+          0x0c,
+          0x00,  // HCI length (12)
+          0x08,
+          0x00,  // L2CAP length (8)
+          0x01,
+          0x00,  // L2CAP_SIGNALLING_CID (1)
+          L2CAP_CMD_CONN_REQ,
+          0,  // ID
+          0x04,
+          0x00,  // Command length (4)
+          0x01,
+          0x00,  // BT_PSM_SDP (1)
+          0,     // SCID
+          0x00   // SCID
+  };
+
+  for (int i = 0; i < MAX_SDP_CONNECTIONS + 1; ++i) {
+    bool expect_success = (i < MAX_SDP_CONNECTIONS);
+    // acl_send_data_packet_br_edr() will be called twice in success
+    // case (L2CAP_CMD_CONN_RSP & L2CAP_CMD_CONFIG_REQ)
+    EXPECT_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+            .Times(expect_success ? 2 : 1)
+            .WillRepeatedly([expect_success](const RawAddress&, BT_HDR* p_buf) {
+              uint8_t* p = (uint8_t*)(p_buf + 1) + p_buf->offset;
+              p += 8;  // Skip HCI and L2CAP signalling headers
+              uint8_t cmd_code = *p++;
+              if (cmd_code == L2CAP_CMD_CONN_RSP) {
+                p += 7;  // Skip ID(1), Len(2), LCID(2), RCID(2)
+                uint16_t result;
+                STREAM_TO_UINT16(result, p);
+                tL2CAP_CONN expected_result = tL2CAP_CONN::L2CAP_CONN_OK;
+                if (!expect_success) {
+                  expected_result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+                }
+                EXPECT_EQ(static_cast<tL2CAP_CONN>(result), expected_result);
+              } else {
+                EXPECT_TRUE(expect_success);
+              }
+              osi_free(p_buf);
+            });
+
+    req_template[9] = static_cast<uint8_t>(i + 1);
+    req_template[14] = static_cast<uint8_t>(0x40 + i);
+
+    BT_HDR* p_buf = (BT_HDR*)osi_malloc(sizeof(BT_HDR) + sizeof(req_template));
+    p_buf->len = sizeof(req_template);
+    p_buf->offset = 0;
+    std::copy(req_template, req_template + sizeof(req_template),
+              reinterpret_cast<uint8_t*>(p_buf + 1));
+
+    l2c_rcv_acl_data(p_buf);
+    // No free of p_buf here because ownership is passed to the L2CAP stack,
+    // and the mock for the send function is set up to free it.
   }
 }

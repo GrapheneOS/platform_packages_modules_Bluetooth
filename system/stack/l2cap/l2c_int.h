@@ -802,6 +802,7 @@ bool l2c_should_skip_ertm(const RawAddress& bd_addr);
 
 tL2C_RCB* l2cu_allocate_rcb(uint16_t psm);
 tL2C_RCB* l2cu_find_rcb_by_psm(uint16_t psm);
+bool is_sdp_connection_limit_reached(const RawAddress& bd_addr);
 void l2cu_release_rcb(tL2C_RCB* p_rcb);
 void l2cu_release_ble_rcb(tL2C_RCB* p_rcb);
 tL2C_RCB* l2cu_allocate_ble_rcb(uint16_t psm);

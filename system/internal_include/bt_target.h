@@ -265,6 +265,11 @@
 #define MAX_L2CAP_CHANNELS 64
 #endif
 
+/* The maximum number of simultaneous remote initiated SDP connections on given ACL link. */
+#ifndef MAX_SDP_CONNECTIONS
+#define MAX_SDP_CONNECTIONS 5
+#endif
+
 /* The maximum number of simultaneous applications that can register with L2CAP.
  */
 #ifndef MAX_L2CAP_CLIENTS
