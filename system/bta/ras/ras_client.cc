@@ -822,7 +822,7 @@ public:
       }
       uint16_t first_segment_timeout_ms = kFirstSegmentRangingDataTimeoutMs;
       const BtmDevice* p_device = btm_find_dev(tracker->address_);
-      if (p_device && (p_device->conn_params.peripheral_latency >= 2)) {
+      if (p_device && (p_device->ppcp.peripheral_latency >= 2)) {
         first_segment_timeout_ms = kLowPowerFirstSegmentRangingDataTimeoutMs;
       }
       SetTimeOutAlarm(tracker, first_segment_timeout_ms, TimeoutType::FIRST_SEGMENT);

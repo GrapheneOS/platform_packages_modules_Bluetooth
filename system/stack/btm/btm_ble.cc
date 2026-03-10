@@ -190,13 +190,11 @@ bool BTM_GetRemoteDeviceName(const RawAddress& bd_addr, BD_NAME bd_name) {
 
 /********************************************************
  *
- * Function         BTM_BleSetPrefConnParams
+ * Function         BTM_BleSetPpcp
  *
  * Description      Set a peripheral's preferred connection parameters
  *
  * Parameters:      bd_addr          - BD address of the peripheral
- *                  scan_interval: scan interval
- *                  scan_window: scan window
  *                  min_conn_int     - minimum preferred connection interval
  *                  max_conn_int     - maximum preferred connection interval
  *                  peripheral_latency    - preferred peripheral latency
@@ -205,9 +203,8 @@ bool BTM_GetRemoteDeviceName(const RawAddress& bd_addr, BD_NAME bd_name) {
  * Returns          void
  *
  ******************************************************************************/
-void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
-                              uint16_t max_conn_int, uint16_t peripheral_latency,
-                              uint16_t supervision_tout) {
+void BTM_BleSetPpcp(const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                    uint16_t peripheral_latency, uint16_t supervision_tout) {
   BtmDevice* p_device = btm_get_dev(bd_addr);
 
   log::verbose("min:{},max:{},latency:{},tout:{}", min_conn_int, max_conn_int, peripheral_latency,
@@ -225,27 +222,93 @@ void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
        */
       if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF || max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
         if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_device->conn_params.min_conn_int = min_conn_int;
+          p_device->ppcp.min_conn_int = min_conn_int;
         } else {
-          p_device->conn_params.min_conn_int = max_conn_int;
+          p_device->ppcp.min_conn_int = max_conn_int;
         }
 
         if (max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_device->conn_params.max_conn_int = max_conn_int;
+          p_device->ppcp.max_conn_int = max_conn_int;
         } else {
-          p_device->conn_params.max_conn_int = min_conn_int;
+          p_device->ppcp.max_conn_int = min_conn_int;
         }
 
         if (peripheral_latency != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_device->conn_params.peripheral_latency = peripheral_latency;
+          p_device->ppcp.peripheral_latency = peripheral_latency;
         } else {
-          p_device->conn_params.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
+          p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
         }
 
         if (supervision_tout != BTM_BLE_CONN_PARAM_UNDEF) {
-          p_device->conn_params.supervision_tout = supervision_tout;
+          p_device->ppcp.supervision_tout = supervision_tout;
         } else {
-          p_device->conn_params.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
+          p_device->ppcp.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
+        }
+      }
+
+    } else {
+      log::error("Unknown Device, setting rejected");
+    }
+  } else {
+    log::error("Illegal Connection Parameters");
+  }
+}
+
+/********************************************************
+ *
+ * Function         BTM_BleSetAppPrefConnParams
+ *
+ * Description      Set app-requested connection parameters
+ *
+ * Parameters:      bd_addr          - BD address of the peripheral
+ *                  min_conn_int     - minimum preferred connection interval
+ *                  max_conn_int     - maximum preferred connection interval
+ *                  peripheral_latency    - preferred peripheral latency
+ *                  supervision_tout - preferred supervision timeout
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void BTM_BleSetAppPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
+                                 uint16_t max_conn_int, uint16_t peripheral_latency,
+                                 uint16_t supervision_tout) {
+  BtmDevice* p_device = btm_get_dev(bd_addr);
+
+  log::verbose("min:{},max:{},latency:{},tout:{}", min_conn_int, max_conn_int, peripheral_latency,
+               supervision_tout);
+
+  if (BTM_BLE_ISVALID_PARAM(min_conn_int, BTM_BLE_CONN_INT_MIN, BTM_BLE_CONN_INT_MAX) &&
+      BTM_BLE_ISVALID_PARAM(max_conn_int, BTM_BLE_CONN_INT_MIN, BTM_BLE_CONN_INT_MAX) &&
+      BTM_BLE_ISVALID_PARAM(supervision_tout, BTM_BLE_CONN_SUP_TOUT_MIN,
+                            BTM_BLE_CONN_SUP_TOUT_MAX) &&
+      (peripheral_latency <= BTM_BLE_CONN_LATENCY_MAX ||
+       peripheral_latency == BTM_BLE_CONN_PARAM_UNDEF)) {
+    if (p_device) {
+      p_device->has_app_pref_conn_params = true;
+
+      if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF || max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+        if (min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.min_conn_int = min_conn_int;
+        } else {
+          p_device->app_pref_conn_params.min_conn_int = max_conn_int;
+        }
+
+        if (max_conn_int != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.max_conn_int = max_conn_int;
+        } else {
+          p_device->app_pref_conn_params.max_conn_int = min_conn_int;
+        }
+
+        if (peripheral_latency != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.peripheral_latency = peripheral_latency;
+        } else {
+          p_device->app_pref_conn_params.peripheral_latency = BTM_BLE_CONN_PERIPHERAL_LATENCY_DEF;
+        }
+
+        if (supervision_tout != BTM_BLE_CONN_PARAM_UNDEF) {
+          p_device->app_pref_conn_params.supervision_tout = supervision_tout;
+        } else {
+          p_device->app_pref_conn_params.supervision_tout = BTM_BLE_CONN_TIMEOUT_DEF;
         }
       }
 

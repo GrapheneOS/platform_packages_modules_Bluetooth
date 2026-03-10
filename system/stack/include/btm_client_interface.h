@@ -97,9 +97,11 @@ struct btm_client_interface_t {
                                                       uint16_t tx_pdu_length,
                                                       bool is_privileged_client);
     void (*BTM_BleReadControllerFeatures)(tBTM_BLE_CTRL_FEATURES_CBACK* p_vsc_cback);
-    void (*BTM_BleSetPrefConnParams)(const RawAddress& bd_addr, uint16_t min_conn_int,
-                                     uint16_t max_conn_int, uint16_t peripheral_latency,
-                                     uint16_t supervision_tout);
+    void (*BTM_BleSetPpcp)(const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                           uint16_t peripheral_latency, uint16_t supervision_tout);
+    void (*BTM_BleSetAppPrefConnParams)(const RawAddress& bd_addr, uint16_t min_conn_int,
+                                        uint16_t max_conn_int, uint16_t peripheral_latency,
+                                        uint16_t supervision_tout);
     [[nodiscard]] bool (*BTM_UseLeLink)(const RawAddress& bd_addr);
     [[nodiscard]] bool (*BTM_IsRemoteVersionReceived)(const RawAddress& remote_bda);
     void (*BTM_SetConsolidationCallback)(BTM_CONSOLIDATION_CB* cb);
