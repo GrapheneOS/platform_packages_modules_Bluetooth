@@ -90,40 +90,46 @@ hci_role_t L2CA_GetBleConnRole(const RawAddress& bd_addr) {
   return p_lcb->LinkRole();
 }
 
-uint16_t L2CA_GetBleSubrateFactor(const RawAddress& bd_addr) {
+static tL2C_LCB* l2cble_find_lcb(const RawAddress& bd_addr) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
-  if (p_lcb == nullptr) {
-    log::error("lcb for {} is not available", bd_addr);
-    return 0;
-  }
-  return p_lcb->SubrateFactor();
+  return p_lcb;
+}
+
+/*******************************************************************************
+ *
+ * Function         l2cble_init_ccb_coc
+ *
+ * Description      Helper to initialize le related vars
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+static void l2cble_init_ccb_coc(tL2C_CCB* p_ccb, uint16_t mps) {
+  p_ccb->tx_mps = mps;
+  p_ccb->ble_sdu = nullptr;
+  p_ccb->ble_sdu_length = 0;
+  p_ccb->is_first_seg = true;
+  p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+}
+
+uint16_t L2CA_GetBleSubrateFactor(const RawAddress& bd_addr) {
+  tL2C_LCB* p_lcb = l2cble_find_lcb(bd_addr);
+  return p_lcb ? p_lcb->SubrateFactor() : 0;
 }
 
 uint16_t L2CA_GetBleConnInterval(const RawAddress& bd_addr) {
-  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
-  if (p_lcb == nullptr) {
-    log::error("lcb for {} is not available", bd_addr);
-    return 0;
-  }
-  return p_lcb->ConnInterval();
+  tL2C_LCB* p_lcb = l2cble_find_lcb(bd_addr);
+  return p_lcb ? p_lcb->ConnInterval() : 0;
 }
 
 uint16_t L2CA_GetBlePeriphLatency(const RawAddress& bd_addr) {
-  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
-  if (p_lcb == nullptr) {
-    log::error("lcb for {} is not available", bd_addr);
-    return 0;
-  }
-  return p_lcb->PeriphLatency();
+  tL2C_LCB* p_lcb = l2cble_find_lcb(bd_addr);
+  return p_lcb ? p_lcb->PeriphLatency() : 0;
 }
 
 uint16_t L2CA_GetBleSupervisionTimeout(const RawAddress& bd_addr) {
-  tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
-  if (p_lcb == nullptr) {
-    log::error("lcb for {} is not available", bd_addr);
-    return 0;
-  }
-  return p_lcb->SupervisionTimeout();
+  tL2C_LCB* p_lcb = l2cble_find_lcb(bd_addr);
+  return p_lcb ? p_lcb->SupervisionTimeout() : 0;
 }
 
 /* We are certainly connected, and we want to move forward with notifying all upper layers that this
@@ -520,11 +526,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           temp_p_ccb->peer_conn_cfg.mps = mps;
           temp_p_ccb->peer_conn_cfg.credits = initial_credit;
 
-          temp_p_ccb->tx_mps = mps;
-          temp_p_ccb->ble_sdu = NULL;
-          temp_p_ccb->ble_sdu_length = 0;
-          temp_p_ccb->is_first_seg = true;
-          temp_p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+          l2cble_init_ccb_coc(temp_p_ccb, mps);
 
           /* This list will be used to prepare response */
           p_lcb->pending_ecoc_connection_cids[i] = temp_p_ccb->local_cid;
@@ -675,11 +677,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         if (temp_p_ccb->remote_cid == 0) {
           l2c_csm_execute(temp_p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG, &con_info);
         } else {
-          temp_p_ccb->tx_mps = mps;
-          temp_p_ccb->ble_sdu = NULL;
-          temp_p_ccb->ble_sdu_length = 0;
-          temp_p_ccb->is_first_seg = true;
-          temp_p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+          l2cble_init_ccb_coc(temp_p_ccb, mps);
           temp_p_ccb->peer_conn_cfg.mtu = mtu;
           temp_p_ccb->peer_conn_cfg.mps = mps;
           temp_p_ccb->peer_conn_cfg.credits = initial_credit;
@@ -860,11 +858,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       p_ccb->peer_conn_cfg.mps = mps;
       p_ccb->peer_conn_cfg.credits = initial_credit;
 
-      p_ccb->tx_mps = mps;
-      p_ccb->ble_sdu = NULL;
-      p_ccb->ble_sdu_length = 0;
-      p_ccb->is_first_seg = true;
-      p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+      l2cble_init_ccb_coc(p_ccb, mps);
 
       p_ccb->connection_initiator = L2CAP_INITIATOR_REMOTE;
 
@@ -906,11 +900,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
         if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::CONN_OK)) {
           if (validate_l2cap_params(p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps)) {
-            p_ccb->tx_mps = p_ccb->peer_conn_cfg.mps;
-            p_ccb->ble_sdu = NULL;
-            p_ccb->ble_sdu_length = 0;
-            p_ccb->is_first_seg = true;
-            p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
+            l2cble_init_ccb_coc(p_ccb, p_ccb->peer_conn_cfg.mps);
             l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
           } else {
             con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
@@ -1239,6 +1229,19 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
   /* ignore rx_data len for now */
 }
 
+static bool is_valid_ble_ccb(tL2C_CCB* p_ccb) {
+  if (!p_ccb) {
+    return false;
+  }
+
+  if (p_ccb->p_lcb && p_ccb->p_lcb->transport != BT_TRANSPORT_LE) {
+    log::warn("LE link doesn't exist");
+    return false;
+  }
+
+  return true;
+}
+
 /*******************************************************************************
  *
  * Function         l2cble_credit_based_conn_req
@@ -1250,12 +1253,7 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
  *
  ******************************************************************************/
 void l2cble_credit_based_conn_req(tL2C_CCB* p_ccb) {
-  if (!p_ccb) {
-    return;
-  }
-
-  if (p_ccb->p_lcb && p_ccb->p_lcb->transport != BT_TRANSPORT_LE) {
-    log::warn("LE link doesn't exist");
+  if (!is_valid_ble_ccb(p_ccb)) {
     return;
   }
 
@@ -1264,7 +1262,6 @@ void l2cble_credit_based_conn_req(tL2C_CCB* p_ccb) {
   } else {
     l2cu_send_peer_ble_credit_based_conn_req(p_ccb);
   }
-  return;
 }
 
 /*******************************************************************************
@@ -1278,17 +1275,11 @@ void l2cble_credit_based_conn_req(tL2C_CCB* p_ccb) {
  *
  ******************************************************************************/
 void l2cble_credit_based_conn_res(tL2C_CCB* p_ccb, tL2CAP_LE_RESULT_CODE result) {
-  if (!p_ccb) {
-    return;
-  }
-
-  if (p_ccb->p_lcb && p_ccb->p_lcb->transport != BT_TRANSPORT_LE) {
-    log::warn("LE link doesn't exist");
+  if (!is_valid_ble_ccb(p_ccb)) {
     return;
   }
 
   l2cu_send_peer_ble_credit_based_conn_res(p_ccb, result);
-  return;
 }
 
 /*******************************************************************************
@@ -1302,17 +1293,11 @@ void l2cble_credit_based_conn_res(tL2C_CCB* p_ccb, tL2CAP_LE_RESULT_CODE result)
  *
  ******************************************************************************/
 void l2cble_send_flow_control_credit(tL2C_CCB* p_ccb, uint16_t credit_value) {
-  if (!p_ccb) {
-    return;
-  }
-
-  if (p_ccb->p_lcb && p_ccb->p_lcb->transport != BT_TRANSPORT_LE) {
-    log::warn("LE link doesn't exist");
+  if (!is_valid_ble_ccb(p_ccb)) {
     return;
   }
 
   l2cu_send_peer_ble_flow_control_credit(p_ccb, credit_value);
-  return;
 }
 
 /*******************************************************************************
@@ -1327,17 +1312,11 @@ void l2cble_send_flow_control_credit(tL2C_CCB* p_ccb, uint16_t credit_value) {
  ******************************************************************************/
 void l2cble_send_peer_disc_req(tL2C_CCB* p_ccb) {
   log::verbose("");
-  if (!p_ccb) {
-    return;
-  }
-
-  if (p_ccb->p_lcb && p_ccb->p_lcb->transport != BT_TRANSPORT_LE) {
-    log::warn("LE link doesn't exist");
+  if (!is_valid_ble_ccb(p_ccb)) {
     return;
   }
 
   l2cu_send_peer_ble_credit_based_disconn_req(p_ccb);
-  return;
 }
 
 /*******************************************************************************
@@ -1385,7 +1364,6 @@ static void l2cble_sec_comp(RawAddress bda, tBT_TRANSPORT transport, void* /* p_
         }
       } else {
         log::verbose("MITM Protection not required");
-
         (*(p_buf->p_callback))(bda, BT_TRANSPORT_LE, p_buf->p_ref_data, btm_status);
       }
       osi_free(p_buf);
