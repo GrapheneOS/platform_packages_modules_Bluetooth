@@ -23,6 +23,8 @@ import android.bluetooth.BluetoothLeAudio
 import android.bluetooth.BluetoothLeAudioCodecStatus
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
+import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Context
@@ -227,6 +229,31 @@ class LeAudio(val context: Context) : LeAudioImplBase(), Closeable {
             else -> {
                 BluetoothLeAudio.GROUP_STREAM_STATUS_IDLE
             }
+        }
+    }
+
+    override fun leAudioSetConnectionPolicy(
+        request: LeAudioSetConnectionPolicyRequest,
+        responseObserver: StreamObserver<Empty>,
+    ) {
+        grpcUnary(scope, responseObserver) {
+            val policy =
+                when (request.policy) {
+                    LeAudioConnectionPolicy.LE_AUDIO_CONNECTION_POLICY_ALLOWED ->
+                        CONNECTION_POLICY_ALLOWED
+                    LeAudioConnectionPolicy.LE_AUDIO_CONNECTION_POLICY_FORBIDDEN ->
+                        CONNECTION_POLICY_FORBIDDEN
+                    else -> {
+                        throw Status.INVALID_ARGUMENT.withDescription("Invalid connection policy")
+                            .asRuntimeException()
+                    }
+                }
+
+            val device = request.connection.toBluetoothDevice(bluetoothAdapter)
+
+            bluetoothLeAudio.setConnectionPolicy(device, policy)
+
+            Empty.getDefaultInstance()
         }
     }
 
