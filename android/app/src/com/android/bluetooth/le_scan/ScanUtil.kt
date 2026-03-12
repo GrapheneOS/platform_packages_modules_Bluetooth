@@ -501,6 +501,10 @@ object ScanUtil {
     fun convertAllowanceToRemainingTime(allowance: Duration, scanMode: Int) =
         allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode)
 
+    @JvmStatic
+    fun convertRealTimeToAllowance(usageTime: Long, scanMode: Int) =
+        usageTime.milliseconds / WEIGHT_LOW_LATENCY * weightForScanMode(scanMode)
+
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
         if (this.size < prefix.size) {
             return false

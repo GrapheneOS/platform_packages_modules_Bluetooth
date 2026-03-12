@@ -18,19 +18,23 @@ package com.android.bluetooth.le_scan
 
 import android.bluetooth.le.ScanSettings
 import android.os.Handler
+import android.util.ArraySet
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.convertAllowanceToRemainingTime
+import com.android.bluetooth.le_scan.ScanUtil.convertRealTimeToAllowance
 import com.android.bluetooth.le_scan.ScanUtil.getScanAllowance
 import com.android.bluetooth.le_scan.ScanUtil.isDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isForceDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
 import com.android.bluetooth.le_scan.ScanUtil.scanModeToString
+import com.android.bluetooth.util.TimeProvider
 import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanThrottler"
 
@@ -42,6 +46,7 @@ class ScanThrottler(
     private val scanManager: ScanManager,
     private val adapterService: AdapterService,
     private val handler: Handler,
+    private val timeProvider: TimeProvider,
 ) {
 
     // When scan mode is throttled using scan allowance, a delayed record usage job will
@@ -57,7 +62,7 @@ class ScanThrottler(
     @VisibleForTesting val backgroundUidThrottleRunnables = HashMap<Int, Runnable>()
     @VisibleForTesting var pendingScreenOffThrottleTask: Runnable? = null
 
-    class ScanAllowanceLedger {
+    class ScanAllowanceLedger(var refillTimestamp: Long) {
         var spentScanAllowance = Duration.ZERO
     }
 
@@ -273,20 +278,22 @@ class ScanThrottler(
     fun applyAllowanceThrottling(client: ScanClient, targetScanMode: Int): Boolean {
         val ledger = client.appScanStats.scanAllowanceLedger
         if (scanManager.hasPrivilegedPermission(client) || scanManager.isAppForegroundUi(client)) {
+            removeRecordUsageRunnable(client)
             return client.updateScanMode(targetScanMode)
         }
+        val remainingAllowance = getScanAllowance() - ledger.spentScanAllowance
         if (
             targetScanMode != ScanSettings.SCAN_MODE_SCREEN_OFF &&
-                ledger.spentScanAllowance < getScanAllowance()
+                remainingAllowance > Duration.ZERO
         ) {
-            val remainingAllowance = getScanAllowance() - ledger.spentScanAllowance
             Log.d(
                 TAG,
                 "Apply scan mode $targetScanMode with available scan allowance $remainingAllowance",
             )
             return applyModeAndScheduleNextJob(client, targetScanMode, ledger, remainingAllowance)
         }
-        recordUsageRunnables.remove(client)?.let { handler.removeCallbacks(it) }
+        Log.d(TAG, "Apply scan mode to SCAN_MODE_SCREEN_OFF [allowance: $remainingAllowance]")
+        removeRecordUsageRunnable(client)
         return client.updateScanMode(ScanSettings.SCAN_MODE_SCREEN_OFF)
     }
 
@@ -304,7 +311,7 @@ class ScanThrottler(
         // Schedule the refill
         postDelayedTask(client.appUid, refillRunnables, delay) {
             refillAllowance(client, ledger)
-            scanManager.onScanAllowanceChanged()
+            scanManager.onScanAllowanceRefilled(client.appUid)
         }
         Log.d(
             TAG,
@@ -319,16 +326,21 @@ class ScanThrottler(
         allowance: Duration,
     ): Boolean {
         val remainingTime = convertAllowanceToRemainingTime(allowance, targetScanMode)
+        client.startUseAllowanceTimestamp = timeProvider.elapsedRealtime()
 
         // Replace it if the next record usage job is pending
         recordUsageRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         postDelayedTask(client, recordUsageRunnables, remainingTime) {
             recordUsage(client, ledger, allowance) // Lock in the time spent
-            scanManager.onScanAllowanceChanged()
+            scanManager.onScanAllowanceConsumed(client.appUid)
             scheduleAllowanceRefill(
                 client,
                 ledger,
-                maxOf(ALLOWANCE_REFILL_WINDOW - remainingTime, Duration.ZERO),
+                maxOf(
+                    ALLOWANCE_REFILL_WINDOW -
+                        (timeProvider.elapsedRealtime() - ledger.refillTimestamp).milliseconds,
+                    Duration.ZERO,
+                ),
             )
         }
         Log.d(
@@ -347,13 +359,54 @@ class ScanThrottler(
         )
     }
 
+    fun recordInflightAllowanceUsage(): Set<Int> =
+        recordUsageRunnables.keys
+            .groupBy { it.appUid }
+            .onEach { (uid, clients) -> recordInflightAllowanceUsage(uid, clients.toSet()) }
+            .keys
+
+    fun recordInflightAllowanceUsage(uid: Int): Boolean {
+        val clients = recordUsageRunnables.keys.filter { it.appUid == uid }.toSet()
+        return recordInflightAllowanceUsage(uid, clients)
+    }
+
+    fun recordInflightAllowanceUsage(uid: Int, clients: Set<ScanClient>): Boolean {
+        if (clients.isEmpty()) return false
+        val ledger = clients.iterator().next().appScanStats.scanAllowanceLedger
+        val inflightAllowanceUsage = getInflightAllowanceUsage(clients)
+        ledger.spentScanAllowance += inflightAllowanceUsage
+        Log.d(
+            TAG,
+            "Record Inflight Allowance Usage $inflightAllowanceUsage for app ${uid}, " +
+                "total spent: ${ledger.spentScanAllowance}",
+        )
+        return true
+    }
+
+    private fun getInflightAllowanceUsage(clients: Set<ScanClient>): Duration =
+        clients.maxOf { client ->
+            convertRealTimeToAllowance(
+                client.startUseAllowanceTimestamp?.let { timeProvider.elapsedRealtime() - it }
+                    ?: 0L,
+                client.settings.scanMode,
+            )
+        }
+
     private fun refillAllowance(client: ScanClient, ledger: ScanAllowanceLedger) {
         ledger.spentScanAllowance = Duration.ZERO
+        ledger.refillTimestamp = timeProvider.elapsedRealtime()
         Log.d(TAG, "Scan Allowance Refilled for app ${client.appUid} scanner ${client.scannerId}")
     }
 
     fun removeRecordUsageRunnable(client: ScanClient) {
-        recordUsageRunnables.remove(client)?.let { handler.removeCallbacks(it) }
+        recordUsageRunnables.remove(client)?.let {
+            handler.removeCallbacks(it)
+            Log.d(
+                TAG,
+                "Remove record allowance usage job for app ${client.appUid} scanner ${client.scannerId}",
+            )
+        }
+        client.startUseAllowanceTimestamp = null
     }
 
     companion object {
