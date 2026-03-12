@@ -188,7 +188,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
           .ctrl_cback = base::Bind(ctrl_cb),
           .msg_cback = base::Bind(msg_cb),
           .conn = (is_initiator ? AVCT_ROLE_INITIATOR : AVCT_ROLE_ACCEPTOR),
-          .control = (uint8_t)(is_controller ? AVCT_CONTROL : AVCT_TARGET),
+          .control = (uint8_t)(is_controller ? AVRC_CT_CONTROL : AVRC_CT_TARGET),
   };
 
   appl_info->pL2CA_ConnectInd_Cb(kDummyRemoteAddr, kDummyCid, 0, kDummyId);

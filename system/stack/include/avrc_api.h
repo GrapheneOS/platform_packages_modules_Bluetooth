@@ -57,7 +57,7 @@
 /* 0x11 bad parameter   */
 #define AVRC_BAD_PARAM 0x11
 
-/* Control role - same as AVCT_TARGET/AVCT_CONTROL */
+/* Control role - same as AVCT_TARGET/AVCT_CONTROL/AVCT_PASSIVE */
 /* target  */
 #define AVRC_CT_TARGET 1
 /* controller  */
