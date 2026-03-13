@@ -3235,7 +3235,7 @@ static void btif_av_handle_bta_av_event(uint8_t peer_sep, const BtifAvEvent& bti
       if (btif_av_src_sink_coexist_enabled()) {
         if (peer_sep == AVDT_TSEP_INVALID) {
           const tBTA_AV_REMOTE_CMD& rc_rmt_cmd = p_data->remote_cmd;
-          btif_rc_get_addr_by_handle(rc_rmt_cmd.rc_handle, peer_address);
+          peer_address = btif_rc_get_addr_by_handle(rc_rmt_cmd.rc_handle);
           if (peer_address == RawAddress::kEmpty) {
             peer_address = btif_av_source.ActivePeer();
             if (peer_address == RawAddress::kEmpty) {

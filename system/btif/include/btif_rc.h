@@ -126,7 +126,7 @@ typedef union {
 // The opcode determines how to determine the data in the union. Context is
 // used to track which requests have which labels
 struct rc_transaction_context_t {
-  RawAddress rc_addr;
+  RawAddress bd_addr;
   uint8_t label;
   uint8_t opcode;
   rc_command_context_t command;
@@ -145,12 +145,12 @@ struct rc_transaction_set_t {
 };
 
 struct btif_rc_device_cb_t {
+  RawAddress bd_addr;
   uint8_t rc_handle;
   tBTA_AV_FEAT rc_features;
   uint16_t rc_cover_art_psm;  // AVRCP-BIP psm
   btrc_connection_state_t rc_state;
   btrc_connection_state_t br_state;  // Browsing channel state.
-  RawAddress rc_addr;
   unsigned int rc_volume;
   uint8_t rc_vol_label;
   list_t* rc_supported_event_list;
@@ -184,7 +184,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data);
 uint8_t btif_rc_get_connected_peer_handle(const RawAddress& peer_addr);
 bool btif_rc_is_connected_peer(const RawAddress& peer_addr);
 void btif_rc_check_pending_cmd(const RawAddress& peer_addr);
-void btif_rc_get_addr_by_handle(uint8_t handle, RawAddress& rc_addr);
+RawAddress btif_rc_get_addr_by_handle(uint8_t handle);
 void btif_debug_rc_dump(int fd);
 
 namespace bluetooth {
