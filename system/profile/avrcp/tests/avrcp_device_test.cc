@@ -1260,10 +1260,33 @@ TEST_F(AvrcpDeviceTest, volumeRejectedTest) {
   EXPECT_CALL(response_cb, Call(_, false, matchPacket(std::move(reg_notif)))).Times(1);
   test_device->RegisterVolumeChanged();
 
+  EXPECT_CALL(response_cb, Call(_, _, _)).Times(0);
+
+  // Absolute volume disabled
+  EXPECT_CALL(vol_interface, DeviceConnected(test_device->GetAddress())).Times(1);
+
   auto response = TestAvrcpPacket::Make(rejected_volume_changed_notification);
   SendMessage(1, response);
+}
+
+TEST_F(AvrcpDeviceTest, volumeNotImplementedTest) {
+  MockMediaInterface interface;
+  NiceMock<MockA2dpInterface> a2dp_interface;
+  MockVolumeInterface vol_interface;
+
+  test_device->RegisterInterfaces(&interface, &a2dp_interface, &vol_interface, nullptr);
+
+  auto reg_notif = RegisterNotificationRequestBuilder::MakeBuilder(Event::VOLUME_CHANGED, 0);
+  EXPECT_CALL(response_cb, Call(_, false, matchPacket(std::move(reg_notif)))).Times(1);
+  test_device->RegisterVolumeChanged();
 
   EXPECT_CALL(response_cb, Call(_, _, _)).Times(0);
+
+  // Absolute volume disabled
+  EXPECT_CALL(vol_interface, DeviceConnected(test_device->GetAddress())).Times(1);
+
+  auto response = TestAvrcpPacket::Make(not_implemented_volume_changed_notification);
+  SendMessage(1, response);
 }
 
 TEST_F(AvrcpDeviceTest, setVolumeOnceTest) {
