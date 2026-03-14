@@ -3971,6 +3971,89 @@ public class ActiveDeviceManagerTest {
         assertThat(mActiveDeviceManager.getLeAudioActiveDevice()).isNull();
     }
 
+    /**
+     * LE Audio device is disconnected. The fallback device is the same device (connected as Hearing
+     * Aid). Verify that stopAudio is true when removing the active device.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect same device for Hearing Aid and LE Audio.
+     * 2. Set LE Audio device as active.
+     * 3. Disconnect LE Audio device.
+     * 4. Verify stopAudio is true when removing the active device.
+     * </pre>
+     */
+    @Test
+    public void leAudioDisconnected_fallbackToHearingAid_sameDevice_stopAudioIsTrue() {
+        doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
+        doReturn(List.of(mDualModeHearingAidDevice))
+                .when(mLeAudioService)
+                .getGroupDevices(mDualModeHearingAidDevice);
+        doReturn(mDualModeHearingAidDevice)
+                .when(mStorage)
+                .getMostRecentlyConnectedDeviceInList(any());
+
+        // Connect same device for Hearing Aid and LE Audio
+        hearingAidConnected(mDualModeHearingAidDevice);
+        leAudioConnected(mDualModeHearingAidDevice);
+
+        leAudioActiveDeviceChanged(mDualModeHearingAidDevice);
+        mTestLooper.dispatchAll();
+
+        Mockito.clearInvocations(mA2dpService, mHearingAidService, mLeAudioService);
+
+        leAudioDisconnected(mDualModeHearingAidDevice);
+        mTestLooper.dispatchAll();
+
+        // stopAudio should be true because recentlyRemovedDevice == fallback device
+        verify(mA2dpService).removeActiveDevice(true);
+        verify(mLeAudioService).removeActiveDevice(false); // !stopAudio -> false
+        verify(mHearingAidService).setActiveDevice(mDualModeHearingAidDevice);
+    }
+
+    /**
+     * LE Audio device is disconnected. The fallback device is the same device (connected as Hearing
+     * Aid), but there are multiple Hearing Aid devices connected. Verify that stopAudio is false
+     * when removing the active device.
+     *
+     * <pre>
+     * Steps:
+     * 1. Connect two Hearing Aid devices.
+     * 2. Connect one of them as LE Audio.
+     * 3. Set LE Audio device as active.
+     * 4. Disconnect LE Audio device.
+     * 5. Verify stopAudio is false when removing the active device.
+     * </pre>
+     */
+    @Test
+    public void leAudioDisconnected_fallbackToHearingAid_multipleConnected_stopAudioIsFalse() {
+        doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
+        doReturn(List.of(mDualModeHearingAidDevice))
+                .when(mLeAudioService)
+                .getGroupDevices(mDualModeHearingAidDevice);
+        doReturn(mDualModeHearingAidDevice)
+                .when(mStorage)
+                .getMostRecentlyConnectedDeviceInList(any());
+
+        // Connect two Hearing Aid devices
+        hearingAidConnected(mHearingAidDevice);
+        hearingAidConnected(mDualModeHearingAidDevice);
+        leAudioConnected(mDualModeHearingAidDevice);
+
+        leAudioActiveDeviceChanged(mDualModeHearingAidDevice);
+        mTestLooper.dispatchAll();
+
+        Mockito.clearInvocations(mA2dpService, mHearingAidService, mLeAudioService);
+
+        leAudioDisconnected(mDualModeHearingAidDevice);
+        mTestLooper.dispatchAll();
+
+        // stopAudio should be false because connectedHearingAidDevices.size() > 1
+        verify(mA2dpService).removeActiveDevice(false);
+        verify(mLeAudioService).removeActiveDevice(true); // !stopAudio -> true
+        verify(mHearingAidService).setActiveDevice(mDualModeHearingAidDevice);
+    }
+
     /** Helper to indicate A2dp connected for a device. */
     private void a2dpConnected(BluetoothDevice device, boolean supportHfp) {
         doReturn(supportHfp ? CONNECTION_POLICY_ALLOWED : CONNECTION_POLICY_UNKNOWN)
