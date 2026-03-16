@@ -80,7 +80,6 @@ namespace android {
 const jint INVALID_FD = -1;
 
 static jmethodID method_oobDataReceivedCallback;
-static jmethodID method_stateChangeCallback;
 static jmethodID method_adapterPropertyChangedCallback;
 static jmethodID method_devicePropertyChangedCallback;
 static jmethodID method_deviceFoundCallback;
@@ -129,22 +128,6 @@ bool isCallbackThread() {
                sHaveCallbackThread, curThread, sCallbackThread);
   }
   return isValid;
-}
-
-static void adapter_state_change_callback(bt_state_t status) {
-  std::shared_lock<std::shared_timed_mutex> lock(jniObjMutex);
-  if (!sJniCallbacksObj) {
-    log::error("JNI obj is null. Failed to call JNI callback");
-    return;
-  }
-
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid()) {
-    return;
-  }
-  log::verbose("Status is: {}", status);
-
-  sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_stateChangeCallback, (jint)status);
 }
 
 static int get_properties(int num_properties, bt_property_t* properties, jintArray* types,
@@ -768,7 +751,6 @@ static void energy_info_recv_callback(bt_activity_energy_info* p_energy_info,
 
 static bt_callbacks_t sBluetoothCallbacks = {
         sizeof(sBluetoothCallbacks),
-        adapter_state_change_callback,
         adapter_properties_callback,
         remote_device_properties_callback,
         device_found_callback,
@@ -1964,7 +1946,6 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
   const JNIJavaMethod javaMethods[] = {
           {"oobDataReceivedCallback", "(ILandroid/bluetooth/OobData;)V",
            &method_oobDataReceivedCallback},
-          {"stateChangeCallback", "(I)V", &method_stateChangeCallback},
           {"adapterPropertyChangedCallback", "([I[[B)V", &method_adapterPropertyChangedCallback},
           {"discoveryStateChangeCallback", "(I)V", &method_discoveryStateChangeCallback},
           {"devicePropertyChangedCallback", "([BI[I[[B)V", &method_devicePropertyChangedCallback},

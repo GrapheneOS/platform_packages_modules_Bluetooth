@@ -435,7 +435,6 @@ public class AdapterServiceTest {
         }
 
         verify(mNativeInterface).enable(any());
-        mAdapter.stateChangeCallback(AbstractionLayer.BT_STATE_ON);
         syncHandler(AdapterState.BLE_STARTED);
         verifyStateChange(State.BLE_TURNING_ON, State.BLE_ON);
         assertThat(mAdapter.getState()).isEqualTo(State.BLE_ON);
@@ -507,7 +506,6 @@ public class AdapterServiceTest {
         }
 
         verify(mNativeInterface).disable();
-        mAdapter.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
         syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
@@ -623,7 +621,6 @@ public class AdapterServiceTest {
         syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
         // Simulate the native stack confirming shutdown
-        mAdapter.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
         syncHandler(AdapterState.BLE_STOPPED);
 
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
@@ -649,7 +646,7 @@ public class AdapterServiceTest {
         dropNextMessage(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
         mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
-        syncHandler(AdapterState.BLE_STOP_TIMEOUT);
+        syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
@@ -677,6 +674,7 @@ public class AdapterServiceTest {
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_onlyStartScanController() {
         initTest();
         mAdapter.bringUpBle();
+        syncHandler(AdapterState.BLE_STARTED);
 
         assertThat(mAdapter.getBluetoothGatt()).isNull();
         assertThat(mAdapter.getBluetoothScan()).isNotNull();
@@ -699,7 +697,6 @@ public class AdapterServiceTest {
         syncHandler(AdapterState.BLE_TURN_OFF);
 
         verify(mNativeInterface).disable();
-        mAdapter.stateChangeCallback(AbstractionLayer.BT_STATE_OFF);
         syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
@@ -763,6 +760,12 @@ public class AdapterServiceTest {
         verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
         assertThat(mAdapter.getState()).isEqualTo(State.BLE_TURNING_OFF);
 
+        syncHandler(AdapterState.BLE_STOPPED);
+        verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
+        // When reaching the OFF state, the cleanup is called that will destroy the state machine of
+        // the adapterService. Destroying state machine send a -1 event on the handler
+        syncHandler(-1);
+        assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
@@ -799,10 +802,14 @@ public class AdapterServiceTest {
         syncHandler(AdapterState.BREDR_STOPPED);
 
         verifyStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
-        if (!Flags.onlyStartScanDuringBleOn()) {
-            syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
-            syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
-        }
+
+        syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
+        syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
+
+        syncHandler(AdapterState.BLE_STOPPED);
+        // When reaching the OFF state, the cleanup is called that will destroy the state machine of
+        // the adapterService. Destroying state machine send a -1 event on the handler
+        syncHandler(-1);
 
         assertThat(mLooper.nextMessage()).isNull();
     }
@@ -830,9 +837,8 @@ public class AdapterServiceTest {
         syncHandler(MESSAGE_PROFILE_SERVICE_STATE_CHANGED);
         syncHandler(MESSAGE_PROFILE_SERVICE_UNREGISTERED);
 
-        // TODO(b/280518177): The only timeout to fire here should be the BREDR
-        mLooper.moveTimeForward(120_000); // Skip time so the timeout fires
-        syncHandler(AdapterState.BLE_STOP_TIMEOUT);
+        mLooper.moveTimeForward(120_000); // Skip time to see if any timeout would fire
+        syncHandler(AdapterState.BLE_STOPPED);
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);

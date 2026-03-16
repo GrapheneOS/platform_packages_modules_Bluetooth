@@ -77,9 +77,8 @@ extern struct btif_queue_connect btif_queue_connect;
 // Params: void
 // Return: BtStatus
 struct btif_queue_connect_next {
-  static BtStatus return_value;
-  std::function<BtStatus(void)> body{[](void) { return return_value; }};
-  BtStatus operator()(void) { return body(); }
+  std::function<void(void)> body{[](void) {}};
+  void operator()(void) { body(); }
 };
 extern struct btif_queue_connect_next btif_queue_connect_next;
 

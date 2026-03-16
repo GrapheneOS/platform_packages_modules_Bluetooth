@@ -157,8 +157,6 @@ class AdapterNativeCallback(
         )
     }
 
-    fun stateChangeCallback(status: Int) = adapterService.stateChangeCallback(status)
-
     fun discoveryStateChangeCallback(state: Int) =
         adapterProperties.discoveryStateChangeCallback(state)
 

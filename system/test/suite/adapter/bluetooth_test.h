@@ -135,7 +135,6 @@ protected:
   // has its own semaphore associated with it.
   btsemaphore adapter_properties_callback_sem_;
   btsemaphore remote_device_properties_callback_sem_;
-  btsemaphore adapter_state_changed_callback_sem_;
   btsemaphore discovery_state_changed_callback_sem_;
 
 private:

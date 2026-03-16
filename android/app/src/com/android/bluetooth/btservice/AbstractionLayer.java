@@ -22,9 +22,6 @@ public final class AbstractionLayer {
 
     // TODO: Some of the constants are repeated from BluetoothAdapter.java
     // Get rid of them and maintain just one
-    static final int BT_STATE_OFF = 0x00;
-    static final int BT_STATE_ON = 0x01;
-
     static final int BT_SCAN_MODE_NONE = 0x00;
     static final int BT_SCAN_MODE_CONNECTABLE = 0x01;
     static final int BT_SCAN_MODE_CONNECTABLE_DISCOVERABLE = 0x02;

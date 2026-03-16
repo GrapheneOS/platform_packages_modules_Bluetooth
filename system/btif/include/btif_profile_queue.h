@@ -41,11 +41,8 @@ void btif_queue_advance();
 /**
  * Dispatch the next pending connect request.
  * NOTE: Must be called on the JNI thread.
- *
- * @return BtifStatus() on success, otherwise the corresponding error
- * code
  */
-BtStatus btif_queue_connect_next(void);
+void btif_queue_connect_next(void);
 
 void btif_queue_release();
 

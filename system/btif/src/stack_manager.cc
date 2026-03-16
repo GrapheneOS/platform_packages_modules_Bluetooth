@@ -94,8 +94,6 @@ static bool stack_is_initialized;
 // If running, the stack is fully up and able to bluetooth.
 static bool is_running;
 
-static void event_signal_stack_up(void* context);
-
 static bluetooth::core::CoreInterface* interfaceToProfiles;
 
 bluetooth::core::CoreInterface* GetInterfaceToProfiles() { return interfaceToProfiles; }
@@ -218,7 +216,7 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
   enable_future.wait();
   is_running = true;
   log::info("finished");
-  do_in_jni_thread(base::BindOnce(event_signal_stack_up, nullptr));
+  do_in_jni_thread(base::BindOnce(btif_queue_connect_next));
 }
 
 void stack_disable(ProfileStopCallback stopProfiles) {
@@ -251,10 +249,6 @@ void stack_disable(ProfileStopCallback stopProfiles) {
 
   // btm_free() is called in main thread, and is a blocking call.
   get_btm_client_interface().lifecycle.btm_free();
-
-  log::info("Native disable done. Notifying the java now");
-
-  GetInterfaceToProfiles()->events->invoke_adapter_state_changed_cb(BT_STATE_OFF);
 
   log::info("Finished");
 }
@@ -291,13 +285,6 @@ void stack_cleanup() {
 
   module_management_stop();
   log::info("finished");
-}
-
-static void event_signal_stack_up(void* /* context */) {
-  // Notify BTIF connect queue that we've brought up the stack. It's
-  // now time to dispatch all the pending profile connect requests.
-  btif_queue_connect_next();
-  GetInterfaceToProfiles()->events->invoke_adapter_state_changed_cb(BT_STATE_ON);
 }
 
 future_t* stack_manager_get_hack_future() { return hack_future; }

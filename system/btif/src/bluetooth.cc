@@ -362,7 +362,6 @@ struct CoreInterfaceImpl : bluetooth::core::CoreInterface {
 
 static bluetooth::core::CoreInterface* CreateInterfaceToProfiles() {
   static bluetooth::core::EventCallbacks eventCallbacks{
-          .invoke_adapter_state_changed_cb = invoke_adapter_state_changed_cb,
           .invoke_adapter_properties_cb = invoke_adapter_properties_cb,
           .invoke_remote_device_properties_cb = invoke_remote_device_properties_cb,
           .invoke_device_found_cb = invoke_device_found_cb,
@@ -1318,12 +1317,6 @@ static bt_property_t* property_deep_copy_array(int num_properties, bt_property_t
     }
   }
   return copy;
-}
-
-void invoke_adapter_state_changed_cb(bt_state_t state) {
-  do_in_jni_thread(base::BindOnce(
-          [](bt_state_t state) { HAL_CBACK(bt_hal_cbacks, adapter_state_changed_cb, state); },
-          state));
 }
 
 void invoke_adapter_properties_cb(bt_status_t status, int num_properties,

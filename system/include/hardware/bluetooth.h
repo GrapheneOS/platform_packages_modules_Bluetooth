@@ -807,7 +807,6 @@ typedef void (*encryption_change_callback)(const bt_encryption_change_evt encryp
 typedef struct {
   /** set to sizeof(bt_callbacks_t) */
   size_t size;
-  adapter_state_changed_callback adapter_state_changed_cb;
   adapter_properties_callback adapter_properties_cb;
   remote_device_properties_callback remote_device_properties_cb;
   device_found_callback device_found_cb;

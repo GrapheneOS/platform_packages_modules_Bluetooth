@@ -41,12 +41,7 @@ TEST_F(BluetoothTest, AdapterEnableDisable) {
   EXPECT_EQ(GetState(), BT_STATE_OFF) << "Test should be run with Adapter disabled";
 
   bluetooth_enable("test_name");
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_ON) << "Adapter did not turn on.";
-
   bluetooth_disable();
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
 }
 
 TEST_F(BluetoothTest, AdapterRepeatedEnableDisable) {
@@ -54,33 +49,22 @@ TEST_F(BluetoothTest, AdapterRepeatedEnableDisable) {
 
   for (int i = 0; i < kTestRepeatCount; ++i) {
     bluetooth_enable("test_name");
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_ON) << "Adapter did not turn on.";
-
     bluetooth_disable();
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
   }
 }
 
 TEST_F(BluetoothTest, AdapterStartDiscovery) {
   bluetooth_enable("test_name");
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_ON) << "Test should be run with Adapter enabled";
 
   EXPECT_EQ(bt_interface()->start_discovery(), BT_STATUS_SUCCESS);
   semaphore_wait(discovery_state_changed_callback_sem_);
   EXPECT_EQ(GetDiscoveryState(), BT_DISCOVERY_STARTED) << "Unable to start discovery.";
 
   bluetooth_disable();
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
 }
 
 TEST_F(BluetoothTest, AdapterCancelDiscovery) {
   bluetooth_enable("test_name");
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_ON) << "Test should be run with Adapter enabled";
 
   EXPECT_EQ(bt_interface()->start_discovery(), BT_STATUS_SUCCESS);
   semaphore_wait(discovery_state_changed_callback_sem_);
@@ -90,8 +74,6 @@ TEST_F(BluetoothTest, AdapterCancelDiscovery) {
   EXPECT_EQ(GetDiscoveryState(), BT_DISCOVERY_STOPPED) << "Unable to stop discovery.";
 
   bluetooth_disable();
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
 }
 
 TEST_F(BluetoothTest, AdapterDisableDuringBonding) {
@@ -101,16 +83,12 @@ TEST_F(BluetoothTest, AdapterDisableDuringBonding) {
 
   for (int i = 0; i < kTestRepeatCount; ++i) {
     bluetooth_enable("test_name");
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_ON) << "Adapter did not turn on.";
 
     EXPECT_EQ(bt_interface()->create_bond(bdaddr, BT_TRANSPORT_BR_EDR), BT_STATUS_SUCCESS);
 
     EXPECT_EQ(bt_interface()->cancel_bond(bdaddr), BT_STATUS_SUCCESS);
 
     bluetooth_disable();
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
   }
 }
 
@@ -126,14 +104,10 @@ TEST_F(BluetoothTest, AdapterCleanupDuringDiscovery) {
     bluetooth_init(callbacks, false, false, 0, false, "default", nullptr, false);
     wakelock_set_os_callouts(nullptr);  // To force using 'native' wakelock in tests
     bluetooth_enable("test_name");
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_ON) << "Adapter did not turn on.";
 
     EXPECT_EQ(bt_interface()->start_discovery(), BT_STATUS_SUCCESS);
 
     bluetooth_disable();
-    semaphore_wait(adapter_state_changed_callback_sem_);
-    EXPECT_EQ(GetState(), BT_STATE_OFF) << "Adapter did not turn off.";
     bluetooth_cleanup();
   }
 

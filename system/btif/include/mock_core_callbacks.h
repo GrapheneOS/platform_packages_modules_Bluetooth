@@ -31,7 +31,6 @@ namespace testing {
 // These callbacks are not profile specific (e.g. connection complete, bond
 // complete, etc) and are what go to the Java layer.
 EventCallbacks mock_event_callbacks = {
-        .invoke_adapter_state_changed_cb = [](bt_state_t /* state */) {},
         .invoke_adapter_properties_cb = [](bt_status_t /* status */, int /* num_properties */,
                                            bt_property_t* /* properties */) {},
         .invoke_remote_device_properties_cb =

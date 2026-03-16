@@ -83,8 +83,6 @@ void GattTest::SetUp() {
 
   BluetoothTest::SetUp();
   bluetooth_enable("test_name");
-  semaphore_wait(adapter_state_changed_callback_sem_);
-  EXPECT_TRUE(GetState() == BT_STATE_ON);
 
   gatt_interface_ = reinterpret_cast<const btgatt_interface_t*>(
           bt_interface()->get_profile_interface(BT_PROFILE_GATT_ID));
@@ -99,7 +97,6 @@ void GattTest::TearDown() {
   gatt_interface_ = nullptr;
 
   bluetooth_disable();
-  semaphore_wait(adapter_state_changed_callback_sem_);
   BluetoothTest::TearDown();
 }
 

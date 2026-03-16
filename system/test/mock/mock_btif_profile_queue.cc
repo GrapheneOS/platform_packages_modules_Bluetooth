@@ -53,7 +53,6 @@ namespace mock {
 namespace btif_profile_queue {
 
 BtStatus btif_queue_connect::return_value = BtifStatus();
-BtStatus btif_queue_connect_next::return_value = BtifStatus();
 
 }  // namespace btif_profile_queue
 }  // namespace mock
@@ -72,9 +71,9 @@ BtStatus btif_queue_connect(uint16_t uuid, const RawAddress bda, btif_connect_cb
   inc_func_call_count(__func__);
   return test::mock::btif_profile_queue::btif_queue_connect(uuid, bda, connect_cb);
 }
-BtStatus btif_queue_connect_next(void) {
+void btif_queue_connect_next(void) {
   inc_func_call_count(__func__);
-  return test::mock::btif_profile_queue::btif_queue_connect_next();
+  test::mock::btif_profile_queue::btif_queue_connect_next();
 }
 void btif_queue_release() {
   inc_func_call_count(__func__);

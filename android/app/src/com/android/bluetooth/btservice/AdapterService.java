@@ -671,6 +671,11 @@ public class AdapterService extends Service {
                     mRunningProfiles.add(profile);
                     // TODO(b/228875190): GATT is assumed supported. GATT starting triggers hardware
                     // initialization. Configuring a device without GATT causes start up failures.
+                    if (!Flags.onlyStartScanDuringBleOn()
+                            && profile.getProfileId() == BluetoothProfile.GATT
+                            && mRunningProfiles.size() == 1) {
+                        mAdapterState.sendMessage(AdapterState.BLE_STARTED);
+                    }
                     if (!(profile.getProfileId() == BluetoothProfile.GATT
                                     && !Flags.onlyStartScanDuringBleOn())
                             && mRegisteredProfiles.size() == Config.getSupportedProfiles().length
@@ -1314,6 +1319,10 @@ public class AdapterService extends Service {
         mNativeInterface.enable(mLocalName);
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
+
+        if (Flags.onlyStartScanDuringBleOn()) {
+            mAdapterState.sendMessage(AdapterState.BLE_STARTED);
+        }
     }
 
     private void startGattProfileService() {
@@ -1518,6 +1527,8 @@ public class AdapterService extends Service {
         mNativeInterface.disable();
         Instant end = Instant.now();
         Log.i(TAG, header + "Completed in " + Duration.between(start, end).toMillis() + "ms");
+
+        mAdapterState.sendMessage(AdapterState.BLE_STOPPED);
     }
 
     private void stopGattProfileService() {
@@ -1769,17 +1780,6 @@ public class AdapterService extends Service {
     public boolean sdpSearch(BluetoothDevice device, ParcelUuid uuid) {
         mSdpManager.ifPresent(sdpManager -> sdpManager.sdpSearch(device, uuid));
         return mSdpManager.isPresent();
-    }
-
-    void stateChangeCallback(int status) {
-        if (status == AbstractionLayer.BT_STATE_OFF) {
-            Log.d(TAG, "stateChangeCallback: disableNative() completed");
-            mAdapterState.sendMessage(AdapterState.BLE_STOPPED);
-        } else if (status == AbstractionLayer.BT_STATE_ON) {
-            mAdapterState.sendMessage(AdapterState.BLE_STARTED);
-        } else {
-            Log.e(TAG, "Incorrect status " + status + " in stateChangeCallback");
-        }
     }
 
     void updateLeAudioProfileServiceState() {

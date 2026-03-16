@@ -137,7 +137,6 @@ std::map<std::string, std::function<void()>> callback_map_;
   if (callback_map_.find(__func__) != callback_map_.end()) \
     callback_map_[__func__]();
 
-void adapter_state_changed_callback(bt_state_t /* state */) {}
 void adapter_properties_callback(bt_status_t /* status */, int /* num_properties */,
                                  bt_property_t* /* properties */) {}
 void remote_device_properties_callback(bt_status_t /* status */, RawAddress /* bd_addr */,
@@ -184,7 +183,6 @@ void key_missing_callback(const RawAddress /* bd_addr */, uint8_t /* reason */) 
 
 bt_callbacks_t callbacks = {
         .size = sizeof(bt_callbacks_t),
-        .adapter_state_changed_cb = adapter_state_changed_callback,
         .adapter_properties_cb = adapter_properties_callback,
         .remote_device_properties_cb = remote_device_properties_callback,
         .device_found_cb = device_found_callback,
