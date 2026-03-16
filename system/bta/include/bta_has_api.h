@@ -33,7 +33,7 @@ public:
   static void Initialize(bluetooth::has::HasClientCallbacks* callbacks, base::OnceClosure initCb);
   static void CleanUp();
   static HasClient* Get();
-  static void DebugDump(int fd);
+  static std::string ToString();
   static bool IsHasClientRunning();
   static void AddFromStorage(const RawAddress& addr, uint8_t features, uint16_t is_acceptlisted);
   virtual void Connect(const RawAddress& addr) = 0;

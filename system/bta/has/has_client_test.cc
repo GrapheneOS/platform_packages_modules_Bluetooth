@@ -721,6 +721,7 @@ protected:
   }
 
   void TearDown(void) override {
+    HasClient::CleanUp();
     services_map.clear();
     reset_mock_btm_client_interface();
     gatt::SetMockBtaGattQueue(nullptr);
@@ -1126,18 +1127,9 @@ protected:
   }
 
   void CheckDebugDump(const std::string& substr, bool present) {
-    int fds[2];
-    ASSERT_NE(pipe(fds), -1);
+    std::string dump_output = HasClient::ToString();
 
-    HasClient::DebugDump(fds[1]);
-    close(fds[1]);
-
-    char buf[1024] = {};
-    ssize_t len = read(fds[0], buf, sizeof(buf) - 1);
-    close(fds[0]);
-
-    ASSERT_GT(len, 0);
-    std::string dump_output(buf, len);
+    ASSERT_GT(dump_output.size(), 0u);
     if (present) {
       ASSERT_THAT(dump_output, ::testing::HasSubstr(substr));
     } else {
@@ -2973,23 +2965,15 @@ TEST_F(HasClientTest, test_select_has_no_presets) {
   HasClient::Get()->PreviousActivePreset(test_address);
 }
 
-static int GetSocketBufferSize(int sockfd) {
-  int socket_buffer_size;
-  socklen_t optlen = sizeof(socket_buffer_size);
-  getsockopt(sockfd, SOL_SOCKET, SO_RCVBUF, (void*)&socket_buffer_size, &optlen);
-  return socket_buffer_size;
-}
-
-bool SimpleJsonValidator(int fd, int* dumpsys_byte_cnt) {
+bool SimpleJsonValidator(const std::string& dump_output, int* dumpsys_byte_cnt) {
   std::ostringstream ss;
 
-  char buf{0};
   bool within_double_quotes{false};
   int left_bracket{0}, right_bracket{0};
   int left_sq_bracket{0}, right_sq_bracket{0};
-  while (read(fd, &buf, 1) != -1) {
+  for (char buf : dump_output) {
+    (*dumpsys_byte_cnt)++;
     switch (buf) {
-      (*dumpsys_byte_cnt)++;
       case '"':
         within_double_quotes = !within_double_quotes;
         break;
@@ -3045,14 +3029,9 @@ TEST_F(HasClientTest, test_dumpsys) {
   ON_CALL(callbacks, OnActivePresetSelected(_, _)).WillByDefault(SaveArg<1>(&active_preset_index));
   TestConnect(test_address);
 
-  int sv[2];
-  ASSERT_EQ(0, socketpair(AF_LOCAL, SOCK_STREAM | SOCK_NONBLOCK, 0, sv));
-  int socket_buffer_size = GetSocketBufferSize(sv[0]);
-
-  HasClient::Get()->DebugDump(sv[0]);
+  std::string dump_output = HasClient::Get()->ToString();
   int dumpsys_byte_cnt = 0;
-  ASSERT_TRUE(dumpsys_byte_cnt < socket_buffer_size);
-  ASSERT_TRUE(SimpleJsonValidator(sv[1], &dumpsys_byte_cnt));
+  ASSERT_TRUE(SimpleJsonValidator(dump_output, &dumpsys_byte_cnt));
 }
 
 TEST_F(HasClientTest, test_connect_database_out_of_sync) {

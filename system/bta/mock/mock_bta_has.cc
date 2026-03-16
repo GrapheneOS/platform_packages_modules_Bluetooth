@@ -28,7 +28,10 @@ void HasClient::Initialize(bluetooth::has::HasClientCallbacks*, base::OnceClosur
   inc_func_call_count(__func__);
 }
 void HasClient::CleanUp() { inc_func_call_count(__func__); }
-void HasClient::DebugDump(int) { inc_func_call_count(__func__); }
+std::string HasClient::ToString() {
+  inc_func_call_count(__func__);
+  return "";
+}
 bool HasClient::IsHasClientRunning() {
   inc_func_call_count(__func__);
   return false;
