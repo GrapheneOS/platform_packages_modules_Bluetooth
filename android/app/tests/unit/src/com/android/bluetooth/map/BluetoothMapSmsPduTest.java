@@ -24,10 +24,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 import android.telephony.TelephonyManager;
 
@@ -55,6 +58,7 @@ public class BluetoothMapSmsPduTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
+    @Mock private SmsManager mSmsManager;
     @Mock private TelephonyManager mTelephonyManager;
     @Mock private BluetoothMapService mMapService;
 
@@ -75,6 +79,8 @@ public class BluetoothMapSmsPduTest {
                 InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
         assumeTrue(packageManager.hasSystemFeature(FEATURE_TELEPHONY_MESSAGING));
         mockGetSystemService(mContext, TelephonyManager.class, mTelephonyManager);
+        mockGetSystemService(mContext, SmsManager.class, mSmsManager);
+        doCallRealMethod().when(mSmsManager).divideMessage(anyString());
 
         int[] ted = SmsMessage.calculateLength((CharSequence) TEST_TEXT, false);
         TEST_ENCODING = ted[3];

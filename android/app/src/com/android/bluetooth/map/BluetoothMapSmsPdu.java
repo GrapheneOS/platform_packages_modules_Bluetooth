@@ -514,7 +514,7 @@ public class BluetoothMapSmsPdu {
         int languageTable;
         int languageShiftTable;
         int refNumber = getNextConcatenatedRef() & 0x00FF;
-        SmsManager smsMng = SmsManager.getDefault();
+        SmsManager smsMng = context.getSystemService(SmsManager.class);
         List<String> smsFragments = smsMng.divideMessage(messageText);
         List<SmsPdu> pdus = new ArrayList<>(msgCount);
         byte[] data;

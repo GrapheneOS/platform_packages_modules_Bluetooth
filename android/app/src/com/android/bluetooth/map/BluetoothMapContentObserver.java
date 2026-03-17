@@ -3119,7 +3119,7 @@ public class BluetoothMapContentObserver {
                 if (msg.getType().equals(TYPE.MMS)
                         && (((BluetoothMapbMessageMime) msg).getTextOnly())) {
                     msgBody = ((BluetoothMapbMessageMime) msg).getMessageAsText();
-                    SmsManager smsMng = SmsManager.getDefault();
+                    SmsManager smsMng = mContext.getSystemService(SmsManager.class);
                     List<String> parts = smsMng.divideMessage(msgBody);
                     int smsParts = parts.size();
                     if (smsParts <= CONVERT_MMS_TO_SMS_PART_COUNT) {
@@ -3280,7 +3280,7 @@ public class BluetoothMapContentObserver {
                 PendingIntent pendingSendIntent =
                         PendingIntent.getBroadcast(
                                 mContext, 0, sentIntent, PendingIntent.FLAG_IMMUTABLE);
-                SmsManager.getDefault()
+                mContext.getSystemService(SmsManager.class)
                         .sendMultimediaMessage(
                                 mContext,
                                 btMmsUri,
@@ -3600,7 +3600,7 @@ public class BluetoothMapContentObserver {
     }
 
     public void sendMessage(PushMsgInfo msgInfo, String msgBody) {
-        SmsManager smsMng = SmsManager.getDefault();
+        SmsManager smsMng = mContext.getSystemService(SmsManager.class);
         List<String> parts = smsMng.divideMessage(msgBody);
         msgInfo.parts = parts.size();
         // We add a time stamp to differentiate delivery reports from each other for resent messages
