@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothProfile
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
@@ -127,5 +128,76 @@ class LeAudioPeripheralServiceTest {
         val result = service.getActiveDevices()
 
         assertThat(service.getActiveDevices()).isEmpty()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testGetConnectedDevices_returnsDevicesFromPolicyManager() {
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(device1 to mutableMapOf())
+        doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        assertThat(service.getConnectedDevices()).containsExactly(device1)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testGetDevicesMatchingConnectionStates_filtersByState() {
+        // Setup: device1 is connected, device2 is bonded but not connected
+        val connectedDevice = device1
+        val bondedDevice = device2
+
+        val allBondedDevices = setOf(connectedDevice, bondedDevice)
+        whenever(adapterService.bondedDevices).thenReturn(allBondedDevices)
+
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(
+                connectedDevice to mutableMapOf()
+            )
+        whenever(mockPolicyManager.peerStreams).thenReturn(peerStreams)
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        // Test cases
+        // 1. Requesting only connected devices
+        var states = intArrayOf(BluetoothProfile.STATE_CONNECTED)
+        var result = service.getDevicesMatchingConnectionStates(states)
+        assertThat(result).containsExactly(connectedDevice)
+
+        // 2. Requesting only disconnected devices
+        states = intArrayOf(BluetoothProfile.STATE_DISCONNECTED)
+        result = service.getDevicesMatchingConnectionStates(states)
+        assertThat(result).containsExactly(bondedDevice)
+
+        // 3. Requesting both connected and disconnected devices
+        states = intArrayOf(BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_DISCONNECTED)
+        result = service.getDevicesMatchingConnectionStates(states)
+        assertThat(result.toSet()).isEqualTo(setOf(connectedDevice, bondedDevice))
+
+        // 4. Requesting an intermediate state (e.g., connecting)
+        states = intArrayOf(BluetoothProfile.STATE_CONNECTING)
+        result = service.getDevicesMatchingConnectionStates(states)
+        assertThat(result).isEmpty()
+
+        // 5. Requesting with an empty state array
+        states = intArrayOf()
+        result = service.getDevicesMatchingConnectionStates(states)
+        assertThat(result).isEmpty()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testGetConnectionState_returnsConnectedWhenDeviceInPeerStreams() {
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(device1 to mutableMapOf())
+        doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        assertThat(service.getConnectionState(device1)).isEqualTo(BluetoothProfile.STATE_CONNECTED)
+        assertThat(service.getConnectionState(device2))
+            .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
     }
 }

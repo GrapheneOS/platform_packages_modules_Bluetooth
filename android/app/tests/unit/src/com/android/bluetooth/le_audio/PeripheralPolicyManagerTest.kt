@@ -245,4 +245,27 @@ class PeripheralPolicyManagerTest {
         Assert.assertEquals(testDevice1, policyManager.activeSourceDevice)
         Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testHandleDeviceConnected_addsDeviceToPeerStreams() {
+        policyManager.handleDeviceConnected(testDevice1)
+        Assert.assertTrue(policyManager.peerStreams.containsKey(testDevice1))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testHandleDeviceDisconnected_removesDeviceAndClearsActive() {
+        policyManager.handleDeviceConnected(testDevice1)
+        policyManager.activeSinkDevice = testDevice1
+        policyManager.activeSourceDevice = testDevice1
+
+        policyManager.handleDeviceDisconnected(testDevice1)
+
+        Assert.assertFalse(policyManager.peerStreams.containsKey(testDevice1))
+        Assert.assertNull(policyManager.activeSinkDevice)
+        Assert.assertNull(policyManager.activeSourceDevice)
+        verify(service).updateActiveSinkDevice(null, testDevice1)
+        verify(service).updateActiveSourceDevice(null, testDevice1)
+    }
 }

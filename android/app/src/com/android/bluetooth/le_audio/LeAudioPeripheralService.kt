@@ -127,15 +127,31 @@ constructor(
     }
 
     fun getConnectedDevices(): List<BluetoothDevice> {
-        return emptyList()
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return emptyList()
+        }
+
+        return policyManager.peerStreams.keys.toList()
     }
 
     fun getDevicesMatchingConnectionStates(states: IntArray): List<BluetoothDevice> {
-        return emptyList()
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return emptyList()
+        }
+
+        return adapterService.bondedDevices.filter { states.contains(getConnectionState(it)) }
     }
 
     fun getConnectionState(device: BluetoothDevice): Int {
-        return BluetoothProfile.STATE_DISCONNECTED
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return BluetoothProfile.STATE_DISCONNECTED
+        }
+
+        return if (policyManager.peerStreams.containsKey(device)) {
+            BluetoothProfile.STATE_CONNECTED
+        } else {
+            BluetoothProfile.STATE_DISCONNECTED
+        }
     }
 
     fun registerCallback(callback: IBluetoothLeAudioPeripheralCallback) {
