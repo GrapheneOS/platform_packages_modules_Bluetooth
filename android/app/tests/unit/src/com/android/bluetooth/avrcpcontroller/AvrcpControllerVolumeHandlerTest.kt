@@ -17,18 +17,19 @@
 package com.android.bluetooth.avrcpcontroller
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import android.sysprop.bluetooth.Avrcp
+import android.sysprop.bluetooth.Avrcp.GetAvrcpControllerVolumeStrategy_values as Strategy
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
-import com.android.bluetooth.TestUtils.mockGetSystemService
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.mockGetSystemService
-import com.android.tests.bluetooth.MockitoRule
+import com.android.dx.mockito.inline.extended.ExtendedMockito
+import com.android.tests.bluetooth.staticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -48,11 +49,10 @@ import org.mockito.kotlin.whenever
 @RunWith(AndroidJUnit4::class)
 class AvrcpControllerVolumeHandlerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
-    @get:Rule val mockitoRule = MockitoRule()
+    @get:Rule val staticMockitoRule = staticMockitoRule<Avrcp>()
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var audioManager: AudioManager
-    @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var callback: AvrcpControllerVolumeHandler.Callback
 
     private val device = getTestDevice(43)
@@ -66,7 +66,6 @@ class AvrcpControllerVolumeHandlerTest {
         doReturn(100).whenever(audioManager).getStreamMaxVolume(eq(AudioManager.STREAM_MUSIC))
         doReturn(25).whenever(audioManager).getStreamVolume(eq(AudioManager.STREAM_MUSIC))
 
-        doReturn(packageManager).whenever(adapterService).packageManager
         adapterService.mockGetSystemService(audioManager)
     }
 
@@ -91,7 +90,7 @@ class AvrcpControllerVolumeHandlerTest {
      */
     @Test
     fun testVolumeConversion_convertsDomainExtremaCorrectly() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         val maxLocalVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val maxAbsoluteVolume = 127
@@ -105,50 +104,12 @@ class AvrcpControllerVolumeHandlerTest {
         assertThat(volumeHandler.absoluteToLocalVolume(maxAbsoluteVolume)).isEqualTo(maxLocalVolume)
     }
 
-    // getVolumeStrategy
-
-    /** Test #getVolumeStrategy: fixed volume, automotive = Loud */
-    @Test
-    fun testGetVolumeStrategy_isVolumeFixed_isAutomotive_getsStrategyLoud() {
-        makeVolumeHandler(isVolumeFixed = true, isAutomotive = true)
-
-        val strategy = volumeHandler.volumeStrategy
-        assertThat(strategy).isEqualTo(AvrcpControllerVolumeHandler.STRATEGY_LOUD)
-    }
-
-    /** Test #getVolumeStrategy: fixed volume, not automotive = Loud */
-    @Test
-    fun testGetVolumeStrategy_isVolumeFixed_getsStrategyLoud() {
-        makeVolumeHandler(isVolumeFixed = true, isAutomotive = false)
-
-        val strategy = volumeHandler.volumeStrategy
-        assertThat(strategy).isEqualTo(AvrcpControllerVolumeHandler.STRATEGY_LOUD)
-    }
-
-    /** Test #getVolumeStrategy: not fixed volume, automotive = Loud */
-    @Test
-    fun testGetVolumeStrategy_isAutomotive_getsStrategyLoud() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = true)
-
-        val strategy = volumeHandler.volumeStrategy
-        assertThat(strategy).isEqualTo(AvrcpControllerVolumeHandler.STRATEGY_LOUD)
-    }
-
-    /** Test #getVolumeStrategy: not fixed volume, not automotive = Absolute */
-    @Test
-    fun testGetVolumeStrategy_notVolumeFixed_notAutomotive_getsStrategyAbsolute() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
-
-        val strategy = volumeHandler.volumeStrategy
-        assertThat(strategy).isEqualTo(AvrcpControllerVolumeHandler.STRATEGY_ABSOLUTE)
-    }
-
     // getAbsoluteVolume
 
     /** Test #getAbsoluteVolume: Strategy Loud */
     @Test
     fun testGetAbsoluteVolume_isStrategyLoud_getsAbsVolumeMax() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = true)
+        makeVolumeHandler("loud")
 
         val absVol = volumeHandler.absoluteVolume
         assertThat(absVol).isEqualTo(127)
@@ -157,7 +118,7 @@ class AvrcpControllerVolumeHandlerTest {
     /** Test #getAbsoluteVolume: Strategy Absolute */
     @Test
     fun testGetAbsoluteVolume_isStrategyAbsolute_doesNotGetAbsVolumeMax() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         val absVol = volumeHandler.absoluteVolume
         assertThat(absVol).isEqualTo(32)
@@ -168,7 +129,7 @@ class AvrcpControllerVolumeHandlerTest {
     /** Test #setAbsoluteVolume: Strategy Loud */
     @Test
     fun testSetAbsoluteVolume_isStrategyLoud_returnsAbsVolumeMax() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = true)
+        makeVolumeHandler("loud")
 
         val setLabel: Byte = 52
         val absVol = setAbsoluteVolume(setLabel, 20)
@@ -181,7 +142,7 @@ class AvrcpControllerVolumeHandlerTest {
     /** Test #setAbsoluteVolume: Strategy Absolute */
     @Test
     fun testSetAbsoluteVolume_isStrategyAbsolute_doesNotReturnAbsVolumeMax() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         val setLabel: Byte = 52
         val absVol = setAbsoluteVolume(setLabel, 20)
@@ -193,7 +154,7 @@ class AvrcpControllerVolumeHandlerTest {
     /** Test #setAbsoluteVolume: Strategy Absolute */
     @Test
     fun testSetAbsoluteVolume_isStrategyAbsolute_currentVol_doesNotSetStreamVolume() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         val setLabel: Byte = 52
         val absVol = setAbsoluteVolume(setLabel, 32)
@@ -211,7 +172,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyLoud_verifiesNoCallback() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = true)
+        makeVolumeHandler("loud")
 
         // Volume changed event
         sendVolumeChangedEvent(39)
@@ -222,7 +183,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_verifiesCallback() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Volume changed event
         sendVolumeChangedEvent(16)
@@ -236,7 +197,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_currentVol_verifiesNoCallback() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Volume changed event that matches the current stream volume
         // Current stream volume: 25
@@ -251,7 +212,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_afterSetAbsVol_differentVol_verifiesCallback() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Set absolute volume
         val setLabel: Byte = 52
@@ -272,7 +233,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_afterSetAbsVol_sameVol_verifiesNoCallback() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Set absolute volume
         val setLabel: Byte = 52
@@ -293,7 +254,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_beforeSetAbsVol_differentVol_setsStreamVolume() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Volume changed event
         sendVolumeChangedEvent(39)
@@ -316,7 +277,7 @@ class AvrcpControllerVolumeHandlerTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     fun testEvent_isStrategyAbsolute_beforeSetAbsVol_sameVol_doesNotSetStreamVolume() {
-        makeVolumeHandler(isVolumeFixed = false, isAutomotive = false)
+        makeVolumeHandler("absolute")
 
         // Volume changed event
         sendVolumeChangedEvent(16)
@@ -339,16 +300,14 @@ class AvrcpControllerVolumeHandlerTest {
     // *********************************************************************************************
 
     /** Create a volume handler to test */
-    private fun makeVolumeHandler(isVolumeFixed: Boolean, isAutomotive: Boolean) {
-        doReturn(isVolumeFixed).whenever(audioManager).isVolumeFixed
-
-        // Absolute volume support (Utils.isAutomotive())
-        doReturn(isAutomotive)
-            .whenever(packageManager)
-            .hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+    private fun makeVolumeHandler(strategyString: String) {
+        val strategyEnum: Strategy = Strategy.valueOf(strategyString.uppercase())
+        ExtendedMockito.doReturn(strategyEnum).`when` { Avrcp.GetAvrcpControllerVolumeStrategy() }
 
         volumeHandler =
             AvrcpControllerVolumeHandler(adapterService, device, callback, looper.looper)
+
+        assertThat(volumeHandler.volumeStrategy).isEqualTo(strategyEnum)
     }
 
     /** Call [AvrcpControllerVolumeHandler.setAbsoluteVolume] and drive the test looper. */

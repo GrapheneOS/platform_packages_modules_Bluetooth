@@ -45,7 +45,6 @@ import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -56,6 +55,8 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
+import android.sysprop.bluetooth.Avrcp;
+import android.sysprop.bluetooth.Avrcp.GetAvrcpControllerVolumeStrategy_values;
 import android.util.SparseArray;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -72,7 +73,8 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.bluetooth.media_audio.sink.MediaSource;
-import com.android.tests.bluetooth.MockitoRule;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.After;
 import org.junit.Before;
@@ -84,6 +86,7 @@ import org.mockito.Mock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -92,7 +95,8 @@ import java.util.UUID;
 @RunWith(AndroidJUnit4.class)
 public class AvrcpControllerStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+
+    @Rule public final StaticMockitoRule mStaticMockitoRule = new StaticMockitoRule(Avrcp.class);
 
     // TODO(Flag.media_audio_server): Remove MediaBrowserService from test once flag is removed
     @Rule
@@ -110,7 +114,6 @@ public class AvrcpControllerStateMachineTest {
     @Mock private AvrcpCoverArtManager mCoverArtManager;
     @Mock private PlayerApplicationSettings mPlayerApplicationSettings;
     @Mock private AudioManager mAudioManager;
-    @Mock private PackageManager mPackageManager;
 
     private static final int ASYNC_CALL_TIMEOUT_MILLIS = 100;
     private static final int KEY_DOWN = 0;
@@ -135,11 +138,8 @@ public class AvrcpControllerStateMachineTest {
 
         doReturn(15).when(mAudioManager).getStreamMaxVolume(anyInt());
         doReturn(8).when(mAudioManager).getStreamVolume(anyInt());
-        doReturn(true).when(mAudioManager).isVolumeFixed();
 
-        // Loud absolute volume (Utils.isAutomotive())
-        doReturn(mPackageManager).when(mAdapterService).getPackageManager();
-        doReturn(false).when(mPackageManager).hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+        mockVolumeStrategyProperty("absolute");
 
         // TODO(Flag.media_audio_server): Remove this mock from test once flag is removed
         doReturn(true)
@@ -401,23 +401,26 @@ public class AvrcpControllerStateMachineTest {
 
     // Absolute Volume Test Utilities
 
-    /**
-     * Create a state machine for absolute volume tests after configuring fixed volume and
-     * automotive settings (affects volume strategy)
-     */
-    private void makeStateMachineForAbsVolumeTests(boolean isVolumeFixed, boolean isAutomotive) {
+    /** Create a state machine for absolute volume tests after configuring volume strategy */
+    private void makeStateMachineForAbsVolumeTests(String strategy) {
         destroyStateMachine(mAvrcpStateMachine);
 
-        doReturn(isVolumeFixed).when(mAudioManager).isVolumeFixed();
-        // Loud absolute volume (Utils.isAutomotive())
-        doReturn(isAutomotive)
-                .when(mPackageManager)
-                .hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+        if (strategy != null) {
+            mockVolumeStrategyProperty(strategy);
+        }
 
         doReturn(100).when(mAudioManager).getStreamMaxVolume(eq(AudioManager.STREAM_MUSIC));
         doReturn(25).when(mAudioManager).getStreamVolume(eq(AudioManager.STREAM_MUSIC));
 
         mAvrcpStateMachine = makeStateMachine(mDevice);
+    }
+
+    /** Mock the volume strategy system property. */
+    private static void mockVolumeStrategyProperty(String strategyString) {
+        GetAvrcpControllerVolumeStrategy_values strategyEnum =
+                GetAvrcpControllerVolumeStrategy_values.valueOf(
+                        strategyString.toUpperCase(Locale.ROOT));
+        ExtendedMockito.doReturn(strategyEnum).when(() -> Avrcp.GetAvrcpControllerVolumeStrategy());
     }
 
     /**
@@ -1263,7 +1266,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test that Absolute Volume Registration is working: Strategy Loud */
     @Test
     public void testRegisterAbsVolumeNotification_isStrategyLoud_respondsAbsVolumeMax() {
-        makeStateMachineForAbsVolumeTests(false, true);
+        makeStateMachineForAbsVolumeTests("loud");
         setUpConnectedState(true, true);
 
         byte label = 42;
@@ -1274,7 +1277,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test that Absolute Volume Registration is working: Strategy Absolute */
     @Test
     public void testRegisterAbsVolumeNotification_isStrategyAbsolute_doesNotRespondAbsVolumeMax() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         byte label = 42;
@@ -1285,7 +1288,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test that set absolute volume is working: Strategy Loud */
     @Test
     public void testSetAbsoluteVolume_isStrategyLoud_respondsAbsVolumeMax() {
-        makeStateMachineForAbsVolumeTests(false, true);
+        makeStateMachineForAbsVolumeTests("loud");
         setUpConnectedState(true, true);
 
         byte setLabel = 52;
@@ -1299,7 +1302,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test that set absolute volume is working: Strategy Absolute */
     @Test
     public void testSetAbsoluteVolume_isStrategyAbsolute_doesNotRespondAbsVolumeMax() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         byte setLabel = 52;
@@ -1312,7 +1315,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test that set absolute volume is working: Strategy Absolute */
     @Test
     public void testSetAbsoluteVolume_isStrategyAbsolute_currentVol_doesNotSetStreamVolume() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         byte setLabel = 52;
@@ -1329,7 +1332,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyLoud_notificationNotSent() {
-        makeStateMachineForAbsVolumeTests(false, true);
+        makeStateMachineForAbsVolumeTests("loud");
         setUpConnectedState(true, true);
 
         // Register notification
@@ -1349,7 +1352,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_notificationSent() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register notification
@@ -1369,7 +1372,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_noRegistration_notificationNotSent() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Volume changed event when not registered
@@ -1384,7 +1387,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_currentVol_notificationNotSent() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register notification
@@ -1405,7 +1408,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_afterSetAbsVol_differentVol_notificationSent() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register for first notification
@@ -1432,7 +1435,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_afterSetAbsVol_sameVol_notificationNotSent() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register notification
@@ -1459,7 +1462,7 @@ public class AvrcpControllerStateMachineTest {
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
     public void testEvent_isStrategyAbsolute_beforeSetAbsVol_differentVol_setsStreamVolume() {
-        makeStateMachineForAbsVolumeTests(false, false);
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register notification
@@ -1492,8 +1495,8 @@ public class AvrcpControllerStateMachineTest {
      */
     @Test
     @EnableFlags(Flags.FLAG_AVRCP_CONTROLLER_ABS_VOL_CHANGED_NOTIFICATION)
-    public void testEvent_beforeSetAbsVol_sameVol_isStrategyAbsolute_doesNotSetStreamVolume() {
-        makeStateMachineForAbsVolumeTests(false, false);
+    public void testEvent_isStrategyAbsolute_beforeSetAbsVol_sameVol_doesNotSetStreamVolume() {
+        makeStateMachineForAbsVolumeTests("absolute");
         setUpConnectedState(true, true);
 
         // Register notification
