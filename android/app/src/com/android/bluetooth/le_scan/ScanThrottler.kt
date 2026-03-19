@@ -59,8 +59,6 @@ class ScanThrottler(
     // refill job and cancel any pending recording jobs.
     @VisibleForTesting val recordUsageRunnables = HashMap<ScanClient, Runnable>()
     @VisibleForTesting val refillRunnables = HashMap<Int, Runnable>()
-    @VisibleForTesting val backgroundUidThrottleRunnables = HashMap<Int, Runnable>()
-    @VisibleForTesting var pendingScreenOffThrottleTask: Runnable? = null
 
     class ScanAllowanceLedger(var refillTimestamp: Long) {
         var spentScanAllowance = Duration.ZERO
@@ -135,31 +133,7 @@ class ScanThrottler(
         handler.postDelayed(task, delay.inWholeMilliseconds)
     }
 
-    fun throttleAllScanModeScreenOffDelayed(
-        clients: Set<ScanClient>,
-        callback: java.util.function.Consumer<Boolean>,
-    ) {
-        pendingScreenOffThrottleTask?.let { handler.removeCallbacks(it) }
-
-        val task = Runnable {
-            val updatedCount = clients.count { throttleScanModeScreenOff(it) }
-            callback.accept(updatedCount > 0)
-            pendingScreenOffThrottleTask = null
-        }
-
-        pendingScreenOffThrottleTask = task
-        handler.postDelayed(task, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.inWholeMilliseconds)
-    }
-
     fun throttleScanModeScreenOn(client: ScanClient): Boolean {
-        // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
-        // throttling
-        if (isScanAllowanceThrottlingEnabled()) {
-            // cancel any pending delayed screen off throttle job
-            pendingScreenOffThrottleTask?.let { handler.removeCallbacks(it) }
-            pendingScreenOffThrottleTask = null
-        }
-
         val targetScanMode = client.scanModeApp
         if (throttleScanMode(client, targetScanMode, isScreenOn = true)) {
             Log.d(
@@ -173,12 +147,6 @@ class ScanThrottler(
     }
 
     fun throttleScanModeForegroundUid(client: ScanClient, uid: Int, isScreenOn: Boolean): Boolean {
-        // use the scan_allowance_throttling_enabled flag to gate the background uid delayed
-        // throttling
-        if (isScanAllowanceThrottlingEnabled()) {
-            // cancel any pending delayed background uid throttle job
-            backgroundUidThrottleRunnables.remove(uid)?.let { handler.removeCallbacks(it) }
-        }
         var targetScanMode = client.scanModeApp
         if (isForceDowngradedScanClient(client)) {
             targetScanMode = minScanMode(ScanSettings.SCAN_MODE_LOW_POWER, targetScanMode)
@@ -227,17 +195,6 @@ class ScanThrottler(
         }
         return false
     }
-
-    fun throttleAllScanModeBackgroundUidDelayed(
-        uid: Int,
-        isScreenOn: Boolean,
-        clients: Set<ScanClient>,
-        callback: java.util.function.Consumer<Boolean>,
-    ) =
-        postDelayedTask(uid, backgroundUidThrottleRunnables, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY) {
-            val updatedCount = clients.count { throttleScanModeBackgroundUid(it, uid, isScreenOn) }
-            callback.accept(updatedCount > 0)
-        }
 
     fun downgradeScanModeFromMaxDuty(client: ScanClient): Boolean {
         if (adapterService.scanDowngradeDuration == java.time.Duration.ZERO) {

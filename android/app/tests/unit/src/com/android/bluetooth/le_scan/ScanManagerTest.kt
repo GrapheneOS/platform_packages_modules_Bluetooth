@@ -655,18 +655,21 @@ class ScanManagerTest() {
 
         // Slightly advance time and turn off screen
         advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
-        expectedSpentAllowance += getScanAllowance() / 10
+        expectedSpentAllowance +=
+            getScanAllowance() / 10 +
+                convertRealTimeToAllowance(
+                    ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
+                    scanMode,
+                )
         setScreenOn(false)
+        // Advance time to trigger regular scan delayed screen off throttling
+        advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+        this@ScanManagerTest.looper.dispatchAll()
         assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
         if (isBatch) {
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
         } else {
-            // Advance time to trigger regular scan delayed screen off throttling
-            advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
-            this@ScanManagerTest.looper.dispatchAll()
-            // Scan is lowered to SCAN_MODE_SCREEN_OFF so it does not have any record usage
-            // jobs
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
         }
 
@@ -693,15 +696,18 @@ class ScanManagerTest() {
 
         // Slightly advance time and set as background app
         advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
-        expectedSpentAllowance += getScanAllowance() / 10
+        expectedSpentAllowance +=
+            getScanAllowance() / 10 +
+                convertRealTimeToAllowance(
+                    ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
+                    scanMode,
+                )
         setAppImportance(false, Binder.getCallingUid())
+        // Advance time to trigger regular scan delayed background throttling
+        advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+        this@ScanManagerTest.looper.dispatchAll()
         assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
-        // Advance time to trigger regular scan delayed background throttling
-        if (!isBatch) {
-            advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
-            this@ScanManagerTest.looper.dispatchAll()
-        }
         // There should be only one record usage job when only one scan is running
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
 
@@ -1013,13 +1019,13 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNotNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so delayed screen off throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(throttledScanMode)
         }
     }
@@ -1049,12 +1055,12 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNotNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Turn on screen, this cancel any pending delayed screen off throttle job
             setScreenOn(true)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
     }
@@ -1084,13 +1090,13 @@ class ScanManagerTest() {
             startScan(client)
             // Set as background app, this schedules background uid throttle job with delay
             setAppImportance(false, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(1)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so delayed background uid throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(0)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(throttledScanMode)
         }
     }
@@ -1119,12 +1125,12 @@ class ScanManagerTest() {
             startScan(client)
             // Set as background app, this schedules background uid throttle job with delay
             setAppImportance(false, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(1)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as foreground app, this cancel any pending delayed background uid throttle job
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(0)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
     }

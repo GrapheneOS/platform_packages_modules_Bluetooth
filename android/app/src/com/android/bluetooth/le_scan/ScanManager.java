@@ -135,6 +135,11 @@ public class ScanManager {
 
     private final Map<ScanClient, Runnable> mRevertScanModeUpgradeRunnables = new HashMap<>();
 
+    @VisibleForTesting
+    final Map<Integer, Runnable> mBackgroundUidThrottleRunnables = new HashMap<>();
+
+    @VisibleForTesting final Runnable mScreenStateOffTask = this::handleScreenStateOff;
+
     private Runnable mClearConnectingStateRunnable;
 
     // List of merged MSFT patterns
@@ -588,11 +593,24 @@ public class ScanManager {
     }
 
     void handleScreenOff() {
+        // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
+        // throttling, which prevents frequent scan mode change when user quickly turn on/off
+        // the screen. This prevents unnecessary power consumption caused by rapid change of
+        // bluetooth radio.
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            mHandler.postDelayed(
+                    mScreenStateOffTask, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
+        } else {
+            handleScreenStateOff();
+        }
+    }
+
+    void handleScreenStateOff() {
         if (!mScreenOn) {
             return;
         }
         mScreenOn = false;
-        Log.d(TAG, "handleScreenOff()");
+        Log.d(TAG, "handleScreenStateOff()");
         recordAllowanceUsageAndUpdateScanClients();
         mBatchScanThrottler.onScreenOn(false);
         handleSuspendScans();
@@ -705,20 +723,6 @@ public class ScanManager {
     }
 
     private void updateRegularScanClientsScreenOff() {
-        // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
-        // throttling
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            if (!mRegularScanClients.isEmpty()) {
-                mScanThrottler.throttleAllScanModeScreenOffDelayed(
-                        mRegularScanClients,
-                        isUpdated -> {
-                            if (isUpdated) {
-                                configureRegularScanParams();
-                            }
-                        });
-            }
-            return;
-        }
         boolean updatedScanParams = false;
         for (ScanClient client : mRegularScanClients) {
             if (mScanThrottler.throttleScanModeScreenOff(client)) {
@@ -735,10 +739,14 @@ public class ScanManager {
      * background triggering onUidImportance().
      */
     boolean isAppForeground(ScanClient client) {
-        if (mUidImportanceMap.indexOfKey(client.getAppUid()) < 0) {
+        return isAppForeground(client.getAppUid());
+    }
+
+    private boolean isAppForeground(int uid) {
+        if (mUidImportanceMap.indexOfKey(uid) < 0) {
             return DEFAULT_UID_IS_FOREGROUND;
         }
-        return mUidImportanceMap.get(client.getAppUid()) <= IMPORTANCE_FOREGROUND_SERVICE;
+        return mUidImportanceMap.get(uid) <= IMPORTANCE_FOREGROUND_SERVICE;
     }
 
     boolean isAppForegroundUi(ScanClient client) {
@@ -832,11 +840,10 @@ public class ScanManager {
         }
         final int uid = imp.uid;
         final int importance = imp.importance;
-        final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
 
-        // There can be multuple importance changed listeners registered to listen multiple cut
-        // point like IMPORTANCE_FOREGROUND_SERVICES and IMPORTANCE_FOREGROUND. Skip if
-        // importance is already up to date.
+        // There can be multiple importance changed listeners registered for multiple
+        // cut point like IMPORTANCE_FOREGROUND_SERVICES and IMPORTANCE_FOREGROUND. Skip
+        // duplicate event if importance is already up to date.
         if (mUidImportanceMap.get(uid) == importance) {
             return;
         }
@@ -844,6 +851,38 @@ public class ScanManager {
         if (mUidImportanceMap.size() < MAX_UID_IMPORTANCE_MAP_SIZE) {
             mUidImportanceMap.put(uid, importance);
         }
+
+        // use the scan_allowance_throttling_enabled flag to gate the background uid delayed
+        // throttling which prevents frequent scan mode change when user quickly change app
+        // foreground/background. This prevents unnecessary power consumption caused by rapid
+        // change of bluetooth radio.
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
+            Runnable pendingTask = mBackgroundUidThrottleRunnables.remove(uid);
+            if (pendingTask != null) {
+                mHandler.removeCallbacks(pendingTask);
+            }
+
+            if (isForeground) {
+                handleImportanceChange(uid, importance);
+            } else {
+                final Runnable backgroundUidThrottleRunnable =
+                        () -> {
+                            mBackgroundUidThrottleRunnables.remove(uid);
+                            handleImportanceChange(uid, importance);
+                        };
+                mBackgroundUidThrottleRunnables.put(uid, backgroundUidThrottleRunnable);
+                mHandler.postDelayed(
+                        backgroundUidThrottleRunnable,
+                        ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
+            }
+            return;
+        }
+        handleImportanceChange(uid, importance);
+    }
+
+    void handleImportanceChange(int uid, int importance) {
+        final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
 
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()
                 && mScanThrottler.recordInflightAllowanceUsage(uid)) {
@@ -868,12 +907,7 @@ public class ScanManager {
                     updatedScanParams = true;
                 }
             } else {
-                // use the scan_allowance_throttling_enabled flag to gate the background uid
-                // delayed
-                // throttling. Background uid immediate throttling should be disabled when flag is
-                // on
-                if (!mScanThrottler.isScanAllowanceThrottlingEnabled()
-                        && mScanThrottler.throttleScanModeBackgroundUid(client, uid, mScreenOn)) {
+                if (mScanThrottler.throttleScanModeBackgroundUid(client, uid, mScreenOn)) {
                     updatedScanParams = true;
                 }
             }
@@ -882,23 +916,15 @@ public class ScanManager {
         if (updatedScanParams) {
             configureRegularScanParams();
         }
-
-        // use the scan_allowance_throttling_enabled flag to gate the background uid delayed
-        // throttling
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled() && !isForeground) {
-            mScanThrottler.throttleAllScanModeBackgroundUidDelayed(
-                    uid,
-                    mScreenOn,
-                    uidScanClients,
-                    isUpdated -> {
-                        if (isUpdated) {
-                            configureRegularScanParams();
-                        }
-                    });
-        }
     }
 
     void handleScreenOn() {
+        // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
+        // throttling
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            // cancel any pending delayed screen off throttle job
+            mHandler.removeCallbacks(mScreenStateOffTask);
+        }
         if (mScreenOn) {
             return;
         }
