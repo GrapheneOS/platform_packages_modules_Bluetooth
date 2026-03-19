@@ -670,6 +670,13 @@ class BassClientStateMachine extends StateMachine {
                 Log.d(TAG, "parseBroadcastReceiverState: unknown sourceId");
             }
         } else {
+            if (receiverState.length < BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX) {
+                Log.e(
+                        TAG,
+                        "parseBroadcastReceiverState: Invalid receiver state length: "
+                                + receiverState.length);
+                return null;
+            }
             byte sourceId = receiverState[BassConstants.BCAST_RCVR_STATE_SRC_ID_IDX];
             byte paSyncState = receiverState[BassConstants.BCAST_RCVR_STATE_PA_SYNC_IDX];
             byte bigEncryptionStatus = receiverState[BassConstants.BCAST_RCVR_STATE_ENC_STATUS_IDX];
@@ -677,6 +684,15 @@ class BassClientStateMachine extends StateMachine {
             int badBroadcastCodeLen = 0;
             if (bigEncryptionStatus
                     == BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_BAD_CODE) {
+                if (receiverState.length
+                        < BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX
+                                + BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: Invalid bad broadcast code length: "
+                                    + receiverState.length);
+                    return null;
+                }
                 badBroadcastCode = new byte[BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE];
                 System.arraycopy(
                         receiverState,
@@ -686,6 +702,14 @@ class BassClientStateMachine extends StateMachine {
                         BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE);
                 badBroadcastCodeLen = BassConstants.BCAST_RCVR_STATE_BADCODE_SIZE;
             }
+            if (receiverState.length
+                    <= BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX + badBroadcastCodeLen) {
+                Log.e(
+                        TAG,
+                        "parseBroadcastReceiverState: Invalid receiver state length for subgroups: "
+                                + receiverState.length);
+                return null;
+            }
             byte numSubGroups =
                     receiverState[
                             BassConstants.BCAST_RCVR_STATE_BADCODE_START_IDX + badBroadcastCodeLen];
@@ -693,6 +717,13 @@ class BassClientStateMachine extends StateMachine {
             ArrayList<BluetoothLeAudioContentMetadata> metadataList = new ArrayList<>();
             ArrayList<Long> bisSyncState = new ArrayList<>();
             for (int i = 0; i < numSubGroups; i++) {
+                if (receiverState.length <= offset + BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: receiverState length is too short to "
+                                    + "contain bisSyncState and metaDataLength");
+                    return null;
+                }
                 byte[] bisSyncIndex = new byte[Long.BYTES];
                 System.arraycopy(
                         receiverState,
@@ -704,6 +735,13 @@ class BassClientStateMachine extends StateMachine {
                 bisSyncState.add((long) Utils.byteArrayToLong(bisSyncIndex));
 
                 int metaDataLength = receiverState[offset++] & 0xFF;
+                if (receiverState.length < offset + metaDataLength) {
+                    Log.e(
+                            TAG,
+                            "parseBroadcastReceiverState: receiverState length is too short to "
+                                    + "contain metaData");
+                    return null;
+                }
                 if (metaDataLength > 0) {
                     Log.d(TAG, "metadata of length: " + metaDataLength + "is available");
                     byte[] metaData = new byte[metaDataLength];
