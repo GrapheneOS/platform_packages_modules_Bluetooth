@@ -19,7 +19,9 @@
 #include "common/stop_watch.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/types/string_helpers.h>
 
+#include <algorithm>
 #include <array>
 #include <iomanip>
 #include <mutex>
@@ -32,11 +34,17 @@ namespace common {
 StopWatchBuffer StopWatch::hciHalTxBuffer_("HciHalTx");
 StopWatchBuffer StopWatch::hciHalRxBuffer_("HciHalRx");
 
+std::string StopWatchLog::ToString() const {
+  return std::format(
+          "{}: len {}, 1st 5 bytes '{}'", func_name, packet_len,
+          common::ToHexString(prefix.begin(), prefix.begin() + std::min(packet_len, size_t(5))));
+}
+
 void StopWatchBuffer::RecordLog(StopWatchLog log) {
   std::unique_lock<std::recursive_mutex> lock(stopwatch_log_mutex_, std::defer_lock);
 
   if (!lock.try_lock()) {
-    log::info("try_lock fail. log content: {}, took {} us", log.message,
+    log::info("try_lock fail. log content: {}, took {} us", log.ToString(),
               static_cast<size_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                           stopwatch_logs_[current_buffer_index_].end_timestamp -
                                           stopwatch_logs_[current_buffer_index_].start_timestamp)
@@ -57,7 +65,7 @@ void StopWatchBuffer::Dump() {
   int current_buffer_index = current_buffer_index_;
   for (int i = 0; i < LOG_BUFFER_LENGTH; i++) {
     // Start dumping the logs
-    if (stopwatch_logs_[current_buffer_index].message.empty()) {
+    if (stopwatch_logs_[current_buffer_index].func_name == nullptr) {
       current_buffer_index = (current_buffer_index + 1) % LOG_BUFFER_LENGTH;
       continue;
     }
@@ -69,7 +77,9 @@ void StopWatchBuffer::Dump() {
     ss << std::put_time(std::localtime(&now_time_t), "%Y-%m-%d %H:%M:%S");
     ss << '.' << std::setfill('0') << std::setw(3) << millis.count();
     std::string start_timestamp = ss.str();
-    log::info("{}: {}: took {} us", start_timestamp, stopwatch_logs_[current_buffer_index].message,
+
+    log::info("{}: {}: took {} us", start_timestamp,
+              stopwatch_logs_[current_buffer_index].ToString(),
               static_cast<size_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                           stopwatch_logs_[current_buffer_index].end_timestamp -
                                           stopwatch_logs_[current_buffer_index].start_timestamp)
@@ -84,25 +94,24 @@ void StopWatch::DumpStopWatchLog() {
   StopWatch::hciHalRxBuffer_.Dump();
 }
 
-StopWatch::StopWatch(StopWatchBuffer& buffer, std::string text)
-    : current_buffer_(buffer),
-      text_(std::move(text)),
-      timestamp_(std::chrono::system_clock::now()),
-      start_timestamp_(std::chrono::high_resolution_clock::now()) {
-  // check that current_buffer_ is hciHalTxBuffer or hciCallbackRxBuffer
-  log::assert_that(&current_buffer_ == &StopWatch::hciHalTxBuffer_ ||
-                           &current_buffer_ == &StopWatch::hciHalRxBuffer_,
-                   "current_buffer_ is not hciHalTxBuffer or hciHalRxBuffer");
+StopWatch::StopWatch(StopWatchBuffer& buffer, const char* func_name, size_t len,
+                     const uint8_t* data)
+    : buffer_(buffer),
+      log_({
+              .timestamp = std::chrono::system_clock::now(),
+              .start_timestamp = std::chrono::high_resolution_clock::now(),
+              .func_name = func_name,
+              .packet_len = len,
+      }) {
+  std::copy_n(data, std::min(len, size_t(5)), log_.prefix.begin());
+  log::assert_that(
+          &buffer_ == &StopWatch::hciHalTxBuffer_ || &buffer_ == &StopWatch::hciHalRxBuffer_,
+          "buffer_ is not hciHalTxBuffer or hciHalRxBuffer");
 }
 
 StopWatch::~StopWatch() {
-  StopWatchLog sw_log;
-  sw_log.timestamp = timestamp_;
-  sw_log.start_timestamp = start_timestamp_;
-  sw_log.end_timestamp = std::chrono::high_resolution_clock::now();
-  sw_log.message = std::move(text_);
-
-  current_buffer_.RecordLog(std::move(sw_log));
+  log_.end_timestamp = std::chrono::high_resolution_clock::now();
+  buffer_.RecordLog(log_);
 }
 
 }  // namespace common

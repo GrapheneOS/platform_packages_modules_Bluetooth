@@ -25,12 +25,18 @@ namespace common {
 
 static const int LOG_BUFFER_LENGTH = 10;
 
-typedef struct {
+struct StopWatchLog {
   std::chrono::system_clock::time_point timestamp;
   std::chrono::high_resolution_clock::time_point start_timestamp;
   std::chrono::high_resolution_clock::time_point end_timestamp;
-  std::string message;
-} StopWatchLog;
+  const char* func_name{nullptr};
+  // Actual packet length.
+  size_t packet_len{0};
+  // Captures up to 5 octets of the packet data.
+  std::array<uint8_t, 5> prefix{};
+
+  std::string ToString() const;
+};
 
 class StopWatchBuffer {
 public:
@@ -49,7 +55,8 @@ private:
 class StopWatch {
 public:
   static void DumpStopWatchLog(void);
-  StopWatch(StopWatchBuffer& buffer, std::string text);
+  StopWatch(StopWatchBuffer& buffer, const char* func_name, size_t len = 0,
+            const uint8_t* data = nullptr);
   ~StopWatch();
 
   // Buffer for HciHalTx and HciCallbackRx
@@ -57,10 +64,8 @@ public:
   static StopWatchBuffer hciHalRxBuffer_;
 
 private:
-  StopWatchBuffer& current_buffer_;
-  std::string text_;
-  std::chrono::system_clock::time_point timestamp_;
-  std::chrono::high_resolution_clock::time_point start_timestamp_;
+  StopWatchBuffer& buffer_;
+  StopWatchLog log_;
 };
 
 }  // namespace common
