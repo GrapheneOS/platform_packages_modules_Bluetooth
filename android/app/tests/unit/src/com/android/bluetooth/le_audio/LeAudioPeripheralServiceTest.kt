@@ -40,6 +40,7 @@ import org.junit.runner.RunWith
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -218,6 +219,84 @@ class LeAudioPeripheralServiceTest {
         service.notifyStreamTypesChanged(device1, streamTypes)
 
         verify(callback).onStreamTypesChanged(device1, streamTypes)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testRegisterCallback_sendsInitialStateToNewlyRegisteredCallback() {
+        val callback: IBluetoothLeAudioPeripheralCallback = mock()
+        val binder: IBinder = mock()
+        doReturn(binder).whenever(callback).asBinder()
+
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(device1 to mutableMapOf())
+        doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
+        val initialStreamTypes = 0x02
+        doReturn(initialStreamTypes).whenever(mockPolicyManager).getActiveStreamTypes(device1)
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        service.registerCallback(callback)
+
+        verify(callback).onStreamTypesChanged(device1, initialStreamTypes)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testRegisterCallback_withMultipleDevices_sendsInitialStateForEach() {
+        val callback: IBluetoothLeAudioPeripheralCallback = mock()
+        val binder: IBinder = mock()
+        doReturn(binder).whenever(callback).asBinder()
+
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(
+                device1 to mutableMapOf(),
+                device2 to mutableMapOf(),
+            )
+        doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
+        val streamTypes1 = 0x02
+        val streamTypes2 = 0x04
+        doReturn(streamTypes1).whenever(mockPolicyManager).getActiveStreamTypes(device1)
+        doReturn(streamTypes2).whenever(mockPolicyManager).getActiveStreamTypes(device2)
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        service.registerCallback(callback)
+
+        verify(callback).onStreamTypesChanged(device1, streamTypes1)
+        verify(callback).onStreamTypesChanged(device2, streamTypes2)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testRegisterCallback_handlesExceptionDuringInitialStateCallback() {
+        val callback: IBluetoothLeAudioPeripheralCallback = mock()
+        val binder: IBinder = mock()
+        doReturn(binder).whenever(callback).asBinder()
+
+        val peerStreams =
+            mutableMapOf<BluetoothDevice, MutableMap<Int, LeAudioStream>>(
+                device1 to mutableMapOf(),
+                device2 to mutableMapOf(),
+            )
+        doReturn(peerStreams).whenever(mockPolicyManager).peerStreams
+        val streamTypes1 = 0x02
+        val streamTypes2 = 0x04
+        doReturn(streamTypes1).whenever(mockPolicyManager).getActiveStreamTypes(device1)
+        doReturn(streamTypes2).whenever(mockPolicyManager).getActiveStreamTypes(device2)
+
+        // Mock an exception for the first device
+        doThrow(RuntimeException("Mock error"))
+            .whenever(callback)
+            .onStreamTypesChanged(device1, streamTypes1)
+
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        service.registerCallback(callback)
+
+        // Second device's callback should still be called
+        verify(callback).onStreamTypesChanged(device1, streamTypes1)
+        verify(callback).onStreamTypesChanged(device2, streamTypes2)
     }
 
     @Test

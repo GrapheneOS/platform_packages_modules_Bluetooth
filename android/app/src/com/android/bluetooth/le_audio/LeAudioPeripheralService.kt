@@ -156,6 +156,17 @@ constructor(
 
     fun registerCallback(callback: IBluetoothLeAudioPeripheralCallback) {
         leAudioPeripheralCallbacks.register(callback)
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+        // Send initial state to the newly registered callback for all connected devices
+        for (device in getConnectedDevices()) {
+            try {
+                callback.onStreamTypesChanged(device, policyManager.getActiveStreamTypes(device))
+            } catch (e: Exception) {
+                Log.e(TAG, "Error calling onStreamTypesChanged for new callback", e)
+            }
+        }
     }
 
     fun unregisterCallback(callback: IBluetoothLeAudioPeripheralCallback) {

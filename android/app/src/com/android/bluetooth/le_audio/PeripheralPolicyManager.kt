@@ -334,7 +334,7 @@ class PeripheralPolicyManager(
         notifyActiveStreamTypes(device)
     }
 
-    private fun notifyActiveStreamTypes(device: BluetoothDevice) {
+    fun getActiveStreamTypes(device: BluetoothDevice): Int {
         var activeTypes = 0
         val activeContexts =
             peerStreams[device]
@@ -348,7 +348,11 @@ class PeripheralPolicyManager(
                 activeTypes = activeTypes or streamType
             }
         }
-        service.notifyStreamTypesChanged(device, activeTypes)
+        return activeTypes
+    }
+
+    private fun notifyActiveStreamTypes(device: BluetoothDevice) {
+        service.notifyStreamTypesChanged(device, getActiveStreamTypes(device))
     }
 
     fun onStreamMetadataUpdated(device: BluetoothDevice, streamId: Int, audioContextType: Int) {
