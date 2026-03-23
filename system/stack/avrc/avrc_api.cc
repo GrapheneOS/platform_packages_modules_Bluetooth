@@ -92,19 +92,6 @@ static void avrc_start_cmd_timer(uint8_t handle, uint8_t label, uint8_t msg_mask
 
 /******************************************************************************
  *
- * Function         avrcp_absolute_volume_is_enabled
- *
- * Description      Check if config support advance control (absolute volume)
- *
- * Returns          return true if absolute_volume is enabled
- *
- *****************************************************************************/
-bool avrcp_absolute_volume_is_enabled() {
-  return android::sysprop::bluetooth::Avrcp::AbsoluteVolume();
-}
-
-/******************************************************************************
- *
  * Function         avrcp_controller_cover_art_enabled
  *
  * Description      Check if Cover Art is enabled in config

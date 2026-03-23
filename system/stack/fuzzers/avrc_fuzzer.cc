@@ -119,7 +119,6 @@ enum class GetAvrcpControllerVolumeStrategy_values {
   ABSOLUTE,
   LOUD,
 };
-bool AbsoluteVolume() { return true; }
 bool IsAvrcpControllerCoverArtEnabled() { return true; }
 bool IsAvrcpControllerBrowsingEnabled() { return true; }
 GetAvrcpControllerVolumeStrategy_values GetAvrcpControllerVolumeStrategy() {

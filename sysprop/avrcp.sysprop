@@ -1,15 +1,6 @@
 module: "android.sysprop.bluetooth.Avrcp"
 owner: Platform
 
-prop {
-    api_name: "AbsoluteVolume"
-    type: Boolean
-    default_value: "true"
-    scope: Internal
-    access: Readonly
-    prop_name: "bluetooth.avrcp.absolute_volume.enabled"
-}
-
 # Max remote volume (0 - 127) that can be saved between reconnection
 prop {
     api_name: "TargetSafeMediaVolume"

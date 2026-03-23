@@ -26,11 +26,6 @@
 #include "stack/include/bt_hdr.h"
 #include "test/common/mock_functions.h"
 
-bool avrcp_absolute_volume_is_enabled() {
-  inc_func_call_count(__func__);
-  return true;
-}
-
 bool avrcp_controller_cover_art_enabled() {
   inc_func_call_count(__func__);
   return true;
