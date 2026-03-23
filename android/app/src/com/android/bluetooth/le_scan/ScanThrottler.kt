@@ -282,7 +282,7 @@ class ScanThrottler(
         ledger: ScanAllowanceLedger,
         allowance: Duration,
     ): Boolean {
-        val remainingTime = convertAllowanceToRemainingTime(allowance, targetScanMode)
+        val remainingTime = convertAllowanceToRemainingTime(client, allowance, targetScanMode)
         client.startUseAllowanceTimestamp = timeProvider.elapsedRealtime()
 
         // Replace it if the next record usage job is pending
@@ -343,6 +343,7 @@ class ScanThrottler(
     private fun getInflightAllowanceUsage(clients: Set<ScanClient>): Duration =
         clients.maxOf { client ->
             convertRealTimeToAllowance(
+                client,
                 client.startUseAllowanceTimestamp?.let { timeProvider.elapsedRealtime() - it }
                     ?: 0L,
                 client.settings.scanMode,

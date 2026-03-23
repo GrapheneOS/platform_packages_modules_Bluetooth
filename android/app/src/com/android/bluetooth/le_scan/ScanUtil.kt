@@ -294,6 +294,24 @@ object ScanUtil {
             else -> -1
         }
 
+    /**
+     * Calculates the duty cycle weight for a scan mode.
+     *
+     * For batch clients, weights are lower to favor power saving, as defined by timing parameters
+     * in [BatchScanUtil.intervalMillis] and [BatchScanUtil.windowMillis].
+     */
+    @JvmStatic
+    fun weightForScanMode(scanMode: Int, isBatchScan: Boolean): Int {
+        if (isBatchScan) {
+            return when (scanMode) {
+                SCAN_MODE_SCREEN_OFF -> WEIGHT_SCREEN_OFF_LOW_POWER
+                SCAN_MODE_LOW_LATENCY -> WEIGHT_BALANCED
+                else -> WEIGHT_LOW_POWER
+            }
+        }
+        return weightForScanMode(scanMode)
+    }
+
     @JvmStatic
     fun weightForScanMode(scanMode: Int) =
         when (scanMode) {
@@ -498,12 +516,13 @@ object ScanUtil {
     }
 
     @JvmStatic
-    fun convertAllowanceToRemainingTime(allowance: Duration, scanMode: Int) =
-        allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode)
+    fun convertAllowanceToRemainingTime(client: ScanClient, allowance: Duration, scanMode: Int) =
+        allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode, isBatchClient(client))
 
     @JvmStatic
-    fun convertRealTimeToAllowance(usageTime: Long, scanMode: Int) =
-        usageTime.milliseconds / WEIGHT_LOW_LATENCY * weightForScanMode(scanMode)
+    fun convertRealTimeToAllowance(client: ScanClient, usageTime: Long, scanMode: Int) =
+        usageTime.milliseconds / WEIGHT_LOW_LATENCY *
+            weightForScanMode(scanMode, isBatchClient(client))
 
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
         if (this.size < prefix.size) {

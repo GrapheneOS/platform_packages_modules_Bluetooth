@@ -551,7 +551,7 @@ class ScanManagerTest() {
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
@@ -596,7 +596,7 @@ class ScanManagerTest() {
         startScan(client)
 
         // Slightly advance time and set as connecting
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance += getScanAllowance() / 10
         setConnectingState(true)
         assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
@@ -606,6 +606,7 @@ class ScanManagerTest() {
         advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
         expectedSpentAllowance +=
             convertRealTimeToAllowance(
+                client,
                 DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING.toMillis(),
                 scanMode,
             )
@@ -625,7 +626,7 @@ class ScanManagerTest() {
         startScan(client)
 
         // Slightly advance time and start a second scan
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance += getScanAllowance() / 10
         val second_client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
         startScan(second_client)
@@ -635,7 +636,7 @@ class ScanManagerTest() {
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(2)
 
         // Slightly advance time and stop the second scan
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance += getScanAllowance() / 10
         stopScan(second_client)
         assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
@@ -654,10 +655,11 @@ class ScanManagerTest() {
         startScan(client)
 
         // Slightly advance time and turn off screen
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance +=
             getScanAllowance() / 10 +
                 convertRealTimeToAllowance(
+                    client,
                     ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
                     scanMode,
                 )
@@ -674,7 +676,7 @@ class ScanManagerTest() {
         }
 
         // Slightly advance time and turn on screen
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         // regular scan is lowered to SCAN_MODE_SCREEN_OFF when screen is off so no allowace is used
         if (isBatch) {
             expectedSpentAllowance += getScanAllowance() / 10
@@ -695,10 +697,11 @@ class ScanManagerTest() {
         startScan(client)
 
         // Slightly advance time and set as background app
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance +=
             getScanAllowance() / 10 +
                 convertRealTimeToAllowance(
+                    client,
                     ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
                     scanMode,
                 )
@@ -712,14 +715,14 @@ class ScanManagerTest() {
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
 
         // Slightly advance time and set as foreground app
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance += getScanAllowance() / 10
         setAppImportance(true, Binder.getCallingUid())
         assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
 
         // Slightly advance time and set as foreground UI, there should be no record usage jobs
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 10)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
         expectedSpentAllowance += getScanAllowance() / 10
         setAppImportance(
             ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
@@ -746,7 +749,8 @@ class ScanManagerTest() {
         scanManager.mScanThrottler.recordUsageRunnables!![client] = fakeStepDownRunnable
         scanManager.mHandler!!.postDelayed(
             fakeStepDownRunnable,
-            (convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2).inWholeMilliseconds,
+            (convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
+                .inWholeMilliseconds,
         )
         // Start the scan. This should remove the fake runnable and post a new one.
         startScan(client)
@@ -754,13 +758,13 @@ class ScanManagerTest() {
         // Verify that the new, real record usage runnable is in the map.
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
 
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
         // After restarting the scan, we can check that the initial record allowace usage message is
         // not triggered
         assertThat(looper.dispatchAll()).isEqualTo(0)
 
         // The next job should record allowance usage
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
 
         // Dispatching should now record allowance usage.
         looper.dispatchAll()
@@ -872,7 +876,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so record usage message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(1)
@@ -924,7 +928,7 @@ class ScanManagerTest() {
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Allowance is refilled right after record allowance usage
@@ -953,7 +957,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
@@ -984,7 +988,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
@@ -1450,7 +1454,7 @@ class ScanManagerTest() {
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             // Move time forward so record allowance usage message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance >=
@@ -1580,20 +1584,20 @@ class ScanManagerTest() {
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams.scanMode).isEqualTo(expectedScanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanQueue).contains(client)
-            // Allowance is refilled immediately for SCAN_MODE_LOW_POWER, so scan mode does not
-            // change. For other scan mode,
+            // Allowance is refilled immediately except for SCAN_MODE_LOW_LATENCY, so scan mode
+            // does not change. For SCAN_MODE_LOW_LATENCY,
             // allowance refill job is scheduled and scan mode is lowered to SCAN_MODE_SCREEN_OFF
             // due to out of allowance
             assertThat(scanManager.batchScanParams.scanMode)
                 .isEqualTo(
-                    if (scanMode == ScanSettings.SCAN_MODE_LOW_POWER)
-                        ScanSettings.SCAN_MODE_LOW_POWER
-                    else ScanSettings.SCAN_MODE_SCREEN_OFF
+                    if (scanMode == ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        ScanSettings.SCAN_MODE_SCREEN_OFF
+                    else expectedScanMode
                 )
             // Move time forward so refill message can be dispatched
             advanceTime(ALLOWANCE_REFILL_WINDOW)
@@ -1620,7 +1624,7 @@ class ScanManagerTest() {
             )
         startScan(client)
         // Move time forward so scan allowance check message can be dispatched
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), previousScanMode))
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), previousScanMode))
         this@ScanManagerTest.looper.dispatchAll()
         assertThat(
                 client.appScanStats!!.scanAllowanceLedger.spentScanAllowance >= getScanAllowance()
@@ -1680,7 +1684,7 @@ class ScanManagerTest() {
                 )
                 .isTrue()
             // Move time forward half way and stop scan early
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
             this@ScanManagerTest.looper.dispatchAll()
             stopScan(client)
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
@@ -1691,12 +1695,12 @@ class ScanManagerTest() {
                 )
                 .isTrue()
             // Move time forward half way to mimic idle between scan
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
             // Start scan
             startScan(client)
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
             // Move time forward half way to trigger record usage job
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(1)
