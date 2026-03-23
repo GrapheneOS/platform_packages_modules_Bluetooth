@@ -239,7 +239,7 @@ class HearingAid {
 public:
   virtual ~HearingAid() = default;
 
-  static void Initialize(bluetooth::asha::HearingAidCallbacks* callbacks, base::OnceClosure initCb);
+  static void Initialize(bluetooth::asha::HearingAidCallbacks* callbacks);
   static void CleanUp();
   static bool IsHearingAidRunning();
   static void DebugDump(int fd);

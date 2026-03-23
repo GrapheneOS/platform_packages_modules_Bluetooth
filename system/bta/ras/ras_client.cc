@@ -161,16 +161,14 @@ public:
       log::info("controller does not support channel sounding.");
       return;
     }
-    BTA_GATTC_AppRegister("ranging_service", &ras_gattc_callbacks,
-                          base::Bind([](uint8_t client_id, uint8_t status) {
-                            if (status != GATT_SUCCESS) {
-                              log::error("Can't start Gatt client for Ranging Service");
-                              return;
-                            }
-                            log::info("Initialize, client_id {}", client_id);
-                            instance->gatt_if_ = client_id;
-                          }),
-                          /*eatt_support=*/false);
+
+    gatt_if_ =
+            BTA_GATTC_AppRegister("ranging_service", &ras_gattc_callbacks, false /*eatt_support*/);
+    if (gatt_if_ == stack::GATT_IF_INVALID) {
+      bluetooth::log::fatal("Can't start Gatt client for Ranging Service");
+      return;
+    }
+    log::info("Initialize, client_id {}", gatt_if_);
   }
 
   void RegisterCallbacks(bluetooth::ras::RasClientCallbacks* callbacks) { callbacks_ = callbacks; }

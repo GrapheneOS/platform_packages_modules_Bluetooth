@@ -56,9 +56,12 @@ class HearingAidInterfaceImpl : public HearingAidInterface, public HearingAidCal
 
   void Init(HearingAidCallbacks* callbacks) override {
     this->callbacks = callbacks;
-    do_in_main_thread(
-            BindOnce(&HearingAid::Initialize, this,
-                     jni_thread_wrapper(base::BindOnce(&btif_storage_load_bonded_hearing_aids))));
+    do_in_main_thread(BindOnce(
+            [](HearingAidCallbacks* thiz) {
+              HearingAid::Initialize(thiz);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_hearing_aids));
+            },
+            this));
   }
 
   void OnConnectionState(ConnectionState state, const RawAddress& address) override {

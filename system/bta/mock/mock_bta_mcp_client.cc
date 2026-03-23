@@ -22,9 +22,7 @@
 namespace bluetooth {
 namespace mcp {
 
-void McpClient::Initialize(McpClientCallbacks* /* callbacks */, base::OnceClosure /* initCb */) {
-  inc_func_call_count(__func__);
-}
+void McpClient::Initialize(McpClientCallbacks* /* callbacks */) { inc_func_call_count(__func__); }
 
 void McpClient::Cleanup(void) { inc_func_call_count(__func__); }
 

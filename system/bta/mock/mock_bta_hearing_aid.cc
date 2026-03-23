@@ -48,9 +48,7 @@ bool HearingAid::IsHearingAidRunning() {
 
 void HearingAid::CleanUp() { inc_func_call_count(__func__); }
 
-void HearingAid::Initialize(HearingAidCallbacks* /* callbacks */, base::OnceClosure /* initCb */) {
-  inc_func_call_count(__func__);
-}
+void HearingAid::Initialize(HearingAidCallbacks* /* callbacks */) { inc_func_call_count(__func__); }
 
 void HearingAid::Connect(const RawAddress& /* address */) { inc_func_call_count(__func__); }
 

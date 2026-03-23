@@ -29,7 +29,7 @@ namespace mcp {
 // Main interface for the MCP Client module.
 class McpClient {
 public:
-  static void Initialize(McpClientCallbacks* callbacks, base::OnceClosure initCb);
+  static void Initialize(McpClientCallbacks* callbacks);
   static void Cleanup();
   static McpClient* Get();
   static void AddFromStorage(const RawAddress& address);

@@ -81,16 +81,10 @@ public:
 
     set_security_client_interface(mock_btm_security_);
 
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(gatt_client_interface_, AppRegister(_, NotNull(), _, _))
-            .WillOnce(Invoke(
-                    [&](auto, const tBTA_GATTC_CBACK* cb, BtaAppRegisterCallback app_cb, auto) {
-                      gatt_callback_ = cb;
-                      app_register_callback = std::move(app_cb);
-                    }));
+    EXPECT_CALL(gatt_client_interface_, AppRegister(_, NotNull(), _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback_), Return(kTestAppId)));
 
-    CcpClient::Initialize(mock_callbacks_.get(), base::Bind([]() {}));
-    std::move(app_register_callback).Run(kTestAppId, GATT_SUCCESS);
+    CcpClient::Initialize(mock_callbacks_.get());
 
     ccp_client_ = CcpClient::Get();
     ASSERT_NE(ccp_client_, nullptr);

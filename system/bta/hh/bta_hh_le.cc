@@ -202,26 +202,17 @@ void bta_hh_le_enable(void) {
     bta_hh_cb.le_cb_index[xx] = BTA_HH_IDX_INVALID;
   }
 
-  BTA_GATTC_AppRegister("hid", &bta_hh_le_callbacks,
-                        base::Bind([](tGATT_IF client_id, uint8_t r_status) {
-                          tBTA_HH bta_hh;
-                          bta_hh.status = BTHH_ERR;
+  bta_hh_cb.gatt_if = BTA_GATTC_AppRegister("hid", &bta_hh_le_callbacks, false);
 
-                          if (r_status == GATT_SUCCESS) {
-                            bta_hh_cb.gatt_if = client_id;
-                            bta_hh.status = BTHH_OK;
-                          } else {
-                            bta_hh_cb.gatt_if = BTA_GATTS_INVALID_IF;
-                          }
+  tBTA_HH bta_hh;
+  bta_hh.status = (bta_hh_cb.gatt_if == bluetooth::stack::GATT_IF_INVALID) ? BTHH_ERR : BTHH_OK;
 
-                          /* null check is needed in case HID profile is shut
-                           * down before BTA_GATTC_AppRegister is done */
-                          if (bta_hh_cb.p_cback) {
-                            /* signal BTA call back event */
-                            (*bta_hh_cb.p_cback)(BTA_HH_ENABLE_EVT, &bta_hh);
-                          }
-                        }),
-                        false);
+  /* null check is needed in case HID profile is shut
+   * down before BTA_GATTC_AppRegister is done */
+  if (bta_hh_cb.p_cback) {
+    /* signal BTA call back event */
+    (*bta_hh_cb.p_cback)(BTA_HH_ENABLE_EVT, &bta_hh);
+  }
 
   LeAudioClient::RegisterIsoDataConsumer(bta_hh_le_iso_data_callback);
 }

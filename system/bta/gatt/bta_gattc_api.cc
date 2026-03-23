@@ -63,8 +63,9 @@ void BTA_GATTC_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTC);
 }
 
-void BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                           BtaAppRegisterCallback cb, bool eatt_support) {
+tGATT_IF BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                               bool eatt_support) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   log::debug("eatt_support={}", eatt_support);
   if (!bta_sys_is_register(BTA_ID_GATTC)) {
     log::debug("BTA_ID_GATTC not registered in BTA, registering it");
@@ -73,8 +74,7 @@ void BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_cl
 
   Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
 
-  do_in_main_thread(base::BindOnce(&bta_gattc_register, uuid, name, p_client_cb, std::move(cb),
-                                   eatt_support));
+  return bta_gattc_register(uuid, name, p_client_cb, eatt_support);
 }
 
 void BTA_GATTC_AppDeregister(tGATT_IF client_if) {

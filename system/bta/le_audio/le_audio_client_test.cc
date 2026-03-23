@@ -3182,22 +3182,17 @@ protected:
             });
 
     std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                            WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-    LeAudioClient::Initialize(
-            &mock_audio_hal_client_callbacks_,
-            base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
-            base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); },
-                       &mock_hal_2_1_verifier),
-            framework_encode_preference);
+    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+    LeAudioClient::Initialize(&mock_audio_hal_client_callbacks_,
+                              base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); },
+                                         &mock_hal_2_1_verifier),
+                              framework_encode_preference);
+    mock_storage_load.Call();
 
     SyncOnMainLoop();
     ASSERT_TRUE(gatt_callback);
     ASSERT_TRUE(group_callbacks_);
-    ASSERT_TRUE(app_register_callback);
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
     Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
   }
 
@@ -3474,24 +3469,18 @@ TEST_F(UnicastTestNoInit, Initialize_test_local_capabilities) {
   // Report False when asked for Audio HAL 2.1 support
   ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return true; });
 
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
 
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
+  mock_storage_load.Call();
 
   SyncOnMainLoop();
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
 
   ASSERT_TRUE(LeAudioClient::IsLeAudioClientRunning());
   SyncOnMainLoop();
@@ -3504,22 +3493,17 @@ TEST_F(UnicastTestNoInit, InitializeNoHal_2_1) {
   // Report False when asked for Audio HAL 2.1 support
   ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return false; });
 
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
-  EXPECT_DEATH(
-          LeAudioClient::Initialize(
-                  &mock_audio_hal_client_callbacks_,
-                  base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
-                  base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); },
-                             &mock_hal_2_1_verifier),
-                  framework_encode_preference),
-          "LE Audio Client requires Bluetooth Audio HAL V2.1 at least. Either "
-          "disable LE Audio Profile, or update your HAL");
+  EXPECT_DEATH(LeAudioClient::Initialize(
+                       &mock_audio_hal_client_callbacks_,
+                       base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); },
+                                  &mock_hal_2_1_verifier),
+                       framework_encode_preference),
+               "LE Audio Client requires Bluetooth Audio HAL V2.1 at least. Either "
+               "disable LE Audio Profile, or update your HAL");
 }
 
 TEST_F(UnicastTest, FailedToConnectWhenUserInitiateConnection) {
@@ -4464,19 +4448,13 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   // Initialize
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   // We need to wait for the storage callback before verifying stuff
   SyncOnMainLoop();
@@ -4576,19 +4554,13 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   // Initialize
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   // We need to wait for the storage callback before verifying stuff
   SyncOnMainLoop();
@@ -4717,19 +4689,13 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   // Initialize
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   // We need to wait for the storage callback before verifying stuff
   SyncOnMainLoop();
@@ -4838,20 +4804,14 @@ TEST_F(UnicastTest, LoadStoredBandedHeadphones) {
           .WillByDefault(DoAll(Return()));
 
   // Re-Initialize & load from storage
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   InjectConnectedEvent(test_address0, conn_id);
   SyncOnMainLoop();
@@ -4968,19 +4928,13 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   // Initialize
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   // We need to wait for the storage callback before verifying stuff
   SyncOnMainLoop();
@@ -5102,20 +5056,14 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(0);
 
   // Initialize
-  BtaAppRegisterCallback app_register_callback;
-  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), WithArg<2>([&](auto arg) {
-                                 app_register_callback = std::move(arg);
-                               })));
+  ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
-          base::Bind([](MockFunction<void()>* foo) { foo->Call(); }, &mock_storage_load),
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
           framework_encode_preference);
-  if (app_register_callback) {
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  }
+  mock_storage_load.Call();
 
   // We need to wait for the storage callback before verifying stuff
   SyncOnMainLoop();

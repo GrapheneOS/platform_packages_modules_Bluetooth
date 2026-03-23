@@ -41,6 +41,7 @@
 using bluetooth::le_audio::ConnectionState;
 using namespace bluetooth;
 using namespace bluetooth::ccp;
+using bluetooth::stack::GATT_IF_INVALID;
 
 namespace {
 class CcpClientImpl;
@@ -67,21 +68,12 @@ static constexpr std::size_t kMinCallListItemPayloadSize = 3;
  */
 class CcpClientImpl : public CcpClient {
 public:
-  CcpClientImpl(CcpClientCallbacks* callbacks, base::Closure initCb) : callbacks_(callbacks) {
-    BTA_GATTC_AppRegister("ccp_client", &ccp_callbacks,
-                          base::Bind(
-                                  [](base::Closure initCb, uint8_t client_id, uint8_t status) {
-                                    if (status != GATT_SUCCESS) {
-                                      log::error("Failed to register CCP client app");
-                                      return;
-                                    }
-                                    if (instance) {
-                                      instance->gatt_if_ = client_id;
-                                    }
-                                    initCb.Run();
-                                  },
-                                  initCb),
-                          true);
+  CcpClientImpl(CcpClientCallbacks* callbacks) : callbacks_(callbacks) {
+    gatt_if_ = BTA_GATTC_AppRegister("ccp_client", &ccp_callbacks, true);
+    if (gatt_if_ == GATT_IF_INVALID) {
+      log::fatal("Failed to register CCP client app");
+      return;
+    }
   }
 
   ~CcpClientImpl() override = default;
@@ -856,13 +848,13 @@ std::unique_ptr<CcpClientImpl> instance = nullptr;
 }  // namespace
 
 // --- CcpClient static methods ---
-void CcpClient::Initialize(CcpClientCallbacks* callbacks, base::Closure initCb) {
+void CcpClient::Initialize(CcpClientCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     log::error("Already initialized");
     return;
   }
-  instance = std::make_unique<CcpClientImpl>(callbacks, initCb);
+  instance = std::make_unique<CcpClientImpl>(callbacks);
 }
 
 void CcpClient::Cleanup() {

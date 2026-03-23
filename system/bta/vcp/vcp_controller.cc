@@ -58,6 +58,7 @@
 
 using bluetooth::groups::DeviceGroups;
 using bluetooth::groups::DeviceGroupsCallbacks;
+using bluetooth::stack::GATT_IF_INVALID;
 using bluetooth::vcp::ConnectionState;
 using bluetooth::vcp::VolumeInputStatus;
 using bluetooth::vcp::VolumeInputType;
@@ -117,25 +118,14 @@ class VolumeControllerImpl : public VolumeController {
 public:
   ~VolumeControllerImpl() override = default;
 
-  VolumeControllerImpl(bluetooth::vcp::VolumeControllerCallbacks* callbacks,
-                       base::OnceClosure initCb)
+  VolumeControllerImpl(bluetooth::vcp::VolumeControllerCallbacks* callbacks)
       : gatt_if_(0), callbacks_(callbacks), latest_operation_id_(0) {
-    BTA_GATTC_AppRegister(
-            "volume_control", &vcp_callbacks,
-            base::BindOnce(
-                    [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        bluetooth::log::error(
-                                "Can't start Volume Control profile - no gatt clients "
-                                "left!");
-                        return;
-                      }
-                      instance->gatt_if_ = client_id;
-                      std::move(initCb).Run();
-                    },
-                    std::move(initCb)),
-            true);
+    gatt_if_ = BTA_GATTC_AppRegister("volume_control", &vcp_callbacks, true);
 
+    if (gatt_if_ == GATT_IF_INVALID) {
+      bluetooth::log::fatal("Can't start Volume Control profile - no gatt clients left!");
+      return;
+    }
     DeviceGroups::Initialize(device_group_callbacks);
   }
 
@@ -1805,8 +1795,7 @@ const tBTA_GATTC_CBACK vcp_callbacks = {
 
 }  // namespace
 
-void VolumeController::Initialize(bluetooth::vcp::VolumeControllerCallbacks* callbacks,
-                                  base::OnceClosure initCb) {
+void VolumeController::Initialize(bluetooth::vcp::VolumeControllerCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     bluetooth::log::error("Already initialized!");
@@ -1814,7 +1803,7 @@ void VolumeController::Initialize(bluetooth::vcp::VolumeControllerCallbacks* cal
   }
 
   device_group_callbacks = &deviceGroupsCallbacksImpl;
-  instance = new VolumeControllerImpl(callbacks, std::move(initCb));
+  instance = new VolumeControllerImpl(callbacks);
 }
 
 bool VolumeController::IsRunning() { return instance; }

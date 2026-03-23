@@ -30,8 +30,8 @@ namespace gatt {
 class BtaGattInterface {
 public:
   virtual void Disable() = 0;
-  virtual void AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                           BtaAppRegisterCallback cb, bool eatt_support) = 0;
+  virtual tGATT_IF AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                               bool eatt_support) = 0;
   virtual void AppDeregister(tGATT_IF client_if) = 0;
   virtual void Open(tGATT_IF client_if, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
@@ -93,9 +93,8 @@ class MockBtaGattInterface : public BtaGattInterface {
 public:
   // clang-format off
   MOCK_METHOD((void), Disable, (), (override));
-  MOCK_METHOD((void), AppRegister,
-              (const std::string& name, const tBTA_GATTC_CBACK* p_client_cb, BtaAppRegisterCallback cb,
-               bool eatt_support),
+  MOCK_METHOD((tGATT_IF), AppRegister,
+              (const std::string& name, const tBTA_GATTC_CBACK* p_client_cb, bool eatt_support),
               (override));
   MOCK_METHOD((void), AppDeregister, (tGATT_IF client_if), (override));
   MOCK_METHOD((void), Open,

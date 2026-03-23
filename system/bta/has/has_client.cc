@@ -85,6 +85,7 @@ using bluetooth::le_audio::has::kUuidHearingAidFeatures;
 using bluetooth::le_audio::has::kUuidHearingAidPresetControlPoint;
 using bluetooth::le_audio::has::PresetCtpChangeId;
 using bluetooth::le_audio::has::PresetCtpOpcode;
+using bluetooth::stack::GATT_IF_INVALID;
 using namespace bluetooth;
 
 namespace {
@@ -124,23 +125,15 @@ extern const tBTA_GATTC_CBACK has_callbacks;
 
 class HasClientImpl : public HasClient {
 public:
-  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks, base::OnceClosure initCb)
+  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks)
       : gatt_if_(0), callbacks_(callbacks) {
-    BTA_GATTC_AppRegister(
-            "has", &has_callbacks,
-            base::BindOnce(
-                    [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error(
-                                "Can't start Hearing Aid Service client profile - no gatt "
-                                "clients left!");
-                        return;
-                      }
-                      instance->gatt_if_ = client_id;
-                      std::move(initCb).Run();
-                    },
-                    std::move(initCb)),
-            true);
+    gatt_if_ = BTA_GATTC_AppRegister("has", &has_callbacks, true);
+    if (gatt_if_ == GATT_IF_INVALID) {
+      log::fatal(
+              "Can't start Hearing Aid Service client profile - no gatt "
+              "clients left!");
+      return;
+    }
   }
 
   ~HasClientImpl() override = default;
@@ -2210,8 +2203,7 @@ alarm_t* HasCtpGroupOpCoordinator::operation_timeout_timer = nullptr;
 size_t HasCtpGroupOpCoordinator::ref_cnt = 0u;
 alarm_callback_t HasCtpGroupOpCoordinator::cb = [](void*) {};
 
-void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks,
-                           base::OnceClosure initCb) {
+void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     log::error("Already initialized!");
@@ -2223,7 +2215,7 @@ void HasClient::Initialize(bluetooth::has::HasClientCallbacks* callbacks,
       instance->OnGroupOpCoordinatorTimeout(p);
     }
   });
-  instance = new HasClientImpl(callbacks, std::move(initCb));
+  instance = new HasClientImpl(callbacks);
 }
 
 bool HasClient::IsHasClientRunning() { return instance; }

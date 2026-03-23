@@ -53,9 +53,12 @@ class CsipSetCoordinatorServiceInterfaceImpl : public CsisClientInterface,
   void Init(CsisClientCallbacks* callbacks) override {
     this->callbacks_ = callbacks;
 
-    do_in_main_thread(
-            BindOnce(&CsisClient::Initialize, this,
-                     jni_thread_wrapper(base::BindOnce(&btif_storage_load_bonded_csis_devices))));
+    do_in_main_thread(BindOnce(
+            [](CsisClientCallbacks* thiz) {
+              CsisClient::Initialize(thiz);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_csis_devices));
+            },
+            this));
     /* It might be not yet initialized, but setting this flag here is safe,
      * because other calls will check this and the native instance
      */

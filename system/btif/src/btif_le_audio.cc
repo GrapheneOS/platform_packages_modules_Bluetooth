@@ -140,11 +140,16 @@ class LeAudioClientInterfaceImpl : public LeAudioClientInterface, public LeAudio
       log::info("supported codec: {}", codec.ToString());
     }
 
-    do_in_main_thread(
-            BindOnce(&LeAudioClient::Initialize, this,
-                     jni_thread_wrapper(base::BindOnce(&btif_storage_load_bonded_leaudio)),
-                     base::Bind([]() -> bool { return LeAudioHalVerifier::SupportsLeAudio(); }),
-                     offloading_preference));
+    do_in_main_thread(BindOnce(
+            [](LeAudioClientCallbacks* thiz,
+               const std::vector<btle_audio_codec_config_t>& offloading_preference) {
+              LeAudioClient::Initialize(thiz, base::Bind([]() -> bool {
+                                          return LeAudioHalVerifier::SupportsLeAudio();
+                                        }),
+                                        offloading_preference);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_leaudio));
+            },
+            this, offloading_preference));
 
     /* It might be not yet initialized, but setting this flag here is safe,
      * because other calls will check this and the native instance

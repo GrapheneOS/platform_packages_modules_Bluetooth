@@ -160,6 +160,7 @@ using bluetooth::le_audio::types::LeAudioContextType;
 using bluetooth::le_audio::types::PublishedAudioCapabilities;
 using bluetooth::le_audio::utils::AudioDeviceActiveSpeedTracker;
 using bluetooth::le_audio::utils::StreamSpeedTracker;
+using bluetooth::stack::GATT_IF_INVALID;
 
 using namespace bluetooth;
 
@@ -287,7 +288,7 @@ public:
 
   LeAudioClientImpl(bluetooth::le_audio::LeAudioClientCallbacks* callbacks,
                     LeAudioGroupStateMachine::Callbacks* state_machine_callbacks,
-                    base::OnceClosure initCb, IsoManagerCallbacks* iso_manager_callbacks)
+                    IsoManagerCallbacks* iso_manager_callbacks)
       : gatt_if_(0),
         callbacks_(callbacks),
         active_group_id_(bluetooth::groups::kGroupUnknown),
@@ -318,19 +319,11 @@ public:
     leAudioHealthStatus_ = LeAudioHealthStatus::Get();
     leAudioHealthStatus_->RegisterCallback(base::BindRepeating(le_audio_health_status_callback));
 
-    BTA_GATTC_AppRegister(
-            "le_audio", &le_audio_gattc_callbacks,
-            base::BindOnce(
-                    [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error("Can't start LeAudio profile - no gatt clients left!");
-                        return;
-                      }
-                      instance->gatt_if_ = client_id;
-                      std::move(initCb).Run();
-                    },
-                    std::move(initCb)),
-            true);
+    gatt_if_ = BTA_GATTC_AppRegister("le_audio", &le_audio_gattc_callbacks, true);
+    if (gatt_if_ == GATT_IF_INVALID) {
+      bluetooth::log::fatal("Can't start LeAudio profile - no gatt clients left!");
+      return;
+    }
 
     DeviceGroups::Initialize(device_group_callbacks);
   }
@@ -7442,7 +7435,7 @@ LeAudioClient* LeAudioClient::Get() {
 
 /* Initializer of main le audio implementation class and its instance */
 void LeAudioClient::Initialize(
-        bluetooth::le_audio::LeAudioClientCallbacks* callbacks_, base::OnceClosure initCb,
+        bluetooth::le_audio::LeAudioClientCallbacks* callbacks_,
         base::OnceCallback<bool()> hal_2_1_verifier,
         const std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& offloading_preference) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
@@ -7471,8 +7464,7 @@ void LeAudioClient::Initialize(
   iso_manager_callbacks = new IsoManagerCallbacks();
   iso_manager_callbacks->cig_callbacks = &stateMachineHciCallbacksImpl;
 
-  instance = new LeAudioClientImpl(callbacks_, stateMachineCallbacks, std::move(initCb),
-                                   iso_manager_callbacks);
+  instance = new LeAudioClientImpl(callbacks_, stateMachineCallbacks, iso_manager_callbacks);
 
   CodecManager::GetInstance()->Start(offloading_preference);
   ContentControlIdKeeper::GetInstance()->Start();

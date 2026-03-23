@@ -144,7 +144,7 @@ public:
 class CcpClient {
 public:
   // Initializes the CCP client singleton.
-  static void Initialize(CcpClientCallbacks* callbacks, base::Closure initCb);
+  static void Initialize(CcpClientCallbacks* callbacks);
   // Cleans up the CCP client singleton.
   static void Cleanup();
   // Gets the singleton instance.

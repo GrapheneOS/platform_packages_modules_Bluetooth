@@ -60,21 +60,12 @@ extern const tBTA_GATTC_CBACK mcp_callbacks;
 
 class McpClientImpl : public McpClient {
 public:
-  McpClientImpl(McpClientCallbacks* callbacks, base::OnceClosure initCb) : callbacks_(callbacks) {
-    BTA_GATTC_AppRegister("mcp_client", &mcp_callbacks,
-                          base::BindOnce(
-                                  [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                                    if (status != GATT_SUCCESS) {
-                                      log::error("Failed to register MCP client app");
-                                      return;
-                                    }
-                                    if (instance) {
-                                      instance->gatt_if_ = client_id;
-                                    }
-                                    std::move(initCb).Run();
-                                  },
-                                  std::move(initCb)),
-                          true);
+  McpClientImpl(McpClientCallbacks* callbacks) : callbacks_(callbacks) {
+    gatt_if_ = BTA_GATTC_AppRegister("mcp_client", &mcp_callbacks, true);
+    if (gatt_if_ == stack::GATT_IF_INVALID) {
+      log::fatal("Failed to register MCP client app");
+      return;
+    }
   }
 
   ~McpClientImpl() override = default;
@@ -916,13 +907,13 @@ std::unique_ptr<McpClientImpl> instance = nullptr;
 }  // namespace
 
 // --- McpClient static methods ---
-void McpClient::Initialize(McpClientCallbacks* callbacks, base::OnceClosure initCb) {
+void McpClient::Initialize(McpClientCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     log::error("Already initialized");
     return;
   }
-  instance = std::make_unique<McpClientImpl>(callbacks, std::move(initCb));
+  instance = std::make_unique<McpClientImpl>(callbacks);
 }
 
 void McpClient::Cleanup() {

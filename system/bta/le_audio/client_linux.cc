@@ -42,7 +42,7 @@ public:
 };
 
 void LeAudioClient::Initialize(
-        bluetooth::le_audio::LeAudioClientCallbacks* callbacks, base::OnceClosure initCb,
+        bluetooth::le_audio::LeAudioClientCallbacks* callbacks,
         base::OnceCallback<bool()> hal_2_1_verifier,
         const std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& offloading_preference) {}
 void LeAudioClient::Cleanup(void) {}

@@ -86,6 +86,7 @@ using bluetooth::csis::kCsisRankUuid;
 using bluetooth::csis::kCsisServiceUuid;
 using bluetooth::csis::kCsisSirkUuid;
 using bluetooth::csis::kCsisSizeUuid;
+using bluetooth::stack::GATT_IF_INVALID;
 
 using bluetooth::groups::DeviceGroups;
 using bluetooth::groups::DeviceGroupsCallbacks;
@@ -137,26 +138,13 @@ class CsisClientImpl : public CsisClient {
           sizeof(uint8_t) /* rank */ + Octet16().size() + sizeof(uint8_t) /* is_unsafe */;
 
 public:
-  CsisClientImpl(bluetooth::csis::CsisClientCallbacks* callbacks, OnceClosure initCb)
+  CsisClientImpl(bluetooth::csis::CsisClientCallbacks* callbacks)
       : gatt_if_(0), callbacks_(callbacks) {
-    BTA_GATTC_AppRegister(
-            "csis", &csis_callbacks,
-            base::BindOnce(
-                    [](OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error(
-                                "Can't start Coordinated Set Service client profile - no "
-                                "gatt clients left!");
-                        return;
-                      }
-                      instance->gatt_if_ = client_id;
-                      std::move(initCb).Run();
-
-                      DeviceGroups::Initialize(device_group_callbacks);
-                      instance->dev_groups_ = DeviceGroups::Get();
-                    },
-                    std::move(initCb)),
-            true);
+    gatt_if_ = BTA_GATTC_AppRegister("csis", &csis_callbacks, true);
+    if (gatt_if_ == GATT_IF_INVALID) {
+      log::fatal("Can't start Coordinated Set Service client profile - no gatt clients left!");
+      return;
+    }
 
     BTA_DmSirkSecCbRegister([](tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
       if (event != BTA_DM_SIRK_VERIFICATION_REQ_EVT) {
@@ -2553,7 +2541,7 @@ const tBTA_GATTC_CBACK csis_callbacks = {
 
 }  // namespace
 
-void CsisClient::Initialize(bluetooth::csis::CsisClientCallbacks* callbacks, OnceClosure initCb) {
+void CsisClient::Initialize(bluetooth::csis::CsisClientCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
   if (instance) {
     log::info("Already initialized!");
@@ -2561,7 +2549,9 @@ void CsisClient::Initialize(bluetooth::csis::CsisClientCallbacks* callbacks, Onc
   }
 
   device_group_callbacks = &deviceGroupsCallbacksImpl;
-  instance = new CsisClientImpl(callbacks, std::move(initCb));
+  instance = new CsisClientImpl(callbacks);
+  DeviceGroups::Initialize(device_group_callbacks);
+  instance->dev_groups_ = DeviceGroups::Get();
 }
 
 bool CsisClient::IsCsisClientRunning() { return instance; }

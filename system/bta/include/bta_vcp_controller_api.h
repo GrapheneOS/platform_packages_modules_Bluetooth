@@ -27,8 +27,7 @@ class VolumeController {
 public:
   virtual ~VolumeController() = default;
 
-  static void Initialize(bluetooth::vcp::VolumeControllerCallbacks* callbacks,
-                         base::OnceClosure initCb);
+  static void Initialize(bluetooth::vcp::VolumeControllerCallbacks* callbacks);
   static void CleanUp();
   static VolumeController* Get();
   static void DebugDump(int fd);

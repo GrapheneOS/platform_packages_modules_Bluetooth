@@ -56,8 +56,11 @@ class HearingAaccessClientServiceInterfaceImpl : public HasClientInterface,
     this->callbacks_ = callbacks;
 
     do_in_main_thread(BindOnce(
-            &HasClient::Initialize, this,
-            jni_thread_wrapper(base::BindOnce(&btif_storage_load_bonded_leaudio_has_devices))));
+            [](HasClientCallbacks* thiz) {
+              HasClient::Initialize(thiz);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_leaudio_has_devices));
+            },
+            this));
   }
 
   void Connect(const RawAddress& addr) override {

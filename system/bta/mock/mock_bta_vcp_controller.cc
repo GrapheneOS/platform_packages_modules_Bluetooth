@@ -38,7 +38,6 @@ bool VolumeController::IsRunning() {
   inc_func_call_count(__func__);
   return false;
 }
-void VolumeController::Initialize(bluetooth::vcp::VolumeControllerCallbacks* /* callbacks */,
-                                  base::OnceClosure /* initCb */) {
+void VolumeController::Initialize(bluetooth::vcp::VolumeControllerCallbacks* /* callbacks */) {
   inc_func_call_count(__func__);
 }

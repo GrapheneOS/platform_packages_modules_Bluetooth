@@ -66,13 +66,12 @@ static gatt_interface_t default_gatt_interface = {
                                                  end_handle));
                   BTA_GATTC_GetGattDb(conn_id, start_handle, end_handle, db, count);
                 },
-        .BTA_GATTC_AppRegister =
-                [](const std::string& name, tBTA_GATTC_CBACK* p_client_cb,
-                   BtaAppRegisterCallback cb, bool eatt_support) {
-                  gatt_history_.Push(std::format("{:<32s} eatt_support:{:c}", "GATTC_AppRegister",
-                                                 eatt_support ? 'T' : 'F'));
-                  BTA_GATTC_AppRegister(name, p_client_cb, std::move(cb), eatt_support);
-                },
+        .BTA_GATTC_AppRegister = [](const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                                    bool eatt_support) -> tGATT_IF {
+          gatt_history_.Push(std::format("{:<32s} eatt_support:{:c}", "GATTC_AppRegister",
+                                         eatt_support ? 'T' : 'F'));
+          return BTA_GATTC_AppRegister(name, p_client_cb, eatt_support);
+        },
         .BTA_GATTC_Close =
                 [](tCONN_ID conn_id) {
                   gatt_history_.Push(std::format("{:<32s} conn_id:{}", "GATTC_Close", conn_id));

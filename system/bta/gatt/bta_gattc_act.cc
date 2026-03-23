@@ -50,6 +50,7 @@
 #include "stack/include/stack_le_connection.h"
 
 using bluetooth::Uuid;
+using bluetooth::stack::GATT_IF_INVALID;
 using namespace bluetooth;
 
 /*****************************************************************************
@@ -129,10 +130,8 @@ void bta_gattc_disable() {
 }
 
 /** Register a GATT client application with BTA */
-void bta_gattc_register(const Uuid& app_uuid, const std::string& name,
-                        const tBTA_GATTC_CBACK* p_cback, BtaAppRegisterCallback cb,
-                        bool eatt_support) {
-  tGATT_STATUS status = GATT_NO_RESOURCES;
+tGATT_IF bta_gattc_register(const Uuid& app_uuid, const std::string& name,
+                            const tBTA_GATTC_CBACK* p_cback, bool eatt_support) {
   uint8_t client_if = 0;
   log::debug("state: {}, uuid={}", bta_gattc_cb.state, app_uuid.ToString());
 
@@ -158,26 +157,21 @@ void bta_gattc_register(const Uuid& app_uuid, const std::string& name,
   };
 
   client_if = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
-  if (client_if == 0) {
+  if (client_if == GATT_IF_INVALID) {
     log::error("Register with GATT stack failed");
-    status = GATT_ERROR;
-  } else {
-    auto p_rcb = std::make_unique<tBTA_GATTC_RCB>();
-    p_rcb->in_use = true;
-    p_rcb->cback = *p_cback;
-    p_rcb->app_uuid = app_uuid;
-    p_rcb->client_if = client_if;
-    bta_gattc_cb.cl_rcb_map.emplace(client_if, std::move(p_rcb));
-
-    log::debug("Registered GATT client interface {} with uuid={}", client_if, app_uuid.ToString());
-    status = GATT_SUCCESS;
+    return client_if;
   }
 
-  if (!cb.is_null()) {
-    std::move(cb).Run(client_if, status);
-  } else {
-    log::warn("No GATT callback available, client_if={}, status={}", client_if, status);
-  }
+  auto p_rcb = std::make_unique<tBTA_GATTC_RCB>();
+  p_rcb->in_use = true;
+  p_rcb->cback = *p_cback;
+  p_rcb->app_uuid = app_uuid;
+  p_rcb->client_if = client_if;
+  bta_gattc_cb.cl_rcb_map.emplace(client_if, std::move(p_rcb));
+
+  log::debug("Registered {} GATT client interface {} with uuid={}", name, client_if,
+             app_uuid.ToString());
+  return client_if;
 }
 
 /** De-Register a GATT client application with BTA */

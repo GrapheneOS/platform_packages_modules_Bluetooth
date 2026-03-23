@@ -56,8 +56,11 @@ class VolumeControllerInterfaceImpl : public VolumeControllerInterface,
   void Init(VolumeControllerCallbacks* callbacks) override {
     this->callbacks_ = callbacks;
     do_in_main_thread(BindOnce(
-            &VolumeController::Initialize, this,
-            jni_thread_wrapper(base::BindOnce(&btif_storage_load_bonded_volume_control_devices))));
+            [](VolumeControllerCallbacks* thiz) {
+              VolumeController::Initialize(thiz);
+              do_in_jni_thread(base::BindOnce(&btif_storage_load_bonded_volume_control_devices));
+            },
+            this));
 
     /* It might be not yet initialized, but setting this flag here is safe,
      * because other calls will check this and the native instance

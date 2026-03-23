@@ -734,14 +734,10 @@ protected:
   }
 
   void TestAppRegister(void) {
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(gatt_interface, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                            WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-    HasClient::Initialize(&callbacks, base::DoNothing());
+    EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+    HasClient::Initialize(&callbacks);
     ASSERT_TRUE(gatt_callback);
-    ASSERT_TRUE(app_register_callback);
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
     ASSERT_TRUE(HasClient::IsHasClientRunning());
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
@@ -1122,21 +1118,27 @@ class HasClientDeathTest : public HasClientTestBase {};
 TEST_F(HasClientDeathTest, get_while_uninitialized) { ASSERT_DEATH(HasClient::Get(), ""); }
 
 TEST_F(HasClientTestBase, test_initialize) {
-  HasClient::Initialize(&callbacks, base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  HasClient::Initialize(&callbacks);
   ASSERT_TRUE(HasClient::IsHasClientRunning());
   HasClient::CleanUp();
 }
 
 TEST_F(HasClientTestBase, test_initialize_twice) {
-  HasClient::Initialize(&callbacks, base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  HasClient::Initialize(&callbacks);
   HasClient* has_p = HasClient::Get();
-  HasClient::Initialize(&callbacks, base::DoNothing());
+  HasClient::Initialize(&callbacks);
   ASSERT_EQ(has_p, HasClient::Get());
   HasClient::CleanUp();
 }
 
 TEST_F(HasClientTestBase, test_cleanup_initialized) {
-  HasClient::Initialize(&callbacks, base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  HasClient::Initialize(&callbacks);
   HasClient::CleanUp();
   ASSERT_FALSE(HasClient::IsHasClientRunning());
 }

@@ -561,14 +561,10 @@ protected:
   }
 
   void TestAppRegister(void) {
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(gatt_interface, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                            WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-    VolumeController::Initialize(&callbacks, base::DoNothing());
+    EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+    VolumeController::Initialize(&callbacks);
     ASSERT_TRUE(gatt_callback);
-    ASSERT_TRUE(app_register_callback);
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
     ASSERT_TRUE(VolumeController::IsRunning());
   }
 
@@ -743,33 +739,29 @@ TEST_F(VolumeControlDeathTest, get_while_uninitialized) {
 }
 
 TEST_F(VolumeControlTest, test_initialize) {
-  bool init_cb_called = false;
-  BtaAppRegisterCallback app_register_callback;
-  EXPECT_CALL(gatt_interface, AppRegister(_, _, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                          WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-  VolumeController::Initialize(
-          &callbacks,
-          base::Bind([](bool* init_cb_called) { *init_cb_called = true; }, &init_cb_called));
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  VolumeController::Initialize(&callbacks);
   ASSERT_TRUE(gatt_callback);
-  ASSERT_TRUE(app_register_callback);
-  std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
-  ASSERT_TRUE(init_cb_called);
 
   ASSERT_TRUE(VolumeController::IsRunning());
   VolumeController::CleanUp();
 }
 
 TEST_F(VolumeControlTest, test_initialize_twice) {
-  VolumeController::Initialize(&callbacks, base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  VolumeController::Initialize(&callbacks);
   VolumeController* volume_control_p = VolumeController::Get();
-  VolumeController::Initialize(&callbacks, base::DoNothing());
+  VolumeController::Initialize(&callbacks);
   ASSERT_EQ(volume_control_p, VolumeController::Get());
   VolumeController::CleanUp();
 }
 
 TEST_F(VolumeControlTest, test_cleanup_initialized) {
-  VolumeController::Initialize(&callbacks, base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  VolumeController::Initialize(&callbacks);
   VolumeController::CleanUp();
   ASSERT_FALSE(VolumeController::IsRunning());
 }

@@ -460,14 +460,10 @@ protected:
 class HearingAidTest : public HearingAidTestBase {
   void SetUp(void) override {
     HearingAidTestBase::SetUp();
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(gatt_interface, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                            WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-    HearingAid::Initialize(callbacks.get(), base::DoNothing());
+    EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+    HearingAid::Initialize(callbacks.get());
     ASSERT_TRUE(gatt_callback);
-    ASSERT_TRUE(app_register_callback);
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
     ASSERT_TRUE(HearingAid::IsHearingAidRunning());
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
@@ -485,7 +481,9 @@ class HearingAidTest : public HearingAidTestBase {
 /* Test that hearing aid is initialized and cleaned up */
 TEST_F(HearingAidTestBase, initialize) {
   ASSERT_FALSE(HearingAid::IsHearingAidRunning());
-  HearingAid::Initialize(callbacks.get(), base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  HearingAid::Initialize(callbacks.get());
   ASSERT_TRUE(HearingAid::IsHearingAidRunning());
   HearingAid::CleanUp();
   ASSERT_FALSE(HearingAid::IsHearingAidRunning());

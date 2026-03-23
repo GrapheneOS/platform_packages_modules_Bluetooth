@@ -499,14 +499,10 @@ protected:
   }
 
   void TestAppRegister(void) {
-    BtaAppRegisterCallback app_register_callback;
-    EXPECT_CALL(gatt_interface, AppRegister(_, _, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback),
-                            WithArg<2>([&](auto arg) { app_register_callback = std::move(arg); })));
-    CsisClient::Initialize(callbacks.get(), base::BindOnce(&btif_storage_load_bonded_csis_devices));
+    EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+    CsisClient::Initialize(callbacks.get());
     ASSERT_TRUE(gatt_callback);
-    ASSERT_TRUE(app_register_callback);
-    std::move(app_register_callback).Run(gatt_if, GATT_SUCCESS);
     ASSERT_TRUE(CsisClient::IsCsisClientRunning());
   }
 
@@ -667,21 +663,27 @@ protected:
 TEST_F(CsisClientTest, test_get_uninitialized) { ASSERT_EQ(CsisClient::Get(), nullptr); }
 
 TEST_F(CsisClientTest, test_initialize) {
-  CsisClient::Initialize(callbacks.get(), base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  CsisClient::Initialize(callbacks.get());
   ASSERT_TRUE(CsisClient::IsCsisClientRunning());
   CsisClient::CleanUp();
 }
 
 TEST_F(CsisClientTest, test_initialize_twice) {
-  CsisClient::Initialize(callbacks.get(), base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  CsisClient::Initialize(callbacks.get());
   CsisClient* csis_p = CsisClient::Get();
-  CsisClient::Initialize(callbacks.get(), base::DoNothing());
+  CsisClient::Initialize(callbacks.get());
   ASSERT_EQ(csis_p, CsisClient::Get());
   CsisClient::CleanUp();
 }
 
 TEST_F(CsisClientTest, test_cleanup_initialized) {
-  CsisClient::Initialize(callbacks.get(), base::DoNothing());
+  EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+  CsisClient::Initialize(callbacks.get());
   CsisClient::CleanUp();
   ASSERT_FALSE(CsisClient::IsCsisClientRunning());
 }
@@ -1592,9 +1594,7 @@ TEST_F(CsisMultiClientTest, test_discover_multiple_instances) {
 TEST_F(CsisClientTest, test_storage_calls) {
   SetSampleDatabaseCsis(1, 1);
 
-  ASSERT_EQ(0, get_func_call_count("btif_storage_load_bonded_csis_devices"));
   TestAppRegister();
-  ASSERT_EQ(1, get_func_call_count("btif_storage_load_bonded_csis_devices"));
 
   ASSERT_EQ(0, get_func_call_count("btif_storage_update_csis_info"));
   TestConnect(test_address);

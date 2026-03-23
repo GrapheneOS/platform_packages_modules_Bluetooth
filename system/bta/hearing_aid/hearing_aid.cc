@@ -311,7 +311,7 @@ public:
     }
   }
 
-  HearingAidImpl(HearingAidCallbacks* callbacks, base::OnceClosure initCb)
+  HearingAidImpl(HearingAidCallbacks* callbacks)
       : audio_running(false),
         overwrite_min_ce_len(-1),
         overwrite_max_ce_len(-1),
@@ -338,19 +338,11 @@ public:
     log::info("default_data_interval_ms={} overwrite_min_ce_len={} overwrite_max_ce_len={}",
               default_data_interval_ms, overwrite_min_ce_len, overwrite_max_ce_len);
 
-    BTA_GATTC_AppRegister(
-            "asha", &hearing_aid_callbacks,
-            base::BindOnce(
-                    [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error("Can't start Hearing Aid profile - no gatt clients left!");
-                        return;
-                      }
-                      instance->gatt_if = client_id;
-                      std::move(initCb).Run();
-                    },
-                    std::move(initCb)),
-            false);
+    gatt_if = BTA_GATTC_AppRegister("asha", &hearing_aid_callbacks, false);
+    if (gatt_if == stack::GATT_IF_INVALID) {
+      log::fatal("Can't start Hearing Aid profile - no gatt clients left!");
+      return;
+    }
 
     iso_callbacks_.iso_traffic_active_callback = [](bool is_active) {
       if (!instance) {
@@ -2223,7 +2215,7 @@ const tBTA_GATTC_CBACK hearing_aid_callbacks = {
 
 }  // namespace
 
-void HearingAid::Initialize(HearingAidCallbacks* callbacks, base::OnceClosure initCb) {
+void HearingAid::Initialize(HearingAidCallbacks* callbacks) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
 
   if (instance) {
@@ -2232,7 +2224,7 @@ void HearingAid::Initialize(HearingAidCallbacks* callbacks, base::OnceClosure in
   }
 
   audioReceiver = &audioReceiverImpl;
-  instance = new HearingAidImpl(callbacks, std::move(initCb));
+  instance = new HearingAidImpl(callbacks);
   HearingAidAudioSource::Initialize();
 }
 

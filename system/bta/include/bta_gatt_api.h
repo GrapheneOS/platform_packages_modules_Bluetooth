@@ -135,15 +135,13 @@ struct tBTA_GATTC_CBACK {
  ******************************************************************************/
 void BTA_GATTC_Disable(void);
 
-using BtaAppRegisterCallback = base::OnceCallback<void(uint8_t /* app_id */, uint8_t /* status */)>;
-
 /**
  * This function is called to register application callbacks with BTA GATTC
  *module.
  * p_client_cb - pointer to the application callback function.
  **/
-void BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                           BtaAppRegisterCallback cb, bool eatt_support);
+tGATT_IF BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                               bool eatt_support);
 
 /*******************************************************************************
  *

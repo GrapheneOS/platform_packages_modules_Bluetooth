@@ -63,6 +63,7 @@ using base::BindOnce;
 using bluetooth::Uuid;
 
 using namespace bluetooth;
+using bluetooth::stack::GATT_IF_INVALID;
 
 extern const btgatt_callbacks_t* bt_gatt_callbacks;
 
@@ -351,20 +352,15 @@ static BtStatus btif_gattc_register_app(const Uuid& uuid, std::string name, bool
 
   return do_in_main_thread(BindOnce(
           [](const Uuid& uuid, const std::string& name, bool eatt_support) {
-            BTA_GATTC_AppRegister(
-                    name, &btif_gattc_callbacks,
-                    base::Bind(
-                            [](const Uuid& uuid, uint8_t client_id, uint8_t status) {
-                              do_in_jni_thread(BindOnce(
-                                      [](const Uuid& uuid, uint8_t client_id, uint8_t status) {
-                                        auto callbacks = bt_gatt_callbacks;
-                                        HAL_CBACK(callbacks, client->register_client_cb, status,
-                                                  client_id, uuid);
-                                      },
-                                      uuid, client_id, status));
-                            },
-                            uuid),
-                    eatt_support);
+            tGATT_IF client_if = BTA_GATTC_AppRegister(name, &btif_gattc_callbacks, eatt_support);
+            do_in_jni_thread(BindOnce(
+                    [](const Uuid& uuid, tGATT_IF client_if) {
+                      tGATT_STATUS status =
+                              (client_if != GATT_IF_INVALID) ? GATT_SUCCESS : GATT_ERROR;
+                      HAL_CBACK(bt_gatt_callbacks, client->register_client_cb, status, client_if,
+                                uuid);
+                    },
+                    uuid, client_if));
           },
           uuid, std::move(name), eatt_support));
 }

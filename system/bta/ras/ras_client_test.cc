@@ -289,8 +289,9 @@ class RasClientTest : public RasClientTestNoInit {
   void SetUp() override {
     RasClientTestNoInit::SetUp();
     // AppRegister should be triggered when Initialize
-    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-            .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+    EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+            .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
+
     GetRasClient()->Initialize();
     ASSERT_NE(captured_gatt_callback_, nullptr);
     GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
@@ -336,16 +337,16 @@ protected:
 
 TEST_F(RasClientTestNoInit, InitializationSuccessful) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 }
 
 TEST_F(RasClientTestNoInit, ConnectDisconnect) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
   GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
@@ -390,8 +391,8 @@ TEST_F(RasClientTestNoInit, ConnectDisconnect) {
 
 TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
   GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
@@ -426,8 +427,8 @@ TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
 
 TEST_F(RasClientTestNoInit, OnGattNotification_BeforeServiceDiscovery) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _, _))
-          .WillOnce(testing::SaveArg<1>(&captured_gatt_callback_));
+  EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
+          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(5)));
   GetRasClient()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
   GetRasClient()->RegisterCallbacks(&mock_ras_client_callbacks_);
