@@ -480,17 +480,14 @@ public class BluetoothMapUtils {
                 } else if (encoding.equalsIgnoreCase("B")) {
                     // base64
                     try {
-
                         Log.d(TAG, "StripEncoding: base64 string : " + encodedText);
+                        final Charset cs = Charset.forName(charset);
                         str =
                                 new String(
-                                        Base64.decode(
-                                                encodedText.getBytes(charset), Base64.DEFAULT),
-                                        charset);
+                                        Base64.decode(encodedText.getBytes(cs), Base64.DEFAULT),
+                                        cs);
                         Log.d(TAG, "StripEncoding: decoded string : " + str);
                         in = in.replace(match, str);
-                    } catch (UnsupportedEncodingException e) {
-                        Log.e(TAG, "stripEncoding: Unsupported charset: " + charset);
                     } catch (IllegalArgumentException e) {
                         Log.e(TAG, "stripEncoding: string not encoded as base64: " + encodedText);
                     }
@@ -575,33 +572,17 @@ public class BluetoothMapUtils {
             output[out++] = input[in++];
         }
 
-        String result = null;
         // Figure out if we support the charset, else fall back to UTF-8, as this is what
         // the MAP specification suggest to use, and is compatible with US-ASCII.
-        if (charset == null) {
-            charset = "UTF-8";
-        } else {
-            charset = charset.toUpperCase(Locale.ROOT);
+        Charset cs = StandardCharsets.UTF_8;
+        if (charset != null) {
             try {
-                if (!Charset.isSupported(charset)) {
-                    charset = "UTF-8";
-                }
+                cs = Charset.forName(charset.toUpperCase(Locale.ROOT));
             } catch (IllegalCharsetNameException e) {
                 Log.w(TAG, "Received unknown charset: " + charset + " - using UTF-8.");
-                charset = "UTF-8";
             }
         }
-        try {
-            result = new String(output, 0, out, charset);
-        } catch (UnsupportedEncodingException e) {
-            /* This cannot happen unless Charset.isSupported() is out of sync with String */
-            try {
-                result = new String(output, 0, out, "UTF-8");
-            } catch (UnsupportedEncodingException e2) {
-                Log.e(TAG, "quotedPrintableToUtf8: " + e);
-            }
-        }
-        return result.getBytes(); /* return the result as "UTF-8" bytes */
+        return new String(output, 0, out, cs).getBytes(StandardCharsets.UTF_8);
     }
 
     private static final byte ESCAPE_CHAR = '=';
@@ -647,12 +628,7 @@ public class BluetoothMapUtils {
                 buffer.write(hex2);
             }
         }
-        try {
-            return buffer.toString("UTF-8");
-        } catch (UnsupportedEncodingException e) {
-            // cannot happen
-            return "";
-        }
+        return buffer.toString(StandardCharsets.UTF_8);
     }
 
     static String getDateTimeString(long timestamp) {

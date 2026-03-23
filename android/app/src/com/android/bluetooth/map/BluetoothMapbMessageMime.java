@@ -20,9 +20,7 @@ import android.text.util.Rfc822Tokenizer;
 import android.util.Base64;
 import android.util.Log;
 
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
-import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -55,28 +53,17 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                                             * jpeg data or the text.getBytes("utf-8") */
 
         public String getDataAsString() {
-            String charset = mCharsetName;
             // Figure out if we support the charset, else fall back to UTF-8, as this is what
             // the MAP specification suggest to use, and is compatible with US-ASCII.
-            if (charset == null) {
-                charset = "UTF-8";
-            } else {
-                charset = charset.toUpperCase(Locale.ROOT);
+            Charset cs = StandardCharsets.UTF_8;
+            if (mCharsetName != null) {
                 try {
-                    if (!Charset.isSupported(charset)) {
-                        charset = "UTF-8";
-                    }
-                } catch (IllegalCharsetNameException e) {
-                    Log.w(TAG, "Received unknown charset: " + charset + " - using UTF-8.");
-                    charset = "UTF-8";
+                    cs = Charset.forName(mCharsetName.toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "Received unknown charset: " + mCharsetName + " - using UTF-8.");
                 }
             }
-            try {
-                return new String(mData, charset);
-            } catch (UnsupportedEncodingException e) {
-                /* This cannot happen unless Charset.isSupported() is out of sync with String */
-                return new String(mData, StandardCharsets.UTF_8);
-            }
+            return new String(mData, cs);
         }
 
         public void encode(StringBuilder sb, String boundaryTag, boolean last) {

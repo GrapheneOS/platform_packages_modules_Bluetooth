@@ -57,6 +57,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -3252,8 +3253,9 @@ public class BluetoothMapContent {
             if (summary != null && cs != null && !cs.equals("UTF-8")) {
                 try {
                     // TODO: Not sure this is how to convert to UTF-8
-                    summary = new String(summary.getBytes(cs), StandardCharsets.UTF_8);
-                } catch (UnsupportedEncodingException e) {
+                    summary = new String(
+                            summary.getBytes(Charset.forName(cs)), StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException e) {
                     Log.e(TAG, "populateSmsMmsConvoElement: " + e);
                 }
             }
@@ -3634,7 +3636,7 @@ public class BluetoothMapContent {
         }
 
         try {
-            if (c != null && c.moveToFirst()) {
+            if (c.moveToFirst()) {
                 Log.v(TAG, "c.count: " + c.getCount());
 
                 if (tm.getPhoneType() == TelephonyManager.PHONE_TYPE_CDMA) {
@@ -3683,9 +3685,7 @@ public class BluetoothMapContent {
                 return message.encode();
             }
         } finally {
-            if (c != null) {
-                c.close();
-            }
+            c.close();
         }
 
         return message.encode();
@@ -4079,9 +4079,7 @@ public class BluetoothMapContent {
                         }
                     }
                 } finally {
-                    if (c != null) {
-                        c.close();
-                    }
+                    c.close();
                 }
                 // Find out if we get attachments
                 String attStr =
