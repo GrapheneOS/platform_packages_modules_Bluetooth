@@ -27,6 +27,7 @@ rust_defaults {
     edition: "2024",
     proc_macros: [
         "libbluetooth_macros",
+        "libnum_derive",
     ],
     rustlibs: [
         "libbitflags",
@@ -34,6 +35,7 @@ rust_defaults {
         "libcxx",
         "libfutures",
         "liblog_rust",
+        "libnum_traits",
         "libpdl_runtime",
         "libthiserror",
         "libtokio",

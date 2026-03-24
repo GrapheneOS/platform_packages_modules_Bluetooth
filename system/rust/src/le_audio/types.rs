@@ -16,8 +16,8 @@
 
 //! All LE Audio related type definition.
 
-#![allow(dead_code)]
-
+use num_derive::FromPrimitive;
+use num_traits::FromPrimitive;
 use std::{fmt, io};
 use thiserror::Error;
 
@@ -270,14 +270,15 @@ bitflags::bitflags! {
     }
 }
 
-impl fmt::Display for AudioLocation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.is_empty() {
-            return write!(f, "MONO_AUDIO");
-        }
-        self.iter_names().map(|(name, _)| name).enumerate().try_for_each(|(index, name)| {
-            write!(f, "{}{}", if index > 0 { " | " } else { "" }, name)
-        })
+impl Ltv for AudioLocation {
+    const TYPE: u8 = CodecSpecificLtvType::AudioChannelAllocation as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        let value = u32::from_le_bytes(data.try_into().ok()?);
+        Some(Self::from_bits_retain(value))
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.bits().to_le_bytes())
     }
 }
 
@@ -290,6 +291,17 @@ impl From<u32> for AudioLocation {
 impl From<AudioLocation> for u32 {
     fn from(location: AudioLocation) -> Self {
         location.bits()
+    }
+}
+
+impl fmt::Display for AudioLocation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_empty() {
+            return write!(f, "MONO_AUDIO");
+        }
+        self.iter_names().map(|(name, _)| name).enumerate().try_for_each(|(index, name)| {
+            write!(f, "{}{}", if index > 0 { " | " } else { "" }, name)
+        })
     }
 }
 
@@ -344,6 +356,334 @@ impl From<u16> for AudioContext {
 impl From<AudioContext> for u16 {
     fn from(context: AudioContext) -> Self {
         context.bits()
+    }
+}
+
+// --- Codec_Specific_Configuration LTV (Assigned_Numbers - 6.12.5)---
+
+/// LTV Type for Codec Specific Configuration.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum CodecSpecificLtvType {
+    /// Configures the audio sampling frequency in Hz (e.g., 8kHz, 16kHz, 48kHz).
+    SamplingFrequency = 0x01,
+    /// Configures the duration of a codec frame in microseconds (e.g., 7500us or 10000us).
+    FrameDuration = 0x02,
+    /// Defines the mapping of audio channels to spatial locations (e.g., Front Left).
+    AudioChannelAllocation = 0x03,
+    /// Specifies the number of octets in a single codec frame.
+    OctetsPerCodecFrame = 0x04,
+    /// Specifies the number of codec frame blocks within a single SDU.
+    CodecFrameBlocksPerSdu = 0x05,
+}
+
+impl From<CodecSpecificLtvType> for u8 {
+    fn from(val: CodecSpecificLtvType) -> Self {
+        val as u8
+    }
+}
+
+/// Selected codec sampling frequency.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum SamplingFrequency {
+    /// Narrowband speech, typically used for basic telephony.
+    Hz8000 = 0x01,
+    /// Non-standard lower sampling rate.
+    Hz11025 = 0x02,
+    /// Wideband speech (HD Voice), standard for high-quality conversational audio.
+    Hz16000 = 0x03,
+    /// Intermediate sampling rate.
+    Hz22050 = 0x04,
+    /// High-quality speech and moderate-quality music.
+    Hz24000 = 0x05,
+    /// Ultra-wideband speech.
+    Hz32000 = 0x06,
+    /// High-fidelity audio, standard CD sampling rate.
+    Hz44100 = 0x07,
+    /// High-fidelity audio, professional studio and digital video standard.
+    Hz48000 = 0x08,
+    /// High-resolution audio.
+    Hz88200 = 0x09,
+    /// High-resolution audio, professional mastering standard.
+    Hz96000 = 0x0A,
+    /// Ultra-high-resolution audio.
+    Hz176400 = 0x0B,
+    /// Ultra-high-resolution audio.
+    Hz192000 = 0x0C,
+    /// Extreme-resolution audio.
+    Hz384000 = 0x0D,
+}
+
+impl SamplingFrequency {
+    /// Returns the sampling frequency in Hz.
+    pub fn to_hz(&self) -> u32 {
+        match self {
+            SamplingFrequency::Hz8000 => 8000,
+            SamplingFrequency::Hz11025 => 11025,
+            SamplingFrequency::Hz16000 => 16000,
+            SamplingFrequency::Hz22050 => 22050,
+            SamplingFrequency::Hz24000 => 24000,
+            SamplingFrequency::Hz32000 => 32000,
+            SamplingFrequency::Hz44100 => 44100,
+            SamplingFrequency::Hz48000 => 48000,
+            SamplingFrequency::Hz88200 => 88200,
+            SamplingFrequency::Hz96000 => 96000,
+            SamplingFrequency::Hz176400 => 176400,
+            SamplingFrequency::Hz192000 => 192000,
+            SamplingFrequency::Hz384000 => 384000,
+        }
+    }
+}
+
+impl From<SamplingFrequency> for u8 {
+    fn from(val: SamplingFrequency) -> Self {
+        val as u8
+    }
+}
+
+impl Ltv for SamplingFrequency {
+    const TYPE: u8 = CodecSpecificLtvType::SamplingFrequency as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() != 1 {
+            return None;
+        }
+        Self::from_u8(data[0])
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[*self as u8])
+    }
+}
+
+impl fmt::Display for SamplingFrequency {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}Hz", self.to_hz())
+    }
+}
+
+/// Selected codec frame duration.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum FrameDuration {
+    /// ptimized for lower latency, often used in gaming or real-time communications.
+    Us7500 = 0x00,
+    /// Standard duration for high-quality audio streaming, offering a balanced latency and
+    /// processing efficiency.
+    Us10000 = 0x01,
+}
+
+impl FrameDuration {
+    /// Returns the frame duration in microseconds.
+    pub fn to_us(&self) -> u32 {
+        match self {
+            FrameDuration::Us7500 => 7500,
+            FrameDuration::Us10000 => 10000,
+        }
+    }
+}
+
+impl From<FrameDuration> for u8 {
+    fn from(val: FrameDuration) -> Self {
+        val as u8
+    }
+}
+
+impl Ltv for FrameDuration {
+    const TYPE: u8 = CodecSpecificLtvType::FrameDuration as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() != 1 {
+            return None;
+        }
+        Self::from_u8(data[0])
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[*self as u8])
+    }
+}
+
+impl fmt::Display for FrameDuration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FrameDuration::Us7500 => write!(f, "7.5ms"),
+            FrameDuration::Us10000 => write!(f, "10ms"),
+        }
+    }
+}
+
+/// Number of octets used per codec frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct OctetsPerCodecFrame(u16);
+
+impl From<u16> for OctetsPerCodecFrame {
+    fn from(val: u16) -> Self {
+        Self(val)
+    }
+}
+
+impl From<OctetsPerCodecFrame> for u16 {
+    fn from(val: OctetsPerCodecFrame) -> Self {
+        val.0
+    }
+}
+
+impl Ltv for OctetsPerCodecFrame {
+    const TYPE: u8 = CodecSpecificLtvType::OctetsPerCodecFrame as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        let val = u16::from_le_bytes(data.try_into().ok()?);
+        Some(Self(val))
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0.to_le_bytes())
+    }
+}
+
+impl fmt::Display for OctetsPerCodecFrame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Number of blocks of codec frames per SDU.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CodecFrameBlocksPerSdu(u16);
+
+impl From<u16> for CodecFrameBlocksPerSdu {
+    fn from(val: u16) -> Self {
+        Self(val)
+    }
+}
+
+impl From<CodecFrameBlocksPerSdu> for u16 {
+    fn from(val: CodecFrameBlocksPerSdu) -> Self {
+        val.0
+    }
+}
+
+impl Ltv for CodecFrameBlocksPerSdu {
+    const TYPE: u8 = CodecSpecificLtvType::CodecFrameBlocksPerSdu as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() != 1 {
+            return None;
+        }
+        Some(Self(data[0] as u16))
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[(self.0 as u8)])
+    }
+}
+
+impl fmt::Display for CodecFrameBlocksPerSdu {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Selected bits per sample (bit depth).
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, Default)]
+pub enum BitsPerSample {
+    /// Standard resolution, commonly used for speech and standard quality music.
+    #[default]
+    Bits16 = 16,
+    /// High resolution, offering greater dynamic range for high-fidelity audio.
+    Bits24 = 24,
+    /// Extreme resolution, typically used in professional audio processing or specialized
+    /// applications.
+    Bits32 = 32,
+}
+
+impl From<BitsPerSample> for u8 {
+    fn from(val: BitsPerSample) -> Self {
+        val as u8
+    }
+}
+
+/// Structured container for Codec Specific Configuration.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CodecSpecificConfiguration {
+    /// Configures the audio sample rate for the stream.
+    pub sampling_frequency: Option<SamplingFrequency>,
+    /// Defines the time duration of each compressed audio frame.
+    pub frame_duration: Option<FrameDuration>,
+    /// Specifies the spatial allocation of audio channels (e.g., Left/Right).
+    pub audio_channel_allocation: Option<AudioLocation>,
+    /// The size of a single compressed codec frame in octets.
+    pub octets_per_codec_frame: Option<OctetsPerCodecFrame>,
+    /// Number of codec frames bundled within a single SDU.
+    pub codec_frame_blocks_per_sdu: Option<CodecFrameBlocksPerSdu>,
+}
+
+impl CodecSpecificConfiguration {
+    /// Parses all entries from a raw LTV buffer into a structured config.
+    pub fn decode(data: &[u8]) -> Result<Self> {
+        decode_from_ltv_entries(data, Self::default(), |mut acc, entry| {
+            match CodecSpecificLtvType::from_u8(entry.r#type) {
+                Some(CodecSpecificLtvType::SamplingFrequency) => {
+                    acc.sampling_frequency = SamplingFrequency::decode(entry.value);
+                }
+                Some(CodecSpecificLtvType::FrameDuration) => {
+                    acc.frame_duration = FrameDuration::decode(entry.value);
+                }
+                Some(CodecSpecificLtvType::AudioChannelAllocation) => {
+                    acc.audio_channel_allocation = AudioLocation::decode(entry.value);
+                }
+                Some(CodecSpecificLtvType::OctetsPerCodecFrame) => {
+                    acc.octets_per_codec_frame = OctetsPerCodecFrame::decode(entry.value);
+                }
+                Some(CodecSpecificLtvType::CodecFrameBlocksPerSdu) => {
+                    acc.codec_frame_blocks_per_sdu = CodecFrameBlocksPerSdu::decode(entry.value);
+                }
+                None => {}
+            }
+            Ok(acc)
+        })
+    }
+
+    /// Encodes all set fields back into a raw LTV buffer.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut res = Vec::with_capacity(32); // Reasonable pre-allocation
+        if let Some(v) = self.sampling_frequency {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = self.frame_duration {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = self.audio_channel_allocation {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = self.octets_per_codec_frame {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = self.codec_frame_blocks_per_sdu {
+            let _ = v.encode(&mut res);
+        }
+        res
+    }
+}
+
+impl fmt::Display for CodecSpecificConfiguration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "CodecSpecificConfiguration {{ ")?;
+        if let Some(v) = self.sampling_frequency {
+            write!(f, "sampling_frequency: {}, ", v)?;
+        }
+        if let Some(v) = self.frame_duration {
+            write!(f, "frame_duration: {}, ", v)?;
+        }
+        if let Some(v) = self.audio_channel_allocation {
+            write!(f, "audio_channel_allocation: {}, ", v)?;
+        }
+        if let Some(v) = self.octets_per_codec_frame {
+            write!(f, "octets_per_codec_frame: {}, ", v)?;
+        }
+        if let Some(v) = self.codec_frame_blocks_per_sdu {
+            write!(f, "codec_frame_blocks_per_sdu: {}, ", v)?;
+        }
+        write!(f, "}}")
     }
 }
 
@@ -468,6 +808,22 @@ mod test {
     }
 
     #[googletest::test]
+    fn audio_location_decode_returns_value_for_valid_le_input() {
+        // Verify that AudioLocation can be correctly decoded from a 4-byte little-endian buffer.
+        let data = [0x03, 0x00, 0x00, 0x00]; // FRONT_LEFT | FRONT_RIGHT
+        let location = AudioLocation::decode(&data);
+        expect_that!(location, some(eq(AudioLocation::FRONT_LEFT | AudioLocation::FRONT_RIGHT)));
+    }
+
+    #[googletest::test]
+    fn audio_location_decode_returns_error_for_truncated_input() {
+        // Verify that AudioLocation::decode returns an error when the input buffer is shorter
+        // than 4 bytes.
+        let data = [0x01, 0x00, 0x00];
+        expect_that!(AudioLocation::decode(&data), none());
+    }
+
+    #[googletest::test]
     fn audio_context_display_formats_combined_flags() {
         // Verify that the Display implementation for AudioContext correctly formats multiple
         // context bitmask flags into a human-readable string with separators.
@@ -480,5 +836,69 @@ mod test {
         // Verify that an AudioContext with no bits set is correctly formatted as "UNINITIALIZED".
         let uninitialized = AudioContext::empty();
         expect_that!(format!("{}", uninitialized), eq("UNINITIALIZED"));
+    }
+
+    #[googletest::test]
+    fn sampling_frequency_decode_returns_value_for_valid_input() {
+        // Verify that SamplingFrequency can be correctly decoded from a valid byte value.
+        let data = [SamplingFrequency::Hz48000.into()];
+        expect_that!(SamplingFrequency::decode(&data), some(eq(SamplingFrequency::Hz48000)));
+    }
+
+    #[googletest::test]
+    fn sampling_frequency_decode_returns_none_for_truncated_input() {
+        // Verify that SamplingFrequency::decode returns None when the input buffer is empty.
+        expect_that!(SamplingFrequency::decode(&[]), none());
+    }
+
+    #[googletest::test]
+    fn octets_per_codec_frame_decode_returns_value_for_valid_input() {
+        // Verify that OctetsPerCodecFrame can be correctly decoded from a 2-byte little-endian
+        // value.
+        let data = (120u16).to_le_bytes();
+        expect_that!(
+            OctetsPerCodecFrame::decode(&data),
+            some(eq(OctetsPerCodecFrame::from(120u16)))
+        );
+    }
+
+    #[googletest::test]
+    fn codec_specific_configuration_decode_from_bytes_populates_fields() {
+        // Verify that CodecSpecificConfiguration can be fully parsed from a sequence of LTV
+        // entries.
+        let mut data = Vec::new();
+        // Sampling Frequency (48kHz)
+        data.extend([0x02, 0x01, 0x08]);
+        // Frame Duration (10ms)
+        data.extend([0x02, 0x02, 0x01]);
+        // Octets Per Codec Frame (100)
+        data.extend([0x03, 0x04, 0x64, 0x00]);
+
+        let config = CodecSpecificConfiguration::decode(&data);
+        expect_that!(
+            config,
+            ok(matches_pattern!(CodecSpecificConfiguration {
+                sampling_frequency: some(eq(&SamplingFrequency::Hz48000)),
+                frame_duration: some(eq(&FrameDuration::Us10000)),
+                octets_per_codec_frame: some(eq(&OctetsPerCodecFrame::from(100u16))),
+                ..
+            }))
+        );
+    }
+
+    #[googletest::test]
+    fn codec_specific_configuration_encode_returns_correct_buffer() {
+        // Verify that CodecSpecificConfiguration correctly encodes into a raw LTV buffer.
+        let config = CodecSpecificConfiguration {
+            sampling_frequency: Some(SamplingFrequency::Hz48000),
+            frame_duration: Some(FrameDuration::Us10000),
+            octets_per_codec_frame: Some(OctetsPerCodecFrame::from(100u16)),
+            ..Default::default()
+        };
+
+        let encoded = config.encode();
+        // Expect: SF(0x02, 0x01, 0x08), FD(0x02, 0x02, 0x01), Octets(0x03, 0x04, 0x64, 0x00)
+        let expected = [0x02, 0x01, 0x08, 0x02, 0x02, 0x01, 0x03, 0x04, 0x64, 0x00];
+        expect_that!(encoded.as_slice(), eq(&expected));
     }
 }
