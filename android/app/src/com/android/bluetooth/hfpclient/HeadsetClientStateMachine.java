@@ -173,7 +173,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     // queue of send actions (pair action, action_data)
     @VisibleForTesting ArrayDeque<Pair<Integer, Object>> mQueuedActions;
 
-    @VisibleForTesting int mAudioState;
+    private int mAudioState;
     private int mAudioCodec = HeadsetClientHalConstants.CODEC_NONE;
 
     private final boolean mClccPollDuringCall;
@@ -867,13 +867,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                 case CONNECT_AUDIO -> {
                     if (!mNativeInterface.connectAudio(mDevice)) {
                         error("Couldn't connect Audio for device");
-                        // No state transition is involved, fire broadcast immediately
-                        broadcastAudioState(
-                                mDevice,
-                                BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED,
-                                BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
-                    } else { // We have successfully sent a connect request!
-                        mAudioState = BluetoothHeadsetClient.STATE_AUDIO_CONNECTING;
+                    } else {
+                        onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
                     }
                 }
 
@@ -1258,8 +1253,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                         break;
                     }
 
-                    mAudioState = BluetoothHeadsetClient.STATE_AUDIO_CONNECTED;
-
                     // We need to set the volume after switching into HFP mode as some Audio HALs
                     // reset the volume to a known-default on mode switch.
                     final int amVol = mAudioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
@@ -1283,21 +1276,19 @@ public class HeadsetClientStateMachine extends StateMachine {
                     debug("Set HFP HF volume, volume=" + hfVol);
                     mAudioManager.setHfpVolume(hfVol);
 
+                    onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
+
                     transitionTo(mAudioOn);
                 }
 
                 case HeadsetClientHalConstants.AUDIO_STATE_CONNECTING -> {
                     // No state transition is involved, fire broadcast immediately
-                    broadcastAudioState(
-                            mDevice, BluetoothHeadsetClient.STATE_AUDIO_CONNECTING, mAudioState);
-                    mAudioState = BluetoothHeadsetClient.STATE_AUDIO_CONNECTING;
+                    onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
                 }
 
                 case HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED -> {
                     // No state transition is involved, fire broadcast immediately
-                    broadcastAudioState(
-                            mDevice, BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED, mAudioState);
-                    mAudioState = BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
+                    onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
                 }
 
                 default -> error("Ignoring state, state=" + state);
@@ -1320,10 +1311,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void enter() {
             debug("Enter");
             mCurrentState = this;
-            broadcastAudioState(
-                    mDevice,
-                    BluetoothHeadsetClient.STATE_AUDIO_CONNECTED,
-                    BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
+            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
         }
 
         @Override
@@ -1387,7 +1375,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 return;
             }
             removeMessages(DISCONNECT_AUDIO);
-            mAudioState = BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED;
+            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
             // Audio focus may still be held by the entity controlling the actual call (such as
             // Telecom) and hence this will still keep the call around, there is not much we can do
             // here since dropping the call without user consent even if the audio connection
@@ -1408,10 +1396,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         public void exit() {
             debug("Exit");
             mPrevState = this;
-            broadcastAudioState(
-                    mDevice,
-                    BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED,
-                    BluetoothHeadsetClient.STATE_AUDIO_CONNECTED);
+            onAudioStateChanged(BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED);
         }
     }
 
@@ -2141,8 +2126,20 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onConnectionStateChanged(device, newState, prevState);
     }
 
-    @VisibleForTesting
-    void broadcastAudioState(BluetoothDevice device, int newState, int prevState) {
+    void onAudioStateChanged(int newState) {
+        if (newState == mAudioState) {
+            return;
+        }
+
+        int prevState = mAudioState;
+        mAudioState = newState;
+
+        debug(
+                "Audio state changed, "
+                        + halAudioStateToString(prevState)
+                        + " -> "
+                        + halAudioStateToString(newState));
+
         int sco_codec = BluetoothHfpProtoEnums.SCO_CODEC_CVSD;
         boolean usingMsbcCodec = false;
         if (mAudioCodec == HeadsetClientHalConstants.CODEC_LC3) {
@@ -2154,21 +2151,20 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         BluetoothStatsLog.write(
                 BluetoothStatsLog.BLUETOOTH_SCO_CONNECTION_STATE_CHANGED,
-                mAdapterService.obfuscateAddress(device),
+                mAdapterService.obfuscateAddress(mDevice),
                 getConnectionStateFromAudioState(newState),
                 sco_codec,
-                mAdapterService.getMetricId(device));
+                mAdapterService.getMetricId(mDevice));
         Intent intent = new Intent(BluetoothHeadsetClient.ACTION_AUDIO_STATE_CHANGED);
         intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, prevState);
         intent.putExtra(BluetoothProfile.EXTRA_STATE, newState);
         if (newState == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED) {
             intent.putExtra(BluetoothHeadsetClient.EXTRA_AUDIO_WBS, usingMsbcCodec);
         }
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
 
-        debug("Audio state changed, " + prevState + " -> " + newState);
-        HfpClientConnectionService.onAudioStateChanged(device, newState, prevState);
+        HfpClientConnectionService.onAudioStateChanged(mDevice, newState, prevState);
     }
 
     @VisibleForTesting

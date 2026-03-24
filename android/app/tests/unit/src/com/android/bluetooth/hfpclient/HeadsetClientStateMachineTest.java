@@ -773,16 +773,6 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testBroadcastAudioState() {
-        mHeadsetClientStateMachine.broadcastAudioState(
-                mDevice,
-                BluetoothHeadsetClient.STATE_AUDIO_CONNECTED,
-                BluetoothHeadsetClient.STATE_AUDIO_CONNECTING);
-
-        mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
-    }
-
-    @Test
     public void testCallsInState() {
         HfpClientCall call =
                 new HfpClientCall(
@@ -1054,13 +1044,6 @@ public class HeadsetClientStateMachineTest {
         assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
         assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isFalse();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,1,1");
-    }
-
-    @Test
-    public void testGetAudioState_withCurrentDeviceNotNull() {
-        int audioState = 1;
-        mHeadsetClientStateMachine.mAudioState = audioState;
-        assertThat(mHeadsetClientStateMachine.getAudioState()).isEqualTo(audioState);
     }
 
     @Test
@@ -1683,6 +1666,7 @@ public class HeadsetClientStateMachineTest {
                 .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_CVSD);
+        mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
@@ -1702,6 +1686,7 @@ public class HeadsetClientStateMachineTest {
                 .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_MSBC);
+        mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
@@ -1721,6 +1706,7 @@ public class HeadsetClientStateMachineTest {
                 .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
         assertThat(mHeadsetClientStateMachine.getAudioCodec())
                 .isEqualTo(HeadsetClientHalConstants.CODEC_LC3);
+        mInOrder.verify(mHeadsetClientService).sendBroadcast(any(), any(), any());
     }
 
     @Test
