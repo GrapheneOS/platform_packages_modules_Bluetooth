@@ -22,6 +22,7 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.BluetoothProfileConnectionInfo
 import android.media.HwAudioSource
 import android.os.Handler
 import android.platform.test.annotations.EnableFlags
@@ -45,6 +46,7 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
@@ -186,5 +188,48 @@ class AudioProxyTest {
 
         // Verification: Recorder is now started
         verify(mockHwAudioSource).start()
+    }
+
+    @Captor
+    private lateinit var connectionInfoCaptor: ArgumentCaptor<BluetoothProfileConnectionInfo>
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun onAudioDeviceAdded_whenDeviceIsNotActiveSink_deactivatesDevice() {
+        // This can happen after BT stack crash. Audio FW might think device is still active.
+        doReturn(null).whenever(policyManager).activeSinkDevice
+
+        // Action: Audio device is added
+        deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockPlaybackDeviceInfo))
+        testLooper.dispatchAll()
+
+        // Verification: The device is deactivated
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(
+                eq(null),
+                eq(testDevice),
+                connectionInfoCaptor.capture(),
+            )
+        Assert.assertEquals(false, connectionInfoCaptor.value.isLeOutput)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun onAudioDeviceAdded_whenDeviceIsNotActiveSource_deactivatesDevice() {
+        // This can happen after BT stack crash. Audio FW might think device is still active.
+        doReturn(null).whenever(policyManager).activeSourceDevice
+
+        // Action: Audio device is added
+        deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockRecordingDeviceInfo))
+        testLooper.dispatchAll()
+
+        // Verification: The device is deactivated
+        verify(audioManager)
+            .handleBluetoothActiveDeviceChanged(
+                eq(null),
+                eq(testDevice),
+                connectionInfoCaptor.capture(),
+            )
+        Assert.assertEquals(true, connectionInfoCaptor.value.isLeOutput)
     }
 }

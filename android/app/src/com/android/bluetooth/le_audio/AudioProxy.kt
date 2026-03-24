@@ -31,6 +31,7 @@ import android.os.Handler
 import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 
 /**
  * Abstracts away all interactions with the Android Audio framework.
@@ -252,6 +253,21 @@ open class AudioProxy(
                 return
             }
 
+            // If the audio framework reports a device is added, but it is not currently active in
+            // our policy, it could be a stale connection from before a Bluetooth stack crash.
+            // We must explicitly tell the audio framework to deactivate it, otherwise subsequent
+            // attempts to activate a *new* device will be rejected with "port is connected".
+            if (
+                policyManager.activeSinkDevice != device &&
+                    Flags.leaudioPeripheralApiImplImprovement()
+            ) {
+                Log.i(
+                    TAG,
+                    "Device $device added but is not active SINK. Ensuring it is deactivated in AudioManager.",
+                )
+                updateActiveAudioDevice(null, device, StreamDirection.SINK)
+            }
+
             val player = createHwAudioSource(deviceInfo, true)
             Log.d(TAG, "LE Audio Server playback (DECODING) device added: $device")
             state.sinkPlayer = player
@@ -269,6 +285,17 @@ open class AudioProxy(
             if (state.sourcePlayer != null) {
                 Log.w(TAG, "Source player already exists for device $device")
                 return
+            }
+
+            if (
+                policyManager.activeSourceDevice != device &&
+                    Flags.leaudioPeripheralApiImplImprovement()
+            ) {
+                Log.i(
+                    TAG,
+                    "Device $device added but is not active SOURCE. Ensuring it is deactivated in AudioManager.",
+                )
+                updateActiveAudioDevice(null, device, StreamDirection.SOURCE)
             }
 
             // For the recording path, we ask the audio framework which input device it would
