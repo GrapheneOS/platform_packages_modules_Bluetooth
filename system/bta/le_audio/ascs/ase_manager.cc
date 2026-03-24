@@ -17,6 +17,7 @@
 #include "ase_manager.h"
 
 #include <bluetooth/sysprop.h>
+#include <com_android_bluetooth_flags.h>
 #include <hardware/bt_le_audio_server.h>
 
 #include <bitset>
@@ -624,21 +625,25 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                                                sm->qos_configuration->cis_id);
         break;
 
-      case AscsAseStateMachine::StateId::STREAMING:
-        if (sm->GetPreviousStateId() == AscsAseStateMachine::StateId::STREAMING) {
-          // This is a metadata update
-          bool success = true;
-          auto ltv_map =
-                  types::LeAudioLtvMap::Parse(sm->metadata->data(), sm->metadata->size(), success);
-          if (success && ltv_map.GetAsLeAudioMetadata().streaming_audio_context.has_value()) {
-            uint32_t audio_context_type =
-                    ltv_map.GetAsLeAudioMetadata().streaming_audio_context->value();
-            app_callbacks_->OnAseMetadataUpdated(sm->GetPeer(), sm->GetAseId(), audio_context_type);
-          }
-        } else {
-          app_callbacks_->OnAseStreamStarted(sm->GetPeer(), sm->GetAseId(), 0);
+      case AscsAseStateMachine::StateId::STREAMING: {
+        // This is a metadata update
+        uint32_t audio_context_type = static_cast<uint32_t>(types::LeAudioContextType::UNSPECIFIED);
+        types::LeAudioLtvMap ltv_map;
+        if (ltv_map.Parse(sm->metadata->data(), sm->metadata->size()) &&
+            ltv_map.GetAsLeAudioMetadata().streaming_audio_context.has_value()) {
+          audio_context_type = ltv_map.GetAsLeAudioMetadata().streaming_audio_context->value();
         }
-        break;
+
+        if (sm->GetPreviousStateId() == AscsAseStateMachine::StateId::STREAMING) {
+          app_callbacks_->OnAseMetadataUpdated(sm->GetPeer(), sm->GetAseId(), audio_context_type);
+        } else {
+          if (!com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+            app_callbacks_->OnAseStreamStarted(sm->GetPeer(), sm->GetAseId(), 0);
+            break;
+          }
+          app_callbacks_->OnAseStreamStarted(sm->GetPeer(), sm->GetAseId(), audio_context_type);
+        }
+      } break;
 
       case AscsAseStateMachine::StateId::DISABLING:
         if (sm->IsSinkAse()) {

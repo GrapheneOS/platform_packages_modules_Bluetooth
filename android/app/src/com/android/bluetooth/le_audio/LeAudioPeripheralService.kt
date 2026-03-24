@@ -171,6 +171,7 @@ constructor(
     }
 
     fun notifyStreamTypesChanged(device: BluetoothDevice, streamTypes: Int) {
+        Log.d(TAG, "notifyStreamTypesChanged for device $device, streamTypes: $streamTypes")
         val count = leAudioPeripheralCallbacks.beginBroadcast()
         try {
             for (index in 0 until count) {

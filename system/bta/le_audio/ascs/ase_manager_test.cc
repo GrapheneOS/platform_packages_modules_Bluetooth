@@ -16,6 +16,8 @@
 
 #include "ase_manager.h"
 
+#include <com_android_bluetooth_flags.h>
+
 #ifdef __BIONIC__
 #include <sys/system_properties.h>
 #else
@@ -149,6 +151,9 @@ public:
 class AseManagerTest : public ::testing::Test {
 public:
   void SetUp(void) override {
+    com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
+
     main_thread_start_up();
     post_on_bt_main([]() { log::info("Main thread started up"); });
 
@@ -435,9 +440,15 @@ public:
 
   void TestEnable(uint8_t ase_id, const RawAddress& address, bool confirm = true,
                   Ascs::AseCtpResponse* out_response = nullptr) {
+    TestEnableWithContext(ase_id, address, le_audio::types::LeAudioContextType::MEDIA, confirm,
+                          out_response);
+  }
+
+  void TestEnableWithContext(uint8_t ase_id, const RawAddress& address,
+                             le_audio::types::LeAudioContextType context, bool confirm = true,
+                             Ascs::AseCtpResponse* out_response = nullptr) {
     le_audio::types::LeAudioLtvMap ltv;
-    ltv.Add(le_audio::types::kLeAudioMetadataTypeStreamingAudioContext,
-            (uint16_t)le_audio::types::LeAudioContextType::MEDIA);
+    ltv.Add(le_audio::types::kLeAudioMetadataTypeStreamingAudioContext, (uint16_t)context);
 
     ascs::AseEnableReq enable_req = {.ase_id = ase_id, .metadata = ltv.RawPacket()};
     Ascs::AseCtpRequest request = {
@@ -1364,6 +1375,34 @@ TEST_F(AseManagerTest, OnAseStopTriggeredByDisableAndStopReady) {
   sync_main_handler();
 }
 
+TEST_F(AseManagerTest, TestEnableContextPropagation) {
+  TestInitialize();
+
+  uint8_t ase_id = 1;
+  le_audio::types::LeAudioContextType context = le_audio::types::LeAudioContextType::GAME;
+  uint32_t expected_context = static_cast<uint32_t>(context);
+
+  // Simulate device connection and ASE registration
+  ascs_callbacks_->OnDeviceConnected(test_address1_);
+  ascs_callbacks_->OnAscsRegistered({ase_id}, {});
+
+  // Go through the state machine to ENABLING
+  TestConfigureCodec(ase_id, test_address1_);
+  uint8_t cig_id = 0x03;
+  uint8_t cis_id = 0x04;
+  TestConfigureQos(ase_id, test_address1_, cig_id, cis_id);
+
+  // Enable with specific context
+  TestEnableWithContext(ase_id, test_address1_, context);
+
+  // Expect the OnAseStreamStarted to carry the context from the ENABLE metadata
+  EXPECT_CALL(mock_ase_manager_cb_, OnAseStreamStarted(test_address1_, ase_id, expected_context));
+
+  // Trigger streaming
+  uint16_t cis_conn_hdl = 0x02;
+  TestEstablishCis(ase_id, test_address1_, cig_id, cis_id, cis_conn_hdl);
+}
+
 TEST_F(AseManagerTest, OnAseStreamStartedCallback) {
   TestInitialize();
 
@@ -1384,12 +1423,63 @@ TEST_F(AseManagerTest, OnAseStreamStartedCallback) {
   // Proceed to ENABLING using
   TestEnable(ase_id, test_address1_);
 
-  // Expect the callback to be called
-  EXPECT_CALL(mock_ase_manager_cb_, OnAseStreamStarted(test_address1_, ase_id, _));
+  // Expect the callback to be called with the correct context (parsed from TestEnable's metadata)
+  uint32_t expected_context = static_cast<uint32_t>(le_audio::types::LeAudioContextType::MEDIA);
+  EXPECT_CALL(mock_ase_manager_cb_, OnAseStreamStarted(test_address1_, ase_id, expected_context));
 
   // Proceed to STREAMING using
   uint16_t cis_conn_hdl = 0x02;
   TestEstablishCis(ase_id, test_address1_, cig_id, cis_id, cis_conn_hdl);
+}
+
+TEST_F(AseManagerTest, OnAseMetadataUpdatedCallback) {
+  TestInitialize();
+
+  uint8_t ase_id = 1;
+  uint32_t initial_context = static_cast<uint32_t>(le_audio::types::LeAudioContextType::MEDIA);
+  uint32_t updated_context =
+          static_cast<uint32_t>(le_audio::types::LeAudioContextType::CONVERSATIONAL);
+
+  // Simulate device connection and ASE registration
+  ascs_callbacks_->OnDeviceConnected(test_address1_);
+  ascs_callbacks_->OnAscsRegistered({ase_id}, {});
+
+  // Go to STREAMING state
+  TestConfigureCodec(ase_id, test_address1_);
+  uint8_t cig_id = 0x03;
+  uint8_t cis_id = 0x04;
+  TestConfigureQos(ase_id, test_address1_, cig_id, cis_id);
+  TestEnable(ase_id, test_address1_);
+  EXPECT_CALL(mock_ase_manager_cb_, OnAseStreamStarted(test_address1_, ase_id, initial_context));
+  uint16_t cis_conn_hdl = 0x02;
+  TestEstablishCis(ase_id, test_address1_, cig_id, cis_id, cis_conn_hdl);
+
+  // Now update metadata while in STREAMING state
+  le_audio::types::LeAudioLtvMap ltv;
+  ltv.Add(le_audio::types::kLeAudioMetadataTypeStreamingAudioContext, (uint16_t)updated_context);
+
+  ascs::AseUpdateMetadataReq update_req = {.ase_id = ase_id, .metadata = ltv.RawPacket()};
+  Ascs::AseCtpRequest request = {
+          .opcode = ascs::AseCtpOpcode::UPDATE_METADATA,
+          .request_params = std::vector<ascs::AseUpdateMetadataReq>{update_req},
+  };
+
+  EXPECT_CALL(mock_ase_manager_cb_, OnAseMetadataUpdated(test_address1_, ase_id, updated_context));
+  EXPECT_CALL(mock_ase_manager_cb_, OnUpdateMetadata(test_address1_, _))
+          .WillOnce([](const RawAddress&, std::map<uint8_t, std::vector<uint8_t>> params) {
+            std::map<uint8_t,
+                     std::variant<std::vector<uint8_t>,
+                                  std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+                    results;
+            for (auto const& [ase_id, metadata] : params) {
+              results[ase_id] = metadata;
+            }
+            return results;
+          });
+  EXPECT_CALL(*mock_ascs_, AseCtpRequestResponse(test_address1_, _)).Times(1);
+
+  ascs_callbacks_->OnAseControlPointRequest(test_address1_, request);
+  sync_main_handler();
 }
 
 TEST_F(AseManagerTest, OnAseStreamStoppedCallback) {

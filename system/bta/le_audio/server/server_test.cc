@@ -345,8 +345,8 @@ TEST_F(LeAudioServerTest, OnClientConnected_AsPeripheral) {
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
-  ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-          .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillOnce([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
             *p_role = HCI_ROLE_PERIPHERAL;
             return tBTM_STATUS::BTM_SUCCESS;
           });
@@ -363,8 +363,8 @@ TEST_F(LeAudioServerTest, OnClientConnected_AsCentralFails) {
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
-  ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
-          .WillByDefault([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillOnce([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
             *p_role = HCI_ROLE_CENTRAL;
             return tBTM_STATUS::BTM_SUCCESS;
           });

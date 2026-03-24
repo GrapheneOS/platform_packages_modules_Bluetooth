@@ -298,6 +298,10 @@ class PeripheralPolicyManager(
     }
 
     fun onStreamStarted(device: BluetoothDevice, streamId: Int, audioContextType: Int) {
+        Log.d(
+            TAG,
+            "onStreamStarted for device $device, streamId $streamId, audioContextType: $audioContextType",
+        )
         peerStreams[device]?.get(streamId)?.processEvent(StreamEvent.StreamStarted)
 
         if (!Flags.leaudioPeripheralApiImplImprovement()) {
@@ -348,6 +352,10 @@ class PeripheralPolicyManager(
     }
 
     fun onStreamMetadataUpdated(device: BluetoothDevice, streamId: Int, audioContextType: Int) {
+        Log.d(
+            TAG,
+            "onStreamMetadataUpdated for device $device, streamId $streamId, audioContextType: $audioContextType",
+        )
         val highestPriorityContext = getHighestPriorityContext(audioContextType)
         if (!isStreamTypeAllowed(device, highestPriorityContext)) {
             Log.e(

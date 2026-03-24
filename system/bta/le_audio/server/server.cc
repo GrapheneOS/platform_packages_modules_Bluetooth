@@ -548,8 +548,8 @@ public:
 
     callbacks_->OnStreamStarted(pseudo_address, ase_id, audio_context_type);
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
-                            "[{}] Calling callback OnStreamStarted, ase_id: {}", pseudo_address,
-                            ase_id);
+                            "[{}] Calling callback OnStreamStarted, ase_id: {}, context: {}",
+                            pseudo_address, ase_id, audio_context_type);
   }
 
   void OnAseStopped(const RawAddress& pseudo_address, uint8_t ase_id) override {
