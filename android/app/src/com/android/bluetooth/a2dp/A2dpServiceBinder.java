@@ -181,7 +181,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
         try {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } catch (SecurityException e) {
-            Utils.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
         }
 
         service.associateDevice(device, source);
@@ -195,7 +195,12 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return CONNECTION_POLICY_UNKNOWN;
         }
 
-        service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        try {
+            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
+        } catch (SecurityException e) {
+            Util.enforceBluetoothPrivilegedAndroidAutoOrThrow(service, e);
+        }
+
         return service.getConnectionPolicy(device);
     }
 
