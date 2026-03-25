@@ -535,6 +535,21 @@ static State MapPortResultToState(tPORT_RESULT result) {
   }
 }
 
+static State MapPairingTypeToState(PairingAlgorithm algorithm, bool is_le) {
+  switch (algorithm) {
+    case PairingAlgorithm::SC:
+      return is_le ? State::LE_SECURE_CONNECTIONS : State::BREDR_SECURE_CONNECTIONS;
+    case PairingAlgorithm::SSP:
+      return State::BREDR_SSP;
+    case PairingAlgorithm::BREDR_LEGACY:
+      return State::BREDR_LEGACY;
+    case PairingAlgorithm::LE_LEGACY:
+      return State::LE_LEGACY;
+    default:
+      return State::STATE_UNKNOWN;
+  }
+}
+
 void LogIncomingAclStartEvent(const hci::Address& address) {
   LogBluetoothEvent(address, EventType::ACL_CONNECTION_RESPONDER, State::START);
 }
@@ -598,6 +613,10 @@ void LogLePairingFail(const RawAddress& address, uint8_t failure_reason, bool is
   LogBluetoothEvent(address,
                     is_outgoing ? EventType::SMP_PAIRING_OUTGOING : EventType::SMP_PAIRING_INCOMING,
                     MapSmpStatusCodeToState(static_cast<tSMP_STATUS>(failure_reason)));
+}
+
+void LogPairingType(const RawAddress& address, PairingAlgorithm pairing_type, bool is_le) {
+  LogBluetoothEvent(address, EventType::PAIRING_TYPE, MapPairingTypeToState(pairing_type, is_le));
 }
 
 void LogMetricLeConnectionStatus(hci::Address address, bool is_connect, hci::ErrorCode reason) {
