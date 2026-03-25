@@ -352,4 +352,36 @@ public class MediaPlayerListTest {
         callback.onPlaybackConfigChanged(java.util.Collections.singletonList(ringtoneUnsupported));
         verify(mMediaUpdateCallback, never()).run(any());
     }
+
+    @Test
+    public void testUpdateMediaDataForAudioPlayback_preservesSpeedAndActions() {
+        long testActions =
+                PlaybackState.ACTION_PLAY
+                        | PlaybackState.ACTION_PAUSE
+                        | PlaybackState.ACTION_SKIP_TO_NEXT;
+        float testSpeed = 1.5f;
+        long testPosition = 2000L;
+
+        PlaybackState.Builder stateBuilder =
+                new PlaybackState.Builder()
+                        .setState(PlaybackState.STATE_PAUSED, testPosition, testSpeed)
+                        .setActions(testActions);
+
+        ArrayList<Metadata> list = new ArrayList<>();
+        list.add(Util.empty_data());
+        MediaData mockData = new MediaData(Util.empty_data(), stateBuilder.build(), list);
+
+        doReturn(mockData).when(mMockPlayerWrapper).getCurrentMediaData();
+
+        mMediaPlayerList.injectAudioPlaybackActive(true);
+
+        verify(mMediaUpdateCallback).run(mMediaUpdateData.capture());
+        MediaData capturedData = mMediaUpdateData.getValue();
+
+        assertThat(capturedData.state.getState()).isEqualTo(PlaybackState.STATE_PLAYING);
+
+        assertThat(capturedData.state.getPosition()).isEqualTo(testPosition);
+        assertThat(capturedData.state.getPlaybackSpeed()).isEqualTo(testSpeed);
+        assertThat(capturedData.state.getActions()).isEqualTo(testActions);
+    }
 }
