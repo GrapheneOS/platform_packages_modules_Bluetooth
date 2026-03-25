@@ -28,6 +28,8 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
+import android.app.ActivityManager;
+
 import android.annotation.NonNull;
 import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothA2dp.OptionalCodecsPreferenceStatus;
@@ -49,6 +51,7 @@ import android.media.BluetoothProfileConnectionInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemProperties;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
@@ -101,6 +104,7 @@ public class A2dpService extends ConnectableProfile {
     private static final int MAX_A2DP_STATE_MACHINES = 50;
     // A2DP Offload Enabled in platform
     private final boolean mA2dpOffloadEnabled;
+    private final boolean mUseForegroundPriority;
 
     private final AudioManagerAudioDeviceCallback mAudioManagerAudioDeviceCallback =
             new AudioManagerAudioDeviceCallback();
@@ -138,6 +142,15 @@ public class A2dpService extends ConnectableProfile {
         mAudioManager = requireNonNull(obtainSystemService(AudioManager.class));
         mActiveDeviceManager = activeDeviceManager;
         mCompanionDeviceManager = companionDeviceManager;
+
+        ActivityManager am = getSystemService(ActivityManager.class);
+        boolean isLowRam = am != null && am.isLowRamDevice();
+        boolean isBatteryless =
+            SystemProperties.getBoolean("ro.config.batteryless", false);
+
+        mUseForegroundPriority = isBatteryless && isLowRam;
+        Log.i(TAG, "Using foreground priority intent broadcasts: " + mUseForegroundPriority);
+
         mLooper = requireNonNull(looper);
         mHandler = new Handler(mLooper);
 
@@ -572,6 +585,10 @@ public class A2dpService extends ConnectableProfile {
         synchronized (mStateMachines) {
             return mActiveDevice;
         }
+    }
+
+    public boolean useForegroundPriority() {
+        return mUseForegroundPriority;
     }
 
     private boolean isActiveDevice(BluetoothDevice device) {
