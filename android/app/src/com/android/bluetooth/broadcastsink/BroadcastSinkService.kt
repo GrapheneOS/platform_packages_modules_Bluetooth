@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.broadcastsink
 
+import android.bluetooth.BluetoothLeBroadcastMetadata
+import android.bluetooth.BluetoothLeBroadcastSinkSyncStatus
 import android.bluetooth.BluetoothProfile
 import android.os.Looper
 import android.os.SystemProperties
@@ -48,6 +50,10 @@ class BroadcastSinkService(
     override fun cleanup() {
         Log.d(TAG, "cleanup()")
     }
+
+    fun notifySourceMetadataChanged(metadata: BluetoothLeBroadcastMetadata) {}
+
+    fun notifySyncStatusChanged(state: BluetoothLeBroadcastSinkSyncStatus, reason: Int) {}
 
     companion object {
         private val TAG = BroadcastSinkService::class.java.simpleName
