@@ -16,9 +16,12 @@
 
 package com.android.bluetooth.le_audio
 
+import android.Manifest
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeAudioPeripheral
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.IBluetoothLeAudioPeripheralCallback
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.RemoteCallbackList
@@ -203,7 +206,25 @@ constructor(
         leAudioPeripheralNativeIsInitialized = true
     }
 
+    private fun broadcastConnectionState(device: BluetoothDevice, fromState: Int, toState: Int) {
+        val intent = Intent(BluetoothLeAudioPeripheral.ACTION_CONNECTION_STATE_CHANGED)
+        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device)
+        intent.putExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, fromState)
+        intent.putExtra(BluetoothProfile.EXTRA_STATE, toState)
+        intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT)
+        adapterService.sendBroadcastMultiplePermissions(
+            intent,
+            arrayOf(
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_PRIVILEGED,
+            ),
+            Util.getTempBroadcastOptions(),
+        )
+    }
+
     fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
+        val previousState = getConnectionState(device)
+
         when (state) {
             LeAudioPeripheralNativeCallback.CONNECTION_STATE_CONNECTED -> {
                 policyManager.handleDeviceConnected(device)
@@ -212,6 +233,11 @@ constructor(
             LeAudioPeripheralNativeCallback.CONNECTION_STATE_DISCONNECTED -> {
                 policyManager.handleDeviceDisconnected(device)
             }
+        }
+
+        val newState = getConnectionState(device)
+        if (previousState != newState) {
+            broadcastConnectionState(device, previousState, newState)
         }
     }
 
