@@ -22,8 +22,8 @@
 #include "bta/hd/bta_hd_int.h"
 #include "bta/include/bta_hd_api.h"
 #include "osi/include/allocator.h"
+#include "osi/mock/mock_osi_allocator.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 std::array<uint8_t, 32> data32 = {

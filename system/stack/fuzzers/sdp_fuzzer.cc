@@ -23,6 +23,7 @@
 
 #include "bta/ag/bta_ag_int.h"
 #include "bta/sys/bta_sys.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/l2cdefs.h"
@@ -30,7 +31,6 @@
 #include "stack/include/sdpdefs.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/sdp/internal/sdp_api.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 
 using ::testing::NiceMock;

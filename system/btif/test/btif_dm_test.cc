@@ -35,6 +35,7 @@
 #include "main/shim/entry.h"
 #include "main/shim/shim.h"
 #include "main/shim/stack.h"
+#include "osi/fake/fake_osi.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
 #include "stack/include/btm_ble_api_types.h"
@@ -42,7 +43,6 @@
 #include "stack/include/main_thread.h"
 #include "storage/storage_module.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
 
 #define TEST_BT com::android::bluetooth::flags
 

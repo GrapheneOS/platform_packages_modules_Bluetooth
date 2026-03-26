@@ -16,47 +16,45 @@
 
 /*
  * Generated mock file from original source file
- *   Functions generated:4
+ *   Functions generated:2
  *
  *  mockcify.pl ver 0.3.0
  */
 // Mock include file to share data between tests and mock
-#include "test/mock/mock_osi_future.h"
+#include "mock_osi_mutex.h"
 
+#include "osi/include/mutex.h"
 #include "test/common/mock_functions.h"
 
 // Mocked internal structures, if any
 
 namespace test {
 namespace mock {
-namespace osi_future {
+namespace osi_mutex {
 
 // Function state capture and return values, if needed
-struct future_await future_await;
-struct future_new future_new;
-struct future_new_immediate future_new_immediate;
-struct future_ready future_ready;
+struct mutex_global_lock mutex_global_lock;
+struct mutex_global_unlock mutex_global_unlock;
 
-}  // namespace osi_future
+}  // namespace osi_mutex
+}  // namespace mock
+}  // namespace test
+
+// Mocked function return values, if any
+namespace test {
+namespace mock {
+namespace osi_mutex {}  // namespace osi_mutex
 }  // namespace mock
 }  // namespace test
 
 // Mocked functions, if any
-void* future_await(future_t* future) {
+void mutex_global_lock(void) {
   inc_func_call_count(__func__);
-  return test::mock::osi_future::future_await(future);
+  test::mock::osi_mutex::mutex_global_lock();
 }
-future_t* future_new(void) {
+void mutex_global_unlock(void) {
   inc_func_call_count(__func__);
-  return test::mock::osi_future::future_new();
-}
-future_t* future_new_immediate(void* value) {
-  inc_func_call_count(__func__);
-  return test::mock::osi_future::future_new_immediate(value);
-}
-void future_ready(future_t* future, void* value) {
-  inc_func_call_count(__func__);
-  test::mock::osi_future::future_ready(future, value);
+  test::mock::osi_mutex::mutex_global_unlock();
 }
 // Mocked functions complete
 // END mockcify generation

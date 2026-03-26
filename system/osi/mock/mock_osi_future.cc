@@ -16,58 +16,47 @@
 
 /*
  * Generated mock file from original source file
- *   Functions generated:6
+ *   Functions generated:4
  *
  *  mockcify.pl ver 0.3.0
  */
 // Mock include file to share data between tests and mock
-#include "test/mock/mock_osi_wakelock.h"
+#include "mock_osi_future.h"
 
-#include "osi/include/wakelock.h"
 #include "test/common/mock_functions.h"
 
 // Mocked internal structures, if any
 
 namespace test {
 namespace mock {
-namespace osi_wakelock {
+namespace osi_future {
 
 // Function state capture and return values, if needed
-struct wakelock_acquire wakelock_acquire;
-struct wakelock_cleanup wakelock_cleanup;
-struct wakelock_debug_dump wakelock_debug_dump;
-struct wakelock_release wakelock_release;
-struct wakelock_set_os_callouts wakelock_set_os_callouts;
-struct wakelock_set_paths wakelock_set_paths;
+struct future_await future_await;
+struct future_new future_new;
+struct future_new_immediate future_new_immediate;
+struct future_ready future_ready;
 
-}  // namespace osi_wakelock
+}  // namespace osi_future
 }  // namespace mock
 }  // namespace test
 
 // Mocked functions, if any
-bool wakelock_acquire(void) {
+void* future_await(future_t* future) {
   inc_func_call_count(__func__);
-  return test::mock::osi_wakelock::wakelock_acquire();
+  return test::mock::osi_future::future_await(future);
 }
-void wakelock_cleanup(void) {
+future_t* future_new(void) {
   inc_func_call_count(__func__);
-  test::mock::osi_wakelock::wakelock_cleanup();
+  return test::mock::osi_future::future_new();
 }
-void wakelock_debug_dump(int fd) {
+future_t* future_new_immediate(void* value) {
   inc_func_call_count(__func__);
-  test::mock::osi_wakelock::wakelock_debug_dump(fd);
+  return test::mock::osi_future::future_new_immediate(value);
 }
-bool wakelock_release(void) {
+void future_ready(future_t* future, void* value) {
   inc_func_call_count(__func__);
-  return test::mock::osi_wakelock::wakelock_release();
-}
-void wakelock_set_os_callouts(bt_os_callouts_t* callouts) {
-  inc_func_call_count(__func__);
-  test::mock::osi_wakelock::wakelock_set_os_callouts(callouts);
-}
-void wakelock_set_paths(const char* lock_path, const char* unlock_path) {
-  inc_func_call_count(__func__);
-  test::mock::osi_wakelock::wakelock_set_paths(lock_path, unlock_path);
+  test::mock::osi_future::future_ready(future, value);
 }
 // Mocked functions complete
 // END mockcify generation

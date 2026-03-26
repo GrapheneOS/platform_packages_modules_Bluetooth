@@ -22,9 +22,9 @@
 #include <memory>
 
 #include "bta/hf_client/bta_hf_client_int.h"
+#include "osi/fake/fake_osi.h"
 #include "stack/include/port_api.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
 
 extern std::function<bool(RawAddress)> PORT_IsCollisionDetected_Fn;
 

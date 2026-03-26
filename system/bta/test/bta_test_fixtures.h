@@ -21,18 +21,18 @@
 
 #include "bta/dm/bta_dm_int.h"
 #include "include/bluetooth/types/uuid.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"
 #include "stack/mock/mock_stack_app.h"
 #include "stack/mock/mock_stack_btm_interface.h"
-#include "stack/mock/mock_stack_security_client_interface.h"
 #include "stack/mock/mock_stack_gatt_api.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_rnr_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 constexpr AppId kGattRegisteredIf = 5;

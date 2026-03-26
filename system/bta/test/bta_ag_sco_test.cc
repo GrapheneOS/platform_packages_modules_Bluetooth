@@ -28,13 +28,13 @@
 #include "bta/ag/bta_ag_int.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "hci/controller_mock.h"
+#include "osi/mock/mock_osi_alarm.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "test/mock/mock_audio_hal_interface_hfp_client_interface.h"
 #include "test/mock/mock_device_esco_parameters.h"
 #include "test/mock/mock_main_shim_entry.h"
-#include "test/mock/mock_osi_alarm.h"
 
 using ::testing::Eq;
 using ::testing::Field;

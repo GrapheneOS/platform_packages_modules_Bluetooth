@@ -25,8 +25,8 @@
 #include "mmc/codec_server/lc3_utils.h"
 #include "mmc/proto/mmc_config.pb.h"
 #include "mmc/test/mock/mock_embdrv_lc3.h"
+#include "osi/mock/mock_osi_allocator.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 

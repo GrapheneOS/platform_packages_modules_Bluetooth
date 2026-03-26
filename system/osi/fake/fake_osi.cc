@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "test/fake/fake_osi.h"
+#include "fake_osi.h"
 
 #include <bluetooth/log.h>
 
-#include "test/mock/mock_osi_alarm.h"
-#include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_osi_fixed_queue.h"
-#include "test/mock/mock_osi_list.h"
+#include "osi/mock/mock_osi_alarm.h"
+#include "osi/mock/mock_osi_allocator.h"
+#include "osi/mock/mock_osi_fixed_queue.h"
+#include "osi/mock/mock_osi_list.h"
 
 using namespace bluetooth;
 

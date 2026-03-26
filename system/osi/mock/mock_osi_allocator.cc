@@ -21,7 +21,7 @@
  *  mockcify.pl ver 0.3.0
  */
 // Mock include file to share data between tests and mock
-#include "test/mock/mock_osi_allocator.h"
+#include "mock_osi_allocator.h"
 
 #include "osi/include/allocator.h"
 #include "test/common/mock_functions.h"

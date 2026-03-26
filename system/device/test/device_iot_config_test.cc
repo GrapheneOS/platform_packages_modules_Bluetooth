@@ -26,11 +26,11 @@
 #include "btif/include/btif_common.h"
 #include "btif_status.h"
 #include "device/src/device_iot_config_int.h"
+#include "osi/mock/mock_osi_alarm.h"
+#include "osi/mock/mock_osi_allocator.h"
+#include "osi/mock/mock_osi_config.h"
+#include "osi/mock/mock_osi_future.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_alarm.h"
-#include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_osi_config.h"
-#include "test/mock/mock_osi_future.h"
 
 using namespace bluetooth;
 using namespace testing;

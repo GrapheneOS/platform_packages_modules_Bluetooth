@@ -34,11 +34,11 @@
 #include "device/include/interop.h"
 #include "include/bt_status.h"
 #include "include/hardware/bt_rc.h"
+#include "osi/mock/mock_osi_alarm.h"
+#include "osi/mock/mock_osi_allocator.h"
+#include "osi/mock/mock_osi_list.h"
 #include "stack/include/main_thread.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_alarm.h"
-#include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_osi_list.h"
 
 using namespace bluetooth;
 

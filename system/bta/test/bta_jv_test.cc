@@ -22,12 +22,12 @@
 
 #include "bta/jv/bta_jv_int.h"
 #include "bta_jv_api.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/port_api.h"
 #include "stack/include/sdp_status.h"
 #include "stack/mock/mock_stack_sdp_legacy_api.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
 
 extern std::function<int(uint16_t, uint8_t, bool, uint16_t, const RawAddress&, uint8_t*,
                          tPORT_MGMT_CALLBACK*, uint16_t, RfcommCfgInfo)>

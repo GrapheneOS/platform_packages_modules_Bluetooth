@@ -23,7 +23,9 @@
 #include <cstdint>
 
 #include "gd/os/rand.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
+#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/sdp_api.h"
@@ -32,8 +34,6 @@
 #include "stack/sdp/sdpint.h"
 #include "stack/test/sdp/sdp_packet00.h"
 #include "test/common/mock_functions.h"
-#include "test/fake/fake_osi.h"
-#include "test/mock/mock_osi_allocator.h"
 
 constexpr uint32_t kBtDefaultBufferSize = static_cast<uint32_t>(BT_DEFAULT_BUFFER_SIZE);
 

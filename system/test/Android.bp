@@ -92,20 +92,6 @@ filegroup {
 }
 
 filegroup {
-    name: "TestStubOsi",
-    srcs: [
-        "stub/osi.cc",
-    ],
-}
-
-filegroup {
-    name: "TestMockOsi",
-    srcs: [
-        "mock/mock_osi_*.cc",
-    ],
-}
-
-filegroup {
     name: "TestCommonMockFunctions",
     srcs: [
         "common/mock_functions.cc",
@@ -142,14 +128,6 @@ filegroup {
     name: "TestMockBluetoothInterface",
     srcs: [
         "mock/mock_bluetooth_interface.cc",
-    ],
-}
-
-filegroup {
-    name: "TestFakeOsi",
-    srcs: [
-        ":TestMockOsi",
-        "fake/fake_osi.cc",
     ],
 }
 

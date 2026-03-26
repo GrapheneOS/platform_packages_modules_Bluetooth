@@ -21,12 +21,12 @@
 #include <cstdint>
 #include <vector>
 
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bnep_api.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 
 using bluetooth::Uuid;

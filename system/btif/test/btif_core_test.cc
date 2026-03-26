@@ -46,6 +46,8 @@
 #include "hci/hci_layer_mock.h"
 #include "include/hardware/bluetooth.h"
 #include "include/hardware/bt_av.h"
+#include "osi/fake/fake_osi.h"
+#include "osi/mock/mock_osi_thread.h"
 #include "packet/base_packet_builder.h"
 #include "packet/bit_inserter.h"
 #include "packet/packet_view.h"
@@ -57,9 +59,7 @@
 #include "stack/mock/mock_stack_btm_sec.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/core_interface.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_main_shim_entry.h"
-#include "test/mock/mock_osi_thread.h"
 
 void gatt_set_debug_conn_state_cb(void (*)(const RawAddress&, bool, const tGATT_DISCONN_REASON)) {}
 

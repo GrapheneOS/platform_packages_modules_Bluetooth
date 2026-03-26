@@ -28,6 +28,7 @@
 #include "common/message_loop_thread.h"
 #include "hal/snoop_logger.h"
 #include "hci/controller_mock.h"
+#include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
@@ -42,7 +43,6 @@
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_devctl.h"
 #include "stack/mock/mock_stack_btm_interface.h"
-#include "test/fake/fake_osi.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using bluetooth::Uuid;

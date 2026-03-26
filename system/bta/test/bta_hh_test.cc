@@ -23,9 +23,9 @@
 #include "bta/include/bta_hh_api.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "osi/include/allocator.h"
+#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/hiddefs.h"
 #include "test/common/mock_functions.h"
-#include "test/mock/mock_osi_allocator.h"
 
 namespace {
 std::array<uint8_t, 32> data32 = {
