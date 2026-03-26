@@ -301,7 +301,11 @@ public class ScanManager {
         // Protect against multiple calls of cleanup.
         BroadcastReceiver receiver = mBatchAlarmReceiver.getAndSet(null);
         if (receiver != null) {
-            mAdapterService.unregisterReceiver(receiver);
+            try {
+                mAdapterService.unregisterReceiver(receiver);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "exception when invoking unregisterReceiver()", e);
+            }
         }
         mNativeInterface.cleanup();
 
