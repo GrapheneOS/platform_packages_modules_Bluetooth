@@ -25,7 +25,9 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
+import android.annotation.Nullable;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
@@ -760,18 +762,30 @@ public class HeadsetClientService extends ConnectableProfile {
         return true;
     }
 
-    Bundle getCurrentAgEvents(BluetoothDevice device) {
+    @Nullable
+    NetworkServiceState getNetworkServiceState(BluetoothDevice device) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
-            Log.e(TAG, "SM does not exist for device " + device);
             return null;
         }
+        return sm.getNetworkServiceState();
+    }
 
-        int connectionState = sm.getConnectionState();
-        if (connectionState != STATE_CONNECTED) {
+    @Nullable
+    String getSubscriberInfo(BluetoothDevice device) {
+        HeadsetClientStateMachine sm = getStateMachine(device);
+        if (sm == null) {
             return null;
         }
-        return sm.getCurrentAgEvents();
+        return sm.getSubscriberInfo();
+    }
+
+    int getRemoteBatteryLevel(BluetoothDevice device) {
+        HeadsetClientStateMachine sm = getStateMachine(device);
+        if (sm == null) {
+            return 0;
+        }
+        return sm.getRemoteBatteryLevel();
     }
 
     Bundle getCurrentAgFeaturesBundle(BluetoothDevice device) {

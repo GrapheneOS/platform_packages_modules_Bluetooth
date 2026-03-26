@@ -58,6 +58,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAssignedNumbers;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadsetClient;
+import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothHeadsetClientCall;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
@@ -73,7 +74,6 @@ import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
@@ -1234,47 +1234,63 @@ public class HeadsetClientStateMachineTest {
                 .isEqualTo(BluetoothAdapter.STATE_DISCONNECTED);
     }
 
-    // AG Indicators for Network Service State
+    // AG Subscriber Info
 
     @Test
-    public void testDisconnected_getCurrentAgEvents_returnsDefaults() {
-        Bundle bundle = mHeadsetClientStateMachine.getCurrentAgEvents();
-
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_STATUS))
-                .isEqualTo(HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE);
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH))
-                .isEqualTo(0);
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING))
-                .isEqualTo(HeadsetClientHalConstants.SERVICE_TYPE_HOME);
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL)).isEqualTo(0);
-        assertThat(bundle.getString(BluetoothHeadsetClient.EXTRA_OPERATOR_NAME)).isNull();
-        assertThat(bundle.getString(BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO)).isNull();
+    public void testDisconnected_getSubscriberInfo_returnsNullAsDefault() {
+        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isNull();
     }
 
     @Test
-    public void testConnected_setAllEvents_getCurrentAgEventsReturnsSetValues() {
+    public void testConnected_setSubscriberInfo_getSubscriberInfoReturnsSetValues() {
+        initToConnectedState();
+        setSubscriberInfo("1234567890");
+        assertThat(mHeadsetClientStateMachine.getSubscriberInfo()).isEqualTo("1234567890");
+    }
+
+    // AG Battery Level
+
+    @Test
+    public void testDisconnected_getRemoteBatteryLevel_returnsZero() {
+        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(0);
+    }
+
+    @Test
+    public void testConnected_setBatteryLevel_getRemoteBatteryLevelReturnsSetValues() {
+        initToConnectedState();
+        setBatteryLevel(3);
+        assertThat(mHeadsetClientStateMachine.getRemoteBatteryLevel()).isEqualTo(3);
+    }
+
+    // AG Network Service State
+
+    @Test
+    public void testDisconnected_getNetworkServiceState_returnsDefaults() {
+        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
+
+        assertThat(state.getDevice()).isEqualTo(mDevice);
+        assertThat(state.isServiceAvailable()).isFalse();
+        assertThat(state.getNetworkOperatorName()).isNull();
+        assertThat(state.getSignalStrength()).isEqualTo(0);
+        assertThat(state.isRoaming()).isFalse();
+    }
+
+    @Test
+    public void testConnected_setAllEvents_getNetworkServiceStateReturnsSetValues() {
         initToConnectedState();
 
         setNetworkState(HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE);
         setRoamingState(HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
         setNetworkSignal(5);
-        setSubscriberInfo("Test Subscriber");
         setOperatorName("Test Operator");
-        setBatteryLevel(3);
 
-        Bundle bundle = mHeadsetClientStateMachine.getCurrentAgEvents();
+        NetworkServiceState state = mHeadsetClientStateMachine.getNetworkServiceState();
 
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_STATUS))
-                .isEqualTo(HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE);
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING))
-                .isEqualTo(HeadsetClientHalConstants.SERVICE_TYPE_ROAMING);
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH))
-                .isEqualTo(5);
-        assertThat(bundle.getString(BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO))
-                .isEqualTo("Test Subscriber");
-        assertThat(bundle.getString(BluetoothHeadsetClient.EXTRA_OPERATOR_NAME))
-                .isEqualTo("Test Operator");
-        assertThat(bundle.getInt(BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL)).isEqualTo(3);
+        assertThat(state.getDevice()).isEqualTo(mDevice);
+        assertThat(state.isServiceAvailable()).isTrue();
+        assertThat(state.getNetworkOperatorName()).isEqualTo("Test Operator");
+        assertThat(state.getSignalStrength()).isEqualTo(5);
+        assertThat(state.isRoaming()).isTrue();
     }
 
     // AG Features (Peer + CHLD)

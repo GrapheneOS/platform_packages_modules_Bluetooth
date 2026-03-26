@@ -1458,29 +1458,26 @@ public final class BluetoothHeadsetClient implements BluetoothProfile, AutoClose
      *
      * @param device The {@link BluetoothDevice} you want the network service state for
      * @return A {@link NetworkServiceState} representing the network service state of the device,
-     *     or null if the device is not connected
+     *     or {@code null} if the device is not connected
      */
     @Hide
     @SystemApi
     @RequiresBluetoothConnectPermission
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     public @Nullable NetworkServiceState getNetworkServiceState(@NonNull BluetoothDevice device) {
-        if (device == null) {
-            return null;
+        log("getNetworkServiceState(device=" + device + ")");
+        final IBluetoothHeadsetClient service = getService();
+        if (service == null) {
+            Log.w(TAG, "Proxy not attached to service");
+            log(Log.getStackTraceString(new Throwable()));
+        } else if (isEnabled() && isValidDevice(device)) {
+            try {
+                return service.getNetworkServiceState(device, mAttributionSource);
+            } catch (RemoteException e) {
+                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
+            }
         }
-
-        Bundle agEvents = getCurrentAgEvents(device);
-        if (agEvents == null) {
-            return null;
-        }
-
-        boolean isServiceAvailable = (agEvents.getInt(EXTRA_NETWORK_STATUS, 0) == 1);
-        int signalStrength = agEvents.getInt(EXTRA_NETWORK_SIGNAL_STRENGTH, 0);
-        String operatorName = agEvents.getString(EXTRA_OPERATOR_NAME, null);
-        boolean isRoaming = (agEvents.getInt(EXTRA_NETWORK_ROAMING, 0) == 1);
-
-        return new NetworkServiceState(
-                device, isServiceAvailable, operatorName, signalStrength, isRoaming);
+        return null;
     }
 
     private boolean isEnabled() {

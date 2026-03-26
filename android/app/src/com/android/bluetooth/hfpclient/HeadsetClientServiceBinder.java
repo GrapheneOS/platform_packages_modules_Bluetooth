@@ -18,12 +18,24 @@ package com.android.bluetooth.hfpclient;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_BATTERY_LEVEL;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_ROAMING;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_NETWORK_STATUS;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_OPERATOR_NAME;
+import static android.bluetooth.BluetoothHeadsetClient.EXTRA_SUBSCRIBER_INFO;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
+
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.NETWORK_STATE_AVAILABLE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.SERVICE_TYPE_HOME;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.SERVICE_TYPE_ROAMING;
 
 import android.annotation.RequiresPermission;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadsetClient;
+import android.bluetooth.BluetoothHeadsetClient.NetworkServiceState;
 import android.bluetooth.BluetoothHeadsetClientCall;
 import android.bluetooth.IBluetoothHeadsetClient;
 import android.content.AttributionSource;
@@ -314,7 +326,39 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         }
 
         service.enforceCallingPermission(BLUETOOTH_PRIVILEGED, null);
-        return service.getCurrentAgEvents(device);
+
+        NetworkServiceState state = service.getNetworkServiceState(device);
+        String subscriberInfo = service.getSubscriberInfo(device);
+        int batteryLevel = service.getRemoteBatteryLevel(device);
+
+        if (state == null) {
+            return null;
+        }
+
+        int networkStatus =
+                state.isServiceAvailable() ? NETWORK_STATE_AVAILABLE : NETWORK_STATE_NOT_AVAILABLE;
+        int networkServiceType = state.isRoaming() ? SERVICE_TYPE_ROAMING : SERVICE_TYPE_HOME;
+
+        Bundle b = new Bundle();
+        b.putInt(EXTRA_NETWORK_STATUS, networkStatus);
+        b.putInt(EXTRA_NETWORK_SIGNAL_STRENGTH, state.getSignalStrength());
+        b.putInt(EXTRA_NETWORK_ROAMING, networkServiceType);
+        b.putInt(EXTRA_BATTERY_LEVEL, batteryLevel);
+        b.putString(EXTRA_OPERATOR_NAME, state.getNetworkOperatorName());
+        b.putString(EXTRA_SUBSCRIBER_INFO, subscriberInfo);
+        return b;
+    }
+
+    @Override
+    public NetworkServiceState getNetworkServiceState(
+            BluetoothDevice device, AttributionSource source) {
+        HeadsetClientService service = getService(source);
+        if (service == null) {
+            return null;
+        }
+
+        service.enforceCallingPermission(BLUETOOTH_PRIVILEGED, null);
+        return service.getNetworkServiceState(device);
     }
 
     @Override
