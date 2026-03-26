@@ -85,8 +85,6 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestMockOsi",
         "test/device_iot_config_test.cc",
     ],
     shared_libs: [
@@ -102,7 +100,7 @@ cc_test {
         "libbtdevice",
         "libchrome",
         "libgmock",
-        "libosi",
+        "libosi_fake",
     ],
     header_libs: ["libbluetooth_headers"],
 }

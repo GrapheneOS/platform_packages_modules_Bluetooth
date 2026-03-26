@@ -323,8 +323,6 @@ cc_defaults {
     srcs: [
         ":LegacyStackSdp",
         ":SdpFuzzerSources",
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -339,6 +337,7 @@ cc_defaults {
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -377,9 +376,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":RfcommFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -400,6 +397,7 @@ cc_defaults {
         "libbluetooth_types",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
 }
 
@@ -434,9 +432,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":GattFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -460,6 +456,7 @@ cc_defaults {
         "libbluetooth_types",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
 }
 
@@ -490,9 +487,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":SmpFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -516,6 +511,7 @@ cc_defaults {
         "libbt-common",
         "libbt-stack-mock",
         "libevent",
+        "libosi_fake",
     ],
 }
 
@@ -546,9 +542,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":BnepFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -562,6 +556,7 @@ cc_defaults {
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
 }
 
@@ -593,9 +588,7 @@ cc_defaults {
     srcs: [
         ":AvrcFuzzerSources",
         ":BluetoothPacketSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -615,6 +608,7 @@ cc_defaults {
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
 }
 
@@ -645,9 +639,7 @@ cc_defaults {
     srcs: [
         ":BluetoothPacketSources",
         ":L2capFuzzerSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -664,6 +656,7 @@ cc_defaults {
         "libbluetooth_types",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -1090,8 +1083,6 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         "avct/avct_api.cc",
@@ -1126,7 +1117,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     sanitize: {
         address: true,
@@ -1481,7 +1472,6 @@ cc_test {
         ":TestCommonSyncMainHandler",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "eatt/eatt.cc",
         "test/common/mock_gatt_layer.cc",
         "test/eatt/eatt_test.cc",
@@ -1508,7 +1498,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi",
+        "libosi_stub",
         "server_configurable_flags",
     ],
     sanitize: {
@@ -1539,10 +1529,8 @@ cc_test {
     ],
     srcs: [
         ":OsiCompatSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -1613,7 +1601,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2263,10 +2251,8 @@ cc_test {
     ],
     srcs: [
         ":OsiCompatSources",
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
         ":TestCommonSyncMainHandler",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -2296,7 +2282,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2337,8 +2323,6 @@ cc_test {
     ],
     srcs: [
         ":LegacyStackSdp",
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockMainShim",
         "test/sdp/stack_sdp_api_test.cc",
@@ -2363,6 +2347,7 @@ cc_test {
         "libflagtest",
         "libgmock",
         "liblog",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",

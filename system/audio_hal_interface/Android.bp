@@ -301,10 +301,8 @@ cc_test {
         "packages/modules/Bluetooth/system/bta",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
         ":TestMockAudioHalInterface",
         ":TestMockCodecManager",
-        ":TestMockOsi",
         "aidl/le_audio_software_aidl.cc",
         "aidl/le_audio_utils.cc",
         "hidl/le_audio_software_hidl.cc",
@@ -313,10 +311,12 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbluetooth_log",
         "libbt-bta",
         "libcutils",
         "libgmock",
         "libgtest",
+        "libosi_fake",
         "server_configurable_flags",
     ],
     header_libs: ["libbluetooth_headers"],

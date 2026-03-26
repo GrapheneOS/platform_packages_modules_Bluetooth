@@ -168,8 +168,6 @@ cc_test {
     include_dirs: btifCommonIncludes,
     srcs: [
         ":OsiCompatSources",
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         "test/btif_dm_test.cc",
         "test/btif_storage_test.cc",
     ],
@@ -223,6 +221,7 @@ cc_test {
         "libgmock",
         "liblc3",
         "libopus",
+        "libosi_fake",
         "libprotobuf-cpp-lite",
     ],
     target: {
@@ -328,8 +327,6 @@ cc_test {
     },
     include_dirs: btifCommonIncludes,
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestMockOsi",
         "src/btif_rc.cc",
         "src/btif_util.cc",
         "test/btif_rc_test.cc",
@@ -355,6 +352,7 @@ cc_test {
         "libbt-stack-mock",
         "libchrome",
         "libevent",
+        "libosi_fake",
     ],
     target: {
         android: {
@@ -374,8 +372,6 @@ cc_test {
     test_suites: ["general-tests"],
     include_dirs: btifCommonIncludes,
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         "src/btif_hf_client.cc",
         "test/btif_hf_client_service_test.cc",
     ],
@@ -395,6 +391,7 @@ cc_test {
         "libbt-stack-mock",
         "libchrome",
         "libgmock",
+        "libosi_fake",
     ],
 }
 
@@ -512,8 +509,6 @@ cc_test {
         ":LibBluetoothSources",
         ":OsiCompatSources",
         ":TestCommonCoreInterface",
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtcore",
         ":TestMockFrameworks",
         ":TestMockMainShim",
@@ -565,6 +560,7 @@ cc_test {
         "libevent",
         "libflatbuffers-cpp",
         "libgmock",
+        "libosi_fake",
         "libprotobuf-cpp-lite",
     ],
     target: {

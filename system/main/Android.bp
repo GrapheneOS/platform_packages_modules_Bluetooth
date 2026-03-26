@@ -71,9 +71,7 @@ cc_test {
         "packages/modules/Bluetooth/system/stack/btm",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
         ":TestCommonSyncMainHandler",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockJni",
         ":TestMockMainShimEntry",
@@ -117,7 +115,7 @@ cc_test {
         "libflatbuffers-cpp",
         "libgmock",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",

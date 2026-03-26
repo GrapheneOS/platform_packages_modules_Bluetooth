@@ -263,9 +263,7 @@ cc_test {
     srcs: [
         ":LegacyStackSdp",
         ":OsiCompatSources",
-        ":TestCommonMockFunctions",
         ":TestCommonSyncMainHandler",
-        ":TestFakeOsi",
         ":TestMockAudioHalInterface",
         ":TestMockBtif",
         ":TestMockDevice",
@@ -317,6 +315,7 @@ cc_test {
         "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
@@ -363,8 +362,6 @@ cc_test {
     host_supported: true,
     srcs: [
         ":LegacyStackSdp",
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -395,6 +392,7 @@ cc_test {
         "libbt-bta-mock",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
@@ -467,8 +465,6 @@ cc_test {
         "packages/modules/Bluetooth/system/gd",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
-        ":TestFakeOsi",
         ":TestMockBtif",
         "jv/bta_jv_act.cc",
         "rfcomm/bta_rfcomm_scn.cc",
@@ -491,6 +487,7 @@ cc_test {
         "libbt-bta-mock",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
 
         "libbluetooth_sysprop_mock",
         "libbtcore",
@@ -906,7 +903,6 @@ cc_test {
         ":TestCommonMockFunctions",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "le_audio/broadcaster/broadcast_configuration_provider.cc",
         "le_audio/broadcaster/broadcaster_types.cc",
         "le_audio/codec_manager.cc",
@@ -947,7 +943,7 @@ cc_test {
         "libevent",
         "libflatbuffers-cpp",
         "libgmock",
-        "libosi",
+        "libosi_stub",
         "server_configurable_flags",
     ],
     sanitize: {
@@ -987,7 +983,6 @@ cc_test {
         ":TestCommonMockFunctions",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "gmap/gmap_client.cc",
         "gmap/gmap_server.cc",
         "le_audio/audio_context_type_manager.cc",
@@ -1052,6 +1047,7 @@ cc_test {
         "libbt-audio-asrc",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_stub",
 
         "libbluetooth_sysprop_mock",
         "libchrome",
@@ -1083,7 +1079,6 @@ cc_test {
         ":TestCommonMockFunctions",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "gatt/database.cc",
         "gatt/database_builder.cc",
         "gmap/gmap_client.cc",
@@ -1141,6 +1136,7 @@ cc_test {
         "libbt-bta-mock",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_stub",
 
         "libbluetooth_sysprop_mock",
         "libchrome",
@@ -1214,7 +1210,6 @@ cc_test {
         ":TestCommonMockFunctions",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "gatt/database.cc",
         "gatt/database_builder.cc",
         "mock/bta_gatt_api_mock.cc",
@@ -1246,6 +1241,7 @@ cc_test {
         "libbt-audio-hal-interface",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_stub",
 
         "libbluetooth_sysprop_mock",
         "libchrome",
@@ -1368,9 +1364,7 @@ cc_test {
         "packages/modules/Bluetooth/system/stack/btm",
     ],
     srcs: [
-        ":TestCommonMockFunctions",
         ":TestCommonStackConfig",
-        ":TestFakeOsi",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
         "le_audio/broadcaster/broadcaster.cc",
@@ -1406,6 +1400,7 @@ cc_test {
         "libbt-audio-hal-interface",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_fake",
 
         "libchrome",
         "libevent",
@@ -1458,7 +1453,6 @@ cc_test {
     ],
     srcs: [
         ":TestCommonMockFunctions",
-        ":TestStubOsi",
         "gatt/database.cc",
         "gatt/database_builder.cc",
         "has/has_client.cc",
@@ -1490,6 +1484,7 @@ cc_test {
         "libbt-stack-mock",
         "libchrome",
         "libgmock",
+        "libosi_stub",
         "server_configurable_flags",
     ],
     sanitize: {
@@ -1522,7 +1517,6 @@ cc_test {
         ":TestMockDevice",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "gatt/database.cc",
         "gatt/database_builder.cc",
         "hearing_aid/hearing_aid.cc",
@@ -1550,6 +1544,7 @@ cc_test {
         "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
+        "libosi_stub",
 
         "libchrome",
         "libevent",
@@ -1591,7 +1586,6 @@ cc_test {
         ":TestMockDevice",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestMockOsi",
         "hd/bta_hd_act.cc",
         "hd/bta_hd_api.cc",
         "hd/bta_hd_main.cc",
@@ -1622,7 +1616,7 @@ cc_test {
         "libevent",
         "libgmock",
         "liblog",
-        "libosi",
+        "libosi_fake",
     ],
     header_libs: ["libbluetooth_headers"],
     sanitize: {
@@ -1660,7 +1654,6 @@ cc_test {
         ":TestMockDevice",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestMockOsi",
         "gatt/bta_gattc_queue.cc",
         "hh/bta_hh_act.cc",
         "hh/bta_hh_api.cc",
@@ -1695,7 +1688,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi",
+        "libosi_fake",
     ],
     sanitize: {
         cfi: true,
@@ -1725,9 +1718,7 @@ cc_test {
     ],
     srcs: [
         ":BtaDmSources",
-        ":TestCommonMockFunctions",
         ":TestCommonSyncMainHandler",
-        ":TestFakeOsi",
         ":TestMockBtif",
         ":TestMockDevice",
         ":TestMockMainShim",
@@ -1759,7 +1750,7 @@ cc_test {
         "libchrome",
         "libevent",
         "libgmock",
-        "libosi",
+        "libosi_fake",
     ],
     sanitize: {
         cfi: true,
@@ -1844,7 +1835,6 @@ cc_test {
         ":TestCommonSyncMainHandler",
         ":TestMockBtif",
         ":TestMockMainShimEntry",
-        ":TestStubOsi",
         "le_audio/ascs/ascs.cc",
         "le_audio/ascs/ascs_packets_test.cc",
         "le_audio/ascs/ascs_test.cc",
@@ -1894,6 +1884,7 @@ cc_test {
         "libevent",
         "libgmock",
         "libgtest",
+        "libosi_stub",
         "server_configurable_flags",
     ],
 }

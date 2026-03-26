@@ -159,24 +159,57 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
 }
 
-filegroup {
-    name: "TestMockOsi",
+// libosi fake library for tests
+cc_library_static {
+    name: "libosi_fake",
+    defaults: ["fluoride_osi_defaults"],
+    host_supported: true,
     srcs: [
-        "mock/mock_osi_*.cc",
-    ],
-}
-
-filegroup {
-    name: "TestFakeOsi",
-    srcs: [
-        ":TestMockOsi",
+        ":TestCommonMockFunctions",
         "fake/fake_osi.cc",
+        "mock/mock_osi_*.cc",
+        "src/compat.cc",
     ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libgmock",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    export_include_dirs: [
+        ".",
+        "include",
+    ],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
 }
 
-filegroup {
-    name: "TestStubOsi",
+// libosi stub library for tests
+cc_library_static {
+    name: "libosi_stub",
+    defaults: ["fluoride_osi_defaults"],
+    host_supported: true,
     srcs: [
         "stub/osi.cc",
     ],
+    static_libs: [
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libgmock",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+    header_libs: ["libbluetooth_headers"],
+    export_include_dirs: [
+        ".",
+        "include",
+    ],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
 }
