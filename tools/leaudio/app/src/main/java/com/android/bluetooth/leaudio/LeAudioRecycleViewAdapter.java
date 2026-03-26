@@ -81,13 +81,20 @@ public class LeAudioRecycleViewAdapter
     private OnHapInteractionListener hapInteractionListener;
     private OnGattBrListener gattBrListener;
     private final ArrayList<LeAudioDeviceStateWrapper> devices;
+    private final Role role;
 
     private int GROUP_NODE_ADDED = 1;
     private int GROUP_NODE_REMOVED = 2;
 
-    public LeAudioRecycleViewAdapter(AppCompatActivity context) {
+    public enum Role {
+        CENTRAL,
+        PERIPHERAL
+    }
+
+    public LeAudioRecycleViewAdapter(AppCompatActivity context, Role role) {
         this.parent = context;
-        devices = new ArrayList<>();
+        this.devices = new ArrayList<>();
+        this.role = role;
     }
 
     @NonNull
@@ -158,6 +165,32 @@ public class LeAudioRecycleViewAdapter
                                                                 R.string
                                                                         .svc_uuid_broadcast_audio))));
             }
+        }
+
+        if (role == Role.CENTRAL) {
+            holder.itemView.findViewById(R.id.le_audio_peripheral_layout).setVisibility(View.GONE);
+            View view3 = holder.itemView.findViewById(R.id.view3);
+            if (view3 != null) view3.setVisibility(View.GONE);
+            View view4 = holder.itemView.findViewById(R.id.view4);
+            if (view4 != null) view4.setVisibility(View.GONE);
+        } else {
+            holder.itemView.findViewById(R.id.vc_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.le_audio_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.bass_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.hap_layout).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.vc_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.le_audio_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.bass_switch).setVisibility(View.GONE);
+            holder.itemView.findViewById(R.id.hap_switch).setVisibility(View.GONE);
+
+            View view = holder.itemView.findViewById(R.id.view);
+            if (view != null) view.setVisibility(View.GONE);
+            View view2 = holder.itemView.findViewById(R.id.view2);
+            if (view2 != null) view2.setVisibility(View.GONE);
+            View view3 = holder.itemView.findViewById(R.id.view3);
+            if (view3 != null) view3.setVisibility(View.GONE);
+            View view4 = holder.itemView.findViewById(R.id.view4);
+            if (view4 != null) view4.setVisibility(View.GONE);
         }
 
         // Set state observables
@@ -1135,9 +1168,29 @@ public class LeAudioRecycleViewAdapter
 
     // Device list update routine
     // -----------------------------
-    public void updateLeAudioDeviceList(@Nullable List<LeAudioDeviceStateWrapper> devices) {
+    public void updateLeAudioDeviceList(@Nullable List<LeAudioDeviceStateWrapper> deviceStates) {
         this.devices.clear();
-        this.devices.addAll(devices);
+        if (deviceStates != null) {
+            for (LeAudioDeviceStateWrapper deviceState : deviceStates) {
+                boolean shouldAdd = false;
+                if (role == Role.CENTRAL) {
+                    if (deviceState.leAudioData != null
+                            || deviceState.volumeControlData != null
+                            || deviceState.bassData != null
+                            || deviceState.hapData != null) {
+                        shouldAdd = true;
+                    }
+                } else if (role == Role.PERIPHERAL) {
+                    if (deviceState.leAudioPeripheralData != null) {
+                        shouldAdd = true;
+                    }
+                }
+
+                if (shouldAdd) {
+                    this.devices.add(deviceState);
+                }
+            }
+        }
 
         // FIXME: Is this the right way of doing it?
         for (LeAudioDeviceStateWrapper dev_state : this.devices) {
