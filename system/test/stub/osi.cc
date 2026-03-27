@@ -34,7 +34,6 @@
 #include "osi/include/future.h"
 #include "osi/include/list.h"
 #include "osi/include/mutex.h"
-#include "osi/include/properties.h"
 #include "osi/include/reactor.h"
 #include "osi/include/socket.h"
 #include "osi/include/thread.h"
@@ -60,11 +59,6 @@ void* OsiObject::Release() {
   ptr_ = nullptr;
   return ptr;
 }
-
-struct StringComparison {
-  bool operator()(char const* lhs, char const* rhs) const { return strcmp(lhs, rhs) < 0; }
-};
-std::map<const char*, bool, StringComparison> fake_osi_bool_props_map;
 
 std::list<entry_t>::iterator section_t::Find(const std::string& key) {
   inc_func_call_count(__func__);
@@ -575,31 +569,6 @@ void* list_front(const list_t* list) {
 void* list_node(const list_node_t* node) {
   inc_func_call_count(__func__);
   return nullptr;
-}
-
-bool osi_property_get_bool(const char* key, bool default_value) {
-  inc_func_call_count(__func__);
-  if (fake_osi_bool_props_map.count(key)) {
-    return fake_osi_bool_props_map.at(key);
-  }
-  return default_value;
-}
-
-void osi_property_set_bool(const char* key, bool value) {
-  fake_osi_bool_props_map.insert_or_assign(key, value);
-}
-
-int osi_property_get(const char* key, char* value, const char* default_value) {
-  inc_func_call_count(__func__);
-  return 0;
-}
-int osi_property_set(const char* key, const char* value) {
-  inc_func_call_count(__func__);
-  return 0;
-}
-int32_t osi_property_get_int32(const char* key, int32_t default_value) {
-  inc_func_call_count(__func__);
-  return 0;
 }
 
 bool wakelock_acquire(void) {

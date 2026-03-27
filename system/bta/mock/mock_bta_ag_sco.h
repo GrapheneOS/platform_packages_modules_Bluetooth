@@ -41,7 +41,6 @@
 #include "hci/controller.h"
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sco.h"
 #include "stack/btm/btm_sco_hfp_hal.h"

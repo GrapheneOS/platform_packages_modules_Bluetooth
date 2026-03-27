@@ -18,7 +18,7 @@ cc_fuzz {
         "libbase",
         "libbluetooth_log",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "liblog",
         "libosi",
     ],

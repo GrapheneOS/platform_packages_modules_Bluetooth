@@ -79,7 +79,7 @@ cc_defaults {
         "libbtdevice",
         "libbte",
         "libbtif",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libflatbuffers-cpp",
         "libg722codec",
         "libgmock",

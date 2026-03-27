@@ -31,7 +31,6 @@
 #include "test/mock/mock_osi_allocator.h"
 #include "test/mock/mock_osi_config.h"
 #include "test/mock/mock_osi_future.h"
-#include "test/mock/mock_osi_properties.h"
 
 using namespace bluetooth;
 using namespace testing;
@@ -64,9 +63,6 @@ protected:
     test::mock::osi_alarm::alarm_new.body = [&](const char* /*name*/) -> alarm_t* {
       return &placeholder_alarm;
     };
-
-    test::mock::osi_properties::osi_property_get_bool.body =
-            [&](const char* /*key*/, bool /*default_value*/) -> int { return false; };
 
     test::mock::osi_alarm::alarm_set.body = [&](alarm_t* /*alarm*/, uint64_t /*interval_ms*/,
                                                 alarm_callback_t /*cb*/,
@@ -118,7 +114,6 @@ protected:
     test::mock::osi_alarm::alarm_free = {};
     test::mock::osi_alarm::alarm_is_scheduled = {};
     test::mock::osi_future::future_new_immediate = {};
-    test::mock::osi_properties::osi_property_get = {};
     test::mock::osi_config::config_new_empty = {};
     test::mock::osi_config::config_new = {};
     test::mock::osi_config::config_get_int = {};
@@ -724,9 +719,6 @@ protected:
       return &placeholder_alarm;
     };
 
-    test::mock::osi_properties::osi_property_get_bool.body =
-            [&](const char* /*key*/, bool /*default_value*/) -> int { return false; };
-
     test::mock::osi_alarm::alarm_set.body = [&](alarm_t* /*alarm*/, uint64_t /*interval_ms*/,
                                                 alarm_callback_t /*cb*/,
                                                 void* /*data*/) { return; };
@@ -780,7 +772,6 @@ protected:
     test::mock::osi_alarm::alarm_free = {};
     test::mock::osi_alarm::alarm_is_scheduled = {};
     test::mock::osi_future::future_new_immediate = {};
-    test::mock::osi_properties::osi_property_get = {};
     test::mock::osi_config::config_new_empty = {};
     test::mock::osi_config::config_new = {};
     test::mock::osi_config::config_get_int = {};

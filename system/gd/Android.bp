@@ -49,7 +49,6 @@ cc_defaults {
             srcs: [
                 "hal/hci_hal_impl_host_rootcanal.cc",
                 "os/host/parameter_provider.cc",
-                "os/host/system_properties.cc",
                 "os/host/wakelock_native.cc",
             ],
         },
@@ -62,7 +61,6 @@ cc_defaults {
                 "hal/ranging_hal_impl_android.cc",
                 "hal/socket_hal_impl_android.cc",
                 "os/android/parameter_provider.cc",
-                "os/android/system_properties.cc",
                 "os/android/wakelock_native.cc",
             ],
             shared_libs: [
@@ -122,7 +120,6 @@ cc_defaults {
         "hci/remote_name_request_impl.cc",
         "lpp/lpp_offload_manager.cc",
         "os/rand.cc",
-        "os/system_properties_common.cc",
         "storage/config_cache.cc",
         "storage/config_cache_helper.cc",
         "storage/device.cc",
@@ -151,7 +148,7 @@ cc_defaults {
         "libbluetooth_metrics",
         "libbluetooth_types",
         "libbt-common",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libosi",
         "server_configurable_flags",
     ],
@@ -217,7 +214,7 @@ cc_defaults {
         "libbluetooth_log",
         "libbluetooth_metrics",
         "libbluetooth_types",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libosi",
         "server_configurable_flags",
     ],
@@ -303,13 +300,11 @@ cc_test {
     host_supported: true,
     target: {
         host: {
-            srcs: ["os/host/system_properties.cc"],
             sanitize: {
                 address: true,
             },
         },
         android: {
-            srcs: ["os/android/system_properties.cc"],
             sanitize: {
                 address: false, // TODO(b/481480264) - Mts can't run with asan
             },
@@ -375,7 +370,7 @@ cc_test {
         "libbt-common",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libflagtest",
         "libflatbuffers-cpp",
         "libgmock",
@@ -536,7 +531,7 @@ cc_test {
         "libbt-stack-mock",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libflagtest",
         "libflatbuffers-cpp",
         "libgmock",
@@ -625,7 +620,7 @@ cc_defaults {
         "libbluetooth_types",
         "libbt-common",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libgmock",
         "libgtest",
         "libosi",

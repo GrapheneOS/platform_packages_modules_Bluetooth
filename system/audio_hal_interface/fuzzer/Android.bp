@@ -79,7 +79,7 @@ cc_defaults {
         "libbte",
         "libbtif",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libcutils",
         "libevent",
         "libflags_rust_cpp_bridge",

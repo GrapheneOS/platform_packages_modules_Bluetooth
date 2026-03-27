@@ -111,7 +111,7 @@ cc_test {
         "libbt-stack-mock",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libcutils",
         "libevent",
         "libflatbuffers-cpp",

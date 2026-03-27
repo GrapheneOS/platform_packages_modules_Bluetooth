@@ -33,6 +33,7 @@
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_ble.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
+#include "os/system_properties.h"
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 
@@ -53,17 +54,6 @@ BtStatus do_in_main_thread_delayed(base::OnceCallback<void()>, std::chrono::micr
   abort();
 }
 
-namespace bluetooth {
-namespace os {
-bool GetSystemPropertyBool(const std::string& property, bool default_value) {
-  return default_value;
-}
-uint32_t GetSystemPropertyUint32(const std::string& property, uint32_t default_value) {
-  return default_value;
-}
-}  // namespace os
-}  // namespace bluetooth
-
 constexpr RawAddress kDummyAddr("11:22:33:44:55:66");
 constexpr uint16_t kMaxPacketSize = 1024;
 namespace {
@@ -82,6 +72,7 @@ class FakeBtStack {
 
 public:
   FakeBtStack() {
+    os::SetSystemProperty("bluetooth.gatt.over_bredr.enabled", "false");
     test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return &btm_device; };
     test::mock::stack_btm_dev::btm_get_dev.body = [](const RawAddress&) { return &btm_device; };
 
