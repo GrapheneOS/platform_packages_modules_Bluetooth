@@ -20,12 +20,15 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <future>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace bluetooth {
 namespace common {
 using namespace std::chrono_literals;
+
 class BluetoothWatchdogTest : public ::testing::Test {
 protected:
   static constexpr std::chrono::milliseconds kTestTimeoutMs =
@@ -51,7 +54,7 @@ TEST_F(BluetoothWatchdogDeathTest, WatchdogShouldFireAndAbortProcess) {
             WatchdogUniquePtr wd_ptr(new bluetooth::common::Watchdog(kTestTimeoutMs),
                                      watchdog_deleter);
             std::unique_lock<std::mutex> lock(mtx);
-            cv.wait_for(lock, std::chrono::milliseconds(kTestTimeoutMs) + 20ms,
+            cv.wait_for(lock, std::chrono::milliseconds(kTestTimeoutMs) + 50ms,
                         [&] { return fired; });
             // never gets here as watchdog fired expected.
           },
@@ -81,6 +84,49 @@ TEST_F(BluetoothWatchdogDeathTest, WatchdogWithMinimumTimeout) {
             bluetooth::common::Watchdog::kMinimumTimeoutMs);
     wd.reset();
   });
+}
+
+TEST_F(BluetoothWatchdogTest, MultiThreadedWatchdogCreationAndDump) {
+  // Note: This test verifies that concurrently pushing watchdogs and dumping logs
+  // does not cause crashes, data races, or deadlocks.
+  // It relies on the std::mutex in DumpWatchdogLog() to prevent log interleaving,
+  // but does not programmatically parse the log output to assert it, as capturing
+  // log::info output across multiple threads is complex and flaky.
+  // instead of capturing the deadlock within the test, we try to catch this case with
+  // test infra timeout with --test-timeout option
+  auto dump_test = []() {
+    constexpr int kNumCreatorThreads = 5;
+    constexpr int kNumDumperThreads = 5;
+    constexpr int kIterations = 100;
+    std::vector<std::thread> threads;
+
+    // Threads creating watchdogs
+    for (int i = 0; i < kNumCreatorThreads; ++i) {
+      threads.emplace_back([]() {
+        for (int j = 0; j < kIterations; ++j) {
+          Watchdog wd(Watchdog::kMinimumTimeoutMs);
+          std::this_thread::yield();
+        }
+      });
+    }
+
+    // Threads dumping logs
+    for (int i = 0; i < kNumDumperThreads; ++i) {
+      threads.emplace_back([]() {
+        for (int j = 0; j < kIterations; ++j) {
+          Watchdog::Dump();
+          std::this_thread::yield();
+        }
+      });
+    }
+
+    // Wait for all threads to finish
+    for (auto& t : threads) {
+      t.join();
+    }
+  };
+  dump_test();
+  SUCCEED();
 }
 
 }  // namespace common

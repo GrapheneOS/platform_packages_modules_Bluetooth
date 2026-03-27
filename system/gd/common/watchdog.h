@@ -23,6 +23,8 @@
 #include <unordered_map>
 #include <utility>
 
+#include "common/circular_buffer.h"
+
 namespace bluetooth {
 namespace common {
 
@@ -68,6 +70,7 @@ public:
   static constexpr std::chrono::milliseconds kMinimumTimeoutMs = 200ms;
   Watchdog(std::chrono::milliseconds timeout_ms);
   ~Watchdog();
+  static void Dump();
 
 private:
   timer_t timer_id_;

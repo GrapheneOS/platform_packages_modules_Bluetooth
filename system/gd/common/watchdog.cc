@@ -17,15 +17,25 @@
 #include "watchdog.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/types/string_helpers.h>
 #include <signal.h>
 #include <time.h>
 
 #include <chrono>
 #include <cstring>
+#include <mutex>
+
+#include "common/circular_buffer.h"
 
 namespace bluetooth {
 namespace common {
 using namespace std::chrono_literals;
+
+constexpr size_t kWatchdogTimestampsQueueSize = 30;
+static TimestampedCircularBuffer<std::chrono::milliseconds>& watchdog_creation_timestamps =
+        *new TimestampedCircularBuffer<std::chrono::milliseconds>(kWatchdogTimestampsQueueSize);
+
+constexpr char kTimeFormat[] = "%Y-%m-%d %H:%M:%S";
 
 Watchdog::Watchdog(std::chrono::milliseconds timeout_ms) {
   struct sigevent sev;
@@ -46,12 +56,32 @@ Watchdog::Watchdog(std::chrono::milliseconds timeout_ms) {
   err = timer_settime(timer_id_, 0, &spec, nullptr);
 
   log::assert_that(err == 0, "Failed to set timer: {}", strerror(errno));
-  log::verbose("Watchdog created with timeout: {} ms", timeout_ms.count());
+  watchdog_creation_timestamps.Push(timeout_ms);
 }
 
 Watchdog::~Watchdog() {
   int err = timer_delete(timer_id_);
   log::assert_that(err == 0, "Failed to delete timer: {}", strerror(errno));
+}
+
+void Watchdog::Dump() {
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+
+  auto timestamped_logs = watchdog_creation_timestamps.Drain();
+  if (timestamped_logs.empty()) {
+    return;
+  }
+  log::info("=-----------------------------------=");
+  log::info("Bluetooth watchdog log history:");
+  for (const auto& log_entry : timestamped_logs) {
+    time_t then = log_entry.timestamp / 1000;
+    struct tm tm;
+    localtime_r(&then, &tm);
+    auto timestamp_str = bluetooth::common::StringFormatTime(kTimeFormat, tm);
+    log::info("{}: {} ms", timestamp_str, log_entry.entry.count());
+  }
+  log::info("=-----------------------------------=");
 }
 
 }  // namespace common
