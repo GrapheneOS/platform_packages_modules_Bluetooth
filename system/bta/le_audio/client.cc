@@ -878,7 +878,7 @@ public:
                               is_sink ? group->audio_locations_.sink : std::nullopt,
                               is_source ? group->audio_locations_.source : std::nullopt,
                               group->GetAvailableContexts().value());
-      log::info("SENT  ");
+      log::info("Sent out: {}", group->GetAvailableContexts().to_string());
     }
   }
 
@@ -2553,6 +2553,14 @@ public:
         return;
       }
 
+      if (com_android_bluetooth_flags_leaudio_fix_update_available_context_type()) {
+        /* Whenever context type change, notify user about that.
+         * Note: GetAvailableContexts() add streaming context as well
+         */
+        UpdateLocationsAndContextsAvailability(
+                group, current_group_contexts != group->GetAvailableContexts());
+      }
+
       if (group->IsInTransition()) {
         /* Group is in transition.
          * if group is going to stream, schedule attaching the device to the
@@ -2565,11 +2573,13 @@ public:
         return;
       }
 
-      /* Whenever context type change, notify user about that.
-       * Note: GetAvailableContexts() add streaming context as well
-       */
-      UpdateLocationsAndContextsAvailability(
-              group, current_group_contexts != group->GetAvailableContexts());
+      if (!com_android_bluetooth_flags_leaudio_fix_update_available_context_type()) {
+        /* Whenever context type change, notify user about that.
+         * Note: GetAvailableContexts() add streaming context as well
+         */
+        UpdateLocationsAndContextsAvailability(
+                group, current_group_contexts != group->GetAvailableContexts());
+      }
 
       if (!group->IsStreaming()) {
         return;

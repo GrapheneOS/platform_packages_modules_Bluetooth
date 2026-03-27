@@ -1703,6 +1703,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_improve_switching_le_audio_devices(true);
     set_com_android_bluetooth_flags_leaudio_improve_state_machine_invalid_status(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
+    set_com_android_bluetooth_flags_leaudio_fix_update_available_context_type(true);
     set_com_android_bluetooth_flags_leaudio_fix_stop_stream_race(true);
     set_com_android_bluetooth_flags_csis_quirk_for_single_device_with_sirk_all_zeros(true);
     set_com_android_bluetooth_flags_leaudio_game_detector(true);
@@ -18612,6 +18613,124 @@ TEST_F(UnicastTest, testSetEnableStateFalseDuringAutoConnect) {
   LeAudioClient::Get()->SetEnableState(test_address1, false);
 
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
+}
+
+TEST_F(UnicastTest, testModifyAvailableContextTypes) {
+  /* Scenario
+   * 1. Group is active
+   * 2. Group changes its Available Context Types
+   * 3. Make sure Java is notified about this change.
+   */
+  int group_id = 1;
+  TestSetupRemoteDevices(group_id);
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+
+  auto available_contexts = types::AudioContexts(LeAudioContextType::UNSPECIFIED);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnAudioConf(_, group_id, _, _, available_contexts.value()));
+
+  InjectAvailableContextTypes(test_address0, 1, available_contexts, available_contexts);
+  InjectAvailableContextTypes(test_address1, 2, available_contexts, available_contexts);
+
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+}
+
+TEST_F(UnicastTest, testModifyAvailableContextTypesWhileStreamDisconnection) {
+  /* Scenario
+   * 1. Group is active and Streaming
+   * 2. Group is releasing.
+   * 3. Group changes available context types while releasing
+   * 4. Make sure Java is notified about this change when group goes into IDLE.
+   */
+  int group_id = 1;
+  TestSetupRemoteDevices(group_id);
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  const RawAddress test_address0 = GetTestAddress(0);
+  const RawAddress test_address1 = GetTestAddress(1);
+
+  auto available_contexts_from_remote_1 = types::AudioContexts(LeAudioContextType::UNSPECIFIED |
+                                                               LeAudioContextType::CONVERSATIONAL);
+  auto available_contexts_to_java_1 =
+          types::AudioContexts(LeAudioContextType::UNSPECIFIED |
+                               LeAudioContextType::CONVERSATIONAL | LeAudioContextType::MEDIA);
+
+  auto available_contexts_from_remote_2 = types::AudioContexts(
+          LeAudioContextType::UNSPECIFIED | LeAudioContextType::CONVERSATIONAL |
+          LeAudioContextType::MEDIA | LeAudioContextType::LIVE);
+  auto available_contexts_to_java_2 = types::AudioContexts(
+          LeAudioContextType::UNSPECIFIED | LeAudioContextType::CONVERSATIONAL |
+          LeAudioContextType::MEDIA | LeAudioContextType::LIVE);
+
+  log::debug(
+          "Start stream MEDIA and remote removes MEDIA from the Context Type and some other "
+          "contexts. Expect it is going to be notified to Java");
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupStreamStatus(group_id, GroupStreamStatus::STREAMING))
+          .Times(1);
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id);
+
+  // Media was removed but since it is still played, this should be in
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnAudioConf(_, group_id, _, _, available_contexts_to_java_1.value()));
+
+  InjectAvailableContextTypes(test_address0, 1, available_contexts_from_remote_1,
+                              available_contexts_from_remote_1);
+  InjectAvailableContextTypes(test_address1, 2, available_contexts_from_remote_1,
+                              available_contexts_from_remote_1);
+  SyncOnMainLoop();
+
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  log::debug(
+          "Suspend the Stream and keep group in the RELEASING state. Inject Available context "
+          "types here and expect it will be notified to Java layer as LIVE is added");
+  auto group = streaming_groups.at(group_id);
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnAudioConf(_, group_id, _, _, available_contexts_to_java_2.value()))
+          .Times(1);
+  EXPECT_CALL(mock_audio_hal_client_callbacks_,
+              OnGroupStreamStatus(group_id, GroupStreamStatus::IDLE))
+          .Times(1);
+
+  // Keep releasing state
+  stay_at_releasing_stop_stream = true;
+  LocalAudioSourceSuspend();
+
+  // simulate suspend timeout passed, alarm executing
+  fake_osi_alarm_expired(fake_osi_alarm_set_on_mloop_);
+  SyncOnMainLoop();
+
+  InjectAvailableContextTypes(test_address0, 1, available_contexts_from_remote_2,
+                              available_contexts_from_remote_2);
+  InjectAvailableContextTypes(test_address1, 2, available_contexts_from_remote_2,
+                              available_contexts_from_remote_2);
+
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+
+  log::debug(
+          "Inject IDLE state from the State Machine and expect Available Context types will NOT be "
+          "notified.");
+
+  EXPECT_CALL(mock_audio_hal_client_callbacks_, OnAudioConf(_, group_id, _, _, _)).Times(0);
+
+  do_in_main_thread(base::BindOnce(
+          [](bluetooth::le_audio::LeAudioGroupStateMachine::Callbacks* cb, int group_id,
+             LeAudioDeviceGroup* group) {
+            // We should probably pass group_id and retrieve back the group here
+            if (!LeAudioClient::Get()->GetGroupDevices(group_id).empty()) {
+              group->SetState(group->GetTargetState());
+            }
+            cb->StatusReportCb(group_id, GroupStreamStatus::IDLE);
+          },
+          state_machine_callbacks_, group_id, group));
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 }
 
 class UnicastDsaTest : public UnicastTest,
