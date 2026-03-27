@@ -302,11 +302,11 @@ typedef struct {
 /* data associated with BTA_AV_RC_OPEN_EVT */
 typedef struct {
   uint8_t rc_handle;
+  RawAddress peer_addr;
   uint16_t cover_art_psm;
   tBTA_AV_FEAT peer_features;
   tBTA_AV_FEAT peer_ct_features;
   tBTA_AV_FEAT peer_tg_features;
-  RawAddress peer_addr;
   tBTA_AV_STATUS status;
 } tBTA_AV_RC_OPEN;
 
@@ -332,17 +332,17 @@ typedef struct {
 /* data associated with BTA_AV_RC_FEAT_EVT */
 typedef struct {
   uint8_t rc_handle;
+  RawAddress peer_addr;
   tBTA_AV_FEAT peer_features;
   tBTA_AV_FEAT peer_ct_features;
   tBTA_AV_FEAT peer_tg_features;
-  RawAddress peer_addr;
 } tBTA_AV_RC_FEAT;
 
 /* data associated with BTA_AV_RC_PSM_EVT */
 typedef struct {
   uint8_t rc_handle;
-  uint16_t cover_art_psm;
   RawAddress peer_addr;
+  uint16_t cover_art_psm;
 } tBTA_AV_RC_PSM;
 
 /* data associated with BTA_AV_REMOTE_CMD_EVT */

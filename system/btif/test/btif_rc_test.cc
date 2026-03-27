@@ -981,12 +981,12 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt) {
           .rc_open =
                   {
                           .rc_handle = 0,
+                          .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
                           .peer_features = 0,
                           .peer_ct_features = 0,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
-                          .peer_addr = kDeviceAddress,
                           .status = BTA_AV_SUCCESS,
                   },
   };
@@ -1020,12 +1020,12 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_coexist_disabled) {
           .rc_open =
                   {
                           .rc_handle = 0,
+                          .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
                           .peer_features = 0,
                           .peer_ct_features = 0,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
-                          .peer_addr = kDeviceAddress,
                           .status = BTA_AV_FAIL,
                   },
   };
@@ -1053,12 +1053,12 @@ TEST_F(BtifRcConnectionTest, bt_av_rc_open_evt_rc_state_connected) {
           .rc_open =
                   {
                           .rc_handle = 0,
+                          .peer_addr = kDeviceAddress,
                           .cover_art_psm = 0,
                           .peer_features = 0,
                           .peer_ct_features = 0,
                           .peer_tg_features = (BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
                                                BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT),
-                          .peer_addr = kDeviceAddress,
                           .status = BTA_AV_SUCCESS,
                   },
   };
