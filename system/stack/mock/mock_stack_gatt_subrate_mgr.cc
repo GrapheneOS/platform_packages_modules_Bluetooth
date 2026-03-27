@@ -35,6 +35,10 @@ bool gatt_register_subrate_config(tGATT_IF /* client_if */, const RawAddress& /*
   inc_func_call_count(__func__);
   return false;
 }
+bool gatt_is_client_in_subrate_config(const RawAddress& /* bd_addr */, tGATT_IF /* client_if*/ ) {
+  inc_func_call_count(__func__);
+  return false;
+}
 bool gatt_handle_subrate_cback_status(const RawAddress& /* bda */, uint16_t /* subrate_factor */,
                                       uint16_t /* latency */, uint16_t /* cont_num */,
                                       uint16_t /* timeout */, uint8_t /* status */) {

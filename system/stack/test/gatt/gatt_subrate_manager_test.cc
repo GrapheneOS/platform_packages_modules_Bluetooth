@@ -623,3 +623,45 @@ TEST_F(GattSubrateManagerTest, HandleConnUpdateCallback_UpdateFactorWithNonIdleM
     // State remains IDLE
     EXPECT_EQ(GATT_SUBRATE_SM_CONFIG_PENDING, gatt_cb.subrate_info.at(test_addr_).state);
 }
+
+/*
+  Part 4 : gatt_is_client_in_subrate_config Tests
+*/
+
+TEST_F(GattSubrateManagerTest, IsClientInSubrateConfig_ReturnsFalseIfNoSubrateInfo) {
+    // Ensure the address is not in subrate_info
+    gatt_cb.subrate_info.erase(test_addr_);
+
+    // Action & Verification
+    EXPECT_FALSE(gatt_is_client_in_subrate_config(test_addr_, test_client_if_));
+}
+
+TEST_F(GattSubrateManagerTest, IsClientInSubrateConfig_ReturnsFalseIfNoMatch) {
+    // Setup: Initialize subrate_info for the address
+    gatt_cb.subrate_info[test_addr_] = tGATT_SUBRATE_MGR_CB{.bda = test_addr_};
+
+    // Ensure the client_if is NOT in any config_map
+    // (It's empty by default)
+
+    // Action & Verification
+    EXPECT_FALSE(gatt_is_client_in_subrate_config(test_addr_, test_client_if_));
+}
+
+TEST_F(GattSubrateManagerTest, IsClientInSubrateConfig_ReturnsTrueIfMatchFound) {
+    // Setup: Initialize subrate_info and add a client to a mode
+    gatt_cb.subrate_info[test_addr_] = tGATT_SUBRATE_MGR_CB{.bda = test_addr_};
+    gatt_cb.subrate_info[test_addr_].config_map[GATT_SUBRATE_MODE_HIGH].push_back(test_client_if_);
+
+    // Action & Verification
+    EXPECT_TRUE(gatt_is_client_in_subrate_config(test_addr_, test_client_if_));
+}
+
+TEST_F(GattSubrateManagerTest, IsClientInSubrateConfig_ReturnsTrueIfMatchFoundInDifferentMode) {
+    // Setup: Initialize subrate_info and add a client to a mode
+    gatt_cb.subrate_info[test_addr_] = tGATT_SUBRATE_MGR_CB{.bda = test_addr_};
+    gatt_cb.subrate_info[test_addr_]
+                    .config_map[GATT_SUBRATE_MODE_BALANCED].push_back(test_client_if_);
+
+    // Action & Verification
+    EXPECT_TRUE(gatt_is_client_in_subrate_config(test_addr_, test_client_if_));
+}
