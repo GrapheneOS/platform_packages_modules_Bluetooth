@@ -23,6 +23,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothUtils;
 import android.os.ParcelUuid;
 import android.sysprop.BluetoothProperties;
 import android.sysprop.bluetooth.Core;
@@ -75,22 +76,27 @@ public class McpService extends ProfileService {
     @Override
     public void dump(StringBuilder sb) {
         super.dump(sb);
-        mGmcs.dump(sb);
 
+        sb.append("\n  === Device Authorizations ===\n");
         for (Map.Entry<BluetoothDevice, Integer> entry : mDeviceAuthorizations.entrySet()) {
             String accessString;
-            if (entry.getValue() == BluetoothDevice.ACCESS_REJECTED) {
-                accessString = "ACCESS_REJECTED";
-            } else if (entry.getValue() == BluetoothDevice.ACCESS_ALLOWED) {
-                accessString = "ACCESS_ALLOWED";
+            int accessLevel = entry.getValue();
+
+            if (accessLevel == BluetoothDevice.ACCESS_REJECTED) {
+                accessString = "REJECTED";
+            } else if (accessLevel == BluetoothDevice.ACCESS_ALLOWED) {
+                accessString = "ALLOWED";
             } else {
-                accessString = "ACCESS_UNKNOWN";
+                accessString = "UNKNOWN";
             }
-            sb.append("\n    Device: ")
-                    .append(entry.getKey())
-                    .append(", access: ")
-                    .append(accessString);
+
+            sb.append(
+                    BluetoothUtils.formatSimple(
+                            "    [Device: %s] Access: %s\n", entry.getKey(), accessString));
         }
+
+        sb.append("\n  === GATT Service & CCC States ===\n");
+        mGmcs.dump(sb);
     }
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
