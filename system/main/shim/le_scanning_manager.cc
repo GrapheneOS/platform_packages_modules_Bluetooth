@@ -411,8 +411,8 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
                                            uint16_t sync_handle, int pa_source) {
   log::info("in shim layer");
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == NULL ||
-      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(p_acl->peer_le_features)) {
+  if (p_acl == NULL || !p_acl->peer_le_features ||
+      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     scanning_callbacks_->OnPeriodicSyncTransferred(
             pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED), address);
@@ -427,8 +427,8 @@ void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t servi
                                               uint8_t adv_handle, int pa_source) {
   log::info("in shim layer");
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
-  if (p_acl == NULL ||
-      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(p_acl->peer_le_features)) {
+  if (p_acl == NULL || !p_acl->peer_le_features ||
+      !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
     scanning_callbacks_->OnPeriodicSyncTransferred(
             pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED), address);

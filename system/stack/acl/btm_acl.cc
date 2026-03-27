@@ -376,6 +376,7 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
     p_acl->hci_handle = hci_handle;
     p_acl->link_role = link_role;
     p_acl->link_spec = link_spec;
+    p_acl->peer_le_features = std::nullopt;
     if (link_spec.transport == BT_TRANSPORT_BR_EDR) {
       btm_set_link_policy(p_acl, kLinkPolicyDefault);
     }
@@ -398,6 +399,7 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
   p_acl->link_up_issued = false;
   p_acl->link_spec = link_spec;
   p_acl->link_policy = kLinkPolicyDefault;
+  p_acl->peer_le_features = std::nullopt;
   p_acl->sca = 0xFF;
   p_acl->switch_role_failed_attempts = 0;
   p_acl->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
@@ -1035,11 +1037,11 @@ bool BTM_IsPhy2mSupported(const RawAddress& remote_bda, tBT_TRANSPORT transport)
     return false;
   }
 
-  if (!p->peer_le_features_valid) {
+  if (!p->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_2M_PHY_SUPPORTED(p->peer_le_features);
+  return HCI_LE_2M_PHY_SUPPORTED(*p->peer_le_features);
 }
 
 /*******************************************************************************
@@ -1412,7 +1414,7 @@ uint8_t* BTM_ReadRemoteFeatures(const RawAddress& addr) {
     return NULL;
   }
 
-  return p->peer_lmp_feature_pages[0];
+  return p->peer_lmp_feature_pages[0].data();
 }
 
 /*******************************************************************************
@@ -1664,11 +1666,11 @@ bool acl_peer_supports_ble_connection_parameters_request(const RawAddress& remot
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_PARAM_REQ_SUPPORTED(p_acl->peer_le_features);
+  return HCI_LE_CONN_PARAM_REQ_SUPPORTED(*p_acl->peer_le_features);
 }
 
 void acl_ble_connection_parameters_request(uint16_t handle, uint16_t conn_int_min,
@@ -1697,11 +1699,11 @@ bool acl_peer_supports_ble_connection_subrating(const RawAddress& remote_bda) {
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_SUBRATING_SUPPORT(p_acl->peer_le_features);
+  return HCI_LE_CONN_SUBRATING_SUPPORT(*p_acl->peer_le_features);
 }
 
 bool acl_peer_supports_ble_connection_subrating_host(const RawAddress& remote_bda) {
@@ -1710,11 +1712,11 @@ bool acl_peer_supports_ble_connection_subrating_host(const RawAddress& remote_bd
     log::warn("Unable to find active acl");
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CONN_SUBRATING_HOST_SUPPORT(p_acl->peer_le_features);
+  return HCI_LE_CONN_SUBRATING_HOST_SUPPORT(*p_acl->peer_le_features);
 }
 
 bool acl_link_is_disconnecting(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
@@ -1827,11 +1829,11 @@ bool acl_peer_supports_ble_packet_extension(uint16_t hci_handle) {
   if (p_acl == nullptr) {
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_DATA_LEN_EXT_SUPPORTED(p_acl->peer_le_features);
+  return HCI_LE_DATA_LEN_EXT_SUPPORTED(*p_acl->peer_le_features);
 }
 
 bool acl_peer_supports_ble_2m_phy(uint16_t hci_handle) {
@@ -1839,11 +1841,11 @@ bool acl_peer_supports_ble_2m_phy(uint16_t hci_handle) {
   if (p_acl == nullptr) {
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_2M_PHY_SUPPORTED(p_acl->peer_le_features);
+  return HCI_LE_2M_PHY_SUPPORTED(*p_acl->peer_le_features);
 }
 
 bool acl_peer_supports_ble_coded_phy(uint16_t hci_handle) {
@@ -1851,11 +1853,11 @@ bool acl_peer_supports_ble_coded_phy(uint16_t hci_handle) {
   if (p_acl == nullptr) {
     return false;
   }
-  if (!p_acl->peer_le_features_valid) {
+  if (!p_acl->peer_le_features) {
     log::warn("Checking remote features but remote feature read is incomplete");
     return false;
   }
-  return HCI_LE_CODED_PHY_SUPPORTED(p_acl->peer_le_features);
+  return HCI_LE_CODED_PHY_SUPPORTED(*p_acl->peer_le_features);
 }
 
 void acl_set_disconnect_reason(tHCI_STATUS acl_disc_reason) {
@@ -1869,14 +1871,14 @@ bool acl_set_peer_le_features_from_handle(uint16_t hci_handle, const uint8_t* p)
   if (p_acl == nullptr) {
     return false;
   }
-  STREAM_TO_ARRAY(p_acl->peer_le_features, p, BD_FEATURES_LEN);
-  p_acl->peer_le_features_valid = true;
+  p_acl->peer_le_features = BD_FEATURES();
+  STREAM_TO_ARRAY(p_acl->peer_le_features->data(), p, BD_FEATURES_LEN);
   log::debug("Completed le feature read request");
 
   /* save LE remote supported features to iot conf file */
   std::string key = IOT_CONF_KEY_RT_SUPP_FEATURES "_" + std::to_string(0);
 
-  DEVICE_IOT_CONFIG_ADDR_SET_BIN(p_acl->link_spec.addrt.bda, key, p_acl->peer_le_features,
+  DEVICE_IOT_CONFIG_ADDR_SET_BIN(p_acl->link_spec.addrt.bda, key, p_acl->peer_le_features->data(),
                                  BD_FEATURES_LEN);
   return true;
 }
@@ -2078,7 +2080,8 @@ void acl_process_supported_features(uint16_t handle, uint64_t features) {
   }
   const uint8_t current_page_number = 0;
 
-  memcpy(p_acl->peer_lmp_feature_pages[current_page_number], (uint8_t*)&features, sizeof(uint64_t));
+  memcpy(p_acl->peer_lmp_feature_pages[current_page_number].data(), (uint8_t*)&features,
+         sizeof(uint64_t));
   p_acl->peer_lmp_feature_valid[current_page_number] = true;
 
   log::debug(
@@ -2108,7 +2111,8 @@ void acl_process_extended_features(uint16_t handle, uint8_t current_page_number,
     log::warn("Unable to find active acl");
     return;
   }
-  memcpy(p_acl->peer_lmp_feature_pages[current_page_number], (uint8_t*)&features, sizeof(uint64_t));
+  memcpy(p_acl->peer_lmp_feature_pages[current_page_number].data(), (uint8_t*)&features,
+         sizeof(uint64_t));
   p_acl->peer_lmp_feature_valid[current_page_number] = true;
 
   log::debug(
