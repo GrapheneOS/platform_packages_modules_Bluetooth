@@ -34,7 +34,6 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -49,7 +48,6 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.AudioManager;
 import android.net.Uri;
-import android.os.Looper;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -65,6 +63,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.rule.ServiceTestRule;
 
 import com.android.bluetooth.R;
+import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.btservice.AdapterService;
@@ -112,7 +111,10 @@ public class AvrcpControllerStateMachineTest {
     @Mock private AudioManager mAudioManager;
     @Mock private PackageManager mPackageManager;
 
+    // This will be used again later in this CL topic.
+    @SuppressWarnings("unused")
     private static final int ASYNC_CALL_TIMEOUT_MILLIS = 100;
+
     private static final int KEY_DOWN = 0;
     private static final int KEY_UP = 1;
     private static final int UUID_START = 0;
@@ -124,6 +126,7 @@ public class AvrcpControllerStateMachineTest {
     private BrowseTree mBrowseTree;
     private BroadcastReceiver mBroadcastReceiver;
     private MediaSource mMediaSource;
+    private TestLooper mLooper;
     private AvrcpControllerStateMachine mAvrcpStateMachine;
 
     @Before
@@ -150,9 +153,8 @@ public class AvrcpControllerStateMachineTest {
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         doReturn(mCoverArtManager).when(mAvrcpControllerService).getCoverArtManager();
-        if (Looper.myLooper() == null) {
-            Looper.prepare();
-        }
+
+        mLooper = new TestLooper();
 
         // TODO(Flag.media_audio_server): Remove this mock call once flag is removed
         doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
@@ -186,7 +188,8 @@ public class AvrcpControllerStateMachineTest {
                         mAvrcpControllerService,
                         mMediaAudioServer,
                         device,
-                        mNativeInterface);
+                        mNativeInterface,
+                        mLooper.getLooper());
         sm.start();
         return sm;
     }
@@ -196,7 +199,7 @@ public class AvrcpControllerStateMachineTest {
         if (sm == null || sm.getState() == STATE_DISCONNECTED) return;
 
         sm.disconnect();
-        TestUtils.waitForLooperToBeIdle(sm.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // is disconnected
         assertThat(sm.getState()).isEqualTo(STATE_DISCONNECTED);
@@ -242,7 +245,7 @@ public class AvrcpControllerStateMachineTest {
 
         mAvrcpStateMachine.connect(control, browsing);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.getCurrentState())
                 .isInstanceOf(AvrcpControllerStateMachine.Connected.class);
         assertThat(mAvrcpStateMachine.getState()).isEqualTo(STATE_CONNECTED);
@@ -339,7 +342,7 @@ public class AvrcpControllerStateMachineTest {
     private void setCurrentTrack(AvrcpItem track) {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_TRACK_CHANGED, track);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.getCurrentTrack()).isEqualTo(track);
     }
 
@@ -347,14 +350,14 @@ public class AvrcpControllerStateMachineTest {
     private void setPlaybackState(int state) {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED, state);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /** Set the current playback position of the device */
     private void setPlaybackPosition(int position, int duration) {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_POS_CHANGED, duration, position);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /** Make an AvrcpItem suitable for being included in the Now Playing list for the test device */
@@ -390,7 +393,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
         // Wait for the now playing list to be propagated
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure its set by re grabbing the node and checking its contents are cached
         nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
@@ -426,7 +429,7 @@ public class AvrcpControllerStateMachineTest {
     private void registerAbsoluteVolumeNotification(byte label) {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_REGISTER_ABS_VOL_NOTIFICATION, label);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /** Verify that an absolute volume interim response was sent to the native interface. */
@@ -439,7 +442,7 @@ public class AvrcpControllerStateMachineTest {
     private void setAbsoluteVolume(byte setLabel, int absVol) {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_ABS_VOL_CMD, absVol, setLabel);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /** Verify that a set absolute volume response was sent to the native interface. */
@@ -475,7 +478,7 @@ public class AvrcpControllerStateMachineTest {
                         .putExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, AudioManager.STREAM_MUSIC)
                         .putExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, localVol);
         mBroadcastReceiver.onReceive(mAdapterService, intent);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /** Verify that an absolute volume changed notification was sent to the native interface. */
@@ -490,11 +493,11 @@ public class AvrcpControllerStateMachineTest {
 
     private void setAvailablePlayers(List<AvrcpPlayer> playerList) {
         mAvrcpStateMachine.requestContents(mAvrcpStateMachine.mBrowseTree.mRootNode);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, playerList);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     private void setFolderContents(BrowseTree.BrowseNode folder, List<AvrcpItem> folderList) {
@@ -514,7 +517,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
     }
 
     /**
@@ -542,7 +545,7 @@ public class AvrcpControllerStateMachineTest {
 
     private void testDisconnectInternal() {
         mAvrcpStateMachine.disconnect();
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.getCurrentState())
                 .isInstanceOf(AvrcpControllerStateMachine.Disconnected.class);
         assertThat(mAvrcpStateMachine.getState()).isEqualTo(STATE_DISCONNECTED);
@@ -565,7 +568,7 @@ public class AvrcpControllerStateMachineTest {
                 .isEqualTo(PlaybackStateCompat.STATE_NONE);
 
         mAvrcpStateMachine.disconnect();
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.getCurrentState())
                 .isInstanceOf(AvrcpControllerStateMachine.Disconnected.class);
         assertThat(mAvrcpStateMachine.getState()).isEqualTo(STATE_DISCONNECTED);
@@ -588,7 +591,7 @@ public class AvrcpControllerStateMachineTest {
                 .isEqualTo(PlaybackStateCompat.STATE_NONE);
 
         mAvrcpStateMachine.disconnect();
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.getCurrentState())
                 .isInstanceOf(AvrcpControllerStateMachine.Disconnected.class);
         assertThat(mAvrcpStateMachine.getState()).isEqualTo(STATE_DISCONNECTED);
@@ -654,12 +657,13 @@ public class AvrcpControllerStateMachineTest {
 
         // Play
         transportControls.play();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
@@ -676,12 +680,13 @@ public class AvrcpControllerStateMachineTest {
 
         // Pause
         transportControls.pause();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -698,12 +703,13 @@ public class AvrcpControllerStateMachineTest {
 
         // Stop
         transportControls.stop();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
@@ -720,12 +726,13 @@ public class AvrcpControllerStateMachineTest {
 
         // Next
         transportControls.skipToNext();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FORWARD),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FORWARD),
@@ -742,12 +749,13 @@ public class AvrcpControllerStateMachineTest {
 
         // Previous
         transportControls.skipToPrevious();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_BACKWARD),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_BACKWARD),
@@ -765,14 +773,16 @@ public class AvrcpControllerStateMachineTest {
 
         // FastForward
         transportControls.fastForward();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FF),
                         eq(KEY_DOWN));
         // Finish FastForwarding
         transportControls.play();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FF),
@@ -789,14 +799,16 @@ public class AvrcpControllerStateMachineTest {
 
         // Rewind
         transportControls.rewind();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_REWIND),
                         eq(KEY_DOWN));
         // Finish Rewinding
         transportControls.play();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_REWIND),
@@ -816,12 +828,14 @@ public class AvrcpControllerStateMachineTest {
 
         // Play an invalid item below start
         transportControls.skipToQueueItem(minSize - 1);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(0))
                 .playItem(eq(mTestAddress), eq(scope), anyLong(), anyInt());
 
         // Play an invalid item beyond end
         transportControls.skipToQueueItem(maxSize + 1);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(0))
                 .playItem(eq(mTestAddress), eq(scope), anyLong(), anyInt());
     }
 
@@ -838,7 +852,8 @@ public class AvrcpControllerStateMachineTest {
 
         // Shuffle
         transportControls.setShuffleMode(1);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .setPlayerApplicationSettingValues(
                         eq(mTestAddress), eq((byte) 1), eq(shuffleSetting), eq(shuffleMode));
     }
@@ -856,7 +871,8 @@ public class AvrcpControllerStateMachineTest {
 
         // Shuffle
         transportControls.setRepeatMode(2);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .setPlayerApplicationSettingValues(
                         eq(mTestAddress), eq((byte) 1), eq(repeatSetting), eq(repeatMode));
     }
@@ -875,8 +891,8 @@ public class AvrcpControllerStateMachineTest {
 
         // Request fetch the list of players
         mAvrcpStateMachine.requestContents(results);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back a player object
         byte[] playerFeatures =
@@ -886,7 +902,7 @@ public class AvrcpControllerStateMachineTest {
         testPlayers.add(playerOne);
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, testPlayers);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify that the player object is available.
         assertThat(results.isCached()).isTrue();
@@ -897,11 +913,11 @@ public class AvrcpControllerStateMachineTest {
         BrowseTree.BrowseNode playerOneNode =
                 mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
         mAvrcpStateMachine.requestContents(playerOneNode);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .setBrowsedPlayer(eq(mTestAddress), eq(1));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(1));
         mAvrcpStateMachine.sendMessage(AvrcpControllerStateMachine.MESSAGE_PROCESS_FOLDER_PATH, 5);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getFolderList(eq(mTestAddress), eq(0), eq(4));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getFolderList(eq(mTestAddress), eq(0), eq(4));
     }
 
     /**
@@ -932,11 +948,11 @@ public class AvrcpControllerStateMachineTest {
         // Send an available players have changed event
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_AVAILABLE_PLAYER_CHANGED);
+        mLooper.dispatchAll();
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
     }
 
     /**
@@ -951,21 +967,21 @@ public class AvrcpControllerStateMachineTest {
         // a now playing list download, so send back nothing.
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 1);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
 
         // Send an available players have changed event
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_AVAILABLE_PLAYER_CHANGED);
+        mLooper.dispatchAll();
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Send available players set that contains our addressed player
         byte[] playerFeatures =
@@ -979,7 +995,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, testPlayers);
 
         // Wait for them to be processed
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify we processed the first players properly. Note the addressed player should always
         // be in the available player set.
@@ -993,12 +1009,9 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we request metadata, playback state and now playing list
         assertThat(getNowPlayingList()).isEmpty();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1012,11 +1025,11 @@ public class AvrcpControllerStateMachineTest {
         // Send an available players have changed event
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_AVAILABLE_PLAYER_CHANGED);
+        mLooper.dispatchAll();
 
         // Verify we've uncached our browse root and made the call to fetch new players
         assertThat(mAvrcpStateMachine.mBrowseTree.mRootNode.isCached()).isFalse();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Send available players set that does not contain the addressed player
         byte[] playerFeatures =
@@ -1030,7 +1043,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, testPlayers);
 
         // Wait for them to be processed
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify we processed the players properly. Note the addressed player is currently the
         // default player and is not in the available player set sent. This means we'll have an
@@ -1045,12 +1058,9 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we do not request metadata, playback state and now playing list because we're
         // sure the addressed player and metadata we have isn't impacted by the new players
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
-                .getNowPlayingList(any(), anyInt(), anyInt());
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
-                .getCurrentMetadata(any());
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
-                .getPlaybackState(any());
+        verify(mNativeInterface, times(0)).getNowPlayingList(any(), anyInt(), anyInt());
+        verify(mNativeInterface, times(0)).getCurrentMetadata(any());
+        verify(mNativeInterface, times(0)).getPlaybackState(any());
     }
 
     /**
@@ -1065,8 +1075,8 @@ public class AvrcpControllerStateMachineTest {
 
         // Request fetch the list of players
         mAvrcpStateMachine.requestContents(results);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back two player objects, IDs 1 and 2
         byte[] playerFeatures =
@@ -1090,7 +1100,7 @@ public class AvrcpControllerStateMachineTest {
         // Change players and verify that BT attempts to update the results
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 2);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // The addressed player should always be in the available player set
         assertThat(mAvrcpStateMachine.getAddressedPlayerId()).isEqualTo(2);
@@ -1101,14 +1111,11 @@ public class AvrcpControllerStateMachineTest {
         assertThat(getNowPlayingList()).isEmpty();
 
         // Verify that a player change to a player with Now Playing support causes a refresh.
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
 
         // Verify we request metadata and playback state
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1144,14 +1151,12 @@ public class AvrcpControllerStateMachineTest {
         // Change players
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 4);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure the Now Playing list is now cleared and we requested metadata
         assertThat(getNowPlayingList()).isEmpty();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
     }
 
     /**
@@ -1169,10 +1174,10 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 1);
 
         // Wait until idle so Now Playing List is queried for, resolve it
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Get the root of the device
         BrowseTree.BrowseNode rootNode = mAvrcpStateMachine.mBrowseTree.mRootNode;
@@ -1192,26 +1197,23 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, testPlayers);
 
         // Wait until idle so Now Playing List is queried for again, resolve it again
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
 
         // Send an addressed player changed to the same player ID
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 1);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify we make no assumptions about the player ID and still fetch metadata, play status
         // and now playing list (since player 1 supports it)
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getCurrentMetadata(eq(mTestAddress));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlaybackState(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        verify(mNativeInterface, times(1)).getCurrentMetadata(eq(mTestAddress));
+        verify(mNativeInterface, times(1)).getPlaybackState(eq(mTestAddress));
     }
 
     /** Test that the Now Playing playlist is updated when it changes. */
@@ -1219,8 +1221,8 @@ public class AvrcpControllerStateMachineTest {
     public void testNowPlaying() {
         setUpConnectedState(true, true);
         mAvrcpStateMachine.nowPlayingContentChanged();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
     }
 
     /** Test that AVRCP events such as playback commands can execute while performing browsing. */
@@ -1238,12 +1240,13 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
         transportControls.play();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
@@ -1525,8 +1528,8 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1544,7 +1547,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mA2dpSinkService).requestAudioFocus(mDevice, true);
     }
 
@@ -1562,8 +1565,8 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1585,7 +1588,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_PLAY_STATUS_CHANGED,
                 PlaybackStateCompat.STATE_PLAYING);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1619,7 +1622,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Make the device inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
 
         // Change device state while inactive
@@ -1636,7 +1639,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Make device active
         setActiveDevice(mDevice);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isTrue();
 
         // See that state from BluetoothMediaBrowserService is updated
@@ -1677,8 +1680,8 @@ public class AvrcpControllerStateMachineTest {
         // Set the active device to something else, verify we're inactive and send a pause upon
         // becoming inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1705,7 +1708,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PLAYING);
 
         // Wait
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify track and playback state
         BluetoothMediaBrowserService mediaBrowserService =
@@ -1730,7 +1733,6 @@ public class AvrcpControllerStateMachineTest {
         // Track changes, with new metadata and new track number
         track = makeTrack("Song 2", "artist", "album", 2, 2, "none", 10, null);
         setCurrentTrack(track);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
 
         // Assert new track metadata and active queue item
         metadata = mediaBrowserService.getMetadata();
@@ -1758,7 +1760,7 @@ public class AvrcpControllerStateMachineTest {
         // Set the active device to something else, verify we're inactive and send a pause upon
         // becoming inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
 
         // Change track while inactive
@@ -1782,7 +1784,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Set the active device to something else, verify we're inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
@@ -1792,7 +1794,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Verify we send a pause, never request audio focus, and the playback state on
         // BluetoothMediaBrowserService never updates.
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -1815,7 +1817,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Set the active device to something else, verify we're inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
@@ -1842,7 +1844,7 @@ public class AvrcpControllerStateMachineTest {
         // Set the active device to something else, verify we're inactive and send a pause upon
         // becoming inactive
         setActiveDevice(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
 
         // Change queue while inactive
@@ -1872,7 +1874,7 @@ public class AvrcpControllerStateMachineTest {
     public void testOnAudioFocusGain_playNotSent() {
         setUpConnectedState(true, true);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1900,7 +1902,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PLAYING);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1925,7 +1927,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PAUSED);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1947,7 +1949,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PLAYING);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_LOSS);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1969,7 +1971,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PAUSED);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_LOSS);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, times(0))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -1995,7 +1997,7 @@ public class AvrcpControllerStateMachineTest {
         setPlaybackState(PlaybackStateCompat.STATE_PAUSED);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2016,24 +2018,24 @@ public class AvrcpControllerStateMachineTest {
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         setPlaybackState(PlaybackStateCompat.STATE_PAUSED);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
 
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
         transportControls.pause();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
                         eq(KEY_UP));
 
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
@@ -2058,24 +2060,24 @@ public class AvrcpControllerStateMachineTest {
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         setPlaybackState(PlaybackStateCompat.STATE_PAUSED);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
 
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
         transportControls.stop();
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
                         eq(KEY_DOWN));
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
+        verify(mNativeInterface, times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
                         eq(KEY_UP));
 
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
@@ -2101,7 +2103,7 @@ public class AvrcpControllerStateMachineTest {
         clearInvocations(mNativeInterface);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface, never())
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2139,26 +2141,26 @@ public class AvrcpControllerStateMachineTest {
         // Hand hold the download events
         BrowseTree.BrowseNode nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
         mAvrcpStateMachine.requestContents(nowPlaying);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify download attempt and send some elements over, verify next set is requested
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(0, 20)));
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(20), eq(39));
 
         // Force a now playing content invalidation and verify attempted download
         mAvrcpStateMachine.nowPlayingContentChanged();
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Send requested items, they're likely from the new list at this point, but it shouldn't
         // matter what they are because we should toss them out and restart our download next.
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(20, 25)));
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mNativeInterface, times(2)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
 
@@ -2172,7 +2174,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
         // Wait for the now playing list to be propagated
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure its set by re grabbing the node and checking its contents are cached
         nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
@@ -2205,7 +2207,7 @@ public class AvrcpControllerStateMachineTest {
         // Hand hold the download events
         BrowseTree.BrowseNode nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
         mAvrcpStateMachine.requestContents(nowPlaying);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify download attempt and send some elements over, verify next set is requested
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
@@ -2214,7 +2216,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(0, 20)));
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Receiving the previous members should cause our fetch process to realize we're aborted
         // and a new (second) request should be triggered for the list from the beginning
@@ -2231,7 +2233,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
         // Wait for the now playing list to be propagated
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure its set by re grabbing the node and checking its contents are cached
         nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
@@ -2264,27 +2266,27 @@ public class AvrcpControllerStateMachineTest {
         // Hand hold the download events
         BrowseTree.BrowseNode nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
         mAvrcpStateMachine.requestContents(nowPlaying);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify download attempt and send some elements over, verify next set is requested
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(0, 20)));
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(20), eq(39));
 
         // Force a now playing content invalidation due to addressed player change
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 1);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Send requested items, they're likely from the new list at this point, but it shouldn't
         // matter what they are because we should toss them out and restart our download next.
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(20, 25)));
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mNativeInterface, times(2)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
 
@@ -2298,7 +2300,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
         // Wait for the now playing list to be propagated
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure its set by re grabbing the node and checking its contents are cached
         nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
@@ -2331,7 +2333,7 @@ public class AvrcpControllerStateMachineTest {
         // Hand hold the download events
         BrowseTree.BrowseNode nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
         mAvrcpStateMachine.requestContents(nowPlaying);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify download attempt and send some elements over, verify next set is requested
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
@@ -2340,13 +2342,13 @@ public class AvrcpControllerStateMachineTest {
         // before we've received any items from the remote device.
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_ADDRESSED_PLAYER_CHANGED, 1);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Now, send the items in and let it process
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS,
                 new ArrayList<AvrcpItem>(nowPlayingList.subList(0, 20)));
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mNativeInterface, times(2)).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
 
@@ -2362,7 +2364,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
 
         // Wait for the now playing list to be propagated
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure its set by re grabbing the node and checking its contents are cached
         nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
@@ -2388,7 +2390,7 @@ public class AvrcpControllerStateMachineTest {
         // Invalidate the contents by doing a new fetch
         BrowseTree.BrowseNode nowPlaying = mAvrcpStateMachine.findNode("NOW_PLAYING");
         mAvrcpStateMachine.requestContents(nowPlaying);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Request for new contents should be sent
         verify(mNativeInterface).getNowPlayingList(eq(mTestAddress), eq(0), eq(19));
@@ -2396,7 +2398,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Send timeout on our own instead of waiting 10 seconds
         mAvrcpStateMachine.sendMessage(AvrcpControllerStateMachine.MESSAGE_INTERNAL_CMD_TIMEOUT);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Node should be set to cached and notified on
         assertThat(getNowPlayingList()).isEmpty();
@@ -2413,7 +2415,7 @@ public class AvrcpControllerStateMachineTest {
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         mAvrcpStateMachine.requestContents(null);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verifyNoMoreInteractions(mAvrcpControllerService);
         verifyNoMoreInteractions(mNativeInterface);
     }
@@ -2429,7 +2431,7 @@ public class AvrcpControllerStateMachineTest {
         clearInvocations(mNativeInterface);
         BrowseTree.BrowseNode deviceRoot = mAvrcpStateMachine.mBrowseTree.mRootNode;
         mAvrcpStateMachine.requestContents(deviceRoot);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verifyNoMoreInteractions(mAvrcpControllerService);
         verifyNoMoreInteractions(mNativeInterface);
     }
@@ -2447,7 +2449,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.requestContents(deviceRoot);
         // issues a player list fetch
         mAvrcpStateMachine.connect(true, true);
-        TestUtils.waitForLooperToBeIdle(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface).getPlayerList(eq(mTestAddress), eq(0), eq(19));
     }
 
@@ -2460,8 +2462,8 @@ public class AvrcpControllerStateMachineTest {
         // Request fetch the list of players
         BrowseTree.BrowseNode playerNodes = mAvrcpStateMachine.findNode(results.getID());
         mAvrcpStateMachine.requestContents(playerNodes);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getPlayerList(eq(mTestAddress), eq(0), eq(19));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getPlayerList(eq(mTestAddress), eq(0), eq(19));
 
         // Provide back two player objects
         byte[] playerFeatures =
@@ -2473,7 +2475,7 @@ public class AvrcpControllerStateMachineTest {
         testPlayers.add(playerTwo);
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_PLAYER_ITEMS, testPlayers);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Verify that the player objects are both available and properly formatted
         playerNodes = mAvrcpStateMachine.findNode(results.getID());
@@ -2489,14 +2491,14 @@ public class AvrcpControllerStateMachineTest {
         BrowseTree.BrowseNode playerOneNode =
                 mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
         mAvrcpStateMachine.requestContents(playerOneNode);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .setBrowsedPlayer(eq(mTestAddress), eq(1));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(1));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_BROWSED_PLAYER,
                 /* items= */ 5,
                 /* depth= */ 0);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .getFolderList(eq(mTestAddress), eq(0), eq(4));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).getFolderList(eq(mTestAddress), eq(0), eq(4));
 
         // Return some results for Player One
         List<AvrcpItem> testFolderContents = new ArrayList<AvrcpItem>();
@@ -2508,7 +2510,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS, testFolderContents);
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // Make sure the player/folder is cached
         playerOneNode = mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
@@ -2518,14 +2520,14 @@ public class AvrcpControllerStateMachineTest {
         BrowseTree.BrowseNode playerTwoNode =
                 mAvrcpStateMachine.findNode(results.getChildren().get(1).getID());
         mAvrcpStateMachine.requestContents(playerTwoNode);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
-                .setBrowsedPlayer(eq(mTestAddress), eq(2));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(1)).setBrowsedPlayer(eq(mTestAddress), eq(2));
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_SET_BROWSED_PLAYER,
                 /* items= */ 5,
                 /* depth= */ 0);
-        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(2))
-                .getFolderList(eq(mTestAddress), eq(0), eq(4));
+        mLooper.dispatchAll();
+        verify(mNativeInterface, times(2)).getFolderList(eq(mTestAddress), eq(0), eq(4));
 
         // Make sure the first player is uncached
         playerOneNode = mAvrcpStateMachine.findNode(results.getChildren().get(0).getID());
@@ -2541,7 +2543,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS, testFolderContents);
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_GET_FOLDER_ITEMS_OUT_OF_RANGE);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         // make sure the second player is cached now
         playerTwoNode = mAvrcpStateMachine.findNode(results.getChildren().get(1).getID());
@@ -2560,7 +2562,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_CURRENT_APPLICATION_SETTINGS,
                 mPlayerApplicationSettings);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         BluetoothMediaBrowserService mediaBrowserService =
                 BluetoothMediaBrowserService.getInstance();
@@ -2582,7 +2584,7 @@ public class AvrcpControllerStateMachineTest {
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_CURRENT_APPLICATION_SETTINGS,
                 mPlayerApplicationSettings);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         BluetoothMediaBrowserService mediaBrowserService =
                 BluetoothMediaBrowserService.getInstance();
@@ -2690,7 +2692,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_IMAGE_DOWNLOADED,
                 new AvrcpCoverArtManager.DownloadEvent(uuid, uri));
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         metadata = mMediaSource.getMetadata();
         assertThat(metadata).isNotNull();
@@ -2783,7 +2785,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_CURRENT_APPLICATION_SETTINGS,
                 mPlayerApplicationSettings);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         status = mMediaSource.getPlaybackStatus();
         assertThat(status).isNotNull();
@@ -2808,7 +2810,7 @@ public class AvrcpControllerStateMachineTest {
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_CURRENT_APPLICATION_SETTINGS,
                 mPlayerApplicationSettings);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         status = mMediaSource.getPlaybackStatus();
         assertThat(status).isNotNull();
@@ -2827,7 +2829,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onPrepare();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         // Does Nothing Now
     }
 
@@ -2839,7 +2841,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onPlay();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2862,11 +2864,11 @@ public class AvrcpControllerStateMachineTest {
 
         // Request fetch the list of players
         mAvrcpStateMachine.requestContents(results);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         mMediaSource.onPlay();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2887,7 +2889,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onPause();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2908,7 +2910,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onSkipToNext();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2929,7 +2931,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onSkipToPrevious();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2955,7 +2957,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onSkipToQueueItem(/* index= */ 0);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         int scope = AvrcpControllerService.BROWSE_SCOPE_NOW_PLAYING;
         verify(mNativeInterface).playItem(mTestAddress, (byte) scope, 0l, 0);
     }
@@ -2968,7 +2970,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onStop();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -2989,7 +2991,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onRewind();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -3005,7 +3007,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onFastForward();
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         verify(mNativeInterface)
                 .sendPassThroughCommand(
                         eq(mTestAddress),
@@ -3045,7 +3047,7 @@ public class AvrcpControllerStateMachineTest {
         // Request to play that node
         mMediaSource.onPlayFromMediaId("TEST_MEDIA_ID");
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         int scope = AvrcpControllerService.BROWSE_SCOPE_VFS;
         verify(mNativeInterface).playItem(mTestAddress, (byte) scope, 0l, 0);
     }
@@ -3058,7 +3060,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onSetShuffleMode(MediaSource.ShuffleMode.ALL);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         byte[] shuffleSetting = new byte[] {3};
         byte[] shuffleModeAll = new byte[] {2};
@@ -3075,7 +3077,7 @@ public class AvrcpControllerStateMachineTest {
 
         mMediaSource.onSetRepeatMode(MediaSource.RepeatMode.ALL);
 
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
         byte[] repeatSetting = new byte[] {2};
         byte[] repeatModeAll = new byte[] {3};
         verify(mNativeInterface)
@@ -3103,7 +3105,7 @@ public class AvrcpControllerStateMachineTest {
 
         mAvrcpStateMachine.sendMessage(
                 AvrcpControllerStateMachine.MESSAGE_PROCESS_AVAILABLE_PLAYER_CHANGED);
-        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        mLooper.dispatchAll();
 
         verify(mMediaSourceCallbacks)
                 .onBrowseNodeChanged(mAvrcpStateMachine.mBrowseTree.mRootNode.getID());

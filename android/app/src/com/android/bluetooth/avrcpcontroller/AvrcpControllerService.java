@@ -25,6 +25,8 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.content.Intent;
+import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.SystemProperties;
 import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.sysprop.BluetoothProperties;
@@ -191,9 +193,18 @@ public class AvrcpControllerService extends ProfileService {
     }
 
     protected AvrcpControllerStateMachine getOrCreateStateMachine(BluetoothDevice device) {
+        HandlerThread thread = new HandlerThread("AvrcpControllerStateMachine");
+        thread.start();
+        Looper looper = thread.getLooper();
+
         AvrcpControllerStateMachine newStateMachine =
                 new AvrcpControllerStateMachine(
-                        getAdapterService(), this, mMediaAudioServer, device, mNativeInterface);
+                        getAdapterService(),
+                        this,
+                        mMediaAudioServer,
+                        device,
+                        mNativeInterface,
+                        looper);
         AvrcpControllerStateMachine existingStateMachine =
                 mDeviceStateMap.putIfAbsent(device, newStateMachine);
         // Given null is not a valid value in our map, ConcurrentHashMap will return null if the
