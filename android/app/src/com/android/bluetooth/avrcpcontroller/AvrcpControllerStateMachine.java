@@ -537,7 +537,9 @@ class AvrcpControllerStateMachine extends StateMachine {
 
                     int state = msg.arg1;
                     if (state == AvrcpControllerService.DEVICE_STATE_ACTIVE) {
-                        BluetoothMediaBrowserService.onAddressedPlayerChanged(mSessionCallbacks);
+                        // The callbacks will be run on this state machine's Looper
+                        BluetoothMediaBrowserService.onAddressedPlayerChanged(
+                                mSessionCallbacks, getHandler().getLooper());
                         BluetoothMediaBrowserService.onTrackChanged(
                                 mAddressedPlayer.getCurrentTrack());
                         BluetoothMediaBrowserService.onPlaybackStateChanged(

@@ -18,6 +18,7 @@ package com.android.bluetooth.media_audio.sink;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 
+import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
 import android.app.PendingIntent;
@@ -28,6 +29,8 @@ import android.content.IntentFilter;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
@@ -489,7 +492,8 @@ public class BluetoothMediaBrowserService extends MediaBrowserServiceCompat {
         service.setNowPlayingList(node.getContents());
     }
 
-    public static synchronized void onAddressedPlayerChanged(MediaSessionCompat.Callback callback) {
+    public static synchronized void onAddressedPlayerChanged(
+            MediaSessionCompat.Callback callback, @NonNull Looper looper) {
         BluetoothMediaBrowserService service = BluetoothMediaBrowserService.getInstance();
         if (service == null) {
             Log.w(TAG, "addressedPlayerChanged(callback=" + callback + "): Service not available");
@@ -500,7 +504,9 @@ public class BluetoothMediaBrowserService extends MediaBrowserServiceCompat {
             service.setErrorPlaybackState();
             service.mSession.setQueue(null);
         }
-        service.mSession.setCallback(callback);
+
+        // The callbacks will be run on the Looper provided
+        service.mSession.setCallback(callback, new Handler(looper));
     }
 
     public static synchronized void onBrowseNodeChanged(BrowseTree.BrowseNode node) {
