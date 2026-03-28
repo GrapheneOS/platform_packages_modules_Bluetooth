@@ -634,17 +634,17 @@ public class AvrcpControllerStateMachineTest {
     /** Test that dumpsys will generate information when cover art manager is null */
     @Test
     public void testDump_coverArtManagerNull() {
+        // Clean up the existing state machine
+        destroyStateMachine(mAvrcpStateMachine);
+
         // Override the setup to return a null cover art manager
         doReturn(null).when(mAvrcpControllerService).getCoverArtManager();
         // Create a new state machine with this setup
-        AvrcpControllerStateMachine smWithNullManager = makeStateMachine(mDevice);
+        mAvrcpStateMachine = makeStateMachine(mDevice);
 
         StringBuilder sb = new StringBuilder();
-        smWithNullManager.dump(sb);
+        mAvrcpStateMachine.dump(sb);
         assertThat(sb.toString()).contains("Cover Art: false, mCoverArtManager is null");
-
-        // Clean up the new state machine
-        destroyStateMachine(smWithNullManager);
     }
 
     /** Test media browser play command */
