@@ -34,6 +34,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -111,10 +112,7 @@ public class AvrcpControllerStateMachineTest {
     @Mock private AudioManager mAudioManager;
     @Mock private PackageManager mPackageManager;
 
-    // This will be used again later in this CL topic.
-    @SuppressWarnings("unused")
     private static final int ASYNC_CALL_TIMEOUT_MILLIS = 100;
-
     private static final int KEY_DOWN = 0;
     private static final int KEY_UP = 1;
     private static final int UUID_START = 0;
@@ -655,10 +653,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Play
         transportControls.play();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
@@ -678,10 +677,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Pause
         transportControls.pause();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -701,10 +701,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Stop
         transportControls.stop();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
@@ -724,10 +725,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Next
         transportControls.skipToNext();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FORWARD),
@@ -747,10 +749,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Previous
         transportControls.skipToPrevious();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_BACKWARD),
@@ -771,18 +774,18 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // FastForward
         transportControls.fastForward();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FF),
                         eq(KEY_DOWN));
         // Finish FastForwarding
         transportControls.play();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_FF),
@@ -797,18 +800,18 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Rewind
         transportControls.rewind();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_REWIND),
                         eq(KEY_DOWN));
         // Finish Rewinding
         transportControls.play();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_REWIND),
@@ -826,16 +829,16 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Play an invalid item below start
         transportControls.skipToQueueItem(minSize - 1);
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(0))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
                 .playItem(eq(mTestAddress), eq(scope), anyLong(), anyInt());
 
         // Play an invalid item beyond end
         transportControls.skipToQueueItem(maxSize + 1);
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(0))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(0))
                 .playItem(eq(mTestAddress), eq(scope), anyLong(), anyInt());
     }
 
@@ -850,10 +853,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Shuffle
         transportControls.setShuffleMode(1);
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .setPlayerApplicationSettingValues(
                         eq(mTestAddress), eq((byte) 1), eq(shuffleSetting), eq(shuffleMode));
     }
@@ -869,10 +873,11 @@ public class AvrcpControllerStateMachineTest {
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
 
+        mLooper.startAutoDispatch();
+
         // Shuffle
         transportControls.setRepeatMode(2);
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .setPlayerApplicationSettingValues(
                         eq(mTestAddress), eq((byte) 1), eq(repeatSetting), eq(repeatMode));
     }
@@ -1239,9 +1244,11 @@ public class AvrcpControllerStateMachineTest {
 
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
+
+        mLooper.startAutoDispatch();
+
         transportControls.play();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
@@ -2021,9 +2028,11 @@ public class AvrcpControllerStateMachineTest {
 
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
+
+        mLooper.startAutoDispatch();
+
         transportControls.pause();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
@@ -2033,6 +2042,8 @@ public class AvrcpControllerStateMachineTest {
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_PAUSE),
                         eq(KEY_UP));
+
+        mLooper.stopAutoDispatch();
 
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
         mLooper.dispatchAll();
@@ -2063,9 +2074,11 @@ public class AvrcpControllerStateMachineTest {
 
         MediaControllerCompat.TransportControls transportControls =
                 BluetoothMediaBrowserService.getTransportControls();
+
+        mLooper.startAutoDispatch();
+
         transportControls.stop();
-        mLooper.dispatchAll();
-        verify(mNativeInterface, times(1))
+        verify(mNativeInterface, timeout(ASYNC_CALL_TIMEOUT_MILLIS).times(1))
                 .sendPassThroughCommand(
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
@@ -2075,6 +2088,8 @@ public class AvrcpControllerStateMachineTest {
                         eq(mTestAddress),
                         eq(AvrcpControllerService.PASS_THRU_CMD_ID_STOP),
                         eq(KEY_UP));
+
+        mLooper.stopAutoDispatch();
 
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
         mLooper.dispatchAll();
