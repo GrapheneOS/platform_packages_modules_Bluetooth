@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,16 @@
  * limitations under the License.
  */
 
-package android.bluetooth.cts;
+package android.bluetooth.cts
 
-public class EnableBluetoothRule extends android.bluetooth.test_utils.EnableBluetoothRule {
-    /**
-     * Constructor that allows test mode
-     *
-     * @param enableTestMode whether test mode is enabled
-     * @param toggleBluetooth whether to toggle Bluetooth at the beginning of the test if it is
-     *     already enabled
-     */
-    public EnableBluetoothRule(boolean enableTestMode, boolean toggleBluetooth) {
-        super(enableTestMode, toggleBluetooth);
-    }
-
-    /**
-     * Constructor that allows test mode
-     *
-     * @param enableTestMode whether test mode is enabled
-     */
-    public EnableBluetoothRule(boolean enableTestMode) {
-        super(enableTestMode);
-    }
-}
+/**
+ * Rule to enable Bluetooth for CTS tests.
+ *
+ * @param enableTestMode whether test mode is enabled
+ * @param toggleBluetooth whether to toggle Bluetooth at the beginning of the test if it is already
+ *   enabled. Defaults to false.
+ */
+class EnableBluetoothRule
+@JvmOverloads
+constructor(enableTestMode: Boolean, toggleBluetooth: Boolean = false) :
+    android.bluetooth.test_utils.EnableBluetoothRule(enableTestMode, toggleBluetooth)
