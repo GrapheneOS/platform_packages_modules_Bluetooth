@@ -30,6 +30,7 @@ java_library {
         "src/**/*.java",
         "src/BlockingBluetoothAdapter.kt",
         "src/Permissions.kt",
+        "src/android/bluetooth/cts/EnableBluetoothRule.kt",
     ],
     sdk_version: "test_current",
     visibility: [
