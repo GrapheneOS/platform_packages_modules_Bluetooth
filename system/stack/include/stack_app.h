@@ -132,19 +132,4 @@ inline constexpr tGATT_IF GATT_IF_INVALID = static_cast<tGATT_IF>(0);
  ******************************************************************************/
 void appDeregister(tGATT_IF gatt_if);
 
-/*******************************************************************************
- *
- * Function         stack::appStartIf
- *
- * Description      This function is called after registration to start
- *                  receiving callbacks for registered interface.  Function may
- *                  call back with connection status and queued notifications
- *
- * Parameter        gatt_if: application interface.
- *
- * Returns          None
- *
- ******************************************************************************/
-void appStartIf(tGATT_IF gatt_if);
-
 }  // namespace bluetooth::stack

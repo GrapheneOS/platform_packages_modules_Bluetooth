@@ -39,7 +39,6 @@ namespace stack_app {
 // Function state capture and return values, if needed
 struct appDeregister appDeregister;
 struct appRegister appRegister;
-struct appStartIf appStartIf;
 
 }  // namespace stack_app
 }  // namespace mock
@@ -66,10 +65,6 @@ tGATT_IF appRegister(const Uuid& app_uuid128, const std::string& name, const tGA
 void appDeregister(tGATT_IF gatt_if) {
   inc_func_call_count(__func__);
   test::mock::stack_app::appDeregister(gatt_if);
-}
-void appStartIf(tGATT_IF gatt_if) {
-  inc_func_call_count(__func__);
-  test::mock::stack_app::appStartIf(gatt_if);
 }
 }  // namespace bluetooth::stack
 // END mockcify generation

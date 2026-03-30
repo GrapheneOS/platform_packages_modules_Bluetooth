@@ -136,8 +136,6 @@ void AIS_Init(void) {
 
   tGATT_IF gatt_if = stack::appRegister(app_uuid, "Ais", &ais_cback, false);
 
-  stack::appStartIf(gatt_if);
-
   btgatt_db_element_t android_information_service[] = {
           {
                   .uuid = ANDROID_INFORMATION_SERVICE_UUID,

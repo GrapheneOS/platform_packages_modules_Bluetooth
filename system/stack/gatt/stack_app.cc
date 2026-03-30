@@ -16,6 +16,7 @@
 
 #define LOG_TAG "stack_app"
 
+#include <base/functional/bind.h>
 #include <bluetooth/log.h>
 
 #include <string>
@@ -25,6 +26,7 @@
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/main_thread.h"
 
 using namespace bluetooth;
 
@@ -36,6 +38,35 @@ namespace bluetooth::stack {
 inline constexpr tGATT_IF GATT_IF_MAX = static_cast<tGATT_IF>(0xf8);
 
 static tGATT_IF FindNextFreeClRcbId();
+
+/* start receiving callbacks for registered interface. Function may call back with connection
+ * status and queued notifications */
+static void appStartIf(tGATT_IF gatt_if) {
+  log::debug("Starting GATT interface gatt_if_:{}", gatt_if);
+
+  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  if (!p_reg) {
+    return;
+  }
+
+  uint8_t start_idx = 0;
+  RawAddress bda = {};
+  uint8_t found_idx;
+  tBT_TRANSPORT transport;
+
+  while (gatt_find_the_connected_bda(start_idx, bda, &found_idx, &transport)) {
+    tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bda, transport);
+    log::info("GATT interface {} already has connected device {}", gatt_if, bda);
+    if (p_reg->app_cb.p_conn_cb && p_tcb) {
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, gatt_if);
+      log::info("Invoking callback with connection id {}", conn_id);
+      (*p_reg->app_cb.p_conn_cb)(gatt_if, bda, conn_id, true, GATT_CONN_OK, transport);
+    } else {
+      log::info("Skipping callback as none is registered");
+    }
+    start_idx = ++found_idx;
+  }
+}
 
 /*******************************************************************************
  *
@@ -86,6 +117,8 @@ tGATT_IF appRegister(const Uuid& app_uuid128, const std::string& name, const tGA
   p_reg->name = name;
   log::info("Allocated name:{} uuid:{} gatt_if:{} eatt_support:{}", name, app_uuid128.ToString(),
             p_reg->gatt_if, eatt_support);
+
+  do_in_main_thread(base::BindOnce(&appStartIf, gatt_if));
 
   return gatt_if;
 }
@@ -171,46 +204,4 @@ void appDeregister(tGATT_IF gatt_if) {
 
   gatt_cb.cl_rcb_map.erase(gatt_if);
 }
-
-/*******************************************************************************
- *
- * Function         stack::appStartIf
- *
- * Description      This function is called after registration to start
- *                  receiving callbacks for registered interface.  Function may
- *                  call back with connection status and queued notifications
- *
- * Parameter        gatt_if: application interface.
- *
- * Returns          None.
- *
- ******************************************************************************/
-void appStartIf(tGATT_IF gatt_if) {
-  tGATT_REG* p_reg;
-  tGATT_TCB* p_tcb;
-  RawAddress bda = {};
-  uint8_t start_idx, found_idx;
-  tCONN_ID conn_id;
-  tBT_TRANSPORT transport;
-
-  log::debug("Starting GATT interface gatt_if_:{}", gatt_if);
-
-  p_reg = gatt_get_regcb(gatt_if);
-  if (p_reg != NULL) {
-    start_idx = 0;
-    while (gatt_find_the_connected_bda(start_idx, bda, &found_idx, &transport)) {
-      p_tcb = gatt_find_tcb_by_addr(bda, transport);
-      log::info("GATT interface {} already has connected device {}", gatt_if, bda);
-      if (p_reg->app_cb.p_conn_cb && p_tcb) {
-        conn_id = gatt_create_conn_id(p_tcb->tcb_idx, gatt_if);
-        log::info("Invoking callback with connection id {}", conn_id);
-        (*p_reg->app_cb.p_conn_cb)(gatt_if, bda, conn_id, true, GATT_CONN_OK, transport);
-      } else {
-        log::info("Skipping callback as none is registered");
-      }
-      start_idx = ++found_idx;
-    }
-  }
-}
-
 }  // namespace bluetooth::stack

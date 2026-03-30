@@ -116,11 +116,7 @@ tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const stack::tGA
     bta_gatts_enable();
   }
 
-  tGATT_IF gatt_if = stack::appRegister(app_uuid, "GattServer", p_cback, eatt_support);
-  if (gatt_if) {
-    do_in_main_thread(base::BindOnce(&stack::appStartIf, gatt_if));
-  }
-  return gatt_if;
+  return stack::appRegister(app_uuid, "GattServer", p_cback, eatt_support);
 }
 
 void BTA_GATTS_AppDeregister(tGATT_IF gatt_if) { stack::appDeregister(gatt_if); }

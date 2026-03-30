@@ -24,6 +24,8 @@
 #include <string>
 
 #include "bt_status.h"
+#include "btif_status.h"
+#include "os/system_properties.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
@@ -43,10 +45,9 @@ using ::testing::Unused;
 
 using namespace bluetooth;
 
-BtStatus do_in_main_thread(base::OnceCallback<void()>) {
-  // this is not properly mocked, so we use abort to catch if this is used in
-  // any test cases
-  abort();
+BtStatus do_in_main_thread(base::OnceCallback<void()> cb) {
+  std::move(cb).Run();
+  return BtifStatus();
 }
 BtStatus do_in_main_thread_delayed(base::OnceCallback<void()>, std::chrono::microseconds) {
   // this is not properly mocked, so we use abort to catch if this is used in
@@ -168,7 +169,6 @@ static void GattInit() {
   };
 
   s_AppIf = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
-  stack::appStartIf(s_AppIf);
 }
 
 static void ServerInit() {

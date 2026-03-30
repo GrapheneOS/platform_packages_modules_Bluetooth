@@ -179,12 +179,7 @@ void bta_gattc_register(const Uuid& app_uuid, const std::string& name, tBTA_GATT
     p_rcb->client_if = client_if;
     bta_gattc_cb.cl_rcb_map.emplace(client_if, std::move(p_rcb));
 
-    log::debug(
-            "Registered GATT client interface {} with uuid={}, starting it on "
-            "main thread",
-            client_if, app_uuid.ToString());
-
-    do_in_main_thread(base::BindOnce(&stack::appStartIf, client_if));
+    log::debug("Registered GATT client interface {} with uuid={}", client_if, app_uuid.ToString());
     status = GATT_SUCCESS;
   }
 

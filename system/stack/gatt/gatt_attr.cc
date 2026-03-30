@@ -433,7 +433,6 @@ void gatt_profile_db_init(void) {
   /* Create a GATT profile service */
   gatt_cb.gatt_if =
           stack::appRegister(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
-  stack::appStartIf(gatt_cb.gatt_if);
 
   Uuid service_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
 

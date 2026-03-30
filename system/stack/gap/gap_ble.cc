@@ -451,8 +451,6 @@ void gap_attr_db_init(void) {
 
   gatt_if = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
 
-  stack::appStartIf(gatt_if);
-
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);
   Uuid icon_uuid = Uuid::From16Bit(GATT_UUID_GAP_ICON);

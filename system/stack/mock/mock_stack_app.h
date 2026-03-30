@@ -71,15 +71,6 @@ struct appDeregister {
 };
 extern struct appDeregister appDeregister;
 
-// Name: appStartIf
-// Params: tGATT_IF gatt_if
-// Return: void
-struct appStartIf {
-  std::function<void(tGATT_IF gatt_if)> body{[](tGATT_IF /* gatt_if */) {}};
-  void operator()(tGATT_IF gatt_if) { body(gatt_if); }
-};
-extern struct appStartIf appStartIf;
-
 }  // namespace stack_app
 }  // namespace mock
 }  // namespace test
