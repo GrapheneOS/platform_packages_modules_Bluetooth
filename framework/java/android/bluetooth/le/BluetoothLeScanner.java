@@ -354,10 +354,19 @@ public final class BluetoothLeScanner {
                 new BleScanCallbackWrapper(scan, filters, settings, workSource, callback)
                         .registerAndStartScan();
             } else {
-                try {
-                    scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
-                } catch (RemoteException e) {
-                    return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+                if (Flags.checkScanHardwareResourcesAvailabilityInBinder()) {
+                    try {
+                        return scan.registerPiAndStartScanWithReturn(
+                                callbackIntent, settings, filters, mSource);
+                    } catch (RemoteException e) {
+                        return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+                    }
+                } else {
+                    try {
+                        scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
+                    } catch (RemoteException e) {
+                        return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+                    }
                 }
             }
         }
