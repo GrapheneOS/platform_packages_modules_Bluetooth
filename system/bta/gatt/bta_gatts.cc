@@ -92,11 +92,13 @@ static void bta_gatts_enable() {
 }
 
 void BTA_GATTS_InitBonded(void) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   log::info("");
   gatt_load_bonded();
 }
 
 void BTA_GATTS_Disable(void) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_sys_is_register(BTA_ID_GATTS)) {
     log::warn("GATTS Module not enabled/already disabled");
     return;
@@ -112,6 +114,7 @@ void BTA_GATTS_Disable(void) {
 
 tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const stack::tGATT_CBACK* p_cback,
                                bool eatt_support) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_gatts_enabled) {
     bta_gatts_enable();
   }
@@ -119,13 +122,18 @@ tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const stack::tGA
   return stack::appRegister(app_uuid, "GattServer", p_cback, eatt_support);
 }
 
-void BTA_GATTS_AppDeregister(tGATT_IF gatt_if) { stack::appDeregister(gatt_if); }
+void BTA_GATTS_AppDeregister(tGATT_IF gatt_if) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
+  stack::appDeregister(gatt_if);
+}
 
 tGATT_STATUS BTA_GATTS_AddService(tGATT_IF server_if, std::vector<btgatt_db_element_t>* service) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   return GATTS_AddService(server_if, service->data(), service->size());
 }
 
 bool BTA_GATTS_DeleteService(tGATT_IF gatt_if, uint16_t service_id) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   std::optional<Uuid> svc_uuid = GATTS_LookupServiceUuidByStartHandle(service_id);
   if (!svc_uuid) {
     log::error("can't delete service - no service {} found", service_id);
@@ -137,6 +145,7 @@ bool BTA_GATTS_DeleteService(tGATT_IF gatt_if, uint16_t service_id) {
 
 void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,
                        std::unique_ptr<tGATTS_RSP> rsp) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   if (GATTS_SendRsp(conn_id, trans_id, status, rsp.get()) != GATT_SUCCESS) {
     log::error("Sending response failed");
   }
@@ -144,6 +153,7 @@ void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,
 
 tGATT_STATUS BTA_GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_id,
                                              std::vector<uint8_t> value, bool need_confirm) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
   if (value.size() > GATT_MAX_ATTR_LEN) {
     log::error("data to indicate is too long");
     return GATT_ERROR;
