@@ -154,17 +154,6 @@ void bta_gattc_disable() {
   }
 }
 
-/** start an application interface */
-static void bta_gattc_start_if(uint8_t client_if) {
-  log::debug("client_if={}", client_if);
-  if (!bta_gattc_cl_get_regcb(client_if)) {
-    log::error("Unable to start app.: Unknown client_if={}", client_if);
-    return;
-  }
-
-  stack::appStartIf(client_if);
-}
-
 /** Register a GATT client application with BTA */
 void bta_gattc_register(const Uuid& app_uuid, const std::string& name, tBTA_GATTC_CBACK* p_cback,
                         BtaAppRegisterCallback cb, bool eatt_support) {
@@ -195,7 +184,7 @@ void bta_gattc_register(const Uuid& app_uuid, const std::string& name, tBTA_GATT
             "main thread",
             client_if, app_uuid.ToString());
 
-    do_in_main_thread(base::BindOnce(&bta_gattc_start_if, client_if));
+    do_in_main_thread(base::BindOnce(&stack::appStartIf, client_if));
     status = GATT_SUCCESS;
   }
 
