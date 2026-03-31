@@ -494,24 +494,6 @@ object PermissionUtil {
         return Process.isPrivateComputeCoreUid(Binder.getCallingUid())
     }
 
-    /**
-     * Checks if the calling UID is a Private Compute Core (PCC) UID.
-     *
-     * PCC UIDs are restricted from performing certain egress operations to maintain data privacy
-     * boundaries.
-     *
-     * @param methodName the name of the method being checked, used for the exception message
-     * @throws SecurityException if the caller is a PCC UID
-     */
-    @JvmStatic
-    fun enforceCallingUidIsNotPcc(methodName: String) {
-        if (isPccUid()) {
-            throw SecurityException(
-                "PCC UIDs are not allowed to perform Bluetooth egress operation: $methodName"
-            )
-        }
-    }
-
     @RequiresPermission(value = BLUETOOTH_PRIVILEGED, conditional = true)
     @JvmStatic
     fun enforceCdmAssociationIfNotBluetoothPrivileged(

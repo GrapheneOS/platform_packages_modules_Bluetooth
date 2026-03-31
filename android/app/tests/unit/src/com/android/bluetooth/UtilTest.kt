@@ -36,7 +36,6 @@ import com.android.bluetooth.PermissionUtil.callerHasFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasWriteSms
 import com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.PermissionUtil.enforceAdvertiseForDataDelivery
-import com.android.bluetooth.PermissionUtil.enforceCallingUidIsNotPcc
 import com.android.bluetooth.PermissionUtil.enforceConnectForPreflight
 import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.TestUtils.getTestDevice
@@ -45,7 +44,6 @@ import com.android.bluetooth.Util.formatSimple
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.truncateUtf8String
-import com.android.modules.utils.build.SdkLevel
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
@@ -54,7 +52,6 @@ import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import org.junit.Assert.assertThrows
-import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,12 +117,6 @@ class UtilTest {
         } catch (e: SecurityException) {
             // SecurityException could happen.
         }
-    }
-
-    @Test
-    fun enforceCallingUidIsNotPcc_whenNotPccUid_doesNotThrow() {
-        Assume.assumeTrue(SdkLevel.isAtLeastC())
-        enforceCallingUidIsNotPcc("testMethod")
     }
 
     @Test
