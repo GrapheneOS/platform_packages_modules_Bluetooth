@@ -260,6 +260,15 @@ bool DIS_ReadDISInfo(const RawAddress& peer_bda, tDIS_READ_CBACK* p_cback, tDIS_
     return false;
   }
 
+  tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_bd_addr(peer_bda);
+
+  if (p_clcb == NULL) {
+    if (srvc_eng_clcb_alloc(conn_id, peer_bda) == NULL) {
+      log::error("no_resource");
+      return false;
+    }
+  }
+
   dis_cb.p_read_dis_cback = p_cback;
   // Mark currently active operation
   dis_cb.dis_read_uuid_idx = 0;

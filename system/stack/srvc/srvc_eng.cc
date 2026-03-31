@@ -68,7 +68,7 @@ tSRVC_ENG_CB srvc_eng_cb;
  * Returns          Pointer to the found link connection control block.
  *
  ******************************************************************************/
-static tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
+tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda) {
   uint8_t i_clcb;
   tSRVC_CLCB* p_clcb = NULL;
 
@@ -111,7 +111,7 @@ tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id) {
  *                  block.
  *
  ******************************************************************************/
-static tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
+tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda) {
   uint8_t i_clcb = 0;
   tSRVC_CLCB* p_clcb = NULL;
 
@@ -193,6 +193,11 @@ static void srvc_eng_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda
   log::verbose("from {} connected:{} conn_id={}", bda, connected, conn_id);
 
   if (connected) {
+    tSRVC_CLCB* p_clcb = srvc_eng_find_clcb_by_bd_addr(bda);
+    if (p_clcb != NULL) {
+      return;
+    }
+
     if (srvc_eng_clcb_alloc(conn_id, bda) == NULL) {
       log::error("srvc_eng_connect_cback: no_resource");
       return;

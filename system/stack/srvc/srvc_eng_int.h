@@ -56,7 +56,9 @@ typedef struct {
 /* Global GATT data */
 extern tSRVC_ENG_CB srvc_eng_cb;
 
+tSRVC_CLCB* srvc_eng_clcb_alloc(tCONN_ID conn_id, const RawAddress& bda);
 tSRVC_CLCB* srvc_eng_find_clcb_by_conn_id(tCONN_ID conn_id);
+tSRVC_CLCB* srvc_eng_find_clcb_by_bd_addr(const RawAddress& bda);
 
 void srvc_eng_release_channel(tCONN_ID conn_id);
 bool srvc_eng_request_channel(const RawAddress& remote_bda, uint8_t srvc_id);
