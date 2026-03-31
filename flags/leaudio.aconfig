@@ -459,3 +459,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_peripheral_api_impl_improvement"
+    namespace: "bluetooth"
+    description: "LE Audio Peripheral API implementation improvements and fixes"
+    bug: "497685408"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
