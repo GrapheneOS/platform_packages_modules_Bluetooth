@@ -1089,12 +1089,6 @@ TEST_F(IsoManagerDeathTest, RemoveCigWithNoSuchCig) {
               KilledBySignal(SIGABRT), "No such cig");
 }
 
-TEST_F(IsoManagerDeathTest, RemoveCigForceNoSuchCig) {
-  ASSERT_DEATH(
-          IsoManager::GetInstance()->RemoveCig(volatile_test_cig_create_cmpl_evt_.cig_id, true),
-          "Invalid iso_client for cig");
-}
-
 TEST_F(IsoManagerDeathTest, DeregisterDuringCigCreation) {
   base::OnceCallback<void(uint8_t*, uint16_t)> captured_callback;
   ON_CALL(hcic_interface_, SetCigParams)
@@ -3678,6 +3672,42 @@ TEST_F(IsoManagerTest, StrayCisEstablishedEvt) {
   EXPECT_CALL(*cig_callbacks_, OnCigEvent(_, _)).Times(0);
 
   manager_instance_->HandleHciEvent(HCI_BLE_CIS_EST_EVT, buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, DeregisterAfterRemoveCig) {
+  uint8_t hci_mock_rsp_buffer[] = {HCI_SUCCESS, volatile_test_cig_create_cmpl_evt_.cig_id};
+
+  ASSERT_EQ(is_iso_active_, false);
+  manager_instance_->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                               kDefaultCigParams);
+  ASSERT_EQ(is_iso_active_, true);
+
+  ON_CALL(hcic_interface_, RemoveCig)
+          .WillByDefault(
+                  [&hci_mock_rsp_buffer](auto, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+                    std::move(cb).Run(hci_mock_rsp_buffer, sizeof(hci_mock_rsp_buffer));
+                    return 0;
+                  });
+
+  // Note: The API allows CIG removal without client_handle, and the completion event may come after
+  // the client has unregistered.
+  manager_instance_->DeregisterCallbacks(client_handle_);
+  manager_instance_->RemoveCig(volatile_test_cig_create_cmpl_evt_.cig_id);
+
+  // Even wothout the callback the internal CIS records are cleared allowing subsequent CIS creation
+  // after callback re-registration.
+  client_handle_ = manager_instance_->RegisterCallbacks(iso_callbacks_);
+  bluetooth::hci::iso_manager::cig_create_cmpl_evt evt;
+  evt.status = 0x01;
+  EXPECT_CALL(*cig_callbacks_, OnCigEvent(bluetooth::hci::iso_manager::kIsoEventCigOnCreateCmpl, _))
+          .WillOnce([&evt](uint8_t /* type */, void* data) {
+            evt = *static_cast<bluetooth::hci::iso_manager::cig_create_cmpl_evt*>(data);
+            return 0;
+          });
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+  ASSERT_EQ(evt.status, HCI_SUCCESS);
 }
 
 class IncomingCisTest : public IsoManagerTest {
