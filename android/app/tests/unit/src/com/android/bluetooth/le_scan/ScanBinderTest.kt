@@ -391,6 +391,7 @@ class ScanBinderTest {
         verify(scanController).transferSetInfo(device, serviceData, advHandle, callback)
     }
 
+    // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     @Test
     fun numHwTrackFiltersAvailable() {
         binder.numHwTrackFiltersAvailable(source)

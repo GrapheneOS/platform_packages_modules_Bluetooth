@@ -193,6 +193,7 @@ class ScanBinder(
         }
     }
 
+    // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     override fun numHwTrackFiltersAvailable(source: AttributionSource): Int {
         val scan = getController(source, "numHwTrackFiltersAvailable") ?: return 0
         return scan.fetchOnScanThread({ scan.numHwTrackFiltersAvailable() }, 0)
@@ -204,14 +205,19 @@ private fun ScanBinder.isHardwareResourcesAvailableForScan(
     source: AttributionSource,
     settings: ScanSettings,
 ): Boolean {
+    fun isHardwareTrackingFiltersAvailable(): Boolean {
+        val scan = getController(source, "isHardwareTrackingFiltersAvailable") ?: return false
+        val numHwTrackFiltersAvailable =
+            scan.fetchOnScanThread({ scan.numHwTrackFiltersAvailable() }, 0)
+        return numHwTrackFiltersAvailable != 0
+    }
     val callbackType = settings.callbackType
+    // For onlost/onfound, we required hardware support be available
     if (
         (callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
             (callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0
     ) {
-        // For onlost/onfound, we required hardware support be available
-        val isHardwareTrackingFiltersAvailable = numHwTrackFiltersAvailable(source) != 0
-        return isOffloadedFilteringSupported(adapterService) && isHardwareTrackingFiltersAvailable
+        return isOffloadedFilteringSupported(adapterService) && isHardwareTrackingFiltersAvailable()
     }
     return true
 }

@@ -2319,6 +2319,7 @@ public final class BluetoothAdapter {
         return callServiceIfEnabled(s -> s.getMaxConnectedAudioDevices(mAttributionSource), -1);
     }
 
+    // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     /**
      * Return true if hardware has entries available for matching beacons
      *
