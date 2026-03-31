@@ -225,7 +225,6 @@ cc_test {
         "liblc3",
         "libopus",
         "libprotobuf-cpp-lite",
-        "libudrv-uipc",
     ],
     target: {
         android: {
@@ -424,7 +423,6 @@ cc_test {
         ":TestMockMainShim",
         ":TestMockMainShimDumpsys",
         ":TestMockMainShimEntry",
-        ":TestMockUdrv",
         "test/btif_hh_test.cc",
     ],
     header_libs: ["libbluetooth_headers"],
@@ -522,7 +520,6 @@ cc_test {
         ":TestMockMainShim",
         ":TestMockMainShimDumpsys",
         ":TestMockMainShimEntry",
-        ":TestMockUdrv",
         "test/btif_core_test.cc",
     ],
     header_libs: ["libbluetooth_headers"],

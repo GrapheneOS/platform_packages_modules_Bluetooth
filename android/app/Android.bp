@@ -119,7 +119,6 @@ cc_library_shared {
         "libosi",
         "libperfetto_client_experimental",
         "libprotobuf-cpp-lite",
-        "libudrv-uipc",
         "libutils",
         "server_configurable_flags",
     ],

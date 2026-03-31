@@ -23,7 +23,6 @@ cc_defaults {
         "packages/modules/Bluetooth/system/btif/avrcp",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/stack/btm",
-        "packages/modules/Bluetooth/system/udrv/include",
     ],
     header_libs: ["libbluetooth_headers"],
 }
@@ -926,7 +925,6 @@ cc_test {
         "libflatbuffers-cpp",
         "libgmock",
         "libosi",
-        "libudrv-uipc",
         "server_configurable_flags",
     ],
     sanitize: {

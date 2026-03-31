@@ -20,7 +20,6 @@ cc_library_static {
         "packages/modules/Bluetooth/system/btif/avrcp",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/stack/btm",
-        "packages/modules/Bluetooth/system/udrv/include",
     ],
     header_libs: [
         "libbluetooth_headers",
@@ -58,7 +57,6 @@ cc_library_host_shared {
         "packages/modules/Bluetooth/system/btif/avrcp",
         "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/stack/btm",
-        "packages/modules/Bluetooth/system/udrv/include",
     ],
     header_libs: [
         "libbluetooth_headers",

@@ -54,13 +54,6 @@ filegroup {
 }
 
 filegroup {
-    name: "TestMockUdrv",
-    srcs: [
-        "mock/mock_udrv_*.cc",
-    ],
-}
-
-filegroup {
     name: "TestMockDevice",
     srcs: [
         "mock/mock_device_*.cc",

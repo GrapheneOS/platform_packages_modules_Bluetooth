@@ -767,7 +767,6 @@ cc_test {
         "liblc3",
         "libopus",
         "libosi",
-        "libudrv-uipc",
     ],
     target: {
         android: {
@@ -1548,7 +1547,6 @@ cc_test {
         ":TestMockDevice",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestMockUdrv",
         "acl/acl.cc",
         "acl/ble_acl.cc",
         "acl/btm_acl.cc",
@@ -1616,7 +1614,6 @@ cc_test {
         "liblc3",
         "liblog",
         "libosi",
-        "libudrv-uipc",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
@@ -2276,7 +2273,6 @@ cc_test {
         ":TestMockDevice",
         ":TestMockMainShim",
         ":TestMockMainShimEntry",
-        ":TestMockUdrv",
         "rnr/remote_name_request.cc",
         "test/stack_rnr_test.cc",
     ],
@@ -2303,7 +2299,6 @@ cc_test {
         "liblc3",
         "liblog",
         "libosi",
-        "libudrv-uipc",
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
