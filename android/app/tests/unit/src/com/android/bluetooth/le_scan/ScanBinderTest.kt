@@ -26,6 +26,7 @@ import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_INTERNAL_ERROR
+import android.bluetooth.le.ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -50,6 +51,7 @@ import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
 import com.android.tests.bluetooth.MockitoRule
+import com.google.common.truth.Truth.assertThat
 import java.util.function.Supplier
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -327,6 +329,35 @@ class ScanBinderTest {
 
         binder.registerPiAndStartScan(intent, settings, filters, source)
         verify(scanController).registerPiAndStartScan(intent, settings, filters, source)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
+    fun registerPiAndStartScan_noHardwareResources_returnsError() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+        doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
+
+        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
+        assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
+        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
+    fun registerPiAndStartScan_withHardwareResources_succeeds() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+        doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
+        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
+            .whenever(adapterService)
+            .numOfOffloadedScanFilterSupported
+
+        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
+        assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
+        verify(scanController).registerPiAndStartScan(eq(intent), eq(settings), any(), eq(source))
     }
 
     @Test

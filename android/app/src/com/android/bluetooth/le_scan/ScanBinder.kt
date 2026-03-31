@@ -27,6 +27,7 @@ import android.bluetooth.IBluetoothScan
 import android.bluetooth.State
 import android.bluetooth.le.IPeriodicAdvertisingCallback
 import android.bluetooth.le.IScannerCallback
+import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_INTERNAL_ERROR
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
@@ -118,6 +119,7 @@ class ScanBinder(
         withControllerRunOnScanThread(source, "unregisterScanner") { unregisterScanner(scannerId) }
     }
 
+    // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     override fun registerPiAndStartScan(
         intent: PendingIntent,
         settings: ScanSettings,
@@ -138,6 +140,34 @@ class ScanBinder(
         withControllerRunOnScanThread(source, method) {
             registerPiAndStartScan(intent, settings, filters, source)
         }
+    }
+
+    override fun registerPiAndStartScanWithReturn(
+        intent: PendingIntent,
+        settings: ScanSettings,
+        filters: List<ScanFilter>,
+        source: AttributionSource,
+    ): Int {
+        val method = "registerPiAndStartScanWithReturn"
+
+        if (!isHardwareResourcesAvailableForScan(source, settings)) {
+            return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
+        }
+
+        val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
+        if (!isBluetoothOn() && !hasPrivilegedPermission) {
+            Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
+            return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
+        }
+
+        enforceTransportBlockFilterSupported(filters)
+        enforcePrivilegedPermissionIfNeeded(settings, filters)
+
+        withControllerRunOnScanThread(source, method) {
+            registerPiAndStartScan(intent, settings, filters, source)
+        }
+
+        return ScanCallback.NO_ERROR
     }
 
     override fun stopScan(scannerId: Int, source: AttributionSource) {
