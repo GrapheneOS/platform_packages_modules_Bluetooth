@@ -1809,7 +1809,6 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
     case BTA_AV_OPEN_EVT: {
       tBTA_AV* p_bta_data = reinterpret_cast<tBTA_AV*>(p_data);
       tBTA_AV_STATUS status = p_bta_data->open.status;
-      bool can_connect = true;
 
       log::info("Peer {} : event={} flags={} status={}({}) edr=0x{:x}", peer_.PeerAddress(), event,
                 peer_.FlagsToString(), status, (status == BTA_AV_SUCCESS) ? "SUCCESS" : "FAILED",
@@ -1855,21 +1854,18 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
         log::assert_that(peer_.PeerSep() == p_bta_data->open.sep,
                          "assert failed: peer_.PeerSep() == p_bta_data->open.sep");
 
-        can_connect = peer_.IsSink() ? btif_av_source.AllowedToConnect(peer_.PeerAddress())
-                                     : btif_av_sink.AllowedToConnect(peer_.PeerAddress());
-
-        if (!can_connect) {
-          log::error("Cannot connect to peer {}: too many connected peers", peer_.PeerAddress());
-
-          if (peer_.IsSink()) {
-            btif_av_source_disconnect(peer_.PeerAddress());
-          } else if (peer_.IsSource()) {
-            btif_av_sink_disconnect(peer_.PeerAddress());
-          }
-
+        if (peer_.IsSink() && !btif_av_source.AllowedToConnect(peer_.PeerAddress())) {
+          log::warn("Cannot connect as source to peer {}: too many connections",
+                    peer_.PeerAddress());
+          btif_av_source_disconnect(peer_.PeerAddress());
           btif_report_connection_state(peer_.PeerAddress(), BTAV_CONNECTION_STATE_DISCONNECTED,
-                                       BtifStatus(NOMEM), BTA_AV_FAIL_RESOURCES,
-                                       peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+                                       BtifStatus(NOMEM), BTA_AV_FAIL_RESOURCES, A2dpType::kSource);
+          peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateIdle);
+        } else if (peer_.IsSource() && !btif_av_sink.AllowedToConnect(peer_.PeerAddress())) {
+          log::warn("Cannot connect as sink to peer {}: too many connections", peer_.PeerAddress());
+          btif_av_sink_disconnect(peer_.PeerAddress());
+          btif_report_connection_state(peer_.PeerAddress(), BTAV_CONNECTION_STATE_DISCONNECTED,
+                                       BtifStatus(NOMEM), BTA_AV_FAIL_RESOURCES, A2dpType::kSink);
           peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateIdle);
         } else {
           if (peer_.IsSource() && (p_bta_data->open.status == BTA_AV_SUCCESS)) {
