@@ -1995,7 +1995,6 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
     case BTA_AV_OPEN_EVT: {
       tBTA_AV* p_bta_data = reinterpret_cast<tBTA_AV*>(p_data);
-      int av_state;
       tBTA_AV_STATUS status = p_bta_data->open.status;
 
       log::info("Peer {} : event={} flags={} status={}({}) edr=0x{:x}", peer_.PeerAddress(), event,
@@ -2003,7 +2002,6 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
                 p_bta_data->open.edr);
 
       if (p_bta_data->open.status == BTA_AV_SUCCESS) {
-        av_state = BtifAvStateMachine::kStateOpened;
         peer_.SetEdr(p_bta_data->open.edr);
         if (btif_av_src_sink_coexist_enabled()) {
           log::debug("Peer {} sep={}, open_sep={}", peer_.PeerAddress(), peer_.PeerSep(),
@@ -2065,6 +2063,7 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
                                      BtifStatus(), BTA_AV_SUCCESS,
                                      peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_CONNECTION_SUCCESS);
+        peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateOpened);
       } else {
         if (btif_rc_is_connected_peer(peer_.PeerAddress())) {
           // Disconnect the AVRCP connection, in case the A2DP connection
@@ -2077,16 +2076,15 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
           DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(peer_.PeerAddress(),
                                              IOT_CONF_KEY_A2DP_CONN_FAIL_COUNT);
         }
-        av_state = BtifAvStateMachine::kStateIdle;
         // Report the connection state to the application
         btif_report_connection_state(peer_.PeerAddress(), BTAV_CONNECTION_STATE_DISCONNECTED,
                                      BtifStatus(FAIL), status,
                                      peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_CONNECTION_FAILURE);
+
+        peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateIdle);
       }
 
-      // Change state to Open/Idle based on the status
-      peer_.StateMachine().TransitionTo(av_state);
       if (peer_.IsSource() && (p_bta_data->open.status == BTA_AV_SUCCESS)) {
         // Bring up AVRCP connection as well
         if (btif_av_src_sink_coexist_enabled() &&
