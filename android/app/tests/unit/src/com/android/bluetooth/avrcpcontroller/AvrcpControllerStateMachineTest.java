@@ -50,6 +50,7 @@ import android.content.res.Resources;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Looper;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.support.v4.media.MediaMetadataCompat;
@@ -93,13 +94,16 @@ public class AvrcpControllerStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
+    // TODO(Flag.media_audio_server): Remove MediaBrowserService from test once flag is removed
     @Rule
     public final ServiceTestRule mBluetoothBrowserMediaServiceTestRule = new ServiceTestRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private MediaAudioServer mMediaAudioServer;
     @Mock private MediaSource.Callback mMediaSourceCallbacks;
+    // TODO(Flag.media_audio_server): Remove A2DP Sink mock from test once flag is removed
     @Mock private A2dpSinkService mA2dpSinkService;
+    // TODO(Flag.media_audio_server): Remove Resources mock from test once flag is removed
     @Mock private Resources mMockResources;
     @Mock private AvrcpControllerService mAvrcpControllerService;
     @Mock private AvrcpControllerNativeInterface mNativeInterface;
@@ -136,6 +140,7 @@ public class AvrcpControllerStateMachineTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(false).when(mPackageManager).hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
 
+        // TODO(Flag.media_audio_server): Remove this mock from test once flag is removed
         doReturn(true)
                 .when(mMockResources)
                 .getBoolean(R.bool.a2dp_sink_automatically_request_audio_focus);
@@ -149,9 +154,12 @@ public class AvrcpControllerStateMachineTest {
             Looper.prepare();
         }
 
+        // TODO(Flag.media_audio_server): Remove this mock call once flag is removed
         doReturn(Optional.of(mA2dpSinkService)).when(mAdapterService).getA2dpSinkService();
 
         // Start the Bluetooth Media Browser Service
+        // TODO(Flag.media_audio_server): Remove this start service and the following reset once the
+        // flag is removed
         final Intent bluetoothBrowserMediaServiceStartIntent =
                 TestUtils.prepareIntentToStartBluetoothBrowserMediaService();
         mBluetoothBrowserMediaServiceTestRule.startService(bluetoothBrowserMediaServiceStartIntent);
@@ -161,6 +169,7 @@ public class AvrcpControllerStateMachineTest {
 
         mAvrcpStateMachine = makeStateMachine(mDevice);
 
+        // TODO(Flag.media_audio_server): Remove this setActiveDevice call once flag is removed
         setActiveDevice(mDevice);
     }
 
@@ -208,6 +217,7 @@ public class AvrcpControllerStateMachineTest {
     }
 
     /** Set up which device the AvrcpControllerService will report as active */
+    // TODO(Flag.media_audio_server): Remove this function from test once flag is removed
     private void setActiveDevice(BluetoothDevice device) {
         doReturn(device).when(mAvrcpControllerService).getActiveDevice();
         if (mDevice.equals(device)) {
@@ -219,6 +229,7 @@ public class AvrcpControllerStateMachineTest {
     }
 
     /** Send an audio focus changed event to the state machine under test */
+    // TODO(Flag.media_audio_server): Remove this function from test once flag is removed
     private void sendAudioFocusUpdate(int state) {
         doReturn(state).when(mA2dpSinkService).getFocusState();
         mAvrcpStateMachine.sendMessage(AvrcpControllerStateMachine.AUDIO_FOCUS_STATE_CHANGE, state);
@@ -540,6 +551,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test to confirm that a control only device can be established (no browsing) */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testControlOnly() {
         setUpConnectedState(true, false);
         MediaControllerCompat.TransportControls transportControls =
@@ -563,6 +575,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test to confirm that a browsing only device can be established (no control) */
     @Test
     @FlakyTest
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testBrowsingOnly() {
         assertThat(mBrowseTree.mRootNode.getChildrenCount()).isEqualTo(0);
         setUpConnectedState(false, true);
@@ -633,6 +646,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser play command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlay() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -654,6 +668,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser pause command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPause() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -675,6 +690,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser stop command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testStop() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -696,6 +712,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser next command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testNext() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -717,6 +734,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser previous command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPrevious() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -739,6 +757,7 @@ public class AvrcpControllerStateMachineTest {
     /** Test media browser fast forward command */
     @Test
     @FlakyTest
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testFastForward() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -762,6 +781,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser rewind command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testRewind() throws Exception {
         setUpConnectedState(true, true);
         MediaControllerCompat.TransportControls transportControls =
@@ -785,6 +805,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser skip to queue item */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testSkipToQueueInvalid() throws Exception {
         byte scope = 1;
         int minSize = 0;
@@ -806,6 +827,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser shuffle command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testShuffle() throws Exception {
         byte[] shuffleSetting = new byte[] {3};
         byte[] shuffleMode = new byte[] {2};
@@ -823,6 +845,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test media browser repeat command */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testRepeat() throws Exception {
         byte[] repeatSetting = new byte[] {2};
         byte[] repeatMode = new byte[] {3};
@@ -1202,6 +1225,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test that AVRCP events such as playback commands can execute while performing browsing. */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlayWhileBrowsing() {
         setUpConnectedState(true, true);
 
@@ -1490,6 +1514,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test playback does not request focus when another app is playing music. */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlaybackWhileMusicPlaying() {
         doReturn(false)
                 .when(mMockResources)
@@ -1511,6 +1536,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test playback requests focus while nothing is playing music. */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlaybackWhileIdle() {
         doReturn(AudioManager.AUDIOFOCUS_NONE).when(mA2dpSinkService).getFocusState();
         doReturn(false).when(mAudioManager).isMusicActive();
@@ -1529,6 +1555,7 @@ public class AvrcpControllerStateMachineTest {
      * <p>Verify we send a pause command and never attempt to request audio focus
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlaybackWhileErrorState() {
         doReturn(AudioManager.ERROR).when(mA2dpSinkService).getFocusState();
         setUpConnectedState(true, true);
@@ -1550,6 +1577,7 @@ public class AvrcpControllerStateMachineTest {
      * <p>Verify we do not send a pause command and never attempt to request audio focus
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlaybackWhilePlayingState() {
         doReturn(AudioManager.AUDIOFOCUS_GAIN).when(mA2dpSinkService).getFocusState();
         setUpConnectedState(true, true);
@@ -1568,12 +1596,14 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test that isActive() reports the proper value when we're active */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testIsActive_deviceActive() {
         assertThat(mAvrcpStateMachine.isActive()).isTrue();
     }
 
     /** Test that isActive() reports the proper value when we're inactive */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testIsActive_deviceInactive() {
         setActiveDevice(null);
         assertThat(mAvrcpStateMachine.isActive()).isFalse();
@@ -1581,6 +1611,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test becoming active from the inactive state */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testBecomeActive() {
         // Note device starts as active in setUp() and state cascades come the CONNECTED state
         setUpConnectedState(true, true);
@@ -1637,6 +1668,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test becoming inactive from the active state */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testBecomeInactive() {
         // Note device starts as active in setUp()
         setUpConnectedState(true, true);
@@ -1655,6 +1687,7 @@ public class AvrcpControllerStateMachineTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testTrackChangedWhileActive_currentTrackAndQueueNumberUpdated() {
         setUpConnectedState(true, true);
 
@@ -1718,6 +1751,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving a track change update when we're not the active device */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testTrackChangeWhileNotActiveDevice() {
         setUpConnectedState(true, true);
 
@@ -1742,6 +1776,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving a playback status of playing when we're not the active device */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlaybackWhileNotActiveDevice() {
         setUpConnectedState(true, true);
 
@@ -1774,6 +1809,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving a play position update when we're not the active device */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testPlayPositionChangeWhileNotActiveDevice() {
         setUpConnectedState(true, true);
 
@@ -1799,6 +1835,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving a now playing list update when we're not the active device */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testNowPlayingListChangeWhileNotActiveDevice() {
         setUpConnectedState(true, true);
 
@@ -1831,6 +1868,7 @@ public class AvrcpControllerStateMachineTest {
      * This should result in no play command being sent.
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusGain_playNotSent() {
         setUpConnectedState(true, true);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
@@ -1852,6 +1890,7 @@ public class AvrcpControllerStateMachineTest {
      * sent
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusTransientLossWhilePlaying_pauseSent() {
         doReturn(false)
                 .when(mMockResources)
@@ -1879,6 +1918,7 @@ public class AvrcpControllerStateMachineTest {
      * sent
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusTransientLossWhilePaused_pauseNotSent() {
         setUpConnectedState(true, true);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
@@ -1900,6 +1940,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving an audio focus loss event. A pause should be sent if we were playing */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusLossWhilePlaying_pauseSent() {
         setUpConnectedState(true, true);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
@@ -1921,6 +1962,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving an audio focus loss event. A pause should not be sent if we were paused */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusLossWhilePause_pauseNotSent() {
         setUpConnectedState(true, true);
         sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
@@ -1945,6 +1987,7 @@ public class AvrcpControllerStateMachineTest {
      * and no event happened in between that should cause us to remain paused.
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusGainFromTransientLossWhilePlaying_playSent() {
         testOnAudioFocusTransientLossWhilePlaying_pauseSent();
         clearInvocations(mAvrcpControllerService);
@@ -1967,6 +2010,7 @@ public class AvrcpControllerStateMachineTest {
 
     /** Test receiving an audio focus changed event following a transient loss where */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusGainFromTransientLossWhilePlayingWithPause_playNotSent() {
         testOnAudioFocusTransientLossWhilePlaying_pauseSent();
         clearInvocations(mAvrcpControllerService);
@@ -2008,6 +2052,7 @@ public class AvrcpControllerStateMachineTest {
      * been sent
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusGainFromTransientLossWithStop_playNotSent() {
         testOnAudioFocusTransientLossWhilePlaying_pauseSent();
         clearInvocations(mAvrcpControllerService);
@@ -2049,6 +2094,7 @@ public class AvrcpControllerStateMachineTest {
      * into the transient loss. No play should be sent because not play state needs to be recovered
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnAudioFocusGainFromTransientLossWhilePaused_playNotSent() {
         testOnAudioFocusTransientLossWhilePaused_pauseNotSent();
         clearInvocations(mAvrcpControllerService);
@@ -2075,7 +2121,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testNowPlayingListChangedWhileFetchingNowPlayingList_fetchAbortedAndRestarted() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         // Fill the list with songs 1 -> 25, more than download step size
         List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
@@ -2142,7 +2187,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testNowPlayingListChangedQueuedFetchingNowPlayingList_fetchAbortedAndRestarted() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         // Fill the list with songs 1 -> 25, more than download step size
         List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
@@ -2202,7 +2246,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testAddressedPlayerChangedWhileFetchingNowPlayingList_fetchAbortedAndRestarted() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         // Fill the list with songs 1 -> 25, more than download step size
         List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
@@ -2270,7 +2313,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testAddressedPlayerChangedQueuedFetchingNowPlayingList_fetchAbortedAndRestarted() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         // Fill the list with songs 1 -> 25, more than download step size
         List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
@@ -2335,7 +2377,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testMakeBrowseRequestWithTimeout_contentsCachedAndNotified() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         // Set something arbitrary for the current Now Playing list
         List<AvrcpItem> nowPlayingList = new ArrayList<AvrcpItem>();
@@ -2359,15 +2400,7 @@ public class AvrcpControllerStateMachineTest {
 
         // Node should be set to cached and notified on
         assertThat(getNowPlayingList()).isEmpty();
-
         assertThat(nowPlaying.isCached()).isTrue();
-
-        // See that state from BluetoothMediaBrowserService is updated to null (i.e. empty)
-        BluetoothMediaBrowserService mediaBrowserService =
-                BluetoothMediaBrowserService.getInstance();
-        assertThat(mediaBrowserService).isNotNull();
-
-        assertThat(mediaBrowserService.getNowPlayingQueue()).isNull();
     }
 
     /**
@@ -2377,7 +2410,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testNullBrowseRequest_requestDropped() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         mAvrcpStateMachine.requestContents(null);
@@ -2391,9 +2423,8 @@ public class AvrcpControllerStateMachineTest {
      * native layer browse requests.
      */
     @Test
-    public void testBrowseRequestWhileDisconnected_requestDropped() {
+    public void testBrowseRequestWhileBrowsingChannelDisconnected_requestDropped() {
         setUpConnectedState(true, false);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         BrowseTree.BrowseNode deviceRoot = mAvrcpStateMachine.mBrowseTree.mRootNode;
@@ -2410,7 +2441,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testBrowseRequestWhileDisconnectedThenRequestWhileConnected_secondRequestSent() {
         setUpConnectedState(true, false);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
         clearInvocations(mAvrcpControllerService);
         clearInvocations(mNativeInterface);
         BrowseTree.BrowseNode deviceRoot = mAvrcpStateMachine.mBrowseTree.mRootNode;
@@ -2424,7 +2454,6 @@ public class AvrcpControllerStateMachineTest {
     @Test
     public void testBrowsingContentsOfOtherBrowsablePlayer_browsedPlayerUncached() {
         setUpConnectedState(true, true);
-        sendAudioFocusUpdate(AudioManager.AUDIOFOCUS_GAIN);
 
         BrowseTree.BrowseNode results = mAvrcpStateMachine.mBrowseTree.mRootNode;
 
@@ -2520,6 +2549,7 @@ public class AvrcpControllerStateMachineTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnShuffleStateChanged() {
         setUpConnectedState(true, true);
         doReturn(PlaybackStateCompat.SHUFFLE_MODE_ALL)
@@ -2541,6 +2571,7 @@ public class AvrcpControllerStateMachineTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnRepeatStateChanged() {
         setUpConnectedState(true, true);
         doReturn(PlaybackStateCompat.REPEAT_MODE_ALL)
@@ -2572,6 +2603,23 @@ public class AvrcpControllerStateMachineTest {
     public void testConnect_mediaSourceRegistered() {
         setUpConnectedState(true, true);
         assertThat(mMediaSource).isNotNull();
+        verify(mMediaAudioServer).registerMediaSource(mMediaSource);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    public void testConnect_controlOnly_mediaSourceRegistered() {
+        setUpConnectedState(true, false);
+        assertThat(mMediaSource).isNotNull();
+        verify(mMediaAudioServer).registerMediaSource(mMediaSource);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    public void testConnect_browseOnly_mediaSourceRegistered() {
+        setUpConnectedState(false, true);
+        assertThat(mMediaSource).isNotNull();
+        verify(mMediaAudioServer).registerMediaSource(mMediaSource);
     }
 
     @Test
@@ -2788,6 +2836,33 @@ public class AvrcpControllerStateMachineTest {
     public void testMediaSource_onPlay_passthroughCommandSent() {
         setUpConnectedState(true, true);
         assertThat(mMediaSource).isNotNull();
+
+        mMediaSource.onPlay();
+
+        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
+        verify(mNativeInterface)
+                .sendPassThroughCommand(
+                        eq(mTestAddress),
+                        eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
+                        eq(KEY_DOWN));
+        verify(mNativeInterface)
+                .sendPassThroughCommand(
+                        eq(mTestAddress),
+                        eq(AvrcpControllerService.PASS_THRU_CMD_ID_PLAY),
+                        eq(KEY_UP));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
+    public void testMediaSource_onPlayWhileBrowsing_passthroughCommandSent() {
+        setUpConnectedState(true, true);
+
+        // Get the root of the device
+        BrowseTree.BrowseNode results = mAvrcpStateMachine.mBrowseTree.mRootNode;
+
+        // Request fetch the list of players
+        mAvrcpStateMachine.requestContents(results);
+        TestUtils.waitForLooperToFinishScheduledTask(mAvrcpStateMachine.getHandler().getLooper());
 
         mMediaSource.onPlay();
 
