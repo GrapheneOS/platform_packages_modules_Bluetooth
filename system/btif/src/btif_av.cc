@@ -1698,27 +1698,25 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
 
     case BTIF_AV_CONNECT_REQ_EVT:
     case BTA_AV_PENDING_EVT: {
-      bool can_connect = true;
       peer_.SetSelfInitiatedConnection(event == BTIF_AV_CONNECT_REQ_EVT);
       // Check whether connection is allowed
-      if (peer_.IsSink()) {
-        can_connect = btif_av_source.AllowedToConnect(peer_.PeerAddress());
-        if (!can_connect) {
-          btif_av_source_disconnect(peer_.PeerAddress());
-        }
-      } else if (peer_.IsSource()) {
-        can_connect = btif_av_sink.AllowedToConnect(peer_.PeerAddress());
-        if (!can_connect) {
-          btif_av_sink_disconnect(peer_.PeerAddress());
-        }
+      bool can_connect = true;
+      if (peer_.IsSink() && !btif_av_source.AllowedToConnect(peer_.PeerAddress())) {
+        can_connect = false;
+        log::warn("Cannot connect as source to peer {}: too many connections", peer_.PeerAddress());
+        btif_av_source_disconnect(peer_.PeerAddress());
+      } else if (peer_.IsSource() && !btif_av_sink.AllowedToConnect(peer_.PeerAddress())) {
+        can_connect = false;
+        log::warn("Cannot connect as sink to peer {}: too many connections", peer_.PeerAddress());
+        btif_av_sink_disconnect(peer_.PeerAddress());
       }
       if (!can_connect) {
-        log::error("Cannot connect to peer {}: too many connected peers", peer_.PeerAddress());
         if (peer_.SelfInitiatedConnection()) {
           btif_queue_advance();
         }
         break;
       }
+
       btif_av_query_mandatory_codec_priority(peer_.PeerAddress());
       BTA_AvOpen(peer_.PeerAddress(), peer_.BtaHandle(), true, peer_.LocalUuidServiceClass());
       peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateOpening);
