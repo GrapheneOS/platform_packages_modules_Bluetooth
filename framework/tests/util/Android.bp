@@ -27,9 +27,15 @@ java_library {
         "libprotobuf-java-lite",
     ],
     srcs: [
-        "src/**/*.java",
         "src/BlockingBluetoothAdapter.kt",
         "src/Permissions.kt",
+        "src/android/bluetooth/cts/EnableBluetoothRule.kt",
+        "src/android/bluetooth/cts/TestUtils.java",
+        "src/android/bluetooth/lower_tester/LowerTester.java",
+        "src/android/bluetooth/lower_tester/Packet.java",
+        "src/android/bluetooth/lower_tester/PacketInstructions.java",
+        "src/android/bluetooth/test_utils/EnableBluetoothRule.kt",
+        "src/android/bluetooth/test_utils/TestUtils.java",
     ],
     sdk_version: "test_current",
     visibility: [
