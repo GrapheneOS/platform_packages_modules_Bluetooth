@@ -83,7 +83,9 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.time.Duration
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 import org.junit.After
 import org.junit.Before
@@ -532,6 +534,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testFilteredScanOutOfAllowance(@TestParameter isFiltered: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val scanModeMap =
             mapOf(
                 ScanSettings.SCAN_MODE_BALANCED to ScanSettings.SCAN_MODE_BALANCED,
@@ -585,6 +591,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_connectingStateChange_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         doReturn(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             .whenever(adapterService)
             .scanDowngradeDuration
@@ -618,6 +628,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_startStopSecondScan_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
@@ -647,6 +661,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_screenOffOn_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
@@ -689,6 +707,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance__appImportanceChange_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
         var expectedSpentAllowance = kotlin.time.Duration.ZERO
@@ -736,6 +758,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceForNewScan() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         // Turn on screen
@@ -804,6 +830,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_recordUsageNotScheduled_noRefillJobScheduled() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         val scanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
@@ -822,6 +852,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_recordUsageNotRun_noRefillJobScheduled() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
@@ -852,6 +886,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_refillJobRun() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
@@ -908,7 +946,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanWithLargeAllowance(@TestParameter isFiltered: Boolean) {
-        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, 24 * 60 * 60) // 24h
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            24.hours.inWholeSeconds.toInt(),
+        )
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             scannerId += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
@@ -1425,6 +1466,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testDowngradeDuringScanForConcurrencyOutOfAllowance() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         doReturn(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             .whenever(adapterService)
             .scanDowngradeDuration
@@ -1556,6 +1601,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_BatchScan() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val isBatch = true
         val isAutoBatch = false
@@ -1573,8 +1622,6 @@ class ScanManagerTest() {
             val scanMode = scanModeMap.keyAt(i)
             val expectedScanMode = scanModeMap.get(scanMode)
 
-            // Turn off screen
-            setScreenOn(false)
             // Create scan client
             val client =
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
@@ -1611,6 +1658,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_BatchScanOutOfAllowance() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val isBatch = true
         val isAutoBatch = false
@@ -1657,6 +1708,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_stopStartScan_recordUsage() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
