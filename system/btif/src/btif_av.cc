@@ -2043,17 +2043,14 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
          * role
          *  it is.@{ */
         if (btif_av_src_sink_coexist_enabled()) {
-          bool can_connect = true;
-          if (peer_.IsSink()) {
-            can_connect = btif_av_source.AllowedToConnect(peer_.PeerAddress());
-            if (!can_connect) {
-              btif_av_source_disconnect(peer_.PeerAddress());
-            }
-          } else if (peer_.IsSource()) {
-            can_connect = btif_av_sink.AllowedToConnect(peer_.PeerAddress());
-            if (!can_connect) {
-              btif_av_sink_disconnect(peer_.PeerAddress());
-            }
+          if (peer_.IsSink() && !btif_av_source.AllowedToConnect(peer_.PeerAddress())) {
+            log::warn("Cannot connect as source to peer {}: too many connections",
+                      peer_.PeerAddress());
+            btif_av_source_disconnect(peer_.PeerAddress());
+          } else if (peer_.IsSource() && !btif_av_sink.AllowedToConnect(peer_.PeerAddress())) {
+            log::warn("Cannot connect as sink to peer {}: too many connections",
+                      peer_.PeerAddress());
+            btif_av_sink_disconnect(peer_.PeerAddress());
           }
         }
         /** @} */
