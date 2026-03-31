@@ -491,6 +491,7 @@ public class LeAudioService extends ConnectableProfile {
             mOutputSelectableConfig = new ArrayList<>();
             mInactivatedDueToContextType = false;
             mAutoActiveModeEnabled = true;
+            mIsLeAudioSuppressed = false;
         }
 
         final Integer mGroupId;
@@ -507,6 +508,7 @@ public class LeAudioService extends ConnectableProfile {
         List<BluetoothLeAudioCodecConfig> mOutputSelectableConfig;
         Boolean mInactivatedDueToContextType;
         Boolean mAutoActiveModeEnabled;
+        boolean mIsLeAudioSuppressed;
 
         private Integer mActiveState;
         private Integer mAllowedSinkContexts;
@@ -3014,6 +3016,43 @@ public class LeAudioService extends ConnectableProfile {
         final var hearingAid = getAdapterService().getHearingAidService();
         boolean isDualMode = Utils.isDualModeAudioEnabled();
 
+        if (Flags.softLeaudioHealthDisable()) {
+            setLeAudioSuppressed(groupId, true);
+
+            List<BluetoothDevice> devices = getGroupDevices(groupId);
+            if (devices.isEmpty()) {
+                return;
+            }
+
+            // We suppress the group, but we don't want to change the persistent storage for
+            // the classic fallback profiles. The getProfileConnectionPolicy() interception
+            // in AdapterService will handle the runtime 'ALLOWED' state.
+            // We only need to trigger the connection here.
+
+            // Disconnect LE Audio
+            disconnect(devices.get(0));
+
+            for (BluetoothDevice device : devices) {
+                final ParcelUuid[] uuids = getAdapterService().getRemoteUuids(device);
+                if (headset.isPresent() && Util.arrayContains(uuids, BluetoothUuid.HFP)) {
+                    Log.d(TAG, "Trigger fallback connection to HFP for device: " + device);
+                    headset.get().connect(device);
+                }
+                if (a2dp.isPresent()
+                        && (Util.arrayContains(uuids, BluetoothUuid.A2DP_SINK)
+                                || Util.arrayContains(uuids, BluetoothUuid.ADV_AUDIO_DIST))) {
+                    Log.d(TAG, "Trigger fallback connection to A2DP for device: " + device);
+                    a2dp.get().connect(device);
+                }
+                if (hearingAid.isPresent()
+                        && Util.arrayContains(uuids, BluetoothUuid.HEARING_AID)) {
+                    Log.d(TAG, "Trigger fallback connection to ASHA for device: " + device);
+                    hearingAid.get().connect(device);
+                }
+            }
+            return;
+        }
+
         List<BluetoothDevice> leAudioActiveGroupDevices = getGroupDevices(groupId);
 
         for (BluetoothDevice activeGroupDevice : leAudioActiveGroupDevices) {
@@ -4796,6 +4835,52 @@ public class LeAudioService extends ConnectableProfile {
         }
     }
 
+    private void setLeAudioSuppressed(int groupId, boolean suppressed) {
+        if (!Flags.softLeaudioHealthDisable()) {
+            return;
+        }
+        mGroupWriteLock.lock();
+        try {
+            LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
+            if (descriptor != null) {
+                descriptor.mIsLeAudioSuppressed = suppressed;
+            }
+        } finally {
+            mGroupWriteLock.unlock();
+        }
+    }
+
+    /**
+     * Check if the LE Audio profile is suppressed by health recommendations. This state is
+     * runtime-only and does not affect the persistent connection policy stored in {@link
+     * AdapterService#mStorage}. It is used to temporarily block LE Audio connections and trigger
+     * fallback to legacy profiles when health issues are detected.
+     *
+     * @param device the bluetooth device
+     * @return true if the LE Audio is suppressed
+     */
+    public boolean isLeAudioSuppressed(BluetoothDevice device) {
+        if (!Flags.softLeaudioHealthDisable() || device == null) {
+            return false;
+        }
+        mGroupReadLock.lock();
+        try {
+            LeAudioDeviceDescriptor deviceDescriptor = getDeviceDescriptor(device);
+            if (deviceDescriptor == null) {
+                Log.w(TAG, "isLeAudioSuppressed: No valid descriptor for device: " + device);
+                return false;
+            }
+            if (deviceDescriptor.mGroupId == LE_AUDIO_GROUP_ID_INVALID) {
+                Log.d(TAG, "isLeAudioSuppressed: device " + device + " group is invalid.");
+                return false;
+            }
+            LeAudioGroupDescriptor groupDescriptor = getGroupDescriptor(deviceDescriptor.mGroupId);
+            return groupDescriptor != null && groupDescriptor.mIsLeAudioSuppressed;
+        } finally {
+            mGroupReadLock.unlock();
+        }
+    }
+
     /**
      * Set connection policy of the profile and connects it if connectionPolicy is {@link
      * BluetoothProfile#CONNECTION_POLICY_ALLOWED} or disconnects if connectionPolicy is {@link
@@ -4812,9 +4897,55 @@ public class LeAudioService extends ConnectableProfile {
      */
     @Override
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
-        Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
+        if (Flags.softLeaudioHealthDisable()) {
+            int groupId = getGroupId(device);
+            if (groupId != LE_AUDIO_GROUP_ID_INVALID
+                    && connectionPolicy == CONNECTION_POLICY_ALLOWED) {
+                setLeAudioSuppressed(groupId, false);
+            }
+        }
 
-        getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
+        return setConnectionPolicyInternal(device, connectionPolicy, true);
+    }
+
+    private boolean setConnectionPolicyInternal(
+            BluetoothDevice device, int connectionPolicy, boolean updateStorage) {
+        if (Flags.softLeaudioHealthDisable()) {
+            int groupId = getGroupId(device);
+            if (groupId != LE_AUDIO_GROUP_ID_INVALID) {
+                for (BluetoothDevice member : getGroupDevices(groupId)) {
+                    setSingleDeviceConnectionPolicy(member, connectionPolicy, updateStorage);
+                }
+            } else {
+                Log.d(
+                        TAG,
+                        "setConnectionPolicyInternal: device "
+                                + device
+                                + " belongs to an invalid group. "
+                                + "Updating policy for this device only.");
+                setSingleDeviceConnectionPolicy(device, connectionPolicy, updateStorage);
+            }
+        } else {
+            setSingleDeviceConnectionPolicy(device, connectionPolicy, updateStorage);
+        }
+        return true;
+    }
+
+    private void setSingleDeviceConnectionPolicy(
+            BluetoothDevice device, int connectionPolicy, boolean updateStorage) {
+        Log.d(
+                TAG,
+                "setSingleDeviceConnectionPolicy "
+                        + device
+                        + " = "
+                        + connectionPolicy
+                        + " updateStorage="
+                        + updateStorage);
+
+        if (updateStorage) {
+            getAdapterService()
+                    .setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
+        }
 
         if (connectionPolicy == CONNECTION_POLICY_ALLOWED) {
             setEnabledState(device, /* enabled= */ true);
@@ -4829,9 +4960,25 @@ public class LeAudioService extends ConnectableProfile {
             // Remove authorization for LEA GATT server services
             setAuthorizationForRelatedProfiles(device, false);
             disconnect(device);
+
+            if (Flags.softLeaudioHealthDisable() && isLeAudioSuppressed(device)) {
+                // Disconnect other related profiles
+                getAdapterService()
+                        .getCsipSetCoordinatorService()
+                        .ifPresent(csis -> csis.disconnect(device));
+                getAdapterService()
+                        .getVolumeControlService()
+                        .ifPresent(vcp -> vcp.disconnect(device));
+                getAdapterService().getHapClientService().ifPresent(hap -> hap.disconnect(device));
+                getAdapterService()
+                        .getBassClientService()
+                        .ifPresent(bass -> bass.disconnect(device));
+            }
         }
-        setLeAudioGattClientProfilesPolicy(device, connectionPolicy);
-        return true;
+
+        if (updateStorage) {
+            setLeAudioGattClientProfilesPolicy(device, connectionPolicy);
+        }
     }
 
     /**

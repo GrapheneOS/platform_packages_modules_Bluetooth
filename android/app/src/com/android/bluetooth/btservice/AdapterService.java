@@ -2287,6 +2287,18 @@ public class AdapterService extends Service {
     }
 
     public int getProfileConnectionPolicy(BluetoothDevice device, int profile) {
+        var leAudioService = getLeAudioService();
+        boolean isLeAudioSuppressed =
+                leAudioService.isPresent() && leAudioService.get().isLeAudioSuppressed(device);
+
+        if (isLeAudioSuppressed) {
+            if (Utils.isLeAudioRelatedProfile(profile)) {
+                return BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
+            }
+            if (Utils.isClassicAudioFallbackProfile(profile)) {
+                return BluetoothProfile.CONNECTION_POLICY_ALLOWED;
+            }
+        }
         return mStorage.getProfileConnectionPolicy(device, profile);
     }
 

@@ -904,6 +904,63 @@ public class AdapterServiceTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testGetProfileConnectionPolicyDuringLeAudioSuppression() {
+        initTest();
+        doEnable(false);
+        BluetoothDevice device = getTestDevice(0);
+
+        // 1. Mock LE Audio suppression state
+        // In this test environment, we can't easily put it into the private mStartedProfiles map.
+        // However, MockAdapterService overrides getLeAudioService() to return mTestLeAudio.
+        // The mTestLeAudio is passed in the constructor during initTest().
+        doReturn(true).when(mMockLeAudioService).isLeAudioSuppressed(device);
+
+        // 2. Set persistent storage to FORBIDDEN for A2DP
+        mAdapter.setProfileConnectionPolicy(
+                device, BluetoothProfile.A2DP, CONNECTION_POLICY_FORBIDDEN);
+
+        // 3. Verify Effective Policy (Runtime Interception)
+        // A2DP should be ALLOWED because LE Audio is suppressed (Fallback logic)
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.A2DP))
+                .isEqualTo(CONNECTION_POLICY_ALLOWED);
+
+        // LE_AUDIO should be FORBIDDEN because it is suppressed
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.LE_AUDIO))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+
+        // VOLUME_CONTROL (Related profile) should be FORBIDDEN
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.VOLUME_CONTROL))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testGetProfileConnectionPolicy_SoftDisabled() {
+        initTest();
+        BluetoothDevice device = getTestDevice(1);
+
+        // Mock LE Audio service to return soft-disabled
+        doReturn(true).when(mMockLeAudioService).isLeAudioSuppressed(device);
+
+        // Verify LE Audio related profiles return FORBIDDEN
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.LE_AUDIO))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(
+                        mAdapter.getProfileConnectionPolicy(
+                                device, BluetoothProfile.CSIP_SET_COORDINATOR))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(
+                        mAdapter.getProfileConnectionPolicy(
+                                device, BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.HAP_CLIENT))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mAdapter.getProfileConnectionPolicy(device, BluetoothProfile.VOLUME_CONTROL))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+    }
+
+    @Test
     public void testIdentityAddressNullIfUnknown() {
         initTest();
         doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
@@ -1561,4 +1618,5 @@ public class AdapterServiceTest {
                         any(),
                         any());
     }
+
 }

@@ -27,6 +27,7 @@ import android.annotation.NonNull;
 import android.annotation.RequiresPermission;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.companion.AssociationInfo;
 import android.companion.CompanionDeviceManager;
 import android.content.AttributionSource;
@@ -502,5 +503,31 @@ public final class Utils {
         return Math.min(
                 SystemProperties.getInt(MAX_TX_POWER_DBM_PROPERTY, DEFAULT_MAX_TX_POWER_DBM),
                 MAX_SUPPORTED_TX_POWER_DBM);
+    }
+
+    /**
+     * Check if the given profile is related to LE Audio.
+     *
+     * @param profile the profile to check
+     * @return true if the profile is LE Audio related, false otherwise
+     */
+    public static boolean isLeAudioRelatedProfile(int profile) {
+        return profile == BluetoothProfile.LE_AUDIO
+                || profile == BluetoothProfile.CSIP_SET_COORDINATOR
+                || profile == BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT
+                || profile == BluetoothProfile.HAP_CLIENT
+                || profile == BluetoothProfile.VOLUME_CONTROL;
+    }
+
+    /**
+     * Check if the given profile is a classic audio fallback profile.
+     *
+     * @param profile the profile to check
+     * @return true if the profile is a classic audio fallback profile, false otherwise
+     */
+    public static boolean isClassicAudioFallbackProfile(int profile) {
+        return profile == BluetoothProfile.HEADSET
+                || profile == BluetoothProfile.A2DP
+                || profile == BluetoothProfile.HEARING_AID;
     }
 }
