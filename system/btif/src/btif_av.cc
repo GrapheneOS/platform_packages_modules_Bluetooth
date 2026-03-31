@@ -238,6 +238,8 @@ private:
   StateOpened* state_opened_;
   StateStarted* state_started_;
   StateClosing* state_closing_;
+
+  void ProcessBtaAvOpenCoexistance(const tBTA_AV_OPEN& open);
 };
 
 class BtifAvPeer {
@@ -1809,37 +1811,8 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
 
       if (p_bta_data->open.status == BTA_AV_SUCCESS) {
         peer_.SetEdr(p_bta_data->open.edr);
-        if (btif_av_src_sink_coexist_enabled()) {
-          log::debug("Peer {} sep={}, open_sep={}", peer_.PeerAddress(), peer_.PeerSep(),
-                     p_bta_data->open.sep);
-          /* if peer is wrong sep type, move it to BtifAvSxxx */
-          if (peer_.PeerSep() != p_bta_data->open.sep) {
-            BtifAvPeer* tmp_peer = nullptr;
-            if (peer_.PeerSep() == AVDT_TSEP_SNK) {
-              tmp_peer = btif_av_source.popPeer(peer_.PeerAddress());
+        peer_.StateMachine().ProcessBtaAvOpenCoexistance(p_bta_data->open);
 
-              if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
-                log::error("error, not same peer");
-              }
-
-              btif_av_sink.AddPeer(tmp_peer);
-            } else {
-              tmp_peer = btif_av_sink.popPeer(peer_.PeerAddress());
-
-              if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
-                log::error("error, not same peer");
-              }
-
-              btif_av_source.AddPeer(tmp_peer);
-            }
-            peer_.SetSep(p_bta_data->open.sep);
-          }
-          if (btif_rc_is_connected_peer(peer_.PeerAddress())) {
-            log::debug("AVRCP connected, update avrc sep");
-            BTA_AvSetPeerSep(peer_.PeerAddress(), peer_.PeerSep());
-          }
-          btif_rc_check_pending_cmd(p_bta_data->open.bd_addr);
-        }
         log::assert_that(peer_.PeerSep() == p_bta_data->open.sep,
                          "assert failed: peer_.PeerSep() == p_bta_data->open.sep");
 
@@ -1937,6 +1910,63 @@ void BtifAvStateMachine::StateOpening::OnExit() {
   log::info("state=Opening peer={}", peer_.PeerAddress());
 }
 
+/**
+ * Synchronizes the peer's A2DP role (Source or Sink) during connection establishment.
+ *
+ * This function is critical when both A2DP Source and Sink roles are enabled
+ * (coexistence). It compares the Stream End Point (SEP) type reported in the
+ * BTA_AV_OPEN_EVT with the local peer's recorded SEP type. If a mismatch is
+ * detected (e.g., a peer originally assumed to be a Sink is actually connecting
+ * as a Source), the method migrates the peer between the Source and Sink manager
+ * instances (btif_av_source and btif_av_sink) to ensure correct state management.
+ * It also updates the peer's internal SEP type record and synchronizes the
+ * AVRCP SEP type if a remote control connection exists.
+ *
+ * @param open The A2DP open event data from the BTA layer, containing the
+ *             actual SEP type, connection status, and EDR capabilities of the peer.
+ */
+void BtifAvStateMachine::ProcessBtaAvOpenCoexistance(const tBTA_AV_OPEN& open) {
+  if (!btif_av_src_sink_coexist_enabled()) {
+    return;
+  }
+
+  log::debug("Peer{} sep={}, open_sep={}", peer_.PeerAddress(), peer_.PeerSep(), open.sep);
+  /* if peer is wrong sep type, move it to BtifAvSxxx */
+  if (peer_.PeerSep() != open.sep) {
+    if (peer_.PeerSep() == AVDT_TSEP_SNK) {
+      BtifAvPeer* tmp_peer = btif_av_source.popPeer(peer_.PeerAddress());
+      if (tmp_peer == nullptr) {
+        log::error("Unable to find peer:{}", peer_.PeerAddress());
+      } else {
+        if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
+          log::error("error, not same peer exp:{} act:{}", peer_.PeerAddress(),
+                     tmp_peer->PeerAddress());
+        }
+        btif_av_sink.AddPeer(tmp_peer);
+      }
+
+    } else {  // AVDT_TSEP_SRC
+      BtifAvPeer* tmp_peer = btif_av_sink.popPeer(peer_.PeerAddress());
+
+      if (tmp_peer == nullptr) {
+        log::error("Unable to find peer:{}", peer_.PeerAddress());
+      } else {
+        if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
+          log::error("error, not same peer exp:{} act:{}", peer_.PeerAddress(),
+                     tmp_peer->PeerAddress());
+        }
+        btif_av_source.AddPeer(tmp_peer);
+      }
+    }
+    peer_.SetSep(open.sep);
+  }
+  if (btif_rc_is_connected_peer(peer_.PeerAddress())) {
+    log::debug("AVRCP connected, update avrc sep");
+    BTA_AvSetPeerSep(peer_.PeerAddress(), peer_.PeerSep());
+  }
+  btif_rc_check_pending_cmd(open.bd_addr);
+}
+
 bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_data) {
   log::info("state=Opening peer={} event={} flags={} active_peer={}", peer_.PeerAddress(), event,
             peer_.FlagsToString(), peer_.IsActivePeer());
@@ -1988,37 +2018,8 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
       if (p_bta_data->open.status == BTA_AV_SUCCESS) {
         peer_.SetEdr(p_bta_data->open.edr);
-        if (btif_av_src_sink_coexist_enabled()) {
-          log::debug("Peer {} sep={}, open_sep={}", peer_.PeerAddress(), peer_.PeerSep(),
-                     p_bta_data->open.sep);
-          /* if peer is wrong sep type, move it to BtifAvSxxx */
-          if (peer_.PeerSep() != p_bta_data->open.sep) {
-            BtifAvPeer* tmp_peer = nullptr;
-            if (peer_.PeerSep() == AVDT_TSEP_SNK) {
-              tmp_peer = btif_av_source.popPeer(peer_.PeerAddress());
+        peer_.StateMachine().ProcessBtaAvOpenCoexistance(p_bta_data->open);
 
-              if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
-                log::error("error, not same peer");
-              }
-
-              btif_av_sink.AddPeer(tmp_peer);
-            } else {
-              tmp_peer = btif_av_sink.popPeer(peer_.PeerAddress());
-
-              if (peer_.PeerAddress() != tmp_peer->PeerAddress()) {
-                log::error("error, not same peer");
-              }
-
-              btif_av_source.AddPeer(tmp_peer);
-            }
-            peer_.SetSep(p_bta_data->open.sep);
-          }
-          if (btif_rc_is_connected_peer(peer_.PeerAddress())) {
-            log::debug("AVRCP connected, update avrc sep");
-            BTA_AvSetPeerSep(peer_.PeerAddress(), peer_.PeerSep());
-          }
-          btif_rc_check_pending_cmd(p_bta_data->open.bd_addr);
-        }
         log::assert_that(peer_.PeerSep() == p_bta_data->open.sep,
                          "assert failed: peer_.PeerSep() == p_bta_data->open.sep");
         /** normally it can be checked in IDLE PENDING/CONNECT_REQ, in case:
