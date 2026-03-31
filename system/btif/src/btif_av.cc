@@ -1744,33 +1744,24 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
       // TODO: We may need to do this only on an AVRCP Play. FixMe
       log::warn("Peer {} : event={} received without AV", peer_.PeerAddress(), event);
 
-      bool can_connect = true;
-      // Check whether connection is allowed
-      if (peer_.IsSink()) {
-        can_connect = btif_av_source.AllowedToConnect(peer_.PeerAddress());
-        if (!can_connect) {
-          log::error("Source profile doesn't allow connection to peer:{}", peer_.PeerAddress());
-          if (btif_av_src_sink_coexist_enabled()) {
-            BTA_AvCloseRc((reinterpret_cast<tBTA_AV*>(p_data))->rc_open.rc_handle);
-          } else {
-            btif_av_source_disconnect(peer_.PeerAddress());
-          }
+      if (peer_.IsSink() && !btif_av_source.AllowedToConnect(peer_.PeerAddress())) {
+        log::warn("Cannot connect as source to peer {}: too many connections", peer_.PeerAddress());
+        if (btif_av_src_sink_coexist_enabled()) {
+          BTA_AvCloseRc((reinterpret_cast<tBTA_AV*>(p_data))->rc_open.rc_handle);
+        } else {
+          btif_av_source_disconnect(peer_.PeerAddress());
         }
-      } else if (peer_.IsSource()) {
-        can_connect = btif_av_sink.AllowedToConnect(peer_.PeerAddress());
-        if (!can_connect) {
-          log::error("Sink profile doesn't allow connection to peer:{}", peer_.PeerAddress());
-          if (btif_av_src_sink_coexist_enabled()) {
-            BTA_AvCloseRc((reinterpret_cast<tBTA_AV*>(p_data))->rc_open.rc_handle);
-          } else {
-            btif_av_sink_disconnect(peer_.PeerAddress());
-          }
+        break;
+      } else if (peer_.IsSource() && !btif_av_sink.AllowedToConnect(peer_.PeerAddress())) {
+        log::warn("Cannot connect as sink to peer {}: too many connections", peer_.PeerAddress());
+        if (btif_av_src_sink_coexist_enabled()) {
+          BTA_AvCloseRc((reinterpret_cast<tBTA_AV*>(p_data))->rc_open.rc_handle);
+        } else {
+          btif_av_sink_disconnect(peer_.PeerAddress());
         }
-      }
-      if (!can_connect) {
-        log::error("Cannot connect to peer {}: too many connected peers", peer_.PeerAddress());
         break;
       }
+
       /* if peer is source, then start timer for sink connect to src */
       if (btif_av_src_sink_coexist_enabled()) {
         if (peer_.IsSource()) {
