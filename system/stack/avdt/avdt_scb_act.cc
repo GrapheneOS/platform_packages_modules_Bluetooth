@@ -568,9 +568,21 @@ void avdt_scb_hdl_setconfig_cmd(AvdtpScb* p_scb, tAVDT_SCB_EVT* p_data) {
                p_scb->stream_config.scb_index);
 
   if (p_scb->in_use) {
-    log::error("configuration rejected because SEP is already in use");
-    avdt_scb_rej_in_use(p_scb, p_data);
-    return;
+    if (com_android_bluetooth_flags_a2dp_setconfig_collision_resolution()) {
+      AvdtpTransportChannel* p_tbl = avdt_ad_tc_tbl_by_type(AVDT_CHAN_SIG, p_scb->p_ccb, nullptr);
+      if (p_tbl != nullptr && p_tbl->role == tAVDT_ROLE::AVDT_ACP) {
+        log::warn("Signal collision detected. Accepting SetConfig command because role is ACP.");
+        p_scb->in_use = false;
+      } else {
+        log::error("configuration rejected because SEP is already in use");
+        avdt_scb_rej_in_use(p_scb, p_data);
+        return;
+      }
+    } else {
+      log::error("configuration rejected because SEP is already in use");
+      avdt_scb_rej_in_use(p_scb, p_data);
+      return;
+    }
   }
 
   AvdtpSepConfig* p_cfg = p_data->msg.config_cmd.p_cfg;
