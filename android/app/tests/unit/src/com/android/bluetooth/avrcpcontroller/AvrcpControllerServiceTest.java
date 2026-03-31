@@ -48,6 +48,7 @@ import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerNativeInterface.RemoteFeatures;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService.BrowseResult;
+import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -79,6 +80,7 @@ public class AvrcpControllerServiceTest {
     @Mock private AvrcpControllerStateMachine mStateMachine;
     @Mock private AvrcpControllerStateMachine mStateMachine2;
     @Mock private AvrcpControllerNativeInterface mNativeInterface;
+    @Mock private MediaAudioServer mMediaAudioServer;
 
     private final BluetoothDevice mDevice1 = getTestDevice(89);
     private final BluetoothDevice mDevice2 = getTestDevice(41);
@@ -92,6 +94,7 @@ public class AvrcpControllerServiceTest {
         doReturn(mContext.getPackageName()).when(mAdapterService).getPackageName();
         doReturn(mContext.getPackageManager()).when(mAdapterService).getPackageManager();
         doReturn(mContext.getResources()).when(mAdapterService).getResources();
+        doReturn(Optional.of(mMediaAudioServer)).when(mAdapterService).getMediaAudioServer();
         mockGetSystemService(mAdapterService, AudioManager.class);
 
         mService = new AvrcpControllerService(mAdapterService, mNativeInterface);

@@ -43,6 +43,7 @@ import androidx.test.filters.MediumTest;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -53,6 +54,7 @@ import org.mockito.Mock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link A2dpSinkService}. */
@@ -63,6 +65,7 @@ public class A2dpSinkServiceTest {
 
     @Mock private AdapterService mAdapterService;
     @Mock private A2dpSinkNativeInterface mNativeInterface;
+    @Mock private MediaAudioServer mMediaAudioServer;
 
     private static final int TEST_SAMPLE_RATE = 44;
     private static final int TEST_CHANNEL_COUNT = 1;
@@ -79,6 +82,7 @@ public class A2dpSinkServiceTest {
     public void initTest() {
         doReturn(Set.of(mDevice1, mDevice2)).when(mAdapterService).getBondedDevices();
         doReturn(1).when(mAdapterService).getMaxConnectedAudioDevices();
+        doReturn(Optional.of(mMediaAudioServer)).when(mAdapterService).getMediaAudioServer();
         TestUtils.mockGetSystemService(mAdapterService, AudioManager.class);
 
         doReturn(true).when(mNativeInterface).setActiveDevice(any());
