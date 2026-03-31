@@ -157,7 +157,7 @@ public:
     }
 
     GetInterface().ConfigureDataPath(direction, dataPathId, dataPathConfig);
-    configured_data_path[direction] = std::make_pair<>(dataPathId, dataPathConfig);
+    configured_data_path[direction] = std::make_pair(dataPathId, dataPathConfig);
   }
 
   void start(const std::vector<btle_audio_codec_config_t>& offloading_preference) {
