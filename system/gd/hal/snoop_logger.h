@@ -147,9 +147,7 @@ public:
   static const std::string kBtSnoopMaxPacketsPerFileProperty;
   static const std::string kRoBuildType;
   static const std::string kBtSnoopLogModeProperty;
-  static const std::string kBtSnoopLogPersists;
   static const std::string kBtSnoopSocketEnabledProperty;
-  static const std::string kBtSnoopDefaultLogModeProperty;
   static const std::string kBtSnoopLogFilterHeadersProperty;
   static const std::string kBtSnoopLogFilterProfileA2dpProperty;
   static const std::string kBtSnoopLogFilterProfileMapModeProperty;
@@ -202,9 +200,6 @@ public:
   // Returns whether the soc manufacturer is Qualcomm
   // Changes to this value is only effective after restarting Bluetooth
   static bool IsQualcommDebugLogEnabled();
-
-  // Returns whether snoop log persists even after restarting Bluetooth
-  static bool IsBtSnoopLogPersisted();
 
   // Has to be defined from 1 to 4 per btsnoop format
   enum PacketType {
@@ -275,8 +270,7 @@ protected:
               std::string snoop_dir_path, size_t max_packets_per_file,
               size_t max_packets_per_buffer, const std::string& btsnoop_mode,
               bool qualcomm_debug_log_enabled, const std::chrono::milliseconds snooz_log_life_time,
-              const std::chrono::milliseconds snooz_log_delete_alarm_interval,
-              bool snoop_log_persists);
+              const std::chrono::milliseconds snooz_log_delete_alarm_interval);
 
   // Enable filters according to their sysprops
   void EnableFilters();
@@ -321,7 +315,6 @@ private:
   std::unique_ptr<os::RepeatingAlarm> alarm_;
   std::chrono::milliseconds snooz_log_life_time_;
   std::chrono::milliseconds snooz_log_delete_alarm_interval_;
-  bool snoop_log_persists = false;
 
   std::unique_ptr<SnoopLoggerFile> btsnoop_file_;
   std::unique_ptr<SnoopLoggerSocketInterface> btsnoop_socket_;

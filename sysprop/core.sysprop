@@ -2,6 +2,22 @@ module: "android.sysprop.bluetooth.Core"
 owner: Platform
 
 prop {
+    api_name: "PersistLogTagBluetooth"
+    type: String
+    scope: Public
+    access: Readonly
+    prop_name: "persist.log.tag.bluetooth"
+}
+
+prop {
+    api_name: "LogTagBluetooth"
+    type: String
+    scope: Public
+    access: ReadWrite
+    prop_name: "log.tag.bluetooth"
+}
+
+prop {
     api_name: "getLeVendorCapabilitiesEnabled"
     type: Boolean
     scope: Internal

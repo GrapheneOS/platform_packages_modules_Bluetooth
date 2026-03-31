@@ -19,7 +19,10 @@ package com.android.server.bluetooth
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemProperties
 import android.os.UserManager
+import android.sysprop.BluetoothProperties
+import android.sysprop.bluetooth.Core
 import com.android.bluetooth.flags.Flags
 import com.android.server.SystemService
 import kotlinx.coroutines.CoroutineScope
@@ -28,9 +31,54 @@ import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
+private const val TAG = "BluetoothService"
+
+object BluetoothDebug {
+    @JvmStatic
+    fun setupBluetoothDebugOptions() {
+        // Activate debugging options only when build is not a "user" build.
+        if (SystemProperties.get("ro.build.type", "user") == "user") {
+            return
+        }
+
+        // Fallback to FILTERED HCI snoop log if value is unspecified
+        if (BluetoothProperties.snoop_log_mode().isEmpty()) {
+            try {
+                BluetoothProperties.snoop_log_mode(
+                    BluetoothProperties.snoop_default_mode()
+                        .orElse(BluetoothProperties.snoop_default_mode_values.FILTERED)
+                        .toSnoopLogMode()
+                )
+                Log.i(TAG, "Debug option successfully set: snoop_log_mode=FILTERED")
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Failed to snoop debug options. You need to fix SEPolicy", e)
+            }
+        }
+
+        // Fallback to DEBUG Bluetooth log if value is unspecified
+        if (Core.PersistLogTagBluetooth().isEmpty() && Core.LogTagBluetooth().isEmpty()) {
+            try {
+                Core.LogTagBluetooth("DEBUG")
+                Log.i(TAG, "Debug option successfully set: LogTagBluetooth=DEBUG")
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Failed to logcat debug options. You need to fix SEPolicy", e)
+            }
+        }
+    }
+
+    // Helper to convert between snoop_default_mode_values to snoop_log_mode_values
+    private fun BluetoothProperties.snoop_default_mode_values.toSnoopLogMode() =
+        when (this) {
+            BluetoothProperties.snoop_default_mode_values.FILTERED ->
+                BluetoothProperties.snoop_log_mode_values.FILTERED
+            BluetoothProperties.snoop_default_mode_values.FULL ->
+                BluetoothProperties.snoop_log_mode_values.FULL
+            else -> BluetoothProperties.snoop_log_mode_values.DISABLED
+        }
+}
+
 // See BluetoothServiceManager.BLUETOOTH_MANAGER_SERVICE
 private const val SERVICE_NAME = "bluetooth_manager"
-private const val TAG = "BluetoothService"
 
 @kotlin.time.ExperimentalTime
 class BluetoothService(context: Context) : SystemService(context) {
@@ -55,6 +103,7 @@ class BluetoothService(context: Context) : SystemService(context) {
 
         launchOnServerThread {
             BluetoothRestriction.initialize(context, looper, supervisor::onRestrictionChange)
+            BluetoothDebug.setupBluetoothDebugOptions()
         }
     }
 

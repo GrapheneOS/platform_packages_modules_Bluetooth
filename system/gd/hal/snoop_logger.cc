@@ -50,28 +50,10 @@ using bluetooth::os::fake_timer::fake_timerfd_get_clock;
 namespace bluetooth {
 namespace hal {
 
-namespace {
-
-bool is_debug_build() {
-#ifdef TARGET_FLOSS
-  return false;  // Floss is not debuggable and has a nullopt build type.
-#else
-  return os::GetSystemProperty(SnoopLogger::kRoBuildType) != "user";
-#endif
-}
-
-}  // namespace
-
 static std::string GetBtSnoopMode() {
-  // Default mode is FILTERED on userdebug/eng build, DISABLED on user build.
-  // In userdebug/eng build, it can also be overwritten by modifying the global setting
-  std::string btsnoop_mode = SnoopLogger::kBtSnoopLogModeDisabled;
-  if (is_debug_build()) {
-    btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopDefaultLogModeProperty)
-                           .value_or(SnoopLogger::kBtSnoopLogModeFiltered);
-  }
-
-  btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopLogModeProperty).value_or(btsnoop_mode);
+  // See BluetoothService.kt for logic around default mode
+  std::string btsnoop_mode = os::GetSystemProperty(SnoopLogger::kBtSnoopLogModeProperty)
+                                     .value_or(SnoopLogger::kBtSnoopLogModeDisabled);
 
   // Only allow a subset of values:
   if (!(btsnoop_mode == SnoopLogger::kBtSnoopLogModeDisabled ||
@@ -441,9 +423,6 @@ size_t get_btsnooz_packet_length_to_write(const HciPacket& packet, SnoopLogger::
 const std::string SnoopLogger::kBtSnoopMaxPacketsPerFileProperty = "persist.bluetooth.btsnoopsize";
 const std::string SnoopLogger::kRoBuildType = "ro.build.type";
 const std::string SnoopLogger::kBtSnoopLogModeProperty = "persist.bluetooth.btsnooplogmode";
-const std::string SnoopLogger::kBtSnoopDefaultLogModeProperty =
-        "persist.bluetooth.btsnoopdefaultmode";
-const std::string SnoopLogger::kBtSnoopLogPersists = "persist.bluetooth.btsnooplogpersists";
 const std::string SnoopLogger::kBtSnoopSocketEnabledProperty =
         "persist.bluetooth.btsnoopsocket.enabled";
 // Truncates ACL packets (non-fragment) to fixed (MAX_HCI_ACL_LEN) number of bytes
@@ -519,16 +498,14 @@ SnoopLogger::SnoopLogger(os::Handler* handler)
                                           SnoopLoggerSocket::kDefaultPort),
                   os::ParameterProvider::SnoopLogDirPath(), GetMaxPacketsPerFile(),
                   GetMaxPacketsPerBuffer(), GetBtSnoopMode(), IsQualcommDebugLogEnabled(),
-                  kBtSnoozLogLifeTime, kBtSnoozLogDeleteRepeatingAlarmInterval,
-                  IsBtSnoopLogPersisted()) {}
+                  kBtSnoozLogLifeTime, kBtSnoozLogDeleteRepeatingAlarmInterval) {}
 
 SnoopLogger::SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocketInterface> socket,
                          std::string snoop_dir_path, size_t max_packets_per_file,
                          size_t max_packets_per_buffer, const std::string& btsnoop_mode,
                          bool qualcomm_debug_log_enabled,
                          const std::chrono::milliseconds snooz_log_life_time,
-                         const std::chrono::milliseconds snooz_log_delete_alarm_interval,
-                         bool snoop_log_persists)
+                         const std::chrono::milliseconds snooz_log_delete_alarm_interval)
     : handler_(handler),
       btsnoop_mode_(btsnoop_mode),
       snooz_dir_path_(snoop_dir_path),
@@ -536,23 +513,18 @@ SnoopLogger::SnoopLogger(os::Handler* handler, std::unique_ptr<SnoopLoggerSocket
       qualcomm_debug_log_enabled_(qualcomm_debug_log_enabled),
       snooz_log_life_time_(snooz_log_life_time),
       snooz_log_delete_alarm_interval_(snooz_log_delete_alarm_interval),
-      snoop_log_persists(snoop_log_persists),
       btsnoop_socket_(std::move(socket)) {
   if (btsnoop_mode_ == kBtSnoopLogModeFiltered) {
     log::info("Snoop Logs filtered mode enabled");
     EnableFilters();
-    // delete unfiltered logs
+    // delete unfiltered and snooz logs
     SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, false);
-    // delete snooz logs
     SnoopLoggerFile::DeleteBtsnoozFiles(snoop_dir_path);
   } else if (btsnoop_mode_ == kBtSnoopLogModeFull) {
     log::info("Snoop Logs full mode enabled");
-    if (!snoop_log_persists) {
-      // delete filtered logs
-      SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, true);
-      // delete snooz logs
-      SnoopLoggerFile::DeleteBtsnoozFiles(snoop_dir_path);
-    }
+    // delete both filtered and snooz logs
+    SnoopLoggerFile::DeleteBtsnoopFiles(snoop_dir_path, true);
+    SnoopLoggerFile::DeleteBtsnoozFiles(snoop_dir_path);
   } else {
     log::info("Snoop Logs disabled");
     // delete both filtered and unfiltered logs
@@ -1300,9 +1272,7 @@ SnoopLogger::~SnoopLogger() {
   alarm_.reset();
 
   // delete any existing snooz logs
-  if (!snoop_log_persists) {
-    SnoopLoggerFile::DeleteBtsnoozFiles(snooz_dir_path_);
-  }
+  SnoopLoggerFile::DeleteBtsnoozFiles(snooz_dir_path_);
 
   log::verbose("SnoopLogger module stoped !!");
 }
@@ -1324,18 +1294,13 @@ size_t SnoopLogger::GetMaxPacketsPerFile() {
 }
 
 size_t SnoopLogger::GetMaxPacketsPerBuffer() {
-  // We want to use at most 256 KB memory for btsnooz log for release builds
-  // and 512 KB memory for userdebug/eng builds
-  size_t btsnooz_max_memory_usage_bytes = (is_debug_build() ? 1024 : 256) * 1024;
+  // We want to use at most 256 KB memory for btsnooz log
+  size_t btsnooz_max_memory_usage_bytes = 256 * 1024;
   // Calculate max number of packets based on max memory usage and max packet size
   return btsnooz_max_memory_usage_bytes / kDefaultBtSnoozMaxBytesPerPacket;
 }
 
 std::string SnoopLogger::GetCurrentSnoopMode() { return btsnoop_mode_; }
-
-bool SnoopLogger::IsBtSnoopLogPersisted() {
-  return is_debug_build() && os::GetSystemPropertyBool(kBtSnoopLogPersists, false);
-}
 
 bool SnoopLogger::IsQualcommDebugLogEnabled() {
   // Check system prop if the soc manufacturer is Qualcomm

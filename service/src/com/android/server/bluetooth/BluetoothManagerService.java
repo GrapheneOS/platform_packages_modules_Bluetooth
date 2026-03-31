@@ -301,6 +301,7 @@ public class BluetoothManagerService {
         } catch (RuntimeException e) {
             Log.e(TAG, "factoryReset: Failed to reset snoop log mode", e);
         }
+        BluetoothDebug.setupBluetoothDebugOptions();
 
         if (count == 10 || mState.oneOf(State.OFF)) {
             Log.e(TAG, "factoryReset(" + count + "): Set property to retry when Bluetooth start");
