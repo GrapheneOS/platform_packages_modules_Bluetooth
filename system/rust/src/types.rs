@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-//! Common Bluetooth data types.
+//! Common types used throughout the Bluetooth stack.
 
-/// Bluetooth address types.
 pub mod address;
+pub mod psm;
+pub mod uuid;
 
-pub use address::*;
+pub use address::Address;
+pub use psm::Psm;
+pub use uuid::Uuid;
