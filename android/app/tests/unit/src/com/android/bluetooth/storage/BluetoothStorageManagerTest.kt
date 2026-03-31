@@ -271,7 +271,7 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) {
     @Test
     fun initialize_withUnbondedDevice_removedFromDiskAtFirstEdit() =
         runTest(testDispatcher) {
-            doReturn(arrayOf(device1, device2)).whenever(adapterService).bondedDevices
+            doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices
             storageManager.setCustomMetadata(device1, key, value)
             storageManager.setCustomMetadata(device2, key, value)
 
@@ -281,7 +281,7 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) {
             // This can happens in two scenario:
             // 1. If the database on disk already contains unbonded devices from a previous version
             // 2. If the global database of bonded devices is manually updated
-            doReturn(emptyArray<BluetoothDevice>()).whenever(adapterService).bondedDevices
+            doReturn(emptySet<BluetoothDevice>()).whenever(adapterService).bondedDevices
             assertThat(storageManager.getCustomMetadata(device1, key)).isEqualTo(value)
             assertThat(storageManager.getCustomMetadata(device2, key)).isEqualTo(value)
 
