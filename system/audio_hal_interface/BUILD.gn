@@ -16,11 +16,11 @@
 
 static_library("audio_hal_interface") {
   sources = [
-    "a2dp_encoding_host.cc",
+    "a2dp_encoding_uipc.cc",
     "hearing_aid_software_encoding_host.cc",
     "hfp_client_interface_host.cc",
     "le_audio_peripheral_host.cc",
-    "le_audio_software_host.cc",
+    "le_audio_software_uipc.cc",
     "le_audio_software_host_transport.cc",
   ]
 
