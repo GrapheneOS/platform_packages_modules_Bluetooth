@@ -30,10 +30,53 @@ sysprop_library {
 cc_library_static {
     name: "libcom.android.sysprop.bluetooth.wrapped",
     host_supported: true,
+    srcs: [
+        "src/osi_properties.cc",
+        "src/system_properties_common.cc",
+    ],
+    target: {
+        android: {
+            srcs: ["src/system_properties_android.cc"],
+        },
+        host: {
+            srcs: ["src/system_properties_host.cc"],
+        },
+    },
+    export_include_dirs: [
+        "exported_include",
+        "include",
+    ],
+    static_libs: [
+        "libbluetooth_log",
+        "libbluetooth_types",
+    ],
     whole_static_libs: ["libcom.android.sysprop.bluetooth"],
-    export_include_dirs: ["exported_include"],
     export_static_lib_headers: ["libcom.android.sysprop.bluetooth"],
-    visibility: ["//packages/modules/Bluetooth/system:__subpackages__"],
+    visibility: ["//packages/modules/Bluetooth:__subpackages__"],
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
+}
+
+cc_library_static {
+    name: "libcom.android.sysprop.bluetooth.mock",
+    host_supported: true,
+    srcs: [
+        "src/osi_properties.cc",
+        "src/system_properties_common.cc",
+        "src/system_properties_host.cc",
+    ],
+    export_include_dirs: [
+        "exported_include",
+        "include",
+        "src",
+    ],
+    static_libs: [
+        "libbluetooth_log",
+        "libbluetooth_types",
+    ],
+    whole_static_libs: ["libcom.android.sysprop.bluetooth"],
+    export_static_lib_headers: ["libcom.android.sysprop.bluetooth"],
+    visibility: ["//packages/modules/Bluetooth:__subpackages__"],
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
 }

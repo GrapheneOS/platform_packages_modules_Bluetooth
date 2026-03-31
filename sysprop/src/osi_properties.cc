@@ -16,8 +16,6 @@
  *
  ******************************************************************************/
 
-#include "osi/include/properties.h"
-
 #include <string.h>
 
 #include <algorithm>
@@ -25,6 +23,7 @@
 #include <string>
 
 #include "os/system_properties.h"
+#include "osi/include/properties.h"
 
 #ifdef __ANDROID__
 #undef PROPERTY_VALUE_MAX
@@ -71,6 +70,10 @@ bool osi_property_get_bool(const char* key, bool default_value) {
   } else {
     return default_value;
   }
+}
+
+void osi_property_set_bool(const char* key, bool value) {
+  (void)bluetooth::os::SetSystemProperty(key, value ? "true" : "false");
 }
 
 std::vector<uint32_t> osi_property_get_uintlist(const char* key,

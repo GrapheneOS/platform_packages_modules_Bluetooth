@@ -14,42 +14,40 @@
  * limitations under the License.
  */
 
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
 #include "os/system_properties.h"
-
-#include <bluetooth/log.h>
-#include <bluetooth/types/string_helpers.h>
-#include <cutils/properties.h>
-
-#include <array>
-#include <cctype>
 
 namespace bluetooth {
 namespace os {
 
+namespace {
+std::mutex properties_mutex;
+std::unordered_map<std::string, std::string> properties;
+}  // namespace
+
 std::optional<std::string> GetSystemProperty(const std::string& property) {
-  std::array<char, PROPERTY_VALUE_MAX> value_array{0};
-  auto value_len = property_get(property.c_str(), value_array.data(), nullptr);
-  if (value_len <= 0) {
+  std::lock_guard<std::mutex> lock(properties_mutex);
+  auto iter = properties.find(property);
+  if (iter == properties.end()) {
     return std::nullopt;
   }
-  return std::string(value_array.data(), value_len);
+  return iter->second;
 }
 
 bool SetSystemProperty(const std::string& property, const std::string& value) {
-  if (value.size() >= PROPERTY_VALUE_MAX) {
-    log::error("Property value's maximum size is {}, but {} chars were given",
-               PROPERTY_VALUE_MAX - 1, value.size());
-    return false;
-  }
-  auto ret = property_set(property.c_str(), value.c_str());
-  if (ret != 0) {
-    log::error("Set property {} failed with error code {}", property, ret);
-    return false;
-  }
+  std::lock_guard<std::mutex> lock(properties_mutex);
+  properties.insert_or_assign(property, value);
   return true;
 }
 
-bool ClearSystemPropertiesForHost() { return false; }
+bool ClearSystemPropertiesForHost() {
+  std::lock_guard<std::mutex> lock(properties_mutex);
+  properties.clear();
+  return true;
+}
 
 }  // namespace os
 }  // namespace bluetooth

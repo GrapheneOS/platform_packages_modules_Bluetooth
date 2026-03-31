@@ -37,6 +37,7 @@
 #include "bta/test/bta_test_fixtures.h"
 #include "hci/controller_mock.h"
 #include "hci/le_rand_callback.h"
+#include "osi/include/properties.h"
 #include "stack/include/btm_status.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -46,7 +47,6 @@
 #include "test/mock/mock_main_shim_entry.h"
 #include "test/mock/mock_osi_alarm.h"
 #include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_osi_properties.h"
 
 #define TEST_BT com::android::bluetooth::flags
 
@@ -431,14 +431,14 @@ TEST_F(BtaDmCustomAlarmTest, bta_dm_sniff_cback) {
 TEST_F(BtaWithContextTest, sniff_offload_feature__test_sysprop) {
   // Expect not to trigger bta_dm_init_pm due to sysprop enabled
   // and reset the value of .srvc_id.
-  test::mock::osi_properties::osi_property_get_bool.return_value = true;
+  osi_property_set_bool("persist.bluetooth.sniff_offload.enabled", true);
   BTA_dm_on_hw_on("test_name");
   EXPECT_EQ(0, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();
 
   // Expect to trigger bta_dm_init_pm and init the value of .srvc_id to
   // BTA_ID_MAX due to sysprop disabled.
-  test::mock::osi_properties::osi_property_get_bool.return_value = false;
+  osi_property_set_bool("persist.bluetooth.sniff_offload.enabled", false);
   BTA_dm_on_hw_on("test_name");
   EXPECT_EQ((uint8_t)BTA_ID_MAX, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();

@@ -34,6 +34,7 @@
 #include "main/shim/entry.h"
 #include "main/shim/shim.h"
 #include "main/shim/stack.h"
+#include "osi/include/properties.h"
 #include "stack/btm/btm_security.h"
 #include "stack/include/bt_dev_class.h"
 #include "stack/include/btm_ble_api_types.h"
@@ -41,7 +42,6 @@
 #include "storage/storage_module.h"
 #include "test/common/mock_functions.h"
 #include "test/fake/fake_osi.h"
-#include "test/mock/mock_osi_properties.h"
 
 #define TEST_BT com::android::bluetooth::flags
 
@@ -218,14 +218,11 @@ TEST_F(BtifDmWithStackTest, btif_dm_get_local_class_of_device__default) {
   ASSERT_EQ(dev_class, kDevClassUnclassified);
 }
 
-std::string kClassOfDeviceText = "1,2,3";
+char const kClassOfDeviceText[] = "1,2,3";
 DEV_CLASS kClassOfDevice = {1, 2, 3};
+
 TEST_F(BtifDmWithStackTest, btif_dm_get_local_class_of_device__with_property) {
-  test::mock::osi_properties::osi_property_get.body = [](const char* /* key */, char* value,
-                                                         const char* /* default_value */) {
-    std::copy(kClassOfDeviceText.begin(), kClassOfDeviceText.end(), value);
-    return kClassOfDeviceText.size();
-  };
+  osi_property_set("bluetooth.device.class_of_device", kClassOfDeviceText);
 
   DEV_CLASS dev_class = btif_dm_get_local_class_of_device();
   if (dev_class != kClassOfDevice) {
@@ -234,7 +231,6 @@ TEST_F(BtifDmWithStackTest, btif_dm_get_local_class_of_device__with_property) {
     dev_class_with_bap[1] |= 0x01 << 6;
     ASSERT_EQ(dev_class, dev_class_with_bap);
   }
-  test::mock::osi_properties::osi_property_get = {};
 }
 
 // Static variables to hold callback results for tests.

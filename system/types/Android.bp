@@ -34,7 +34,6 @@ cc_test {
         "libbase",
         "libbluetooth_log",
         "libbluetooth_types",
-        "libcom.android.sysprop.bluetooth.wrapped",
         "libgmock",
         "libgtest",
         "libosi", // strlcpy

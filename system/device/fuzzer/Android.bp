@@ -55,7 +55,7 @@ cc_fuzz {
         "libbtcore",
         "libbtdevice",
         "libchrome",
-        "libcom.android.sysprop.bluetooth.wrapped",
+        "libcom.android.sysprop.bluetooth.mock",
         "libgmock",
         "libosi",
     ],

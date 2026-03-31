@@ -105,6 +105,7 @@ cc_library_shared {
         "libbte",
         "libbtif",
         "libchrome",
+        "libcom.android.sysprop.bluetooth.wrapped",
         "libcutils",
         "libevent",
         "libflags_rust_cpp_bridge",

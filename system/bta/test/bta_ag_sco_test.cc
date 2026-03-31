@@ -27,6 +27,7 @@
 #include "bta/ag/bta_ag_int.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "hci/controller_mock.h"
+#include "osi/include/properties.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -34,7 +35,6 @@
 #include "test/mock/mock_device_esco_parameters.h"
 #include "test/mock/mock_main_shim_entry.h"
 #include "test/mock/mock_osi_alarm.h"
-#include "test/mock/mock_osi_properties.h"
 
 using ::testing::Eq;
 using ::testing::Field;
@@ -150,7 +150,7 @@ using bluetooth::audio::hfp::testing::mock_hfp_client_interface::mock_offload_;
 using bluetooth::audio::hfp::testing::mock_hfp_client_interface::MockDecode;
 using bluetooth::audio::hfp::testing::mock_hfp_client_interface::MockEncode;
 using bluetooth::audio::hfp::testing::mock_hfp_client_interface::MockOffload;
-const std::string kPropHfpSoftwarePathEnabled = "bluetooth.hfp.software_datapath.enabled";
+const char kPropHfpSoftwarePathEnabled[] = "bluetooth.hfp.software_datapath.enabled";
 
 class BtaAgScoupdateCodecParametersFromProviderInfoTest : public Test {
 protected:
@@ -161,12 +161,6 @@ protected:
     mock_encode_ = std::make_unique<MockEncode>();
     mock_offload_ = std::make_unique<MockOffload>();
     set_mock_btm_client_interface(&btm_client_interface_);
-
-    test::mock::osi_properties::osi_property_get_bool.body = [this](const char* key,
-                                                                    bool default_value) {
-      return key == kPropHfpSoftwarePathEnabled ? prop_hfp_software_path_enabled_return_
-                                                : default_value;
-    };
   }
 
   void TearDown() override {
@@ -179,13 +173,11 @@ protected:
     mock_encode_.reset();
     mock_offload_.reset();
 
-    test::mock::osi_properties::osi_property_get_bool = {};
     com_android_bluetooth_flags_reset_flags();
 
     reset_mock_btm_client_interface();
   }
 
-  bool prop_hfp_software_path_enabled_return_;
   MockBtmClientInterface btm_client_interface_;
 };
 
@@ -219,7 +211,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, msbc_offload_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  prop_hfp_software_path_enabled_return_ = false;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
+
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
   tBTA_AG_SCB scb{
@@ -267,7 +260,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_offload_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  prop_hfp_software_path_enabled_return_ = false;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
+
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
   tBTA_AG_SCB scb{
@@ -307,7 +301,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, cvsd_software_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_HCI))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  prop_hfp_software_path_enabled_return_ = true;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
   tBTA_AG_SCB scb{
@@ -357,7 +352,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, msbc_software_path) {
                                           Eq(ESCO_CODING_FORMAT_TRANSPNT)))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  prop_hfp_software_path_enabled_return_ = true;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
   tBTA_AG_SCB scb{
@@ -408,7 +404,8 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_software_path) {
                                           Eq(ESCO_CODING_FORMAT_TRANSPNT)))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  prop_hfp_software_path_enabled_return_ = true;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
   tBTA_AG_SCB scb{
@@ -427,7 +424,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_software_path) {
 }
 
 TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_timeout_software_path) {
-  prop_hfp_software_path_enabled_return_ = true;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
   bta_ag_set_is_sco_managed_by_audio(true);
   bta_ag_api_set_active_device(kRawAddress);
 
@@ -487,7 +484,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
                    }},
           }));
 
-  prop_hfp_software_path_enabled_return_ = false;
+  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
   bta_ag_set_is_sco_managed_by_audio(true);
   bta_ag_api_set_active_device(kRawAddress);
 

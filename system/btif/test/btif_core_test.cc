@@ -45,6 +45,7 @@
 #include "hci/hci_layer_mock.h"
 #include "include/hardware/bluetooth.h"
 #include "include/hardware/bt_av.h"
+#include "osi/include/properties.h"
 #include "packet/base_packet_builder.h"
 #include "packet/bit_inserter.h"
 #include "packet/packet_view.h"
@@ -58,7 +59,6 @@
 #include "test/common/core_interface.h"
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_main_shim_entry.h"
-#include "test/mock/mock_osi_properties.h"
 #include "test/mock/mock_osi_thread.h"
 
 void gatt_set_debug_conn_state_cb(void (*)(const RawAddress&, bool, const tGATT_DISCONN_REASON)) {}
@@ -646,28 +646,6 @@ TEST_F(BtifUtilsTest, dump_rc_pdu) {
   ASSERT_TRUE(dump_rc_pdu(std::numeric_limits<uint8_t>::max()).starts_with("Unknown"));
 }
 
-auto get_properties = [](const char* key, char* value, const char* /* default_value */) -> size_t {
-  static bluetooth::bqr::BqrConfiguration config{
-          .report_action = bluetooth::bqr::REPORT_ACTION_ADD,
-          .quality_event_mask = 0x1ffff,  // Everything
-          .minimum_report_interval_ms = 1000,
-          .vnd_quality_mask = 29,
-          .vnd_trace_mask = 5,
-          .report_interval_multiple = 2,
-  };
-  if (std::string(key) == bluetooth::bqr::kpPropertyEventMask) {
-    std::string event_mask = std::to_string(config.quality_event_mask);
-    std::copy(event_mask.cbegin(), event_mask.cend(), value);
-    return event_mask.size();
-  }
-  if (std::string(key) == bluetooth::bqr::kpPropertyMinReportIntervalMs) {
-    std::string interval = std::to_string(config.minimum_report_interval_ms);
-    std::copy(interval.cbegin(), interval.cend(), value);
-    return interval.size();
-  }
-  return 0;
-};
-
 TEST_F(BtifCoreWithControllerTest, debug_dump_unconfigured) {
   int fds[2];
   ASSERT_EQ(0, socketpair(AF_LOCAL, SOCK_STREAM | SOCK_NONBLOCK, 0, fds));
@@ -697,7 +675,9 @@ protected:
     BtifCoreWithControllerTest::SetUp();
     bluetooth::hci::testing::mock_hci_layer_ =
             std::make_unique<bluetooth::hci::testing::MockHciLayer>();
-    test::mock::osi_properties::osi_property_get.body = get_properties;
+
+    osi_property_set(bluetooth::bqr::kpPropertyEventMask, std::to_string(0x1ffff).c_str());
+    osi_property_set(bluetooth::bqr::kpPropertyMinReportIntervalMs, "1000");
 
     std::promise<void> configuration_promise;
     auto configuration_done = configuration_promise.get_future();

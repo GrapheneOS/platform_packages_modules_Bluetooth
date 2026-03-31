@@ -24,6 +24,7 @@
 #include "device/include/interop.h"
 #include "device/include/interop_config.h"
 #include "osi/include/allocator.h"
+#include "osi/include/properties.h"
 #include "profile/avrcp/avrcp_config.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/avrc_defs.h"
@@ -35,7 +36,6 @@
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_osi_allocator.h"
-#include "test/mock/mock_osi_properties.h"
 
 #ifndef BT_DEFAULT_BUFFER_SIZE
 #define BT_DEFAULT_BUFFER_SIZE (4096 + 16)
@@ -257,9 +257,8 @@ protected:
                                                                       const std::string& key) {
       return btif_config_interface_.GetBinLength(section, key);
     };
-    test::mock::osi_properties::osi_property_get_bool.body =
-            [](const char* /* key */, bool /* default_value */) { return true; };
 
+    osi_property_set_bool("persist.bluetooth.dynamic_avrcp.enable", true);
     localIopMock = std::make_unique<IopMock>();
     localAvrcpVersionMock = std::make_unique<AvrcpVersionMock>();
     set_avrcp_attr(8, ATTR_ID_BT_PROFILE_DESC_LIST, UUID_SERVCLASS_AV_REMOTE_CONTROL, AVRC_REV_1_5);
@@ -271,7 +270,6 @@ protected:
     GetInterfaceToProfiles()->profileSpecific_HACK->AVRC_GetProfileVersion = nullptr;
     test::mock::btif_config::btif_config_get_bin_length = {};
     test::mock::btif_config::btif_config_get_bin = {};
-    test::mock::osi_properties::osi_property_get_bool = {};
 
     localIopMock.reset();
     localAvrcpVersionMock.reset();
@@ -540,9 +538,9 @@ TEST_F(StackSdpUtilsTest, dynamic_hfp_version_with_invalid_UUID) {
 
 TEST_F(StackSdpUtilsTest, check_HFP_version_change_fail) {
   RawAddress bdaddr(RawAddress::kEmpty);
+  osi_property_set_bool("persist.bluetooth.dynamic_avrcp.enable", false);
   set_hfp_attr(SDP_PROFILE_DESC_LENGTH, ATTR_ID_BT_PROFILE_DESC_LIST, UUID_HF_LSB);
-  test::mock::osi_properties::osi_property_get_bool.body =
-          [](const char* /* key */, bool /* default_value */) { return false; };
+
   EXPECT_CALL(*localIopMock, InteropMatchAddrOrName(INTEROP_HFP_1_7_ALLOWLIST, bdaddr,
                                                     &btif_storage_get_remote_device_property))
           .WillOnce(Return(false));
