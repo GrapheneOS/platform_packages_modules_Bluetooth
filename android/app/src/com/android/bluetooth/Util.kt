@@ -40,7 +40,6 @@ import android.bluetooth.BluetoothUtils
 import android.content.AttributionSource
 import android.content.Context
 import android.content.pm.PackageInfo
-import android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.GET_PERMISSIONS
 import android.location.LocationManager
@@ -483,24 +482,11 @@ object Util {
     fun Context.checkCallerHasPrivilegedPermission() =
         checkCallerHasPermission(BLUETOOTH_PRIVILEGED)
 
-    /** Returns `true` if the uid / packageName pair holds [BLUETOOTH_PRIVILEGED] */
+    /** Returns `true` if the uid holds [BLUETOOTH_PRIVILEGED] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
-    fun Context.checkPrivilegedPermission(packageName: String, uid: Int): Boolean {
-        val app = getPackageInfoAsUser(packageName, uid)
-
-        val permissions = app?.requestedPermissions ?: return false
-        val flags = app.requestedPermissionsFlags ?: return false
-
-        for (i in permissions.indices) {
-            if (
-                permissions[i] == BLUETOOTH_PRIVILEGED &&
-                    (flags[i] and REQUESTED_PERMISSION_GRANTED) != 0
-            ) {
-                return true
-            }
-        }
-        return false
-    }
+    fun Context.checkPrivilegedPermission(uid: Int) =
+        checkPermission(BLUETOOTH_PRIVILEGED, -1, uid) == PackageManager.PERMISSION_GRANTED
 
     private fun Context.getPackageInfoAsUser(packageName: String, uid: Int): PackageInfo? {
         return try {
