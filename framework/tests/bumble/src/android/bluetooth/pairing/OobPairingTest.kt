@@ -24,9 +24,9 @@ import android.bluetooth.PandoraDevice
 import android.bluetooth.StreamObserverSpliterator
 import android.bluetooth.Utils
 import android.bluetooth.adapter
-import android.bluetooth.cts.EnableBluetoothRule
 import android.bluetooth.pairing.utils.IntentReceiver
 import android.bluetooth.pairing.utils.TestUtil
+import android.bluetooth.test_utils.EnableBluetoothRule
 import android.bluetooth.toAddressBytes
 import android.bluetooth.toAddressString
 import android.content.Context

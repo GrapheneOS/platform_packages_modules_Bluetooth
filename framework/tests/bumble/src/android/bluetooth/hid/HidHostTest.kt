@@ -46,7 +46,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.PandoraDevice
 import android.bluetooth.VirtualOnly
 import android.bluetooth.adapter
-import android.bluetooth.cts.EnableBluetoothRule
+import android.bluetooth.test_utils.EnableBluetoothRule
 import android.bluetooth.toAddressBytes
 import android.content.BroadcastReceiver
 import android.content.Context
