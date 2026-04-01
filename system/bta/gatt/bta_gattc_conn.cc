@@ -34,6 +34,7 @@
 #include "hci/controller.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
+#include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_ble_api_types.h"
@@ -379,8 +380,12 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   };
 
   if (com_android_bluetooth_flags_le_subrate_manager()) {
-    stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->client_if, p_clcb->bda,
-                                           GATT_SUBRATE_MODE_OFF, 0, 0, 0);
+    if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->client_if)) {
+      log::debug("client_if:{} has request subrate in bda:{}",
+                 p_clcb->p_rcb->client_if, p_clcb->bda);
+      stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->client_if, p_clcb->bda,
+                                             GATT_SUBRATE_MODE_OFF, 0, 0, 0);
+    }
   }
 
   /* Disable notification registration for closed connection */

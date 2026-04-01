@@ -341,6 +341,25 @@ bool gatt_register_subrate_config(tGATT_IF client_if, const RawAddress& bd_addr,
     return true;
 }
 
+bool gatt_is_client_in_subrate_config(const RawAddress& bd_addr, tGATT_IF client_if) {
+    auto it = gatt_cb.subrate_info.find(bd_addr);
+    if (it == gatt_cb.subrate_info.end()) {
+        return false;
+    }
+
+    for (tGATT_SUBRATE_MODE mode : subrate_mode_priority_list) {
+        if (mode == GATT_SUBRATE_MODE_OFF) continue;
+        auto map_it = it->second.config_map.find(mode);
+        if (map_it != it->second.config_map.end()) {
+            const auto& clients = map_it->second;
+            if (std::find(clients.begin(), clients.end(), client_if) != clients.end()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool gatt_handle_subrate_cback_status(const RawAddress& bd_addr, uint16_t subrate_factor,
                                  uint16_t latency, uint16_t cont_num,
                                  uint16_t timeout, uint8_t status) {
