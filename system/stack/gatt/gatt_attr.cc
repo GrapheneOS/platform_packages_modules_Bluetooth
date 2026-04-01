@@ -290,15 +290,12 @@ static tGATT_STATUS read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VAL
     return GATT_READ_NOT_PERMIT;
   }
 
-  if (com_android_bluetooth_flags_gatt_add_cccd_on_service_changed() &&
-      handle == gatt_cb.handle_of_srv_changed_cccd) {
-    /* GATT_UUID_GATT_SRV_CHGD CCCD*/
+  if (handle == gatt_cb.handle_of_srv_changed_cccd) {
+    // GATT_UUID_GATT_SRV_CHGD CCCD
     log::verbose("Read: cccd of service changed");
     uint8_t* p = p_value->value;
-    /** Service changed for CCCD is always notified for all bonded devices regardless of the
-     * value of the CCCD. return it as 1 as if we are reaching here, It should be from
-     * a bonded device.
-     */
+    // Service changed for CCCD is always notified for all bonded devices regardless of the value of
+    // the CCCD. return it as 1 as if we are reaching here, It should be from a bonded device.
     UINT16_TO_STREAM(p, 0x0001);
     p_value->len = 2;
     return GATT_SUCCESS;
@@ -342,9 +339,8 @@ static tGATT_STATUS proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* v
     return GATT_WRITE_NOT_PERMIT;
   }
 
-  if (com_android_bluetooth_flags_gatt_add_cccd_on_service_changed() &&
-      handle == gatt_cb.handle_of_srv_changed_cccd) {
-    /* GATT_UUID_GATT_SRV_CHGD CCCD*/
+  if (handle == gatt_cb.handle_of_srv_changed_cccd) {
+    // GATT_UUID_GATT_SRV_CHGD CCCD
     log::verbose("Write: cccd of service changed");
     return GATT_SUCCESS;
   }
@@ -460,13 +456,11 @@ void gatt_profile_db_init(void) {
   service_changed_char.permissions = 0;
   service.push_back(service_changed_char);
 
-  if (com_android_bluetooth_flags_gatt_add_cccd_on_service_changed()) {
-    btgatt_db_element_t service_changed_desc;
-    service_changed_desc.uuid = srv_changed_desc_cccd_uuid;
-    service_changed_desc.type = BTGATT_DB_DESCRIPTOR;
-    service_changed_desc.permissions = GATT_PERM_WRITE | GATT_PERM_READ;
-    service.push_back(service_changed_desc);
-  }
+  btgatt_db_element_t service_changed_desc;
+  service_changed_desc.uuid = srv_changed_desc_cccd_uuid;
+  service_changed_desc.type = BTGATT_DB_DESCRIPTOR;
+  service_changed_desc.permissions = GATT_PERM_WRITE | GATT_PERM_READ;
+  service.push_back(service_changed_desc);
 
   btgatt_db_element_t server_supp_features_char;
   server_supp_features_char.uuid = svr_sup_feat_uuid;
@@ -494,16 +488,10 @@ void gatt_profile_db_init(void) {
   }
 
   gatt_cb.handle_of_h_r = service[1].attribute_handle;
-  if (com_android_bluetooth_flags_gatt_add_cccd_on_service_changed()) {
-    gatt_cb.handle_of_srv_changed_cccd = service[2].attribute_handle;
-    gatt_cb.handle_sr_supported_feat = service[3].attribute_handle;
-    gatt_cb.handle_cl_supported_feat = service[4].attribute_handle;
-    gatt_cb.handle_of_database_hash = service[5].attribute_handle;
-  } else {
-    gatt_cb.handle_sr_supported_feat = service[2].attribute_handle;
-    gatt_cb.handle_cl_supported_feat = service[3].attribute_handle;
-    gatt_cb.handle_of_database_hash = service[4].attribute_handle;
-  }
+  gatt_cb.handle_of_srv_changed_cccd = service[2].attribute_handle;
+  gatt_cb.handle_sr_supported_feat = service[3].attribute_handle;
+  gatt_cb.handle_cl_supported_feat = service[4].attribute_handle;
+  gatt_cb.handle_of_database_hash = service[5].attribute_handle;
 
   gatt_cb.gatt_svr_supported_feat_mask |= BLE_GATT_SVR_SUP_FEAT_EATT_BITMASK;
   gatt_cb.gatt_cl_supported_feat_mask |= BLE_GATT_CL_ANDROID_SUP_FEAT;
