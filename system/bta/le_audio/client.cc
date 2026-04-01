@@ -945,7 +945,7 @@ public:
                                             kLogAfCancel + "LocalSource",
                                             "s_state: " + ToString(audio_sender_state_));
 
-    audio_sender_state_ = AudioState::IDLE;
+    SetAudioSenderState(AudioState::IDLE);
   }
 
   void CancelLocalAudioSinkStreamingRequest() {
@@ -955,7 +955,7 @@ public:
                                             kLogAfCancel + "LocalSink",
                                             "s_state: " + ToString(audio_receiver_state_));
 
-    audio_receiver_state_ = AudioState::IDLE;
+    SetAudioReceiverState(AudioState::IDLE);
   }
 
   void CancelStreamingRequest() {
@@ -1260,11 +1260,11 @@ public:
     groupStateMachine_->StopStream(group);
     if (com_android_bluetooth_flags_leaudio_fix_stop_stream_race() && group->IsReleasing()) {
       if (audio_sender_state_ != AudioState::IDLE) {
-        audio_sender_state_ = AudioState::RELEASING;
+        SetAudioSenderState(AudioState::RELEASING);
       }
 
       if (audio_receiver_state_ != AudioState::IDLE) {
-        audio_receiver_state_ = AudioState::RELEASING;
+        SetAudioReceiverState(AudioState::RELEASING);
       }
     }
   }
@@ -1782,12 +1782,12 @@ public:
               ToString(audio_sender_state_), ToString(audio_receiver_state_));
     if (audio_sender_state_ > AudioState::IDLE) {
       StreamSuspended(bluetooth::le_audio::types::kLeAudioDirectionSink);
-      audio_sender_state_ = AudioState::IDLE;
+      SetAudioSenderState(AudioState::IDLE);
     }
 
     if (audio_receiver_state_ > AudioState::IDLE) {
       StreamSuspended(bluetooth::le_audio::types::kLeAudioDirectionSource);
-      audio_receiver_state_ = AudioState::IDLE;
+      SetAudioReceiverState(AudioState::IDLE);
     }
 
     auto group = aseGroups_.FindById(group_id);
@@ -4390,7 +4390,7 @@ public:
             kLogBtCallAf, active_group_id_, RawAddress::kEmpty, kLogAfResumeConfirm + "LocalSource",
             "s_state: " + ToString(audio_sender_state_) + "-> STARTED");
 
-    audio_sender_state_ = AudioState::STARTED;
+    SetAudioSenderState(AudioState::STARTED);
   }
 
   void ConfirmLocalAudioSinkStreamingRequest() {
@@ -4400,7 +4400,7 @@ public:
             kLogBtCallAf, active_group_id_, RawAddress::kEmpty, kLogAfResumeConfirm + "LocalSink",
             "r_state: " + ToString(audio_receiver_state_) + "-> STARTED");
 
-    audio_receiver_state_ = AudioState::STARTED;
+    SetAudioReceiverState(AudioState::STARTED);
   }
 
   void ConfirmLocalAudioSourceStartRequestAndUpdateConfig(LeAudioDeviceGroup* group,
@@ -4844,7 +4844,7 @@ public:
     switch (audio_sender_state_) {
       case AudioState::READY_TO_START:
       case AudioState::STARTED:
-        audio_sender_state_ = AudioState::READY_TO_RELEASE;
+        SetAudioSenderState(AudioState::READY_TO_RELEASE);
         break;
       case AudioState::RELEASING:
         return;
@@ -5057,7 +5057,7 @@ public:
             /* Let's set it before the OnAudioResume() as it is important in case group is already
              * in QoS Configured state so the state machine can get enabled directions correctly.
              */
-            audio_sender_state_ = AudioState::READY_TO_START;
+            SetAudioSenderState(AudioState::READY_TO_START);
 
             /* Stream is not started. Try to do it.*/
             if (!OnAudioResume(group, bluetooth::le_audio::types::kLeAudioDirectionSource)) {
@@ -5065,7 +5065,7 @@ public:
             }
             break;
           case AudioState::READY_TO_START:
-            audio_sender_state_ = AudioState::READY_TO_START;
+            SetAudioSenderState(AudioState::READY_TO_START);
             if (!group->IsDirectionAvailableForConfiguration(
                         upcoming_configuration_context_type,
                         bluetooth::le_audio::types::kLeAudioDirectionSink)) {
@@ -5081,7 +5081,7 @@ public:
             }
             break;
           case AudioState::STARTED:
-            audio_sender_state_ = AudioState::READY_TO_START;
+            SetAudioSenderState(AudioState::READY_TO_START);
             /* If signalling part is completed trigger start sending audio
              * here, otherwise it'll be called on group streaming state callback
              */
@@ -5117,11 +5117,11 @@ public:
             /* Group is reconfiguring, reassing state and wait for
              * the stream to be configured
              */
-            audio_sender_state_ = audio_receiver_state_;
+            SetAudioSenderState(audio_receiver_state_);
             break;
           case AudioState::READY_TO_RELEASE:
             /* If the other direction is streaming we can start sending audio */
-            audio_sender_state_ = AudioState::READY_TO_START;
+            SetAudioSenderState(AudioState::READY_TO_START);
 
             if (group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
               if (group->IsDirectionAvailableForConfiguration(
@@ -5180,7 +5180,7 @@ public:
           case AudioState::IDLE:
           case AudioState::READY_TO_RELEASE:
             StopSuspendTimeout();
-            audio_sender_state_ = AudioState::READY_TO_START;
+            SetAudioSenderState(AudioState::READY_TO_START);
             if (!isDynamicDirectionsEnabled(group) ||
                 (group->GetActiveEnabledDirections() &
                  bluetooth::le_audio::types::kLeAudioDirectionSink)) {
@@ -5228,7 +5228,7 @@ public:
     switch (audio_receiver_state_) {
       case AudioState::READY_TO_START:
       case AudioState::STARTED:
-        audio_receiver_state_ = AudioState::READY_TO_RELEASE;
+        SetAudioReceiverState(AudioState::READY_TO_RELEASE);
         break;
       case AudioState::RELEASING:
         return;
@@ -5405,13 +5405,13 @@ public:
             /* Let's set it before the OnAudioResume() as it is important in case group is already
              * in QoS Configured state so the state machine can get enabled directions correctly.
              */
-            audio_receiver_state_ = AudioState::READY_TO_START;
+            SetAudioReceiverState(AudioState::READY_TO_START);
             if (!OnAudioResume(group, bluetooth::le_audio::types::kLeAudioDirectionSink)) {
               CancelLocalAudioSinkStreamingRequest();
             }
             break;
           case AudioState::READY_TO_START:
-            audio_receiver_state_ = AudioState::READY_TO_START;
+            SetAudioReceiverState(AudioState::READY_TO_START);
             if (!group->IsDirectionAvailableForConfiguration(
                         configuration_context_type_,
                         bluetooth::le_audio::types::kLeAudioDirectionSource)) {
@@ -5426,7 +5426,7 @@ public:
             }
             break;
           case AudioState::STARTED:
-            audio_receiver_state_ = AudioState::READY_TO_START;
+            SetAudioReceiverState(AudioState::READY_TO_START);
             /* If signalling part is completed trigger start receiving audio
              * here, otherwise it'll be called on group streaming state callback
              */
@@ -5460,12 +5460,12 @@ public:
             /* Group is reconfiguring, reassing state and wait for
              * the stream to be configured
              */
-            audio_receiver_state_ = audio_sender_state_;
+            SetAudioReceiverState(audio_sender_state_);
             break;
           case AudioState::READY_TO_RELEASE:
             /* If the other direction is streaming we can start receiving audio
              */
-            audio_receiver_state_ = AudioState::READY_TO_START;
+            SetAudioReceiverState(AudioState::READY_TO_START);
 
             if (group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
               if (group->IsDirectionAvailableForConfiguration(
@@ -5520,7 +5520,7 @@ public:
           case AudioState::IDLE:
           case AudioState::READY_TO_START:
           case AudioState::READY_TO_RELEASE:
-            audio_receiver_state_ = AudioState::READY_TO_START;
+            SetAudioReceiverState(AudioState::READY_TO_START);
             StopSuspendTimeout();
             if (!isDynamicDirectionsEnabled(group) ||
                 (group->GetActiveEnabledDirections() &
@@ -6766,8 +6766,8 @@ public:
         log::warn("Group {} is doing autonomous release, make it inactive", group_id);
         if (group) {
           handleAutonomouseStreamRelease(group);
-          audio_sender_state_ = AudioState::IDLE;
-          audio_receiver_state_ = AudioState::IDLE;
+          SetAudioSenderState(AudioState::IDLE);
+          SetAudioReceiverState(AudioState::IDLE);
         }
         break;
       case GroupStreamStatus::RELEASING:
@@ -6785,19 +6785,19 @@ public:
           log::error("Internal state machine error for group {}", group_id);
           group->PrintDebugState();
           groupSetAndNotifyInactive(/* autonomous_inactive */ false);
-          audio_sender_state_ = AudioState::IDLE;
-          audio_receiver_state_ = AudioState::IDLE;
+          SetAudioSenderState(AudioState::IDLE);
+          SetAudioReceiverState(AudioState::IDLE);
           return;
         }
 
         /* Releasing state shall be always set here, because we do support only single group
          * streaming at the time.  */
         if (audio_sender_state_ != AudioState::IDLE) {
-          audio_sender_state_ = AudioState::RELEASING;
+          SetAudioSenderState(AudioState::RELEASING);
         }
 
         if (audio_receiver_state_ != AudioState::IDLE) {
-          audio_receiver_state_ = AudioState::RELEASING;
+          SetAudioReceiverState(AudioState::RELEASING);
         }
 
         if (is_active_group_operation) {
@@ -6820,6 +6820,22 @@ public:
       return;
     }
     group->UpdateCisConfiguration(direction);
+  }
+
+  void SetAudioSenderState(AudioState state) {
+    if (audio_sender_state_ == state) {
+      return;
+    }
+    log::info("audio_sender_state_ changed from {} to {}", audio_sender_state_, state);
+    audio_sender_state_ = state;
+  }
+
+  void SetAudioReceiverState(AudioState state) {
+    if (audio_receiver_state_ == state) {
+      return;
+    }
+    log::info("audio_receiver_state_ changed from {} to {}", audio_receiver_state_, state);
+    audio_receiver_state_ = state;
   }
 
 private:
