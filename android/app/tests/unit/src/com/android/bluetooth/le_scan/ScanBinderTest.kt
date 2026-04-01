@@ -134,7 +134,7 @@ class ScanBinderTest {
 
     @Test
     @DisableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
-    fun registerAndStartScan_doesNotFailEarly() {
+    fun registerAndStartScan_withoutLocationPermission() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
@@ -148,7 +148,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
-    fun registerAndStartScan_withoutLocationPermission_failsEarly() {
+    fun registerAndStartScan_withoutLocationPermission_failsRegistration() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
@@ -163,7 +163,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_afterCleanup_callsOnScannerRegisteredFailed() {
+    fun registerAndStartScan_afterCleanup_failsRegistration() {
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
@@ -225,7 +225,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_whenAdapterIsBleOn_failsWithoutPrivilegedPermission() {
+    fun registerAndStartScan_whenAdapterIsBleOnWithoutPermission_failsInternalError() {
         doReturn(State.BLE_ON).whenever(adapterService).state
         doReturn(PERMISSION_SOFT_DENIED)
             .whenever(adapterService)
@@ -293,7 +293,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerAndStartScan_noHardwareResources_failsEarly() {
+    fun registerAndStartScan_noHardwareResources_failsOutOfHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         val callback = mock<IScannerCallback>()
@@ -307,7 +307,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerAndStartScan_withHardwareResources_succeeds() {
+    fun registerAndStartScan_withHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         val callback = mock<IScannerCallback>()
@@ -333,7 +333,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerPiAndStartScan_noHardwareResources_returnsError() {
+    fun registerPiAndStartScan_noHardwareResources_returnsOutOfHardwareResources() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
@@ -346,7 +346,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerPiAndStartScan_withHardwareResources_succeeds() {
+    fun registerPiAndStartScan_withHardwareResources() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
@@ -361,7 +361,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun stopScan_withScannerId() {
+    fun stopScan() {
         val scannerId = 1
 
         binder.stopScan(scannerId, source)
@@ -369,7 +369,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun stopScan_withIntent() {
+    fun stopScanForIntent() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
 
         binder.stopScanForIntent(intent, source)
@@ -430,7 +430,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_withTdsFilterAndSupported_doesNotThrow() {
+    fun registerAndStartScan_withTdsFilterAndSupported() {
         doReturn(BluetoothStatusCodes.FEATURE_SUPPORTED)
             .whenever(adapterService)
             .offloadedTransportDiscoveryDataScanSupported
@@ -446,7 +446,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_withTdsFilterAndNotSupported_throwsException() {
+    fun registerAndStartScan_withTdsFilterAndNotSupported_throwsIllegalArgumentException() {
         doReturn(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
             .whenever(adapterService)
             .offloadedTransportDiscoveryDataScanSupported
