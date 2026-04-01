@@ -16,6 +16,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <flag_macros.h>
 #include <gmock/gmock.h>
@@ -54,7 +55,6 @@
 #include "mock_csis_client.h"
 #include "mock_device_groups.h"
 #include "mock_state_machine.h"
-#include "osi/include/properties.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_iso_api.h"
 #include "stack/include/btm_status.h"
@@ -13589,7 +13589,7 @@ TEST_F(UnicastTest, NotifyAboutGroupTunrnedIdleEnabled) {
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
 
-  osi_property_set_bool(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall, true);
+  bluetooth::os::SetSystemProperty(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall, "true");
 
   SetSampleDatabaseEarbudsValid(1, test_address0, codec_spec_conf::kLeAudioLocationStereo,
                                 codec_spec_conf::kLeAudioLocationStereo, default_channel_cnt,
@@ -13647,7 +13647,7 @@ TEST_F(UnicastTest, NotifyAboutGroupTunrnedIdleEnabled) {
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
 
   LeAudioClient::Get()->SetInCall(false);
-  osi_property_set_bool(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall, false);
+  bluetooth::os::SetSystemProperty(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall, "false");
 }
 
 TEST_F(UnicastTest, NotifyAboutGroupTunrnedIdleDisabled) {
@@ -15724,7 +15724,7 @@ protected:
 
   void TearDown() override {
     UnicastTest::TearDown();
-    osi_property_set_bool(kPropGmapEnabled, false);
+    bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
     com_android_bluetooth_flags_reset_flags();
   }
 };
@@ -15742,14 +15742,14 @@ protected:
 
   void TearDown() override {
     UnicastTestCsis::TearDown();
-    osi_property_set_bool(kPropGmapEnabled, false);
+    bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
     com_android_bluetooth_flags_reset_flags();
   }
 };
 
 TEST_F(UnicastTestGmap, GmapServiceDiscovery) {
   log::info("Start with GMAP disabled");
-  osi_property_set_bool(kPropGmapEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
 
   log::info("Setup the remote device");
   uint16_t conn_id = 1;
@@ -15796,7 +15796,7 @@ TEST_F(UnicastTestGmap, GmapServiceDiscovery) {
 }
 
 TEST_F(UnicastTestGmap, MicrophoneOnlyGameStreaming) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   log::info("Setup the remote device");
   uint16_t conn_id = 1;
@@ -15855,7 +15855,7 @@ TEST_F(UnicastTestGmap, MicrophoneOnlyGameStreaming) {
 }
 
 TEST_F(UnicastTestGmapCsis, ChangeConfigurationContextType_cigConfigurationChangesToLive) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -15930,7 +15930,7 @@ TEST_F(UnicastTestGmapCsis, ChangeConfigurationContextType_cigConfigurationChang
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnSink) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -15977,7 +15977,7 @@ TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnSink) {
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSource_ResumeMic) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16038,7 +16038,7 @@ TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSource_ResumeMic) {
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSink_ResumeMedia) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16100,7 +16100,7 @@ TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSink_ResumeMedia) {
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSource_ResumeMicFailed) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16163,7 +16163,7 @@ TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSource_ResumeMicFailed
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSink_ResumeMediaFailed) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16228,7 +16228,7 @@ TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnRemoteSink_ResumeMediaFailed
 
 TEST_F(UnicastTestGmapCsis,
        StartConversational_ToggleLocalSourceSuspend_ResumeLocalSource_ThenSinkResume) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16318,7 +16318,7 @@ TEST_F(UnicastTestGmapCsis,
 
 TEST_F(UnicastTestGmapCsis,
        StartConversational_ToggleLocalSinkSuspend_ResumeLocalSink_ThenSourceResume) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16405,7 +16405,7 @@ TEST_F(UnicastTestGmapCsis,
 }
 
 TEST_F(UnicastTestGmapCsis, LiveRecordingSuspendedOnSink_BlockMedia) {
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
   group_id_1_size_ = 2;
   group_id_1_ = 2;
 
@@ -16539,7 +16539,7 @@ TEST_F(UnicastTestGmap, GroupSetActive_DuringPhoneCall_ThenResume) {
 
 TEST_F(UnicastTestGmap, TesConversationalPlusGameTmapPrio) {
   // Prioritize TMAP
-  osi_property_set_bool(kPropGmapEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -16661,7 +16661,7 @@ TEST_F(UnicastTestGmap, TesConversationalPlusGameTmapPrio) {
 
 TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio) {
   // Prioritize GMAP
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -16787,7 +16787,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio) {
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio) {
   // Prioritize TMAP
-  osi_property_set_bool(kPropGmapEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -16914,7 +16914,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio) {
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio) {
   // Prioritize GMAP
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -17041,7 +17041,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio) {
 // Start SetInGame tests
 TEST_F(UnicastTestGmap, TestConversationalPlusGameTmapPrio_SetInGame) {
   // Prioritize TMAP
-  osi_property_set_bool(kPropGmapEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -17165,7 +17165,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameTmapPrio_SetInGame) {
 
 TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio_SetInGame) {
   // Prioritize GMAP
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -17293,7 +17293,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio_SetInGame) {
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio_SetInGame) {
   // Prioritize TMAP
-  osi_property_set_bool(kPropGmapEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "false");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -17424,7 +17424,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio_SetInGame) {
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
   // Prioritize GMAP
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;
@@ -17554,7 +17554,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_thenSwitchBackToUnidirectionalGame) {
   // Prioritize GMAP
-  osi_property_set_bool(kPropGmapEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;

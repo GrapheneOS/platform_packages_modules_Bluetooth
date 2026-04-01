@@ -32,7 +32,6 @@
 #include "bta_gatt_queue.h"
 #include "ccp/ccp_types.h"
 #include "hardware/bt_le_audio.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_sec_api.h"

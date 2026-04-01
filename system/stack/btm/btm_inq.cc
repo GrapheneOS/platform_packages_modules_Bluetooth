@@ -28,6 +28,7 @@
 #include "stack/include/btm_inq.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -238,7 +239,9 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
 static void btm_set_eir_uuid(const uint8_t* p_eir, tBTM_INQ_RESULTS* p_results);
 static void btm_process_cancel_complete(tHCI_STATUS status, uint8_t mode);
 static void on_incoming_hci_event(EventView event);
-static bool is_inquery_by_rssi() { return osi_property_get_bool(PROPERTY_INQ_BY_RSSI, false); }
+static bool is_inquery_by_rssi() {
+  return bluetooth::os::GetSystemPropertyBool(PROPERTY_INQ_BY_RSSI, false);
+}
 
 /*******************************************************************************
  *

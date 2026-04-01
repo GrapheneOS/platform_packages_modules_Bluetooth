@@ -12,4 +12,9 @@
 #include "hardware/bt_sock.h"
 
 // Sysprops
+#include <bluetooth/sysprop.h>
 #include "osi/include/properties.h"
+
+static inline bool osi_property_get_bool(const char* key, bool default_value) {
+  return bluetooth::os::GetSystemPropertyBool(key, default_value);
+}

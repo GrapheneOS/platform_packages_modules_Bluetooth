@@ -37,7 +37,6 @@
 #include "bta_gatt_queue.h"
 #include "hardware/bt_common_types.h"
 #include "include/hardware/bt_gmap.h"
-#include "osi/include/properties.h"
 #include "stack/include/gatt_api.h"
 
 using bluetooth::Uuid;
@@ -58,7 +57,7 @@ std::bitset<8> GmapServer::UGG_feature_ =
         static_cast<uint8_t>(bluetooth::gmap::UGGFeatureBitMask::MultisinkFeatureSupport);
 
 bool GmapServer::IsGmapServerEnabled() {
-  bool system_prop = osi_property_get_bool("bluetooth.profile.gmap.enabled", false);
+  bool system_prop = bluetooth::os::GetSystemPropertyBool("bluetooth.profile.gmap.enabled", false);
   bool is_gmap_supported_in_software_datapath =
           android::sysprop::bluetooth::LeAudio::is_software_datapath_supported_test().value_or(
                   false);

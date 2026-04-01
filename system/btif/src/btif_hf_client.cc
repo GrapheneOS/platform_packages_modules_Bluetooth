@@ -47,6 +47,7 @@
 #include "btif_hf_client.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <hardware/bluetooth.h>
 #include <hardware/bt_hf_client.h>
@@ -61,7 +62,6 @@
 #include "btif_profile_queue.h"
 #include "btif_status.h"
 #include "btif_util.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_uuid16.h"
 
 /*******************************************************************************
@@ -1109,7 +1109,7 @@ BtStatus btif_hf_client_execute_service(bool b_enable) {
   tBTA_HF_CLIENT_FEAT features = get_default_hf_client_features();
   uint16_t hfp_version = get_default_hfp_version();
   if (hfp_version >= HFP_VERSION_1_9 &&
-      osi_property_get_bool("bluetooth.hfp.swb.supported", false)) {
+      bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.swb.supported", false)) {
     features |= BTA_HF_CLIENT_FEAT_SWB;
   }
   if (hfp_version >= HFP_VERSION_1_7) {

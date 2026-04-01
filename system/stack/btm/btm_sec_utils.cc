@@ -19,10 +19,10 @@
 #include "btm_sec_utils.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include "btif/include/btif_storage.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_device_record.h"
 #include "stack/include/bt_dev_class.h"
@@ -32,8 +32,8 @@ using namespace bluetooth;
 bool concurrentPeerAuthIsEnabled() {
   // Was previously named BTM_DISABLE_CONCURRENT_PEER_AUTH.
   // Renamed to ENABLED for homogeneity with system properties
-  static const bool sCONCURRENT_PEER_AUTH_IS_ENABLED =
-          osi_property_get_bool("bluetooth.btm.sec.concurrent_peer_auth.enabled", true);
+  static const bool sCONCURRENT_PEER_AUTH_IS_ENABLED = bluetooth::os::GetSystemPropertyBool(
+          "bluetooth.btm.sec.concurrent_peer_auth.enabled", true);
   return sCONCURRENT_PEER_AUTH_IS_ENABLED;
 }
 
@@ -44,7 +44,7 @@ bool concurrentPeerAuthIsEnabled() {
  * peer.
  */
 bool handleUnexpectedEncryptionChange() {
-  static const bool sHandleUnexpectedEncryptionChange = osi_property_get_bool(
+  static const bool sHandleUnexpectedEncryptionChange = bluetooth::os::GetSystemPropertyBool(
           "bluetooth.btm.sec.handle_unexpected_encryption_change.enabled", false);
   return sHandleUnexpectedEncryptionChange;
 }

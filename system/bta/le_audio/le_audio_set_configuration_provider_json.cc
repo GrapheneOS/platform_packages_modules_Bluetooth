@@ -39,7 +39,6 @@
 #include "flatbuffers/vector.h"
 #include "le_audio/le_audio_types.h"
 #include "le_audio_set_configuration_provider.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_iso_api_types.h"
 
 using bluetooth::le_audio::types::AseConfiguration;

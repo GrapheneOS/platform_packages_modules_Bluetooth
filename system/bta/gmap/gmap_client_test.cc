@@ -17,6 +17,7 @@
 #include "bta/le_audio/gmap_client.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -24,7 +25,6 @@
 
 #include "bta/le_audio/le_audio_types.h"
 #include "fake_osi.h"
-#include "osi/include/properties.h"
 
 using bluetooth::le_audio::GmapClient;
 using ::testing::_;
@@ -89,10 +89,10 @@ TEST_F(GmapClientTest, test_is_gmap_client_enabled) {
   GmapClient::UpdateGmapOffloaderSupport(false);
   ASSERT_EQ(GmapClient::IsGmapClientEnabled(), false);
 
-  osi_property_set_bool(kGmapEnabledSysProp, true);
+  bluetooth::os::SetSystemProperty(kGmapEnabledSysProp, "true");
 
   GmapClient::UpdateGmapOffloaderSupport(true);
 
   ASSERT_EQ(GmapClient::IsGmapClientEnabled(), true);
-  osi_property_set_bool(kGmapEnabledSysProp, false);
+  bluetooth::os::SetSystemProperty(kGmapEnabledSysProp, "false");
 }

@@ -33,7 +33,6 @@
 #include "main/shim/helpers.h"
 #include "main/shim/stack.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_device_record.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/include/bt_hdr.h"
@@ -75,7 +74,8 @@ void bluetooth::shim::ACL_SendConnectionParameterUpdateRequest(
 void bluetooth::shim::ACL_ConfigureLePrivacy(bool is_le_privacy_enabled) {
   hci::LeAddressManager::AddressPolicy address_policy =
           hci::LeAddressManager::AddressPolicy::USE_PUBLIC_ADDRESS;
-  if (osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, is_le_privacy_enabled)) {
+  if (bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED,
+                                           is_le_privacy_enabled)) {
     address_policy = hci::LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS;
   }
 

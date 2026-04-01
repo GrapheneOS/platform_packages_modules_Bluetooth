@@ -35,7 +35,6 @@
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "device/include/interop.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/btm/btm_device_record.h"
@@ -1242,7 +1241,7 @@ static tBTM_STATUS btm_ble_br_keys_req(BtmDevice* p_device, tBTM_LE_IO_REQ* p_da
           .resp_keys = SMP_BR_SEC_DEFAULT_KEY,
   };
 
-  if (osi_property_get_bool(kPropertyCtkdDisableCsrkDistribution, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropertyCtkdDisableCsrkDistribution, false)) {
     p_data->init_keys &= (~SMP_SEC_KEY_TYPE_CSRK);
     p_data->resp_keys &= (~SMP_SEC_KEY_TYPE_CSRK);
   }

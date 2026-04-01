@@ -583,7 +583,8 @@ bool BTM_BleConfigPrivacy(bool privacy_mode) {
     btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_PUBLIC;
     /* Allow host use random address when privacy
      * mode is not enabled by setting the sysprop true */
-    if (osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, privacy_mode)) {
+    if (bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED,
+                                             privacy_mode)) {
       btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_RANDOM;
     }
     btm_cb.ble_ctr_cb.privacy_mode = BTM_PRIVACY_NONE;
@@ -594,7 +595,8 @@ bool BTM_BleConfigPrivacy(bool privacy_mode) {
     btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_RANDOM;
     /* Allow host use public address when privacy
      * mode is enabled by setting the sysprop false */
-    if (!osi_property_get_bool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED, privacy_mode)) {
+    if (!bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_OWN_ADDRESS_ENABLED,
+                                              privacy_mode)) {
       btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_PUBLIC;
     }
 

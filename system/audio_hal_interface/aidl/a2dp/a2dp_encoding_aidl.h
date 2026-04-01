@@ -23,7 +23,6 @@
 #include "a2dp_encoding.h"
 #include "common/message_loop_thread.h"
 #include "hardware/bt_av.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_constants.h"
 #include "stack/include/a2dp_sbc_constants.h"
 

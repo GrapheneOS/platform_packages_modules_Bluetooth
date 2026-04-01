@@ -30,6 +30,7 @@
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -47,7 +48,6 @@
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sco_hfp_hal.h"
 #include "stack/btm/internal/btm_api.h"
@@ -319,8 +319,8 @@ static void btm_esco_conn_rsp(uint16_t sco_inx, uint8_t hci_status, const RawAdd
     /* Use Enhanced Synchronous commands if supported */
     if (bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION) &&
-        !osi_property_get_bool(kPropertyDisableEnhancedConnection,
-                               kDefaultDisableEnhancedConnection)) {
+        !bluetooth::os::GetSystemPropertyBool(kPropertyDisableEnhancedConnection,
+                                              kDefaultDisableEnhancedConnection)) {
       log::verbose(
               "txbw 0x{:x}, rxbw 0x{:x}, lat 0x{:x}, retrans 0x{:02x}, pkt "
               "0x{:04x}, path {}",
@@ -634,8 +634,8 @@ static tBTM_STATUS btm_send_connect_request(uint16_t acl_handle, enh_esco_params
     /* Use Enhanced Synchronous commands if supported */
     if (bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION) &&
-        !osi_property_get_bool(kPropertyDisableEnhancedConnection,
-                               kDefaultDisableEnhancedConnection)) {
+        !bluetooth::os::GetSystemPropertyBool(kPropertyDisableEnhancedConnection,
+                                              kDefaultDisableEnhancedConnection)) {
       log::info("Sending enhanced SCO connect request over handle:0x{:04x}", acl_handle);
       log::info(
               "enhanced parameter list txbw=0x{:x}, rxbw=0x{}, latency_ms=0x{}, "
@@ -1492,8 +1492,8 @@ static tBTM_STATUS BTM_ChangeEScoLinkParms(uint16_t sco_inx, tBTM_CHG_ESCO_PARAM
     /* Use Enhanced Synchronous commands if supported */
     if (bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION) &&
-        !osi_property_get_bool(kPropertyDisableEnhancedConnection,
-                               kDefaultDisableEnhancedConnection)) {
+        !bluetooth::os::GetSystemPropertyBool(kPropertyDisableEnhancedConnection,
+                                              kDefaultDisableEnhancedConnection)) {
       btsnd_hcic_enhanced_set_up_synchronous_connection(p_sco->hci_handle, p_setup);
       p_setup->packet_types = saved_packet_types;
     } else { /* Use older command */

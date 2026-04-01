@@ -35,6 +35,7 @@
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/metric_id_api.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/string_helpers.h>
 #include <bluetooth/types/uuid.h>
@@ -1429,8 +1430,8 @@ static void btif_dm_search_devices_evt(tBTA_DM_SEARCH_EVT event, tBTA_DM_SEARCH*
         log::debug("Ignore device properties from discovery results for the bonded device: {}[{}]",
                    bdaddr, AddressTypeText(addr_type));
 
-        bool restrict_report =
-                osi_property_get_bool("bluetooth.restrict_discovered_device.enabled", false);
+        bool restrict_report = bluetooth::os::GetSystemPropertyBool(
+                "bluetooth.restrict_discovered_device.enabled", false);
         if (restrict_report && p_search_data->inq_res.device_type == BT_DEVICE_TYPE_BLE &&
             !ble_evt_type_is_connectable(p_search_data->inq_res.ble_evt_type)) {
           log::debug("Ble device {}[{}] is not connectable", bdaddr, AddressTypeText(addr_type));
@@ -1598,8 +1599,8 @@ static void btif_dm_search_devices_evt(tBTA_DM_SEARCH_EVT event, tBTA_DM_SEARCH*
         status = btif_storage_set_remote_addr_type(bdaddr, addr_type);
         ASSERTC(status == BT_STATUS_SUCCESS, "failed to save remote addr type (inquiry)", status);
 
-        bool restrict_report =
-                osi_property_get_bool("bluetooth.restrict_discovered_device.enabled", false);
+        bool restrict_report = bluetooth::os::GetSystemPropertyBool(
+                "bluetooth.restrict_discovered_device.enabled", false);
         if (restrict_report && p_search_data->inq_res.device_type == BT_DEVICE_TYPE_BLE &&
             !ble_evt_type_is_connectable(p_search_data->inq_res.ble_evt_type)) {
           log::debug("Ble device {}[{}] is not connectable", bdaddr, AddressTypeText(addr_type));
@@ -2377,7 +2378,8 @@ void BTIF_dm_enable(const std::string local_name) {
   BTA_DmSetDeviceName(local_name.c_str());
 
   /* Enable or disable local privacy */
-  bool ble_privacy_enabled = osi_property_get_bool(PROPERTY_BLE_PRIVACY_ENABLED, /*default=*/true);
+  bool ble_privacy_enabled =
+          bluetooth::os::GetSystemPropertyBool(PROPERTY_BLE_PRIVACY_ENABLED, /*default=*/true);
 
   log::info("Local BLE Privacy enabled:{}", ble_privacy_enabled);
   BTA_DmBleConfigLocalPrivacy(ble_privacy_enabled);
