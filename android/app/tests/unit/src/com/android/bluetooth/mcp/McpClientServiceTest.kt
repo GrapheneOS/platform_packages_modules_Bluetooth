@@ -22,8 +22,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.media_audio.sink.MediaAudioServer
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import java.util.Optional
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -41,6 +43,7 @@ class McpClientServiceTest {
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var nativeInterface: McpClientNativeInterface
+    @Mock private lateinit var mediaAudioServer: MediaAudioServer
 
     private lateinit var service: McpClientService
     private lateinit var looper: TestLooper
@@ -52,6 +55,7 @@ class McpClientServiceTest {
         doReturn(BluetoothProfile.CONNECTION_POLICY_ALLOWED)
             .whenever(adapterService)
             .getProfileConnectionPolicy(any(), any())
+        doReturn(Optional.of(mediaAudioServer)).whenever(adapterService).getMediaAudioServer()
 
         looper = TestLooper()
         service = McpClientService(adapterService, looper.looper, nativeInterface)
