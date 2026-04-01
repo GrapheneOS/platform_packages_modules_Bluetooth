@@ -823,6 +823,91 @@ public class BassClientStateMachineTest {
         assertThat(receiveStateCaptor.getValue().getSourceDevice()).isEqualTo(mSourceTestDevice);
     }
 
+    @Test
+    public void parseBroadcastReceiverState_withTruncatedState_doesNotCrash() {
+        initToConnectedState();
+        mStateMachine.connectGatt(true);
+        mStateMachine.mNumOfBroadcastReceiverStates = 1;
+        BluetoothGattCallback cb = mStateMachine.mGattCallback;
+        BassClientService.Callbacks callbacks = Mockito.mock(BassClientService.Callbacks.class);
+        doReturn(callbacks).when(mBassClientService).getCallbacks();
+
+        BluetoothGattCharacteristic characteristic =
+                Mockito.mock(BluetoothGattCharacteristic.class);
+        doReturn(BassConstants.BASS_BCAST_RECEIVER_STATE).when(characteristic).getUuid();
+        doReturn(1).when(characteristic).getInstanceId();
+
+        // 1. Truncated before BADCODE_START_IDX (length < 14)
+        byte[] truncatedValue1 = new byte[10];
+        doReturn(truncatedValue1).when(characteristic).getValue();
+        cb.onCharacteristicChanged(null, characteristic);
+        mLooper.dispatchAll();
+        verify(callbacks, never()).notifyReceiveStateChanged(any(), anyInt(), any());
+
+        // 2. Truncated bad broadcast code
+        byte[] truncatedValue2 = new byte[20]; // < 14 + 16
+        truncatedValue2[BassConstants.BCAST_RCVR_STATE_ENC_STATUS_IDX] =
+                (byte) BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_BAD_CODE;
+        doReturn(truncatedValue2).when(characteristic).getValue();
+        cb.onCharacteristicChanged(null, characteristic);
+        mLooper.dispatchAll();
+        verify(callbacks, never()).notifyReceiveStateChanged(any(), anyInt(), any());
+
+        // 3. Truncated before numSubGroups (length <= 14 when not bad code)
+        byte[] truncatedValue3 = new byte[14];
+        truncatedValue3[BassConstants.BCAST_RCVR_STATE_ENC_STATUS_IDX] =
+                (byte) BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_DECRYPTING;
+        doReturn(truncatedValue3).when(characteristic).getValue();
+        cb.onCharacteristicChanged(null, characteristic);
+        mLooper.dispatchAll();
+        verify(callbacks, never()).notifyReceiveStateChanged(any(), anyInt(), any());
+
+        // 4. Truncated bisSyncState (numSubGroups = 1, but no bisSyncState bytes)
+        byte[] truncatedValue4 = new byte[15];
+        System.arraycopy(
+                new byte[] {
+                    0x01, // sourceId
+                    (byte) (mSourceTestDevice.getAddressType() & 0xFF), // sourceAddressType
+                    Util.getByteAddress(mSourceTestDevice)[5],
+                    Util.getByteAddress(mSourceTestDevice)[4],
+                    Util.getByteAddress(mSourceTestDevice)[3],
+                    Util.getByteAddress(mSourceTestDevice)[2],
+                    Util.getByteAddress(mSourceTestDevice)[1],
+                    Util.getByteAddress(mSourceTestDevice)[0], // sourceAddress
+                    0x00, // sourceAdvSid
+                    0x00,
+                    0x00,
+                    0x00, // broadcastIdBytes
+                    (byte) BluetoothLeBroadcastReceiveState.PA_SYNC_STATE_IDLE,
+                    (byte) BluetoothLeBroadcastReceiveState.BIG_ENCRYPTION_STATE_DECRYPTING,
+                },
+                0,
+                truncatedValue4,
+                0,
+                14);
+        truncatedValue4[14] = 0x01; // numSubGroups = 1
+        doReturn(truncatedValue4).when(characteristic).getValue();
+        cb.onCharacteristicChanged(null, characteristic);
+        mLooper.dispatchAll();
+
+        verify(callbacks, never()).notifyReceiveStateChanged(any(), anyInt(), any());
+
+        // 5. Truncated metadata (has bisSyncState and metaDataLength, but not enough metadata
+        // bytes)
+        byte[] truncatedValue5 = new byte[20];
+        System.arraycopy(truncatedValue4, 0, truncatedValue5, 0, 15);
+        truncatedValue5[15] = 0x00; // audioSyncIndex
+        truncatedValue5[16] = 0x00;
+        truncatedValue5[17] = 0x00;
+        truncatedValue5[18] = 0x00;
+        truncatedValue5[19] = 0x05; // metaDataLength = 5
+        doReturn(truncatedValue5).when(characteristic).getValue();
+        cb.onCharacteristicChanged(null, characteristic);
+        mLooper.dispatchAll();
+
+        verify(callbacks, never()).notifyReceiveStateChanged(any(), anyInt(), any());
+    }
+
     /** This also tests BassClientStateMachine#processBroadcastReceiverState. */
     @Test
     public void gattCallbackOnCharacteristicChanged() {
