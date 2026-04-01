@@ -30,8 +30,8 @@ class DisplayListener(
     looper: Looper,
     private val powerManager: PowerManager,
 ) : DisplayManager.DisplayListener {
-    val displayManager = adapterService.getSystemService(DisplayManager::class.java)
-    val handler = Handler(looper)
+    private val displayManager = adapterService.getSystemService(DisplayManager::class.java)
+    private val handler = Handler(looper)
 
     init {
         displayManager.registerDisplayListener(this, handler)
@@ -48,14 +48,15 @@ class DisplayListener(
 
     override fun onDisplayChanged(displayId: Int) {
         val isScreenOn = isScreenOn()
-        val isInteractive = powerManager.isInteractive()
+        val isInteractive = powerManager.isInteractive
         Log.d(TAG, "Display=$displayId isScreenOn=$isScreenOn isInteractive=$isInteractive")
 
-        val scanController = adapterService.getBluetoothScanController()
-        scanController?.doOnScanThread { scanController.onDisplayChanged(isScreenOn) }
+        adapterService.bluetoothScanController?.let { scan ->
+            scan.doOnScanThread { scan.onDisplayChanged(isScreenOn) }
+        }
 
         if (isInteractive == isScreenOn) {
-            adapterService.adapterSuspend.orElse(null)?.onDisplayChanged(isScreenOn)
+            adapterService.adapterSuspend.ifPresent { it.onDisplayChanged(isScreenOn) }
         }
     }
 
