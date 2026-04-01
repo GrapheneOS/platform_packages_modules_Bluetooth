@@ -127,7 +127,6 @@ static_library("libbluetooth_gd_os") {
     "os/linux_generic/repeating_alarm.cc",
     "os/linux_generic/thread.cc",
     "os/linux_generic/wakelock_manager.cc",
-    "os/system_properties_common.cc",
   ]
 
   include_dirs = [ "." ]
@@ -146,13 +145,11 @@ static_library("libbluetooth_gd_os") {
   if (target_os == "chromeos") {
     sources += [
       "os/chromeos/parameter_provider.cc",
-      "os/chromeos/system_properties.cc",
       "os/chromeos/wakelock_native.cc",
     ]
   } else {
     sources += [
       "os/linux/parameter_provider.cc",
-      "os/linux/system_properties.cc",
       "os/linux/wakelock_native.cc",
     ]
   }

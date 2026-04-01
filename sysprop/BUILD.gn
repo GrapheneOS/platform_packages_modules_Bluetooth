@@ -15,5 +15,20 @@ sysprop("libcom.android.sysprop.bluetooth") {
     "le_audio.sysprop",
     "tmap.sysprop",
   ]
-  deps = [ "//bt/floss/android-base:android-base" ]
+  deps = [
+    "//bt/floss/android-base:android-base",
+    ":libsysprop",
+  ]
+}
+
+static_library("libsysprop") {
+  sources = [
+    "src/osi_properties.cc",
+    "src/system_properties_common.cc",
+    "src/system_properties_linux.cc",
+  ]
+  include_dirs = [
+    "//bt/sysprop/include",
+    "//bt/system/types/include",
+  ]
 }

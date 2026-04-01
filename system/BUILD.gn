@@ -74,6 +74,7 @@ config("target_defaults") {
     "//bt/system/types/include",
     "//bt/flags/exported_include",
     "//bt/sysprop/exported_include",
+    "//bt/sysprop/include",
     "//bt/system/include",
     "//bt/system/gd",
     "//bt/system/pdl/hci/include",

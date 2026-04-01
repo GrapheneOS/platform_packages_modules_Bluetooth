@@ -24,7 +24,6 @@ static_library("osi") {
     "src/future.cc",
     "src/list.cc",
     "src/mutex.cc",
-    "src/properties.cc",
     "src/reactor.cc",
     "src/socket.cc",
     "src/thread.cc",

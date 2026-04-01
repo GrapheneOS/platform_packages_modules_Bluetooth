@@ -16,7 +16,7 @@
 
 #include "android-base/properties.h"
 
-#include "gd/os/system_properties.h"
+#include "os/system_properties.h"
 
 namespace android {
 namespace base {
