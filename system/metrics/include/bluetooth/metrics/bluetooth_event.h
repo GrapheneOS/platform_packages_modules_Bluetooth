@@ -61,6 +61,8 @@ void LogSDPComplete(const RawAddress& raw_address, tBTA_STATUS status);
 
 void LogLePairingFail(const RawAddress& raw_address, uint8_t failure_reason, bool is_outgoing);
 
+void LogPairingType(const RawAddress& raw_address, PairingAlgorithm pairing_type, bool is_le);
+
 /**
  * Logs GATT connect/disconnect status
  * @param address Address of the device

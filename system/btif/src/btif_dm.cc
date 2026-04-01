@@ -1189,6 +1189,10 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   log::info("device={}, bond state={}, success={}, key_present={}", bd_addr, pairing_cb.state,
             p_auth_cmpl->success, p_auth_cmpl->key_present);
 
+  if (pairing_cb.state == BT_BOND_STATE_BONDING) {
+    bluetooth::metrics::LogPairingType(bd_addr, pairing_cb.pairing_type.algorithm, false);
+  }
+
   if (p_auth_cmpl->success) {
     btm_set_bond_type_dev(bd_addr, pairing_cb.bond_type);
     if (p_auth_cmpl->key_present) {
@@ -3738,6 +3742,10 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   }
 
   pairing_cb.fail_reason = p_auth_cmpl->fail_reason;
+
+  if (pairing_cb.state == BT_BOND_STATE_BONDING) {
+    bluetooth::metrics::LogPairingType(bd_addr, pairing_cb.pairing_type.algorithm, true);
+  }
 
   /* Clear OOB data */
   memset(&oob_cb, 0, sizeof(oob_cb));
