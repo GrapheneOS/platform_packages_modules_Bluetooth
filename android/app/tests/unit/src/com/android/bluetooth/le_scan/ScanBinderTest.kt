@@ -134,7 +134,7 @@ class ScanBinderTest {
 
     @Test
     @DisableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
-    fun registerAndStartScan_doesNotFailEarly() {
+    fun registerAndStartScan_withoutLocationPermission() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
@@ -148,7 +148,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
-    fun registerAndStartScan_withoutLocationPermission_failsEarly() {
+    fun registerAndStartScan_withoutLocationPermission_failsRegistration() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
@@ -163,7 +163,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_afterCleanup_callsOnScannerRegisteredFailed() {
+    fun registerAndStartScan_afterCleanup_failsRegistration() {
         val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
@@ -175,23 +175,6 @@ class ScanBinderTest {
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), eq(true), any(), any())
         verify(callback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED, -1)
-    }
-
-    @Test
-    fun unregisterScanner() {
-        val scannerId = 1
-
-        binder.unregisterScanner(scannerId, source)
-        verify(scanController).unregisterScanner(scannerId)
-    }
-
-    @Test
-    fun unregisterScanner_afterCleanup_doesNothing() {
-        val scannerId = 1
-
-        binder.cleanup()
-        binder.unregisterScanner(scannerId, source)
-        verify(scanController, never()).unregisterScanner(scannerId)
     }
 
     @Test
@@ -225,7 +208,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_whenAdapterIsBleOn_failsWithoutPrivilegedPermission() {
+    fun registerAndStartScan_whenAdapterIsBleOnWithoutPermission_failsInternalError() {
         doReturn(State.BLE_ON).whenever(adapterService).state
         doReturn(PERMISSION_SOFT_DENIED)
             .whenever(adapterService)
@@ -258,23 +241,6 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerAndStartScan_withBatchScanTruncated_enforcesPrivilegedPermission() {
-        val callback = mock<IScannerCallback>()
-        val settings =
-            ScanSettings.Builder()
-                .setReportDelay(1000)
-                .setScanResultType(ScanSettings.SCAN_RESULT_TYPE_ABBREVIATED)
-                .build()
-        val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
-
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
-        verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
-        verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
-    }
-
-    @Test
     fun registerAndStartScan_withBatchScanFull_doesNotEnforcePrivilegedPermission() {
         val callback = mock<IScannerCallback>()
         val settings =
@@ -292,22 +258,25 @@ class ScanBinderTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerAndStartScan_noHardwareResources_failsEarly() {
-        val settings =
-            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+    fun registerAndStartScan_withBatchScanTruncated_enforcesPrivilegedPermission() {
         val callback = mock<IScannerCallback>()
-        doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
+        val settings =
+            ScanSettings.Builder()
+                .setReportDelay(1000)
+                .setScanResultType(ScanSettings.SCAN_RESULT_TYPE_ABBREVIATED)
+                .build()
+        val filters = listOf<ScanFilter>()
+        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, listOf(), null, source)
-        verify(callback).onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES, -1)
-        verify(scanController, never())
-            .registerAndStartScan(any(), any(), any(), any(), any(), any())
+        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
+        verify(scanController)
+            .registerAndStartScan(callback, workSource, source, true, settings, filters)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerAndStartScan_withHardwareResources_succeeds() {
+    fun registerAndStartScan_withHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         val callback = mock<IScannerCallback>()
@@ -322,6 +291,70 @@ class ScanBinderTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
+    fun registerAndStartScan_noHardwareResources_failsOutOfHardwareResources() {
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+        val callback = mock<IScannerCallback>()
+        doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
+
+        binder.registerAndStartScan(callback, settings, listOf(), null, source)
+        verify(callback).onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES, -1)
+        verify(scanController, never())
+            .registerAndStartScan(any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun registerAndStartScan_withTdsFilterAndSupported() {
+        doReturn(BluetoothStatusCodes.FEATURE_SUPPORTED)
+            .whenever(adapterService)
+            .offloadedTransportDiscoveryDataScanSupported
+
+        val callback = mock<IScannerCallback>()
+        val settings = ScanSettings.Builder().build()
+        val transportBlockFilter = mock<TransportBlockFilter>()
+        val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
+        val filters = listOf(filter)
+
+        binder.registerAndStartScan(callback, settings, filters, null, source)
+        verify(scanController).registerAndStartScan(callback, null, source, true, settings, filters)
+    }
+
+    @Test
+    fun registerAndStartScan_withTdsFilterAndNotSupported_throwsIllegalArgumentException() {
+        doReturn(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
+            .whenever(adapterService)
+            .offloadedTransportDiscoveryDataScanSupported
+
+        val callback = mock<IScannerCallback>()
+        val settings = ScanSettings.Builder().build()
+        val transportBlockFilter = mock<TransportBlockFilter>()
+        val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
+        val filters = listOf(filter)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            binder.registerAndStartScan(callback, settings, filters, null, source)
+        }
+    }
+
+    @Test
+    fun unregisterScanner() {
+        val scannerId = 1
+
+        binder.unregisterScanner(scannerId, source)
+        verify(scanController).unregisterScanner(scannerId)
+    }
+
+    @Test
+    fun unregisterScanner_afterCleanup_doesNothing() {
+        val scannerId = 1
+
+        binder.cleanup()
+        binder.unregisterScanner(scannerId, source)
+        verify(scanController, never()).unregisterScanner(scannerId)
+    }
+
+    @Test
     fun registerPiAndStartScan() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings = ScanSettings.Builder().build()
@@ -333,20 +366,7 @@ class ScanBinderTest {
 
     @Test
     @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerPiAndStartScan_noHardwareResources_returnsError() {
-        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val settings =
-            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
-        doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
-
-        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
-        assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
-        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
-    fun registerPiAndStartScan_withHardwareResources_succeeds() {
+    fun registerPiAndStartScan_withHardwareResources() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
@@ -361,7 +381,20 @@ class ScanBinderTest {
     }
 
     @Test
-    fun stopScan_withScannerId() {
+    @EnableFlags(Flags.FLAG_CHECK_SCAN_HARDWARE_RESOURCES_AVAILABILITY_IN_BINDER)
+    fun registerPiAndStartScan_noHardwareResources_returnsOutOfHardwareResources() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+        doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
+
+        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
+        assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
+        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+    }
+
+    @Test
+    fun stopScan() {
         val scannerId = 1
 
         binder.stopScan(scannerId, source)
@@ -369,7 +402,7 @@ class ScanBinderTest {
     }
 
     @Test
-    fun stopScan_withIntent() {
+    fun stopScanForIntent() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
 
         binder.stopScanForIntent(intent, source)
@@ -427,39 +460,6 @@ class ScanBinderTest {
     fun numHwTrackFiltersAvailable() {
         binder.numHwTrackFiltersAvailable(source)
         verify(scanController).numHwTrackFiltersAvailable()
-    }
-
-    @Test
-    fun registerAndStartScan_withTdsFilterAndSupported_doesNotThrow() {
-        doReturn(BluetoothStatusCodes.FEATURE_SUPPORTED)
-            .whenever(adapterService)
-            .offloadedTransportDiscoveryDataScanSupported
-
-        val callback = mock<IScannerCallback>()
-        val settings = ScanSettings.Builder().build()
-        val transportBlockFilter = mock<TransportBlockFilter>()
-        val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
-        val filters = listOf(filter)
-
-        binder.registerAndStartScan(callback, settings, filters, null, source)
-        verify(scanController).registerAndStartScan(callback, null, source, true, settings, filters)
-    }
-
-    @Test
-    fun registerAndStartScan_withTdsFilterAndNotSupported_throwsException() {
-        doReturn(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED)
-            .whenever(adapterService)
-            .offloadedTransportDiscoveryDataScanSupported
-
-        val callback = mock<IScannerCallback>()
-        val settings = ScanSettings.Builder().build()
-        val transportBlockFilter = mock<TransportBlockFilter>()
-        val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
-        val filters = listOf(filter)
-
-        assertThrows(IllegalArgumentException::class.java) {
-            binder.registerAndStartScan(callback, settings, filters, null, source)
-        }
     }
 
     private companion object {
