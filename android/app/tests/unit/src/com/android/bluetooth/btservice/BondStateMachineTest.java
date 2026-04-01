@@ -45,6 +45,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.ParcelUuid;
+import android.os.UserHandle;
+import android.os.UserManager;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -92,6 +94,7 @@ public class BondStateMachineTest {
     @Mock private AdapterService mAdapterService;
     @Mock private AdapterNativeInterface mNativeInterface;
     @Mock private PackageManager mPackageManager;
+    @Mock private UserHandle mUser;
 
     @Mock HidHostService mHidHostService;
     @Mock A2dpService mA2dpService;
@@ -142,6 +145,8 @@ public class BondStateMachineTest {
 
         mockGetBluetoothManager(mAdapterService);
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
+        var userManager = mockGetSystemService(mAdapterService, UserManager.class);
+        doReturn(List.of(mUser)).when(userManager).getUserProfiles();
         mRemoteDevices = new RemoteDevices(mAdapterService, mLooper.getLooper());
 
         var context = InstrumentationRegistry.getInstrumentation().getContext();
@@ -711,13 +716,20 @@ public class BondStateMachineTest {
         // Check for bond state Intent status.
         if (shouldBroadcast) {
             verify(mAdapterService, times(++mVerifyCount))
-                    .sendBroadcast(
-                            intentArgument.capture(), eq(BLUETOOTH_CONNECT), any(Bundle.class));
+                    .sendBroadcastAsUser(
+                            intentArgument.capture(),
+                            eq(mUser),
+                            eq(BLUETOOTH_CONNECT),
+                            any(Bundle.class));
             verifyBondStateChangeIntent(
                     broadcastOldState, broadcastNewState, intentArgument.getValue());
         } else {
             verify(mAdapterService, times(mVerifyCount))
-                    .sendBroadcast(any(Intent.class), anyString(), any(Bundle.class));
+                    .sendBroadcastAsUser(
+                            any(Intent.class),
+                            eq(mUser),
+                            eq(BLUETOOTH_CONNECT),
+                            any(Bundle.class));
         }
 
         if (shouldDelayMessageExist) {
@@ -1000,7 +1012,8 @@ public class BondStateMachineTest {
         // Verify Intent was broadcast with correct reason
         ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
         verify(mAdapterService, times(1))
-                .sendBroadcast(intentArgument.capture(), anyString(), any(Bundle.class));
+                .sendBroadcastAsUser(
+                        intentArgument.capture(), eq(mUser), anyString(), any(Bundle.class));
 
         Intent intent = intentArgument.getValue();
         assertThat(intent.getAction()).isEqualTo(BluetoothDevice.ACTION_BOND_STATE_CHANGED);

@@ -36,6 +36,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.Message;
+import android.os.UserManager;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
@@ -776,7 +777,11 @@ public final class BondStateMachine extends StateMachine {
                     BluetoothDevice.PAIRING_CONTEXT_REPAIRING);
         }
 
-        mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+        for (var userProfile :
+                mAdapterService.getSystemService(UserManager.class).getUserProfiles()) {
+            mAdapterService.sendBroadcastAsUser(
+                    intent, userProfile, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+        }
     }
 
     /** Callback from native indicating a bond state change */
