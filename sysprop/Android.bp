@@ -28,7 +28,7 @@ sysprop_library {
 }
 
 cc_library_static {
-    name: "libcom.android.sysprop.bluetooth.wrapped",
+    name: "libbluetooth_sysprop",
     host_supported: true,
     srcs: [
         "src/osi_properties.cc",
@@ -58,7 +58,7 @@ cc_library_static {
 }
 
 cc_library_static {
-    name: "libcom.android.sysprop.bluetooth.mock",
+    name: "libbluetooth_sysprop_mock",
     host_supported: true,
     srcs: [
         "src/osi_properties.cc",
