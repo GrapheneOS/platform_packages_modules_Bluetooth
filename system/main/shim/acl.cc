@@ -1140,8 +1140,8 @@ void DumpsysAcl(int fd) {
       LOG_DUMPSYS(fd, "    role:%s", RoleText(link.link_role).c_str());
     } else if (link.is_transport_ble()) {
       LOG_DUMPSYS(fd, "    [le] peer_features valid:%s data:%s",
-                  common::ToString(link.peer_le_features_valid).c_str(),
-                  bd_features_text(link.peer_le_features).c_str());
+                  common::ToString(link.peer_le_features.has_value()).c_str(),
+                  bd_features_text(link.peer_le_features.value_or(BD_FEATURES())).c_str());
 
       LOG_DUMPSYS(fd, "    [le] active_addrt:%s",
                   link.active_addrt.ToRedactedStringForLogging().c_str());

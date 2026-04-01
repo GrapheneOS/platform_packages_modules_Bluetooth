@@ -22,6 +22,7 @@
 #include <bluetooth/types/remote_version.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -159,8 +160,7 @@ struct tACL_CONN {
 
   bool in_use{false};
 
-  BD_FEATURES peer_le_features;
-  bool peer_le_features_valid;
+  std::optional<BD_FEATURES> peer_le_features;
   BD_FEATURES peer_lmp_feature_pages[HCI_EXT_FEATURES_PAGE_MAX + 1];
   bool peer_lmp_feature_valid[HCI_EXT_FEATURES_PAGE_MAX + 1];
 
