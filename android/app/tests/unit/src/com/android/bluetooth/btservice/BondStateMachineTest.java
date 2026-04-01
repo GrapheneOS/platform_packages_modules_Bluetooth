@@ -16,11 +16,13 @@
 
 package com.android.bluetooth.btservice;
 
-import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.bluetooth.BluetoothDevice.BOND_BONDED;
 import static android.bluetooth.BluetoothDevice.BOND_BONDING;
 import static android.bluetooth.BluetoothDevice.BOND_NONE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
+
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getRealDevice;
 import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
@@ -70,13 +72,15 @@ import com.android.bluetooth.vc.VolumeControlService;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
+import org.hamcrest.Matcher;
+import org.hamcrest.core.AllOf;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.hamcrest.MockitoHamcrest;
 
 import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
@@ -107,7 +111,7 @@ public class BondStateMachineTest {
     @Mock VolumeControlService mVolumeControlService;
     @Mock HapClientService mHapClientService;
 
-    private static final int TEST_BOND_REASON = 0;
+    private static final int TEST_BOND_REASON = BluetoothDevice.BOND_SUCCESS;
     private static final byte[] TEST_BT_ADDR_BYTES = {00, 11, 22, 33, 44, 55};
     private static final byte[] TEST_BT_ADDR_BYTES_2 = {00, 11, 22, 33, 44, 66};
     private static final int[] DEVICE_TYPES = {
@@ -125,7 +129,7 @@ public class BondStateMachineTest {
     private BondStateMachine mStateMachine;
     private TestLooper mLooper;
     private RemoteDevices.DeviceProperties mDeviceProperties;
-    private int mVerifyCount = 0;
+    private InOrder mInOrder;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -139,6 +143,7 @@ public class BondStateMachineTest {
     @Before
     public void setUp() throws Exception {
         mLooper = new TestLooper();
+        mInOrder = inOrder(mAdapterService);
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
@@ -157,6 +162,16 @@ public class BondStateMachineTest {
         mStateMachine =
                 new BondStateMachine(
                         mAdapterService, mLooper.getLooper(), mAdapterProperties, mRemoteDevices);
+    }
+
+    @SafeVarargs
+    private void verifyIntentSent(Matcher<Intent>... matchers) {
+        mInOrder.verify(mAdapterService)
+                .sendBroadcastAsUser(
+                        MockitoHamcrest.argThat(AllOf.allOf(matchers)),
+                        eq(mUser),
+                        anyString(),
+                        any(Bundle.class));
     }
 
     @Test
@@ -305,7 +320,6 @@ public class BondStateMachineTest {
     @Test
     public void testSendIntent() {
         int badBondState = 42;
-        mVerifyCount = 0;
 
         // Uuid not available, mPendingBondedDevice is empty.
         testSendIntentNoPendingDevice(
@@ -685,7 +699,6 @@ public class BondStateMachineTest {
             int broadcastOldState,
             int broadcastNewState,
             boolean shouldDelayMessageExist) {
-        ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
 
         // Setup old state before start test.
         mDeviceProperties.mBondState = oldState;
@@ -715,21 +728,23 @@ public class BondStateMachineTest {
 
         // Check for bond state Intent status.
         if (shouldBroadcast) {
-            verify(mAdapterService, times(++mVerifyCount))
-                    .sendBroadcastAsUser(
-                            intentArgument.capture(),
-                            eq(mUser),
-                            eq(BLUETOOTH_CONNECT),
-                            any(Bundle.class));
-            verifyBondStateChangeIntent(
-                    broadcastOldState, broadcastNewState, intentArgument.getValue());
+            if (broadcastNewState == BluetoothDevice.BOND_NONE) {
+                verifyIntentSent(
+                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
+                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState),
+                        hasExtra(BluetoothDevice.EXTRA_UNBOND_REASON, TEST_BOND_REASON));
+            } else {
+                verifyIntentSent(
+                        hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                        hasExtra(BluetoothDevice.EXTRA_DEVICE, mDevice),
+                        hasExtra(BluetoothDevice.EXTRA_BOND_STATE, broadcastNewState),
+                        hasExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, broadcastOldState));
+            }
         } else {
-            verify(mAdapterService, times(mVerifyCount))
-                    .sendBroadcastAsUser(
-                            any(Intent.class),
-                            eq(mUser),
-                            eq(BLUETOOTH_CONNECT),
-                            any(Bundle.class));
+            mInOrder.verify(mAdapterService, never())
+                    .sendBroadcastAsUser(any(Intent.class), any(), anyString(), any(Bundle.class));
         }
 
         if (shouldDelayMessageExist) {
@@ -866,22 +881,6 @@ public class BondStateMachineTest {
                 null);
     }
 
-    private void verifyBondStateChangeIntent(int oldState, int newState, Intent intent) {
-        assertThat(intent).isNotNull();
-        assertThat(intent.getAction()).isEqualTo(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
-        assertThat(intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class))
-                .isEqualTo(mDevice);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)).isEqualTo(newState);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1))
-                .isEqualTo(oldState);
-        if (newState == BOND_NONE) {
-            assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_UNBOND_REASON, -1))
-                    .isEqualTo(TEST_BOND_REASON);
-        } else {
-            assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_UNBOND_REASON, -1)).isEqualTo(-1);
-        }
-    }
-
     private void syncHandler(int what) {
         TestUtils.syncHandler(mLooper, what);
     }
@@ -1010,16 +1009,12 @@ public class BondStateMachineTest {
         verify(mA2dpService).setConnectionPolicy(eq(device), eq(CONNECTION_POLICY_UNKNOWN));
 
         // Verify Intent was broadcast with correct reason
-        ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
-        verify(mAdapterService, times(1))
-                .sendBroadcastAsUser(
-                        intentArgument.capture(), eq(mUser), anyString(), any(Bundle.class));
-
-        Intent intent = intentArgument.getValue();
-        assertThat(intent.getAction()).isEqualTo(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)).isEqualTo(BOND_NONE);
-        assertThat(intent.getIntExtra(BluetoothDevice.EXTRA_UNBOND_REASON, -1))
-                .isEqualTo(BluetoothDevice.UNBOND_REASON_REMOVED);
+        verifyIntentSent(
+                hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+                hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BOND_NONE),
+                hasExtra(
+                        BluetoothDevice.EXTRA_UNBOND_REASON,
+                        BluetoothDevice.UNBOND_REASON_REMOVED));
     }
 
     @Test
