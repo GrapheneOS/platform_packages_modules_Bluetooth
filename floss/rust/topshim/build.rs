@@ -18,6 +18,7 @@ fn main() {
 
     let search_root = env::var("CXX_ROOT_PATH").unwrap();
     let paths = [
+        "/sysprop/include",
         "/system/",
         "/system/btcore",
         "/system/include",

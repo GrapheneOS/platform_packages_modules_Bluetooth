@@ -20,6 +20,6 @@ config("android-base_config") {
 
 static_library("android-base") {
   sources = [ "properties.cc" ]
-  include_dirs = [ "//bt/system" ]
+  include_dirs = [ "//bt/sysprop/include" ]
   public_configs = [ ":android-base_config" ]
 }
