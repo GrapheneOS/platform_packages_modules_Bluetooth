@@ -939,6 +939,40 @@ class ScanManagerTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testStopScan_removesRecordUsageRunnable() {
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_LATENCY
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode)
+
+        startScan(client)
+
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).containsKey(client)
+
+        stopScan(client)
+
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).doesNotContainKey(client)
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testStopScan_removesTimeoutRunnable() {
+        val isFiltered = false
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode)
+
+        startScan(client)
+
+        assertThat(scanManager.mScanTimeoutRunnables).containsKey(client)
+
+        stopScan(client)
+
+        assertThat(scanManager.mScanTimeoutRunnables).doesNotContainKey(client)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanWithLargeAllowance(@TestParameter isFiltered: Boolean) {
         mockSystemPropertyGet(
             ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
