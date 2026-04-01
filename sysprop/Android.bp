@@ -43,7 +43,6 @@ cc_library_static {
         },
     },
     export_include_dirs: [
-        "exported_include",
         "include",
     ],
     static_libs: [
@@ -66,9 +65,7 @@ cc_library_static {
         "src/system_properties_host.cc",
     ],
     export_include_dirs: [
-        "exported_include",
         "include",
-        "src",
     ],
     static_libs: [
         "libbluetooth_log",

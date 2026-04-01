@@ -16,6 +16,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <stdio.h>
 
 #include <algorithm>
@@ -29,7 +30,6 @@
 #include <utility>
 #include <vector>
 
-#include "android_bluetooth_sysprop.h"
 #include "audio_hal_client/audio_hal_client.h"
 #include "audio_set_configurations_generated.h"
 #include "audio_set_scenarios_generated.h"

@@ -19,9 +19,9 @@
 
 #include "stack/btm/btm_ble_sec.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/functional/callback.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_octets.h>
 #include <com_android_bluetooth_flags.h>

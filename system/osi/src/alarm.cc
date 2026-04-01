@@ -20,9 +20,9 @@
 
 #include "osi/include/alarm.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/cancelable_callback.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <hardware/bluetooth.h>

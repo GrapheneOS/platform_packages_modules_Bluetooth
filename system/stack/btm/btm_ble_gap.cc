@@ -24,10 +24,10 @@
 
 #define LOG_TAG "bt_btm_ble"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/functional/bind.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
@@ -47,7 +47,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/le_scanning_manager.h"
 #include "osi/include/properties.h"
-
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_ble_int_types.h"
 #include "stack/btm/btm_dev.h"

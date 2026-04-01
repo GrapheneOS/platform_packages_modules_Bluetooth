@@ -23,8 +23,8 @@
  ******************************************************************************/
 #include "stack/include/avrc_api.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <string.h>

@@ -16,7 +16,7 @@
 
 #include "ase_manager.h"
 
-#include <android_bluetooth_sysprop.h>
+#include <bluetooth/sysprop.h>
 #include <hardware/bt_le_audio_server.h>
 
 #include <bitset>

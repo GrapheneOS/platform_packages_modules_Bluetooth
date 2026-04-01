@@ -25,11 +25,11 @@
 #include "bluetooth/types/bt_octets.h"
 #define LOG_TAG "bt_btm_sec"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/remote_version.h>
