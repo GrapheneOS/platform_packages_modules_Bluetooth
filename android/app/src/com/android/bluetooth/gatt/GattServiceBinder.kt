@@ -333,19 +333,6 @@ class GattServiceBinder(private var gattService: GattService?) :
         }
     }
 
-    override fun beginReliableWrite(device: BluetoothDevice, source: AttributionSource) {
-        onGattThreadEnforceConnect(source) { beginReliableWrite(device) }
-    }
-
-    override fun endReliableWrite(
-        callback: IBluetoothGattCallback,
-        device: BluetoothDevice,
-        execute: Boolean,
-        source: AttributionSource,
-    ) {
-        onGattThreadEnforceConnect(source) { endReliableWrite(callback, device, execute) }
-    }
-
     override fun registerForNotification(
         callback: IBluetoothGattCallback,
         device: BluetoothDevice,
@@ -371,6 +358,19 @@ class GattServiceBinder(private var gattService: GattService?) :
             }
             Log.w(TAG, "registerForNotification(): Permission check failed!")
         }
+    }
+
+    override fun beginReliableWrite(device: BluetoothDevice, source: AttributionSource) {
+        onGattThreadEnforceConnect(source) { beginReliableWrite(device) }
+    }
+
+    override fun endReliableWrite(
+        callback: IBluetoothGattCallback,
+        device: BluetoothDevice,
+        execute: Boolean,
+        source: AttributionSource,
+    ) {
+        onGattThreadEnforceConnect(source) { endReliableWrite(callback, device, execute) }
     }
 
     override fun readRemoteRssi(
@@ -425,43 +425,6 @@ class GattServiceBinder(private var gattService: GattService?) :
                 maxConnectionEventLen,
             )
         }
-    }
-
-    override fun subrateModeRequest(
-        callback: IBluetoothGattCallback,
-        device: BluetoothDevice,
-        subrateMode: Int,
-        source: AttributionSource,
-    ): Int {
-        val gatt = gatt() ?: return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
-        if (!gatt.callerIsSystemOrActiveOrManagedUser(TAG, "subrateModeRequest")) {
-            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
-        }
-        if (
-            !Util.enforceConnectPermissionForDataDelivery(gatt, source, TAG, "subrateModeRequest")
-        ) {
-            return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION
-        }
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
-            gatt,
-            gatt.companionDeviceManager,
-            source,
-            device,
-        )
-        if (
-            subrateMode < BluetoothGatt.SUBRATE_MODE_OFF ||
-                subrateMode > BluetoothGatt.SUBRATE_MODE_HIGH
-        ) {
-            throw IllegalArgumentException("Subrate Mode not within valid range")
-        }
-
-        return gatt.runOrFetchOnGattThread(gatt, BluetoothStatusCodes.ERROR_UNKNOWN) {
-            subrateModeRequest(callback, device, subrateMode)
-        }
-    }
-
-    override fun disconnectAll(source: AttributionSource) {
-        onGattThreadEnforceConnect(source) { disconnectAll(source) }
     }
 
     override fun registerServer(
@@ -569,6 +532,43 @@ class GattServiceBinder(private var gattService: GattService?) :
         val gatt = gattEnforceConnect(source) ?: return ERROR_PROFILE_SERVICE_NOT_BOUND
         return gatt.runOrFetchOnGattThread(gatt.serverManager, BluetoothStatusCodes.ERROR_UNKNOWN) {
             sendNotification(callback, device, handle, confirm, value)
+        }
+    }
+
+    override fun disconnectAll(source: AttributionSource) {
+        onGattThreadEnforceConnect(source) { disconnectAll(source) }
+    }
+
+    override fun subrateModeRequest(
+        callback: IBluetoothGattCallback,
+        device: BluetoothDevice,
+        subrateMode: Int,
+        source: AttributionSource,
+    ): Int {
+        val gatt = gatt() ?: return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
+        if (!gatt.callerIsSystemOrActiveOrManagedUser(TAG, "subrateModeRequest")) {
+            return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
+        }
+        if (
+            !Util.enforceConnectPermissionForDataDelivery(gatt, source, TAG, "subrateModeRequest")
+        ) {
+            return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION
+        }
+        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            gatt,
+            gatt.companionDeviceManager,
+            source,
+            device,
+        )
+        if (
+            subrateMode < BluetoothGatt.SUBRATE_MODE_OFF ||
+                subrateMode > BluetoothGatt.SUBRATE_MODE_HIGH
+        ) {
+            throw IllegalArgumentException("Subrate Mode not within valid range")
+        }
+
+        return gatt.runOrFetchOnGattThread(gatt, BluetoothStatusCodes.ERROR_UNKNOWN) {
+            subrateModeRequest(callback, device, subrateMode)
         }
     }
 
