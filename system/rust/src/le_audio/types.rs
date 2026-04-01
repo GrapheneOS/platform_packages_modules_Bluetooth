@@ -1215,6 +1215,198 @@ impl fmt::Display for BroadcastMetadata {
     }
 }
 
+/// Periodic Advertising (PA) synchronization state.
+/// This represents the current status of the synchronization process to a broadcast
+/// source's periodic advertisements.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum PeriodicAdvertisingSyncState {
+    /// Not synchronized to any PA train.
+    Idle = 0x00,
+    /// Actively attempting to synchronize to a PA train.
+    Syncing = 0x01,
+    /// Successfully synchronized to a PA train and receiving metadata.
+    Synced = 0x02,
+}
+
+impl fmt::Display for PeriodicAdvertisingSyncState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+// --- Broadcast Sink Types ---
+
+/// Broadcast Sink BIG synchronization state.
+/// This represents the current status of the synchronization process to a broadcast
+/// source's Broadcast Isochronous Group (BIG), which carries the actual audio streams.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum BigSyncState {
+    /// Not synchronized to any BIG.
+    Idle = 0x00,
+    /// Actively attempting to synchronize to a BIG.
+    Syncing = 0x01,
+    /// Successfully synchronized to a BIG and receiving audio data.
+    Synced = 0x02,
+    /// Actively terminating synchronization with a BIG.
+    Leaving = 0x03,
+    /// Currently updating the synchronized BIS indices within a BIG.
+    Updating = 0x04,
+}
+
+impl fmt::Display for BigSyncState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+/// Describes the reason for a change in the broadcast sink's status.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum BroadcastSinkStatusChangedReason {
+    /// The reason for the status change is unknown.
+    Unknown = 0,
+    /// The status change was initiated by a local application request.
+    LocalAppRequest = 1,
+    /// Periodic Advertising (PA) synchronization has been established.
+    PaSyncEstablished = 2,
+    /// Failed to synchronize to the PA train.
+    PaSyncFailed = 3,
+    /// Synchronization to the PA train was lost.
+    PaSyncLost = 4,
+    /// Synchronization to the BIG was lost.
+    BigSyncLost = 5,
+    /// Successfully joined the broadcast source.
+    JoinSourceComplete = 6,
+    /// Failed to join the broadcast source.
+    JoinSourceFailed = 7,
+    /// Successfully left the broadcast source.
+    LeaveSourceComplete = 8,
+}
+
+impl From<BroadcastSinkStatusChangedReason> for u8 {
+    fn from(val: BroadcastSinkStatusChangedReason) -> Self {
+        val as u8
+    }
+}
+
+impl fmt::Display for BroadcastSinkStatusChangedReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+/// A bitmask representing a set of Broadcast Isochronous Stream (BIS) indices.
+/// Bit n (0-30) represents BIS index n+1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub struct BisIndexMask(u32);
+
+impl BisIndexMask {
+    /// Creates a mask from raw bits.
+    pub const fn from_bits(bits: u32) -> Self {
+        Self(bits)
+    }
+
+    /// Creates a mask from a slice of BIS indices (1-31).
+    pub fn from_indices(indices: &[u8]) -> Self {
+        indices.iter().fold(Self::default(), |acc, &idx| acc.with_index(idx))
+    }
+
+    /// Returns the raw bitmask.
+    pub const fn bits(&self) -> u32 {
+        self.0
+    }
+
+    /// Returns true if the given BIS index (1-31) is set in the mask.
+    pub const fn contains(&self, index: u8) -> bool {
+        if index == 0 || index > 31 {
+            return false;
+        }
+        (self.0 & (1 << (index - 1))) != 0
+    }
+
+    /// Returns a new mask with the given BIS index (1-31) set.
+    pub const fn with_index(self, index: u8) -> Self {
+        if index == 0 || index > 31 {
+            return self;
+        }
+        Self(self.0 | (1 << (index - 1)))
+    }
+
+    /// Returns an iterator over the BIS indices (1-31) set in this mask.
+    pub fn indices(&self) -> impl Iterator<Item = u8> + '_ {
+        (1..=31).filter(move |&i| self.contains(i))
+    }
+
+    /// Returns the number of BIS indices set in this mask.
+    pub const fn count(&self) -> usize {
+        self.0.count_ones() as usize
+    }
+}
+
+impl From<u32> for BisIndexMask {
+    fn from(bits: u32) -> Self {
+        Self::from_bits(bits)
+    }
+}
+
+impl From<BisIndexMask> for u32 {
+    fn from(mask: BisIndexMask) -> Self {
+        mask.bits()
+    }
+}
+
+impl fmt::Display for BisIndexMask {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.indices().collect::<Vec<_>>())
+    }
+}
+
+/// Represents the complete status of a broadcast sink instance.
+#[derive(Clone, PartialEq, Eq)]
+pub struct BroadcastSinkStatus {
+    /// The unique identifier for the broadcast source.
+    pub broadcast_id: BroadcastId,
+    /// The reason for the most recent status change.
+    pub reason: BroadcastSinkStatusChangedReason,
+    /// The current PA synchronization state.
+    pub pa_sync_state: PeriodicAdvertisingSyncState,
+    /// The current BIG synchronization state.
+    pub big_sync_state: BigSyncState,
+    /// A bitmask of BIS indices that are currently synchronized.
+    pub bis_sync_state: BisIndexMask,
+    /// The total number of BISes offered by the broadcast source across all subgroups.
+    pub num_bis: u8,
+}
+
+impl fmt::Display for BroadcastSinkStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Broadcast ID: {}, Reason: {}, PA: {}, BIG: {}, BIS sync state: [",
+            u32::from(self.broadcast_id),
+            self.reason,
+            self.pa_sync_state,
+            self.big_sync_state,
+        )?;
+        (0..self.num_bis).try_for_each(|i| {
+            if i > 0 {
+                write!(f, ", ")?;
+            }
+            let synced = if self.bis_sync_state.contains(i + 1) { "1" } else { "0" };
+            write!(f, "{}", synced)
+        })?;
+        write!(f, "]")
+    }
+}
+
+impl fmt::Debug for BroadcastSinkStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
