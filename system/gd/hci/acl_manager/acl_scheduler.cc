@@ -58,11 +58,14 @@ struct AclScheduler::impl {
   }
 
   void ReportAclConnectionCompletion(
-          Address address, common::ContextualOnceCallback<void()> handle_outgoing_connection,
+          ConnectionCompleteView connection_complete,
+          common::ContextualOnceCallback<void()> handle_outgoing_connection,
           common::ContextualOnceCallback<void()> handle_incoming_connection,
           common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) {
     // Check if an outgoing request (a) exists, (b) is a Create Connection, (c) matches the received
     // address
+    auto address = connection_complete.GetBdAddr();
+    auto status = connection_complete.GetStatus();
     if (outgoing_entry_.has_value()) {
       auto entry = std::get_if<AclCreateConnectionQueueEntry>(&outgoing_entry_.value());
       if (entry != nullptr && entry->address == address) {
@@ -70,8 +73,8 @@ struct AclScheduler::impl {
         outgoing_entry_.reset();
         handle_outgoing_connection();
         // Check if incoming request also exists for this address
-        if (incoming_connecting_address_set_.find(address) !=
-            incoming_connecting_address_set_.end()) {
+        if (status == ErrorCode::SUCCESS && incoming_connecting_address_set_.find(address) !=
+                                                    incoming_connecting_address_set_.end()) {
           log::warn("Incoming connection request also exists for {}", address);
           incoming_connecting_address_set_.erase(address);
         }
@@ -313,11 +316,12 @@ void AclScheduler::RegisterPendingIncomingConnection(Address address) {
 }
 
 void AclScheduler::ReportAclConnectionCompletion(
-        Address address, common::ContextualOnceCallback<void()> handle_outgoing_connection,
+        ConnectionCompleteView connection_complete,
+        common::ContextualOnceCallback<void()> handle_outgoing_connection,
         common::ContextualOnceCallback<void()> handle_incoming_connection,
         common::ContextualOnceCallback<void(std::string)> handle_unknown_connection) {
   pimpl_->handler_->Call(&impl::ReportAclConnectionCompletion, common::Unretained(pimpl_.get()),
-                         address, std::move(handle_outgoing_connection),
+                         connection_complete, std::move(handle_outgoing_connection),
                          std::move(handle_incoming_connection),
                          std::move(handle_unknown_connection));
 }
