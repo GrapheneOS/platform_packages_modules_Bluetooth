@@ -735,84 +735,81 @@ tBTM_STATUS BTM_CreateSco(const RawAddress* remote_bda, bool is_orig, uint16_t p
   /* Try to find an unused control block, and kick off the SCO establishment */
   for (uint16_t sco_index = 0; sco_index < BTM_MAX_SCO_LINKS; sco_index++) {
     auto& link = btm_cb.sco_cb.sco_db[sco_index];
-    if (link.state == SCO_ST_UNUSED) {
-      if (remote_bda) {
-        if (is_orig) {
-          // can not create SCO link if in sniff mode
-          tBTM_PM_STATE state;
-          if (BTM_ReadPowerMode(*remote_bda, &state)) {
-            if (state == BTM_PM_ST_SNIFF || state == BTM_PM_ST_PENDING) {
-              log::info("{} in sniff or pending mode {}", *remote_bda, unsigned(state));
-              if (!BTM_SetLinkPolicyActiveMode(*remote_bda)) {
-                log::warn("Unable to set link policy active");
-              }
-              link.state = SCO_ST_PEND_UNSNIFF;
-            }
-          } else {
-            log::error("failed to read power mode for {}", *remote_bda);
-          }
-        }
-        link.esco.data.bd_addr = *remote_bda;
-        link.rem_bd_known = true;
-      } else {
-        link.rem_bd_known = false;
-      }
-
-      link.esco.setup = btm_cb.sco_cb.def_esco_parms;
-      enh_esco_params_t* p_setup = &link.esco.setup;
-
-      /* Determine the packet types */
-      p_setup->packet_types =
-              pkt_types & BTM_SCO_SUPPORTED_PKTS_MASK & btm_cb.btm_sco_pkt_types_supported;
-      /* OR in any exception packet types */
-      if (bluetooth::shim::GetController()->GetLocalVersionInformation().hci_version_ >=
-          bluetooth::hci::HciVersion::V_2_0) {
-        p_setup->packet_types |= (pkt_types & BTM_SCO_EXCEPTION_PKTS_MASK) |
-                                 (btm_cb.btm_sco_pkt_types_supported & BTM_SCO_EXCEPTION_PKTS_MASK);
-      }
-
-      link.p_conn_cb = p_conn_cb;
-      link.p_disc_cb = p_disc_cb;
-      link.hci_handle = HCI_INVALID_HANDLE;
-      link.is_orig = is_orig;
-
-      if (link.state != SCO_ST_PEND_UNSNIFF) {
-        if (is_orig) {
-          /* If role change is in progress, do not proceed with SCO setup
-           * Wait till role change is complete */
-          if (!acl_is_switch_role_idle(*remote_bda, BT_TRANSPORT_BR_EDR)) {
-            log::verbose("Role Change is in progress for ACL handle 0x{:04x}", acl_handle);
-            link.state = SCO_ST_PEND_ROLECHANGE;
-          }
-        }
-      }
-
-      if (link.state != SCO_ST_PEND_UNSNIFF && link.state != SCO_ST_PEND_ROLECHANGE) {
-        if (is_orig) {
-          log::debug("Initiating (e)SCO link for ACL handle:0x{:04x}", acl_handle);
-
-          if ((btm_send_connect_request(acl_handle, p_setup)) != tBTM_STATUS::BTM_CMD_STARTED) {
-            log::error("failed to send connect request for {}", *remote_bda);
-            return tBTM_STATUS::BTM_NO_RESOURCES;
-          }
-          link.state = SCO_ST_CONNECTING;
-        } else {
-          log::debug("Listening for (e)SCO on ACL handle:0x{:04x}", acl_handle);
-          link.state = SCO_ST_LISTENING;
-        }
-      }
-
-      *p_sco_inx = sco_index;
-      log::debug("SCO connection successfully requested");
-      if (link.state == SCO_ST_CONNECTING) {
-        BTM_LogHistory(kBtmLogTag, *remote_bda, "Connecting",
-                       std::format("local initiated acl:0x{:04x}", acl_handle));
-      }
-      return tBTM_STATUS::BTM_CMD_STARTED;
+    if (link.state != SCO_ST_UNUSED) {
+      continue;
     }
+    if (!remote_bda) {
+      link.rem_bd_known = false;
+    } else {
+      if (is_orig) {
+        // can not create SCO link if in sniff mode
+        tBTM_PM_STATE state;
+        if (!BTM_ReadPowerMode(*remote_bda, &state)) {
+          log::error("failed to read power mode for {}", *remote_bda);
+        } else {
+          if (state == BTM_PM_ST_SNIFF || state == BTM_PM_ST_PENDING) {
+            log::info("{} in sniff or pending mode {}", *remote_bda, unsigned(state));
+            if (!BTM_SetLinkPolicyActiveMode(*remote_bda)) {
+              log::warn("Unable to set link policy active");
+            }
+            link.state = SCO_ST_PEND_UNSNIFF;
+          }
+        }
+      }
+      link.esco.data.bd_addr = *remote_bda;
+      link.rem_bd_known = true;
+    }
+
+    link.esco.setup = btm_cb.sco_cb.def_esco_parms;
+    enh_esco_params_t* p_setup = &link.esco.setup;
+
+    // Determine the packet types
+    p_setup->packet_types =
+            pkt_types & BTM_SCO_SUPPORTED_PKTS_MASK & btm_cb.btm_sco_pkt_types_supported;
+    // OR in any exception packet types
+    if (bluetooth::shim::GetController()->GetLocalVersionInformation().hci_version_ >=
+        bluetooth::hci::HciVersion::V_2_0) {
+      p_setup->packet_types |= (pkt_types & BTM_SCO_EXCEPTION_PKTS_MASK) |
+                               (btm_cb.btm_sco_pkt_types_supported & BTM_SCO_EXCEPTION_PKTS_MASK);
+    }
+
+    link.p_conn_cb = p_conn_cb;
+    link.p_disc_cb = p_disc_cb;
+    link.hci_handle = HCI_INVALID_HANDLE;
+    link.is_orig = is_orig;
+
+    if (link.state != SCO_ST_PEND_UNSNIFF && is_orig) {
+      // If role change is in progress, do not proceed with SCO setup Wait till role change complete
+      if (!acl_is_switch_role_idle(*remote_bda, BT_TRANSPORT_BR_EDR)) {
+        log::verbose("Role Change is in progress for ACL handle 0x{:04x}", acl_handle);
+        link.state = SCO_ST_PEND_ROLECHANGE;
+      }
+    }
+
+    if (link.state != SCO_ST_PEND_UNSNIFF && link.state != SCO_ST_PEND_ROLECHANGE) {
+      if (is_orig) {
+        log::debug("Initiating (e)SCO link for ACL handle:0x{:04x}", acl_handle);
+
+        if ((btm_send_connect_request(acl_handle, p_setup)) != tBTM_STATUS::BTM_CMD_STARTED) {
+          log::error("failed to send connect request for {}", *remote_bda);
+          return tBTM_STATUS::BTM_NO_RESOURCES;
+        }
+        link.state = SCO_ST_CONNECTING;
+      } else {
+        log::debug("Listening for (e)SCO on ACL handle:0x{:04x}", acl_handle);
+        link.state = SCO_ST_LISTENING;
+      }
+    }
+
+    *p_sco_inx = sco_index;
+    log::debug("SCO connection successfully requested");
+    if (link.state == SCO_ST_CONNECTING) {
+      BTM_LogHistory(kBtmLogTag, *remote_bda, "Connecting",
+                     std::format("local initiated acl:0x{:04x}", acl_handle));
+    }
+    return tBTM_STATUS::BTM_CMD_STARTED;
   }
 
-  /* If here, all SCO blocks in use */
   log::error("all SCO control blocks are in use");
   return tBTM_STATUS::BTM_NO_RESOURCES;
 }

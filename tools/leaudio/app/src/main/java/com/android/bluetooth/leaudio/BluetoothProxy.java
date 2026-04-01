@@ -961,125 +961,123 @@ public class BluetoothProxy {
     }
 
     public void queryLeAudioDevices() {
-        if (checkForEnabledBluetooth()) {
-            // Consider those with the ASC service as valid devices
-            List<LeAudioDeviceStateWrapper> validDevices = new ArrayList<>();
-            for (BluetoothDevice dev : bluetoothAdapter.getBondedDevices()) {
-                LeAudioDeviceStateWrapper state_wrapper = new LeAudioDeviceStateWrapper(dev);
-                Boolean valid_device = false;
+        if (!checkForEnabledBluetooth()) {
+            return;
+        }
+        // Consider those with the ASC service as valid devices
+        List<LeAudioDeviceStateWrapper> validDevices = new ArrayList<>();
+        for (BluetoothDevice dev : bluetoothAdapter.getBondedDevices()) {
+            LeAudioDeviceStateWrapper state_wrapper = new LeAudioDeviceStateWrapper(dev);
+            Boolean valid_device = false;
 
-                if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
-                        .contains(
-                                ParcelUuid.fromString(
-                                        application.getString(R.string.svc_uuid_le_audio)))) {
-                    if (state_wrapper.leAudioData == null)
-                        state_wrapper.leAudioData = new LeAudioDeviceStateWrapper.LeAudioData();
-                    valid_device = true;
+            if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
+                    .contains(
+                            ParcelUuid.fromString(
+                                    application.getString(R.string.svc_uuid_le_audio)))) {
+                if (state_wrapper.leAudioData == null)
+                    state_wrapper.leAudioData = new LeAudioDeviceStateWrapper.LeAudioData();
+                valid_device = true;
 
-                    if (bluetoothLeAudio != null) {
-                        state_wrapper.leAudioData.isConnectedMutable.postValue(
-                                bluetoothLeAudio.getConnectionState(dev)
-                                        == BluetoothLeAudio.STATE_CONNECTED);
-                        int group_id = bluetoothLeAudio.getGroupId(dev);
-                        state_wrapper.leAudioData.nodeStatusMutable.setValue(
-                                new Pair<>(group_id, GROUP_NODE_ADDED));
-                        state_wrapper.leAudioData.groupStatusMutable.setValue(
-                                new Pair<>(group_id, new Pair<>(-1, -1)));
-                    }
+                if (bluetoothLeAudio != null) {
+                    state_wrapper.leAudioData.isConnectedMutable.postValue(
+                            bluetoothLeAudio.getConnectionState(dev)
+                                    == BluetoothLeAudio.STATE_CONNECTED);
+                    int group_id = bluetoothLeAudio.getGroupId(dev);
+                    state_wrapper.leAudioData.nodeStatusMutable.setValue(
+                            new Pair<>(group_id, GROUP_NODE_ADDED));
+                    state_wrapper.leAudioData.groupStatusMutable.setValue(
+                            new Pair<>(group_id, new Pair<>(-1, -1)));
                 }
+            }
 
-                if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
-                        .contains(
-                                ParcelUuid.fromString(
-                                        application.getString(R.string.svc_uuid_volume_control)))) {
-                    if (state_wrapper.volumeControlData == null)
-                        state_wrapper.volumeControlData =
-                                new LeAudioDeviceStateWrapper.VolumeControlData();
-                    valid_device = true;
+            if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
+                    .contains(
+                            ParcelUuid.fromString(
+                                    application.getString(R.string.svc_uuid_volume_control)))) {
+                if (state_wrapper.volumeControlData == null)
+                    state_wrapper.volumeControlData =
+                            new LeAudioDeviceStateWrapper.VolumeControlData();
+                valid_device = true;
 
-                    if (bluetoothVolumeControl != null) {
-                        state_wrapper.volumeControlData.isConnectedMutable.postValue(
-                                bluetoothVolumeControl.getConnectionState(dev)
-                                        == BluetoothVolumeControl.STATE_CONNECTED);
-                        // FIXME: We don't have the api to get the volume and mute states? :(
-                    }
+                if (bluetoothVolumeControl != null) {
+                    state_wrapper.volumeControlData.isConnectedMutable.postValue(
+                            bluetoothVolumeControl.getConnectionState(dev)
+                                    == BluetoothVolumeControl.STATE_CONNECTED);
+                    // FIXME: We don't have the api to get the volume and mute states? :(
                 }
+            }
 
-                if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
-                        .contains(
-                                ParcelUuid.fromString(
-                                        application.getString(R.string.svc_uuid_has)))) {
-                    if (state_wrapper.hapData == null)
-                        state_wrapper.hapData = new LeAudioDeviceStateWrapper.HapData();
-                    valid_device = true;
+            if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
+                    .contains(
+                            ParcelUuid.fromString(application.getString(R.string.svc_uuid_has)))) {
+                if (state_wrapper.hapData == null)
+                    state_wrapper.hapData = new LeAudioDeviceStateWrapper.HapData();
+                valid_device = true;
 
-                    if (bluetoothHapClient != null) {
-                        state_wrapper.hapData.hapStateMutable.postValue(
-                                bluetoothHapClient.getConnectionState(dev));
-                        boolean is_connected =
-                                bluetoothHapClient.getConnectionState(dev)
-                                        == BluetoothHapClient.STATE_CONNECTED;
-                        if (is_connected) {
-                            // Use hidden API
-                            try {
-                                Method getFeaturesMethod =
-                                        BluetoothHapClient.class.getDeclaredMethod(
-                                                "getFeatures", BluetoothDevice.class);
-                                getFeaturesMethod.setAccessible(true);
-                                state_wrapper.hapData.hapFeaturesMutable.postValue(
-                                        (Integer)
-                                                getFeaturesMethod.invoke(bluetoothHapClient, dev));
-                            } catch (NoSuchMethodException
-                                    | IllegalAccessException
-                                    | InvocationTargetException e) {
-                                state_wrapper.hapData.hapStatusMutable.postValue(
-                                        "Hidden API for getFeatures not accessible.");
-                            }
+                if (bluetoothHapClient != null) {
+                    state_wrapper.hapData.hapStateMutable.postValue(
+                            bluetoothHapClient.getConnectionState(dev));
+                    boolean is_connected =
+                            bluetoothHapClient.getConnectionState(dev)
+                                    == BluetoothHapClient.STATE_CONNECTED;
+                    if (is_connected) {
+                        // Use hidden API
+                        try {
+                            Method getFeaturesMethod =
+                                    BluetoothHapClient.class.getDeclaredMethod(
+                                            "getFeatures", BluetoothDevice.class);
+                            getFeaturesMethod.setAccessible(true);
+                            state_wrapper.hapData.hapFeaturesMutable.postValue(
+                                    (Integer) getFeaturesMethod.invoke(bluetoothHapClient, dev));
+                        } catch (NoSuchMethodException
+                                | IllegalAccessException
+                                | InvocationTargetException e) {
+                            state_wrapper.hapData.hapStatusMutable.postValue(
+                                    "Hidden API for getFeatures not accessible.");
+                        }
 
-                            state_wrapper.hapData.hapPresetsMutable.postValue(
-                                    bluetoothHapClient.getAllPresetInfo(dev));
-                            try {
-                                Method getActivePresetIndexMethod =
-                                        BluetoothHapClient.class.getDeclaredMethod(
-                                                "getActivePresetIndex", BluetoothDevice.class);
-                                getActivePresetIndexMethod.setAccessible(true);
-                                state_wrapper.hapData.hapActivePresetIndexMutable.postValue(
-                                        (Integer)
-                                                getActivePresetIndexMethod.invoke(
-                                                        bluetoothHapClient, dev));
-                            } catch (NoSuchMethodException
-                                    | IllegalAccessException
-                                    | InvocationTargetException e) {
-                                state_wrapper.hapData.hapStatusMutable.postValue(
-                                        "Hidden API for getFeatures not accessible.");
-                            }
+                        state_wrapper.hapData.hapPresetsMutable.postValue(
+                                bluetoothHapClient.getAllPresetInfo(dev));
+                        try {
+                            Method getActivePresetIndexMethod =
+                                    BluetoothHapClient.class.getDeclaredMethod(
+                                            "getActivePresetIndex", BluetoothDevice.class);
+                            getActivePresetIndexMethod.setAccessible(true);
+                            state_wrapper.hapData.hapActivePresetIndexMutable.postValue(
+                                    (Integer)
+                                            getActivePresetIndexMethod.invoke(
+                                                    bluetoothHapClient, dev));
+                        } catch (NoSuchMethodException
+                                | IllegalAccessException
+                                | InvocationTargetException e) {
+                            state_wrapper.hapData.hapStatusMutable.postValue(
+                                    "Hidden API for getFeatures not accessible.");
                         }
                     }
                 }
-
-                if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
-                        .contains(
-                                ParcelUuid.fromString(
-                                        application.getString(
-                                                R.string.svc_uuid_broadcast_audio)))) {
-                    if (state_wrapper.bassData == null)
-                        state_wrapper.bassData = new LeAudioDeviceStateWrapper.BassData();
-                    valid_device = true;
-
-                    if (mBluetoothLeBroadcastAssistant != null) {
-                        boolean is_connected =
-                                mBluetoothLeBroadcastAssistant.getConnectionState(dev)
-                                        == STATE_CONNECTED;
-                        state_wrapper.bassData.isConnectedMutable.setValue(is_connected);
-                    }
-                }
-
-                if (valid_device) validDevices.add(state_wrapper);
             }
 
-            // Async update
-            allLeAudioDevicesMutable.postValue(validDevices);
+            if (Arrays.asList(dev.getUuids() != null ? dev.getUuids() : new ParcelUuid[0])
+                    .contains(
+                            ParcelUuid.fromString(
+                                    application.getString(R.string.svc_uuid_broadcast_audio)))) {
+                if (state_wrapper.bassData == null)
+                    state_wrapper.bassData = new LeAudioDeviceStateWrapper.BassData();
+                valid_device = true;
+
+                if (mBluetoothLeBroadcastAssistant != null) {
+                    boolean is_connected =
+                            mBluetoothLeBroadcastAssistant.getConnectionState(dev)
+                                    == STATE_CONNECTED;
+                    state_wrapper.bassData.isConnectedMutable.setValue(is_connected);
+                }
+            }
+
+            if (valid_device) validDevices.add(state_wrapper);
         }
+
+        // Async update
+        allLeAudioDevicesMutable.postValue(validDevices);
     }
 
     public void connectLeAudio(BluetoothDevice device, boolean connect) {

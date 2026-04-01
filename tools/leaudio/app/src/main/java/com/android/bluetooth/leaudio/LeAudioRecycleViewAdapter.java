@@ -189,106 +189,110 @@ public class LeAudioRecycleViewAdapter
             @NonNull ViewHolder holder, LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
         LeAudioDeviceStateWrapper.LeAudioData le_audio_svc_data =
                 leAudioDeviceStateWrapper.leAudioData;
-        if (le_audio_svc_data != null) {
-            if (le_audio_svc_data.isConnectedMutable.hasObservers())
-                le_audio_svc_data.isConnectedMutable.removeObservers(this.parent);
-            le_audio_svc_data.isConnectedMutable.observe(
-                    this.parent,
-                    is_connected -> {
-                        // FIXME: How to prevent the callback from firing when we set this by code
-                        if (is_connected != holder.leAudioConnectionSwitch.isChecked()) {
-                            holder.leAudioConnectionSwitch.setActivated(false);
-                            holder.leAudioConnectionSwitch.setChecked(is_connected);
-                            holder.leAudioConnectionSwitch.setActivated(true);
-                        }
-
-                        if (holder.itemView.findViewById(R.id.le_audio_layout).getVisibility()
-                                != (is_connected ? View.VISIBLE : View.GONE))
-                            holder.itemView
-                                    .findViewById(R.id.le_audio_layout)
-                                    .setVisibility(is_connected ? View.VISIBLE : View.GONE);
-                    });
-
-            holder.itemView
-                    .findViewById(R.id.le_audio_layout)
-                    .setVisibility(
-                            le_audio_svc_data.isConnectedMutable.getValue() != null
-                                            && le_audio_svc_data.isConnectedMutable.getValue()
-                                    ? View.VISIBLE
-                                    : View.GONE);
-
-            if (le_audio_svc_data.nodeStatusMutable.hasObservers())
-                le_audio_svc_data.nodeStatusMutable.removeObservers(this.parent);
-            le_audio_svc_data.nodeStatusMutable.observe(
-                    this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer status = group_id_node_status_pair.second;
-                        final Integer group_id = group_id_node_status_pair.first;
-
-                        if (status == GROUP_NODE_REMOVED)
-                            holder.leAudioGroupIdText.setText(
-                                    ((Integer) BluetoothLeAudio.GROUP_ID_INVALID).toString());
-                        else holder.leAudioGroupIdText.setText(group_id.toString());
-                    });
-
-            if (le_audio_svc_data.groupStatusMutable.hasObservers())
-                le_audio_svc_data.groupStatusMutable.removeObservers(this.parent);
-            le_audio_svc_data.groupStatusMutable.observe(
-                    this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer group_id = group_id_node_status_pair.first;
-                        final Integer status = group_id_node_status_pair.second.first;
-                        final Integer flags = group_id_node_status_pair.second.second;
-
-                        // If our group.. actually we shouldn't get this event if it's nor ours,
-                        // right?
-                        if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
-                            holder.leAudioGroupStatusText.setText(
-                                    status >= 0
-                                            ? this.parent.getResources()
-                                                    .getStringArray(R.array.group_statuses)[status]
-                                            : this.parent
-                                                    .getResources()
-                                                    .getString(R.string.unknown));
-                            holder.leAudioGroupFlagsText.setText(
-                                    flags > 0
-                                            ? flags.toString()
-                                            : this.parent.getResources().getString(R.string.none));
-                        }
-                    });
-
-            if (le_audio_svc_data.groupLockStateMutable.hasObservers())
-                le_audio_svc_data.groupLockStateMutable.removeObservers(this.parent);
-            le_audio_svc_data.groupLockStateMutable.observe(
-                    this.parent,
-                    group_id_node_status_pair -> {
-                        final Integer group_id = group_id_node_status_pair.first;
-                        final Boolean locked = group_id_node_status_pair.second;
-
-                        // If our group.. actually we shouldn't get this event if it's nor ours,
-                        // right?
-                        if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
-                            holder.leAudioSetLockStateText.setText(
-                                    this.parent
-                                            .getResources()
-                                            .getString(
-                                                    locked
-                                                            ? R.string.group_locked
-                                                            : R.string.group_unlocked));
-                        }
-                    });
-
-            if (le_audio_svc_data.microphoneStateMutable.hasObservers())
-                le_audio_svc_data.microphoneStateMutable.removeObservers(this.parent);
-            le_audio_svc_data.microphoneStateMutable.observe(
-                    this.parent,
-                    microphone_state -> {
-                        holder.leAudioGroupMicrophoneState.setText(
-                                this.parent.getResources()
-                                        .getStringArray(R.array.mic_states)[microphone_state]);
-                        holder.leAudioGroupMicrophoneSwitch.setActivated(false);
-                    });
+        if (le_audio_svc_data == null) {
+            return;
         }
+        if (le_audio_svc_data.isConnectedMutable.hasObservers()) {
+            le_audio_svc_data.isConnectedMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.isConnectedMutable.observe(
+                this.parent,
+                is_connected -> {
+                    // FIXME: How to prevent the callback from firing when we set this by code
+                    if (is_connected != holder.leAudioConnectionSwitch.isChecked()) {
+                        holder.leAudioConnectionSwitch.setActivated(false);
+                        holder.leAudioConnectionSwitch.setChecked(is_connected);
+                        holder.leAudioConnectionSwitch.setActivated(true);
+                    }
+
+                    if (holder.itemView.findViewById(R.id.le_audio_layout).getVisibility()
+                            != (is_connected ? View.VISIBLE : View.GONE))
+                        holder.itemView
+                                .findViewById(R.id.le_audio_layout)
+                                .setVisibility(is_connected ? View.VISIBLE : View.GONE);
+                });
+
+        holder.itemView
+                .findViewById(R.id.le_audio_layout)
+                .setVisibility(
+                        le_audio_svc_data.isConnectedMutable.getValue() != null
+                                        && le_audio_svc_data.isConnectedMutable.getValue()
+                                ? View.VISIBLE
+                                : View.GONE);
+
+        if (le_audio_svc_data.nodeStatusMutable.hasObservers()) {
+            le_audio_svc_data.nodeStatusMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.nodeStatusMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer status = group_id_node_status_pair.second;
+                    final Integer group_id = group_id_node_status_pair.first;
+
+                    if (status == GROUP_NODE_REMOVED)
+                        holder.leAudioGroupIdText.setText(
+                                ((Integer) BluetoothLeAudio.GROUP_ID_INVALID).toString());
+                    else holder.leAudioGroupIdText.setText(group_id.toString());
+                });
+
+        if (le_audio_svc_data.groupStatusMutable.hasObservers()) {
+            le_audio_svc_data.groupStatusMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.groupStatusMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer group_id = group_id_node_status_pair.first;
+                    final Integer status = group_id_node_status_pair.second.first;
+                    final Integer flags = group_id_node_status_pair.second.second;
+
+                    // If our group.. actually we shouldn't get this event if it's nor ours,
+                    // right?
+                    if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
+                        holder.leAudioGroupStatusText.setText(
+                                status >= 0
+                                        ? this.parent.getResources()
+                                                .getStringArray(R.array.group_statuses)[status]
+                                        : this.parent.getResources().getString(R.string.unknown));
+                        holder.leAudioGroupFlagsText.setText(
+                                flags > 0
+                                        ? flags.toString()
+                                        : this.parent.getResources().getString(R.string.none));
+                    }
+                });
+
+        if (le_audio_svc_data.groupLockStateMutable.hasObservers()) {
+            le_audio_svc_data.groupLockStateMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.groupLockStateMutable.observe(
+                this.parent,
+                group_id_node_status_pair -> {
+                    final Integer group_id = group_id_node_status_pair.first;
+                    final Boolean locked = group_id_node_status_pair.second;
+
+                    // If our group.. actually we shouldn't get this event if it's nor ours,
+                    // right?
+                    if (holder.leAudioGroupIdText.getText().equals(group_id.toString())) {
+                        holder.leAudioSetLockStateText.setText(
+                                this.parent
+                                        .getResources()
+                                        .getString(
+                                                locked
+                                                        ? R.string.group_locked
+                                                        : R.string.group_unlocked));
+                    }
+                });
+
+        if (le_audio_svc_data.microphoneStateMutable.hasObservers()) {
+            le_audio_svc_data.microphoneStateMutable.removeObservers(this.parent);
+        }
+        le_audio_svc_data.microphoneStateMutable.observe(
+                this.parent,
+                microphone_state -> {
+                    holder.leAudioGroupMicrophoneState.setText(
+                            this.parent.getResources()
+                                    .getStringArray(R.array.mic_states)[microphone_state]);
+                    holder.leAudioGroupMicrophoneSwitch.setActivated(false);
+                });
     }
 
     private void setHasStateObservers(
