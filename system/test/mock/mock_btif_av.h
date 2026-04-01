@@ -35,22 +35,6 @@
 #include "include/hardware/bt_av.h"
 
 // Original usings
-typedef enum {
-  /* Reuse BTA_AV_XXX_EVT - No need to redefine them here */
-  BTIF_AV_CONNECT_REQ_EVT = BTA_AV_MAX_EVT,
-  BTIF_AV_DISCONNECT_REQ_EVT,
-  BTIF_AV_START_STREAM_REQ_EVT,
-  BTIF_AV_STOP_STREAM_REQ_EVT,
-  BTIF_AV_SUSPEND_STREAM_REQ_EVT,
-  BTIF_AV_SINK_CONFIG_REQ_EVT,
-  BTIF_AV_ACL_DISCONNECTED,
-  BTIF_AV_OFFLOAD_START_REQ_EVT,
-  BTIF_AV_AVRCP_OPEN_EVT,
-  BTIF_AV_AVRCP_CLOSE_EVT,
-  BTIF_AV_AVRCP_REMOTE_PLAY_EVT,
-  BTIF_AV_SET_LATENCY_REQ_EVT,
-} btif_av_sm_event_t;
-
 // Mocked compile conditionals, if any
 
 namespace test {
@@ -257,7 +241,6 @@ struct btif_av_peer_prefers_mandatory_codec {
   static bool return_value;
   std::function<bool(const RawAddress& peer_address, const A2dpType local_a2dp_type)> body{
           [](const RawAddress& /* peer_address */, const A2dpType /* local_a2dp_type */) {
-            ;
             return return_value;
           }};
   bool operator()(const RawAddress& peer_address, const A2dpType local_a2dp_type) {
@@ -273,7 +256,6 @@ struct btif_av_peer_supports_3mbps {
   static bool return_value;
   std::function<bool(const RawAddress& peer_address, const A2dpType local_a2dp_type)> body{
           [](const RawAddress& /* peer_address */, const A2dpType /* local_a2dp_type */) {
-            ;
             return return_value;
           }};
   bool operator()(const RawAddress& peer_address, const A2dpType local_a2dp_type) {

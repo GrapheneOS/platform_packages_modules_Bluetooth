@@ -752,7 +752,7 @@ void btif_rc_handler(tBTA_AV_EVT event, tBTA_AV* p_data) {
     } break;
 
     default:
-      log::verbose("Unhandled RC event : 0x{:x}", event);
+      log::verbose("Unhandled RC event : {}", event);
   }
 }
 
