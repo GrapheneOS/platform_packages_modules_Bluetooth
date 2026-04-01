@@ -12,16 +12,6 @@ flag {
 }
 
 flag {
-    name: "fix_unhandled_bqr_subevent"
-    namespace: "bluetooth"
-    description: "Fix Unhandled BQR subevent on bqr report"
-    bug: "397854116"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "enable_get_bond_status"
     is_exported: true
     namespace: "bluetooth"
