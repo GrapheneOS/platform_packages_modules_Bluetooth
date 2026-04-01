@@ -3486,6 +3486,7 @@ public final class BluetoothAdapter {
             throw new IllegalArgumentException("Invalid transport '" + transport + "'!");
         }
         requireNonNull(callback);
+        requireNonNull(executor);
         if (!isEnabled()) {
             Log.w(TAG, "generateLocalOobData(): Adapter isn't enabled!");
             callback.onError(ERROR_BLUETOOTH_NOT_ENABLED);
