@@ -31,10 +31,12 @@ import android.os.Process
 import android.os.UserHandle
 import android.permission.PermissionManager
 import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.content.pm.PackageInfoBuilder
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.beta.flags.Flags as betaFlags
 import com.android.bluetooth.flags.Flags
 import com.android.server.bluetooth.ChangeIds
 import com.android.server.bluetooth.PermissionChecker
@@ -199,6 +201,7 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
+    @DisableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
     fun `getAddressAllowed fails without LOCAL_MAC_ADDRESS`() {
         grantBluetoothConnect(permissionManager)
         denyBluetoothPrivileged()
@@ -210,6 +213,14 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
             exception.message ==
                 "getAddress enforce android.permission.LOCAL_MAC_ADDRESS. But permission is missing"
         )
+    }
+
+    @Test
+    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
+    fun `getAddressAllowed throw without LOCAL_MAC_ADDRESS`() {
+        grantBluetoothConnect(permissionManager)
+        denyBluetoothPrivileged()
+        assertFailsWith<SecurityException> { permissionChecker.getAddressAllowed(source) }
     }
 
     @Test
