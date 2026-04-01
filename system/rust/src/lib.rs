@@ -17,6 +17,7 @@
 //! Crate root for the Unified Bluetooth Rust Stack.
 
 pub mod core;
+mod jni;
 pub mod le_audio;
 pub mod pdl;
 mod runtime;

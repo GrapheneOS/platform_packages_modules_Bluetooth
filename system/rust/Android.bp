@@ -34,6 +34,7 @@ rust_defaults {
         "libbytes",
         "libcxx",
         "libfutures",
+        "libjni",
         "liblog_rust",
         "libnum_traits",
         "libonce_cell",
