@@ -39,7 +39,7 @@ constructor(
 ) : BeforeAfterRule() {
 
     /** Convenient getter to get the Bluetooth adapter associated with the Test instrumentation */
-    @JvmField val mAdapter = BlockingBluetoothAdapter.adapter
+    val adapter = BlockingBluetoothAdapter.adapter
 
     private var wasBluetoothAdapterEnabled = true
 
@@ -59,7 +59,7 @@ constructor(
 
     override fun onBefore(base: Statement, description: Description) {
         assumeTrue(TestUtils.hasBluetooth())
-        wasBluetoothAdapterEnabled = mAdapter.isEnabled
+        wasBluetoothAdapterEnabled = adapter.isEnabled
         if (!wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
         } else if (toggleBluetooth) {
