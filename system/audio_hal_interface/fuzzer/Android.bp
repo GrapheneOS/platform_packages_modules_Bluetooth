@@ -93,7 +93,6 @@ cc_defaults {
         "libopus",
         "libosi",
         "libprotobuf-cpp-lite",
-        "libudrv-uipc",
         "libutils",
         "libvndksupport",
     ],
