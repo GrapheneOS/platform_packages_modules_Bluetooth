@@ -16,8 +16,8 @@
 
 #include "bta_ag_swb_aptx.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/string_helpers.h>
 #include <string.h>

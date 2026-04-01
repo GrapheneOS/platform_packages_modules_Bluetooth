@@ -16,8 +16,8 @@
 
 #include "main/shim/acl_api.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/location.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
@@ -34,8 +34,8 @@
 #include "main/shim/stack.h"
 #include "osi/include/allocator.h"
 #include "osi/include/properties.h"
-#include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_device_record.h"
+#include "stack/btm/btm_sec.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_log_history.h"
 #include "stack/include/main_thread.h"

@@ -18,8 +18,8 @@
 
 #include "device_groups.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/string_helpers.h>
 #include <stdio.h>

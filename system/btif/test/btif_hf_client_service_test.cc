@@ -1,4 +1,4 @@
-#include <android_bluetooth_sysprop.h>
+#include <bluetooth/sysprop.h>
 #include <gtest/gtest.h>
 
 #include "bta/mock/mock_bta_hf_client_api.h"

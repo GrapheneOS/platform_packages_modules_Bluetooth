@@ -27,10 +27,10 @@
 
 #include "bta/dm/bta_dm_act.h"
 
-#include <android_bluetooth_sysprop.h>
 #include <base/location.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>

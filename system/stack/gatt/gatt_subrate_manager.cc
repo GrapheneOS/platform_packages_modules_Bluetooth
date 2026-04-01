@@ -22,19 +22,20 @@
 
 #define LOG_TAG "gatt_subrate_mgr"
 
-#include <android_bluetooth_sysprop.h>
 #include <bluetooth/log.h>
-#include <cstdint>
-#include "gatt_int.h"
+#include <bluetooth/sysprop.h>
 
+#include <cstdint>
+
+#include "gatt_int.h"
 #include "hci/controller.h"
 #include "main/shim/entry.h"
-#include "stack/include/acl_api.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/include/acl_api.h"
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/l2cap_interface.h"
-#include "stack/l2cap/l2c_int.h"
 #include "stack/include/main_thread.h"
+#include "stack/l2cap/l2c_int.h"
 
 using namespace bluetooth;
 
