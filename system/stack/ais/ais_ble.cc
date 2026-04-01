@@ -17,12 +17,12 @@
  ******************************************************************************/
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <array>
 
-#include "os/system_properties.h"
 #include "stack/include/ais_api.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/gatt_api.h"

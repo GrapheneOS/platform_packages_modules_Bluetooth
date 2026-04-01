@@ -16,13 +16,13 @@
  *
  ******************************************************************************/
 
+#include <bluetooth/sysprop.h>
 #include <string.h>
 
 #include <algorithm>
 #include <optional>
 #include <string>
 
-#include "os/system_properties.h"
 #include "osi/include/properties.h"
 
 #ifdef __ANDROID__

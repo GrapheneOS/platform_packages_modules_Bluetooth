@@ -15,13 +15,12 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 #include <cutils/properties.h>
 
 #include <array>
 #include <cctype>
-
-#include "os/system_properties.h"
 
 namespace bluetooth {
 namespace os {

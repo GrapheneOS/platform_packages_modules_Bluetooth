@@ -16,6 +16,7 @@
 
 #include "sysprops/sysprops_module.h"
 
+#include <bluetooth/sysprop.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -23,7 +24,6 @@
 
 #include "os/files.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 
 using bluetooth::sysprops::SyspropsModule;
 

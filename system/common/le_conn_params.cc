@@ -23,7 +23,6 @@
 
 #include <cstdint>
 
-#include "os/system_properties.h"
 #include "stack/include/btm_ble_api_types.h"
 
 using namespace bluetooth;

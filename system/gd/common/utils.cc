@@ -16,7 +16,7 @@
 
 #include "gd/common/utils.h"
 
-#include "os/system_properties.h"
+#include <bluetooth/sysprop.h>
 
 namespace bluetooth {
 namespace common {

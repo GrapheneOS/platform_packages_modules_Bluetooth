@@ -16,7 +16,7 @@
 
 #include "server_configurable_flags/get_flags.h"
 
-#include "os/system_properties.h"
+#include <bluetooth/sysprop.h>
 
 namespace server_configurable_flags {
 

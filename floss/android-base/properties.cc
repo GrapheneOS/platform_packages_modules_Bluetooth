@@ -16,7 +16,7 @@
 
 #include "android-base/properties.h"
 
-#include "os/system_properties.h"
+#include <bluetooth/sysprop.h>
 
 namespace android {
 namespace base {

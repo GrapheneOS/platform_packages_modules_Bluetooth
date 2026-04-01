@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 
 #include <string>
-
-#include "os/system_properties.h"
 
 namespace bluetooth {
 namespace os {

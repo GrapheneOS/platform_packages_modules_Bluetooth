@@ -45,7 +45,6 @@
 #include "main/shim/helpers.h"
 #include "os/alarm.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "stack/include/btm_ble_api_types.h"
 #include "storage/config_keys.h"
 #include "storage/storage_module.h"

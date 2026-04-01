@@ -31,7 +31,6 @@
 #include "hal/link_clocker.h"
 #include "hal/snoop_logger.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 
 namespace bluetooth::hal {
 

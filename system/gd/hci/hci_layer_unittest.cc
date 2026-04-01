@@ -17,6 +17,7 @@
 #include "hci/hci_layer.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -29,7 +30,6 @@
 #include "hci/class_of_device.h"
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 

@@ -18,13 +18,13 @@
 #include <android/hardware/bluetooth/1.1/IBluetoothHci.h>
 #include <android/hardware/bluetooth/1.1/IBluetoothHciCallbacks.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include "common/stop_watch.h"
 #include "common/watchdog.h"
 #include "hal/hci_backend.h"
 #include "os/alarm.h"
-#include "os/system_properties.h"
 
 using ::android::hardware::hidl_vec;
 using ::android::hardware::Return;

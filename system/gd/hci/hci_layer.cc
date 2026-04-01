@@ -21,6 +21,7 @@
 #endif
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 
 #include <map>
 #include <utility>
@@ -36,7 +37,6 @@
 #include "hci/inquiry_interface.h"
 #include "os/alarm.h"
 #include "os/queue.h"
-#include "os/system_properties.h"
 #include "packet/raw_builder.h"
 #include "storage/storage_module.h"
 
