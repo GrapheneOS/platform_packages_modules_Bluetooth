@@ -4472,7 +4472,14 @@ public class AdapterService extends Service {
 
     /** Handle Bluetooth app state when active device changes for a given {@code profile}. */
     public void handleActiveDeviceChange(int profile, BluetoothDevice device) {
-        if (!Flags.admCentralizeActiveDeviceHandling()) {
+        /* mActiveDeviceManager.profileActiveDeviceChanged for devices that are becoming active,
+         * it is called in ActiveDeviceManager, when onAudioDevicesAdded callback arrives.
+         * However, handleActiveDeviceChange() can be called from services when device is becoming
+         * inactive, before AudioManager is informed about this change. This should be addressed
+         * in b/498482529, making mActiveDeviceManager.profileActiveDeviceChanged() call here
+         * obsolete.
+         */
+        if (!Flags.admCentralizeActiveDeviceHandling() || Objects.equals(device, null)) {
             mActiveDeviceManager.profileActiveDeviceChanged(profile, device);
         }
         mSilenceDeviceManager.profileActiveDeviceChanged(profile, device);
