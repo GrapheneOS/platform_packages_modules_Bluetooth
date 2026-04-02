@@ -171,6 +171,14 @@ struct AudioSetConfigurationProviderJson {
     return nullptr;
   }
 
+  std::optional<types::LeAudioUpdateLatencySetting> GetUpdateLatencySetting(
+          const std::string& config_name) const {
+    if (configurations_.count(config_name)) {
+      return configurations_.at(config_name).latency_setting;
+    }
+    return std::nullopt;
+  }
+
 private:
   /* Codec configurations */
   std::map<std::string, const AudioSetConfiguration> configurations_;
@@ -275,6 +283,7 @@ private:
           const fbs::le_audio::AudioSetConfiguration* flat_cfg,
           std::vector<const fbs::le_audio::CodecConfiguration*>* codec_cfgs,
           std::vector<const fbs::le_audio::QosConfiguration*>* qos_cfgs,
+          std::vector<const fbs::le_audio::LeAudioUpdateLatencySetting*>* latency_settings_cfgs,
           types::CodecLocation location) {
     log::assert_that(flat_cfg != nullptr, "flat_cfg cannot be null");
     std::string codec_config_key = flat_cfg->codec_config_name()->str();
@@ -363,10 +372,39 @@ private:
       }
     }
 
+    std::optional<types::LeAudioUpdateLatencySetting> latency_setting;
+    if (flat_cfg->latency_setting_name()) {
+      std::string latency_setting_key = flat_cfg->latency_setting_name()->str();
+      const fbs::le_audio::LeAudioUpdateLatencySetting* latency_setting_flat = nullptr;
+      for (auto i = latency_settings_cfgs->begin(); i != latency_settings_cfgs->end(); ++i) {
+        if ((*i)->name()->str() == latency_setting_key) {
+          latency_setting_flat = *i;
+          break;
+        }
+      }
+
+      if (latency_setting_flat) {
+        types::LeAudioUpdateLatencySetting ls;
+        ls.default_suggested_latency_ms = latency_setting_flat->default_suggested_latency_ms();
+        if (latency_setting_flat->suggested_latency_rules()) {
+          for (auto const& rule : *latency_setting_flat->suggested_latency_rules()) {
+            ls.suggested_latency_rules.push_back({
+                    .suggested_latency_ms = (uint32_t)rule->suggested_latency_ms(),
+                    .config_change_condition_flags = rule->config_change_condition_bitmask(),
+            });
+          }
+        }
+        latency_setting = std::move(ls);
+      } else {
+        log::error("No latency setting matching key {} found", latency_setting_key);
+      }
+    }
+
     return {
             .name = flat_cfg->name()->c_str(),
             .packing = packing_type,
             .confs = std::move(subconfigs),
+            .latency_setting = std::move(latency_setting),
     };
   }
 
@@ -444,6 +482,15 @@ private:
       codec_cfgs.push_back(flat_codec_cfg);
     }
 
+    auto flat_latency_settings = configurations_root->latency_settings();
+    std::vector<const fbs::le_audio::LeAudioUpdateLatencySetting*> latency_settings_cfgs;
+    if (flat_latency_settings != nullptr) {
+      log::debug(": Updating {} latency setting entries.", flat_latency_settings->size());
+      for (auto const& flat_latency_cfg : *flat_latency_settings) {
+        latency_settings_cfgs.push_back(flat_latency_cfg);
+      }
+    }
+
     auto flat_configs = configurations_root->configurations();
     if ((flat_configs == nullptr) || (flat_configs->size() == 0)) {
       return false;
@@ -451,8 +498,8 @@ private:
 
     log::verbose(": Updating {} config entries.", flat_configs->size());
     for (auto const& flat_cfg : *flat_configs) {
-      auto configuration =
-              AudioSetConfigurationFromFlat(flat_cfg, &codec_cfgs, &qos_cfgs, location);
+      auto configuration = AudioSetConfigurationFromFlat(flat_cfg, &codec_cfgs, &qos_cfgs,
+                                                         &latency_settings_cfgs, location);
       if (!configuration.confs.sink.empty() || !configuration.confs.source.empty()) {
         configurations_.insert({flat_cfg->name()->str(), configuration});
       }
@@ -653,6 +700,14 @@ bool AudioSetConfigurationProvider::CheckConfigurationIsDualBiDirSwb(
   }
 
   return (swb_direction_counter.sink > 1) && (swb_direction_counter.source > 1);
+}
+
+std::optional<types::LeAudioUpdateLatencySetting>
+AudioSetConfigurationProvider::GetUpdateLatencySetting(const std::string& config_name) const {
+  if (pimpl_->IsRunning()) {
+    return pimpl_->config_provider_impl_->GetUpdateLatencySetting(config_name);
+  }
+  return std::nullopt;
 }
 
 }  // namespace bluetooth::le_audio

@@ -40,6 +40,13 @@ public:
    * Check if the target update packet sequence number has been reached.
    */
   static bool IsTargetUpdatePacketSequenceNumberReached(const LeAudioDeviceGroup& group);
+
+  /**
+   * Calculate suggested update offset in 1.25ms units based on HAL latency rules
+   * and configuration change conditions.
+   */
+  static uint16_t GetUpdateOffsetFromHalLatencySetting(const LeAudioDeviceGroup& group);
+
 };
 
 }  // namespace bluetooth::le_audio

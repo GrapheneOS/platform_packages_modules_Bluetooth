@@ -253,6 +253,9 @@ public:
   types::AudioContexts GetAllSupportedBidirectionalContextTypes(void) const;
   types::AudioContexts GetAllSupportedSingleDirectionOnlyContextTypes(uint8_t direction) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetActiveConfiguration(void) const;
+  std::shared_ptr<const types::AudioSetConfiguration> GetLastActiveConfiguration(void) const {
+    return last_active_configuration_;
+  }
   bool IsPendingConfiguration(void) const;
   std::shared_ptr<const types::AudioSetConfiguration> GetConfiguration(
           types::LeAudioContextType ctx_type) const;
@@ -335,6 +338,7 @@ public:
   inline void SetConfigurationContextType(types::LeAudioContextType context_type) {
     log::debug("group_id: {}, {} -> {}", group_id_, common::ToString(configuration_context_type_),
                common::ToString(context_type));
+    last_active_configuration_ = GetActiveConfiguration();
     configuration_context_type_ = context_type;
   }
 
@@ -563,6 +567,7 @@ private:
   bool in_transition_;
   std::vector<std::weak_ptr<LeAudioDevice>> leAudioDevices_;
   bool active_confirmed_;
+  std::shared_ptr<const types::AudioSetConfiguration> last_active_configuration_;
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in
