@@ -1,5 +1,8 @@
 # Bug component: 27441
 
+# This line ensures that any branch forked from main will inherit owners from main.
+include platform/packages/modules/Bluetooth:main:/OWNERS
+
 # Project owners
 muhammadfalam@google.com #{LAST_RESORT_SUGGESTION}
 okamil@google.com #{LAST_RESORT_SUGGESTION}
