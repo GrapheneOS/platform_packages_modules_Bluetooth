@@ -89,7 +89,7 @@ TEST(RegisterNotificationResponseTest, invalidTest) {
 
   auto wrong_ctype = interim_volume_changed_notification;
   wrong_ctype[0] = 0x00;
-  test_packet = TestRegNotifRspPacket::Make(short_packet);
+  test_packet = TestRegNotifRspPacket::Make(wrong_ctype);
   ASSERT_FALSE(test_packet->IsValid());
 }
 

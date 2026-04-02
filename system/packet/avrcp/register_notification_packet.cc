@@ -45,8 +45,8 @@ bool RegisterNotificationResponse::IsValid() const {
   if (size() < kMinSize()) {
     return false;
   }
-  // Rejected type packets is not followed by event, but by error code instead.
-  if (GetCType() == CType::REJECTED) {
+  // A Rejected or Not Implemented packet doesn't have an event field, but an error code instead.
+  if (GetCType() == CType::REJECTED || GetCType() == CType::NOT_IMPLEMENTED) {
     return true;
   }
   if (GetCType() != CType::INTERIM && GetCType() != CType::CHANGED) {

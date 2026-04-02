@@ -113,11 +113,7 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
   }
 
   // All CTypes at and above NOT_IMPLEMENTED are all response types.
-  if (pkt->GetCType() == CType::NOT_IMPLEMENTED) {
-    return;
-  }
-
-  if (pkt->GetCType() >= CType::ACCEPTED) {
+  if (pkt->GetCType() >= CType::NOT_IMPLEMENTED) {
     switch (pkt->GetCommandPdu()) {
       // VOLUME_CHANGED is the only notification we register for while target.
       case CommandPdu::REGISTER_NOTIFICATION: {
@@ -140,9 +136,10 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
           return;
         }
 
-        // The rejected packet doesn't have an event field, so we just have to assume it is indeed
-        // for the volume changed event since that's the only one we possibly register.
-        if (pkt->GetCType() == CType::REJECTED ||
+        // A Rejected or Not Implemented packet doesn't have an event field, so we just have to
+        // assume it is indeed for the Volume Changed event since that's the only one we possibly
+        // register.
+        if (pkt->GetCType() == CType::REJECTED || pkt->GetCType() == CType::NOT_IMPLEMENTED ||
             register_notification->GetEvent() == Event::VOLUME_CHANGED) {
           HandleVolumeChanged(label, register_notification);
         } else {
@@ -163,19 +160,26 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
 
         set_vol_cmd_in_progress_ = false;
 
-        if (pkt->GetCType() == CType::REJECTED) {
+        if (pkt->GetCType() == CType::REJECTED || pkt->GetCType() == CType::NOT_IMPLEMENTED) {
+          log::warn("{}: SET_ABSOLUTE_VOLUME was rejected or not implemented", address_);
+          pending_volume_.reset();
           return;
         }
         auto set_vol = Packet::Specialize<SetAbsoluteVolumeResponse>(pkt);
         int8_t vol = set_vol->GetVolume();
         vol &= ~0x80;  // remove RFA bit
-        log::info("SET_ABSOLUTE_VOLUME label: {}, volume_: {}, last vol: {}", label, volume_, vol);
+        log::info("SET_ABSOLUTE_VOLUME label: {}, volume_: {}, volume from packet: {}", label,
+                  volume_, vol);
         if (volume_ != vol) {
           volume_ = vol;
           if (pending_volume_.has_value()) {
-            log::info("Set pending volume with {}", pending_volume_.value());
+            log::info(
+                    "Ignoring volume from packet. Sending new SET_ABSOLUTE_VOLUME command with "
+                    "pending volume: {}",
+                    pending_volume_.value());
             SetVolume(pending_volume_.value());
           } else if (volume_interface_ != nullptr) {
+            // Use packet's volume
             volume_interface_->SetVolume(volume_);
           }
         }
@@ -570,8 +574,11 @@ void Device::HandleVolumeChanged(uint8_t label,
     return;
   }
 
-  if (pkt->GetCType() == CType::REJECTED) {
+  if (pkt->GetCType() == CType::REJECTED || pkt->GetCType() == CType::NOT_IMPLEMENTED) {
     // Disable Absolute Volume
+    log::warn(
+            "{}: REGISTER_NOTIFICATION was rejected or not implemented. Disabling absolute volume.",
+            address_);
     active_labels_.erase(label);
     if (com_android_bluetooth_flags_avrcp_volumechanged_wait_for_interim()) {
       pending_interim_labels_.erase(label);
@@ -622,8 +629,12 @@ void Device::HandleVolumeChanged(uint8_t label,
   bool use_returned_volume_flag = com_android_bluetooth_flags_use_returned_absolute_volume();
 
   if (!use_returned_volume_flag || (use_returned_volume_flag && volume_ != vol)) {
+    // This was the pre-flag behavior. Disregard the fact that `!use_returned_volume_flag` enters
+    // the code path that "uses returned volume".
+    // The name of the flag refers to SET_ABSOLUTE_VOLUME response packets. The intention for
+    // REGISTER_NOTIFICATION packets is to prevent unnecessary updates to the app layer.
+    log::info("Volume has changed from {} to {}", (uint32_t)volume_, (uint32_t)vol);
     volume_ = vol;
-    log::info("Volume has changed to {}", (uint32_t)volume_);
     volume_interface_->SetVolume(volume_);
   } else {
     log::info("ignore same volume {}", (uint32_t)volume_);
