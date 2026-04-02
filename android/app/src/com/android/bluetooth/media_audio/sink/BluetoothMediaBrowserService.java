@@ -130,7 +130,8 @@ public class BluetoothMediaBrowserService extends MediaBrowserServiceCompat {
      * <p>This object is a singleton, as their can only be one service instance active for a process
      * at a time.
      */
-    private static void setInstance(BluetoothMediaBrowserService service) {
+    @VisibleForTesting
+    static void setInstance(BluetoothMediaBrowserService service) {
         synchronized (INSTANCE_LOCK) {
             sService = service;
             Log.i(TAG, "Service set to " + service);
@@ -138,6 +139,8 @@ public class BluetoothMediaBrowserService extends MediaBrowserServiceCompat {
     }
 
     /** Get the BluetoothMediaBrowserService instance */
+    // TODO(Flags.media_audio_server): make this private once this flag is removed, as the AVRCP
+    // controller tests shouldn't need this anymore
     @VisibleForTesting
     public static BluetoothMediaBrowserService getInstance() {
         synchronized (INSTANCE_LOCK) {
