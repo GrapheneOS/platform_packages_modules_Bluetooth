@@ -16,7 +16,9 @@
 
 //! All LE Audio related type definition.
 
-use std::fmt;
+#![allow(dead_code)]
+
+use std::{fmt, io};
 use thiserror::Error;
 
 // --- Error Handling ---
@@ -41,6 +43,28 @@ pub trait Ltv: Sized {
 
     /// Decodes the value from raw bytes. Returns None if data is malformed.
     fn decode(data: &[u8]) -> Option<Self>;
+
+    /// Encodes the value into the provided writer.
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize>;
+}
+
+// Helper to write an encoded LTV entry (Length + Type + Value) to a writer.
+fn ltv_write<W: io::Write>(writer: &mut W, r#type: u8, value: &[u8]) -> io::Result<usize> {
+    let len = value
+        .len()
+        .checked_add(1)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "LTV value too long"))?;
+
+    if len > 255 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("LTV total length {} exceeds 1-byte limit", len),
+        ));
+    }
+
+    writer.write_all(&[len as u8, r#type])?;
+    writer.write_all(value)?;
+    Ok(len + 1)
 }
 
 /// Represents a borrowed LTV entry pointing into a raw buffer.
@@ -335,6 +359,18 @@ mod test {
         fn decode(data: &[u8]) -> Option<Self> {
             data.first().map(|&v| Self(v))
         }
+        fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+            ltv_write(writer, Self::TYPE, &[self.0])
+        }
+    }
+
+    #[googletest::test]
+    fn ltv_encode_returns_correct_buffer() {
+        // Verify that TestLtv correctly encodes into a raw LTV buffer.
+        let ltv = TestLtv(0x42);
+        let mut encoded = Vec::new();
+        let _ = ltv.encode(&mut encoded);
+        expect_that!(encoded.as_slice(), eq(&[0x02, 0x01, 0x42]));
     }
 
     #[googletest::test]
