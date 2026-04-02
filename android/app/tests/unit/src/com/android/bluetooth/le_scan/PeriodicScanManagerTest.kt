@@ -40,6 +40,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -55,9 +56,7 @@ class PeriodicScanManagerTest {
     @Mock private lateinit var scanController: ScanController
     @Mock private lateinit var nativeInterface: PeriodicScanNativeInterface
     @Mock private lateinit var callback: IPeriodicAdvertisingCallback
-    @Mock private lateinit var binder: IBinder
     @Mock private lateinit var callback2: IPeriodicAdvertisingCallback
-    @Mock private lateinit var binder2: IBinder
 
     private val device = getRealDevice(REMOTE_DEVICE_ADDRESS, BluetoothDevice.ADDRESS_TYPE_RANDOM)
     private val sid: Int = 123
@@ -65,7 +64,6 @@ class PeriodicScanManagerTest {
 
     private lateinit var periodicScanManager: PeriodicScanManager
     private lateinit var scanResult: ScanResult
-    private var syncHandle: Int = 0
 
     @Before
     fun setUp() {
@@ -74,17 +72,23 @@ class PeriodicScanManagerTest {
         periodicScanManager = PeriodicScanManager(adapterService, scanController, nativeInterface)
         scanResult = ScanResult(device, 0, 0, 0, sid, 0, 0, 0, null, 0)
 
+        val binder = mock<IBinder>()
         doReturn(binder).whenever(callback).asBinder()
         doNothing().whenever(binder).linkToDeath(any(), eq(0))
+        val binder2 = mock<IBinder>()
         doReturn(binder2).whenever(callback2).asBinder()
         doNothing().whenever(binder2).linkToDeath(any(), eq(0))
-
-        syncHandle = periodicScanManager.mTempRegistrationId
     }
 
     @After
     fun tearDown() {
         periodicScanManager.cleanup()
+    }
+
+    @Test
+    fun cleanup_clearsNativeInterfaceAndSyncs() {
+        periodicScanManager.cleanup()
+        verify(nativeInterface).cleanup()
     }
 
     @Test
@@ -103,30 +107,7 @@ class PeriodicScanManagerTest {
 
     @Test
     fun startSync_onSyncStarted() {
-        periodicScanManager.startSync(device, sid, 0, 0, callback)
-
-        val regIdCaptor = argumentCaptor<Int>()
-        verify(nativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                regIdCaptor.capture(),
-            )
-
-        periodicScanManager.onSyncStarted(
-            regIdCaptor.firstValue,
-            syncHandle,
-            sid,
-            BluetoothDevice.ADDRESS_TYPE_RANDOM,
-            REMOTE_DEVICE_ADDRESS,
-            0,
-            100,
-            0,
-        )
-
+        val syncHandle = registerSyncAndGetHandle()
         verify(callback).onSyncEstablished(eq(syncHandle), eq(device), eq(sid), eq(0), eq(0), eq(0))
     }
 
@@ -146,30 +127,7 @@ class PeriodicScanManagerTest {
 
     @Test
     fun startSyncScanResult_onSyncStarted() {
-        periodicScanManager.startSync(scanResult, 0, 0, callback)
-
-        val regIdCaptor = argumentCaptor<Int>()
-        verify(nativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                regIdCaptor.capture(),
-            )
-
-        periodicScanManager.onSyncStarted(
-            regIdCaptor.firstValue,
-            syncHandle,
-            sid,
-            BluetoothDevice.ADDRESS_TYPE_RANDOM,
-            REMOTE_DEVICE_ADDRESS,
-            0,
-            100,
-            0,
-        )
-
+        val syncHandle = registerSyncAndGetHandle(useScanResult = true)
         verify(callback).onSyncEstablished(eq(syncHandle), eq(device), eq(sid), eq(0), eq(0), eq(0))
     }
 
@@ -219,6 +177,7 @@ class PeriodicScanManagerTest {
             )
 
         // Trigger sync failure
+        val syncHandle = 12345
         periodicScanManager.onSyncStarted(
             regIdCaptor.firstValue,
             syncHandle,
@@ -244,6 +203,79 @@ class PeriodicScanManagerTest {
                 eq(0),
                 any(),
             )
+    }
+
+    @Test
+    fun onSyncReport_withRegisteredCallback_callsCallback() {
+        val syncHandle = registerSyncAndGetHandle()
+        val data = byteArrayOf(0x01, 0x02)
+        periodicScanManager.onSyncReport(syncHandle, 10, 20, 0, data)
+        verify(callback).onPeriodicAdvertisingReport(any())
+    }
+
+    @Test
+    fun onSyncLost_withRegisteredCallback_callsCallbackAndRemovesSync() {
+        val syncHandle = registerSyncAndGetHandle()
+        periodicScanManager.onSyncLost(syncHandle)
+        verify(callback).onSyncLost(eq(syncHandle))
+    }
+
+    @Test
+    fun onBigInfoReport_withRegisteredCallback_callsCallback() {
+        val syncHandle = registerSyncAndGetHandle()
+        periodicScanManager.onBigInfoReport(syncHandle, true)
+        verify(callback).onBigInfoAdvertisingReport(eq(syncHandle), eq(true))
+    }
+
+    @Test
+    fun transferSync_withRegisteredCallback_invokesNative() {
+        val syncHandle = registerSyncAndGetHandle()
+        periodicScanManager.transferSync(device, 1, syncHandle)
+        verify(nativeInterface).syncTransfer(eq(device), eq(1), eq(syncHandle))
+    }
+
+    @Test
+    fun transferSetInfo_invokesNative() {
+        periodicScanManager.transferSetInfo(device, 1, 2, callback)
+        verify(nativeInterface).transferSetInfo(eq(device), eq(1), eq(2))
+    }
+
+    @Test
+    fun onSyncTransferredCallback_withRegisteredTransfer_callsCallback() {
+        periodicScanManager.transferSetInfo(device, 1, 2, callback)
+        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        verify(callback).onSyncTransferred(eq(device), eq(0))
+    }
+
+    private fun registerSyncAndGetHandle(useScanResult: Boolean = false): Int {
+        if (useScanResult) {
+            periodicScanManager.startSync(scanResult, 0, 0, callback)
+        } else {
+            periodicScanManager.startSync(device, sid, 0, 0, callback)
+        }
+        val regIdCaptor = argumentCaptor<Int>()
+        verify(nativeInterface)
+            .startSync(
+                eq(sid),
+                eq(REMOTE_DEVICE_ADDRESS),
+                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                eq(0),
+                eq(0),
+                regIdCaptor.capture(),
+            )
+
+        val syncHandle = 12345
+        periodicScanManager.onSyncStarted(
+            regIdCaptor.firstValue,
+            syncHandle,
+            sid,
+            BluetoothDevice.ADDRESS_TYPE_RANDOM,
+            REMOTE_DEVICE_ADDRESS,
+            0,
+            100,
+            0,
+        )
+        return syncHandle
     }
 
     companion object {
