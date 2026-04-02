@@ -88,6 +88,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.Utils;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
@@ -282,9 +283,25 @@ public class LeAudioServiceTest {
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         doReturn(mAdapterService).when(mAdapterService).getApplicationContext();
         doReturn(mAdapterService).when(mAdapterService).createContextAsUser(any(), anyInt());
-        doReturn(CONNECTION_POLICY_UNKNOWN)
+        doAnswer(
+                        invocation -> {
+                            BluetoothDevice device = invocation.getArgument(0);
+                            int profile = invocation.getArgument(1);
+                            boolean isSuppressed =
+                                    mService != null && mService.isLeAudioSuppressed(device);
+
+                            if (isSuppressed) {
+                                if (Utils.isLeAudioRelatedProfile(profile)) {
+                                    return CONNECTION_POLICY_FORBIDDEN;
+                                }
+                                if (Utils.isClassicAudioFallbackProfile(profile)) {
+                                    return CONNECTION_POLICY_ALLOWED;
+                                }
+                            }
+                            return CONNECTION_POLICY_UNKNOWN;
+                        })
                 .when(mAdapterService)
-                .getProfileConnectionPolicy(any(), eq(BluetoothProfile.LE_AUDIO));
+                .getProfileConnectionPolicy(any(), anyInt());
         doReturn(mContext.getContentResolver()).when(mAdapterService).getContentResolver();
         doReturn(MAX_LE_AUDIO_CONNECTIONS).when(mAdapterService).getMaxConnectedAudioDevices();
 
@@ -1733,8 +1750,21 @@ public class LeAudioServiceTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
     public void testHealthBasedGroupAction_recommendDisable() {
         doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+
+        // Mock UUIDs to include legacy profiles
+        ParcelUuid[] uuids =
+                new ParcelUuid[] {
+                    BluetoothUuid.LE_AUDIO,
+                    BluetoothUuid.HFP,
+                    BluetoothUuid.A2DP_SINK,
+                    BluetoothUuid.HEARING_AID
+                };
+        doReturn(uuids).when(mAdapterService).getRemoteUuids(mLeftDevice);
+        doReturn(uuids).when(mAdapterService).getRemoteUuids(mRightDevice);
+
         connectTestDevice(mLeftDevice, TEST_GROUP_ID);
         connectTestDevice(mRightDevice, TEST_GROUP_ID);
 
@@ -1747,12 +1777,109 @@ public class LeAudioServiceTest {
         mLooper.dispatchAll();
         assertThat(mService.mLeAudioNativeIsInitialized).isTrue();
 
+        // Verify that LE_AUDIO policy is not changed in storage
+        verify(mAdapterService, never())
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+        verify(mAdapterService, never())
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+
+        // Verify that getConnectionPolicy and okToConnect reflect the soft-block
+        assertThat(mService.getConnectionPolicy(mLeftDevice))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mService.getConnectionPolicy(mRightDevice))
+                .isEqualTo(CONNECTION_POLICY_FORBIDDEN);
+        assertThat(mService.okToConnect(mLeftDevice)).isFalse();
+        assertThat(mService.okToConnect(mRightDevice)).isFalse();
+
+        // Verify fallback to legacy profiles: trigger direct connect()
+        verify(mHeadsetService).connect(mLeftDevice);
+        verify(mHeadsetService).connect(mRightDevice);
+        verify(mA2dpService).connect(mLeftDevice);
+        verify(mA2dpService).connect(mRightDevice);
+        verify(mHearingAidService).connect(mLeftDevice);
+        verify(mHearingAidService).connect(mRightDevice);
+
+        // Ensure connection policy was NOT modified in storage for classic profiles
+        verify(mHeadsetService, never()).setConnectionPolicy(any(), anyInt());
+        verify(mA2dpService, never()).setConnectionPolicy(any(), anyInt());
+        verify(mHearingAidService, never()).setConnectionPolicy(any(), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testManualRecoveryFromHealthBasedDisable() {
+        doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
+
+        // Set health based disable
+        LeAudioStackEvent healthBasedGroupAction =
+                new LeAudioStackEvent(
+                        LeAudioStackEvent.EVENT_TYPE_HEALTH_BASED_GROUP_RECOMMENDATION);
+        healthBasedGroupAction.valueInt1 = TEST_GROUP_ID;
+        healthBasedGroupAction.valueInt2 = LeAudioStackEvent.HEALTH_RECOMMENDATION_ACTION_DISABLE;
+        mService.messageFromNative(healthBasedGroupAction);
+        mLooper.dispatchAll();
+
+        assertThat(mService.okToConnect(mLeftDevice)).isFalse();
+
+        // Mock the storage to return ALLOWED after manual recovery
+        doReturn(CONNECTION_POLICY_ALLOWED)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(any(), eq(BluetoothProfile.LE_AUDIO));
+
+        // Manually set connection policy to ALLOWED for one device
+        mService.setConnectionPolicy(mLeftDevice, CONNECTION_POLICY_ALLOWED);
+        mLooper.dispatchAll();
+
+        // Verify that both devices are recovered and policy is synced
+        assertThat(mService.isLeAudioSuppressed(mLeftDevice)).isFalse();
+        assertThat(mService.isLeAudioSuppressed(mRightDevice)).isFalse();
+        assertThat(mService.getConnectionPolicy(mLeftDevice)).isEqualTo(CONNECTION_POLICY_ALLOWED);
+        assertThat(mService.getConnectionPolicy(mRightDevice)).isEqualTo(CONNECTION_POLICY_ALLOWED);
+        assertThat(mService.okToConnect(mLeftDevice)).isTrue();
+        assertThat(mService.okToConnect(mRightDevice)).isTrue();
+
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
+    public void testSetConnectionPolicySyncAcrossGroup() {
+        doReturn(true).when(mNativeInterface).connectLeAudio(any(BluetoothDevice.class));
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        connectTestDevice(mRightDevice, TEST_GROUP_ID);
+
+        // Set policy for one device
+        mService.setConnectionPolicy(mLeftDevice, CONNECTION_POLICY_FORBIDDEN);
+        mLooper.dispatchAll();
+
+        // Verify that policy is synced to the other device
         verify(mAdapterService)
                 .setProfileConnectionPolicy(
                         mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
         verify(mAdapterService)
                 .setProfileConnectionPolicy(
                         mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_FORBIDDEN);
+
+        // Set policy back to ALLOWED for the other device
+        mService.setConnectionPolicy(mRightDevice, CONNECTION_POLICY_ALLOWED);
+        mLooper.dispatchAll();
+
+        // Verify that policy is synced back
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mLeftDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
+        verify(mAdapterService)
+                .setProfileConnectionPolicy(
+                        mRightDevice, BluetoothProfile.LE_AUDIO, CONNECTION_POLICY_ALLOWED);
     }
 
     private void sendEventAndVerifyIntentForGroupStatusChanged(int groupId, int groupStatus) {
