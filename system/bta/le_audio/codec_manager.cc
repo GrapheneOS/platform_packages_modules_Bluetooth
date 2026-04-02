@@ -17,6 +17,7 @@
 #include "codec_manager.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -50,7 +51,6 @@
 #include "le_audio_utils.h"
 #include "le_audio_vendor_codec.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_iso_api_types.h"
 #include "stack/include/hcimsgs.h"
 
@@ -112,8 +112,10 @@ static std::unordered_map<
 struct codec_manager_impl {
 public:
   codec_manager_impl() {
-    offload_enable_ = osi_property_get_bool("ro.bluetooth.leaudio_offload.supported", false) &&
-                      !osi_property_get_bool("persist.bluetooth.leaudio_offload.disabled", false);
+    offload_enable_ =
+            bluetooth::os::GetSystemPropertyBool("ro.bluetooth.leaudio_offload.supported", false) &&
+            !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_offload.disabled",
+                                                  false);
     if (offload_enable_ == false) {
       log::info("offload disabled");
       return;
@@ -161,8 +163,8 @@ public:
   }
 
   void start(const std::vector<btle_audio_codec_config_t>& offloading_preference) {
-    dual_bidirection_swb_supported_ =
-            osi_property_get_bool("bluetooth.leaudio.dual_bidirection_swb.supported", false);
+    dual_bidirection_swb_supported_ = bluetooth::os::GetSystemPropertyBool(
+            "bluetooth.leaudio.dual_bidirection_swb.supported", false);
     bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(GetCodecLocation());
     if (!com_android_bluetooth_flags_leaudio_codec_id_support()) {
       UpdateOffloadCapability(offloading_preference);
@@ -572,8 +574,8 @@ public:
       return false;
     }
 
-    auto codec_ext_status =
-            osi_property_get_bool("bluetooth.core.le_audio.codec_extension_aidl.enabled", false);
+    auto codec_ext_status = bluetooth::os::GetSystemPropertyBool(
+            "bluetooth.core.le_audio.codec_extension_aidl.enabled", false);
 
     log::debug("Using codec extensibility AIDL: {}", codec_ext_status);
     return codec_ext_status;

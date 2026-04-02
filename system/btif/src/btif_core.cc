@@ -58,7 +58,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_api.h"
 #include "stack/include/btm_ble_api.h"
 #include "storage/config_keys.h"
@@ -136,8 +135,8 @@ void btif_enable_bluetooth_evt() {
   // save bd addr to iot conf file
   device_iot_config_set_str(IOT_CONF_KEY_SECTION_ADAPTER, IOT_CONF_KEY_ADDRESS, bdstr);
 
-  char val[PROPERTY_VALUE_MAX] = "";
-  int val_size = PROPERTY_VALUE_MAX;
+  char val[32] = "";  // Needs to be large enough for a bluetooth address.
+  int val_size = 32;
   if (!btif_config_get_str(BTIF_STORAGE_SECTION_ADAPTER, BTIF_STORAGE_KEY_ADDRESS, val,
                            &val_size) ||
       strcmp(bdstr.c_str(), val) != 0) {

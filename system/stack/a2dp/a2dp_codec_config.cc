@@ -56,9 +56,10 @@
 #include "stack/include/a2dp_vendor_opus.h"
 #endif
 
+#include <bluetooth/sysprop.h>
+
 #include "audio_hal_interface/a2dp_encoding.h"
 #include "bta/include/bta_av_api.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_hdr.h"
 
 /* The Media Type offset within the codec info byte array */
@@ -651,7 +652,7 @@ bool A2dpCodecs::init() {
   log::info("");
   std::lock_guard<std::recursive_mutex> lock(codec_mutex_);
 
-  bool opus_enabled = osi_property_get_bool("persist.bluetooth.opus.enabled", false);
+  bool opus_enabled = bluetooth::os::GetSystemPropertyBool("persist.bluetooth.opus.enabled", false);
 
   for (int i = BTAV_A2DP_CODEC_INDEX_MIN; i < BTAV_A2DP_CODEC_INDEX_MAX; i++) {
     btav_a2dp_codec_index_t codec_index = static_cast<btav_a2dp_codec_index_t>(i);

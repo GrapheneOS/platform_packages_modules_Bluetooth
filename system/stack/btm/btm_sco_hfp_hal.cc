@@ -16,14 +16,16 @@
 
 #include "btm_sco_hfp_hal.h"
 
+#include <bluetooth/sysprop.h>
+
 #include "device/include/esco_parameters.h"
-#include "osi/include/properties.h"
 
 namespace hfp_hal_interface {
 
 void init() {
-  bluetooth::log::info("HFP SW path enabled {}",
-                       osi_property_get_bool("bluetooth.hfp.software_datapath.enabled", false));
+  bluetooth::log::info(
+          "HFP SW path enabled {}",
+          bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.software_datapath.enabled", false));
 }
 
 // This is not used in Android.
@@ -34,13 +36,13 @@ bool get_wbs_supported() { return true; }
 
 // Software path implies support of SWB.
 bool get_swb_supported() {
-  return osi_property_get_bool("bluetooth.hfp.software_datapath.enabled", false) ||
-         osi_property_get_bool("bluetooth.hfp.swb.supported", false);
+  return bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.software_datapath.enabled", false) ||
+         bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.swb.supported", false);
 }
 
 // Check if hardware offload is enabled
 bool get_offload_enabled() {
-  return !osi_property_get_bool("bluetooth.hfp.software_datapath.enabled", false);
+  return !bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.software_datapath.enabled", false);
 }
 
 // This is not used in Android.

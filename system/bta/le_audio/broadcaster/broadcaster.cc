@@ -53,7 +53,6 @@
 #include "le_audio/broadcaster/broadcaster_types.h"
 #include "main/shim/entry.h"
 #include "osi/include/alarm.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_api_types.h"
 #include "stack/include/btm_client_interface.h"

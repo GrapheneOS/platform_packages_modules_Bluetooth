@@ -42,8 +42,9 @@
 #include "stack/include/btm_api_types.h"
 
 #ifdef __ANDROID__
+#include <bluetooth/sysprop.h>
+
 #include "bta_le_audio_api.h"
-#include "os/system_properties.h"
 #endif
 
 #include <bluetooth/metrics/os_metrics.h>
@@ -59,6 +60,10 @@ using namespace bluetooth;
 /*****************************************************************************
  *  Constants
  ****************************************************************************/
+
+/* System Property to indicate if the dual mode audio feature is enabled */
+static const std::string kIsDualModeAudioEnabledProperty =
+        "persist.bluetooth.enable_dual_mode_audio";
 
 /* Ring timeout */
 #define BTA_AG_RING_TIMEOUT_MS (5 * 1000) /* 5 seconds */
@@ -1961,7 +1966,7 @@ bool bta_ag_is_sco_open_allowed([[maybe_unused]] tBTA_AG_SCB* p_scb,
 #ifdef __ANDROID__
   /* Do not open SCO if 1. the dual mode audio system property is enabled,
   2. LEA is active, and 3. LEA is preferred for DUPLEX */
-  if (bluetooth::os::GetSystemPropertyBool(bluetooth::os::kIsDualModeAudioEnabledProperty, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kIsDualModeAudioEnabledProperty, false)) {
     if (LeAudioClient::Get()->isDuplexPreferenceLeAudio(p_scb->peer_addr)) {
       log::info("NOT opening SCO for EVT {} on dual mode device {}", event, p_scb->peer_addr);
       return false;

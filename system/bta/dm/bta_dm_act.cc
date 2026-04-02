@@ -215,7 +215,8 @@ void BTA_dm_on_hw_on(const std::string local_name) {
   // make sure the control block is properly initialized
   bta_dm_init_cb();
 
-  bta_dm_disc_start(osi_property_get_bool("bluetooth.gatt.delay_close.enabled", true));
+  bta_dm_disc_start(
+          bluetooth::os::GetSystemPropertyBool("bluetooth.gatt.delay_close.enabled", true));
 
   memset(&bta_dm_conn_srvcs, 0, sizeof(bta_dm_conn_srvcs));
   memset(&bta_dm_di_cb, 0, sizeof(tBTA_DM_DI_CB));
@@ -276,7 +277,7 @@ void BTA_dm_on_hw_on(const std::string local_name) {
   bta_sys_rm_register(bta_dm_rm_cback);
 
   // If sniff is offload, no need to handle it in the stack
-  if (osi_property_get_bool(kPropertySniffOffloadEnabled, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropertySniffOffloadEnabled, false)) {
     log::info("Sniff offloaded. Skip bta_dm_init_pm.");
     if (com_android_bluetooth_flags_sniff_offload_with_vsc_based_control()) {
       bta_dm_init_pm_offload();
@@ -317,7 +318,7 @@ void bta_dm_disable() {
   }
 
   // if sniff is offload, no need to handle it in the stack
-  if (osi_property_get_bool(kPropertySniffOffloadEnabled, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropertySniffOffloadEnabled, false)) {
     log::info("Sniff offloaded. Skip bta_dm_disable_pm.");
   } else {
     // Disable bluetooth low power manager

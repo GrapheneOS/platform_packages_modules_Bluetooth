@@ -18,6 +18,7 @@
 
 #include <base/functional/bind.h>
 #include <base/functional/callback.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -39,7 +40,6 @@
 #include "hci/hci_layer.h"
 #include "hci/hci_layer_fake.h"
 #include "hci/hci_packets.h"
-#include "os/system_properties.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
 #include "storage/device.h"

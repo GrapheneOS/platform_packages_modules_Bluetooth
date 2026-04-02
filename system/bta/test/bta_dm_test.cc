@@ -17,6 +17,7 @@
 #include <base/functional/bind.h>
 #include <base/location.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <flag_macros.h>
 #include <gmock/gmock.h>
@@ -37,7 +38,6 @@
 #include "bta/test/bta_test_fixtures.h"
 #include "hci/controller_mock.h"
 #include "hci/le_rand_callback.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_status.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -431,14 +431,14 @@ TEST_F(BtaDmCustomAlarmTest, bta_dm_sniff_cback) {
 TEST_F(BtaWithContextTest, sniff_offload_feature__test_sysprop) {
   // Expect not to trigger bta_dm_init_pm due to sysprop enabled
   // and reset the value of .srvc_id.
-  osi_property_set_bool("persist.bluetooth.sniff_offload.enabled", true);
+  bluetooth::os::SetSystemProperty("persist.bluetooth.sniff_offload.enabled", "true");
   BTA_dm_on_hw_on("test_name");
   EXPECT_EQ(0, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();
 
   // Expect to trigger bta_dm_init_pm and init the value of .srvc_id to
   // BTA_ID_MAX due to sysprop disabled.
-  osi_property_set_bool("persist.bluetooth.sniff_offload.enabled", false);
+  bluetooth::os::SetSystemProperty("persist.bluetooth.sniff_offload.enabled", "false");
   BTA_dm_on_hw_on("test_name");
   EXPECT_EQ((uint8_t)BTA_ID_MAX, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();

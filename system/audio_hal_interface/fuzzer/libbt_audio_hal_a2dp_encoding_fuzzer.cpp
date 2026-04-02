@@ -20,7 +20,6 @@
 #include "audio_hal_interface/a2dp_encoding.h"
 #include "include/btif_av.h"
 #include "include/btif_av_co.h"
-#include "osi/include/properties.h"
 
 using ::bluetooth::audio::a2dp::Status;
 using ::bluetooth::audio::a2dp::update_codec_offloading_capabilities;

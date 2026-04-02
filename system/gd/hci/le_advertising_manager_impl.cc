@@ -16,6 +16,7 @@
 #include "hci/le_advertising_manager_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -32,7 +33,6 @@
 #include "hci/le_address_manager.h"
 #include "hci/le_advertising_interface.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "packet/fragmenting_inserter.h"
 
 namespace bluetooth {

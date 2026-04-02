@@ -20,6 +20,7 @@
 #define LOG_TAG "bt_hf_client"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -340,8 +341,8 @@ static void bta_hf_client_handle_error(tBTA_HF_CLIENT_CB* client_cb,
 static void bta_hf_client_handle_ring(tBTA_HF_CLIENT_CB* client_cb) {
   log::verbose("");
 
-  const bool exit_sniff_while_ring =
-          osi_property_get_bool("bluetooth.headset_client.exit_sniff_while_ring", false);
+  const bool exit_sniff_while_ring = bluetooth::os::GetSystemPropertyBool(
+          "bluetooth.headset_client.exit_sniff_while_ring", false);
 
   // Invoke mode change to active mode if feature flag is enabled and current
   // status is sniff
@@ -1825,7 +1826,7 @@ void bta_hf_client_send_at_bind(tBTA_HF_CLIENT_CB* client_cb, int step) {
 
   switch (step) {
     case 0:  // List HF supported indicators
-      if (osi_property_get_bool(kPropertyEnhancedDrivingIndicatorEnabled, false)) {
+      if (bluetooth::os::GetSystemPropertyBool(kPropertyEnhancedDrivingIndicatorEnabled, false)) {
         buf = "AT+BIND=1,2\r";
       } else {
         buf = "AT+BIND=2\r";

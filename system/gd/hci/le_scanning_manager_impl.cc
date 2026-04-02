@@ -16,6 +16,7 @@
 #include "hci/le_scanning_manager_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -35,7 +36,6 @@
 #include "main/shim/helpers.h"
 #include "main/shim/le_scanning_manager.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_client_interface.h"

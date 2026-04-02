@@ -24,7 +24,6 @@
 
 #include "client_interface_hidl.h"
 #include "codec_status_hidl.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_sbc_constants.h"
 
 typedef enum {

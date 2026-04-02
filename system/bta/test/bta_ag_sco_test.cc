@@ -15,6 +15,7 @@
  */
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -27,7 +28,6 @@
 #include "bta/ag/bta_ag_int.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "hci/controller_mock.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
 #include "stack/mock/mock_stack_btm_interface.h"
@@ -211,7 +211,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, msbc_offload_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
 
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
@@ -260,7 +260,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_offload_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_PCM))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
 
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
@@ -301,7 +301,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, cvsd_software_path) {
                   Pointee(Field(&enh_esco_params_t::output_data_path, Eq(ESCO_DATA_PATH_HCI))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "true");
 
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
@@ -352,7 +352,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, msbc_software_path) {
                                           Eq(ESCO_CODING_FORMAT_TRANSPNT)))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "true");
 
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
@@ -404,7 +404,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_software_path) {
                                           Eq(ESCO_CODING_FORMAT_TRANSPNT)))))))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "true");
 
   bta_ag_set_is_sco_managed_by_audio(true);  // This calls bta_ag_init_hfp_client_interface
   bta_ag_api_set_active_device(kRawAddress);
@@ -424,7 +424,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, lc3_software_path) {
 }
 
 TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_timeout_software_path) {
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, true);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "true");
   bta_ag_set_is_sco_managed_by_audio(true);
   bta_ag_api_set_active_device(kRawAddress);
 
@@ -484,7 +484,7 @@ TEST_F(BtaAgScoupdateCodecParametersFromProviderInfoTest, codec_negotiation_time
                    }},
           }));
 
-  osi_property_set_bool(kPropHfpSoftwarePathEnabled, false);
+  bluetooth::os::SetSystemProperty(kPropHfpSoftwarePathEnabled, "false");
   bta_ag_set_is_sco_managed_by_audio(true);
   bta_ag_api_set_active_device(kRawAddress);
 

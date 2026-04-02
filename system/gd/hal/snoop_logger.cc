@@ -37,10 +37,11 @@
 #ifdef __ANDROID__
 #include "hal/snoop_logger_tracing.h"
 #endif  // __ANDROID__
+#include <bluetooth/sysprop.h>
+
 #include "hci/hci_packets.h"
 #include "os/files.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 
 #ifdef USE_FAKE_TIMERS
 #include "os/fake_timer/fake_timerfd.h"

@@ -16,13 +16,13 @@
  *
  ******************************************************************************/
 
+#include <bluetooth/sysprop.h>
 #include <string.h>
 
 #include <algorithm>
 #include <optional>
 #include <string>
 
-#include "os/system_properties.h"
 #include "osi/include/properties.h"
 
 #ifdef __ANDROID__
@@ -61,19 +61,6 @@ int32_t osi_property_get_int32(const char* key, int32_t default_value) {
   } else {
     return default_value;
   }
-}
-
-bool osi_property_get_bool(const char* key, bool default_value) {
-  std::optional<std::string> result = bluetooth::os::GetSystemProperty(key);
-  if (result) {
-    return *result == std::string("true");
-  } else {
-    return default_value;
-  }
-}
-
-void osi_property_set_bool(const char* key, bool value) {
-  (void)bluetooth::os::SetSystemProperty(key, value ? "true" : "false");
 }
 
 std::vector<uint32_t> osi_property_get_uintlist(const char* key,

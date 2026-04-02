@@ -30,7 +30,6 @@
 #include <sstream>
 
 #include "bta_gatt_queue.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_types.h"
 
 using namespace bluetooth;
@@ -56,7 +55,7 @@ void GmapClient::DebugDump(std::stringstream &stream) {
 }
 
 bool GmapClient::IsGmapClientEnabled() {
-  bool system_prop = osi_property_get_bool("bluetooth.profile.gmap.enabled", false);
+  bool system_prop = bluetooth::os::GetSystemPropertyBool("bluetooth.profile.gmap.enabled", false);
   bool is_gmap_supported_in_software_datapath =
           android::sysprop::bluetooth::LeAudio::is_software_datapath_supported_test().value_or(
                   false);

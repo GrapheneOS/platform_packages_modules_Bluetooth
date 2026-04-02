@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <bluetooth/sysprop.h>
+
 #include <functional>
 #include <mutex>
 
@@ -41,7 +43,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/stack.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 #include "os/thread.h"
 #include "storage/storage_module.h"
 

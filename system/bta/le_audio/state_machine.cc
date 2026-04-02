@@ -21,6 +21,7 @@
 #include <base/functional/callback.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/string_helpers.h>
@@ -1304,7 +1305,7 @@ public:
       applyDsaDataPath(group, leAudioDevice, event->cis_conn_hdl);
     }
 
-    if (osi_property_get_bool("persist.bluetooth.iso_link_quality_report", false)) {
+    if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.iso_link_quality_report", false)) {
       leAudioDevice->StartLinkQualityReports(event->cis_conn_hdl);
     }
 

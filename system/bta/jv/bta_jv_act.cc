@@ -26,6 +26,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -40,7 +41,6 @@
 #include "bta/sys/bta_sys.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
@@ -1493,7 +1493,8 @@ static int bta_jv_port_data_co_cback(uint8_t port_handle, uint8_t* buf, uint16_t
     switch (type) {
       case DATA_CO_CALLBACK_TYPE_INCOMING:
         // Reset sniff timer when receiving data by sysproxy
-        if (osi_property_get_bool("bluetooth.rfcomm.sysproxy.rx.exit_sniff", false)) {
+        if (bluetooth::os::GetSystemPropertyBool("bluetooth.rfcomm.sysproxy.rx.exit_sniff",
+                                                 false)) {
           bta_jv_reset_sniff_timer(p_pcb->p_pm_cb);
         }
         return bta_co_rfc_data_incoming(p_pcb->rfcomm_slot_id, (BT_HDR*)buf);

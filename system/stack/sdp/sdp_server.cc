@@ -25,6 +25,7 @@
 #define LOG_TAG "stack::sdp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <string.h>  // memcpy
 
 #include <cstdint>
@@ -35,7 +36,6 @@
 #include "device/include/interop_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
@@ -120,7 +120,7 @@ bool sdp_dynamic_change_hfp_version(const tSDP_ATTRIBUTE* p_attr,
                                                        &btif_storage_get_remote_device_property);
   /* For PTS we should update AG's HFP version as 1.7 */
   if (!(is_allowlisted_1_7) && !(is_allowlisted_1_9) &&
-      !(osi_property_get_bool("vendor.bt.pts.certification", false))) {
+      !(bluetooth::os::GetSystemPropertyBool("vendor.bt.pts.certification", false))) {
     return false;
   }
   if (bta_ag_get_swb_supported() && is_allowlisted_1_9) {

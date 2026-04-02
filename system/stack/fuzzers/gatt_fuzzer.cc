@@ -17,6 +17,7 @@
 #include <base/functional/callback.h>
 #include <base/location.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include <cstdint>
@@ -33,7 +34,6 @@
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_ble.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
-#include "os/system_properties.h"
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 

@@ -20,6 +20,7 @@
 #include "le_audio_software_aidl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -30,7 +31,6 @@
 
 #include "hal_version_manager.h"
 #include "le_audio_utils.h"
-#include "osi/include/properties.h"
 
 namespace bluetooth {
 namespace audio {
@@ -799,8 +799,8 @@ bluetooth::audio::le_audio::OffloadCapabilities get_offload_capabilities() {
 }
 
 static bool IsUsingCodecExtensibility() {
-  auto codec_ext_status =
-          osi_property_get_bool("bluetooth.core.le_audio.codec_extension_aidl.enabled", false);
+  auto codec_ext_status = bluetooth::os::GetSystemPropertyBool(
+          "bluetooth.core.le_audio.codec_extension_aidl.enabled", false);
 
   log::debug("Using codec extensibility AIDL: {}", codec_ext_status);
   return codec_ext_status;

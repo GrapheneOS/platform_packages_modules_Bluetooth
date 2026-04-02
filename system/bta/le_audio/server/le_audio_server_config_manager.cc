@@ -16,11 +16,12 @@
 
 #include "le_audio_server_config_manager.h"
 
+#include <bluetooth/sysprop.h>
+
 #include <map>
 
 #include "audio_hal_interface/le_audio_software.h"
 #include "bta/le_audio/le_audio_types.h"
-#include "osi/include/properties.h"
 
 namespace bluetooth {
 namespace le_audio {
@@ -117,8 +118,9 @@ LeAudioServerConfigManager::VerifyQosParameters(
     ascs::DataPathConfiguration data_path;
 
     auto offload_enabled =
-            osi_property_get_bool("ro.bluetooth.leaudio_offload.supported", false) &&
-            !osi_property_get_bool("persist.bluetooth.leaudio_offload.disabled", true);
+            bluetooth::os::GetSystemPropertyBool("ro.bluetooth.leaudio_offload.supported", false) &&
+            !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_offload.disabled",
+                                                  true);
     data_path.dataPathId = offload_enabled
                                    ? bluetooth::hci::iso_manager::kIsoDataPathPlatformDefault
                                    : bluetooth::hci::iso_manager::kIsoDataPathHci;

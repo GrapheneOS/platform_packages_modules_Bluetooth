@@ -23,6 +23,7 @@
  ******************************************************************************/
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -79,7 +80,8 @@ void gatt_init(void) {
 
   gatt_init_le();
 
-  gatt_cb.over_br_enabled = osi_property_get_bool("bluetooth.gatt.over_bredr.enabled", true);
+  gatt_cb.over_br_enabled =
+          bluetooth::os::GetSystemPropertyBool("bluetooth.gatt.over_bredr.enabled", true);
   if (gatt_cb.over_br_enabled) {
     gatt_init_br();
   }

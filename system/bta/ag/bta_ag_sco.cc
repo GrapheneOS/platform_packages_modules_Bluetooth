@@ -26,6 +26,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -48,7 +49,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/alarm.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/btm_sco.h"
 #include "stack/btm/btm_sco_hfp_hal.h"
@@ -1793,7 +1793,7 @@ void bta_ag_init_hfp_client_interface() {
   }
 
   hfp_software_datapath_enabled =
-          osi_property_get_bool("bluetooth.hfp.software_datapath.enabled", false);
+          bluetooth::os::GetSystemPropertyBool("bluetooth.hfp.software_datapath.enabled", false);
   log::info("Initializing with hfp_software_datapath_enabled={}", hfp_software_datapath_enabled);
 
   if (!hfp_client_interface) {

@@ -35,7 +35,6 @@
 #include "osi/include/alarm.h"
 #include "osi/include/config.h"
 #include "osi/include/future.h"
-#include "osi/include/properties.h"
 
 extern enum ConfigSource device_iot_config_source;
 

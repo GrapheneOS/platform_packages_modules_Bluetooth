@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <bluetooth/sysprop.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <stdlib.h>
@@ -24,7 +26,6 @@
 #include "device/include/interop.h"
 #include "device/include/interop_config.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "profile/avrcp/avrcp_config.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/avrc_defs.h"
@@ -258,7 +259,7 @@ protected:
       return btif_config_interface_.GetBinLength(section, key);
     };
 
-    osi_property_set_bool("persist.bluetooth.dynamic_avrcp.enable", true);
+    bluetooth::os::SetSystemProperty("persist.bluetooth.dynamic_avrcp.enable", "true");
     localIopMock = std::make_unique<IopMock>();
     localAvrcpVersionMock = std::make_unique<AvrcpVersionMock>();
     set_avrcp_attr(8, ATTR_ID_BT_PROFILE_DESC_LIST, UUID_SERVCLASS_AV_REMOTE_CONTROL, AVRC_REV_1_5);
@@ -538,7 +539,7 @@ TEST_F(StackSdpUtilsTest, dynamic_hfp_version_with_invalid_UUID) {
 
 TEST_F(StackSdpUtilsTest, check_HFP_version_change_fail) {
   RawAddress bdaddr(RawAddress::kEmpty);
-  osi_property_set_bool("persist.bluetooth.dynamic_avrcp.enable", false);
+  bluetooth::os::SetSystemProperty("persist.bluetooth.dynamic_avrcp.enable", "false");
   set_hfp_attr(SDP_PROFILE_DESC_LENGTH, ATTR_ID_BT_PROFILE_DESC_LIST, UUID_HF_LSB);
 
   EXPECT_CALL(*localIopMock, InteropMatchAddrOrName(INTEROP_HFP_1_7_ALLOWLIST, bdaddr,

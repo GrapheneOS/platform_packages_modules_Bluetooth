@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+#include <bluetooth/sysprop.h>
+
 #include <mutex>  // NOLINT
 #include <string>
 #include <unordered_map>
-
-#include "os/system_properties.h"
 
 namespace bluetooth {
 namespace os {

@@ -16,6 +16,7 @@
 
 #include "codec_manager.h"
 
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -30,7 +31,6 @@
 #include "le_audio/gmap_server.h"
 #include "le_audio/le_audio_types.h"
 #include "le_audio_set_configuration_provider.h"
-#include "osi/include/properties.h"
 #include "stack/mock/mock_stack_hcic_layer.h"
 #include "test/mock/mock_main_shim_entry.h"
 
@@ -361,15 +361,15 @@ static auto PrepareStackProviderInfo(bool is_encoding, bool with_vendor, bool op
 class CodecManagerTest : public ::testing::TestWithParam<std::vector<const char*>> {
 public:
   virtual void SetUp() override {
-    osi_property_set_bool(kPropLeAudioOffloadSupported, false);
-    osi_property_set_bool(kPropLeAudioOffloadDisabled, false);
-    osi_property_set_bool(kPropLeAudioBidirSwbSupported, false);
-    osi_property_set_bool(kPropLeAudioCodecExtensibility, false);
+    bluetooth::os::SetSystemProperty(kPropLeAudioOffloadSupported, "false");
+    bluetooth::os::SetSystemProperty(kPropLeAudioOffloadDisabled, "false");
+    bluetooth::os::SetSystemProperty(kPropLeAudioBidirSwbSupported, "false");
+    bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "false");
 
     properties_ = GetParam();
     for (auto const* prop : properties_) {
       log::error("Set prop: {}", prop);
-      osi_property_set_bool(prop, true);
+      bluetooth::os::SetSystemProperty(prop, "true");
     }
 
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
@@ -461,8 +461,8 @@ TEST_P(CodecManagerTest, test_init) { ASSERT_EQ(codec_manager, CodecManager::Get
 
 TEST_P(CodecManagerTest, test_start) {
   bool is_using_adsp = true;
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     is_using_adsp = false;
   }
 
@@ -490,8 +490,8 @@ TEST_P(CodecManagerTest, test_start) {
 
 TEST_P(CodecManagerTest, testStreamConfigurationAdspDownMix) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -624,8 +624,8 @@ TEST_P(CodecManagerTest, testStreamConfigurationAdspDownMix) {
 
 TEST_P(CodecManagerTest, test_configuration_update_cis_disconnected) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -856,8 +856,8 @@ TEST_P(CodecManagerTest, test_configuration_update_cis_disconnected) {
 
 TEST_P(CodecManagerTest, testStreamConfigurationMono) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -994,8 +994,8 @@ TEST_P(CodecManagerTest, testStreamConfigurationMono) {
 
 TEST_P(CodecManagerTest, test_capabilities_none) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -1033,13 +1033,13 @@ TEST_P(CodecManagerTest, test_capabilities_none) {
 
 TEST_P(CodecManagerTest, test_capabilities) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
   // Run only on SWB supporting test suite to check those as well
-  if (osi_property_get_bool(kPropLeAudioBidirSwbSupported, false) == false) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioBidirSwbSupported, false) == false) {
     GTEST_SKIP();
   }
 
@@ -1105,8 +1105,8 @@ TEST_P(CodecManagerTest, test_capabilities) {
 
 TEST_P(CodecManagerTest, test_broadcast_config) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -1155,8 +1155,8 @@ TEST_P(CodecManagerTest, test_broadcast_config) {
 
 TEST_P(CodecManagerTest, test_broadcast_config_with_source_capability) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -1211,8 +1211,8 @@ TEST_P(CodecManagerTest, test_broadcast_config_with_source_capability) {
 
 TEST_P(CodecManagerTest, test_update_broadcast_offloader) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
@@ -1488,7 +1488,7 @@ TEST_P(CodecManagerTest, test_dual_bidir_swb) {
 }
 
 TEST_P(CodecManagerTest, test_dual_bidir_swb_supported) {
-  if (osi_property_get_bool(kPropLeAudioBidirSwbSupported, false) == false) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioBidirSwbSupported, false) == false) {
     // Skip test is SWB not supported
     GTEST_SKIP();
   }
@@ -1542,7 +1542,7 @@ TEST_P(CodecManagerTest, test_dual_bidir_swb_supported) {
 }
 
 TEST_P(CodecManagerTest, test_dual_bidir_swb_not_supported) {
-  if (osi_property_get_bool(kPropLeAudioBidirSwbSupported, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioBidirSwbSupported, false)) {
     // Skip if SWB enabled
     GTEST_SKIP();
   }
@@ -1596,9 +1596,9 @@ TEST_P(CodecManagerTest, test_dual_bidir_swb_not_supported) {
 }
 
 TEST_P(CodecManagerTest, test_dont_update_broadcast_offloader) {
-  if (osi_property_get_bool(kPropLeAudioOffloadSupported, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false)) {
     // Skip if offload unsupported or disabled
-    if (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == false) {
+    if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == false) {
       GTEST_SKIP();
     }
   }
@@ -1618,9 +1618,9 @@ TEST_P(CodecManagerTest, test_dont_update_broadcast_offloader) {
 }
 
 TEST_P(CodecManagerTest, test_dont_call_hal_for_config) {
-  if (osi_property_get_bool(kPropLeAudioOffloadSupported, false)) {
+  if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false)) {
     // Skip if offload unsupported or disabled
-    if (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == false) {
+    if (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == false) {
       GTEST_SKIP();
     }
   }
@@ -1647,12 +1647,12 @@ TEST_P(CodecManagerTest, test_dont_call_hal_for_config) {
 
 TEST_P(CodecManagerTest, test_hal_client_set_unset) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   // Set the offloader capabilities
   std::vector<AudioSetConfiguration> offload_capabilities;
@@ -1691,12 +1691,12 @@ TEST_P(CodecManagerTest, test_hal_client_set_unset) {
 
 TEST_P(CodecManagerTest, testStreamConfigurationVendor) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   const std::vector<bluetooth::le_audio::btle_audio_codec_config_t> offloading_preference(0);
   codec_manager->Start(offloading_preference);
@@ -1871,12 +1871,12 @@ TEST_P(CodecManagerTest, testStreamConfigurationVendor) {
 
 TEST_P(CodecManagerTest, test_notify_hal_with_empty_cis_handles_unsupported) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   // Set the offloader capabilities
   std::vector<AudioSetConfiguration> offload_capabilities;
@@ -1901,12 +1901,12 @@ TEST_P(CodecManagerTest, test_notify_hal_with_empty_cis_handles_unsupported) {
 
 TEST_P(CodecManagerTest, test_notify_hal_with_empty_cis_handles) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   provider_info = bluetooth::le_audio::ProviderInfo({.isMulticodecSupported = true});
 
@@ -1932,12 +1932,12 @@ TEST_P(CodecManagerTest, test_notify_hal_with_empty_cis_handles) {
 
 TEST_P(CodecManagerTest, test_vendor_specific_codec_config) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   provider_info = PrepareStackProviderInfo(true, true, false);
 
@@ -1962,12 +1962,12 @@ TEST_P(CodecManagerTest, test_vendor_specific_codec_config) {
 
 TEST_P(CodecManagerTest, test_vendor_specific_codec_opus_config) {
   // Skip if offload unsupported or disabled
-  if ((osi_property_get_bool(kPropLeAudioOffloadSupported, false) == false) ||
-      (osi_property_get_bool(kPropLeAudioOffloadDisabled, false) == true)) {
+  if ((bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadSupported, false) == false) ||
+      (bluetooth::os::GetSystemPropertyBool(kPropLeAudioOffloadDisabled, false) == true)) {
     GTEST_SKIP();
   }
 
-  osi_property_set_bool(kPropLeAudioCodecExtensibility, true);
+  bluetooth::os::SetSystemProperty(kPropLeAudioCodecExtensibility, "true");
 
   provider_info = PrepareStackProviderInfo(true, true, true);
 

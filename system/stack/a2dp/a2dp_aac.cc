@@ -26,6 +26,7 @@
 #include "stack/include/a2dp_aac.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <string.h>
 
 #include <algorithm>
@@ -38,7 +39,6 @@
 #include "gd/common/utils.h"
 #include "hardware/bt_av.h"
 #include "internal_include/bt_trace.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_aac_constants.h"
 #include "stack/include/a2dp_aac_decoder.h"
 #include "stack/include/a2dp_aac_encoder.h"
@@ -675,9 +675,10 @@ static void aac_source_caps_initialize() {
   if (aac_source_caps_configured) {
     return;
   }
-  a2dp_aac_source_caps = osi_property_get_bool("persist.bluetooth.a2dp_aac.vbr_supported", false)
-                                 ? a2dp_aac_vbr_source_caps
-                                 : a2dp_aac_cbr_source_caps;
+  a2dp_aac_source_caps =
+          bluetooth::os::GetSystemPropertyBool("persist.bluetooth.a2dp_aac.vbr_supported", false)
+                  ? a2dp_aac_vbr_source_caps
+                  : a2dp_aac_cbr_source_caps;
 
   if (bluetooth::common::IsPtsTestMode()) {
     // Test AVDTP/SRC/INT/SIG/SMG/BV-33-C requires AVDT_ReconfigReq.

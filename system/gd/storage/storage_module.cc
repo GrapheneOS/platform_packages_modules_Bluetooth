@@ -17,6 +17,7 @@
 #include "storage/storage_module.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <chrono>
@@ -30,7 +31,6 @@
 #include "os/files.h"
 #include "os/handler.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 #include "storage/config_cache.h"
 #include "storage/config_keys.h"
 #include "storage/legacy_config_file.h"

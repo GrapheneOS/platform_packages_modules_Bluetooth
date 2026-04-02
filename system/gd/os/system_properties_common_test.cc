@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
+#include <bluetooth/sysprop.h>
 #include <cutils/properties.h>
 #include <gtest/gtest.h>
 
 #include <string>
-
-#include "os/system_properties.h"
 
 namespace testing {
 

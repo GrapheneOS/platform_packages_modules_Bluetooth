@@ -16,6 +16,7 @@
 #include "lpp_offload_manager.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #include <string>
@@ -23,7 +24,6 @@
 #include "hal/gatt_hal.h"
 #include "hal/socket_hal.h"
 #include "os/handler.h"
-#include "os/system_properties.h"
 
 namespace bluetooth::lpp {
 

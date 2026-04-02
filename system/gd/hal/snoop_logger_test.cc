@@ -18,6 +18,7 @@
 
 #include <arpa/inet.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -31,7 +32,6 @@
 #include "os/fake_timer/fake_timerfd.h"
 #include "os/files.h"
 #include "os/parameter_provider.h"
-#include "os/system_properties.h"
 #include "os/utils.h"
 
 namespace bluetooth::hal {

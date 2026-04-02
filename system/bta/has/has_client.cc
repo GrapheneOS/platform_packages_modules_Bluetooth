@@ -20,6 +20,7 @@
 #include <base/memory/weak_ptr.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
@@ -54,7 +55,6 @@
 #include "has_preset.h"
 #include "has_types.h"
 #include "osi/include/alarm.h"
-#include "osi/include/properties.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_ble_api_types.h"
@@ -918,7 +918,8 @@ public:
      * details are always up to date. However we have to be able to do the
      * READ_PRESET_BY_INDEX, to pass the test specification requirements.
      */
-    if (osi_property_get_bool("persist.bluetooth.has.always_use_preset_cache", true)) {
+    if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.has.always_use_preset_cache",
+                                             true)) {
       auto* preset = device->GetPreset(preset_index);
       if (preset == nullptr) {
         log::error("Invalid preset request{}", address);
@@ -1019,7 +1020,8 @@ private:
                                 device.active_preset_ccc_handle);
     }
 
-    if (osi_property_get_bool("persist.bluetooth.has.always_use_preset_cache", true) == false) {
+    if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.has.always_use_preset_cache",
+                                             true) == false) {
       CpReadAllPresetsOperation(HasCtpOp(device.addr, PresetCtpOpcode::READ_PRESETS,
                                          bluetooth::le_audio::has::kStartPresetIndex,
                                          bluetooth::le_audio::has::kMaxNumOfPresets));

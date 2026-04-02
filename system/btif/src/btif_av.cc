@@ -24,6 +24,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/a2dp/enums.pb.h>
@@ -63,7 +64,6 @@
 #include "include/hardware/bt_rc.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/avrc_api.h"
@@ -93,7 +93,7 @@ constexpr char kBtmLogHistoryTag[] = "A2DP";
 }
 
 static bool delay_reporting_enabled() {
-  return !osi_property_get_bool("persist.bluetooth.disabledelayreports", false);
+  return !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.disabledelayreports", false);
 }
 
 /*****************************************************************************

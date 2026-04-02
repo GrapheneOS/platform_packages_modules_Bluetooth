@@ -6293,7 +6293,8 @@ public:
   }
 
   void NotifyUpperLayerGroupTurnedIdleDuringCall(int group_id) {
-    if (!osi_property_get_bool(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall, false)) {
+    if (!bluetooth::os::GetSystemPropertyBool(kNotifyUpperLayerAboutGroupBeingInIdleDuringCall,
+                                              false)) {
       return;
     }
 

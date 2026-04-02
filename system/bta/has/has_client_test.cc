@@ -19,6 +19,7 @@
 #include <base/functional/bind.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/bt_transport.h>
 #include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
@@ -40,7 +41,6 @@
 #include "hardware/bt_gatt_types.h"
 #include "has_types.h"
 #include "mock_csis_client.h"
-#include "osi/include/properties.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_status.h"
@@ -1646,7 +1646,7 @@ TEST_F(HasClientTest, test_discovery_has_broken_no_active_preset_ntf) {
 }
 
 TEST_F(HasClientTest, test_cp_not_usable_read_all_presets) {
-  osi_property_set_bool("persist.bluetooth.has.always_use_preset_cache", false);
+  bluetooth::os::SetSystemProperty("persist.bluetooth.has.always_use_preset_cache", "false");
 
   const RawAddress test_address = GetTestAddress(1);
   std::set<HasPreset, HasPreset::ComparatorDesc> has_presets = {{
@@ -3056,7 +3056,7 @@ TEST_F(HasClientTest, test_dumpsys) {
 }
 
 TEST_F(HasClientTest, test_connect_database_out_of_sync) {
-  osi_property_set_bool("persist.bluetooth.has.always_use_preset_cache", false);
+  bluetooth::os::SetSystemProperty("persist.bluetooth.has.always_use_preset_cache", "false");
 
   const RawAddress test_address = GetTestAddress(1);
   std::set<HasPreset, HasPreset::ComparatorDesc> has_presets = {{
