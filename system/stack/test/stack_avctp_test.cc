@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "stack/include/avct_api.h"
+#include "stack/include/avrc_api.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_l2cap_utils.h"
@@ -99,7 +100,7 @@ TEST_F(StackAvctpTest, AVCT_CreateConn) {
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
   ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
   ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
@@ -118,7 +119,7 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
   ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
@@ -174,7 +175,7 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
                             BT_HDR* /* p_pkt */) {},
           .pid = 0x1234,
           .role = AVCT_ROLE_INITIATOR,
-          .control = 1,
+          .control = AVRC_CT_TARGET,
   };
 
   // Initiate the creation of both control and browse AVCT connections

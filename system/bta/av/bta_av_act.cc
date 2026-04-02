@@ -380,10 +380,8 @@ uint8_t bta_av_rc_create(tBTA_AV_CB* p_cb, tAVCT_ROLE role, uint8_t shdl, uint8_
           .msg_cback = base::Bind(bta_av_rc_msg_cback),
           .company_id = p_bta_av_cfg->company_id,
           .conn = role,
-          // note: BTA_AV_FEAT_RCTG = AVRC_CT_TARGET, BTA_AV_FEAT_RCCT = AVRC_CT_CONTROL
-          .control =
-                  static_cast<uint8_t>(p_cb->features & (BTA_AV_FEAT_RCTG | BTA_AV_FEAT_RCCT |
-                                                         BTA_AV_FEAT_METADATA | AVRC_CT_PASSIVE)),
+          .control = static_cast<uint8_t>(p_cb->features &
+                                          (AVRC_CT_TARGET | AVRC_CT_CONTROL | AVCT_PASSIVE)),
   };
 
   if (AVRC_Open(&rc_handle, &ccb, bda) != AVRC_SUCCESS) {
