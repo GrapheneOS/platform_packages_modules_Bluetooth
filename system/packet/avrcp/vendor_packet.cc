@@ -16,7 +16,7 @@
 
 #include "vendor_packet.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 #include <bluetooth/log.h>
 
 #include "internal_include/bt_trace.h"
@@ -58,16 +58,16 @@ void VendorPacketBuilder::PushHeader(const std::shared_ptr<::bluetooth::Packet>&
   PushCompanyId(pkt, BLUETOOTH_COMPANY_ID);
   AddPayloadOctets1(pkt, static_cast<uint8_t>(pdu_));
   AddPayloadOctets1(pkt, static_cast<uint8_t>(packet_type_));
-  AddPayloadOctets2(pkt, base::ByteSwap(parameter_length));
+  AddPayloadOctets2(pkt, std::byteswap(parameter_length));
 }
 
 bool VendorPacketBuilder::PushAttributeValue(const std::shared_ptr<::bluetooth::Packet>& pkt,
                                              const AttributeEntry& entry) {
-  AddPayloadOctets4(pkt, base::ByteSwap(static_cast<uint32_t>(entry.attribute())));
+  AddPayloadOctets4(pkt, std::byteswap(static_cast<uint32_t>(entry.attribute())));
   uint16_t character_set = 0x006a;  // UTF-8
-  AddPayloadOctets2(pkt, base::ByteSwap(character_set));
+  AddPayloadOctets2(pkt, std::byteswap(character_set));
   uint16_t value_length = entry.value().length();
-  AddPayloadOctets2(pkt, base::ByteSwap(value_length));
+  AddPayloadOctets2(pkt, std::byteswap(value_length));
   for (int i = 0; i < value_length; i++) {
     AddPayloadOctets1(pkt, entry.value()[i]);
   }

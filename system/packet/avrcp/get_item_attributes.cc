@@ -16,7 +16,7 @@
 
 #include "get_item_attributes.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 #include "internal_include/bt_trace.h"
 
@@ -76,11 +76,11 @@ bool GetItemAttributesResponseBuilder::Serialize(const std::shared_ptr<::bluetoo
 
   AddPayloadOctets1(pkt, entries_.size());
   for (const auto& entry : entries_) {
-    AddPayloadOctets4(pkt, base::ByteSwap((uint32_t)entry.attribute()));
+    AddPayloadOctets4(pkt, std::byteswap((uint32_t)entry.attribute()));
     uint16_t character_set = 0x006a;  // UTF-8
-    AddPayloadOctets2(pkt, base::ByteSwap(character_set));
+    AddPayloadOctets2(pkt, std::byteswap(character_set));
     uint16_t value_length = entry.value().length();
-    AddPayloadOctets2(pkt, base::ByteSwap(value_length));
+    AddPayloadOctets2(pkt, std::byteswap(value_length));
     for (const uint8_t byte : entry.value()) {
       AddPayloadOctets1(pkt, byte);
     }

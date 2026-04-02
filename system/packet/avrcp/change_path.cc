@@ -16,7 +16,7 @@
 
 #include "change_path.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 #include "internal_include/bt_trace.h"
 
@@ -52,7 +52,7 @@ bool ChangePathResponseBuilder::Serialize(const std::shared_ptr<::bluetooth::Pac
     return true;
   }
 
-  AddPayloadOctets4(pkt, base::ByteSwap(num_items_in_folder_));
+  AddPayloadOctets4(pkt, std::byteswap(num_items_in_folder_));
   return true;
 }
 
@@ -107,9 +107,9 @@ bool ChangePathRequestBuilder::Serialize(const std::shared_ptr<::bluetooth::Pack
 
   BrowsePacketBuilder::PushHeader(pkt, size() - BrowsePacket::kMinSize());
 
-  AddPayloadOctets2(pkt, base::ByteSwap(uid_counter_));
+  AddPayloadOctets2(pkt, std::byteswap(uid_counter_));
   AddPayloadOctets1(pkt, static_cast<uint8_t>(direction_));
-  AddPayloadOctets8(pkt, base::ByteSwap(folder_uid_));
+  AddPayloadOctets8(pkt, std::byteswap(folder_uid_));
   return true;
 }
 

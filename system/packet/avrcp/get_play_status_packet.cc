@@ -16,7 +16,7 @@
 
 #include "get_play_status_packet.h"
 
-#include <base/sys_byteorder.h>
+#include <bit>
 
 namespace bluetooth {
 namespace avrcp {
@@ -43,8 +43,8 @@ bool GetPlayStatusResponseBuilder::Serialize(const std::shared_ptr<::bluetooth::
   uint16_t parameter_count = size() - VendorPacket::kMinSize();
   VendorPacketBuilder::PushHeader(pkt, parameter_count);
 
-  AddPayloadOctets4(pkt, base::ByteSwap(song_length_));
-  AddPayloadOctets4(pkt, base::ByteSwap(song_position_));
+  AddPayloadOctets4(pkt, std::byteswap(song_length_));
+  AddPayloadOctets4(pkt, std::byteswap(song_position_));
   AddPayloadOctets1(pkt, play_status_);
 
   return true;
