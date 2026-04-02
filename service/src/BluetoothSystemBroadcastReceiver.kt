@@ -59,21 +59,27 @@ class BluetoothSystemBroadcastReceiver(
     }
 
     private fun handleShutdown() {
-        Log.i(TAG, "Device is shutting down.")
+        Log.i(TAG, "SHUTDOWN: Device is shutting down.")
         onShutdown()
     }
 
     private fun handleSettingRestored(intent: Intent) {
         val name = intent.getStringExtra(EXTRA_SETTING_NAME)
-        if (Settings.Global.BLUETOOTH_ON == name) {
-            val prevValue = intent.getStringExtra(EXTRA_SETTING_PREVIOUS_VALUE)
-            val newValue = intent.getStringExtra(EXTRA_SETTING_NEW_VALUE)
-
-            Log.d(TAG, "ACTION_SETTING_RESTORED: $prevValue -> $newValue")
-
-            if (newValue != null && newValue != prevValue) {
-                onSettingsRestored(newValue != "0")
-            }
+        if (Settings.Global.BLUETOOTH_ON != name) {
+            return
         }
+        val prevValue = intent.getStringExtra(EXTRA_SETTING_PREVIOUS_VALUE)
+        val newValue = intent.getStringExtra(EXTRA_SETTING_NEW_VALUE)
+
+        if (newValue == null) {
+            Log.v(TAG, "SETTING_RESTORED: Ignore null value")
+            return
+        }
+        if (newValue == prevValue) {
+            Log.v(TAG, "SETTING_RESTORED: Ignore change to same mode: $newValue")
+            return
+        }
+        Log.i(TAG, "SETTING_RESTORED: $prevValue -> $newValue")
+        onSettingsRestored(newValue != "0")
     }
 }

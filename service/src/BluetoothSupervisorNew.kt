@@ -59,7 +59,7 @@ class BluetoothSupervisorNew(
             looper,
             onSettingsRestored = { enabled -> activeBms?.onSettingsRestored(enabled) },
             onShutdown = {
-                Log.i(TAG, "Device shutting down. Stopping service.")
+                Log.i(TAG, "Device shutting down. Stopping service")
                 pendingUser = null
                 currentUser = null
                 activeBms?.shutdown()
@@ -100,7 +100,7 @@ class BluetoothSupervisorNew(
         }
 
         if (userHandle == currentUser) {
-            Log.i(TAG, "onUserSwitching($userHandle): Already the current user. Nothing to do.")
+            Log.i(TAG, "onUserSwitching($userHandle): Already the current user. Nothing to do")
             pendingUser = null
             return
         }
@@ -132,7 +132,7 @@ class BluetoothSupervisorNew(
     // `ActivityManager.getCurrentUser()`
     override suspend fun onUserStopping(userHandle: UserHandle) {
         if (userHandle != currentUser) {
-            Log.v(TAG, "onUserStopping($userHandle): Nothing to do. currentUser=$currentUser.")
+            Log.v(TAG, "onUserStopping($userHandle): Nothing to do. currentUser=$currentUser")
             return
         }
 

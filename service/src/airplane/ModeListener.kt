@@ -55,18 +55,17 @@ fun initialize(looper: Looper, resolver: ContentResolver, callback: (m: Boolean)
             resolver,
             Settings.Global.AIRPLANE_MODE_RADIOS,
             Settings.Global.AIRPLANE_MODE_ON,
-            fun(newMode: Boolean) {
-                val previousMode = isOn
-                isOn = newMode
-                if (previousMode == isOn) {
-                    Log.d(TAG, "Ignore satellite mode change because is already: $isOn")
-                    return
-                }
-                Log.i(TAG, "Trigger callback with state: $isOn")
-                callback(isOn)
-            },
-        )
-    Log.i(TAG, "Initialized successfully with state: $isOn")
+        ) { newMode ->
+            val previousMode = isOn
+            isOn = newMode
+            if (previousMode == isOn) {
+                Log.v(TAG, "Ignore change to same mode: $isOn")
+                return@initializeRadioModeListener
+            }
+            Log.i(TAG, "Trigger callback with mode: $isOn")
+            callback(isOn)
+        }
+    Log.i(TAG, "Initialized with mode: $isOn")
 }
 
 // Whether the "Airplane Enhancement Mode" is enabled

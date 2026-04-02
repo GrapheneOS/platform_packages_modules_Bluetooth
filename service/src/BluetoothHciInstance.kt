@@ -27,10 +27,7 @@ class BluetoothHciInstance {
         ServiceManager.getDeclaredInstances(BLUETOOTH_HCI_INTERFACE)
 
     init {
-        Log.i(
-            TAG,
-            "Service manager declared bluetooth hci instances: ${hciInstances.contentToString()}",
-        )
+        Log.d(TAG, "Declared instances: ${hciInstances.contentToString()}")
     }
 
     fun getInstance(): String {

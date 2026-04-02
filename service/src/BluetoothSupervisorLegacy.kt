@@ -55,7 +55,6 @@ class BluetoothSupervisorLegacy(
     init {
         initializeAirplaneMode(looper, context.contentResolver, this::onAirplaneModeChanged)
         initializeSatelliteMode(looper, context.contentResolver, this::onSatelliteModeChanged)
-        Log.i(TAG, "Created BluetoothSupervisorLegacy")
     }
 
     override fun onRestrictionChange() {
@@ -66,7 +65,7 @@ class BluetoothSupervisorLegacy(
     fun onAirplaneModeChanged(isAirplaneModeOn: Boolean) {
         enforceCorrectThread()
         if (!initialized) {
-            Log.i(TAG, "onAirplaneModeChanged before initialization - skipping")
+            Log.w(TAG, "onAirplaneModeChanged before initialization - skipping")
             return
         }
         bms.airplaneModeController.onAirplaneModeChanged(isAirplaneModeOn)
@@ -75,7 +74,7 @@ class BluetoothSupervisorLegacy(
     fun onSatelliteModeChanged(isSatelliteModeOn: Boolean) {
         enforceCorrectThread()
         if (!initialized) {
-            Log.i(TAG, "onSatelliteModeChanged before initialization - skipping")
+            Log.w(TAG, "onSatelliteModeChanged before initialization - skipping")
             return
         }
         bms.onSatelliteModeChanged(isSatelliteModeOn)
@@ -92,7 +91,7 @@ class BluetoothSupervisorLegacy(
     override suspend fun onUserStarting(userHandle: UserHandle) {
         enforceCorrectThread()
         if (initialized) {
-            Log.i(TAG, "onUserStarting($userHandle) but already initialized")
+            Log.d(TAG, "onUserStarting($userHandle) but already initialized")
             return
         }
         currentUser = userHandle
@@ -105,7 +104,7 @@ class BluetoothSupervisorLegacy(
         check(initialized) { "Initialize did not happen" }
         if (Flags.switchWhenCurrentUserStop()) {
             if (userHandle == currentUser) {
-                Log.i(TAG, "onUserSwitching($userHandle): Nothing to do.")
+                Log.d(TAG, "onUserSwitching($userHandle): Nothing to do.")
                 return
             }
         }

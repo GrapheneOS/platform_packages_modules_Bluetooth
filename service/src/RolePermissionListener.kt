@@ -73,7 +73,7 @@ object RolePermissionListener {
                 Log.v(TAG, "onRoleHoldersChanged for unrelated role $roleName")
                 return
             }
-            Log.d(TAG, "onRoleHoldersChanged for $roleName")
+            Log.i(TAG, "onRoleHoldersChanged for $roleName")
             if (hasBluetoothBeGivenStackRole(roleManager)) {
                 unregister()
                 onRoleGranted()
@@ -89,7 +89,6 @@ object RolePermissionListener {
 
     private fun hasBluetoothBeGivenStackRole(roleManager: RoleManager): Boolean {
         val roleHolders = roleManager.getRoleHolders(BLUETOOTH_ROLE)
-        Log.i(TAG, "Role holder: $roleHolders")
         return roleHolders.isNotEmpty() && roleHolders.first().isNotEmpty()
     }
 }

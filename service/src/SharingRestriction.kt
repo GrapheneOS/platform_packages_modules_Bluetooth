@@ -72,10 +72,10 @@ internal constructor(
         val oldState = sharingState
         sharingState = getSharingState()
         if (oldState == sharingState) {
-            Log.v(TAG, "Nothing to do for $user. Sharing state is already $sharingState")
+            Log.v(TAG, "Ignore $user change to same mode: $sharingState")
             return
         }
-        Log.i(TAG, "Updating sharing state for $user: $oldState -> $sharingState")
+        Log.i(TAG, "Update $user state: $oldState -> $sharingState")
         val bluetoothPackageName = bluetoothComponent.packageName
 
         // Disables Opp activities components, so the Bluetooth sharing option is not offered to the
@@ -91,7 +91,7 @@ internal constructor(
 
     private fun getSharingState(): Int {
         if (!BluetoothRestriction.isBluetoothAllowed) {
-            Log.v(TAG, "Disabling sharing due to global user restriction")
+            Log.v(TAG, "Disable: Bluetooth is disallowed")
             return PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         if (
@@ -99,14 +99,14 @@ internal constructor(
                 .getSystemService(UserManager::class.java)
                 .hasUserRestriction(UserManager.DISALLOW_BLUETOOTH_SHARING)
         ) {
-            Log.v(TAG, "Disabling sharing due to local sharing user restriction")
+            Log.v(TAG, "Disable: $user has sharing restriction")
             return PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         if (!BluetoothProperties.isProfileOppEnabled().orElse(false)) {
-            Log.v(TAG, "Opp is not enabled. Setting sharing to 'default'.")
+            Log.v(TAG, "Default: Opp profile is not enabled")
             return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
         }
-        Log.v(TAG, "Enabling sharing")
+        Log.v(TAG, "Enable")
         return PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     }
 }
