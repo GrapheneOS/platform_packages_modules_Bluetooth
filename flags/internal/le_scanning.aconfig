@@ -1,0 +1,9 @@
+package: "com.android.bluetooth.beta.flags"
+container: "com.android.bt"
+
+flag {
+    name: "scan_on_main_thread"
+    namespace: "com_android_bt"
+    description: "Run all scan operations on the main thread"
+    bug: "498766452"
+}
