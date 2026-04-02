@@ -27,6 +27,7 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.protobuf.ByteString
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -896,7 +897,7 @@ class GattClientTest {
         val gatts = mutableListOf<BluetoothGatt>()
         val gattCallbackTimeout = 10000L
         try {
-            repeat(100) {
+            repeat(100) { i ->
                 val gattCallback = mock<BluetoothGattCallback>()
                 val inOrder = inOrder(gattCallback)
 
@@ -911,7 +912,9 @@ class GattClientTest {
                     .verify(gattCallback, timeout(gattCallbackTimeout))
                     .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_DISCONNECTED))
 
-                assertThat(gatt.connect()).isTrue()
+                assertWithMessage("Failed to reconnect on iteration=$i")
+                    .that(gatt.connect())
+                    .isTrue()
                 inOrder
                     .verify(gattCallback, timeout(gattCallbackTimeout))
                     .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
