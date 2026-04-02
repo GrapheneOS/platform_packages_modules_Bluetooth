@@ -56,6 +56,7 @@ rust_library {
         // Generated sources must come second, this comment prevents bpfmt from breaking us.
         ":bluetooth_hci_rust_packets",
     ],
+    host_supported: true,
 }
 
 rust_test {
@@ -69,6 +70,7 @@ rust_test {
         // Generated sources must come second, this comment prevents bpfmt from breaking us.
         ":bluetooth_hci_rust_packets",
     ],
+    host_supported: true,
     target: {
         android: {
             test_suites: [
