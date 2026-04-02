@@ -49,6 +49,7 @@ import android.util.Log;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.HandlerExecutor;
 
@@ -102,25 +103,27 @@ public class PanService extends ConnectableProfile {
                 }
             };
 
-    public PanService(AdapterService adapterService, UserManager userManager) {
-        this(adapterService, null, null, userManager, Looper.getMainLooper());
+    public PanService(
+            AdapterService adapterService,
+            BluetoothStorageManager storage,
+            UserManager userManager) {
+        this(adapterService, storage, userManager, Looper.getMainLooper(), null);
     }
 
     @VisibleForTesting
     PanService(
             AdapterService adapterService,
-            PanNativeCallback nativeCallback,
-            PanNativeInterface nativeInterface,
+            BluetoothStorageManager storage,
             UserManager userManager,
-            Looper looper) {
-        super(BluetoothProfile.PAN, adapterService);
-        mNativeCallback =
-                requireNonNullElseGet(
-                        nativeCallback, () -> new PanNativeCallback(getAdapterService(), this));
+            Looper looper,
+            PanNativeInterface nativeInterface) {
+        super(BluetoothProfile.PAN, adapterService, storage);
+
+        mUserManager = userManager;
+        mNativeCallback = new PanNativeCallback(adapterService, this);
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface, () -> new PanNativeInterface(mNativeCallback));
-        mUserManager = userManager;
         mTetheringManager = requireNonNull(obtainSystemService(TetheringManager.class));
         mHandler = new PanServiceHandler(looper);
 
