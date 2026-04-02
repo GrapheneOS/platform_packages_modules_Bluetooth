@@ -53,17 +53,6 @@ using namespace bluetooth;
 
 static const tBTA_SYS_REG bta_gattc_reg = {bta_gattc_hdl_event, BTA_GATTC_Disable};
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_Disable
- *
- * Description      This function is called to disable GATTC module
- *
- * Parameters       None.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_Disable(void) {
   if (!bta_sys_is_register(BTA_ID_GATTC)) {
     log::warn("GATTC Module not enabled/already disabled");
@@ -74,11 +63,6 @@ void BTA_GATTC_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTC);
 }
 
-/**
- * This function is called to register application callbacks with BTA GATTC
- * module. |client_cb| pointer to the application callback function.
- * |cb| one time callback when registration is finished
- */
 void BTA_GATTC_AppRegister(const std::string& name, tBTA_GATTC_CBACK* p_client_cb,
                            BtaAppRegisterCallback cb, bool eatt_support) {
   log::debug("eatt_support={}", eatt_support);
@@ -102,20 +86,6 @@ void BTA_GATTC_AppDeregister(tGATT_IF client_if) {
     log::error("Unknown GATT ID: {}, state: {}", client_if, bta_gattc_cb.state);
   }
 }
-
-/*******************************************************************************
- *
- * Function         BTA_GATTC_ConfigureMTU
- *
- * Description      Configure the MTU size in the GATT channel. This can be done
- *                  only once per connection.
- *
- * Parameters       conn_id: connection ID.
- *                  mtu: desired MTU size to use.
- *
- * Returns          void
- *
- ******************************************************************************/
 
 void BTA_GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   BTA_GATTC_ConfigureMTU(conn_id, mtu, NULL, NULL);
@@ -152,97 +122,31 @@ void BTA_GATTC_DiscoverServiceByUuid(tCONN_ID conn_id, const Uuid& srvc_uuid) {
           conn_id, GATT_DISC_SRVC_BY_UUID, 0x0001, 0xFFFF, srvc_uuid));
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_GetServices
- *
- * Description      This function is called to find the services on the given
- *                  server.
- *
- * Parameters       conn_id: connection ID which identify the server.
- *
- * Returns          returns list of gatt::Service or NULL.
- *
- ******************************************************************************/
 const std::list<gatt::Service>* BTA_GATTC_GetServices(tCONN_ID conn_id) {
   return bta_gattc_get_services(conn_id);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_GetCharacteristic
- *
- * Description      This function is called to find the characteristic on the
- *                  given server.
- *
- * Parameters       conn_id - connection ID which identify the server.
- *                  handle - characteristic handle
- *
- * Returns          returns pointer to gatt::Characteristic or NULL.
- *
- ******************************************************************************/
 const gatt::Characteristic* BTA_GATTC_GetCharacteristic(tCONN_ID conn_id, uint16_t handle) {
   return bta_gattc_get_characteristic(conn_id, handle);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_GetDescriptor
- *
- * Description      This function is called to find the characteristic on the
- *                  given server.
- *
- * Parameters       conn_id - connection ID which identify the server.
- *                  handle - descriptor handle
- *
- * Returns          returns pointer to gatt::Descriptor or NULL.
- *
- ******************************************************************************/
 const gatt::Descriptor* BTA_GATTC_GetDescriptor(tCONN_ID conn_id, uint16_t handle) {
   return bta_gattc_get_descriptor(conn_id, handle);
 }
 
-/* Return characteristic that owns descriptor with handle equal to |handle|, or
- * NULL */
 const gatt::Characteristic* BTA_GATTC_GetOwningCharacteristic(tCONN_ID conn_id, uint16_t handle) {
   return bta_gattc_get_owning_characteristic(conn_id, handle);
 }
 
-/* Return service that owns descriptor or characteristic with handle equal to
- * |handle|, or NULL */
 const gatt::Service* BTA_GATTC_GetOwningService(tCONN_ID conn_id, uint16_t handle) {
   return bta_gattc_get_service_for_handle(conn_id, handle);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_GetGattDb
- *
- * Description      This function is called to get the GATT database.
- *
- * Parameters       conn_id: connection ID which identify the server.
- *                  db: output parameter which will contain the GATT database
- *                      copy. Caller is responsible for freeing it.
- *                  count: number of elements in database.
- *
- ******************************************************************************/
 void BTA_GATTC_GetGattDb(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                          btgatt_db_element_t** db, int* count) {
   bta_gattc_get_gatt_db(conn_id, start_handle, end_handle, db, count);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_ReadCharacteristic
- *
- * Description      This function is called to read a characteristics value
- *
- * Parameters       conn_id - connection ID.
- *                  handle - characteristic handle to read.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                                   GATT_READ_OP_CB callback, void* cb_data) {
   tBTA_GATTC_API_READ* p_buf = (tBTA_GATTC_API_READ*)osi_calloc(sizeof(tBTA_GATTC_API_READ));
@@ -258,10 +162,6 @@ void BTA_GATTC_ReadCharacteristic(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_
   bta_sys_sendmsg(p_buf);
 }
 
-/**
- * This function is called to read a value of characteristic with uuid equal to
- * |uuid|
- */
 void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_handle,
                                  uint16_t e_handle, tGATT_AUTH_REQ auth_req,
                                  GATT_READ_OP_CB callback, void* cb_data) {
@@ -281,18 +181,6 @@ void BTA_GATTC_ReadUsingCharUuid(tCONN_ID conn_id, const Uuid& uuid, uint16_t s_
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_ReadCharDescr
- *
- * Description      This function is called to read a descriptor value.
- *
- * Parameters       conn_id - connection ID.
- *                  handle - descriptor handle to read.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ auth_req,
                              GATT_READ_OP_CB callback, void* cb_data) {
   tBTA_GATTC_API_READ* p_buf = (tBTA_GATTC_API_READ*)osi_calloc(sizeof(tBTA_GATTC_API_READ));
@@ -308,22 +196,6 @@ void BTA_GATTC_ReadCharDescr(tCONN_ID conn_id, uint16_t handle, tGATT_AUTH_REQ a
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_ReadMultiple
- *
- * Description      This function is called to read multiple characteristic or
- *                  characteristic descriptors.
- *
- * Parameters       conn_id - connection ID.
- *                  p_read_multi - pointer to the read multiple parameter.
- *                  variable_len - whether "read multi variable length" variant
- *                                 shall be used.
- *
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool variable_len,
                             tGATT_AUTH_REQ auth_req, GATT_READ_MULTI_OP_CB callback,
                             void* cb_data) {
@@ -341,20 +213,6 @@ void BTA_GATTC_ReadMultiple(tCONN_ID conn_id, tBTA_GATTC_MULTI& handles, bool va
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_WriteCharValue
- *
- * Description      This function is called to write characteristic value.
- *
- * Parameters       conn_id - connection ID.
- *                  handle - characteristic handle to write.
- *                  write_type - type of write.
- *                  value - the value to be written.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_WriteCharValue(tCONN_ID conn_id, uint16_t handle, tGATT_WRITE_TYPE write_type,
                               std::vector<uint8_t> value, tGATT_AUTH_REQ auth_req,
                               GATT_WRITE_OP_CB callback, void* cb_data) {
@@ -378,19 +236,6 @@ void BTA_GATTC_WriteCharValue(tCONN_ID conn_id, uint16_t handle, tGATT_WRITE_TYP
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_WriteCharDescr
- *
- * Description      This function is called to write descriptor value.
- *
- * Parameters       conn_id - connection ID
- *                  handle - descriptor handle to write.
- *                  value - the value to be written.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_WriteCharDescr(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value,
                               tGATT_AUTH_REQ auth_req, GATT_WRITE_OP_CB callback, void* cb_data) {
   tBTA_GATTC_API_WRITE* p_buf =
@@ -413,21 +258,6 @@ void BTA_GATTC_WriteCharDescr(tCONN_ID conn_id, uint16_t handle, std::vector<uin
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_PrepareWrite
- *
- * Description      This function is called to prepare write a characteristic
- *                  value.
- *
- * Parameters       conn_id - connection ID.
- *                  p_char_id - GATT characteristic ID of the service.
- *                  offset - offset of the write value.
- *                  value - the value to be written.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_PrepareWrite(tCONN_ID conn_id, uint16_t handle, uint16_t offset,
                             std::vector<uint8_t> value, tGATT_AUTH_REQ auth_req,
                             GATT_WRITE_OP_CB callback, void* cb_data) {
@@ -453,19 +283,6 @@ void BTA_GATTC_PrepareWrite(tCONN_ID conn_id, uint16_t handle, uint16_t offset,
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_ExecuteWrite
- *
- * Description      This function is called to execute write a prepare write
- *                  sequence.
- *
- * Parameters       conn_id - connection ID.
- *                    is_execute - execute or cancel.
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   tBTA_GATTC_API_EXEC* p_buf = (tBTA_GATTC_API_EXEC*)osi_calloc(sizeof(tBTA_GATTC_API_EXEC));
 
@@ -476,18 +293,6 @@ void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_SendIndConfirm
- *
- * Description      This function is called to send handle value confirmation.
- *
- * Parameters       conn_id - connection ID.
- *                  cid
- *
- * Returns          None
- *
- ******************************************************************************/
 void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {
   tBTA_GATTC_API_CONFIRM* p_buf =
           (tBTA_GATTC_API_CONFIRM*)osi_calloc(sizeof(tBTA_GATTC_API_CONFIRM));
@@ -501,20 +306,6 @@ void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {
   bta_sys_sendmsg(p_buf);
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_RegisterForNotifications
- *
- * Description      This function is called to register for notification of a
- *                  service.
- *
- * Parameters       client_if - client interface.
- *                  bda - target GATT server.
- *                  handle - GATT characteristic handle.
- *
- * Returns          OK if registration succeed, otherwise failed.
- *
- ******************************************************************************/
 tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAddress& bda,
                                                 uint16_t handle) {
   tBTA_GATTC_RCB* p_clreg;
@@ -564,20 +355,6 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAdd
   return status;
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_DeregisterForNotifications
- *
- * Description      This function is called to de-register for notification of a
- *                  service.
- *
- * Parameters       client_if - client interface.
- *                  remote_bda - target GATT server.
- *                  handle - GATT characteristic handle.
- *
- * Returns          OK if deregistration succeed, otherwise failed.
- *
- ******************************************************************************/
 tGATT_STATUS BTA_GATTC_DeregisterForNotifications(tGATT_IF client_if, const RawAddress& bda,
                                                   uint16_t handle) {
   if (!handle) {
@@ -604,36 +381,10 @@ tGATT_STATUS BTA_GATTC_DeregisterForNotifications(tGATT_IF client_if, const RawA
   return GATT_ERROR;
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_Refresh
- *
- * Description      Refresh the server cache of the remote device
- *
- * Parameters       remote_bda: remote device BD address.
- *
- * Returns          void
- *
- ******************************************************************************/
 void BTA_GATTC_Refresh(tGATT_IF clientIf, const RawAddress& remote_bda) {
   do_in_main_thread(base::BindOnce(&bta_gattc_process_api_refresh, clientIf, remote_bda));
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_OffloadCharacteristics
- *
- * Description      This function is called to offload characteristics.
- *
- * Parameters       conn_id - connection ID.
- *                  service - vector describing service.
- *                  endpoint_id - ID of the hub end point.
- *                  hub_id - ID of the hub to which the end point belongs.
- *                  uid - The UID of the application.
- *                  attribution_tag - The attribution tag.
- *                  promise - object used to signal the completion status.
- *
- ******************************************************************************/
 void BTA_GATTC_OffloadCharacteristics(tCONN_ID conn_id, std::vector<btgatt_db_element_t> service,
                                       uint64_t endpoint_id, uint64_t hub_id, int uid,
                                       std::string attribution_tag,
@@ -677,16 +428,6 @@ void BTA_GATTC_OffloadCharacteristics(tCONN_ID conn_id, std::vector<btgatt_db_el
                                std::move(attribution_tag), std::move(promise));
 }
 
-/*******************************************************************************
- *
- * Function         BTA_GATTC_UnoffloadCharacteristics
- *
- * Description      This function is called to unoffload characteristics.
- *
- * Parameters       conn_id - connection ID.
- *                  session_id - session ID.
- *
- ******************************************************************************/
 void BTA_GATTC_UnoffloadCharacteristics(tCONN_ID conn_id, int session_id) {
   do_in_main_thread(base::BindOnce(&GATTC_UnoffloadCharacteristics, conn_id, session_id));
 }
