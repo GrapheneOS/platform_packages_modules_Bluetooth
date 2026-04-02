@@ -103,7 +103,7 @@ class ScanBinder(
             return
         }
 
-        withControllerRunOnScanThread(source, method) {
+        getController(source, method)?.post {
             registerAndStartScan(
                 callback,
                 workSource,
@@ -116,7 +116,7 @@ class ScanBinder(
     }
 
     override fun unregisterScanner(scannerId: Int, source: AttributionSource) {
-        withControllerRunOnScanThread(source, "unregisterScanner") { unregisterScanner(scannerId) }
+        getController(source, "unregisterScanner")?.post { unregisterScanner(scannerId) }
     }
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
@@ -137,7 +137,7 @@ class ScanBinder(
         enforceTransportBlockFilterSupported(filters)
         enforcePrivilegedPermissionIfNeeded(settings, filters)
 
-        withControllerRunOnScanThread(source, method) {
+        getController(source, method)?.post {
             registerPiAndStartScan(intent, settings, filters, source)
         }
     }
@@ -163,7 +163,7 @@ class ScanBinder(
         enforceTransportBlockFilterSupported(filters)
         enforcePrivilegedPermissionIfNeeded(settings, filters)
 
-        withControllerRunOnScanThread(source, method) {
+        getController(source, method)?.post {
             registerPiAndStartScan(intent, settings, filters, source)
         }
 
@@ -171,15 +171,15 @@ class ScanBinder(
     }
 
     override fun stopScan(scannerId: Int, source: AttributionSource) {
-        withControllerRunOnScanThread(source, "stopScan") { stopScan(scannerId) }
+        getController(source, "stopScan")?.post { stopScan(scannerId) }
     }
 
     override fun stopScanForIntent(intent: PendingIntent, source: AttributionSource) {
-        withControllerRunOnScanThread(source, "stopScanForIntent") { stopScan(intent) }
+        getController(source, "stopScanForIntent")?.post { stopScan(intent) }
     }
 
     override fun flushPendingBatchResults(scannerId: Int, source: AttributionSource) {
-        withControllerRunOnScanThread(source, "flushPendingBatchResults") {
+        getController(source, "flushPendingBatchResults")?.post {
             flushPendingBatchResults(scannerId)
         }
     }
@@ -191,13 +191,13 @@ class ScanBinder(
         callback: IPeriodicAdvertisingCallback,
         source: AttributionSource,
     ) {
-        withControllerRunOnScanThread(source, "registerSync") {
+        getController(source, "registerSync")?.post {
             registerSync(scanResult, skip, timeout, callback)
         }
     }
 
     override fun unregisterSync(callback: IPeriodicAdvertisingCallback, source: AttributionSource) {
-        withControllerRunOnScanThread(source, "unregisterSync") { unregisterSync(callback) }
+        getController(source, "unregisterSync")?.post { unregisterSync(callback) }
     }
 
     override fun transferSync(
@@ -206,7 +206,7 @@ class ScanBinder(
         syncHandle: Int,
         source: AttributionSource,
     ) {
-        withControllerRunOnScanThread(source, "transferSync") {
+        getController(source, "transferSync")?.post {
             transferSync(device, serviceData, syncHandle)
         }
     }
@@ -218,7 +218,7 @@ class ScanBinder(
         callback: IPeriodicAdvertisingCallback,
         source: AttributionSource,
     ) {
-        withControllerRunOnScanThread(source, "transferSetInfo") {
+        getController(source, "transferSetInfo")?.post {
             transferSetInfo(device, serviceData, advHandle, callback)
         }
     }
@@ -336,12 +336,6 @@ private fun ScanBinder.getController(source: AttributionSource, method: String):
     return scanController
 }
 
-@RequiresPermission(BLUETOOTH_SCAN)
-private fun ScanBinder.withControllerRunOnScanThread(
-    source: AttributionSource,
-    method: String,
-    block: ScanController.() -> Unit,
-) =
-    getController(source, method)?.let { controller ->
-        controller.doOnScanThread { controller.block() }
-    }
+private fun ScanController.post(block: ScanController.() -> Unit) {
+    doOnScanThread { block() }
+}
