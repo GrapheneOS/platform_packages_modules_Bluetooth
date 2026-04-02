@@ -25,7 +25,6 @@
 
 #include "bt_status.h"
 #include "btif_status.h"
-#include "os/system_properties.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
