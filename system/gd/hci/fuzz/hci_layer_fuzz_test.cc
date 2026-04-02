@@ -35,11 +35,17 @@ using bluetooth::os::Handler;
 using bluetooth::os::Thread;
 using bluetooth::os::fake_timer::fake_timerfd_reset;
 
+static Thread* thread_ = nullptr;
+
+extern "C" int LLVMFuzzerInitialize(int* /* argc */, char*** /* argv */) {
+  thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
+  return 0;
+}
+
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider dataProvider(data, size);
 
-  Thread thread_ = Thread("test_thread", Thread::Priority::NORMAL);
-  Handler client_handler_ = Handler(&thread_);
+  Handler client_handler_ = Handler(thread_);
 
   std::unique_ptr<FuzzHciHal> fuzzHal = std::make_unique<FuzzHciHal>();
   std::unique_ptr<HciInterface> hciLayer =
