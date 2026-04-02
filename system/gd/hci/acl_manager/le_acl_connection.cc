@@ -36,6 +36,9 @@ public:
         connection_handle_(connection_handle) {}
   ~LeAclConnectionTracker() {
     log::assert_that(queued_callbacks_.empty(), "assert failed: queued_callbacks_.empty()");
+    if (client_callbacks_ != nullptr) {
+      client_callbacks_ = nullptr;
+    }
   }
   void RegisterCallbacks(LeConnectionManagementCallbacks* callbacks, os::Handler* handler) {
     client_handler_ = handler;
@@ -47,13 +50,22 @@ public:
     }
   }
 
-#define SAVE_OR_CALL(f, ...)                                                                     \
-  if (client_handler_ == nullptr) {                                                              \
-    queued_callbacks_.emplace_back(common::BindOnce(&LeConnectionManagementCallbacks::f,         \
-                                                    common::Unretained(this), __VA_ARGS__));     \
-  } else {                                                                                       \
-    client_handler_->Post(common::BindOnce(&LeConnectionManagementCallbacks::f,                  \
-                                           common::Unretained(client_callbacks_), __VA_ARGS__)); \
+#define SAVE_OR_CALL(f, ...)                                                                   \
+  if (client_handler_ == nullptr) {                                                            \
+    queued_callbacks_.emplace_back(common::BindOnce(&LeConnectionManagementCallbacks::f,       \
+                                                    common::Unretained(this), ##__VA_ARGS__)); \
+  } else {                                                                                     \
+    client_handler_->Post(common::BindOnce(                                                    \
+            [](LeConnectionManagementCallbacks** cb_ptr, base::OnceClosure task) {             \
+              if (*cb_ptr == nullptr) {                                                        \
+                log::warn("Dropping callback because connection is dead");                     \
+              } else {                                                                         \
+                std::move(task).Run();                                                         \
+              }                                                                                \
+            },                                                                                 \
+            &client_callbacks_,                                                                \
+            common::BindOnce(&LeConnectionManagementCallbacks::f,                              \
+                             common::Unretained(client_callbacks_), ##__VA_ARGS__)));          \
   }
 
   void OnConnectionUpdate(hci::ErrorCode hci_status, uint16_t conn_interval, uint16_t conn_latency,
