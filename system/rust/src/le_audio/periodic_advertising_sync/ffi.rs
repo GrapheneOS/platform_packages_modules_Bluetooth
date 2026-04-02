@@ -19,13 +19,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::Address;
 use crate::le_audio::periodic_advertising_sync::manager::SyncRegistry;
 use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
     PeriodicAdvertisingSyncInfo, SyncHandle,
 };
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
-use crate::Address;
 
 #[cxx::bridge]
 #[allow(unused_attributes)]
@@ -243,8 +243,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_on_periodic_advertising_sync_started_broadcasts_event_and_updates_registry_on_success(
-    ) {
+    async fn test_on_periodic_advertising_sync_started_broadcasts_event_and_updates_registry_on_success()
+     {
         // Verify that when periodic sync is successfully established, the manager updates its
         // active handle registry, fulfills the pending request, and broadcasts a notification event.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));

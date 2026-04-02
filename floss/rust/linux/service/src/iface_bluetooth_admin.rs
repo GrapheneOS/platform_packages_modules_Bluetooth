@@ -1,7 +1,7 @@
 use btstack::bluetooth_admin::{IBluetoothAdmin, IBluetoothAdminPolicyCallback, PolicyEffect};
 
-use dbus::arg::RefArg;
 use dbus::Path;
+use dbus::arg::RefArg;
 use dbus_macros::{dbus_method, dbus_propmap, dbus_proxy_obj, generate_dbus_exporter};
 
 use dbus_projection::prelude::*;
@@ -10,8 +10,8 @@ use crate::dbus_arg::{DBusArg, DBusArgError, RefArgToRust};
 
 use bt_topshim::btif::Uuid;
 
-use btstack::bluetooth::BluetoothDevice;
 use btstack::RPCProxy;
+use btstack::bluetooth::BluetoothDevice;
 
 #[allow(dead_code)]
 struct IBluetoothAdminDBus {}

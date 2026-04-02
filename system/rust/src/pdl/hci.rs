@@ -34,11 +34,7 @@ impl ErrorCode {
     /// assert_eq!(status.err_or(42), Ok(42));
     /// ```
     pub fn err_or<T>(self, v: T) -> Result<T, Self> {
-        if self == Self::Success {
-            Ok(v)
-        } else {
-            Err(self)
-        }
+        if self == Self::Success { Ok(v) } else { Err(self) }
     }
 
     /// Converts the `ErrorCode` into a `Result<T, Self>` using a closure for lazy evaluation.
@@ -51,11 +47,7 @@ impl ErrorCode {
     where
         F: FnOnce() -> T,
     {
-        if self == Self::Success {
-            Ok(f())
-        } else {
-            Err(self)
-        }
+        if self == Self::Success { Ok(f()) } else { Err(self) }
     }
 }
 

@@ -5,7 +5,7 @@ use bt_topshim::btif::{
 };
 use bt_topshim::profiles::socket;
 use log;
-use nix::sys::socket::{recvmsg, ControlMessageOwned};
+use nix::sys::socket::{ControlMessageOwned, recvmsg};
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::fmt;
@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::UnixStream;
 use tokio::runtime::Runtime;
-use tokio::sync::mpsc::{channel, Receiver, Sender};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::task::JoinHandle;
 use tokio::time;
 

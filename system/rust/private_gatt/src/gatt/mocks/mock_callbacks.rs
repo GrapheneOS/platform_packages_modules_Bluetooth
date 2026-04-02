@@ -4,7 +4,7 @@ use crate::gatt::callbacks::{GattCallbacks, GattWriteType, TransactionDecision};
 use crate::gatt::ffi::AttributeBackingType;
 use crate::gatt::ids::{AttHandle, ConnectionId, TransactionId};
 use crate::gatt::server::IndicationError;
-use tokio::sync::mpsc::{self, unbounded_channel, UnboundedReceiver};
+use tokio::sync::mpsc::{self, UnboundedReceiver, unbounded_channel};
 
 /// Routes calls to GattCallbacks into a channel of MockCallbackEvents
 pub struct MockCallbacks(mpsc::UnboundedSender<MockCallbackEvents>);

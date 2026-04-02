@@ -4,7 +4,7 @@ use crate::gatt::channel::AttTransport;
 use crate::gatt::ids::TransportIndex;
 use crate::packets::att;
 use pdl_runtime::{EncodeError, Packet};
-use tokio::sync::mpsc::{self, unbounded_channel, UnboundedReceiver};
+use tokio::sync::mpsc::{self, UnboundedReceiver, unbounded_channel};
 
 /// Routes calls to AttTransport into a channel containing AttBuilders
 pub struct MockAttTransport(mpsc::UnboundedSender<(TransportIndex, att::Att)>);

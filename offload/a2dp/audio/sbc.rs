@@ -571,8 +571,14 @@ impl Encode for SbcEncoder {
             self.pcm_int16_per_sbc_frame * self.current_sbc_frames_per_packet;
         let bytes_per_pcm_frame = self.pcm_int16_per_packet * BYTES_PER_PCM_SAMPLE;
         self.pending_bytes -= bytes_per_pcm_frame as u64;
-        log::debug!("SbcEncoder::get_pcm_frame_len: this_tick_duration_us: {}, pending_bytes: {}, nof: {}, current_sbc_frames_per_packet: {}, bytes_per_pcm_frame: {}",
-            this_tick_duration_us, self.pending_bytes, nof, self.current_sbc_frames_per_packet, bytes_per_pcm_frame);
+        log::debug!(
+            "SbcEncoder::get_pcm_frame_len: this_tick_duration_us: {}, pending_bytes: {}, nof: {}, current_sbc_frames_per_packet: {}, bytes_per_pcm_frame: {}",
+            this_tick_duration_us,
+            self.pending_bytes,
+            nof,
+            self.current_sbc_frames_per_packet,
+            bytes_per_pcm_frame
+        );
         bytes_per_pcm_frame
     }
 }

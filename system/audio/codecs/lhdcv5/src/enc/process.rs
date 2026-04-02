@@ -16,7 +16,7 @@ use crate::arith;
 use crate::bits::output::BitOutputter;
 use crate::enc::context::Context;
 use crate::lhdc_enc::lhdc_enc_freq_process::*;
-use crate::lhdc_enc::lhdc_enc_header::{enc_process_header, Header, SegmentSettings};
+use crate::lhdc_enc::lhdc_enc_header::{Header, SegmentSettings, enc_process_header};
 use crate::lhdc_enc::lhdc_enc_workspace::*;
 use crate::math::{div, div_round, log_2};
 use zerocopy::{FromBytes, IntoBytes};

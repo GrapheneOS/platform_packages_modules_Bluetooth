@@ -30,7 +30,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time::timeout;
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::le_audio::iso_manager::ffi::{inner_ffi as iso_ffi, IsoBigCallbacks, IsoCigCallbacks};
+use crate::le_audio::iso_manager::ffi::{IsoBigCallbacks, IsoCigCallbacks, inner_ffi as iso_ffi};
 use crate::le_audio::iso_manager::traits::{
     BigCreateSyncParameters, BigHandle, BigSource, BigSync, Bis, Cig, CigId, CigParameters, Cis,
     CreateBigParameters, CreateCisParameters, IsoConnectionHandle, IsoDataPacket, IsoDataStream,

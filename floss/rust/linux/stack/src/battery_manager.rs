@@ -1,8 +1,6 @@
 use crate::battery_provider_manager::BatteryProviderManager;
 use crate::callbacks::Callbacks;
-use crate::uuid;
-use crate::Message;
-use crate::RPCProxy;
+use crate::{Message, RPCProxy, uuid};
 use bt_topshim::btif::RawAddress;
 use itertools::Itertools;
 use std::sync::{Arc, Mutex};

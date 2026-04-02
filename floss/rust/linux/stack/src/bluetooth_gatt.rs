@@ -22,7 +22,7 @@ use crate::bluetooth_adv::{
     BtifGattAdvCallbacks, IAdvertisingSetCallback, PeriodicAdvertisingParameters,
 };
 use crate::callbacks::Callbacks;
-use crate::{make_message_dispatcher, APIMessage, BluetoothAPI, Message, RPCProxy, SuspendMode};
+use crate::{APIMessage, BluetoothAPI, Message, RPCProxy, SuspendMode, make_message_dispatcher};
 use log::{debug, error, info, warn};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::{FromPrimitive, ToPrimitive};
@@ -4035,11 +4035,7 @@ impl BtifGattScannerCallbacks for BluetoothGatt {
             });
         if corresponding_scanner.is_none() {
             corresponding_scanner = self.scanners.values_mut().find_map(|scanner| {
-                if scanner.addr_handle_map.contains_key(&addr) {
-                    Some(scanner)
-                } else {
-                    None
-                }
+                if scanner.addr_handle_map.contains_key(&addr) { Some(scanner) } else { None }
             });
         }
 

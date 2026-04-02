@@ -1,7 +1,8 @@
 //! Anything related to the Qualification API (IBluetoothQA).
 
+use crate::bluetooth::FLOSS_VER;
 use crate::callbacks::Callbacks;
-use crate::{bluetooth::FLOSS_VER, Message, RPCProxy};
+use crate::{Message, RPCProxy};
 use bt_topshim::btif::{BtDiscMode, BtStatus, RawAddress};
 use bt_topshim::profiles::hid_host::BthhReportType;
 use tokio::sync::mpsc::Sender;

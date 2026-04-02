@@ -96,10 +96,10 @@ mod test {
     use super::*;
 
     use crate::core::shared_box::SharedBox;
-    use crate::gatt::server::gatt_database::{
-        GattDatabase, CHARACTERISTIC_UUID, PRIMARY_SERVICE_DECLARATION_UUID,
-    };
     use crate::gatt::server::AttClient;
+    use crate::gatt::server::gatt_database::{
+        CHARACTERISTIC_UUID, GattDatabase, PRIMARY_SERVICE_DECLARATION_UUID,
+    };
     use crate::utils::task::block_on_locally;
 
     const TCB_IDX: TransportIndex = TransportIndex(1);

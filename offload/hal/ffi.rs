@@ -14,7 +14,7 @@
 
 use crate::{HciHal, HciHalStatus, HciProxyCallbacks};
 
-use core::ffi::{c_int, c_void, CStr};
+use core::ffi::{CStr, c_int, c_void};
 use core::slice;
 use std::fs::File;
 use std::io::Write;

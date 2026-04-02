@@ -4,7 +4,7 @@ use crate::packets::att::{self, AttErrorCode};
 use pdl_runtime::EncodeError;
 
 use super::helpers::att_filter_by_size_type::{
-    filter_read_attributes_by_size_type, AttributeWithValue,
+    AttributeWithValue, filter_read_attributes_by_size_type,
 };
 use super::helpers::att_range_filter::filter_to_range;
 use super::helpers::payload_accumulator::PayloadAccumulator;

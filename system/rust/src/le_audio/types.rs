@@ -55,11 +55,7 @@ pub struct LtvEntry<'a> {
 impl<'a> LtvEntry<'a> {
     /// Returns the value as a u8 if possible (requires length 1).
     pub fn as_u8(&self) -> Option<u8> {
-        if self.value.len() == 1 {
-            Some(self.value[0])
-        } else {
-            None
-        }
+        if self.value.len() == 1 { Some(self.value[0]) } else { None }
     }
 
     /// Returns the value as a u16 (little-endian) if possible (requires length 2).

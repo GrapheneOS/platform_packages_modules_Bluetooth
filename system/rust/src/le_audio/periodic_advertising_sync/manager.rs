@@ -26,7 +26,7 @@ use tokio::time::timeout;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::le_audio::periodic_advertising_sync::ffi::{
-    inner_ffi as pa_ffi, PeriodicAdvertisingSyncCallbacks,
+    PeriodicAdvertisingSyncCallbacks, inner_ffi as pa_ffi,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
     PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncError,
@@ -167,9 +167,9 @@ mod test {
     use tokio::spawn;
     use tokio::time::{sleep, timeout};
 
+    use crate::Address;
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
     use crate::pdl::hci::AddressType;
-    use crate::Address;
 
     #[googletest::test]
     fn test_new_initializes_manager_with_valid_shim() {

@@ -6,7 +6,7 @@ use crate::core::shared_box::SharedBox;
 use crate::gatt::ids::{AttHandle, TransportIndex};
 use crate::gatt::server::att_client::{AttClient, WeakAttClient};
 use crate::gatt::server::gatt_database::GattDatabaseCallbacks;
-use tokio::sync::mpsc::{self, unbounded_channel, UnboundedReceiver};
+use tokio::sync::mpsc::{self, UnboundedReceiver, unbounded_channel};
 
 /// Routes calls to GattDatabaseCallbacks into a channel of MockCallbackEvents
 pub struct MockCallbacks(mpsc::UnboundedSender<MockCallbackEvents>);

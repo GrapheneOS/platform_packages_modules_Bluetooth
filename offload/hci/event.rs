@@ -14,9 +14,9 @@
 
 #![allow(missing_docs)]
 
+use crate::BluetoothAddress;
 use crate::reader::{Read, Reader};
 use crate::writer::{Write, Writer};
-use crate::BluetoothAddress;
 
 /// HCI Event Packet, as defined in Part E - 5.4.4
 #[derive(Debug)]

@@ -87,7 +87,10 @@ impl IHciProxyCallbacks for HciClient {
 
         let mut state = self.state.lock().unwrap();
         if state.active_handle.is_some() {
-            log::warn!("HciClient::startStream: A stream is already active, ignoring startStream for handle {}", handle);
+            log::warn!(
+                "HciClient::startStream: A stream is already active, ignoring startStream for handle {}",
+                handle
+            );
             return Err(ExceptionCode::ILLEGAL_STATE.into());
         }
 

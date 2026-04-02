@@ -4,7 +4,7 @@
 //! and traits onto D-Bus.
 extern crate proc_macro;
 
-use quote::{format_ident, quote, ToTokens};
+use quote::{ToTokens, format_ident, quote};
 
 use std::fs::File;
 use std::io::Write;
@@ -19,7 +19,7 @@ use crate::proc_macro::TokenStream;
 
 const OUTPUT_DEBUG: bool = false;
 
-fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
+fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
     if !OUTPUT_DEBUG {
         return;
     }
@@ -32,7 +32,7 @@ fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
 
     let path = Path::new(&filepath);
     let mut file = File::create(path).unwrap();
-    file.write_all(gen.to_string().as_bytes()).unwrap();
+    file.write_all(r#gen.to_string().as_bytes()).unwrap();
 }
 
 /// Marks a method to be projected to a D-Bus method and specifies the D-Bus method name.
@@ -50,11 +50,11 @@ fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
 #[proc_macro_attribute]
 pub fn dbus_method(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let ori_item: proc_macro2::TokenStream = item.clone().into();
-    let gen = quote! {
+    let r#gen = quote! {
         #[allow(unused_variables)]
         #ori_item
     };
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a function to export a Rust object to D-Bus. The result will provide an IFaceToken
@@ -284,7 +284,7 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
         Some(_) => quote! {},
     };
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
 
         pub fn #fn_ident #type_t(
@@ -298,9 +298,9 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", fn_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", fn_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a client implementation of a D-Bus interface.
@@ -536,7 +536,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
     };
 
     // The final generated code.
-    let gen = quote! {
+    let r#gen = quote! {
         impl #trait_path for #struct_path {
             #methods
         }
@@ -545,7 +545,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
     };
 
     debug_output_to_file(
-        &gen,
+        &r#gen,
         std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
             .join(format!("out-{}.rs", struct_path.path.get_ident().unwrap()))
             .to_str()
@@ -553,7 +553,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
             .to_string(),
     );
 
-    gen.into()
+    r#gen.into()
 }
 
 fn copy_without_attributes(item: &TokenStream) -> TokenStream {
@@ -562,11 +562,11 @@ fn copy_without_attributes(item: &TokenStream) -> TokenStream {
         field.attrs.clear();
     }
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ast
     };
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a DBusArg implementation to transform Rust plain structs to a D-Bus data structure.
@@ -709,7 +709,7 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
     log_format.push_str(" }}");
     log_format.insert_str(0, struct_ident.to_string().as_str());
 
-    let gen = quote! {
+    let r#gen = quote! {
         #[allow(dead_code)]
         #ori_item
 
@@ -741,9 +741,9 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", struct_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", struct_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a DBusArg implementation of a Remote RPC proxy object.
@@ -932,7 +932,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
 
         impl RPCProxy for #self_ty {}
@@ -1015,9 +1015,9 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     };
 
-    debug_output_to_file(&gen, format!("out-{}.rs", struct_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", struct_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates the definition of `DBusArg` trait required for D-Bus projection.
@@ -1028,7 +1028,7 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `DBusArg` trait definition.
 #[proc_macro]
 pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
-    let gen = quote! {
+    let r#gen = quote! {
         use dbus::arg::RefArg;
         use dbus::nonblock::SyncConnection;
         use dbus::strings::BusName;
@@ -1485,7 +1485,7 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
         }
     };
 
-    debug_output_to_file(&gen, "out-generate_dbus_arg.rs".into());
+    debug_output_to_file(&r#gen, "out-generate_dbus_arg.rs".into());
 
-    gen.into()
+    r#gen.into()
 }

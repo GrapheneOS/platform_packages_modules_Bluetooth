@@ -1,5 +1,5 @@
 use crate::bindings::root as bindings;
-use crate::btif::{ptr_to_vec, BluetoothInterface, BtStatus, RawAddress, Uuid};
+use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid, ptr_to_vec};
 use crate::topstack::get_dispatchers;
 
 use num_derive::{FromPrimitive, ToPrimitive};

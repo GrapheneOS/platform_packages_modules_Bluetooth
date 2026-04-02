@@ -108,10 +108,14 @@ impl ConfirmationWatcher {
                 trace!("Got AttHandleValueConfirmation")
             }
             Err(TrySendError::Full(_)) => {
-                warn!("Got a second AttHandleValueConfirmation before the first was processed, dropping it")
+                warn!(
+                    "Got a second AttHandleValueConfirmation before the first was processed, dropping it"
+                )
             }
             Err(TrySendError::Closed(_)) => {
-                warn!("Got an AttHandleValueConfirmation while no indications are outstanding, dropping it")
+                warn!(
+                    "Got an AttHandleValueConfirmation while no indications are outstanding, dropping it"
+                )
             }
         }
     }

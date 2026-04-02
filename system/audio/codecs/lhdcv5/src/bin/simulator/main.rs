@@ -422,7 +422,9 @@ fn main_usage() {
     println!("LHDC Encoding tester");
     println!("Usage: (2 args required)");
     println!("arg 1: file path of the wave file");
-    println!("arg 2: target bit rate(bps), default: adopt auto bitrate mode if not set(or given value:0)");
+    println!(
+        "arg 2: target bit rate(bps), default: adopt auto bitrate mode if not set(or given value:0)"
+    );
 }
 
 pub fn main() {

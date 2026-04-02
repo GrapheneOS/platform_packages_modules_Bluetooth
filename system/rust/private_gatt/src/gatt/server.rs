@@ -32,7 +32,7 @@ use self::services::register_builtin_services;
 use super::callbacks::RawGattDatastore;
 use super::channel::AttTransport;
 use super::ids::{AdvertiserId, AttHandle, TransportIndex};
-use anyhow::{anyhow, bail, Result};
+use anyhow::{Result, anyhow, bail};
 use log::info;
 
 pub use indication_handler::IndicationError;
@@ -129,7 +129,9 @@ impl GattModule {
         register_builtin_services(&mut db)?;
         let old = self.databases.insert(server_id, db.into());
         if old.is_some() {
-            bail!("GATT server {server_id:?} already exists but was re-opened, clobbering old value...")
+            bail!(
+                "GATT server {server_id:?} already exists but was re-opened, clobbering old value..."
+            )
         }
         Ok(())
     }
@@ -172,8 +174,8 @@ mod tests {
     use crate::gatt::mocks::mock_datastore::{MockDatastore, MockDatastoreEvents};
     use crate::gatt::mocks::mock_transport::MockAttTransport;
     use crate::gatt::server::gatt_database::{
-        AttPermissions, GattCharacteristicWithHandle, GattDescriptorWithHandle,
-        GattServiceWithHandle, CHARACTERISTIC_UUID, PRIMARY_SERVICE_DECLARATION_UUID,
+        AttPermissions, CHARACTERISTIC_UUID, GattCharacteristicWithHandle,
+        GattDescriptorWithHandle, GattServiceWithHandle, PRIMARY_SERVICE_DECLARATION_UUID,
     };
     use crate::gatt::server::isolation_manager::IsolationManager;
     use crate::gatt::server::services::gap::{DEVICE_NAME_PREFIX, DEVICE_NAME_UUID};
@@ -185,8 +187,8 @@ mod tests {
     use crate::packets::att::{self, AttErrorCode};
     use crate::utils::task::block_on_locally;
 
-    use tokio::sync::mpsc::error::TryRecvError;
     use tokio::sync::mpsc::UnboundedReceiver;
+    use tokio::sync::mpsc::error::TryRecvError;
     use tokio::task::spawn_local;
 
     const TCB_IDX: TransportIndex = TransportIndex(1);
@@ -208,8 +210,8 @@ mod tests {
     const DATA: [u8; 4] = [1, 2, 3, 4];
     const ANOTHER_DATA: [u8; 4] = [5, 6, 7, 8];
 
-    fn start_gatt_module(
-    ) -> (gatt::server::GattModule, UnboundedReceiver<(TransportIndex, att::Att)>) {
+    fn start_gatt_module()
+    -> (gatt::server::GattModule, UnboundedReceiver<(TransportIndex, att::Att)>) {
         let (transport, transport_rx) = MockAttTransport::new();
         let arbiter = IsolationManager::new();
         let gatt = GattModule::new(Rc::new(transport), Arc::new(Mutex::new(arbiter)));

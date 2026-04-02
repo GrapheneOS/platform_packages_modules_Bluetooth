@@ -13,7 +13,7 @@
 // limitations under the License.
 
 use crate::codec::{AudioConfig, CodecConfig, Encode, PcmFrame};
-use std::alloc::{alloc, dealloc, Layout};
+use std::alloc::{Layout, alloc, dealloc};
 use std::cmp::min;
 use std::ffi::{c_int, c_longlong, c_uint, c_void};
 use std::ptr;

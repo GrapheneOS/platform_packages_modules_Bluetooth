@@ -7,23 +7,23 @@ use super::arbiter::RegisteredArbiter;
 use super::callbacks::{CallbackTransactionManager, GattCallbacks, GattCallbacksImpl};
 use super::channel::AttTransport;
 use super::ids::{AdvertiserId, AttHandle, ConnectionId, ServerId, TransactionId, TransportIndex};
+use super::server::GattModule;
 use super::server::gatt_database::{
     AttPermissions, GattCharacteristicWithHandle, GattDescriptorWithHandle, GattServiceWithHandle,
 };
 use super::server::isolation_manager::IsolationManager;
-use super::server::GattModule;
 
 use pdl_runtime::{EncodeError, Packet};
 use std::iter::Peekable;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use cxx::UniquePtr;
 use log::{error, info, trace, warn};
 use tokio::runtime::Builder;
 use tokio::sync::mpsc;
-use tokio::task::{spawn_local, LocalSet};
+use tokio::task::{LocalSet, spawn_local};
 
 pub use inner::*;
 
@@ -501,9 +501,11 @@ fn records_to_service(service_records: &[GattRecord]) -> Result<GattServiceWithH
         match record.record_type {
             GattRecordType::PrimaryService => {
                 if service_handle_uuid.is_some() {
-                    bail!("got service registration but with duplicate primary service! \
+                    bail!(
+                        "got service registration but with duplicate primary service! \
                            {service_records:?}"
-                        .to_string());
+                            .to_string()
+                    );
                 }
                 service_handle_uuid = Some((record.attribute_handle, record.uuid));
             }

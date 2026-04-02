@@ -18,7 +18,7 @@ use std::cmp::min;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
-use std::thread::{self, sleep, JoinHandle};
+use std::thread::{self, JoinHandle, sleep};
 use std::time::{Duration, Instant};
 
 const L2CAP_HEADER_SIZE: usize = 4; // Length + CID
@@ -102,11 +102,7 @@ impl<Cb: Callbacks> Streamer<Cb> {
     pub fn write(&self, chunk: &[u8]) -> Result<usize, String> {
         let fifo = {
             let state = self.state.lock().unwrap();
-            if let State::Running { ref fifo, .. } = *state {
-                fifo.upgrade()
-            } else {
-                None
-            }
+            if let State::Running { ref fifo, .. } = *state { fifo.upgrade() } else { None }
         };
         if let Some(fifo) = fifo {
             Ok(fifo.write(chunk))

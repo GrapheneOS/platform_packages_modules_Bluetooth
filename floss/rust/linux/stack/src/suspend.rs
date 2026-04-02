@@ -19,7 +19,7 @@ use tokio::task::JoinHandle;
 use tokio::time;
 use tokio::time::Duration;
 
-use bt_utils::socket::{BtSocket, HciChannels, MgmtCommand, HCI_DEV_NONE};
+use bt_utils::socket::{BtSocket, HCI_DEV_NONE, HciChannels, MgmtCommand};
 
 /// Defines the Suspend/Resume API.
 ///

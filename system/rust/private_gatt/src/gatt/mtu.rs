@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::future::Future;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use log::info;
 use tokio::sync::OwnedMutexGuard;
 

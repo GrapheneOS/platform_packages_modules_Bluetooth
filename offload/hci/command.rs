@@ -16,7 +16,7 @@
 
 use crate::derive::{Read, Write};
 use crate::reader::{Read, Reader};
-use crate::writer::{pack, Write, Writer};
+use crate::writer::{Write, Writer, pack};
 
 /// HCI Command, as defined in Part E - 5.4.1
 #[derive(Debug)]

@@ -5,7 +5,7 @@ use dbus_crossroads::Crossroads;
 use dbus_projection::DisconnectWatcher;
 
 use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc::{channel, Receiver, Sender};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use btstack::battery_manager::BatteryManager;
 use btstack::battery_provider_manager::BatteryProviderManager;

@@ -191,8 +191,8 @@ impl SharedBox<AttServerBearer> {
 mod test {
     use std::rc::Rc;
 
-    use tokio::sync::mpsc::error::TryRecvError;
     use tokio::sync::mpsc::UnboundedReceiver;
+    use tokio::sync::mpsc::error::TryRecvError;
 
     use super::*;
 
@@ -216,8 +216,8 @@ mod test {
 
     const TCB_IDX: TransportIndex = TransportIndex(1);
 
-    fn open_connection(
-    ) -> (SharedBox<GattDatabase>, SharedBox<AttClient>, UnboundedReceiver<att::Att>) {
+    fn open_connection()
+    -> (SharedBox<GattDatabase>, SharedBox<AttClient>, UnboundedReceiver<att::Att>) {
         let db = new_test_database(vec![
             (
                 AttAttribute {

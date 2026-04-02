@@ -11,11 +11,11 @@ use std::path::Path;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::token::Comma;
-use syn::{parse_macro_input, Expr, FnArg, ItemTrait, Meta, Pat, TraitItem};
+use syn::{Expr, FnArg, ItemTrait, Meta, Pat, TraitItem, parse_macro_input};
 
 const OUTPUT_DEBUG: bool = false;
 
-fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
+fn debug_output_to_file(r#gen: &proc_macro2::TokenStream, filename: String) {
     if !OUTPUT_DEBUG {
         return;
     }
@@ -28,17 +28,17 @@ fn debug_output_to_file(gen: &proc_macro2::TokenStream, filename: String) {
 
     let path = Path::new(&filepath);
     let mut file = File::create(path).unwrap();
-    file.write_all(gen.to_string().as_bytes()).unwrap();
+    file.write_all(r#gen.to_string().as_bytes()).unwrap();
 }
 
 /// Associates a function with a btif callback message.
 #[proc_macro_attribute]
 pub fn btif_callback(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let ori_item: proc_macro2::TokenStream = item.clone().into();
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
     };
-    gen.into()
+    r#gen.into()
 }
 
 /// Generates a dispatcher from a message to a function.
@@ -148,7 +148,7 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
 
     let ori_item = proc_macro2::TokenStream::from(item.clone());
 
-    let gen = quote! {
+    let r#gen = quote! {
         #ori_item
         pub(crate) fn #fn_ident<T: #trait_ident>(obj: &mut T, cb: #callbacks_struct_ident) {
             match cb {
@@ -160,9 +160,9 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
     };
 
     // TODO: Have a simple framework to turn on/off macro-generated code debug.
-    debug_output_to_file(&gen, format!("out-{}.rs", fn_ident));
+    debug_output_to_file(&r#gen, format!("out-{}.rs", fn_ident));
 
-    gen.into()
+    r#gen.into()
 }
 
 #[proc_macro_attribute]

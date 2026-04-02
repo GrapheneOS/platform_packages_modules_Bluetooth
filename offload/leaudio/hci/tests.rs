@@ -16,7 +16,7 @@ use bluetooth_offload_hci as hci;
 
 use crate::proxy::LeAudioModule;
 use hci::{CommandToBytes, EventToBytes, IsoData, Module, ReturnParameters, Status};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 struct ModuleSinkState {

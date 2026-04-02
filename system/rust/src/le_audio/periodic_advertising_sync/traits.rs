@@ -25,8 +25,8 @@ use thiserror::Error;
 #[cfg(test)]
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 use crate::Address;
+use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
 /// Sync handle for periodic advertising synchronization.
 #[bt_handle(mask = 0xeff)]
