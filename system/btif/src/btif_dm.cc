@@ -3125,11 +3125,10 @@ DEV_CLASS btif_dm_get_local_class_of_device() {
    *
    * Notice there is always two commas and no spaces.
    */
-  char prop_cod[PROPERTY_VALUE_MAX];
-  osi_property_get(PROPERTY_CLASS_OF_DEVICE, prop_cod, "");
+  std::string prop_cod = bluetooth::os::GetSystemProperty(PROPERTY_CLASS_OF_DEVICE).value_or("");
 
   // If the property is empty, use the default
-  if (prop_cod[0] == '\0') {
+  if (prop_cod.empty()) {
     log::error("COD property is empty");
     return kDevClassUnclassified;
   }
@@ -3143,19 +3142,13 @@ DEV_CLASS btif_dm_get_local_class_of_device() {
     // Build a string of all the chars until the next comma, null, or end of the
     // buffer is reached. If any char is not a digit, then return the default.
     std::string value;
-    while (i < PROPERTY_VALUE_MAX && prop_cod[i] != ',' && prop_cod[i] != '\0') {
+    while (i < (int)prop_cod.size() && prop_cod[i] != ',' && prop_cod[i] != '\0') {
       char c = prop_cod[i++];
       if (!std::isdigit(c)) {
         log::error("COD malformed, '{:c}' is a non-digit", c);
         return kDevClassUnclassified;
       }
       value += c;
-    }
-
-    // If we hit the end and it wasn't null terminated then return the default
-    if (i == PROPERTY_VALUE_MAX && prop_cod[PROPERTY_VALUE_MAX - 1] != '\0') {
-      log::error("COD malformed, value was truncated");
-      return kDevClassUnclassified;
     }
 
     // Each number in the list must be one byte, meaning 0 (0x00) -> 255 (0xFF)
@@ -3174,17 +3167,17 @@ DEV_CLASS btif_dm_get_local_class_of_device() {
     // Otherwise, it's safe to use
     temp_device_class[j++] = uint32_val;
 
-    // If we've reached 3 numbers then make sure we're at a null terminator
+    // If we've reached 3 numbers then make sure we're at the end
     if (j >= 3) {
-      if (prop_cod[i] != '\0') {
+      if (i < (int)prop_cod.size() && prop_cod[i] != '\0') {
         log::error("COD malformed, more than three numbers");
         return kDevClassUnclassified;
       }
       break;
     }
 
-    // If we're at a null terminator then we're done
-    if (prop_cod[i] == '\0') {
+    // If we're at the end then we're done
+    if (i >= (int)prop_cod.size() || prop_cod[i] == '\0') {
       break;
     }
 
@@ -3376,10 +3369,9 @@ std::optional<tBTM_LE_AUTH_REQ> btif_dm_le_oob_auth_req(const RawAddress& bd_add
 }
 
 void btif_dm_load_local_oob(void) {
-  char prop_oob[PROPERTY_VALUE_MAX];
-  osi_property_get("service.brcm.bt.oob", prop_oob, "3");
+  std::string prop_oob = bluetooth::os::GetSystemProperty("service.brcm.bt.oob").value_or("3");
   log::verbose("prop_oob = {}", prop_oob);
-  if (prop_oob[0] != '3') {
+  if (prop_oob != "3") {
     if (is_empty_128bit(oob_cb.p192_data.c)) {
       log::verbose("read OOB, call BTA_DmLocalOob()");
       BTA_DmLocalOob();
@@ -3604,12 +3596,11 @@ bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r)
   const char* path_a = "/data/misc/bluedroid/LOCAL/a.key";
   const char* path_b = "/data/misc/bluedroid/LOCAL/b.key";
   const char* path = NULL;
-  char prop_oob[PROPERTY_VALUE_MAX];
-  osi_property_get("service.brcm.bt.oob", prop_oob, "3");
+  std::string prop_oob = bluetooth::os::GetSystemProperty("service.brcm.bt.oob").value_or("3");
   log::debug("prop_oob = {}", prop_oob);
-  if (prop_oob[0] == '1') {
+  if (prop_oob == "1") {
     path = path_b;
-  } else if (prop_oob[0] == '2') {
+  } else if (prop_oob == "2") {
     path = path_a;
   }
   if (!path) {

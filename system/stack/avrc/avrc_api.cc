@@ -1005,14 +1005,14 @@ static BT_HDR* avrc_pass_msg(tAVRC_MSG_PASS* p_msg) {
  *****************************************************************************/
 uint16_t AVRC_GetControlProfileVersion() {
   uint16_t profile_version = AVRC_REV_1_4;
-  char avrcp_version[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(AVRC_CONTROL_VERSION_PROPERTY, avrcp_version, AVRC_1_4_STRING);
+  std::string avrcp_version =
+          bluetooth::os::GetSystemProperty(AVRC_CONTROL_VERSION_PROPERTY).value_or(AVRC_1_4_STRING);
 
-  if (!strncmp(AVRC_1_6_STRING, avrcp_version, sizeof(AVRC_1_6_STRING))) {
+  if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
-  } else if (!strncmp(AVRC_1_5_STRING, avrcp_version, sizeof(AVRC_1_5_STRING))) {
+  } else if (avrcp_version == AVRC_1_5_STRING) {
     profile_version = AVRC_REV_1_5;
-  } else if (!strncmp(AVRC_1_4_STRING, avrcp_version, sizeof(AVRC_1_4_STRING))) {
+  } else if (avrcp_version == AVRC_1_4_STRING) {
     profile_version = AVRC_REV_1_4;
   }
 
@@ -1030,19 +1030,21 @@ uint16_t AVRC_GetControlProfileVersion() {
  *****************************************************************************/
 uint16_t AVRC_GetProfileVersion() {
   uint16_t profile_version = AVRC_REV_1_4;
-  char avrcp_version[PROPERTY_VALUE_MAX] = {0};
+  std::string avrcp_version;
 
   if (!com_android_bluetooth_flags_avrcp_16_default()) {
-    osi_property_get(AVRC_VERSION_PROPERTY, avrcp_version, AVRC_1_5_STRING);
+    avrcp_version =
+            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_5_STRING);
   } else {
-    osi_property_get(AVRC_VERSION_PROPERTY, avrcp_version, AVRC_1_6_STRING);
+    avrcp_version =
+            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
   }
 
-  if (!strncmp(AVRC_1_6_STRING, avrcp_version, sizeof(AVRC_1_6_STRING))) {
+  if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
-  } else if (!strncmp(AVRC_1_5_STRING, avrcp_version, sizeof(AVRC_1_5_STRING))) {
+  } else if (avrcp_version == AVRC_1_5_STRING) {
     profile_version = AVRC_REV_1_5;
-  } else if (!strncmp(AVRC_1_3_STRING, avrcp_version, sizeof(AVRC_1_3_STRING))) {
+  } else if (avrcp_version == AVRC_1_3_STRING) {
     profile_version = AVRC_REV_1_3;
   }
 

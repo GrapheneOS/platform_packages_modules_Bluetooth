@@ -26,6 +26,7 @@
 #define LOG_TAG "bluetooth-a2dp"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 
@@ -1020,8 +1021,6 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
         (p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_SPEC_INQ) ||
         (p_data->rc_msg.msg.hdr.ctype == AVRC_CMD_GEN_INQ)) {
       /* check if operation is supported */
-      char avrcp_ct_support[PROPERTY_VALUE_MAX];
-      osi_property_get("bluetooth.pts.avrcp_ct.support", avrcp_ct_support, "false");
       if (p_data->rc_msg.msg.pass.op_id == AVRC_ID_VENDOR) {
         p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_NOT_IMPL;
         if (p_cb->features & BTA_AV_FEAT_METADATA) {
@@ -1031,7 +1030,7 @@ void bta_av_rc_msg(tBTA_AV_CB* p_cb, tBTA_AV_DATA* p_data) {
         }
       } else if (((p_data->rc_msg.msg.pass.op_id == AVRC_ID_VOL_UP) ||
                   (p_data->rc_msg.msg.pass.op_id == AVRC_ID_VOL_DOWN)) &&
-                 !strcmp(avrcp_ct_support, "true")) {
+                 bluetooth::os::GetSystemPropertyBool("bluetooth.pts.avrcp_ct.support", false)) {
         p_data->rc_msg.msg.hdr.ctype = AVRC_RSP_ACCEPT;
       } else {
         p_data->rc_msg.msg.hdr.ctype =
