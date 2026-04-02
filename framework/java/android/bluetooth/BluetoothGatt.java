@@ -1052,7 +1052,7 @@ public final class BluetoothGatt implements BluetoothProfile {
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public void disconnect() {
-        Log.d(TAG, "disconnect() - device: " + mDevice);
+        Log.d(TAG, "disconnect(): Device=" + mDevice);
         if (!mClientRegistered) return;
 
         try {
@@ -1077,6 +1077,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         if (!mClientRegistered) {
             synchronized (mStateLock) {
                 if (mConnState != CONN_STATE_IDLE) {
+                    Log.v(TAG, "connect(): called but connState was not idle");
                     return false;
                 }
                 mConnState = CONN_STATE_CONNECTING;
@@ -1093,7 +1094,7 @@ public final class BluetoothGatt implements BluetoothProfile {
                 synchronized (mStateLock) {
                     mConnState = CONN_STATE_IDLE;
                 }
-                Log.e(TAG, "Failed to register callback");
+                Log.e(TAG, "connect(): Failed to register callback");
                 return false;
             }
 
@@ -1101,7 +1102,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         }
 
         try {
-            Log.d(TAG, "connect(void) - device: " + mDevice + ", auto=" + mAutoConnect);
+            Log.d(TAG, "connect(): Device=" + mDevice + ", auto=" + mAutoConnect);
 
             // autoConnect is inverse of "isDirect"
             boolean isAutoMtuEnabled = false;
