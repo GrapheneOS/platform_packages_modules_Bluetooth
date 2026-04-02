@@ -47,6 +47,7 @@ import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
+import com.android.bluetooth.beta.flags.Flags;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.bluetooth.storage.BluetoothStorageManager;
@@ -60,7 +61,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Provides Bluetooth Pan Device profile, as a service in the Bluetooth application. */
-public class PanService extends ConnectableProfile {
+public class PanService extends ConnectableProfile
+        implements AdapterService.BluetoothStateCallback {
     private static final String TAG = PanService.class.getSimpleName();
 
     private static final int BLUETOOTH_MAX_PAN_CONNECTIONS = 5;
@@ -83,7 +85,7 @@ public class PanService extends ConnectableProfile {
 
     private String mPanIfName;
     @VisibleForTesting boolean mIsTethering = false;
-    private boolean mTetherOn = false;
+    private boolean mTetherOn;
     private BluetoothTetheringNetworkFactory mNetworkFactory;
 
     final TetheringManager.TetheringEventCallback mTetheringCallback =
@@ -136,11 +138,19 @@ public class PanService extends ConnectableProfile {
             maxPanDevice = BLUETOOTH_MAX_PAN_CONNECTIONS;
         }
         mMaxPanDevices = maxPanDevice;
+        if (Flags.panPersistentTetheringOption()) {
+            mTetherOn = storage.isTetheringOn();
+        }
 
         mNativeInterface.init();
 
-        mTetheringManager.registerTetheringEventCallback(
-                new HandlerExecutor(new Handler(Looper.getMainLooper())), mTetheringCallback);
+        if (Flags.panPersistentTetheringOption()) {
+            mTetheringManager.registerTetheringEventCallback(mHandler::post, mTetheringCallback);
+            adapterService.registerBluetoothStateCallback(mHandler::post, this);
+        } else {
+            mTetheringManager.registerTetheringEventCallback(
+                    new HandlerExecutor(new Handler(Looper.getMainLooper())), mTetheringCallback);
+        }
     }
 
     public static boolean isEnabled() {
@@ -163,6 +173,9 @@ public class PanService extends ConnectableProfile {
         } catch (IllegalStateException e) {
             Log.e(TAG, "cleanup(): failed to unregister tethering event callback");
         }
+        if (Flags.panPersistentTetheringOption()) {
+            getAdapterService().unregisterBluetoothStateCallback(this);
+        }
         mNativeInterface.cleanup();
         mHandler.removeCallbacksAndMessages(null);
 
@@ -182,6 +195,29 @@ public class PanService extends ConnectableProfile {
         }
         mPanDevices.clear();
         mHandler.removeCallbacksAndMessages(null);
+    }
+
+    @Override
+    public void onBluetoothStateChange(int prevState, int newState) {
+        if (!Flags.panPersistentTetheringOption()) {
+            throw new IllegalStateException("Impossible without panPersistentTetheringOption flag");
+        }
+        if (newState != android.bluetooth.BluetoothAdapter.STATE_ON) {
+            return;
+        }
+        if (!mTetherOn) {
+            return;
+        }
+        Log.i(TAG, "Restoring Bluetooth tethering");
+        mTetheringManager.startTethering(
+                TetheringManager.TETHERING_BLUETOOTH,
+                mHandler::post,
+                new TetheringManager.StartTetheringCallback() {
+                    @Override
+                    public void onTetheringFailed(int error) {
+                        Log.e(TAG, "Failed to restore Bluetooth tethering: " + error);
+                    }
+                });
     }
 
     private class PanServiceHandler extends Handler {
@@ -282,7 +318,6 @@ public class PanService extends ConnectableProfile {
     }
 
     public boolean isTetheringOn() {
-        // TODO(BT) have a variable marking the on/off state
         return mTetherOn;
     }
 
@@ -315,6 +350,9 @@ public class PanService extends ConnectableProfile {
         if (mTetherOn != value) {
             // drop any existing panu or pan-nap connection when changing the tethering state
             mTetherOn = value;
+            if (Flags.panPersistentTetheringOption()) {
+                getStorage().setTetheringOn(value);
+            }
             List<BluetoothDevice> devList = getConnectedDevices();
             for (BluetoothDevice dev : devList) {
                 disconnect(dev);

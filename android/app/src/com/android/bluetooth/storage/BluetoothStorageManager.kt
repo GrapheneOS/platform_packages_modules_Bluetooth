@@ -284,6 +284,12 @@ constructor(
         }
     }
 
+    fun isTetheringOn(): Boolean = currentStorage.isTetheringOn
+
+    fun setTetheringOn(value: Boolean) = dataStore.blockingUpdateData { storage ->
+        storage.toBuilder().setIsTetheringOn(value).build()
+    }
+
     fun getPreferredAudioProfiles(device: BluetoothDevice): Bundle {
         val proto = currentStorage.devicesMap[device.address]
         val leAudioSettings = proto?.leAudioSettings

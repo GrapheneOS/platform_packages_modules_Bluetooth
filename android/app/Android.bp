@@ -198,6 +198,7 @@ android_library {
         "bluetooth-proto-enums-java-gen",
         "bluetooth-protos-lite",
         "bluetooth.change-ids",
+        "bluetooth_beta_flags-java_lib",
         "com.android.obex",
         "com.android.sysprop.bluetooth",
         "com.android.vcard",
