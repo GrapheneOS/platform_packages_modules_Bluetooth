@@ -117,3 +117,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "donot_consider_header_for_lecoc_segmentation"
+    namespace: "bluetooth"
+    description: "Don't consider the header for LECOC segmentation"
+    bug: "498431702"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
