@@ -345,7 +345,7 @@ public class PeriodicScanManager {
         mNativeInterface.transferSetInfo(bda, serviceData, advHandle);
     }
 
-    void doOnScanThread(Runnable r) {
+    void post(Runnable r) {
         mScanController.doOnScanThread(r);
     }
 
@@ -379,7 +379,6 @@ public class PeriodicScanManager {
 
     private ActionOnDeathRecipient syncDeathRecipient(IPeriodicAdvertisingCallback callback) {
         var message = "Unregistering advertising set for " + callback;
-        Runnable onDeathAction = () -> doOnScanThread(() -> stopSync(callback));
-        return new ActionOnDeathRecipient(TAG, message, onDeathAction);
+        return new ActionOnDeathRecipient(TAG, message, () -> post(() -> stopSync(callback)));
     }
 }
