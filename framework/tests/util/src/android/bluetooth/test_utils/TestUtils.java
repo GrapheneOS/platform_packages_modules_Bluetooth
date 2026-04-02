@@ -21,13 +21,10 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.ScanRecord;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.provider.Settings;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
-
-import com.google.errorprone.annotations.InlineMe;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -96,60 +93,6 @@ public class TestUtils {
                 | InvocationTargetException e) {
             return null;
         }
-    }
-
-    /**
-     * Get current location mode settings.
-     *
-     * @param context current running context
-     * @return values among {@link Settings.Secure#LOCATION_MODE_OFF}, {@link
-     *     Settings.Secure#LOCATION_MODE_ON}, {@link Settings.Secure#LOCATION_MODE_SENSORS_ONLY},
-     *     {@link Settings.Secure#LOCATION_MODE_HIGH_ACCURACY}, {@link
-     *     Settings.Secure#LOCATION_MODE_BATTERY_SAVING}
-     */
-    public static int getLocationMode(Context context) {
-        return Settings.Secure.getInt(
-                context.getContentResolver(),
-                Settings.Secure.LOCATION_MODE,
-                Settings.Secure.LOCATION_MODE_OFF);
-    }
-
-    /**
-     * Set location settings mode.
-     *
-     * @param context current running context
-     * @param mode a value for {@link Settings.Secure#LOCATION_MODE} among {@link
-     *     Settings.Secure#LOCATION_MODE_OFF}, {@link Settings.Secure#LOCATION_MODE_ON}, {@link
-     *     Settings.Secure#LOCATION_MODE_SENSORS_ONLY}, {@link
-     *     Settings.Secure#LOCATION_MODE_HIGH_ACCURACY}, {@link
-     *     Settings.Secure#LOCATION_MODE_BATTERY_SAVING}
-     */
-    public static void setLocationMode(Context context, int mode) {
-        Settings.Secure.putInt(context.getContentResolver(), Settings.Secure.LOCATION_MODE, mode);
-    }
-
-    /**
-     * Return true if location is on.
-     *
-     * @param context current running context
-     * @return true if location mode is in one of the enabled value
-     */
-    public static boolean isLocationOn(Context context) {
-        return getLocationMode(context) != Settings.Secure.LOCATION_MODE_OFF;
-    }
-
-    /** Enable location and set the mode to GPS only. */
-    public static void enableLocation(Context context) {
-        setLocationMode(context, Settings.Secure.LOCATION_MODE_SENSORS_ONLY);
-    }
-
-    /**
-     * Disable location by setting is to {@link Settings.Secure#LOCATION_MODE_OFF}
-     *
-     * @param context current running context
-     */
-    public static void disableLocation(Context context) {
-        setLocationMode(context, Settings.Secure.LOCATION_MODE_OFF);
     }
 
     /**
@@ -253,25 +196,10 @@ public class TestUtils {
         /**
          * Wait for profile service to connect with timeouts
          *
-         * @param timeoutMs duration of the timeout in milliseconds
-         * @return true if the service is connected on time
-         * @deprecated Please use {@link #waitForProfileConnect(Duration)} instead
-         */
-        @Deprecated
-        @InlineMe(
-                replacement = "this.waitForProfileConnect(Duration.ofMillis(timeoutMs))",
-                imports = "java.time.Duration")
-        public final boolean waitForProfileConnect(int timeoutMs) {
-            return waitForProfileConnect(Duration.ofMillis(timeoutMs));
-        }
-
-        /**
-         * Wait for profile service to connect with timeouts
-         *
          * @param timeout duration of the timeout
          * @return true if the service is connected on time
          */
-        public boolean waitForProfileConnect(Duration timeout) {
+        private boolean waitForProfileConnect(Duration timeout) {
             if (!mIsProfileConnecting) {
                 mIsProfileConnecting =
                         mAdapter.getProfileProxy(mContext, mServiceListener, mProfileId);
