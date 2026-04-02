@@ -173,7 +173,7 @@ java_defaults {
             "-Xep:EqualsHashCode:ERROR",
             "-Xep:EqualsIncompatibleType:ERROR",
             "-Xep:FallThrough:ERROR",
-            // "-Xep:FieldCanBeFinal:ERROR", // TODO: b/410743019 - enable this check
+            // "-Xep:FieldCanBeFinal:ERROR", // b/410928769 Disabled due to incremental build delays
             "-Xep:FieldCanBeLocal:ERROR",
             "-Xep:FieldCanBeStatic:ERROR",
             "-Xep:Finalize:ERROR",
