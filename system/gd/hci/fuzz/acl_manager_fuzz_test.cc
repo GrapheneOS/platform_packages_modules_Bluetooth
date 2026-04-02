@@ -52,11 +52,17 @@ constexpr int32_t kMinTimeAdvanced = 0;
  */
 constexpr int32_t kMaxTotalTimeAdvanced = 3000;
 
+static Thread* thread_ = nullptr;
+
+extern "C" int LLVMFuzzerInitialize(int* /* argc */, char*** /* argv */) {
+  thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
+  return 0;
+}
+
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider dataProvider(data, size);
 
-  Thread thread_ = Thread("test_thread", Thread::Priority::NORMAL);
-  Handler client_handler_ = Handler(&thread_);
+  Handler client_handler_ = Handler(thread_);
 
   std::unique_ptr<FuzzHciLayer> fuzzHci = std::make_unique<FuzzHciLayer>(&client_handler_);
   fuzzHci->TurnOnAutoReply(&dataProvider);
