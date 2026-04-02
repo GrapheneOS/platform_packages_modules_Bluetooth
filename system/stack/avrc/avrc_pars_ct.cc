@@ -89,9 +89,6 @@ static tAVRC_STS avrc_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p
       /* case AVRC_PDU_ABORT_CONTINUATION_RSP:   0x41 */
 
     case AVRC_PDU_SET_ABSOLUTE_VOLUME: /* 0x50 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       if (len != 1) {
         status = AVRC_STS_INTERNAL_ERR;
       } else {
@@ -100,9 +97,6 @@ static tAVRC_STS avrc_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p
       break;
 
     case AVRC_PDU_REGISTER_NOTIFICATION: /* 0x31 */
-      if (!avrcp_absolute_volume_is_enabled()) {
-        break;
-      }
       if (len < 1) {
         log::warn("invalid parameter length {}: must be at least 1", len);
         return AVRC_STS_INTERNAL_ERR;
