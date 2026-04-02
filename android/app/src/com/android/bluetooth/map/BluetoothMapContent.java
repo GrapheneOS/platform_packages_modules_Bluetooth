@@ -1007,88 +1007,89 @@ public class BluetoothMapContent {
             Cursor c,
             FilterInfo fi,
             BluetoothMapAppParams ap) {
-        if ((ap.getParameterMask() & MASK_SENDER_ADDRESSING) != 0) {
-            String address = "";
-            String tempAddress;
-            if (fi.mMsgType == FilterInfo.TYPE_SMS) {
-                int msgType = c.getInt(fi.mSmsColType);
-                if (msgType == 1) { // INBOX
-                    tempAddress = c.getString(fi.mSmsColAddress);
-                } else {
-                    tempAddress = fi.mPhoneNum;
-                }
-                if (tempAddress == null) {
-                    /* This can only happen on devices with no SIM -
-                    hence will typically not have any SMS messages. */
-                } else {
-                    address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
-                    /* extractNetworkPortion can return N if the number is a service "number" =
-                     * a string with the a name in (i.e. "Some-Tele-company" would return N
-                     * because of the N in compaNy)
-                     * Hence we need to check if the number is actually a string with alpha chars.
-                     * */
-                    Boolean alpha =
-                            PhoneNumberUtils.stripSeparators(tempAddress)
-                                    .matches("[0-9]*[a-zA-Z]+[0-9]*");
-
-                    if (address == null || address.length() < 2 || alpha) {
-                        address = tempAddress; // if the number is a service ascii text just use it
-                    }
-                }
-            } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
-                long id = c.getLong(fi.mMmsColId);
-                tempAddress = getAddressMms(mResolver, id, MMS_FROM);
+        if ((ap.getParameterMask() & MASK_SENDER_ADDRESSING) == 0) {
+            return;
+        }
+        String address = "";
+        String tempAddress;
+        if (fi.mMsgType == FilterInfo.TYPE_SMS) {
+            int msgType = c.getInt(fi.mSmsColType);
+            if (msgType == 1) { // INBOX
+                tempAddress = c.getString(fi.mSmsColAddress);
+            } else {
+                tempAddress = fi.mPhoneNum;
+            }
+            if (tempAddress == null) {
+                /* This can only happen on devices with no SIM -
+                hence will typically not have any SMS messages. */
+            } else {
                 address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
-                if (address == null || address.length() < 1) {
+                /* extractNetworkPortion can return N if the number is a service "number" =
+                 * a string with the a name in (i.e. "Some-Tele-company" would return N
+                 * because of the N in compaNy)
+                 * Hence we need to check if the number is actually a string with alpha chars.
+                 */
+                Boolean alpha =
+                        PhoneNumberUtils.stripSeparators(tempAddress)
+                                .matches("[0-9]*[a-zA-Z]+[0-9]*");
+
+                if (address == null || address.length() < 2 || alpha) {
                     address = tempAddress; // if the number is a service ascii text just use it
                 }
-            } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /* ||
-                       fi.mMsgType == FilterInfo.TYPE_IM*/) {
-                String nameEmail = c.getString(fi.mMessageColFromAddress);
-                Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
-                Log.d(TAG, "Originator count= " + tokens.length);
-                address =
-                        Arrays.stream(tokens)
-                                .peek(token -> Log.v(TAG, "SenderAddress=" + token))
-                                .map(Rfc822Token::getAddress)
-                                .collect(Collectors.joining("; "));
-            } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
-                // TODO: For IM we add the contact ID in the addressing
-                long contactId = c.getLong(fi.mMessageColFromAddress);
-                // TODO: This is a BAD hack, that we map the contact ID to a conversation ID!!!
-                //       We need to reach a conclusion on what to do
-                Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
-                Cursor contacts =
-                        BluetoothMethodProxy.getInstance()
-                                .contentResolverQuery(
-                                        mResolver,
-                                        contactsUri,
-                                        BluetoothMapContract.BT_CONTACT_PROJECTION,
-                                        BluetoothMapContract.ConvoContactColumns.CONVO_ID
-                                                + " = "
-                                                + contactId,
-                                        null,
-                                        null);
-                try {
-                    // TODO this will not work for group-chats
-                    if (contacts != null && contacts.moveToFirst()) {
-                        address =
-                                contacts.getString(
-                                        contacts.getColumnIndex(
-                                                BluetoothMapContract.ConvoContactColumns.UCI));
-                    }
-                } finally {
-                    if (contacts != null) {
-                        contacts.close();
-                    }
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
+            long id = c.getLong(fi.mMmsColId);
+            tempAddress = getAddressMms(mResolver, id, MMS_FROM);
+            address = PhoneNumberUtils.extractNetworkPortion(tempAddress);
+            if (address == null || address.length() < 1) {
+                address = tempAddress; // if the number is a service ascii text just use it
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /* ||
+                   fi.mMsgType == FilterInfo.TYPE_IM*/) {
+            String nameEmail = c.getString(fi.mMessageColFromAddress);
+            Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
+            Log.d(TAG, "Originator count= " + tokens.length);
+            address =
+                    Arrays.stream(tokens)
+                            .peek(token -> Log.v(TAG, "SenderAddress=" + token))
+                            .map(Rfc822Token::getAddress)
+                            .collect(Collectors.joining("; "));
+        } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
+            // TODO: For IM we add the contact ID in the addressing
+            long contactId = c.getLong(fi.mMessageColFromAddress);
+            // TODO: This is a BAD hack, that we map the contact ID to a conversation ID!!!
+            //       We need to reach a conclusion on what to do
+            Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
+            Cursor contacts =
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverQuery(
+                                    mResolver,
+                                    contactsUri,
+                                    BluetoothMapContract.BT_CONTACT_PROJECTION,
+                                    BluetoothMapContract.ConvoContactColumns.CONVO_ID
+                                            + " = "
+                                            + contactId,
+                                    null,
+                                    null);
+            try {
+                // TODO this will not work for group-chats
+                if (contacts != null && contacts.moveToFirst()) {
+                    address =
+                            contacts.getString(
+                                    contacts.getColumnIndex(
+                                            BluetoothMapContract.ConvoContactColumns.UCI));
+                }
+            } finally {
+                if (contacts != null) {
+                    contacts.close();
                 }
             }
-            Log.v(TAG, "setSenderAddressing: " + address);
-            if (address == null) {
-                address = "";
-            }
-            e.setSenderAddressing(address);
         }
+        Log.v(TAG, "setSenderAddressing: " + address);
+        if (address == null) {
+            address = "";
+        }
+        e.setSenderAddressing(address);
     }
 
     @VisibleForTesting
@@ -1097,74 +1098,75 @@ public class BluetoothMapContent {
             Cursor c,
             FilterInfo fi,
             BluetoothMapAppParams ap) {
-        if ((ap.getParameterMask() & MASK_SENDER_NAME) != 0) {
-            String name = "";
-            if (fi.mMsgType == FilterInfo.TYPE_SMS) {
-                int msgType = c.getInt(c.getColumnIndex(Sms.TYPE));
-                if (msgType == 1) {
-                    String phone = c.getString(fi.mSmsColAddress);
-                    if (phone != null && !phone.isEmpty()) {
-                        name = getContactNameFromPhone(phone, mResolver);
-                    }
-                } else {
-                    name = fi.mPhoneAlphaTag;
-                }
-            } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
-                long id = c.getLong(fi.mMmsColId);
-                String phone;
-                if (e.getSenderAddressing() != null) {
-                    phone = getAddressMms(mResolver, id, MMS_FROM);
-                } else {
-                    phone = e.getSenderAddressing();
-                }
+        if ((ap.getParameterMask() & MASK_SENDER_NAME) == 0) {
+            return;
+        }
+        String name = "";
+        if (fi.mMsgType == FilterInfo.TYPE_SMS) {
+            int msgType = c.getInt(c.getColumnIndex(Sms.TYPE));
+            if (msgType == 1) {
+                String phone = c.getString(fi.mSmsColAddress);
                 if (phone != null && !phone.isEmpty()) {
                     name = getContactNameFromPhone(phone, mResolver);
                 }
-            } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /*  ||
-                       fi.mMsgType == FilterInfo.TYPE_IM*/) {
-                String nameEmail = c.getString(fi.mMessageColFromAddress);
-                Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
-                Log.d(TAG, "Originator count= " + tokens.length);
-                name =
-                        Arrays.stream(tokens)
-                                .peek(token -> Log.v(TAG, "SenderName=" + token))
-                                .map(Rfc822Token::getName)
-                                .collect(Collectors.joining("; "));
-            } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
-                // For IM we add the contact ID in the addressing
-                long contactId = c.getLong(fi.mMessageColFromAddress);
-                Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
-                Cursor contacts =
-                        BluetoothMethodProxy.getInstance()
-                                .contentResolverQuery(
-                                        mResolver,
-                                        contactsUri,
-                                        BluetoothMapContract.BT_CONTACT_PROJECTION,
-                                        BluetoothMapContract.ConvoContactColumns.CONVO_ID
-                                                + " = "
-                                                + contactId,
-                                        null,
-                                        null);
-                try {
-                    // TODO this will not work for group-chats
-                    if (contacts != null && contacts.moveToFirst()) {
-                        name =
-                                contacts.getString(
-                                        contacts.getColumnIndex(
-                                                BluetoothMapContract.ConvoContactColumns.NAME));
-                    }
-                } finally {
-                    if (contacts != null) {
-                        contacts.close();
-                    }
+            } else {
+                name = fi.mPhoneAlphaTag;
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_MMS) {
+            long id = c.getLong(fi.mMmsColId);
+            String phone;
+            if (e.getSenderAddressing() != null) {
+                phone = getAddressMms(mResolver, id, MMS_FROM);
+            } else {
+                phone = e.getSenderAddressing();
+            }
+            if (phone != null && !phone.isEmpty()) {
+                name = getContactNameFromPhone(phone, mResolver);
+            }
+        } else if (fi.mMsgType == FilterInfo.TYPE_EMAIL /*  ||
+                   fi.mMsgType == FilterInfo.TYPE_IM*/) {
+            String nameEmail = c.getString(fi.mMessageColFromAddress);
+            Rfc822Token[] tokens = Rfc822Tokenizer.tokenize(nameEmail);
+            Log.d(TAG, "Originator count= " + tokens.length);
+            name =
+                    Arrays.stream(tokens)
+                            .peek(token -> Log.v(TAG, "SenderName=" + token))
+                            .map(Rfc822Token::getName)
+                            .collect(Collectors.joining("; "));
+        } else if (fi.mMsgType == FilterInfo.TYPE_IM) {
+            // For IM we add the contact ID in the addressing
+            long contactId = c.getLong(fi.mMessageColFromAddress);
+            Uri contactsUri = Uri.parse(mBaseUri + BluetoothMapContract.TABLE_CONVOCONTACT);
+            Cursor contacts =
+                    BluetoothMethodProxy.getInstance()
+                            .contentResolverQuery(
+                                    mResolver,
+                                    contactsUri,
+                                    BluetoothMapContract.BT_CONTACT_PROJECTION,
+                                    BluetoothMapContract.ConvoContactColumns.CONVO_ID
+                                            + " = "
+                                            + contactId,
+                                    null,
+                                    null);
+            try {
+                // TODO this will not work for group-chats
+                if (contacts != null && contacts.moveToFirst()) {
+                    name =
+                            contacts.getString(
+                                    contacts.getColumnIndex(
+                                            BluetoothMapContract.ConvoContactColumns.NAME));
+                }
+            } finally {
+                if (contacts != null) {
+                    contacts.close();
                 }
             }
-            Log.v(TAG, "setSenderName: " + name);
-            if (name == null) {
-                name = "";
-            }
-            e.setSenderName(name);
         }
+        Log.v(TAG, "setSenderName: " + name);
+        if (name == null) {
+            name = "";
+        }
+        e.setSenderName(name);
     }
 
     @VisibleForTesting

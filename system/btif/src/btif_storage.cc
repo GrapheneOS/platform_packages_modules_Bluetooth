@@ -684,50 +684,49 @@ bt_status_t btif_storage_get_adapter_property(bt_property_t* property) {
     tBTA_SERVICE_MASK service_mask = btif_get_enabled_services_mask();
     log::info("Service_mask=0x{:x}", service_mask);
     for (i = 0; i < BTA_MAX_SERVICE_ID; i++) {
-      /* This should eventually become a function when more services are enabled
-       */
-      if (service_mask & (tBTA_SERVICE_MASK)(1 << i)) {
-        switch (i) {
-          case BTA_HFP_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AG_HANDSFREE);
-            num_uuids++;
-          }
-            FALLTHROUGH_INTENDED; /* FALLTHROUGH */
-          /* intentional fall through: Send both BFP & HSP UUIDs if HFP is
-           * enabled */
-          case BTA_HSP_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_HEADSET_AUDIO_GATEWAY);
-            num_uuids++;
-          } break;
-          case BTA_A2DP_SOURCE_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AUDIO_SOURCE);
-            num_uuids++;
-          } break;
-          case BTA_A2DP_SINK_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AUDIO_SINK);
-            num_uuids++;
-          } break;
-          case BTA_PBAP_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_PBAP_PSE);
-            num_uuids++;
-          } break;
-          case BTA_HFP_HS_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_HF_HANDSFREE);
-            num_uuids++;
-          } break;
-          case BTA_MAP_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_MESSAGE_ACCESS);
-            num_uuids++;
-          } break;
-          case BTA_MN_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_MESSAGE_NOTIFICATION);
-            num_uuids++;
-          } break;
-          case BTA_PCE_SERVICE_ID: {
-            *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_PBAP_PCE);
-            num_uuids++;
-          } break;
+      // This should eventually become a function when more services are enabled
+      if ((service_mask & (tBTA_SERVICE_MASK)(1 << i)) == 0) {
+        continue;
+      }
+      switch (i) {
+        case BTA_HFP_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AG_HANDSFREE);
+          num_uuids++;
         }
+          FALLTHROUGH_INTENDED;
+        // intentional fall through: Send both BFP & HSP UUIDs if HFP is enabled
+        case BTA_HSP_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_HEADSET_AUDIO_GATEWAY);
+          num_uuids++;
+        } break;
+        case BTA_A2DP_SOURCE_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AUDIO_SOURCE);
+          num_uuids++;
+        } break;
+        case BTA_A2DP_SINK_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_AUDIO_SINK);
+          num_uuids++;
+        } break;
+        case BTA_PBAP_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_PBAP_PSE);
+          num_uuids++;
+        } break;
+        case BTA_HFP_HS_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_HF_HANDSFREE);
+          num_uuids++;
+        } break;
+        case BTA_MAP_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_MESSAGE_ACCESS);
+          num_uuids++;
+        } break;
+        case BTA_MN_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_MESSAGE_NOTIFICATION);
+          num_uuids++;
+        } break;
+        case BTA_PCE_SERVICE_ID: {
+          *(p_uuid + num_uuids) = Uuid::From16Bit(UUID_SERVCLASS_PBAP_PCE);
+          num_uuids++;
+        } break;
       }
     }
     property->len = (num_uuids) * sizeof(Uuid);

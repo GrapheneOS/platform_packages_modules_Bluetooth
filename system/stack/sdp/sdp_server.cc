@@ -406,78 +406,79 @@ static void process_service_attr_req(tCONN_CB* p_ccb, uint16_t trans_num, uint16
   for (xx = p_ccb->cont_info.next_attr_index; xx < attr_seq.num_attr; xx++) {
     p_attr = sdp_db_find_attr_in_rec(p_rec, attr_seq.attr_entry[xx].start,
                                      attr_seq.attr_entry[xx].end);
-    if (p_attr) {
-      if (is_service_avrc_target) {
-        sdpu_set_avrc_target_version(p_attr, p_ccb->device_address);
-        if (p_attr->id == ATTR_ID_SUPPORTED_FEATURES) {
-          if (p_attr_profile_desc_list_id == nullptr) {
-            log::error("Could not find profile descriptor list id");
-            return;
-          }
-
-          avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
-          log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
-          sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
-        }
-      }
-      is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
-      /* Check if attribute fits. Assume 3-byte value type/length */
-      rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
-
-      /* just in case */
-      if (rem_len <= 0) {
-        p_ccb->cont_info.next_attr_index = xx;
-        p_ccb->cont_info.next_attr_start_id = p_attr->id;
-        break;
-      }
-
-      attr_len = sdpu_get_attrib_entry_len(p_attr);
-      /* if there is a partial attribute pending to be sent */
-      if (p_ccb->cont_info.attr_offset) {
-        if (attr_len < p_ccb->cont_info.attr_offset) {
-          log::error("offset is bigger than attribute length");
-          sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
-                                  SDP_TEXT_BAD_CONT_LEN);
-          return;
-        }
-        p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
-                                                &p_ccb->cont_info.attr_offset);
-
-        /* If the partial attrib could not been fully added yet */
-        if (p_ccb->cont_info.attr_offset != attr_len) {
-          break;
-        } else { /* If the partial attrib has been added in full by now */
-          p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
-        }
-      } else if (rem_len < attr_len) /* Not enough space for attr... so add partially */
-      {
-        if (attr_len >= SDP_MAX_ATTR_LEN) {
-          log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
-          sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+    if (!p_attr) {
+      continue;
+    }
+    if (is_service_avrc_target) {
+      sdpu_set_avrc_target_version(p_attr, p_ccb->device_address);
+      if (p_attr->id == ATTR_ID_SUPPORTED_FEATURES) {
+        if (p_attr_profile_desc_list_id == nullptr) {
+          log::error("Could not find profile descriptor list id");
           return;
         }
 
-        /* add the partial attribute if possible */
-        p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
-                                                &p_ccb->cont_info.attr_offset);
+        avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
+        log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
+        sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
+      }
+    }
+    is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
+    /* Check if attribute fits. Assume 3-byte value type/length */
+    rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
 
-        p_ccb->cont_info.next_attr_index = xx;
-        p_ccb->cont_info.next_attr_start_id = p_attr->id;
+    /* just in case */
+    if (rem_len <= 0) {
+      p_ccb->cont_info.next_attr_index = xx;
+      p_ccb->cont_info.next_attr_start_id = p_attr->id;
+      break;
+    }
+
+    attr_len = sdpu_get_attrib_entry_len(p_attr);
+    /* if there is a partial attribute pending to be sent */
+    if (p_ccb->cont_info.attr_offset) {
+      if (attr_len < p_ccb->cont_info.attr_offset) {
+        log::error("offset is bigger than attribute length");
+        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
+                                SDP_TEXT_BAD_CONT_LEN);
+        return;
+      }
+      p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
+                                              &p_ccb->cont_info.attr_offset);
+
+      /* If the partial attrib could not been fully added yet */
+      if (p_ccb->cont_info.attr_offset != attr_len) {
         break;
-      } else { /* build the whole attribute */
-        p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
+      } else {                            /* If the partial attrib has been added in full by now */
+        p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
+      }
+    } else if (rem_len < attr_len) /* Not enough space for attr... so add partially */
+    {
+      if (attr_len >= SDP_MAX_ATTR_LEN) {
+        log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
+        sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+        return;
       }
 
-      /* If doing a range, stick with this one till no more attributes found */
-      if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
-        /* Update for next time through */
-        attr_seq.attr_entry[xx].start = p_attr->id + 1;
+      /* add the partial attribute if possible */
+      p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
+                                              &p_ccb->cont_info.attr_offset);
 
-        xx--;
-      }
-      if (is_hfp_fallback) {
-        hfp_fallback(is_hfp_fallback, p_attr);
-      }
+      p_ccb->cont_info.next_attr_index = xx;
+      p_ccb->cont_info.next_attr_start_id = p_attr->id;
+      break;
+    } else { /* build the whole attribute */
+      p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
+    }
+
+    /* If doing a range, stick with this one till no more attributes found */
+    if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
+      /* Update for next time through */
+      attr_seq.attr_entry[xx].start = p_attr->id + 1;
+
+      xx--;
+    }
+    if (is_hfp_fallback) {
+      hfp_fallback(is_hfp_fallback, p_attr);
     }
   }
   if (is_hfp_fallback) {
@@ -692,79 +693,80 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
       p_attr = sdp_db_find_attr_in_rec(p_rec, attr_seq.attr_entry[xx].start,
                                        attr_seq.attr_entry[xx].end);
 
-      if (p_attr) {
-        if (is_service_avrc_target) {
-          sdpu_set_avrc_target_version(p_attr, p_ccb->device_address);
-          if (p_attr->id == ATTR_ID_SUPPORTED_FEATURES && p_attr_profile_desc_list_id != nullptr) {
-            avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
-            log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
-            sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
-          }
-        }
-        is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
-        /* Check if attribute fits. Assume 3-byte value type/length */
-        rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
-
-        /* just in case */
-        if (rem_len <= 0) {
-          p_ccb->cont_info.next_attr_index = xx;
-          p_ccb->cont_info.next_attr_start_id = p_attr->id;
-          maxxed_out = true;
-          break;
-        }
-
-        attr_len = sdpu_get_attrib_entry_len(p_attr);
-        /* if there is a partial attribute pending to be sent */
-        if (p_ccb->cont_info.attr_offset) {
-          if (attr_len < p_ccb->cont_info.attr_offset) {
-            log::error("offset is bigger than attribute length");
-            sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
-                                    SDP_TEXT_BAD_CONT_LEN);
-            return;
-          }
-          p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
-                                                  &p_ccb->cont_info.attr_offset);
-
-          /* If the partial attrib could not been fully added yet */
-          if (p_ccb->cont_info.attr_offset != attr_len) {
-            maxxed_out = true;
-            break;
-          } else { /* If the partial attrib has been added in full by now */
-            p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
-          }
-        } else if (rem_len < attr_len) /* Not enough space for attr... so add partially */
-        {
-          if (attr_len >= SDP_MAX_ATTR_LEN) {
-            log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
-            sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
-            return;
-          }
-
-          /* add the partial attribute if possible */
-          p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
-                                                  &p_ccb->cont_info.attr_offset);
-
-          p_ccb->cont_info.next_attr_index = xx;
-          p_ccb->cont_info.next_attr_start_id = p_attr->id;
-          maxxed_out = true;
-          break;
-        } else { /* build the whole attribute */
-          p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
-        }
-
-        /* If doing a range, stick with this one till no more attributes found
-         */
-        if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
-          /* Update for next time through */
-          attr_seq.attr_entry[xx].start = p_attr->id + 1;
-
-          xx--;
-        }
-        if (is_hfp_fallback) {
-          hfp_fallback(is_hfp_fallback, p_attr);
+      if (!p_attr) {
+        continue;
+      }
+      if (is_service_avrc_target) {
+        sdpu_set_avrc_target_version(p_attr, p_ccb->device_address);
+        if (p_attr->id == ATTR_ID_SUPPORTED_FEATURES && p_attr_profile_desc_list_id != nullptr) {
+          avrc_sdp_version = sdpu_is_avrcp_profile_description_list(p_attr_profile_desc_list_id);
+          log::error("avrc_sdp_version in SDP records {:x}", avrc_sdp_version);
+          sdpu_set_avrc_target_features(p_attr, p_ccb->device_address, avrc_sdp_version);
         }
       }
+      is_hfp_fallback = sdp_dynamic_change_hfp_version(p_attr, p_ccb->device_address);
+      /* Check if attribute fits. Assume 3-byte value type/length */
+      rem_len = max_list_len - (int16_t)(p_rsp - &p_ccb->rsp_list[0]);
+
+      /* just in case */
+      if (rem_len <= 0) {
+        p_ccb->cont_info.next_attr_index = xx;
+        p_ccb->cont_info.next_attr_start_id = p_attr->id;
+        maxxed_out = true;
+        break;
+      }
+
+      attr_len = sdpu_get_attrib_entry_len(p_attr);
+      /* if there is a partial attribute pending to be sent */
+      if (p_ccb->cont_info.attr_offset) {
+        if (attr_len < p_ccb->cont_info.attr_offset) {
+          log::error("offset is bigger than attribute length");
+          sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_INVALID_CONT_STATE,
+                                  SDP_TEXT_BAD_CONT_LEN);
+          return;
+        }
+        p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, rem_len,
+                                                &p_ccb->cont_info.attr_offset);
+
+        /* If the partial attrib could not been fully added yet */
+        if (p_ccb->cont_info.attr_offset != attr_len) {
+          maxxed_out = true;
+          break;
+        } else { /* If the partial attrib has been added in full by now */
+          p_ccb->cont_info.attr_offset = 0; /* reset attr_offset */
+        }
+      } else if (rem_len < attr_len) {  // Not enough space for attr... so add partially
+        if (attr_len >= SDP_MAX_ATTR_LEN) {
+          log::error("SDP attr too big: max_list_len={},attr_len={}", max_list_len, attr_len);
+          sdpu_build_n_send_error(p_ccb, trans_num, tSDP_STATUS::SDP_NO_RESOURCES, NULL);
+          return;
+        }
+
+        /* add the partial attribute if possible */
+        p_rsp = sdpu_build_partial_attrib_entry(p_rsp, p_attr, (uint16_t)rem_len,
+                                                &p_ccb->cont_info.attr_offset);
+
+        p_ccb->cont_info.next_attr_index = xx;
+        p_ccb->cont_info.next_attr_start_id = p_attr->id;
+        maxxed_out = true;
+        break;
+      } else { /* build the whole attribute */
+        p_rsp = sdpu_build_attrib_entry(p_rsp, p_attr);
+      }
+
+      /* If doing a range, stick with this one till no more attributes found
+       */
+      if (attr_seq.attr_entry[xx].start != attr_seq.attr_entry[xx].end) {
+        /* Update for next time through */
+        attr_seq.attr_entry[xx].start = p_attr->id + 1;
+
+        xx--;
+      }
+      if (is_hfp_fallback) {
+        hfp_fallback(is_hfp_fallback, p_attr);
+      }
     }
+
     if (is_hfp_fallback) {
       hfp_fallback(is_hfp_fallback, p_attr);
     }
