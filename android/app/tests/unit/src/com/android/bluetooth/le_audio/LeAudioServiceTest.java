@@ -48,7 +48,6 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -91,7 +90,6 @@ import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
-import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.Config;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.flags.Flags;
@@ -101,7 +99,7 @@ import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.mcp.McpService;
-import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.bluetooth.tbs.TbsService;
 import com.android.bluetooth.vc.VolumeControlService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
@@ -125,7 +123,6 @@ import org.mockito.hamcrest.MockitoHamcrest;
 import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -139,17 +136,15 @@ import java.util.Set;
 /** Test cases for {@link LeAudioService}. */
 @MediumTest
 @RunWith(ParameterizedAndroidJunit4.class)
-public class LeAudioServiceTest {
+public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(Config.class);
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
-    @Mock private AdapterService mAdapterService;
     @Mock private ActiveDeviceManager mActiveDeviceManager;
     @Mock private ScanController mScanController;
     @Mock private AudioManager mAudioManager;
     @Mock private LeAudioNativeInterface mNativeInterface;
-    @Mock private ApplicationInfo mMockApplicationInfo;
     @Mock private LeAudioBroadcasterNativeInterface mLeAudioBroadcasterNativeInterface;
     @Mock private LeAudioTmapGattServer mTmapGattServer;
     @Mock private ActivityManager mActivityManager;
@@ -255,7 +250,6 @@ public class LeAudioServiceTest {
             List.of(LC3_48KHZ_16KHZ_CONFIG, OPUS_48KHZ_CONFIG, OPUS_HI_RES_96KHZ_CONFIG);
 
     private LeAudioService mService;
-    private BluetoothStorageManager mStorage;
     private TestLooper mLooper;
     private InOrder mInOrder;
 
@@ -270,13 +264,6 @@ public class LeAudioServiceTest {
 
     @Before
     public void setUp() throws Exception {
-        doReturn(mMockApplicationInfo).when(mAdapterService).getApplicationInfo();
-        doReturn(mTempFolder.getRoot()).when(mAdapterService).getFilesDir();
-        doAnswer(it -> new File(mTempFolder.getRoot(), it.getArgument(0)))
-                .when(mAdapterService)
-                .getDatabasePath(anyString());
-
-        doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
         mBondedDevices.clear();
 
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
@@ -343,7 +330,6 @@ public class LeAudioServiceTest {
 
         mLooper = new TestLooper();
 
-        mStorage = Mockito.spy(new BluetoothStorageManager(mAdapterService));
         mInOrder = inOrder(mAdapterService, mAudioManager, mNativeInterface, mStorage);
 
         mService =

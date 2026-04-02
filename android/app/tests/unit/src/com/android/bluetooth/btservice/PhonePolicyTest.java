@@ -31,14 +31,12 @@ import static com.android.bluetooth.btservice.PhonePolicy.BYPASS_LE_AUDIO_ALLOWL
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -48,7 +46,6 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothUuid;
 import android.bluetooth.State;
-import android.content.pm.ApplicationInfo;
 import android.os.ParcelUuid;
 import android.os.SystemProperties;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -65,7 +62,7 @@ import com.android.bluetooth.hearingaid.HearingAidService;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.mcp.McpClientService;
-import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
@@ -78,7 +75,6 @@ import org.junit.runner.RunWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -88,7 +84,7 @@ import java.util.Set;
 /** Test cases for {@link PhonePolicy}. */
 @MediumTest
 @RunWith(AndroidJUnit4.class)
-public class PhonePolicyTest {
+public class PhonePolicyTest extends BaseRealStorageManagerTest {
     @Rule
     public final StaticMockitoRule mMockitoRule =
             new StaticMockitoRule(SystemProperties.class, McpClientService.class);
@@ -96,13 +92,11 @@ public class PhonePolicyTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
-    @Mock private AdapterService mAdapterService;
     @Mock private HeadsetService mHeadsetService;
     @Mock private A2dpService mA2dpService;
     @Mock private LeAudioService mLeAudioService;
     @Mock private CsipSetCoordinatorService mCsipSetCoordinatorService;
     @Mock private HearingAidService mHearingAidService;
-    @Mock private ApplicationInfo mMockApplicationInfo;
     @Mock private HapClientService mHapClientService;
     @Mock private McpClientService mMcpClientService;
 
@@ -114,7 +108,6 @@ public class PhonePolicyTest {
     private final BluetoothDevice mDevice4 = getTestDevice(3);
 
     private PhonePolicy mPhonePolicy;
-    private BluetoothStorageManager mStorage;
     private boolean mOriginalDualModeState;
     private TestLooper mLooper;
 
@@ -128,12 +121,6 @@ public class PhonePolicyTest {
         // Stub A2DP and HFP
         doReturn(true).when(mHeadsetService).connect(any());
         doReturn(true).when(mA2dpService).connect(any());
-
-        doReturn(mMockApplicationInfo).when(mAdapterService).getApplicationInfo();
-        doReturn(mTempFolder.getRoot()).when(mAdapterService).getFilesDir();
-        doAnswer(it -> new File(mTempFolder.getRoot(), it.getArgument(0)))
-                .when(mAdapterService)
-                .getDatabasePath(anyString());
 
         doReturn(Collections.emptySet()).when(mAdapterService).getBondedDevices();
         doReturn(mAdapterService).when(mAdapterService).createDeviceProtectedStorageContext();
@@ -161,8 +148,6 @@ public class PhonePolicyTest {
         doReturn(Collections.emptyList()).when(mHeadsetService).getConnectedDevices();
 
         mockGetRemoteDevice(mAdapterService, mDevice1, mDevice2, mDevice3, mDevice4);
-
-        mStorage = spy(new BluetoothStorageManager(mAdapterService));
 
         mPhonePolicy = new PhonePolicy(mAdapterService, mLooper.getLooper(), mStorage);
         mOriginalDualModeState = Utils.isDualModeAudioEnabled();
