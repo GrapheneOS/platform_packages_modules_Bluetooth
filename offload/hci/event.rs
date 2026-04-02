@@ -46,7 +46,7 @@ pub enum Event {
 impl Event {
     /// Read an HCI Event packet
     pub fn from_bytes(data: &[u8]) -> Result<Self, Option<Code>> {
-        fn parse_packet(data: &[u8]) -> Option<(Code, Reader)> {
+        fn parse_packet(data: &[u8]) -> Option<(Code, Reader<'_>)> {
             let mut r = Reader::new(data);
             let code = r.read_u8()?;
             let len = r.read_u8()? as usize;
