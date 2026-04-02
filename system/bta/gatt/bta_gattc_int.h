@@ -54,7 +54,6 @@ enum {
   BTA_GATTC_API_CLOSE_EVT,
 
   BTA_GATTC_API_SEARCH_EVT,
-  BTA_GATTC_API_CONFIRM_EVT,
   BTA_GATTC_API_READ_MULTI_EVT,
 
   BTA_GATTC_INT_DISCOVER_EVT,
@@ -136,11 +135,6 @@ typedef struct {
 
 typedef struct {
   BT_HDR_RIGID hdr;
-  uint16_t cid;
-} tBTA_GATTC_API_CONFIRM;
-
-typedef struct {
-  BT_HDR_RIGID hdr;
   tGATTC_OPTYPE op_code;
   tGATT_STATUS status;
   tGATT_CL_COMPLETE* p_cmpl;
@@ -186,7 +180,6 @@ typedef union {
   tBTA_GATTC_API_READ api_read;
   tBTA_GATTC_API_SEARCH api_search;
   tBTA_GATTC_API_WRITE api_write;
-  tBTA_GATTC_API_CONFIRM api_confirm;
   tBTA_GATTC_API_EXEC api_exec;
   tBTA_GATTC_API_READ_MULTI api_read_multi;
   tBTA_GATTC_API_CFG_MTU api_mtu;
@@ -369,7 +362,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_q_cmd(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
-void bta_gattc_confirm(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_read_multi(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
@@ -506,7 +498,6 @@ inline const std::string bta_gattc_evt_code_text(tBTA_GATTC_INT_EVT evt_code) {
     CASE_RETURN_TEXT(BTA_GATTC_API_EXEC_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_CLOSE_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_SEARCH_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_API_CONFIRM_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_API_READ_MULTI_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_INT_DISCOVER_EVT);
     CASE_RETURN_TEXT(BTA_GATTC_DISCOVER_CMPL_EVT);
