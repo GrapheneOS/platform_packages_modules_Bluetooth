@@ -1274,6 +1274,31 @@ public class BluetoothManagerServiceTest {
     }
 
     @Test
+    public void disableScan_whenBleTurningOff_isTurnedOff() throws Exception {
+        mManagerService.enable(0, "disableScan_whenBleTurningOff_isTurnedOff");
+        IBluetoothCallback btCallback = transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        // Start a ble app to make sure we would restart
+        mManagerService.enableBle("disableScan_whenBleTurningOff_isTurnedOff", mBleBinder);
+
+        mManagerService.disable("disableScan_whenBleTurningOff_isTurnedOff", true);
+        transition_onToTurningOff();
+
+        btCallback.onBluetoothStateChange(State.TURNING_OFF, State.BLE_TURNING_OFF);
+        transition_turningOffToBleTurningOff();
+
+        mManagerService.onBleScanDisabled();
+
+        btCallback.onBluetoothStateChange(State.BLE_TURNING_OFF, State.OFF);
+        transition_bleTurningOffToOff();
+
+        assertThat(mManagerService.getState()).isEqualTo(State.OFF);
+
+        endTest();
+    }
+
+    @Test
     public void crashLoop_recoveryTimeIncrease() throws Exception {
         Duration[] recoveryDelays = {
             SERVICE_RESTART_DELAY,
