@@ -910,6 +910,8 @@ static void volumeDeviceConnected(const RawAddress& address) {
     return;
   }
 
+  volumeCallbackMap.erase(address);
+
   jstring j_bdaddr = sCallbackEnv->NewStringUTF(address.ToString().c_str());
   sCallbackEnv->CallVoidMethod(mJavaInterface, method_volumeDeviceConnected, j_bdaddr, JNI_FALSE);
 }
