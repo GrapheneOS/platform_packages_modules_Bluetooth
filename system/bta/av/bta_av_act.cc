@@ -74,8 +74,14 @@ using namespace bluetooth;
 #define BTA_AV_SIGNALLING_TIMEOUT_MS (8 * 1000) /* 8 seconds */
 #endif
 
-/* Time to wait for signalling from SNK when it is initiated from SNK. */
-/* If not, we will start signalling from SRC. */
+/* Initial time to wait for AVDTP signalling from the remote device when an incoming
+ * connection is established. If it expires, we will start signalling from Local. */
+#ifndef BTA_AV_INITIAL_ACCEPT_SIGNALLING_TIMEOUT_MS
+#define BTA_AV_INITIAL_ACCEPT_SIGNALLING_TIMEOUT_MS (5 * 1000) /* 5 seconds */
+#endif
+
+/* Standard/fallback time to wait for signalling. Used when the initial timer expires
+ * but SDP discovery is still active, or as the default timeout. */
 #ifndef BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS
 #define BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS (2 * 1000) /* 2 seconds */
 #endif
@@ -1621,8 +1627,14 @@ void bta_av_sig_chg(tBTA_AV_DATA* p_data) {
         if (!p_scb->accept_signalling_timer) {
           p_scb->accept_signalling_timer = alarm_new("accept_signalling_timer");
         }
-        alarm_set_on_mloop(p_scb->accept_signalling_timer, BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS,
-                           bta_av_accept_signalling_timer_cback, UINT_TO_PTR(xx));
+        if (com_android_bluetooth_flags_a2dp_increase_accept_signalling_timeout()) {
+          alarm_set_on_mloop(p_scb->accept_signalling_timer,
+                             BTA_AV_INITIAL_ACCEPT_SIGNALLING_TIMEOUT_MS,
+                             bta_av_accept_signalling_timer_cback, UINT_TO_PTR(xx));
+        } else {
+          alarm_set_on_mloop(p_scb->accept_signalling_timer, BTA_AV_ACCEPT_SIGNALLING_TIMEOUT_MS,
+                             bta_av_accept_signalling_timer_cback, UINT_TO_PTR(xx));
+        }
       }
     }
   } else if (event == BTA_AR_AVDT_CONN_EVT) {
