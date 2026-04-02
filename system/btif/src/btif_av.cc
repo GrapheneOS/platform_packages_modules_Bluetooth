@@ -3828,15 +3828,15 @@ BtStatus btif_av_source_execute_service(bool enable) {
     // be initiated by the app/audioflinger layers.
     // Support for browsing for SDP record should work only if we enable
     // BROWSE while registering.
-    tBTA_AV_FEAT features =
-            BTA_AV_FEAT_RCTG | BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR | BTA_AV_FEAT_NO_SCO_SSPD;
+    tBTA_AV_FEAT features = BTA_AV_FEAT_RCTG | BTA_AV_FEAT_METADATA | BTA_AV_FEAT_VENDOR |
+                            BTA_AV_FEAT_NO_SCO_SSPD | BTA_AV_FEAT_BROWSE;
 
     if (delay_reporting_enabled()) {
       features |= BTA_AV_FEAT_DELAY_RPT;
     }
 
     if (avrcp_absolute_volume_is_enabled()) {
-      features |= BTA_AV_FEAT_RCCT | BTA_AV_FEAT_ADV_CTRL | BTA_AV_FEAT_BROWSE;
+      features |= BTA_AV_FEAT_RCCT | BTA_AV_FEAT_ADV_CTRL;
     }
 
     if (btif_av_src_sink_coexist_enabled()) {
