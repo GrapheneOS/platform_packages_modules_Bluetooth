@@ -1,6 +1,10 @@
+
+# Make sure ./jarjar-rules-tests.txt is the same but replace the target with ForTests
+
+# LINT.IfChange
+
 rule androidx.annotation.** com.android.bluetooth.jarjar.@0
 rule com.android.modules.utils.** com.android.bluetooth.jarjar.@0
-rule com.android.server.bluetooth.SystemServiceMessage** com.android.bluetooth.jarjar.@0
 
 rule android.sysprop.** com.android.bluetooth.jarjar.@0
 
@@ -30,3 +34,5 @@ rule com.android.internal.telephony.flags.Flags com.android.bluetooth.jarjar.@0
 rule android.app.privatecompute.flags.*FeatureFlags* com.android.bluetooth.jarjar.@0
 rule android.app.privatecompute.flags.FeatureFlags* com.android.bluetooth.jarjar.@0
 rule android.app.privatecompute.flags.Flags com.android.bluetooth.jarjar.@0
+
+# LINT.ThenChange(/framework/jarjar-rules-tests.txt)
