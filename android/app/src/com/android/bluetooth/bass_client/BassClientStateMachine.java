@@ -732,7 +732,7 @@ class BassClientStateMachine extends StateMachine {
                         0,
                         BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE);
                 offset += BassConstants.BCAST_RCVR_STATE_BIS_SYNC_SIZE;
-                bisSyncState.add((long) Utils.byteArrayToLong(bisSyncIndex));
+                bisSyncState.add((long) Util.byteArrayToLong(bisSyncIndex));
 
                 int metaDataLength = receiverState[offset++] & 0xFF;
                 if (receiverState.length < offset + metaDataLength) {

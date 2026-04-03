@@ -1458,7 +1458,7 @@ public class RemoteDevices {
                                     "Remote Address is:"
                                             + Util.getRedactedAddressStringFromByte(val));
                     case AbstractionLayer.BT_PROPERTY_CLASS_OF_DEVICE -> {
-                        final int newBluetoothClass = Utils.byteArrayToInt(val);
+                        final int newBluetoothClass = Util.byteArrayToInt(val);
                         if (newBluetoothClass == deviceProperties.getBluetoothClass()) {
                             debugLog(
                                     "Skip class update, device="
@@ -1517,7 +1517,7 @@ public class RemoteDevices {
                         }
                         // The device type from hal layer, defined in bluetooth.h,
                         // matches the type defined in BluetoothDevice.java
-                        deviceProperties.setDeviceType(Utils.byteArrayToInt(val));
+                        deviceProperties.setDeviceType(Util.byteArrayToInt(val));
                     }
                     case AbstractionLayer.BT_PROPERTY_DISCOVERY_RESULT_TYPE ->
                             deviceProperties.setDiscoveryResultType(val[0]);

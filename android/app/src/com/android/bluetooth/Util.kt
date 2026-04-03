@@ -74,6 +74,7 @@ import com.android.modules.utils.build.SdkLevel
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.charset.Charset
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -869,6 +870,51 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic fun byteArrayToInt(valueBuf: ByteArray) = byteArrayToInt(valueBuf, 0)
+
+    @JvmStatic fun byteArrayToLong(valueBuf: ByteArray) = byteArrayToLong(valueBuf, 0)
+
+    @JvmStatic
+    fun byteArrayToInt(valueBuf: ByteArray, offset: Int): Int {
+        val converter = ByteBuffer.wrap(valueBuf)
+        converter.order(ByteOrder.nativeOrder())
+        return converter.getInt(offset)
+    }
+
+    @JvmStatic
+    fun byteArrayToLong(valueBuf: ByteArray, offset: Int): Long {
+        val converter = ByteBuffer.wrap(valueBuf)
+        converter.order(ByteOrder.nativeOrder())
+        return converter.getLong(offset)
+    }
+
+    /**
+     * A parser to transfer a byte array to a UTF8 string
+     *
+     * @param valueBuf the byte array to transfer
+     * @return the transferred UTF8 string
+     */
+    @JvmStatic
+    fun byteArrayToUtf8String(valueBuf: ByteArray): String {
+        val decoder = Charset.forName("UTF8").newDecoder()
+        val byteBuffer = ByteBuffer.wrap(valueBuf)
+        var valueStr = ""
+        try {
+            valueStr = decoder.decode(byteBuffer).toString()
+        } catch (ex: Exception) {
+            Log.e(TAG, "Error when parsing byte array to UTF8 String. $ex")
+        }
+        return valueStr
+    }
+
+    @JvmStatic
+    fun intToByteArray(value: Int): ByteArray {
+        val converter = ByteBuffer.allocate(4)
+        converter.order(ByteOrder.nativeOrder())
+        converter.putInt(value)
+        return converter.array()
     }
 
     @JvmStatic

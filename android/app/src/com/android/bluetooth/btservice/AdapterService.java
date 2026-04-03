@@ -2339,13 +2339,13 @@ public class AdapterService extends Service {
         String softwareVersion = "";
         switch (key) {
             case BluetoothDevice.METADATA_MANUFACTURER_NAME ->
-                    manufacturerName = Utils.byteArrayToUtf8String(bytesValue);
+                    manufacturerName = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_MODEL_NAME ->
-                    modelName = Utils.byteArrayToUtf8String(bytesValue);
+                    modelName = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_HARDWARE_VERSION ->
-                    hardwareVersion = Utils.byteArrayToUtf8String(bytesValue);
+                    hardwareVersion = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_SOFTWARE_VERSION ->
-                    softwareVersion = Utils.byteArrayToUtf8String(bytesValue);
+                    softwareVersion = Util.byteArrayToUtf8String(bytesValue);
             default -> {
                 // Do not log anything if metadata doesn't fall into above categories
                 return;

@@ -23,10 +23,6 @@ import android.bluetooth.BluetoothDevice;
 import android.os.SystemProperties;
 import android.util.Log;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.Charset;
-import java.nio.charset.CharsetDecoder;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -101,50 +97,5 @@ public final class Utils {
         return String.format(
                 "%02X:%02X:%02X:%02X:%02X:%02X",
                 address[0], address[1], address[2], address[3], address[4], address[5]);
-    }
-
-    public static int byteArrayToInt(byte[] valueBuf) {
-        return byteArrayToInt(valueBuf, 0);
-    }
-
-    public static long byteArrayToLong(byte[] valueBuf) {
-        return byteArrayToLong(valueBuf, 0);
-    }
-
-    public static int byteArrayToInt(byte[] valueBuf, int offset) {
-        ByteBuffer converter = ByteBuffer.wrap(valueBuf);
-        converter.order(ByteOrder.nativeOrder());
-        return converter.getInt(offset);
-    }
-
-    public static long byteArrayToLong(byte[] valueBuf, int offset) {
-        ByteBuffer converter = ByteBuffer.wrap(valueBuf);
-        converter.order(ByteOrder.nativeOrder());
-        return converter.getLong(offset);
-    }
-
-    /**
-     * A parser to transfer a byte array to a UTF8 string
-     *
-     * @param valueBuf the byte array to transfer
-     * @return the transferred UTF8 string
-     */
-    public static String byteArrayToUtf8String(byte[] valueBuf) {
-        CharsetDecoder decoder = Charset.forName("UTF8").newDecoder();
-        ByteBuffer byteBuffer = ByteBuffer.wrap(valueBuf);
-        String valueStr = "";
-        try {
-            valueStr = decoder.decode(byteBuffer).toString();
-        } catch (Exception ex) {
-            Log.e(TAG, "Error when parsing byte array to UTF8 String. " + ex);
-        }
-        return valueStr;
-    }
-
-    public static byte[] intToByteArray(int value) {
-        ByteBuffer converter = ByteBuffer.allocate(4);
-        converter.order(ByteOrder.nativeOrder());
-        converter.putInt(value);
-        return converter.array();
     }
 }

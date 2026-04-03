@@ -464,7 +464,7 @@ public class AdapterProperties {
             return mService.getNative()
                     .setAdapterProperty(
                             AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT,
-                            Utils.intToByteArray(timeout));
+                            Util.intToByteArray(timeout));
         }
     }
 
@@ -710,7 +710,7 @@ public class AdapterProperties {
                     case AbstractionLayer.BT_PROPERTY_ADAPTER_BONDED_DEVICES ->
                             updateBondedDevices(val);
                     case AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT -> {
-                        mDiscoverableTimeout = Utils.byteArrayToInt(val, 0);
+                        mDiscoverableTimeout = Util.byteArrayToInt(val, 0);
                         debugLog("Discoverable Timeout:" + mDiscoverableTimeout);
                     }
                     case AbstractionLayer.BT_PROPERTY_LOCAL_LE_FEATURES -> {
