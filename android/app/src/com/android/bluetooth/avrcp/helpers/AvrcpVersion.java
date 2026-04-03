@@ -18,7 +18,6 @@ package com.android.bluetooth.avrcp;
 
 import android.os.SystemProperties;
 
-import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 
 /** A class to represent an AVRCP version */
@@ -43,8 +42,7 @@ final class AvrcpVersion {
     public static AvrcpVersion getCurrentSystemPropertiesValue() {
         // Make sure this default version agrees with AVRCP_GetProfileVersion
 
-        String defaultVersion =
-                Flags.avrcp16Default() ? AVRCP_VERSION_1_6_STRING : AVRCP_VERSION_1_5_STRING;
+        String defaultVersion = AVRCP_VERSION_1_6_STRING;
         String version = SystemProperties.get(AVRCP_VERSION_PROPERTY, defaultVersion);
 
         return switch (version) {

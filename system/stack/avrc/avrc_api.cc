@@ -28,7 +28,6 @@
 #include <bluetooth/storage/config_keys.h>
 #include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
-#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include <array>
@@ -1066,13 +1065,8 @@ uint16_t AVRC_GetProfileVersion() {
   uint16_t profile_version = AVRC_REV_1_4;
   std::string avrcp_version;
 
-  if (!com_android_bluetooth_flags_avrcp_16_default()) {
-    avrcp_version =
-            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_5_STRING);
-  } else {
-    avrcp_version =
-            bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
-  }
+  avrcp_version =
+          bluetooth::os::GetSystemProperty(AVRC_VERSION_PROPERTY).value_or(AVRC_1_6_STRING);
 
   if (avrcp_version == AVRC_1_6_STRING) {
     profile_version = AVRC_REV_1_6;
