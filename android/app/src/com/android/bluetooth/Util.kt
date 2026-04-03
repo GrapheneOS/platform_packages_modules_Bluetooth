@@ -97,6 +97,8 @@ object Util {
     const val TYPED_BD_ADDR_LEN = 7 // bytes
     private const val BD_UUID_LEN = 16 // bytes
 
+    const val PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name"
+
     private const val MICROS_PER_UNIT = 625
 
     private const val ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio"

@@ -25,7 +25,5 @@ public final class Utils {
     /** Thread pool to handle background and outgoing blocking task */
     public static final ExecutorService BackgroundExecutor = Executors.newSingleThreadExecutor();
 
-    public static final String PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name";
-
     private Utils() {}
 }
