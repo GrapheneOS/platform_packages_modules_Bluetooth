@@ -493,6 +493,21 @@ protected:
     ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return true; });
   }
 
+  void InjectStateMachineIdle(LeAudioDeviceGroup* group) {
+    // Note: Group is set to IDLE on LeAudioGroupStateMachineImpl::ProcessHciNotifCisDisconnected
+    //       - simulate event on the main loop thread
+    do_in_main_thread(base::BindOnce(
+            [](bluetooth::le_audio::LeAudioGroupStateMachine::Callbacks* cb, int group_id,
+               LeAudioDeviceGroup* group) {
+              // We should probably pass group_id and retrieve back the group here
+              if (!LeAudioClient::Get()->GetGroupDevices(group_id).empty()) {
+                group->SetState(group->GetTargetState());
+              }
+              cb->StatusReportCb(group_id, GroupStreamStatus::IDLE);
+            },
+            base::Unretained(state_machine_callbacks_), group->group_id_, group));
+  }
+
   void InjectGroupDeviceRemoved(const RawAddress& address, int group_id) {
     group_callbacks_->OnGroupMemberRemoved(address, group_id);
   }
@@ -1677,19 +1692,7 @@ protected:
         log::info("StopStream {} -> stay in Releasing state", group->group_id_);
         return;
       }
-
-      // Note: Group is set to IDLE on LeAudioGroupStateMachineImpl::ProcessHciNotifCisDisconnected
-      //       - simulate event on the main loop thread
-      do_in_main_thread(base::BindOnce(
-              [](bluetooth::le_audio::LeAudioGroupStateMachine::Callbacks* cb, int group_id,
-                 LeAudioDeviceGroup* group) {
-                // We should probably pass group_id and retrieve back the group here
-                if (!LeAudioClient::Get()->GetGroupDevices(group_id).empty()) {
-                  group->SetState(group->GetTargetState());
-                }
-                cb->StatusReportCb(group_id, GroupStreamStatus::IDLE);
-              },
-              state_machine_callbacks_, group->group_id_, group));
+      InjectStateMachineIdle(group);
     });
   }
 
@@ -1706,6 +1709,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig(true);
     set_com_android_bluetooth_flags_leaudio_codec_id_support(true);
     set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
+    set_com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration(true);
 
     init_message_loop_thread();
     init_delayed_message_loop_thread();
@@ -2344,14 +2348,17 @@ protected:
     SyncOnMainLoop();
   }
 
-  void LocalAudioSinkResume(void) {
+  void LocalAudioSinkResume(bool verify_mock = true) {
     ASSERT_NE(unicast_sink_hal_cb_, nullptr);
     do_in_main_thread(
             base::BindOnce([](LeAudioSinkAudioHalClient::Callbacks* cb) { cb->OnAudioResume(); },
                            unicast_sink_hal_cb_));
 
     SyncOnMainLoop();
-    Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
+
+    if (verify_mock) {
+      Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
+    }
   }
 
   void StartStreaming(audio_usage_t usage, audio_content_type_t content_type, int /*group_id*/,
@@ -10044,6 +10051,96 @@ TEST_F(UnicastTestCsis, TwoEarbudsStreamingContextSwitchReconfigure_SpeedUpRecon
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+}
+
+TEST_F(UnicastTestCsis,
+       TwoEarbudsStreamingContextSwitchReconfigure_TestAudioFrameworkResumeDuringRelease) {
+  // First earbud
+  const RawAddress test_address0 = GetTestAddress(0);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  // Second earbud
+  const RawAddress test_address1 = GetTestAddress(1);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/, true /*connect_through_csis*/);
+
+  constexpr int gmcs_ccid = 1;
+  constexpr int gtbs_ccid = 2;
+  LeAudioClient::Get()->SetCcidInformation(gmcs_ccid, 4 /* Media */);
+  LeAudioClient::Get()->SetCcidInformation(gtbs_ccid, 2 /* Phone */);
+  LeAudioClient::Get()->GroupSetActive(group_id_1_);
+  SyncOnMainLoop();
+
+  log::info("Start voice call");
+  LeAudioClient::Get()->SetInCall(true);
+  SyncOnMainLoop();
+
+  // Conversational is a bidirectional scenario so expect GTBS CCID
+  // in the metadata for both directions. Can be called twice when one
+  // direction resume after the other and metadata is updated.
+  types::BidirectionalPair<std::vector<uint8_t>> ccids = {.sink = {gtbs_ccid},
+                                                          .source = {gtbs_ccid}};
+  EXPECT_CALL(mock_state_machine_,
+              StartStream(_, types::LeAudioContextType::CONVERSATIONAL, _, ccids))
+          .Times(AtLeast(1));
+  StartStreaming(AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, group_id_1_);
+
+  SyncOnMainLoop();
+  Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+
+  // Verify Data transfer on two peer sinks and one source
+  int cis_count_out = 2;
+  int cis_count_in = 2;
+  TestAudioDataTransfer(group_id_1_, cis_count_out, cis_count_in, 1920, 40);
+
+  ASSERT_NE(0lu, streaming_groups.count(group_id_1_));
+  auto group = streaming_groups.at(group_id_1_);
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+
+  log::info(
+          "End the call and verify handling Resume request from Audio Framework during the "
+          "Reconfiguration process");
+
+  // Stop stream will be called by SetInCall
+  EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(1);
+  Expectation reconfigure =
+          EXPECT_CALL(*mock_le_audio_source_hal_client_, SuspendedForReconfiguration()).Times(1);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, CancelStreamingRequest()).Times(1);
+  EXPECT_CALL(*mock_le_audio_source_hal_client_, ReconfigurationComplete())
+          .Times(1)
+          .After(reconfigure);
+
+  Expectation reconfigure_sink =
+          EXPECT_CALL(*mock_le_audio_sink_hal_client_, SuspendedForReconfiguration()).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, CancelStreamingRequest()).Times(1);
+  EXPECT_CALL(*mock_le_audio_sink_hal_client_, ReconfigurationComplete())
+          .Times(1)
+          .After(reconfigure_sink);
+
+  EXPECT_CALL(mock_state_machine_, ConfigureStream(_, _, _, _, _)).Times(1);
+
+  stay_at_releasing_stop_stream = true;
+  LeAudioClient::Get()->SetInCall(false);
+  SyncOnMainLoop();
+
+  /* Sink/Source resume will be verified after injecting Idle state from state machine */
+  LocalAudioSinkResume(false /* verify_mock */);
+  LocalAudioSourceResume(false /* expect confirmation */, false /* expect cancel */);
+
+  InjectStateMachineIdle(group);
+  SyncOnMainLoop();
+  stay_at_releasing_stop_stream = false;
+
+  Mock::VerifyAndClearExpectations(&mock_state_machine_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
+  Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
 }
 
 TEST_F(UnicastTestCsis, CallIsEnded_AudioHalKeepResumingSink) {

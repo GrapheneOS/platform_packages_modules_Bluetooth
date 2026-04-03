@@ -5341,7 +5341,13 @@ public:
                    ToString(configuration_context_type_));
         if (group->IsReleasing()) {
           log::debug("Group is releasing, cancel streaming request and wait for release to end.");
-          CancelLocalAudioSinkStreamingRequest();
+          if (com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration()) {
+            if (audio_receiver_state_ != AudioState::RELEASING) {
+              CancelLocalAudioSinkStreamingRequest();
+            }
+          } else {
+            CancelLocalAudioSinkStreamingRequest();
+          }
           return;
         }
       }
@@ -5368,7 +5374,13 @@ public:
               ToString(group->GetAllowedContextMask(
                       bluetooth::le_audio::types::kLeAudioDirectionSource)),
               ToString(configuration_context_type_));
-      CancelLocalAudioSourceStreamingRequest();
+      if (com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration()) {
+        if (audio_receiver_state_ != AudioState::RELEASING) {
+          CancelLocalAudioSinkStreamingRequest();
+        }
+      } else {
+        CancelLocalAudioSourceStreamingRequest();
+      }
       return;
     }
 
@@ -5383,9 +5395,15 @@ public:
                   bluetooth::le_audio::types::kLeAudioDirectionSink)) {
         handleInvalidContextTypeResumeRequest(group);
       } else {
-        log::warn("Audio HAL did not set metadata for local sink");
+        log::warn("Audio HAL did not set metadata for local sink {}", audio_receiver_state_);
       }
-      CancelLocalAudioSinkStreamingRequest();
+      if (com_android_bluetooth_flags_leaudio_fix_resume_while_reconfiguration()) {
+        if (audio_receiver_state_ != AudioState::RELEASING) {
+          CancelLocalAudioSinkStreamingRequest();
+        }
+      } else {
+        CancelLocalAudioSinkStreamingRequest();
+      }
       return;
     }
 
