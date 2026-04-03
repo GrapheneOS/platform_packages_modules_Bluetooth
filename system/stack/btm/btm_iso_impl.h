@@ -462,9 +462,13 @@ struct iso_impl {
                                hci_status_code_text((tHCI_STATUS)(evt.status))));
 
     auto* iso_client = get_client_callbacks_from_cig(cig_id);
-    log::assert_that(iso_client != nullptr, "Invalid iso_client for cig {}", cig_id);
-    log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
-    iso_client->cig_callbacks->OnCigEvent(kIsoEventCigOnRemoveCmpl, &evt);
+
+    if (iso_client == nullptr) {
+      log::warn("No ISO client registered for cig {}", cig_id);
+    } else {
+      log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+      iso_client->cig_callbacks->OnCigEvent(kIsoEventCigOnRemoveCmpl, &evt);
+    }
 
     if (evt.status == HCI_SUCCESS) {
       auto group_it = cig_id_to_group_map_.find(evt.cig_id);
