@@ -394,7 +394,7 @@ public:
 
     /* In case remote device has CSIS service BUT something went wrong with connecting this device,
      * LeAudio code need to make a decision if LeAudio should be connected or not.
-     * If the CSIS is not connected because of the missconfiguration i.e. Sirk is 0x00 and group
+     * If the CSIS is not connected because of the misconfiguration i.e. Sirk is 0x00 and group
      * size is 1, that means we can just treat device as it does not have CSIS. If there are other
      * reasons for device being not connected, we consider it as Valid CSIS device and in case of
      * error it will not be connected. */
@@ -1029,7 +1029,7 @@ private:
         /* This can happen when some other user added device to group in the
          * context which is not existing on the peer side. e.g. LeAudio added it
          * in the CAP context, but CSIS exist on the peer device without a
-         * context. We will endup in having device in 2 groups. One in generic
+         * context. We will end up in having device in 2 groups. One in generic
          * context with valid csis_instance, and one in CAP context without csis
          * instance */
         log::info("csis_instance does not exist for group {}", group_id);
@@ -1852,7 +1852,7 @@ private:
 
       /*
        * Remove devices which are expected members but are not connected and
-       * group is already completed. Those devices are cached ivalid devices
+       * group is already completed. Those devices are cached invalid devices
        * kept on list to not trigger "new device" found every time advertising
        * event is received.
        */
