@@ -16,8 +16,6 @@
 
 package com.android.bluetooth;
 
-import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -29,15 +27,5 @@ public final class Utils {
 
     public static final String PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name";
 
-    private static int sSystemUiUid = USER_HANDLE_NULL.getIdentifier();
-
     private Utils() {}
-
-    static int getSystemUiUid() {
-        return sSystemUiUid;
-    }
-
-    public static void setSystemUiUid(int uid) {
-        sSystemUiUid = uid;
-    }
 }

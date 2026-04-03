@@ -128,7 +128,6 @@ import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.avrcp.AvrcpTargetService;
@@ -1149,7 +1148,7 @@ public class AdapterService extends Service {
                             .getPackageUid(
                                     "com.android.systemui", PackageManager.MATCH_SYSTEM_ONLY);
 
-            Utils.setSystemUiUid(systemUiUid);
+            Util.setSystemUiUid(systemUiUid);
         } catch (PackageManager.NameNotFoundException e) {
             // Some platforms, such as wearables do not have a system ui.
             Log.w(TAG, "Unable to resolve SystemUI's UID.", e);

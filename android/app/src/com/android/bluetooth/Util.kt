@@ -39,6 +39,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
 import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
+import android.bluetooth.BluetoothUtils.USER_HANDLE_NULL
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.ContentValues
@@ -104,6 +105,8 @@ object Util {
     private object DualModeAudioSetting {
         var sEnabled = SystemProperties.getBoolean(ENABLE_DUAL_MODE_AUDIO, false)
     }
+
+    @JvmStatic var systemUiUid = USER_HANDLE_NULL.identifier
 
     /**
      * Check if we are running in `BluetoothInstrumentationTest` context by trying to load
@@ -693,7 +696,7 @@ object Util {
             return currentUser == callingUser ||
                 UserHandle.getAppId(Process.SYSTEM_UID) == UserHandle.getAppId(callingUid) ||
                 // SystemUiUid wrongfully run and request for User 0. It needs dedicated exception
-                UserHandle.getAppId(Utils.getSystemUiUid()) == UserHandle.getAppId(callingUid) ||
+                UserHandle.getAppId(systemUiUid) == UserHandle.getAppId(callingUid) ||
                 // In HSUM, UserHandle.SYSTEM is only for System, not human
                 (UserManager.isHeadlessSystemUserMode() && callingUser == UserHandle.SYSTEM) ||
                 // Allow any users in the same group (Managed, clone, private...)
