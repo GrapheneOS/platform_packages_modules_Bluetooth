@@ -57,8 +57,10 @@ import android.permission.PermissionManager
 import android.permission.PermissionManager.PERMISSION_GRANTED
 import android.permission.PermissionManager.PERMISSION_HARD_DENIED
 import android.provider.DeviceConfig
+import android.sysprop.bluetooth.Ble
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 import com.android.modules.utils.build.SdkLevel
 
@@ -845,6 +847,17 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    private const val MAX_SUPPORTED_TX_POWER_DBM = 10
+
+    /** Determines the maximum TX power (in dBm) that's allowed for the system. */
+    @JvmStatic
+    fun getMaxTxPowerDbm(): Int {
+        if (!Flags.allowMoreTxPower()) {
+            return 1
+        }
+        return Ble.max_tx_power_dbm().coerceAtMost(MAX_SUPPORTED_TX_POWER_DBM)
     }
 }
 
