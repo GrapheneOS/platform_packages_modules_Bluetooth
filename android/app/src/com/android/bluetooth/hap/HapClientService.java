@@ -154,7 +154,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     public void post(Consumer<HapClientService> consumer) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         mHandler.post(
                 () -> {
@@ -168,7 +168,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     public <T> T syncPost(Function<HapClientService, T> function, T defaultValue) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         FutureTask<T> task =
                 new FutureTask<>(
@@ -197,7 +197,7 @@ public class HapClientService extends ConnectableProfile {
             return;
         }
         // inline below once flag is rollout
-        Utils.enforceMainLooperIsUsed();
+        Util.enforceMainLooperIsUsed();
     }
 
     public static boolean isEnabled() {

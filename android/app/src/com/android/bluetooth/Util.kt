@@ -48,6 +48,7 @@ import android.location.LocationManager
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerExemptionManager
 import android.os.Process
 import android.os.RemoteException
@@ -847,6 +848,26 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic
+    fun enforceMainLooperIsUsed() {
+        if (isInstrumentationTestMode) {
+            return
+        }
+        if (!Looper.getMainLooper().isCurrentThread) {
+            throw IllegalThreadStateException("Must be called on main thread")
+        }
+    }
+
+    @JvmStatic
+    fun enforceMainLooperIsNotUsed() {
+        if (isInstrumentationTestMode) {
+            return
+        }
+        if (Looper.getMainLooper().isCurrentThread) {
+            throw IllegalThreadStateException("Must NOT be called on main thread")
+        }
     }
 
     @JvmStatic

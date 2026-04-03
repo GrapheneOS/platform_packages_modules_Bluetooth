@@ -47,7 +47,6 @@ import android.sysprop.BluetoothProperties;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ConnectableProfile;
@@ -139,7 +138,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     public void post(Consumer<VolumeControlService> consumer) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         mHandler.post(
                 () -> {

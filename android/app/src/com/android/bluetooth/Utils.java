@@ -34,7 +34,6 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Binder;
-import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.SystemClock;
 import android.os.SystemProperties;
@@ -458,24 +457,6 @@ public final class Utils {
             if (interrupted) {
                 Thread.currentThread().interrupt();
             }
-        }
-    }
-
-    public static void enforceMainLooperIsUsed() {
-        if (Util.isInstrumentationTestMode()) {
-            return;
-        }
-        if (!Looper.getMainLooper().isCurrentThread()) {
-            throw new IllegalThreadStateException("Must be called on main thread");
-        }
-    }
-
-    public static void enforceMainLooperIsNotUsed() {
-        if (Util.isInstrumentationTestMode()) {
-            return;
-        }
-        if (Looper.getMainLooper().isCurrentThread()) {
-            throw new IllegalThreadStateException("Must NOT be called on main thread");
         }
     }
 }

@@ -522,7 +522,7 @@ public class AdapterService extends Service {
     }
 
     <T> T syncPost(Supplier<T> supplier, T defaultValue) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         final FutureTask<T> task =
                 new FutureTask<>(
