@@ -20,8 +20,6 @@ import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
-import static java.util.Objects.requireNonNull;
-
 import android.annotation.RequiresPermission;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -412,18 +410,5 @@ public final class Utils {
             return "INDICATION";
         }
         return "";
-    }
-
-    /**
-     * Reverses the elements of {@code array}. This is equivalent to {@code
-     * Collections.reverse(Bytes.asList(array))}, but is likely to be more efficient.
-     */
-    public static void reverse(byte[] array) {
-        requireNonNull(array);
-        for (int i = 0, j = array.length - 1; i < j; i++, j--) {
-            byte tmp = array[i];
-            array[i] = array[j];
-            array[j] = tmp;
-        }
     }
 }

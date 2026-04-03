@@ -851,6 +851,23 @@ object Util {
         return this?.contains(value) ?: false
     }
 
+    /**
+     * Reverses the elements of `array`. This is equivalent to
+     * `Collections.reverse(Bytes.asList(array))`, but is likely to be more efficient.
+     */
+    @JvmStatic
+    fun reverse(array: ByteArray) {
+        var i = 0
+        var j = array.size - 1
+        while (i < j) {
+            val tmp = array[i]
+            array[i] = array[j]
+            array[j] = tmp
+            i++
+            j--
+        }
+    }
+
     /** @see BluetoothUtils.formatSimple */
     @JvmStatic
     fun formatSimple(format: String, vararg args: Any?) = BluetoothUtils.formatSimple(format, *args)
