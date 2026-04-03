@@ -22,7 +22,7 @@ package {
 
 rust_defaults {
     name: "libbluetooth_rs_defaults",
-    crate_name: "bluetooth",
+    crate_name: "bluetooth_rs",
     min_sdk_version: "36",
     edition: "2024",
     proc_macros: [
@@ -51,7 +51,7 @@ rust_defaults {
     ],
 }
 
-rust_library {
+rust_ffi_static {
     name: "libbluetooth_rs",
     defaults: ["libbluetooth_rs_defaults"],
     srcs: [
