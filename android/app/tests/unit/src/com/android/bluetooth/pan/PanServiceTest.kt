@@ -29,10 +29,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
-import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.pan.PanNativeCallback.Companion.convertHalState
+import com.android.bluetooth.storage.BaseRealStorageManagerTest
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -50,11 +50,9 @@ import org.mockito.kotlin.whenever
 /** Test cases for [PanService]. */
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-class PanServiceTest {
+class PanServiceTest : BaseRealStorageManagerTest() {
     @get:Rule val mockitoRule = MockitoRule()
 
-    @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var panNativeCallback: PanNativeCallback
     @Mock private lateinit var nativeInterface: PanNativeInterface
     @Mock private lateinit var userManager: UserManager
 
@@ -71,13 +69,7 @@ class PanServiceTest {
 
         testLooper = TestLooper()
         service =
-            PanService(
-                adapterService,
-                panNativeCallback,
-                nativeInterface,
-                userManager,
-                testLooper.looper,
-            )
+            PanService(adapterService, storage, userManager, testLooper.looper, nativeInterface)
         service.isAvailable = true
     }
 
