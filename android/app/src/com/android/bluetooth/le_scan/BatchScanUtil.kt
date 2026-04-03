@@ -31,7 +31,6 @@ import android.provider.DeviceConfig
 import android.provider.Settings
 import android.util.Log
 import com.android.bluetooth.Util
-import com.android.bluetooth.Utils
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_BALANCED_INTERVAL_MS
@@ -192,7 +191,7 @@ object BatchScanUtil {
             val record = extractBytes(batchRecord, i * TRUNCATED_RESULT_SIZE, TRUNCATED_RESULT_SIZE)
             val address = extractBytes(record, 0, 6)
             Util.reverse(address)
-            val device = adapterService.getRemoteDevice(Utils.getAddressStringFromByte(address))
+            val device = adapterService.getRemoteDevice(Util.getAddressStringFromByte(address))
             val rssi = record[8].toInt()
             val nanos = now - parseTimestampNanos(extractBytes(record, 9, 2))
             @Suppress("DEPRECATION")
@@ -213,7 +212,7 @@ object BatchScanUtil {
             val address = extractBytes(batchRecord, position, 6)
             // TODO: remove temp hack.
             Util.reverse(address)
-            val addressStr = Utils.getAddressStringFromByte(address)
+            val addressStr = Util.getAddressStringFromByte(address)
             position += 6
 
             var device: BluetoothDevice? = null

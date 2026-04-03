@@ -20,7 +20,7 @@ import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothQualityReport
 import android.bluetooth.BluetoothStatusCodes
 import android.util.Log
-import com.android.bluetooth.Utils
+import com.android.bluetooth.Util
 import com.android.bluetooth.profile.NativeCallback
 
 private const val TAG = "BluetoothQualityReportNativeCallback"
@@ -35,7 +35,7 @@ class BluetoothQualityReportNativeCallback(adapterService: AdapterService) :
         manufacturerId: Int,
         bqrRawData: ByteArray,
     ) {
-        val remoteAddress = Utils.getAddressStringFromByte(remoteAddr)
+        val remoteAddress = Util.getAddressStringFromByte(remoteAddr)
         if (remoteAddress == null) {
             Log.e(TAG, "bqrDeliver(): Failed. remoteAddress is null")
             return

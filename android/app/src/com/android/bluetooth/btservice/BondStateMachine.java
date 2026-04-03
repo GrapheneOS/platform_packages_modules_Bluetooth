@@ -40,7 +40,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -794,7 +793,7 @@ public final class BondStateMachine extends StateMachine {
 
         if (device == null) {
             // This device will be added before sending ACTION_BOND_STATE_CHANGE intent
-            device = mAdapter.getRemoteDevice(Utils.getAddressStringFromByte(address));
+            device = mAdapter.getRemoteDevice(Util.getAddressStringFromByte(address));
             logD("bondStateChangeCallback: Unknown device:" + device);
         }
 

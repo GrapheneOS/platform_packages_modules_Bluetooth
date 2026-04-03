@@ -334,13 +334,13 @@ public class RemoteDevices {
     }
 
     BluetoothDevice getDevice(byte[] address) {
-        String addressString = Utils.getAddressStringFromByte(address);
+        String addressString = Util.getAddressStringFromByte(address);
         return getDevice(addressString);
     }
 
     DeviceProperties addDeviceProperties(byte[] address, int addressType) {
         synchronized (mDevices) {
-            String key = Utils.getAddressStringFromByte(address);
+            String key = Util.getAddressStringFromByte(address);
             if (mDevices.containsKey(key)) {
                 debugLog(
                         ("Properties for device=" + toAnonymizedAddress(key))
@@ -1716,11 +1716,11 @@ public class RemoteDevices {
         deviceProperties.setDeviceType(BluetoothDevice.DEVICE_TYPE_DUAL);
         // Dual mode devices have public identity address type
         deviceProperties.setIdentityAddress(
-                Utils.getAddressStringFromByte(secondaryAddress),
+                Util.getAddressStringFromByte(secondaryAddress),
                 BluetoothDevice.ADDRESS_TYPE_PUBLIC);
         mAddressMap.put(
                 deviceProperties.getIdentityAddress().getAddress(),
-                Utils.getAddressStringFromByte(mainAddress));
+                Util.getAddressStringFromByte(mainAddress));
     }
 
     /**
@@ -1764,9 +1764,9 @@ public class RemoteDevices {
                     }
                 };
 
-        String identityAddressString = Utils.getAddressStringFromByte(identityAddress);
+        String identityAddressString = Util.getAddressStringFromByte(identityAddress);
         deviceProperties.setIdentityAddress(identityAddressString, addressType);
-        mAddressMap.put(identityAddressString, Utils.getAddressStringFromByte(pseudoAddress));
+        mAddressMap.put(identityAddressString, Util.getAddressStringFromByte(pseudoAddress));
     }
 
     void aclStateChangeCallback(
@@ -1848,7 +1848,7 @@ public class RemoteDevices {
                     && deviceProperties.getBondingInitiator()
                             != DeviceProperties.BONDING_INITIATOR_NONE) {
                 // Don't remove device properties if bonding never attempted
-                removeDeviceProperties(Utils.getAddressStringFromByte(address));
+                removeDeviceProperties(Util.getAddressStringFromByte(address));
             }
             if (Flags.fixIntentSelectionForAcl()
                     || state == State.ON

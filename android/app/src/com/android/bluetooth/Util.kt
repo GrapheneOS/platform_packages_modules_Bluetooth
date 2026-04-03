@@ -91,6 +91,7 @@ object Util {
     private const val KEY_TEMP_ALLOW_LIST_DURATION_MS = "temp_allow_list_duration_ms"
     private const val DEFAULT_TEMP_ALLOW_LIST_DURATION_MS = 20_000L
 
+    const val BD_ADDR_LEN = 6 // bytes
     private const val BD_UUID_LEN = 16 // bytes
 
     private const val MICROS_PER_UNIT = 625
@@ -199,7 +200,7 @@ object Util {
 
     @JvmStatic
     fun getRedactedAddressStringFromByte(address: ByteArray?): String? {
-        if (address == null || address.size != Utils.BD_ADDR_LEN) {
+        if (address == null || address.size != BD_ADDR_LEN) {
             return null
         }
 
@@ -870,6 +871,23 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic
+    fun getAddressStringFromByte(address: ByteArray?): String? {
+        if (address == null || address.size != BD_ADDR_LEN) {
+            return null
+        }
+
+        return String.format(
+            "%02X:%02X:%02X:%02X:%02X:%02X",
+            address[0],
+            address[1],
+            address[2],
+            address[3],
+            address[4],
+            address[5],
+        )
     }
 
     @JvmStatic fun byteArrayToInt(valueBuf: ByteArray) = byteArrayToInt(valueBuf, 0)

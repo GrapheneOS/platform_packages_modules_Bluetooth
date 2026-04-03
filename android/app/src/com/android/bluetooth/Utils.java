@@ -29,7 +29,6 @@ import java.util.concurrent.Executors;
 public final class Utils {
     private static final String TAG = Util.BT_PREFIX + Utils.class.getSimpleName();
 
-    public static final int BD_ADDR_LEN = 6; // bytes
     public static final int TYPED_BD_ADDR_LEN = 7; // bytes
 
     /** Thread pool to handle background and outgoing blocking task */
@@ -87,15 +86,5 @@ public final class Utils {
     public static void setDualModeAudioStateForTesting(boolean enabled) {
         Log.i(TAG, "Updating dual mode audio state for testing to: " + enabled);
         DualModeAudioSetting.sEnabled = enabled;
-    }
-
-    public static String getAddressStringFromByte(byte[] address) {
-        if (address == null || address.length != BD_ADDR_LEN) {
-            return null;
-        }
-
-        return String.format(
-                "%02X:%02X:%02X:%02X:%02X:%02X",
-                address[0], address[1], address[2], address[3], address[4], address[5]);
     }
 }

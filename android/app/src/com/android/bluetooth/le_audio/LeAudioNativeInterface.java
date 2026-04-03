@@ -30,7 +30,6 @@ import android.bluetooth.BluetoothLeAudioCodecConfig;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -56,7 +55,7 @@ public class LeAudioNativeInterface {
     }
 
     private BluetoothDevice getDevice(byte[] address) {
-        return mAdapterService.getRemoteDevice(Utils.getAddressStringFromByte(address));
+        return mAdapterService.getRemoteDevice(Util.getAddressStringFromByte(address));
     }
 
     // Callbacks from the native stack back into the Java framework.

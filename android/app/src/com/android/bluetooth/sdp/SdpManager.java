@@ -36,7 +36,6 @@ import android.os.Parcelable;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AbstractionLayer;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.internal.annotations.GuardedBy;
@@ -143,7 +142,7 @@ public class SdpManager {
         }
 
         SdpSearchInstance getSearchInstance(byte[] address, byte[] uuidBytes) {
-            String addressString = Utils.getAddressStringFromByte(address);
+            String addressString = Util.getAddressStringFromByte(address);
             addressString = mAdapterService.getBrEdrAddress(addressString);
             ParcelUuid uuid = Util.byteArrayToUuid(uuidBytes)[0];
             for (SdpSearchInstance inst : mList) {

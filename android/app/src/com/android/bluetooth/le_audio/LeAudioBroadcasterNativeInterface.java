@@ -30,7 +30,6 @@ import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.bass_client.BassClientService.SetBigChannelMapClassificationAction;
 import com.android.bluetooth.btservice.AdapterService;
 
@@ -48,7 +47,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     BluetoothDevice getDevice(byte[] address) {
-        return mAdapterService.getRemoteDevice(Utils.getAddressStringFromByte(address));
+        return mAdapterService.getRemoteDevice(Util.getAddressStringFromByte(address));
     }
 
     // Callbacks from the native stack back into the Java framework.
