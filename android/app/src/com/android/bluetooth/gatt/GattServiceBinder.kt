@@ -38,7 +38,6 @@ import com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkCallerHasPrivilegedPermission
 import com.android.bluetooth.Util.checkCallerTargetSdk
 import com.android.bluetooth.Util.checkProfileAvailable
-import com.android.bluetooth.Utils
 import com.android.bluetooth.gatt.GattUtil.isHidCharUuid
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.getLastAttributionTag
@@ -504,7 +503,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         ) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION
         }
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
             gatt,
             gatt.companionDeviceManager,
             source,

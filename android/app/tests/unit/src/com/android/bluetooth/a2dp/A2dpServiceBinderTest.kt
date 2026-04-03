@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothCodecConfig
 import android.bluetooth.BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -38,6 +39,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -61,6 +63,7 @@ class A2dpServiceBinderTest {
         val context = InstrumentationRegistry.getInstrumentation().context
         doReturn(context.packageName).whenever(source).packageName
         doReturn(packageManager).whenever(a2dpService).packageManager
+        doReturn(mock<CompanionDeviceManager>()).whenever(a2dpService).companionDeviceManager
         val appInfo = ApplicationInfo()
         appInfo.targetSdkVersion = android.os.Build.VERSION_CODES.CUR_DEVELOPMENT
         doReturn(appInfo).whenever(packageManager).getApplicationInfo(any<String>(), any<Int>())

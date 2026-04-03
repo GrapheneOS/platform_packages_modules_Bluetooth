@@ -37,7 +37,6 @@ import android.content.AttributionSource;
 import android.os.Build;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.Collections;
@@ -230,7 +229,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return null;
         }
 
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         return service.getCodecStatus(device);
@@ -245,7 +244,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return;
         }
 
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         service.setCodecConfigPreference(device, codecConfig);

@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothActivityEnergyInfoListener
 import android.bluetooth.IBluetoothHciVendorSpecificCallback
 import android.bluetooth.IBluetoothOobDataCallback
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Context
 import android.os.Bundle
@@ -78,6 +79,7 @@ class AdapterServiceBinderTest {
         doReturn(adapterProperties).whenever(service).adapterProperties
         doReturn(remoteDevices).whenever(service).remoteDevices
         doReturn(dispatcher).whenever(service).bluetoothHciVendorSpecificDispatcher
+        doReturn(mock<CompanionDeviceManager>()).whenever(service).companionDeviceManager
         doReturn(true).whenever(service).isAvailable
         // Default for other permission checks if any
         doNothing().whenever(service).enforceCallingOrSelfPermission(any(), any())

@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.IBluetoothGattCallback
 import android.bluetooth.IBluetoothGattServerCallback
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.os.ParcelUuid
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,6 +74,7 @@ class GattServiceBinderTest {
             .fetchOnGattThread<Any>(any(), any())
         doReturn(true).whenever(service).isAvailable
         doReturn(serverManager).whenever(service).serverManager
+        doReturn(mock<CompanionDeviceManager>()).whenever(service).companionDeviceManager
         binder = GattServiceBinder(service)
     }
 

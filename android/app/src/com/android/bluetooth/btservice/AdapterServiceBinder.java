@@ -664,7 +664,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
             service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -710,7 +710,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -758,7 +758,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -827,7 +827,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);

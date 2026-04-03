@@ -39,6 +39,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
 import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.ContentValues
 import android.content.Context
@@ -862,6 +863,68 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic
+    @RequiresPermission(value = BLUETOOTH_PRIVILEGED, conditional = true)
+    fun enforceCdmAssociationIfNotBluetoothPrivileged(
+        context: Context,
+        cdm: CompanionDeviceManager,
+        source: AttributionSource,
+        device: BluetoothDevice,
+    ) {
+        if (
+            context.checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            enforceCdmAssociation(cdm, context, source.packageName!!, device)
+        }
+    }
+
+    /**
+     * Enforces that a Companion Device Manager (CDM) association exists between the calling
+     * application and the Bluetooth Device.
+     *
+     * @param cdm the CompanionDeviceManager object
+     * @param context the Bluetooth AdapterService context
+     * @param callingPackage the calling package
+     * @param device the remote BluetoothDevice
+     * @return `true` if there is a CDM association
+     * @throws SecurityException if the package name does not match the uid or the association
+     *   doesn't exist
+     */
+    private fun enforceCdmAssociation(
+        cdm: CompanionDeviceManager,
+        context: Context,
+        callingPackage: String,
+        device: BluetoothDevice,
+    ): Boolean {
+        val callingUid = Binder.getCallingUid()
+        if (!context.isPackageNameAccurate(callingPackage, callingUid)) {
+            throw SecurityException(
+                "hasCdmAssociation: Package name $callingPackage is" +
+                    " inaccurate for calling uid $callingUid"
+            )
+        }
+
+        for (association in cdm.allAssociations) {
+            if (
+                association.packageName == callingPackage &&
+                    !association.isSelfManaged &&
+                    device.address != null &&
+                    association.deviceMacAddress != null &&
+                    device.address.equals(
+                        association.deviceMacAddress.toString(),
+                        ignoreCase = true,
+                    )
+            ) {
+                return true
+            }
+        }
+        throw SecurityException(
+            "The application with package name $callingPackage" +
+                " does not have a CDM association with the Bluetooth Device"
+        )
     }
 
     /** Converts `milliseconds` to unit. Each unit is 0.625 millisecond. */

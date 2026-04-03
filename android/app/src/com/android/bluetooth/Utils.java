@@ -16,18 +16,10 @@
 
 package com.android.bluetooth;
 
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
-import android.annotation.RequiresPermission;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.companion.AssociationInfo;
-import android.companion.CompanionDeviceManager;
-import android.content.AttributionSource;
-import android.content.Context;
-import android.os.Binder;
 import android.os.ParcelUuid;
 import android.os.SystemProperties;
 import android.util.Log;
@@ -203,58 +195,5 @@ public final class Utils {
             offset += BD_UUID_LEN;
         }
         return puuids;
-    }
-
-    /**
-     * Enforces that a Companion Device Manager (CDM) association exists between the calling
-     * application and the Bluetooth Device.
-     *
-     * @param cdm the CompanionDeviceManager object
-     * @param context the Bluetooth AdapterService context
-     * @param callingPackage the calling package
-     * @param device the remote BluetoothDevice
-     * @return {@code true} if there is a CDM association
-     * @throws SecurityException if the package name does not match the uid or the association
-     *     doesn't exist
-     */
-    public static boolean enforceCdmAssociation(
-            CompanionDeviceManager cdm,
-            Context context,
-            String callingPackage,
-            BluetoothDevice device) {
-        int callingUid = Binder.getCallingUid();
-        if (!Util.isPackageNameAccurate(context, callingPackage, callingUid)) {
-            throw new SecurityException(
-                    "hasCdmAssociation: Package name "
-                            + callingPackage
-                            + " is inaccurate for calling uid "
-                            + callingUid);
-        }
-
-        for (AssociationInfo association : cdm.getAllAssociations()) {
-            if (association.getPackageName().equals(callingPackage)
-                    && !association.isSelfManaged()
-                    && device.getAddress() != null
-                    && association.getDeviceMacAddress() != null
-                    && device.getAddress()
-                            .equalsIgnoreCase(association.getDeviceMacAddress().toString())) {
-                return true;
-            }
-        }
-        throw new SecurityException(
-                "The application with package name "
-                        + callingPackage
-                        + " does not have a CDM association with the Bluetooth Device");
-    }
-
-    @RequiresPermission(value = BLUETOOTH_PRIVILEGED, conditional = true)
-    public static void enforceCdmAssociationIfNotBluetoothPrivileged(
-            Context context,
-            CompanionDeviceManager cdm,
-            AttributionSource source,
-            BluetoothDevice device) {
-        if (context.checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED) != PERMISSION_GRANTED) {
-            enforceCdmAssociation(cdm, context, source.getPackageName(), device);
-        }
     }
 }
