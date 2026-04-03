@@ -1214,7 +1214,7 @@ public class RemoteDevices {
                         .append("] ")
                         .append(mName);
 
-                if (Utils.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
+                if (Util.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
                     sb.append("[Latest bond-loss reason: ")
                             .append(mLastBondLossReason.get())
                             .append("]");
@@ -1936,7 +1936,7 @@ public class RemoteDevices {
         // Send the ACTION_KEY_MISSING Intent here if the link is disconnected in a bond-loss
         // scenario, and none of the transports are connected indicating that we are done.
         // Note: Broadcast the ACTION_KEY_MISSING before the ACTION_ACL_DISCONNECTED.
-        if (Utils.isAutonomousRepairingSupported()
+        if (Util.isAutonomousRepairingSupported()
                 && mAdapterService.isBondLost(device)
                 && newState == AbstractionLayer.BT_ACL_STATE_DISCONNECTED
                 && deviceProperties.getLastBondLossReason().isPresent()
@@ -2108,7 +2108,7 @@ public class RemoteDevices {
         // Bond loss detected, add to the count.
         mAdapterService.updateKeyMissingCount(device, true);
 
-        if (Utils.isAutonomousRepairingSupported()) {
+        if (Util.isAutonomousRepairingSupported()) {
             MetricsLogger.getInstance().count(BluetoothProtoEnums.BOND_LOSS_DETECTED_REPAIRING, 1);
             MetricsLogger.getInstance()
                     .logBluetoothEvent(
@@ -2139,7 +2139,7 @@ public class RemoteDevices {
             return;
         }
 
-        if (!Utils.isAutonomousRepairingSupported()) {
+        if (!Util.isAutonomousRepairingSupported()) {
             sendKeyMissingIntent(device, reason);
             return;
         }

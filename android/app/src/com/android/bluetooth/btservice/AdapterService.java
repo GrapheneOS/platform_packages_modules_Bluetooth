@@ -4020,7 +4020,7 @@ public class AdapterService extends Service {
                                             .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
                             source.getUid());
 
-            if (Utils.isAutonomousRepairingSupported()
+            if (Util.isAutonomousRepairingSupported()
                     && getBondState(device) == BluetoothDevice.BOND_BONDING
                     && isBondLost(device)
                     && !accepted) {
