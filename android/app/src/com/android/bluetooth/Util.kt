@@ -849,6 +849,11 @@ object Util {
         return this?.contains(value) ?: false
     }
 
+    @JvmStatic
+    fun isBluetoothPairingHardeningSupported() =
+        Flags.apairing26q2PermissionImprovements() &&
+            android.bluetooth.platform.flags.Flags.bluetoothPairingHardening()
+
     private const val MAX_SUPPORTED_TX_POWER_DBM = 10
 
     /** Determines the maximum TX power (in dBm) that's allowed for the system. */

@@ -34,6 +34,7 @@ import static com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser;
 import static com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery;
 import static com.android.bluetooth.Util.getBytesFromAddress;
 import static com.android.bluetooth.Util.getUidPidString;
+import static com.android.bluetooth.Util.isBluetoothPairingHardeningSupported;
 
 import static java.util.Objects.requireNonNull;
 
@@ -448,8 +449,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
 
-        if (!Utils.isBluetoothPairingHardeningSupported()
-                || !bondingInitiator(deviceProp, source)) {
+        if (!isBluetoothPairingHardeningSupported() || !bondingInitiator(deviceProp, source)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
 
@@ -471,7 +471,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
-        if (Utils.isBluetoothPairingHardeningSupported()) {
+        if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();
@@ -935,7 +935,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
-        if (Utils.isBluetoothPairingHardeningSupported()) {
+        if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();
