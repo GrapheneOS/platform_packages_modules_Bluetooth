@@ -37,6 +37,7 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.beta.flags.Flags as betaFlags
 import com.android.bluetooth.flags.Flags
 import com.android.server.bluetooth.BluetoothManagerServiceApi
 import com.android.server.bluetooth.ServerBinder
@@ -186,11 +187,23 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    fun getAddress() {
+    @DisableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
+    fun getAddressOld() {
         grantBluetoothConnect()
         binder.getAddress(source)
         grantLocalMacAddress()
         binder.getAddress(source)
+    }
+
+    @Test
+    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
+    fun getAddress() {
+        grantBluetoothConnect()
+        assertFailsWith<SecurityException> { binder.getAddress(source) }
+        grantLocalMacAddress()
+        binder.getAddress(source)
+        denyBluetoothConnect()
+        assertFailsWith<SecurityException> { binder.getAddress(source) }
     }
 
     @Test
@@ -344,6 +357,10 @@ class ServerBinderTest(private val flags: FlagsWrapper) {
 
     private fun grantBluetoothConnect() {
         PermissionCheckerTest.grantBluetoothConnect(permissionManager)
+    }
+
+    private fun denyBluetoothConnect() {
+        PermissionCheckerTest.denyBluetoothConnect(permissionManager)
     }
 
     private fun grantLocalMacAddress() = shadowOf(application).grantPermissions(LOCAL_MAC_ADDRESS)

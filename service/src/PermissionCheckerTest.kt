@@ -396,6 +396,12 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
                 .checkPermissionForDataDeliveryFromDataSource(eq(BLUETOOTH_CONNECT), any(), any())
         }
 
+        internal fun denyBluetoothConnect(mockManager: PermissionManager) {
+            doReturn(PermissionManager.PERMISSION_HARD_DENIED)
+                .whenever(mockManager)
+                .checkPermissionForDataDeliveryFromDataSource(eq(BLUETOOTH_CONNECT), any(), any())
+        }
+
         internal fun grantBluetoothPrivileged() {
             val application: Application = ApplicationProvider.getApplicationContext()
             shadowOf(application).grantPermissions(BLUETOOTH_PRIVILEGED)
