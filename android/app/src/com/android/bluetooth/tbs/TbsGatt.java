@@ -37,6 +37,7 @@ import android.os.ParcelUuid;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.mcp.GattOpContext;
@@ -1658,7 +1659,7 @@ public class TbsGatt {
                 sb.append("\n      Characteristic: ")
                         .append(tbsUuidToString(entry.getKey()))
                         .append(", value: ")
-                        .append(Utils.cccIntToStr(entry.getValue()));
+                        .append(Util.cccIntToStr(entry.getValue()));
             }
         }
 

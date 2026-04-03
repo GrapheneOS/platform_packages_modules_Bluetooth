@@ -40,7 +40,6 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
-import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
@@ -385,30 +384,5 @@ public final class Utils {
                 == BluetoothMethodProxy.getInstance()
                         .contentResolverUpdate(
                                 context.getContentResolver(), uri, values, null, null);
-    }
-
-    /**
-     * CCC descriptor short integer value to string.
-     *
-     * @param cccValue the short value of CCC descriptor
-     * @return String value representing CCC state
-     */
-    public static String cccIntToStr(Short cccValue) {
-        if (cccValue == 0) {
-            return "NO SUBSCRIPTION";
-        }
-
-        final boolean isBit0Set = BigInteger.valueOf(cccValue).testBit(0);
-        final boolean isBit1Set = BigInteger.valueOf(cccValue).testBit(1);
-        if (isBit0Set && isBit1Set) {
-            return "NOTIFICATION|INDICATION";
-        }
-        if (isBit0Set) {
-            return "NOTIFICATION";
-        }
-        if (isBit1Set) {
-            return "INDICATION";
-        }
-        return "";
     }
 }

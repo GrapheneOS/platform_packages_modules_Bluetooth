@@ -852,6 +852,33 @@ object Util {
     }
 
     /**
+     * CCC descriptor short integer value to string.
+     *
+     * @param cccValue the short value of CCC descriptor
+     * @return String value representing CCC state
+     */
+    @JvmStatic
+    fun cccIntToStr(cccValue: Short): String {
+        val NOTIFICATION_FLAG = 1 shl 0
+        val INDICATION_FLAG = 1 shl 1
+
+        val value = cccValue.toInt()
+
+        if (value == 0) {
+            return "NO SUBSCRIPTION"
+        }
+
+        val relevantBits = value and (NOTIFICATION_FLAG or INDICATION_FLAG)
+
+        return when (relevantBits) {
+            NOTIFICATION_FLAG or INDICATION_FLAG -> "NOTIFICATION|INDICATION"
+            NOTIFICATION_FLAG -> "NOTIFICATION"
+            INDICATION_FLAG -> "INDICATION"
+            else -> ""
+        }
+    }
+
+    /**
      * Reverses the elements of `array`. This is equivalent to
      * `Collections.reverse(Bytes.asList(array))`, but is likely to be more efficient.
      */
