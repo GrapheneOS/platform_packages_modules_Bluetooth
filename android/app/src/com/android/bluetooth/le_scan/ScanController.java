@@ -924,6 +924,7 @@ public class ScanController {
     public void unregisterScanner(int scannerId) {
         enforceScanThread();
         Log.d(TAG, "unregisterScanner(scannerId=" + scannerId + ")");
+        mScanManager.stopScan(scannerId);
         mScannerMap.remove(scannerId);
         mScanManager.unregisterScanner(scannerId);
     }
