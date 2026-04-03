@@ -1489,7 +1489,7 @@ public class RemoteDevices {
                     case AbstractionLayer.BT_PROPERTY_UUIDS,
                             AbstractionLayer.BT_PROPERTY_UUIDS_LE -> {
                         if (type == AbstractionLayer.BT_PROPERTY_UUIDS) {
-                            final ParcelUuid[] newUuids = Utils.byteArrayToUuid(val);
+                            final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
                             if (areUuidsEqual(newUuids, deviceProperties.getUuidsBrEdr())) {
                                 // SDP Skip adding UUIDs to property cache if equal
                                 debugLog("Skip uuids update for " + bdDevice.getAddress());
@@ -1499,7 +1499,7 @@ public class RemoteDevices {
                             }
                             deviceProperties.setUuidsBrEdr(newUuids);
                         } else if (type == AbstractionLayer.BT_PROPERTY_UUIDS_LE) {
-                            final ParcelUuid[] newUuidsLe = Utils.byteArrayToUuid(val);
+                            final ParcelUuid[] newUuidsLe = Util.byteArrayToUuid(val);
                             if (areUuidsEqual(newUuidsLe, deviceProperties.getUuidsLe())) {
                                 // SDP Skip adding UUIDs to property cache if equal
                                 debugLog("Skip LE uuids update for " + bdDevice.getAddress());
@@ -1525,7 +1525,7 @@ public class RemoteDevices {
                             AbstractionLayer.BT_PROPERTY_UUIDS_FROM_LE_ADVERTISING_DATA -> {
                         final ParcelUuid[] newUuids;
                         if (val.length != 1) {
-                            newUuids = Utils.byteArrayToUuid(val);
+                            newUuids = Util.byteArrayToUuid(val);
                         } else if (val[0]
                                 == AbstractionLayer.BT_REASON_FOR_NO_UUIDS_EMPTY_UUID_LIST) {
                             newUuids = new ParcelUuid[0];

@@ -77,7 +77,7 @@ public class UtilsTest {
         converter.putLong(8, 20);
         converter.putLong(16, 30);
         converter.putLong(24, 40);
-        assertThat(Utils.uuidsToByteArray(uuids)).isEqualTo(converter.array());
+        assertThat(Util.uuidsToByteArray(uuids)).isEqualTo(converter.array());
     }
 
     @Test

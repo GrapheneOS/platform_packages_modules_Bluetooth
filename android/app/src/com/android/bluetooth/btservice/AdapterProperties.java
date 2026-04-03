@@ -705,7 +705,7 @@ public class AdapterProperties {
                         debugLog("BT Class:" + mBluetoothClass);
                     }
                     case AbstractionLayer.BT_PROPERTY_UUIDS -> {
-                        mUuids = Utils.byteArrayToUuid(val);
+                        mUuids = Util.byteArrayToUuid(val);
                     }
                     case AbstractionLayer.BT_PROPERTY_ADAPTER_BONDED_DEVICES ->
                             updateBondedDevices(val);

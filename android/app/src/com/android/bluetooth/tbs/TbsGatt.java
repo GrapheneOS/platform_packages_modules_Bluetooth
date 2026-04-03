@@ -38,7 +38,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.mcp.GattOpContext;
 import com.android.internal.annotations.GuardedBy;
@@ -334,7 +333,7 @@ public class TbsGatt {
         if ((gtbs_cccd == null) || (gtbs_cccd.length == 0)) {
             uuidList = new ArrayList<>();
         } else {
-            uuidList = new ArrayList<>(Arrays.asList(Utils.byteArrayToUuid(gtbs_cccd)));
+            uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gtbs_cccd)));
 
             if (!uuidList.contains(charUuid)) {
                 Log.d(TAG, "Characteristic CCCD already removed: " + charUuid.toString());
@@ -347,7 +346,7 @@ public class TbsGatt {
         if (!mAdapterService.setMetadata(
                 device,
                 METADATA_GTBS_CCCD,
-                Utils.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
             Log.e(TAG, "Can't set CCCD for GTBS characteristic UUID: " + charUuid + ", (remove)");
         }
     }
@@ -359,7 +358,7 @@ public class TbsGatt {
         if ((gtbs_cccd == null) || (gtbs_cccd.length == 0)) {
             uuidList = new ArrayList<>();
         } else {
-            uuidList = new ArrayList<>(Arrays.asList(Utils.byteArrayToUuid(gtbs_cccd)));
+            uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gtbs_cccd)));
 
             if (uuidList.contains(charUuid)) {
                 Log.d(TAG, "Characteristic CCCD already added: " + charUuid.toString());
@@ -372,7 +371,7 @@ public class TbsGatt {
         if (!mAdapterService.setMetadata(
                 device,
                 METADATA_GTBS_CCCD,
-                Utils.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
             Log.e(TAG, "Can't set CCCD for GTBS characteristic UUID: " + charUuid + ", (add)");
         }
     }
@@ -937,7 +936,7 @@ public class TbsGatt {
                 return;
             }
 
-            List<ParcelUuid> uuidList = Arrays.asList(Utils.byteArrayToUuid(gtbs_cccd));
+            List<ParcelUuid> uuidList = Arrays.asList(Util.byteArrayToUuid(gtbs_cccd));
 
             /* Restore CCCD values for device */
             for (ParcelUuid uuid : uuidList) {

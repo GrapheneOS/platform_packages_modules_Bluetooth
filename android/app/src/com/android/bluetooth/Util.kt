@@ -53,6 +53,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
+import android.os.ParcelUuid
 import android.os.PowerExemptionManager
 import android.os.Process
 import android.os.RemoteException
@@ -71,9 +72,12 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 import com.android.modules.utils.build.SdkLevel
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -85,6 +89,8 @@ object Util {
 
     private const val KEY_TEMP_ALLOW_LIST_DURATION_MS = "temp_allow_list_duration_ms"
     private const val DEFAULT_TEMP_ALLOW_LIST_DURATION_MS = 20_000L
+
+    private const val BD_UUID_LEN = 16 // bytes
 
     private const val MICROS_PER_UNIT = 625
 
@@ -863,6 +869,55 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic
+    fun uuidToByteArray(pUuid: ParcelUuid): ByteArray {
+        val length = BD_UUID_LEN
+        val converter = ByteBuffer.allocate(length)
+        converter.order(ByteOrder.BIG_ENDIAN)
+        val msb: Long
+        val lsb: Long
+        val uuid = pUuid.uuid
+        msb = uuid.mostSignificantBits
+        lsb = uuid.leastSignificantBits
+        converter.putLong(msb)
+        converter.putLong(8, lsb)
+        return converter.array()
+    }
+
+    @JvmStatic
+    fun uuidsToByteArray(uuids: Array<ParcelUuid>): ByteArray {
+        val length = uuids.size * BD_UUID_LEN
+        val converter = ByteBuffer.allocate(length)
+        converter.order(ByteOrder.BIG_ENDIAN)
+        var uuid: UUID
+        var msb: Long
+        var lsb: Long
+        for (i in uuids.indices) {
+            uuid = uuids[i].uuid
+            msb = uuid.mostSignificantBits
+            lsb = uuid.leastSignificantBits
+            converter.putLong(i * BD_UUID_LEN, msb)
+            converter.putLong(i * BD_UUID_LEN + 8, lsb)
+        }
+        return converter.array()
+    }
+
+    @JvmStatic
+    fun byteArrayToUuid(valByteArray: ByteArray): Array<ParcelUuid> {
+        val numUuids = valByteArray.size / BD_UUID_LEN
+        val puuids = Array(numUuids) { ParcelUuid(UUID(0, 0)) }
+        var offset = 0
+
+        val converter = ByteBuffer.wrap(valByteArray)
+        converter.order(ByteOrder.BIG_ENDIAN)
+
+        for (i in 0 until numUuids) {
+            puuids[i] = ParcelUuid(UUID(converter.getLong(offset), converter.getLong(offset + 8)))
+            offset += BD_UUID_LEN
+        }
+        return puuids
     }
 
     @JvmStatic

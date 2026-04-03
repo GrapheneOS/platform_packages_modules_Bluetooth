@@ -81,7 +81,6 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
@@ -1130,7 +1129,7 @@ public class RemoteDevicesTest {
         byte[] address = Util.getByteAddress(mDevice);
         int[] types = new int[] {AbstractionLayer.BT_PROPERTY_UUIDS};
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
-        byte[][] values = new byte[][] {Utils.uuidsToByteArray(sampleUuids)};
+        byte[][] values = new byte[][] {Util.uuidsToByteArray(sampleUuids)};
         mRemoteDevices.devicePropertyChangedCallback(
                 address, mDevice.getAddressType(), types, values);
 

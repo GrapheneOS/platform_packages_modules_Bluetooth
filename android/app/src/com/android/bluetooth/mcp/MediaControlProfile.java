@@ -34,7 +34,7 @@ import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.audio_util.MediaData;
 import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.audio_util.MediaPlayerWrapper;
@@ -893,7 +893,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
             byte[] gmcs_cccd =
                     mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
             if ((gmcs_cccd != null) && (gmcs_cccd.length != 0)) {
-                return Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd));
+                return Arrays.asList(Util.byteArrayToUuid(gmcs_cccd));
             }
         }
         return Collections.emptyList();
@@ -911,7 +911,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
             uuidList = new ArrayList<>();
         } else {
-            uuidList = new ArrayList<>(Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd)));
+            uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gmcs_cccd)));
         }
 
         boolean updateDb = false;
@@ -931,7 +931,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (!mAdapterService.setMetadata(
                 device,
                 BluetoothDevice.METADATA_GMCS_CCCD,
-                Utils.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
             Log.e(
                     TAG,
                     "Can't set CCCD for GMCS characteristic UUID: "

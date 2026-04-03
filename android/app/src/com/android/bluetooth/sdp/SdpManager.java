@@ -145,7 +145,7 @@ public class SdpManager {
         SdpSearchInstance getSearchInstance(byte[] address, byte[] uuidBytes) {
             String addressString = Utils.getAddressStringFromByte(address);
             addressString = mAdapterService.getBrEdrAddress(addressString);
-            ParcelUuid uuid = Utils.byteArrayToUuid(uuidBytes)[0];
+            ParcelUuid uuid = Util.byteArrayToUuid(uuidBytes)[0];
             for (SdpSearchInstance inst : mList) {
                 String instAddressString = mAdapterService.getBrEdrAddress(inst.getDevice());
                 if (instAddressString.equals(addressString) && inst.getUuid().equals(uuid)) {
@@ -244,7 +244,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -277,7 +277,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -312,7 +312,7 @@ public class SdpManager {
                                 serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -346,7 +346,7 @@ public class SdpManager {
                                 formatsList);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -371,7 +371,7 @@ public class SdpManager {
                 sdpRecord = new SdpSapsRecord(rfcommChannelNumber, profileVersion, serviceName);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -407,7 +407,7 @@ public class SdpManager {
                                 primaryRecord);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, moreResults);
         }
     }
@@ -429,7 +429,7 @@ public class SdpManager {
                 sdpRecord = new SdpRecord(sizeRecord, record);
             }
             Log.d(TAG, "UUID: " + Arrays.toString(uuid));
-            Log.d(TAG, "UUID in parcel: " + ((Utils.byteArrayToUuid(uuid))[0]).toString());
+            Log.d(TAG, "UUID in parcel: " + ((Util.byteArrayToUuid(uuid))[0]).toString());
             sendSdpIntent(inst, sdpRecord, false);
         }
     }
@@ -461,7 +461,7 @@ public class SdpManager {
 
             mNativeInterface.sdpSearch(
                     mAdapterService.getByteBrEdrAddress(inst.getDevice()),
-                    Utils.uuidToByteArray(inst.getUuid()));
+                    Util.uuidToByteArray(inst.getUuid()));
         } else { // Else queue is empty.
             Log.d(
                     TAG,

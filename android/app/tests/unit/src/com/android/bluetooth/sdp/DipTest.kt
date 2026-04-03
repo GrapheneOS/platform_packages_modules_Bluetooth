@@ -25,8 +25,8 @@ import android.os.Looper
 import android.os.ParcelUuid
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.Util
 import com.android.bluetooth.Util.getByteAddress
-import com.android.bluetooth.Utils
 import com.android.bluetooth.btservice.AbstractionLayer
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
@@ -96,7 +96,7 @@ class DipTest {
             .isEqualTo(
                 intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
             )
-        assertThat(Utils.byteArrayToUuid(uuid)[0])
+        assertThat(Util.byteArrayToUuid(uuid)[0])
             .isEqualTo(
                 intent.getParcelableExtra(BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
             )

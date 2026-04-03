@@ -20,7 +20,6 @@ import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.os.ParcelUuid;
 import android.os.SystemProperties;
 import android.util.Log;
 
@@ -28,7 +27,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -37,7 +35,6 @@ public final class Utils {
 
     public static final int BD_ADDR_LEN = 6; // bytes
     public static final int TYPED_BD_ADDR_LEN = 7; // bytes
-    private static final int BD_UUID_LEN = 16; // bytes
 
     /** Thread pool to handle background and outgoing blocking task */
     public static final ExecutorService BackgroundExecutor = Executors.newSingleThreadExecutor();
@@ -149,51 +146,5 @@ public final class Utils {
         converter.order(ByteOrder.nativeOrder());
         converter.putInt(value);
         return converter.array();
-    }
-
-    public static byte[] uuidToByteArray(ParcelUuid pUuid) {
-        int length = BD_UUID_LEN;
-        ByteBuffer converter = ByteBuffer.allocate(length);
-        converter.order(ByteOrder.BIG_ENDIAN);
-        long msb, lsb;
-        UUID uuid = pUuid.getUuid();
-        msb = uuid.getMostSignificantBits();
-        lsb = uuid.getLeastSignificantBits();
-        converter.putLong(msb);
-        converter.putLong(8, lsb);
-        return converter.array();
-    }
-
-    public static byte[] uuidsToByteArray(ParcelUuid[] uuids) {
-        int length = uuids.length * BD_UUID_LEN;
-        ByteBuffer converter = ByteBuffer.allocate(length);
-        converter.order(ByteOrder.BIG_ENDIAN);
-        UUID uuid;
-        long msb, lsb;
-        for (int i = 0; i < uuids.length; i++) {
-            uuid = uuids[i].getUuid();
-            msb = uuid.getMostSignificantBits();
-            lsb = uuid.getLeastSignificantBits();
-            converter.putLong(i * BD_UUID_LEN, msb);
-            converter.putLong(i * BD_UUID_LEN + 8, lsb);
-        }
-        return converter.array();
-    }
-
-    public static ParcelUuid[] byteArrayToUuid(byte[] val) {
-        int numUuids = val.length / BD_UUID_LEN;
-        ParcelUuid[] puuids = new ParcelUuid[numUuids];
-        int offset = 0;
-
-        ByteBuffer converter = ByteBuffer.wrap(val);
-        converter.order(ByteOrder.BIG_ENDIAN);
-
-        for (int i = 0; i < numUuids; i++) {
-            puuids[i] =
-                    new ParcelUuid(
-                            new UUID(converter.getLong(offset), converter.getLong(offset + 8)));
-            offset += BD_UUID_LEN;
-        }
-        return puuids;
     }
 }

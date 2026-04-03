@@ -31,7 +31,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 
@@ -100,7 +99,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
                                                 ? leDeviceAddr
                                                 : brEdrAddress),
                                 type,
-                                Utils.uuidToByteArray(uuid),
+                                Util.uuidToByteArray(uuid),
                                 port,
                                 flag,
                                 Binder.getCallingUid(),
@@ -163,7 +162,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
                                                 ? device.getAddress()
                                                 : brEdrAddress),
                                 type,
-                                Utils.uuidToByteArray(uuid),
+                                Util.uuidToByteArray(uuid),
                                 port,
                                 flag,
                                 Binder.getCallingUid(),
@@ -213,7 +212,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
                         .createSocketChannel(
                                 type,
                                 serviceName,
-                                Utils.uuidToByteArray(uuid),
+                                Util.uuidToByteArray(uuid),
                                 port,
                                 flag,
                                 Binder.getCallingUid(),
@@ -283,7 +282,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
                         .createSocketChannel(
                                 type,
                                 serviceName,
-                                Utils.uuidToByteArray(uuid),
+                                Util.uuidToByteArray(uuid),
                                 port,
                                 flag,
                                 Binder.getCallingUid(),
