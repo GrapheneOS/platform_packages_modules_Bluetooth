@@ -294,16 +294,13 @@ void BTA_GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
 }
 
 void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {
-  tBTA_GATTC_API_CONFIRM* p_buf =
-          (tBTA_GATTC_API_CONFIRM*)osi_calloc(sizeof(tBTA_GATTC_API_CONFIRM));
-
-  log::verbose("conn_id={} cid=0x{:x}", conn_id, cid);
-
-  p_buf->hdr.event = BTA_GATTC_API_CONFIRM_EVT;
-  p_buf->hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->cid = cid;
-
-  bta_sys_sendmsg(p_buf);
+  do_in_main_thread(base::BindOnce(
+          [](tCONN_ID conn_id, uint16_t cid) {
+            if (GATTC_SendHandleValueConfirm(conn_id, cid) != GATT_SUCCESS) {
+              log::error("BTA_GATTC_SendIndConfirm to cid=0x{:x} failed", cid);
+            }
+          },
+          conn_id, cid));
 }
 
 tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAddress& bda,

@@ -679,15 +679,6 @@ void bta_gattc_execute(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   }
 }
 
-/** send handle value confirmation */
-void bta_gattc_confirm(tBTA_GATTC_CLCB* /*p_clcb*/, const tBTA_GATTC_DATA* p_data) {
-  uint16_t cid = p_data->api_confirm.cid;
-  auto conn_id = static_cast<tCONN_ID>(p_data->api_confirm.hdr.layer_specific);
-  if (GATTC_SendHandleValueConfirm(conn_id, cid) != GATT_SUCCESS) {
-    log::error("to cid=0x{:x} failed", cid);
-  }
-}
-
 /** read complete */
 static void bta_gattc_read_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
   void* my_cb_data;
