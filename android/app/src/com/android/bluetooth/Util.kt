@@ -58,6 +58,7 @@ import android.os.PowerExemptionManager
 import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.os.UserManager
 import android.permission.PermissionManager
@@ -96,6 +97,13 @@ object Util {
     private const val BD_UUID_LEN = 16 // bytes
 
     private const val MICROS_PER_UNIT = 625
+
+    private const val ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio"
+
+    // See https://en.wikipedia.org/wiki/Initialization-on-demand_holder_idiom
+    private object DualModeAudioSetting {
+        var sEnabled = SystemProperties.getBoolean(ENABLE_DUAL_MODE_AUDIO, false)
+    }
 
     /**
      * Check if we are running in `BluetoothInstrumentationTest` context by trying to load
@@ -872,6 +880,40 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    /**
+     * Check if dual mode audio is enabled. This is set via the system property
+     * persist.bluetooth.enable_dual_mode_audio.
+     *
+     * When set to `false`, we will not connect A2DP and HFP on a dual mode (BR/EDR + BLE) device.
+     * We will only attempt to use BLE Audio in this scenario.
+     *
+     * When set to `true`, we will connect all the supported audio profiles (A2DP, HFP, and LE
+     * Audio) at the same time. In this state, we will respect calls to profile-specific APIs (e.g.
+     * if a SCO API is invoked, we will route audio over HFP). If no profile-specific API is invoked
+     * to route audio (e.g. Telecom routed phone calls, media, game audio, etc.), then audio will be
+     * routed in accordance with the preferred audio profiles for the remote device. You can get the
+     * preferred audio profiles for a remote device by calling
+     * [BluetoothAdapter.getPreferredAudioProfiles].
+     *
+     * @return true if dual mode audio is enabled, false otherwise
+     */
+    @JvmStatic
+    fun isDualModeAudioEnabled(): Boolean {
+        Log.i(TAG, "Dual mode enable state is: ${DualModeAudioSetting.sEnabled}")
+        return DualModeAudioSetting.sEnabled
+    }
+
+    /**
+     * Only exposed for testing, do not invoke this method outside of tests.
+     *
+     * @param enabled true if the dual mode state is enabled, false otherwise
+     */
+    @JvmStatic
+    fun setDualModeAudioStateForTesting(enabled: Boolean) {
+        Log.i(TAG, "Updating dual mode audio state for testing to: $enabled")
+        DualModeAudioSetting.sEnabled = enabled
     }
 
     @JvmStatic

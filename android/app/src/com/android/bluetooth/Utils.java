@@ -18,11 +18,6 @@ package com.android.bluetooth;
 
 import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.os.SystemProperties;
-import android.util.Log;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,14 +29,6 @@ public final class Utils {
 
     public static final String PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name";
 
-    private static final String ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio";
-
-    // See https://en.wikipedia.org/wiki/Initialization-on-demand_holder_idiom
-    private static class DualModeAudioSetting {
-        private static boolean sEnabled =
-                SystemProperties.getBoolean(ENABLE_DUAL_MODE_AUDIO, false);
-    }
-
     private static int sSystemUiUid = USER_HANDLE_NULL.getIdentifier();
 
     private Utils() {}
@@ -52,37 +39,5 @@ public final class Utils {
 
     public static void setSystemUiUid(int uid) {
         sSystemUiUid = uid;
-    }
-
-    /**
-     * Check if dual mode audio is enabled. This is set via the system property
-     * persist.bluetooth.enable_dual_mode_audio.
-     *
-     * <p>When set to {@code false}, we will not connect A2DP and HFP on a dual mode (BR/EDR + BLE)
-     * device. We will only attempt to use BLE Audio in this scenario.
-     *
-     * <p>When set to {@code true}, we will connect all the supported audio profiles (A2DP, HFP, and
-     * LE Audio) at the same time. In this state, we will respect calls to profile-specific APIs
-     * (e.g. if a SCO API is invoked, we will route audio over HFP). If no profile-specific API is
-     * invoked to route audio (e.g. Telecom routed phone calls, media, game audio, etc.), then audio
-     * will be routed in accordance with the preferred audio profiles for the remote device. You can
-     * get the preferred audio profiles for a remote device by calling {@link
-     * BluetoothAdapter#getPreferredAudioProfiles(BluetoothDevice)}.
-     *
-     * @return true if dual mode audio is enabled, false otherwise
-     */
-    public static boolean isDualModeAudioEnabled() {
-        Log.i(TAG, "Dual mode enable state is: " + DualModeAudioSetting.sEnabled);
-        return DualModeAudioSetting.sEnabled;
-    }
-
-    /**
-     * Only exposed for testing, do not invoke this method outside of tests.
-     *
-     * @param enabled true if the dual mode state is enabled, false otherwise
-     */
-    public static void setDualModeAudioStateForTesting(boolean enabled) {
-        Log.i(TAG, "Updating dual mode audio state for testing to: " + enabled);
-        DualModeAudioSetting.sEnabled = enabled;
     }
 }

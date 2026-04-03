@@ -26,7 +26,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static android.bluetooth.BluetoothProfile.getConnectionStateName;
 import static android.bluetooth.BluetoothProfile.getProfileName;
 
-import static com.android.bluetooth.Utils.isDualModeAudioEnabled;
+import static com.android.bluetooth.Util.isDualModeAudioEnabled;
 import static com.android.bluetooth.btservice.BondStateMachine.bondStateToString;
 
 import static java.util.Objects.requireNonNull;
@@ -46,7 +46,6 @@ import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hid.HidHostService;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -625,7 +624,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
     /**
      * Updates the last connection date in the connection order database for the newly active device
      * if connected to the A2DP profile. If this is a dual mode audio device (supports classic and
-     * LE Audio), LE Audio is made active, and {@link Utils#isDualModeAudioEnabled()} is false, A2DP
+     * LE Audio), LE Audio is made active, and {@link Util#isDualModeAudioEnabled()} is false, A2DP
      * and HFP will be disconnected.
      *
      * @param device is the device we just made the active device

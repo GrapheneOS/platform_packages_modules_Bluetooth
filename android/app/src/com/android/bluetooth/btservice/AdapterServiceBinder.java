@@ -79,7 +79,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanUtil;
@@ -1642,7 +1641,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        if (!Utils.isDualModeAudioEnabled()) {
+        if (!Util.isDualModeAudioEnabled()) {
             return BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
         }
 
@@ -1667,7 +1666,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         // If LE only mode is enabled, the dual mode audio feature is disabled
-        if (!Utils.isDualModeAudioEnabled()) {
+        if (!Util.isDualModeAudioEnabled()) {
             return BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
         }
 

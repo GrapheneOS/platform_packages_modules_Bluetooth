@@ -83,7 +83,6 @@ import android.util.Pair;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.bass_client.BassClientService.SetBigChannelMapClassificationAction;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
@@ -2844,7 +2843,7 @@ public class LeAudioService extends ConnectableProfile {
             return false;
         }
 
-        if (Utils.isDualModeAudioEnabled()) {
+        if (Util.isDualModeAudioEnabled()) {
             if (!getAdapterService().isAllSupportedClassicAudioProfilesActive(device)) {
                 Log.e(
                         TAG,
@@ -3014,7 +3013,7 @@ public class LeAudioService extends ConnectableProfile {
         final var a2dp = getAdapterService().getA2dpService();
         final var headset = getAdapterService().getHeadsetService();
         final var hearingAid = getAdapterService().getHearingAidService();
-        boolean isDualMode = Utils.isDualModeAudioEnabled();
+        boolean isDualMode = Util.isDualModeAudioEnabled();
 
         if (Flags.softLeaudioHealthDisable()) {
             setLeAudioSuppressed(groupId, true);
@@ -6225,7 +6224,7 @@ public class LeAudioService extends ConnectableProfile {
     @Override
     public void dump(StringBuilder sb) {
         super.dump(sb);
-        ProfileService.println(sb, "isDualModeAudioEnabled: " + Utils.isDualModeAudioEnabled());
+        ProfileService.println(sb, "isDualModeAudioEnabled: " + Util.isDualModeAudioEnabled());
         ProfileService.println(sb, "Active Groups information:");
         ProfileService.println(sb, "  currentlyActiveGroupId: " + getActiveGroupId());
         ProfileService.println(sb, "  mActiveAudioOutDevice: " + mActiveAudioOutDevice);

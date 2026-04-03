@@ -57,7 +57,7 @@ import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hearingaid.HearingAidService;
@@ -183,7 +183,7 @@ public class ActiveDeviceManagerTest {
         // Get devices for testing
         mDeviceConnectionStack = new ArrayList<>();
         mMostRecentDevice = null;
-        mOriginalDualModeAudioState = Utils.isDualModeAudioEnabled();
+        mOriginalDualModeAudioState = Util.isDualModeAudioEnabled();
 
         doReturn(true).when(mA2dpService).setActiveDevice(any());
         doReturn(true).when(mA2dpService).removeActiveDevice(anyBoolean());
@@ -298,7 +298,7 @@ public class ActiveDeviceManagerTest {
         if (mActiveDeviceManager != null) {
             mActiveDeviceManager.cleanup();
         }
-        Utils.setDualModeAudioStateForTesting(mOriginalDualModeAudioState);
+        Util.setDualModeAudioStateForTesting(mOriginalDualModeAudioState);
         assertThat(mTestLooper.nextMessage()).isNull();
     }
 
@@ -795,7 +795,7 @@ public class ActiveDeviceManagerTest {
     @Test
     public void switchActiveDeviceFromLeToHfp_noFallbackToLe() {
         // Turn off the dual mode audio flag
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
 
         // Connect A2DP + HFP device, set it not active
         a2dpConnected(mA2dpHeadsetDevice, true);
@@ -2282,7 +2282,7 @@ public class ActiveDeviceManagerTest {
     @Test
     public void dualModeDeviceActive_newA2dpDeviceConnected() {
         /* Turn on the dual mode audio flag */
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         /* A2DP device connected and set as active*/
         a2dpConnected(mA2dpDevice, false);
         a2dpActiveDeviceChanged(mA2dpDevice);
@@ -2328,7 +2328,7 @@ public class ActiveDeviceManagerTest {
     @Test
     public void dualModeDeviceActive_newHfpDeviceConnected() {
         /* Turn on the dual mode audio flag */
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         /* HFP device connected and set as active*/
         headsetConnected(mHeadsetDevice, false);
         mTestLooper.dispatchAll();
@@ -2702,7 +2702,7 @@ public class ActiveDeviceManagerTest {
     @Test
     public void dualModeAudioDeviceConnected_withDualModeFeatureDisabled() {
         // Turn off the dual mode audio flag
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
 
         // Ensure we remove the LEA active device when classic audio profiles are made active
         a2dpConnected(mDualModeAudioDevice, true);
@@ -2741,7 +2741,7 @@ public class ActiveDeviceManagerTest {
     @Test
     public void dualModeAudioDeviceConnected_withDualModeFeatureEnabled() {
         // Turn on the dual mode audio flag
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         reset(mLeAudioService);
         doReturn(mDualModeAudioDevice).when(mLeAudioService).getLeadDevice(mDualModeAudioDevice);
         doReturn(true).when(mLeAudioService).isGroupAvailableForStream(anyInt());
@@ -3022,7 +3022,7 @@ public class ActiveDeviceManagerTest {
      */
     @Test
     public void activeDeviceChange_withHeadsetAndLeAudioDevices() {
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
         doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
 
         headsetConnected(mHeadsetDevice, false);
@@ -3055,7 +3055,7 @@ public class ActiveDeviceManagerTest {
      */
     @Test
     public void activeDeviceChange_withHeadsetAndDualModeAudioDevices() {
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
 
         headsetConnected(mHeadsetDevice, false);
@@ -3090,7 +3090,7 @@ public class ActiveDeviceManagerTest {
      */
     @Test
     public void activeDeviceChange_withTwoDualModeAudioDevices() {
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
         doReturn(true)
                 .when(mAdapterService)
@@ -3142,7 +3142,7 @@ public class ActiveDeviceManagerTest {
      */
     @Test
     public void setActiveDeviceFailsUponConnection() {
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
         doReturn(false).when(mHeadsetService).setActiveDevice(any());
         doReturn(false).when(mA2dpService).setActiveDevice(any());
         doReturn(false).when(mHearingAidService).setActiveDevice(any());
@@ -3776,7 +3776,7 @@ public class ActiveDeviceManagerTest {
      */
     @Test
     public void setActiveDevice_dualMode() {
-        Utils.setDualModeAudioStateForTesting(true);
+        Util.setDualModeAudioStateForTesting(true);
         leAudioConnected(mDualModeAudioDevice);
         a2dpConnected(mDualModeAudioDevice, true);
         leAudioActiveDeviceChanged(null);
