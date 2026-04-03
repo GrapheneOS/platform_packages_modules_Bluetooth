@@ -42,6 +42,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_fix_resume_while_reconfiguration"
+    namespace: "bluetooth"
+    description: "Fix resume session during reconfiguration"
+    bug: "499227178"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_fix_qos_reconfiguration"
     namespace: "bluetooth"
     description: "Fix reconfiguration when one device is in QoS Configured state"
