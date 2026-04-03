@@ -72,7 +72,7 @@ class AirplaneModeController(
             } else {
                 null
             }
-        Log.i(TAG, "Init completed. isOnForUser=$isOnForUser")
+        Log.i(TAG, "Initialized successfully with state: $isOnForUser")
     }
 
     fun onAirplaneModeChanged(newMode: Boolean) {
@@ -89,17 +89,15 @@ class AirplaneModeController(
                 null
             }
 
-        val description = "previous=$previous, isOnForUser=$isOnForUser"
-
         if (previous == isOnForUser) {
-            Log.d(TAG, "Ignore mode change to same state. $description")
+            Log.v(TAG, "Ignore change to same mode: $isOnForUser")
             return
         } else if (isOnForUser == false && state.oneOf(State.ON)) {
-            Log.d(TAG, "Ignore mode change as Bluetooth is ON. $description")
+            Log.v(TAG, "Ignore disabling mode as Bluetooth is ON")
             return
         }
 
-        Log.i(TAG, "Trigger callback. $description")
+        Log.i(TAG, "Trigger callback with mode: $isOnForUser")
         triggerModeCallback(isOnForUser)
     }
 
@@ -136,10 +134,10 @@ class AirplaneModeController(
                         if (isWifiOn) APM_WIFI_BT_NOTIFICATION else APM_BT_NOTIFICATION
                     )
                 }
-                Log.i(TAG, "Enhancement Mode: override and stays ON")
+                Log.i(TAG, "Enhancement Mode: override -> stays ON")
                 return false
             }
-            Log.i(TAG, "Enhancement Mode: override and turns OFF")
+            Log.i(TAG, "Enhancement Mode: override -> turns OFF")
             return true
         }
         // … Else, staying ON only depend on a media profile or a watch being connected or not
@@ -193,10 +191,10 @@ class AirplaneModeController(
                 userContext.setSettingsSecure(APM_USER_TOGGLED_BLUETOOTH, 1)
 
                 if (isBluetoothOn) {
-                    Log.i(TAG, "Enhancement Mode will keep Bluetooth ON when toggling Airplane")
+                    Log.i(TAG, "Enhancement Mode: will now keep Bluetooth ON")
                     sendNotification(APM_BT_ENABLED_NOTIFICATION)
                 } else {
-                    Log.i(TAG, "Enhancement Mode will turn Bluetooth OFF when toggling Airplane")
+                    Log.i(TAG, "Enhancement Mode: will now turn Bluetooth OFF")
                 }
             }
 

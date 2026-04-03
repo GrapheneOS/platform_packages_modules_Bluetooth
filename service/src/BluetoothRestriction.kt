@@ -47,10 +47,10 @@ object BluetoothRestriction {
         isBluetoothAllowed = !hasBluetoothRestriction(context)
 
         if (isBluetoothAllowed == wasBluetoothAllowed) {
-            Log.v(TAG, "onRestrictionChange: Nothing to do. isBluetoothAllowed=$isBluetoothAllowed")
+            Log.v(TAG, "Ignore change to same mode: $isBluetoothAllowed")
             return
         }
-        Log.v(TAG, "onRestrictionChange: $wasBluetoothAllowed -> $isBluetoothAllowed")
+        Log.d(TAG, "onRestrictionChange: $wasBluetoothAllowed -> $isBluetoothAllowed")
         onRestrictionChange()
     }
 

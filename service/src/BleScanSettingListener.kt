@@ -49,15 +49,14 @@ object BleScanSettingListener {
                     val previousValue = isScanAllowed
                     isScanAllowed = getScanSettingValue(resolver)
                     if (isScanAllowed) {
-                        Log.i(TAG, "Ble Scan mode is now allowed. Nothing to do")
+                        Log.v(TAG, "Ignore allowing mode")
                         return
                     } else if (previousValue == isScanAllowed) {
-                        Log.i(TAG, "Ble Scan mode was already considered as false. Discarding")
+                        Log.v(TAG, "Ignore change to same mode: $isScanAllowed")
                         return
-                    } else {
-                        Log.i(TAG, "Trigger callback to disable BLE_ONLY mode")
-                        onScanSettingDisabled()
                     }
+                    Log.i(TAG, "Trigger callback to disable BLE_ON mode")
+                    onScanSettingDisabled()
                 }
             },
         )

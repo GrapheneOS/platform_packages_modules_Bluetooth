@@ -24,7 +24,6 @@ object BackupHelper {
     const val TAG = "BluetoothBackupHelper"
 
     fun sendBroadcast(context: Context) {
-        Log.d(TAG, "Sending broadcast")
         val intent = Intent("com.android.bluetooth.backup.ACTION_BACKUP_DATA")
         intent.component =
             ComponentName(

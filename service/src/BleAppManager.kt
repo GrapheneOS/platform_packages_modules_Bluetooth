@@ -31,7 +31,7 @@ class BleAppManager(
     private inner class ClientDeathRecipient(val packageName: String, val token: IBinder) :
         IBinder.DeathRecipient {
         override fun binderDied() {
-            Log.w(TAG, "Binder is dead - posting the unregister of $packageName")
+            Log.i(TAG, "Remote binder of $packageName is dead - posting unregister")
             post { removeBleApp(ENABLE_DISABLE_REASON_APPLICATION_DIED, token, packageName) }
         }
 
@@ -53,7 +53,7 @@ class BleAppManager(
             return false
         }
         bleApps[token] = deathRec
-        Log.v(TAG, "$header Monitoring lifecycle")
+        Log.d(TAG, "$header Monitoring lifecycle")
         return true
     }
 
@@ -68,9 +68,10 @@ class BleAppManager(
         bleApps.remove(token)
         Log.d(TAG, "$header Lifecycle no longer monitored")
         if (isBleAppPresent()) {
-            Log.v(TAG, "$header other BLE apps are preventing an eventual shutdown $this")
+            Log.d(TAG, "$header Other apps are keeping Bluetooth ON $this")
             return
         }
+        Log.i(TAG, "$header Last app removed: Trigger callback to try to disable BLE_ON")
         onBleAppRemoved(reason, packageName)
     }
 

@@ -49,9 +49,9 @@ object BluetoothDebug {
                         .orElse(BluetoothProperties.snoop_default_mode_values.FILTERED)
                         .toSnoopLogMode()
                 )
-                Log.i(TAG, "Debug option successfully set: snoop_log_mode=FILTERED")
+                Log.d(TAG, "SnoopLog debug option successfully set")
             } catch (e: RuntimeException) {
-                Log.e(TAG, "Failed to snoop debug options. You need to fix SEPolicy", e)
+                Log.e(TAG, "Failed to set snoop debug options", e)
             }
         }
 
@@ -59,9 +59,9 @@ object BluetoothDebug {
         if (Core.PersistLogTagBluetooth().isEmpty() && Core.LogTagBluetooth().isEmpty()) {
             try {
                 Core.LogTagBluetooth("DEBUG")
-                Log.i(TAG, "Debug option successfully set: LogTagBluetooth=DEBUG")
+                Log.d(TAG, "Logcat debug option successfully set")
             } catch (e: RuntimeException) {
-                Log.e(TAG, "Failed to logcat debug options. You need to fix SEPolicy", e)
+                Log.e(TAG, "Failed to set logcat debug options", e)
             }
         }
     }
@@ -89,7 +89,7 @@ class BluetoothService(context: Context) : SystemService(context) {
     private var supervisor: BluetoothSupervisor
 
     init {
-        Log.d(TAG, "Booting now")
+        Log.i(TAG, "Booting now")
         val bluetoothComponent = BluetoothComponent(context)
         // Run BluetoothManagerService on the correct thread even during constructor
         supervisor =
@@ -128,28 +128,28 @@ class BluetoothService(context: Context) : SystemService(context) {
                 .getSystemService(UserManager::class.java)!!
                 .isUserVisible
         if (!isUserVisible) {
-            Log.i(TAG, "onUserStarting($user): Skipping non visible user")
+            Log.v(TAG, "onUserStarting($user): Skipping non visible user")
             return
         }
-        Log.i(TAG, "onUserStarting($user): Initializing for visible user")
+        Log.v(TAG, "onUserStarting($user): Initializing for visible user")
         launchOnServerThread { supervisor.onUserStarting(user.userHandle) }
     }
 
     override fun onUserStopping(user: TargetUser) {
         if (!Flags.switchWhenCurrentUserStop()) {
-            Log.i(TAG, "onUserStopping($user): Not implemented. Flag Disabled")
+            Log.v(TAG, "onUserStopping($user): Not implemented. Flag Disabled")
             return
         }
-        Log.i(TAG, "onUserStopping($user)")
+        Log.v(TAG, "onUserStopping($user)")
         launchOnServerThread { supervisor.onUserStopping(user.userHandle) }
     }
 
     override fun onUserStopped(user: TargetUser) {
-        Log.i(TAG, "onUserStopped($user): Not implemented")
+        Log.v(TAG, "onUserStopped($user): Not implemented")
     }
 
     override fun onUserSwitching(from: TargetUser?, to: TargetUser) {
-        Log.i(TAG, "onUserSwitching($from => $to)")
+        Log.v(TAG, "onUserSwitching($from => $to)")
         launchOnServerThread { supervisor.onUserSwitching(to.userHandle) }
     }
 }

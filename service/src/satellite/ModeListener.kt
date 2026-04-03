@@ -58,11 +58,11 @@ fun initialize(looper: Looper, resolver: ContentResolver, callback: (m: Boolean)
             val previousMode = isOn
             isOn = newMode
             if (previousMode == isOn) {
-                Log.d(TAG, "Ignore satellite mode change because is already: $isOn")
+                Log.v(TAG, "Ignore change to same mode: $isOn")
                 return@initializeRadioModeListener
             }
-            Log.i(TAG, "Trigger callback with state: $isOn")
+            Log.i(TAG, "Trigger callback with mode: $isOn")
             callback(isOn)
         }
-    Log.i(TAG, "Initialized successfully with state: $isOn")
+    Log.i(TAG, "Initialized with mode: $isOn")
 }
