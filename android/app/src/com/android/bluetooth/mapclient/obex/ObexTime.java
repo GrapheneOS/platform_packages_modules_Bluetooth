@@ -18,7 +18,7 @@ package com.android.bluetooth.mapclient;
 
 import android.annotation.SuppressLint;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -134,7 +134,7 @@ public final class ObexTime {
                 GregorianCalendar.from(ZonedDateTime.ofInstant(mInstant, ZoneId.systemDefault()));
 
         /* note that months are numbered stating from 0 */
-        return Utils.formatSimple(
+        return Util.formatSimple(
                 "%04d%02d%02dT%02d%02d%02d",
                 cal.get(Calendar.YEAR),
                 cal.get(Calendar.MONTH) + 1,

@@ -16,7 +16,7 @@
 
 package com.android.bluetooth;
 
-import static com.android.bluetooth.Utils.formatSimple;
+import static com.android.bluetooth.Util.formatSimple;
 
 import static com.google.common.truth.Truth.assertThat;
 

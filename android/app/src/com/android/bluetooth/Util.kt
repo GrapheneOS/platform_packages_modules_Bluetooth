@@ -851,6 +851,10 @@ object Util {
         return this?.contains(value) ?: false
     }
 
+    /** @see BluetoothUtils.formatSimple */
+    @JvmStatic
+    fun formatSimple(format: String, vararg args: Any?) = BluetoothUtils.formatSimple(format, *args)
+
     /** Execute a remote callback without propagating the RemoteException of a dead app */
     @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
 

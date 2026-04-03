@@ -22,7 +22,6 @@ import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
 import static java.util.Objects.requireNonNull;
 
-import android.annotation.NonNull;
 import android.annotation.RequiresPermission;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -426,12 +425,5 @@ public final class Utils {
             array[i] = array[j];
             array[j] = tmp;
         }
-    }
-
-    /**
-     * @see android.bluetooth.BluetoothUtils.formatSimple
-     */
-    public static @NonNull String formatSimple(@NonNull String format, Object... args) {
-        return android.bluetooth.BluetoothUtils.formatSimple(format, args);
     }
 }

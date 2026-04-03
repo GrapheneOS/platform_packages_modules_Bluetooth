@@ -4667,7 +4667,7 @@ public class AdapterService extends Service {
                         + (" rxTime = " + rxTime)
                         + (" idleTime = " + idleTime)
                         + (" energyUsed = " + energyUsed)
-                        + (" ctrlState = " + Utils.formatSimple("0x%08x", ctrlState))
+                        + (" ctrlState = " + Util.formatSimple("0x%08x", ctrlState))
                         + (" traffic = " + Arrays.toString(data)));
     }
 
