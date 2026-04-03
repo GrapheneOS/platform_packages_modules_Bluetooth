@@ -25,7 +25,7 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
 import static com.android.bluetooth.Util.BD_ADDR_LEN;
-import static com.android.bluetooth.Utils.TYPED_BD_ADDR_LEN;
+import static com.android.bluetooth.Util.TYPED_BD_ADDR_LEN;
 
 import android.annotation.NonNull;
 import android.app.BroadcastOptions;

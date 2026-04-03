@@ -92,6 +92,7 @@ object Util {
     private const val DEFAULT_TEMP_ALLOW_LIST_DURATION_MS = 20_000L
 
     const val BD_ADDR_LEN = 6 // bytes
+    const val TYPED_BD_ADDR_LEN = 7 // bytes
     private const val BD_UUID_LEN = 16 // bytes
 
     private const val MICROS_PER_UNIT = 625
