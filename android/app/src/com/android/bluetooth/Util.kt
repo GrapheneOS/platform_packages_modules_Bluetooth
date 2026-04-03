@@ -40,12 +40,14 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
 import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
 import android.content.AttributionSource
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.GET_PERMISSIONS
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -59,6 +61,7 @@ import android.permission.PermissionManager
 import android.permission.PermissionManager.PERMISSION_GRANTED
 import android.permission.PermissionManager.PERMISSION_HARD_DENIED
 import android.provider.DeviceConfig
+import android.provider.Telephony
 import android.sysprop.bluetooth.Ble
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
@@ -849,6 +852,35 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    /**
+     * Move a message to the given folder.
+     *
+     * @param context the context to use
+     * @param uri the message to move
+     * @param messageSent if the message is SENT or FAILED
+     * @return true if the operation succeeded
+     */
+    @JvmStatic
+    fun moveMessageToFolder(context: Context, uri: Uri?, messageSent: Boolean): Boolean {
+        if (uri == null) {
+            return false
+        }
+
+        val values = ContentValues(3)
+        if (messageSent) {
+            values.put(Telephony.Sms.READ, 1)
+            values.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+        } else {
+            values.put(Telephony.Sms.READ, 0)
+            values.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED)
+        }
+        values.put(Telephony.Sms.ERROR_CODE, 0)
+
+        return 1 ==
+            BluetoothMethodProxy.getInstance()
+                .contentResolverUpdate(context.contentResolver, uri, values, null, null)
     }
 
     /**

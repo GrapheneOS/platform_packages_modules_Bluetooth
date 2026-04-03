@@ -54,7 +54,6 @@ import android.util.Xml;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapContract.MessageColumns;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
@@ -3756,7 +3755,7 @@ public class BluetoothMapContentObserver {
             if (!msgInfo.failedSent) {
                 Log.d(TAG, "actionMessageSent: result OK");
                 if (msgInfo.transparent == 0) {
-                    if (!Utils.moveMessageToFolder(context, msgInfo.uri, true)) {
+                    if (!Util.moveMessageToFolder(context, msgInfo.uri, true)) {
                         Log.w(TAG, "Failed to move " + msgInfo.uri + " to SENT");
                     }
                 } else {
@@ -3788,7 +3787,7 @@ public class BluetoothMapContentObserver {
                     sendEvent(evt);
                 } else {
                     if (msgInfo.transparent == 0) {
-                        if (!Utils.moveMessageToFolder(context, msgInfo.uri, false)) {
+                        if (!Util.moveMessageToFolder(context, msgInfo.uri, false)) {
                             Log.w(TAG, "Failed to move " + msgInfo.uri + " to FAILED");
                         }
                     } else {
@@ -3964,7 +3963,7 @@ public class BluetoothMapContentObserver {
         if (result == Activity.RESULT_OK) {
             Log.d(TAG, "actionSmsSentDisconnected: result OK");
             if (transparent == 0) {
-                if (!Utils.moveMessageToFolder(context, uri, true)) {
+                if (!Util.moveMessageToFolder(context, uri, true)) {
                     Log.d(TAG, "Failed to move " + uri + " to SENT");
                 }
             } else {
@@ -3977,7 +3976,7 @@ public class BluetoothMapContentObserver {
             } else */
             {
                 if (transparent == 0) {
-                    if (!Utils.moveMessageToFolder(context, uri, false)) {
+                    if (!Util.moveMessageToFolder(context, uri, false)) {
                         Log.d(TAG, "Failed to move " + uri + " to FAILED");
                     }
                 } else {
@@ -4049,7 +4048,7 @@ public class BluetoothMapContentObserver {
                     if (msgInfo == null || !msgInfo.resend) {
                         continue;
                     }
-                    Utils.moveMessageToFolder(mContext, msgInfo.uri, false);
+                    Util.moveMessageToFolder(mContext, msgInfo.uri, false);
                 } while (c.moveToNext());
             }
         } catch (SQLiteException e) {
