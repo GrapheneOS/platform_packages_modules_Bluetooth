@@ -89,6 +89,7 @@ public:
   virtual void TearDown(void) override {
     ReleasePacs(std::move(pacs_));
     reset_mock_btm_client_interface();
+    gatt::SetMockBtaGattServerInterface(nullptr);
   }
 };
 

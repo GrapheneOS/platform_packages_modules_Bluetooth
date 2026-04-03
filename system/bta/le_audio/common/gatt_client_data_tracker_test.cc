@@ -67,7 +67,10 @@ public:
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
   }
 
-  void TearDown(void) override { reset_mock_btm_client_interface(); }
+  void TearDown(void) override {
+    reset_mock_btm_client_interface();
+    gatt::SetMockBtaGattServerInterface(nullptr);
+  }
 };
 
 TEST_F(GattClientDataTrackerTest, ConnectDisconnect) {

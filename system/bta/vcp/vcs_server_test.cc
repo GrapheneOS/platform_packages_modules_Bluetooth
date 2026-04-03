@@ -84,6 +84,7 @@ public:
   void TearDown(void) override {
     ReleaseVcsServer(std::move(vcs_));
     reset_mock_btm_client_interface();
+    gatt::SetMockBtaGattServerInterface(nullptr);
   }
 };
 

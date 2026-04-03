@@ -138,7 +138,7 @@ protected:
   }
 
   void TearDown() override {
-    gatt::SetMockBtaGattInterface(nullptr);
+    gatt::SetMockBtaGattServerInterface(nullptr);
     bluetooth::manager::SetMockBtmInterface(nullptr);
   }
 

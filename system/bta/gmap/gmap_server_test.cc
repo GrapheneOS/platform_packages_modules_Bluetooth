@@ -60,6 +60,8 @@ public:
     EXPECT_CALL(gatt_server_interface, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
     GmapServer::Initialize(role, UGG_feature);
   }
+
+  void TearDown() override { gatt::SetMockBtaGattServerInterface(nullptr); }
 };
 
 TEST_F(GmapServerTest, test_get_role) { ASSERT_EQ(GmapServer::GetRole(), role); }
