@@ -1425,10 +1425,10 @@ void LeAudioDevice::GetDeviceModelName(void) {
 
 // TODO: will remove when Flags.leaudioAllowlistRefactor() publish
 void LeAudioDevice::UpdateDeviceAllowlistFlag(void) {
-  char allow_list[PROPERTY_VALUE_MAX] = {0};
   GetDeviceModelName();
-  osi_property_get(kLeAudioDeviceAllowListProp, allow_list, "");
-  if (allow_list[0] == '\0' || model_name_ == "") {
+  std::string allow_list =
+          bluetooth::os::GetSystemProperty(kLeAudioDeviceAllowListProp).value_or("");
+  if (allow_list.empty() || model_name_ == "") {
     // if device allow list is empty or no remote model name available
     // return allowlist_flag_ as default false
     return;

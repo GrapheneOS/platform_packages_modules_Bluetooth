@@ -18,6 +18,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
@@ -25,6 +26,7 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <optional>
 
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_storage.h"
@@ -440,22 +442,14 @@ static void unregister_vse();
 static void ConfigureBqr(const BqrConfiguration& bqr_config);
 
 static void EnableDisableBtQualityReport(bool enable) {
-  char bqr_prop_evtmask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_interval_ms[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_vnd_quality_mask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_vnd_trace_mask[PROPERTY_VALUE_MAX] = {0};
-  char bqr_prop_interval_multiple[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(kpPropertyEventMask, bqr_prop_evtmask, "");
-  osi_property_get(kpPropertyMinReportIntervalMs, bqr_prop_interval_ms, "");
-  osi_property_get(kpPropertyVndQualityMask, bqr_prop_vnd_quality_mask, "");
-  osi_property_get(kpPropertyVndTraceMask, bqr_prop_vnd_trace_mask, "");
-  osi_property_get(kpPropertyIntervalMultiple, bqr_prop_interval_multiple, "");
+  auto event_mask_str = bluetooth::os::GetSystemProperty(kpPropertyEventMask);
+  auto interval_ms_str = bluetooth::os::GetSystemProperty(kpPropertyMinReportIntervalMs);
 
-  if (strlen(bqr_prop_evtmask) == 0 || strlen(bqr_prop_interval_ms) == 0) {
+  if (!event_mask_str || !interval_ms_str) {
     log::warn(
             "Bluetooth Quality Report is disabled. bqr_prop_evtmask: {}, "
             "bqr_prop_interval_ms: {}",
-            bqr_prop_evtmask, bqr_prop_interval_ms);
+            event_mask_str.value_or(""), interval_ms_str.value_or(""));
     return;
   }
 
@@ -463,11 +457,15 @@ static void EnableDisableBtQualityReport(bool enable) {
 
   if (enable) {
     bqr_config.report_action = REPORT_ACTION_ADD;
-    bqr_config.quality_event_mask = static_cast<uint32_t>(atoi(bqr_prop_evtmask));
-    bqr_config.minimum_report_interval_ms = static_cast<uint16_t>(atoi(bqr_prop_interval_ms));
-    bqr_config.vnd_quality_mask = static_cast<uint32_t>(atoi(bqr_prop_vnd_quality_mask));
-    bqr_config.vnd_trace_mask = static_cast<uint32_t>(atoi(bqr_prop_vnd_trace_mask));
-    bqr_config.report_interval_multiple = static_cast<uint32_t>(atoi(bqr_prop_interval_multiple));
+    bqr_config.quality_event_mask =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyEventMask, kQualityEventMaskAllOff);
+    bqr_config.minimum_report_interval_ms = bluetooth::os::GetSystemPropertyUint32(
+            kpPropertyMinReportIntervalMs, kMinReportIntervalNoLimit);
+    bqr_config.vnd_quality_mask =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyVndQualityMask, 0);
+    bqr_config.vnd_trace_mask = bluetooth::os::GetSystemPropertyUint32(kpPropertyVndTraceMask, 0);
+    bqr_config.report_interval_multiple =
+            bluetooth::os::GetSystemPropertyUint32(kpPropertyIntervalMultiple, 0);
     register_vse();
     kpBqrEventQueue.Clear();
   } else {
@@ -643,10 +641,10 @@ static void ConfigBqrA2dpScoThreshold() {
   uint16_t a2dp_choppy_threshold = 0;
   uint16_t sco_choppy_threshold = 0;
 
-  char bqr_prop_threshold[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get(kpPropertyChoppyThreshold, bqr_prop_threshold, "");
+  std::string bqr_prop_threshold =
+          bluetooth::os::GetSystemProperty(kpPropertyChoppyThreshold).value_or("");
 
-  sscanf(bqr_prop_threshold, "%hu,%hu", &a2dp_choppy_threshold, &sco_choppy_threshold);
+  sscanf(bqr_prop_threshold.c_str(), "%hu,%hu", &a2dp_choppy_threshold, &sco_choppy_threshold);
 
   log::info("a2dp_choppy_threshold: {}, sco_choppy_threshold: {}", a2dp_choppy_threshold,
             sco_choppy_threshold);

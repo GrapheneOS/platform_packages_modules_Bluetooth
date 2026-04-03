@@ -33,6 +33,7 @@
 #include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/metric_id_api.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/bt_octets.h>
@@ -198,13 +199,11 @@ struct ConfigInterfaceImpl : bluetooth::core::ConfigInterface {
   bool isRestrictedMode() override { return is_restricted_mode(); }
 
   bool isA2DPOffloadEnabled() override {
-    char value_sup[PROPERTY_VALUE_MAX] = {'\0'};
-    char value_dis[PROPERTY_VALUE_MAX] = {'\0'};
-
-    osi_property_get("ro.bluetooth.a2dp_offload.supported", value_sup, "false");
-    osi_property_get("persist.bluetooth.a2dp_offload.disabled", value_dis, "false");
-    auto a2dp_offload_enabled =
-            (strcmp(value_sup, "true") == 0) && (strcmp(value_dis, "false") == 0);
+    bool value_sup =
+            bluetooth::os::GetSystemPropertyBool("ro.bluetooth.a2dp_offload.supported", false);
+    bool value_dis =
+            bluetooth::os::GetSystemPropertyBool("persist.bluetooth.a2dp_offload.disabled", false);
+    auto a2dp_offload_enabled = value_sup && !value_dis;
     log::verbose("a2dp_offload.enable = {}", a2dp_offload_enabled);
 
     return a2dp_offload_enabled;

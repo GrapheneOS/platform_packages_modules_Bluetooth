@@ -1244,9 +1244,7 @@ void bta_av_str_opened(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 
   // This code is used to pass PTS TC for AVDTP ABORT
-  char value[PROPERTY_VALUE_MAX] = {0};
-  if ((osi_property_get("bluetooth.pts.force_a2dp_abort", value, "false")) &&
-      (!strcmp(value, "true"))) {
+  if (bluetooth::os::GetSystemPropertyBool("bluetooth.pts.force_a2dp_abort", false)) {
     log::error("Calling AVDT_AbortReq");
     AVDT_AbortReq(p_scb->avdt_handle);
   }
