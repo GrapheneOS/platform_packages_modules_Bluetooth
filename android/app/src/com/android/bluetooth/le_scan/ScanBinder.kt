@@ -78,14 +78,14 @@ class ScanBinder(
             Flags.checkScanHardwareResourcesAvailabilityInBinder() &&
                 !isHardwareResourcesAvailableForScan(source, settings)
         ) {
-            callback.onScannerRegistered(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES, -1)
+            callback.onScannerRegistered(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
             return
         }
 
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
-            callback.onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR, -1)
+            callback.onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR)
             return
         }
 
@@ -99,7 +99,7 @@ class ScanBinder(
         if (Flags.earlyRejectUnauthorizedScans() && !hasDisavowedLocationOrHasPermission(source)) {
             val app = adapterService.appNameOrUnknown(source.uid)
             Log.w(TAG, "$app requested to scan but does not have location permission")
-            callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED, -1)
+            callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
             return
         }
 
@@ -112,11 +112,11 @@ class ScanBinder(
                 settings,
                 filters,
             )
-        } ?: run { callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED, -1) }
+        } ?: run { callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) }
     }
 
-    override fun unregisterScanner(scannerId: Int, source: AttributionSource) {
-        getController(source, "unregisterScanner")?.post { unregisterScanner(scannerId) }
+    override fun unregisterScanner(callback: IScannerCallback, source: AttributionSource) {
+        getController(source, "unregisterScanner")?.post { unregisterScanner(callback) }
     }
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
@@ -170,17 +170,17 @@ class ScanBinder(
         return ScanCallback.NO_ERROR
     }
 
-    override fun stopScan(scannerId: Int, source: AttributionSource) {
-        getController(source, "stopScan")?.post { stopScan(scannerId) }
+    override fun stopScan(callback: IScannerCallback, source: AttributionSource) {
+        getController(source, "stopScan")?.post { stopScan(callback) }
     }
 
     override fun stopScanForIntent(intent: PendingIntent, source: AttributionSource) {
         getController(source, "stopScanForIntent")?.post { stopScan(intent) }
     }
 
-    override fun flushPendingBatchResults(scannerId: Int, source: AttributionSource) {
+    override fun flushPendingBatchResults(callback: IScannerCallback, source: AttributionSource) {
         getController(source, "flushPendingBatchResults")?.post {
-            flushPendingBatchResults(scannerId)
+            flushPendingBatchResults(callback)
         }
     }
 

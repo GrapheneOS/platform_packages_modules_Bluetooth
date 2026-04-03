@@ -21,7 +21,7 @@ import android.bluetooth.le.ScanResult;
 /** Callback definitions for interacting with Advertiser */
 @JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface IScannerCallback {
-    void onScannerRegistered(in int status, in int scannerId);
+    void onScannerRegistered(in int status);
 
     void onScanResult(in ScanResult scanResult);
     void onBatchScanResults(in List<ScanResult> batchResults);

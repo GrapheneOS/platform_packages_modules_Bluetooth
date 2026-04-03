@@ -541,7 +541,7 @@ public class ScanController {
             return;
         }
         if (app.getCallback() != null) {
-            callbackToApp(() -> app.getCallback().onScannerRegistered(status, scannerId));
+            callbackToApp(() -> app.getCallback().onScannerRegistered(status));
         }
         if (status != ScanCallback.NO_ERROR) {
             unregisterScanner(scannerId);
@@ -882,7 +882,7 @@ public class ScanController {
                 && !hasPrivilegedPermission) {
             Log.e(TAG, "registerAndStartScan(): " + appScanStats + " is scanning too frequently");
             try {
-                callback.onScannerRegistered(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY, -1);
+                callback.onScannerRegistered(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY);
             } catch (RemoteException e) {
                 Log.e(TAG, "registerAndStartScan(): Exception: " + e);
             }
@@ -919,6 +919,15 @@ public class ScanController {
                 mScannerMap.addWithCallback(
                         source, workSource, callback, settings, filters, isInternal);
         mScanManager.registerScanner(app.getUuid());
+    }
+
+    public void unregisterScanner(IScannerCallback callback) {
+        enforceScanThread();
+        Log.d(TAG, "unregisterScanner(callback=" + callback + ")");
+        var app = mScannerMap.getByCallback(callback);
+        if (app != null) {
+            unregisterScanner(app.getScannerId());
+        }
     }
 
     public void unregisterScanner(int scannerId) {
@@ -1086,6 +1095,14 @@ public class ScanController {
         mScanManager.startScan(client);
     }
 
+    void flushPendingBatchResults(IScannerCallback callback) {
+        enforceScanThread();
+        var app = mScannerMap.getByCallback(callback);
+        if (app != null) {
+            flushPendingBatchResults(app.getScannerId());
+        }
+    }
+
     void flushPendingBatchResults(int scannerId) {
         enforceScanThread();
         var client = ScanUtil.findById(mScanManager.getBatchScanQueue(), scannerId);
@@ -1096,7 +1113,15 @@ public class ScanController {
         mScanManager.flushBatchScanResults(client);
     }
 
-    public void stopScan(int scannerId) {
+    public void stopScan(IScannerCallback callback) {
+        enforceScanThread();
+        var app = mScannerMap.getByCallback(callback);
+        if (app != null) {
+            stopScan(app.getScannerId());
+        }
+    }
+
+    private void stopScan(int scannerId) {
         enforceScanThread();
         int regularScanQueueSize = mScanManager.getRegularScanQueue().size();
         int batchScanQueueSize = mScanManager.getBatchScanQueue().size();
