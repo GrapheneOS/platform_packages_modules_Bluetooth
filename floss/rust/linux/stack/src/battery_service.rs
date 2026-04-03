@@ -7,7 +7,7 @@ use crate::bluetooth_gatt::{
     IBluetoothGattCallback,
 };
 use crate::callbacks::Callbacks;
-use crate::{uuid, APIMessage, BluetoothAPI, Message, RPCProxy};
+use crate::{APIMessage, BluetoothAPI, Message, RPCProxy, uuid};
 use bt_topshim::btif::{BtTransport, DisplayAddress, RawAddress, Uuid};
 use bt_topshim::profiles::gatt::{GattStatus, LePhy};
 use log::{debug, info};

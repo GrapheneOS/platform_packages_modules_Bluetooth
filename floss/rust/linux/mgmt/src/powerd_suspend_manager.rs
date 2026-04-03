@@ -1,5 +1,5 @@
-use btstack::suspend::{ISuspendCallback, SuspendType};
 use btstack::RPCProxy;
+use btstack::suspend::{ISuspendCallback, SuspendType};
 use dbus::channel::MatchingReceiver;
 use dbus::message::MatchRule;
 use dbus::nonblock::SyncConnection;
@@ -9,11 +9,11 @@ use protobuf::{CodedInputStream, CodedOutputStream, Message};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::dbus_iface::{export_suspend_callback_dbus_intf, SuspendDBus};
+use crate::dbus_iface::{SuspendDBus, export_suspend_callback_dbus_intf};
 use crate::service_watcher::ServiceWatcher;
 use crate::suspend::{
-    suspend_imminent, RegisterSuspendDelayReply, RegisterSuspendDelayRequest, SuspendDone,
-    SuspendImminent, SuspendReadinessInfo,
+    RegisterSuspendDelayReply, RegisterSuspendDelayRequest, SuspendDone, SuspendImminent,
+    SuspendReadinessInfo, suspend_imminent,
 };
 
 const POWERD_SERVICE: &str = "org.chromium.PowerManager";

@@ -261,8 +261,8 @@ mod tests {
     const OFFSET: u32 = 12;
     const WRITE_REQUEST_TYPE: GattWriteRequestType = GattWriteRequestType::Prepare { offset: 7 };
 
-    fn initialize_manager_with_connection(
-    ) -> (Rc<CallbackTransactionManager>, UnboundedReceiver<MockCallbackEvents>) {
+    fn initialize_manager_with_connection()
+    -> (Rc<CallbackTransactionManager>, UnboundedReceiver<MockCallbackEvents>) {
         let (callbacks, callbacks_rx) = MockCallbacks::new();
         let callback_manager = Rc::new(CallbackTransactionManager::new(Rc::new(callbacks)));
         (callback_manager, callbacks_rx)

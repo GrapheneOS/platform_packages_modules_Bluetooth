@@ -7,14 +7,14 @@ use std::time::Duration;
 use crate::bt_adv::AdvSet;
 use crate::bt_gatt::AuthReq;
 use crate::callbacks::{BtGattCallback, BtGattServerCallback};
-use crate::{console_red, console_yellow, print_error, print_info, ClientContext};
+use crate::{ClientContext, console_red, console_yellow, print_error, print_info};
 use bt_topshim::btif::{
-    BtConnectionState, BtDiscMode, BtStatus, BtTransport, RawAddress, Uuid, INVALID_RSSI,
+    BtConnectionState, BtDiscMode, BtStatus, BtTransport, INVALID_RSSI, RawAddress, Uuid,
 };
+use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::gatt::{GattStatus, LePhy};
 use bt_topshim::profiles::hid_host::BthhReportType;
 use bt_topshim::profiles::sdp::{BtSdpMpsRecord, BtSdpRecord};
-use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::syslog::Level;
 use btstack::battery_manager::IBatteryManager;
 use btstack::bluetooth::{BluetoothDevice, IBluetooth};
@@ -1973,11 +1973,19 @@ impl CommandHandler {
                 };
 
                 if status != BtStatus::Success {
-                    return Err(CommandError::Failed(format!("Failed to create socket with status={:?} against {}, type {}, with psm/uuid {}",
-                        status, addr, sock_type, psm_or_uuid)));
+                    return Err(CommandError::Failed(format!(
+                        "Failed to create socket with status={:?} against {}, type {}, with psm/uuid {}",
+                        status, addr, sock_type, psm_or_uuid
+                    )));
                 } else {
-                    print_info!("Called create socket with result ({:?}, {}) against {}, type {}, with psm/uuid {}",
-                    status, id, addr, sock_type, psm_or_uuid);
+                    print_info!(
+                        "Called create socket with result ({:?}, {}) against {}, type {}, with psm/uuid {}",
+                        status,
+                        id,
+                        addr,
+                        sock_type,
+                        psm_or_uuid
+                    );
                 }
             }
             "close" => {

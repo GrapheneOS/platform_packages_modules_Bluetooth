@@ -94,10 +94,10 @@ fn handle_find_information_request_long<'a>(
 mod test {
     use crate::core::uuid::Uuid;
     use crate::gatt::ids::TransportIndex;
+    use crate::gatt::server::AttHandle;
     use crate::gatt::server::att_client::AttClient;
     use crate::gatt::server::gatt_database::AttPermissions;
     use crate::gatt::server::test::test_att_db::new_test_database;
-    use crate::gatt::server::AttHandle;
     use crate::packets::att;
 
     use super::*;

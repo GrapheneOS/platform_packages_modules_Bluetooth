@@ -35,7 +35,9 @@ impl IsolationManager {
         info!("associating server {server_id:?} with advertising set {advertiser_id:?}");
         let old = self.advertiser_to_server.insert(advertiser_id, server_id);
         if let Some(old) = old {
-            error!("new server {server_id:?} associated with same advertiser {advertiser_id:?}, displacing old server {old:?}");
+            error!(
+                "new server {server_id:?} associated with same advertiser {advertiser_id:?}, displacing old server {old:?}"
+            );
         }
     }
 
@@ -86,7 +88,9 @@ impl IsolationManager {
         info!("connection is isolated to server {server_id:?}");
         let old = self.transport_to_server.insert(tcb_idx, server_id);
         if old.is_some() {
-            error!("new server {server_id:?} on transport {tcb_idx:?} displacing existing server {server_id:?}")
+            error!(
+                "new server {server_id:?} on transport {tcb_idx:?} displacing existing server {server_id:?}"
+            )
         }
     }
 

@@ -282,7 +282,8 @@ impl Context {
                 return Err(Error::InvalidCodec);
             }
         }
-        info!("init encoder done [sample_rate:{} bits_per_sample:{} frame_duration:{} interval:{} bitrate_inx:{} mtu:{} lastBitrate:{} handle:{:?}]",
+        info!(
+            "init encoder done [sample_rate:{} bits_per_sample:{} frame_duration:{} interval:{} bitrate_inx:{} mtu:{} lastBitrate:{} handle:{:?}]",
             sampling_freq,
             bits_per_sample,
             frame_duration,

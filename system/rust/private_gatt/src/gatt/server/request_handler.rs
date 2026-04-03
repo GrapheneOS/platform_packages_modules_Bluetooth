@@ -127,7 +127,7 @@ mod test {
         GattCharacteristicWithHandle, GattDatabase, GattServiceWithHandle,
     };
     use crate::gatt::server::request_handler::AttRequestHandler;
-    use crate::gatt::server::test::test_att_db::{new_test_database, TestDatastore};
+    use crate::gatt::server::test::test_att_db::{TestDatastore, new_test_database};
     use crate::packets::att;
     use pdl_runtime::Packet;
 

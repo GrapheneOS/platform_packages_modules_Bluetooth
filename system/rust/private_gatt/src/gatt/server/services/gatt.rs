@@ -171,7 +171,7 @@ mod test {
     use crate::gatt::mocks::mock_datastore::MockDatastore;
     use crate::gatt::server::att_client::{AttClient, WeakAttClient};
     use crate::gatt::server::gatt_database::{
-        GattDatabase, CHARACTERISTIC_UUID, PRIMARY_SERVICE_DECLARATION_UUID,
+        CHARACTERISTIC_UUID, GattDatabase, PRIMARY_SERVICE_DECLARATION_UUID,
     };
     use crate::packets::att;
     use crate::utils::task::{block_on_locally, try_await};

@@ -745,8 +745,8 @@ mod test {
     use super::*;
 
     use googletest::prelude::*;
-    use std::sync::atomic::AtomicBool;
     use std::sync::Weak;
+    use std::sync::atomic::AtomicBool;
     use std::time::Duration;
     use tokio::sync::{broadcast, mpsc, oneshot};
     use tokio::time::timeout;

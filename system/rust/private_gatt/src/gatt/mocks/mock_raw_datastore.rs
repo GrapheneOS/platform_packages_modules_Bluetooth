@@ -6,7 +6,7 @@ use crate::gatt::ids::{AttHandle, TransportIndex};
 use crate::packets::att::AttErrorCode;
 use async_trait::async_trait;
 use log::info;
-use tokio::sync::mpsc::{self, unbounded_channel, UnboundedReceiver};
+use tokio::sync::mpsc::{self, UnboundedReceiver, unbounded_channel};
 use tokio::sync::oneshot;
 
 /// Routes calls to RawGattDatastore into a channel of MockRawDatastoreEvents

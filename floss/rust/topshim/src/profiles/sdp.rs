@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::vec::Vec;
 
 use crate::bindings::root as bindings;
-use crate::btif::{ascii_to_string, ptr_to_vec, BluetoothInterface, BtStatus, RawAddress, Uuid};
+use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid, ascii_to_string, ptr_to_vec};
 use crate::topstack::get_dispatchers;
 use crate::utils::{LTCheckedPtr, LTCheckedPtrMut};
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial_tuple, log_args};

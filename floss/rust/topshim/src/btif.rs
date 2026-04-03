@@ -630,9 +630,9 @@ impl TryFrom<Vec<u8>> for Uuid {
                 uu.copy_from_slice(&value[0..16]);
                 Ok(Uuid::from(uu))
             }
-            _ => {
-                Err("Vector size must be exactly 2 (16 bit UUID), 4 (32 bit UUID), or 16 (128 bit UUID).")
-            }
+            _ => Err(
+                "Vector size must be exactly 2 (16 bit UUID), 4 (32 bit UUID), or 16 (128 bit UUID).",
+            ),
         }
     }
 }
@@ -711,6 +711,7 @@ impl Uuid {
     }
 }
 
+#[rustfmt::skip]
 /// Formats this UUID to a human-readable representation.
 impl Display for Uuid {
     fn fmt(&self, f: &mut Formatter) -> Result {

@@ -4,6 +4,7 @@ use bt_topshim::btif::{
     BtAddrType, BtBondState, BtConnectionState, BtDeviceType, BtDiscMode, BtPropertyType, BtStatus,
     BtTransport, BtVendorProductInfo, DisplayAddress, PairingVariant, RawAddress, Uuid,
 };
+use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::a2dp::{
     A2dpCodecBitsPerSample, A2dpCodecChannelMode, A2dpCodecConfig, A2dpCodecIndex,
     A2dpCodecSampleRate, PresentationPosition,
@@ -23,7 +24,6 @@ use bt_topshim::profiles::sdp::{
     SupportedDependencies, SupportedFormatsList, SupportedScenarios,
 };
 use bt_topshim::profiles::socket::SocketType;
-use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::syslog::Level;
 
 use btstack::battery_manager::{Battery, BatterySet, IBatteryManager, IBatteryManagerCallback};

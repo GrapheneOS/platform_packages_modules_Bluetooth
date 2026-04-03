@@ -5,8 +5,9 @@ use bt_topshim::btif::{
     BtAclState, BtAddrType, BtBondState, BtConnectionDirection, BtConnectionState, BtDeviceType,
     BtDiscMode, BtDiscoveryState, BtHciErrorCode, BtPinCode, BtPropertyType, BtScanMode, BtState,
     BtStatus, BtThreadEvent, BtTransport, BtVendorProductInfo, DisplayAddress, DisplayUuid,
-    PairingVariant, RawAddress, ToggleableProfile, Uuid, INVALID_RSSI,
+    INVALID_RSSI, PairingVariant, RawAddress, ToggleableProfile, Uuid,
 };
+use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::gatt::GattStatus;
 use bt_topshim::profiles::hfp::EscoCodingFormat;
 use bt_topshim::profiles::hid_host::{
@@ -14,7 +15,6 @@ use bt_topshim::profiles::hid_host::{
     BthhStatus, HHCallbacks, HHCallbacksDispatcher, HidHost,
 };
 use bt_topshim::profiles::sdp::{BtSdpRecord, Sdp, SdpCallbacks, SdpCallbacksDispatcher};
-use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::{controller, metrics, sysprop, topstack};
 
 use bt_utils::array_utils;
@@ -43,12 +43,12 @@ use crate::bluetooth_admin::BluetoothAdminPolicyHelper;
 use crate::bluetooth_gatt::{
     BluetoothGatt, GattActions, IBluetoothGatt, IScannerCallback, ScanResult,
 };
-use crate::bluetooth_media::{BluetoothMedia, MediaActions, LEA_UNKNOWN_GROUP_ID};
+use crate::bluetooth_media::{BluetoothMedia, LEA_UNKNOWN_GROUP_ID, MediaActions};
 use crate::callbacks::Callbacks;
 use crate::socket_manager::SocketActions;
 use crate::suspend::SuspendActions;
 use crate::uuid::{Profile, UuidHelper};
-use crate::{make_message_dispatcher, APIMessage, BluetoothAPI, Message, RPCProxy, SuspendMode};
+use crate::{APIMessage, BluetoothAPI, Message, RPCProxy, SuspendMode, make_message_dispatcher};
 
 pub(crate) const FLOSS_VER: u16 = 0x0001;
 const DEFAULT_DISCOVERY_TIMEOUT_MS: u64 = 12800;
@@ -482,7 +482,10 @@ impl BluetoothDeviceContext {
             }
             // both link transport and the default transport are Auto.
             _ => {
-                warn!("Unable to decide the transport! Set current connection states bredr({:?}), ble({:?}) to {:?}", self.bredr_acl_state, self.ble_acl_state, *state);
+                warn!(
+                    "Unable to decide the transport! Set current connection states bredr({:?}), ble({:?}) to {:?}",
+                    self.bredr_acl_state, self.ble_acl_state, *state
+                );
                 if self.bredr_acl_state == *state && self.ble_acl_state == *state {
                     return false;
                 }
@@ -2354,7 +2357,9 @@ impl IBluetooth for Bluetooth {
 
         // Checks if the duration is valid.
         if mode == BtDiscMode::LimitedDiscoverable && (duration > 60 || duration == 0) {
-            warn!("Invalid duration for setting the device into limited discoverable mode. The valid duration is 1~60 seconds.");
+            warn!(
+                "Invalid duration for setting the device into limited discoverable mode. The valid duration is 1~60 seconds."
+            );
             return false;
         }
 
@@ -2576,11 +2581,7 @@ impl IBluetooth for Bluetooth {
         self.remote_devices
             .values()
             .filter_map(|d| {
-                if d.bond_state == BtBondState::Bonded {
-                    Some(d.info.clone())
-                } else {
-                    None
-                }
+                if d.bond_state == BtBondState::Bonded { Some(d.info.clone()) } else { None }
             })
             .collect()
     }

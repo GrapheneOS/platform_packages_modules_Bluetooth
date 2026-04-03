@@ -1516,7 +1516,9 @@ impl SoftwareRotationAdvertiseManagerImpl {
                         break SoftwareRotationAdvertiseState::Stopped;
                     };
                     let Some(info) = self.adv_info.get(&id) else {
-                        error!("start_next_advertising: Unknown ID, which means queue is not refreshed!");
+                        error!(
+                            "start_next_advertising: Unknown ID, which means queue is not refreshed!"
+                        );
                         continue;
                     };
                     self.gatt.lock().unwrap().advertiser.start_advertising_set(
@@ -1556,11 +1558,7 @@ impl SoftwareRotationAdvertiseManagerImpl {
         let current_is_enabled = {
             let now = Instant::now();
             if let Some(info) = self.adv_info.get(&current_id) {
-                if info.enabled {
-                    info.expire_time.is_none_or(|t| t >= now)
-                } else {
-                    false
-                }
+                if info.enabled { info.expire_time.is_none_or(|t| t >= now) } else { false }
             } else {
                 false
             }
@@ -1624,11 +1622,7 @@ impl AdvertiseManagerOps for SoftwareRotationAdvertiseManagerImpl {
 /// None means never timeout.
 fn gen_expire_time_from_now(duration: i32) -> Option<Instant> {
     let duration = clamp(duration, 0, 0xffff) as u64;
-    if duration != 0 {
-        Some(Instant::now() + Duration::from_millis(duration * 10))
-    } else {
-        None
-    }
+    if duration != 0 { Some(Instant::now() + Duration::from_millis(duration * 10)) } else { None }
 }
 
 impl IBluetoothAdvertiseManager for SoftwareRotationAdvertiseManagerImpl {
@@ -1860,7 +1854,9 @@ impl IBluetoothAdvertiseManager for SoftwareRotationAdvertiseManagerImpl {
         };
         info.advertising_params = params;
         let Some(tx_power) = info.tx_power else {
-            error!("set_advertising_parameters: tx_power is None! Is this called before adv has started?");
+            error!(
+                "set_advertising_parameters: tx_power is None! Is this called before adv has started?"
+            );
             return;
         };
         if let Some(cb) = self.callbacks.get_by_id_mut(info.callback_id) {

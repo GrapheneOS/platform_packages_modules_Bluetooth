@@ -3,8 +3,8 @@ use bt_topshim::btif::{
     BtTransport, BtVendorProductInfo, DisplayAddress, DisplayUuid, PairingVariant, RawAddress,
     Uuid,
 };
-use bt_topshim::profiles::socket::SocketType;
 use bt_topshim::profiles::ProfileConnectionState;
+use bt_topshim::profiles::socket::SocketType;
 
 use bt_topshim::profiles::hfp::EscoCodingFormat;
 
@@ -16,6 +16,7 @@ use bt_topshim::profiles::sdp::{
     SupportedDependencies, SupportedFormatsList, SupportedScenarios,
 };
 
+use btstack::RPCProxy;
 use btstack::bluetooth::{
     Bluetooth, BluetoothDevice, BtAdapterRole, IBluetooth, IBluetoothCallback,
     IBluetoothConnectionCallback, IBluetoothQALegacy,
@@ -25,7 +26,6 @@ use btstack::socket_manager::{
     IBluetoothSocketManager, IBluetoothSocketManagerCallbacks, SocketId, SocketResult,
 };
 use btstack::suspend::{ISuspend, ISuspendCallback, Suspend, SuspendType};
-use btstack::RPCProxy;
 
 use dbus::arg::RefArg;
 use dbus::nonblock::SyncConnection;

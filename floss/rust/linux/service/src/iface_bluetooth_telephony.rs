@@ -1,6 +1,6 @@
 use bt_topshim::btif::RawAddress;
-use btstack::bluetooth_media::{IBluetoothTelephony, IBluetoothTelephonyCallback};
 use btstack::RPCProxy;
+use btstack::bluetooth_media::{IBluetoothTelephony, IBluetoothTelephonyCallback};
 
 use dbus::Path;
 

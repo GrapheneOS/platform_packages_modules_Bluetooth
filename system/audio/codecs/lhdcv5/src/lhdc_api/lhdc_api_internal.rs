@@ -442,7 +442,8 @@ impl Parameters {
         }
         self.update_frame_info = false;
         lhdcv5_encoder_cal_frame_size_and_frames_in_packet(self);
-        info!("Init Encoder: [sampleRate={} bit_per_sample={} bitrate={} samples_per_frame={} mtu={} encoded_frame_size={} encode_interval={} frame_duration={} frame_per_packet={} max_frame_per_interval={}",
+        info!(
+            "Init Encoder: [sampleRate={} bit_per_sample={} bitrate={} samples_per_frame={} mtu={} encoded_frame_size={} encode_interval={} frame_duration={} frame_per_packet={} max_frame_per_interval={}",
             self.sample_rate,
             self.bits_per_sample,
             self.last_bitrate,

@@ -181,7 +181,9 @@ impl<T: GattDatastore + ?Sized> RawGattDatastore for T {
     ) -> Result<(), AttErrorCode> {
         match write_type {
             GattWriteRequestType::Prepare { .. } => {
-                warn!("got prepare write attempt on {tcb_idx:?} to characteristic {handle:?} not supporting write_without_response");
+                warn!(
+                    "got prepare write attempt on {tcb_idx:?} to characteristic {handle:?} not supporting write_without_response"
+                );
                 Err(AttErrorCode::WriteRequestRejected)
             }
             GattWriteRequestType::Request => self.write(tcb_idx, handle, attr_type, data).await,
@@ -196,7 +198,9 @@ impl<T: GattDatastore + ?Sized> RawGattDatastore for T {
         _: &[u8],
     ) {
         // silently drop, since there's no way to return an error
-        warn!("got write command on {tcb_idx:?} to characteristic {handle:?} not supporting write_without_response");
+        warn!(
+            "got write command on {tcb_idx:?} to characteristic {handle:?} not supporting write_without_response"
+        );
     }
 
     /// Execute or cancel any prepared writes

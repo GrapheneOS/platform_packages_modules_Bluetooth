@@ -15,7 +15,7 @@ use crate::iface_bluetooth_manager::{
     AdapterWithEnabled, IBluetoothManager, IBluetoothManagerCallback,
 };
 use crate::state_machine::{
-    state_to_enabled, AdapterState, Message, ProcessState, StateMachineProxy, VirtualHciIndex,
+    AdapterState, Message, ProcessState, StateMachineProxy, VirtualHciIndex, state_to_enabled,
 };
 use crate::{config_util, migrate};
 

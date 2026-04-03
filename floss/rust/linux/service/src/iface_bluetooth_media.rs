@@ -10,8 +10,8 @@ use bt_topshim::profiles::le_audio::{
     BtLeAudioGroupStreamStatus, BtLeAudioSource, BtLeAudioUnicastMonitorModeStatus, BtLeAudioUsage,
     BtLePcmConfig, BtLeStreamStartedStatus,
 };
-use btstack::bluetooth_media::{BluetoothAudioDevice, IBluetoothMedia, IBluetoothMediaCallback};
 use btstack::RPCProxy;
+use btstack::bluetooth_media::{BluetoothAudioDevice, IBluetoothMedia, IBluetoothMediaCallback};
 
 use dbus::arg::RefArg;
 use dbus::nonblock::SyncConnection;

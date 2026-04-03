@@ -1,4 +1,4 @@
-use clap::{value_t, App, Arg};
+use clap::{App, Arg, value_t};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};

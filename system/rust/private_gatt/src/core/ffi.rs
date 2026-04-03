@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use cxx::{type_id, ExternType};
+use cxx::{ExternType, type_id};
 pub use inner::*;
 
 /// SAFETY: Our Uuid matches the C++ Uuid.

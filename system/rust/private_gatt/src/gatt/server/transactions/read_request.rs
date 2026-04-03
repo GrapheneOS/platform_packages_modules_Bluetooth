@@ -100,7 +100,7 @@ pub async fn handle_read_multiple_variable_request(
                     handle_in_error: handle,
                     error_code,
                 }
-                .try_into()
+                .try_into();
             }
         }
     }

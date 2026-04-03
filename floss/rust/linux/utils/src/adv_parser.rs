@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use bt_topshim::btif::{ascii_to_string, Uuid};
+use bt_topshim::btif::{Uuid, ascii_to_string};
 
 // Advertising data types.
 const FLAGS: u8 = 0x01;

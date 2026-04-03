@@ -191,7 +191,9 @@ impl Module for A2dpModule {
                         log::info!("A2dpModule::in_evt: A2DP Offload V2 supported");
                         vendor_capabilities.a2dp_offload_v2_support = Some(1);
                     } else {
-                        log::info!("A2dpModule::in_evt: LE Vendor Capabilities version 1.04 not supported - overriding event");
+                        log::info!(
+                            "A2dpModule::in_evt: LE Vendor Capabilities version 1.04 not supported - overriding event"
+                        );
                         vendor_capabilities.version_supported = Some(0x0104);
                         vendor_capabilities.total_num_of_advt_tracked = Some(0);
                         vendor_capabilities.extended_scan_support = Some(0);

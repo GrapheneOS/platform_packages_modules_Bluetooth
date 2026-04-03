@@ -248,11 +248,7 @@ unsafe impl Send for BtSocket {}
 pub type FdError = &'static str;
 
 pub fn try_from_fd(fd: i32) -> Result<File, FdError> {
-    if fd >= 0 {
-        Ok(unsafe { File::from_raw_fd(fd) })
-    } else {
-        Err("Invalid FD")
-    }
+    if fd >= 0 { Ok(unsafe { File::from_raw_fd(fd) }) } else { Err("Invalid FD") }
 }
 
 impl BtSocket {

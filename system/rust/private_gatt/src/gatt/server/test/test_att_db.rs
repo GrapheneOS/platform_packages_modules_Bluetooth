@@ -2,9 +2,9 @@ use crate::core::shared_box::SharedBox;
 use crate::gatt::callbacks::{GattWriteRequestType, TransactionDecision};
 use crate::gatt::ffi::AttributeBackingType;
 use crate::gatt::ids::{AttHandle, TransportIndex};
+use crate::gatt::server::RawGattDatastore;
 use crate::gatt::server::att_database::AttAttribute;
 use crate::gatt::server::gatt_database::GattDatabase;
-use crate::gatt::server::RawGattDatastore;
 use crate::packets::att::AttErrorCode;
 
 use async_trait::async_trait;

@@ -5,7 +5,7 @@ extern crate proc_macro;
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream, Result};
-use syn::{parse_macro_input, Block, FnArg, Ident, Pat, Path, Stmt, Token, Type};
+use syn::{Block, FnArg, Ident, Pat, Path, Stmt, Token, Type, parse_macro_input};
 
 /// Parsed structure for callback variant
 struct CbVariant {

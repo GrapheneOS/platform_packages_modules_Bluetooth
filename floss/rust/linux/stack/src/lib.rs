@@ -23,23 +23,23 @@ use bluetooth_qa::{BluetoothQA, IBluetoothQA};
 use log::{debug, info};
 use num_derive::{FromPrimitive, ToPrimitive};
 use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc::{channel, Receiver, Sender};
-use tokio::time::{sleep, Duration};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::time::{Duration, sleep};
 
 use crate::battery_manager::{BatteryManager, BatterySet};
 use crate::battery_provider_manager::BatteryProviderManager;
 use crate::battery_service::{
-    BatteryService, BatteryServiceActions, BATTERY_SERVICE_GATT_CLIENT_APP_ID,
+    BATTERY_SERVICE_GATT_CLIENT_APP_ID, BatteryService, BatteryServiceActions,
 };
 use crate::bluetooth::{
-    dispatch_base_callbacks, dispatch_hid_host_callbacks, dispatch_sdp_callbacks, AdapterActions,
-    Bluetooth, BluetoothDevice, IBluetooth,
+    AdapterActions, Bluetooth, BluetoothDevice, IBluetooth, dispatch_base_callbacks,
+    dispatch_hid_host_callbacks, dispatch_sdp_callbacks,
 };
 use crate::bluetooth_admin::{AdminActions, BluetoothAdmin, IBluetoothAdmin};
-use crate::bluetooth_adv::{dispatch_le_adv_callbacks, AdvertiserActions};
+use crate::bluetooth_adv::{AdvertiserActions, dispatch_le_adv_callbacks};
 use crate::bluetooth_gatt::{
-    dispatch_gatt_client_callbacks, dispatch_gatt_server_callbacks, dispatch_le_scanner_callbacks,
-    dispatch_le_scanner_inband_callbacks, BluetoothGatt, GattActions,
+    BluetoothGatt, GattActions, dispatch_gatt_client_callbacks, dispatch_gatt_server_callbacks,
+    dispatch_le_scanner_callbacks, dispatch_le_scanner_inband_callbacks,
 };
 use crate::bluetooth_media::{BluetoothMedia, IBluetoothMedia, MediaActions};
 use crate::dis::{DeviceInformation, ServiceCallbacks};

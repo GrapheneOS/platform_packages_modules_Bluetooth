@@ -1,8 +1,8 @@
 /// Utility to watch the presence of a D-Bus services and interfaces.
 use dbus::channel::MatchingReceiver;
 use dbus::message::MatchRule;
-use dbus::nonblock::stdintf::org_freedesktop_dbus::ObjectManager;
 use dbus::nonblock::SyncConnection;
+use dbus::nonblock::stdintf::org_freedesktop_dbus::ObjectManager;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
