@@ -68,6 +68,9 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 import com.android.modules.utils.build.SdkLevel
+import java.io.IOException
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 
 private const val TAG = Util.BT_PREFIX + "Util"
 
@@ -852,6 +855,18 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    @JvmStatic
+    @Throws(XmlPullParserException::class, IOException::class)
+    fun skipCurrentTag(parser: XmlPullParser) {
+        val outerDepth = parser.depth
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.END_TAG if (parser.depth <= outerDepth) -> return
+            }
+        }
     }
 
     /**

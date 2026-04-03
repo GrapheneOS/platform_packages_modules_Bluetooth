@@ -18,7 +18,7 @@ package com.android.bluetooth.map;
 import android.util.Log;
 import android.util.Xml;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -327,7 +327,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
                 String name = parser.getName();
                 if (!name.equalsIgnoreCase("folder-listing")) {
                     Log.w(TAG, "Unknown XML tag: " + name);
-                    Utils.skipCurrentTag(parser);
+                    Util.skipCurrentTag(parser);
                 }
                 readFolders(parser);
             }
@@ -354,7 +354,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
             String name = parser.getName();
             if (!name.trim().equalsIgnoreCase("folder")) {
                 Log.w(TAG, "Unknown XML tag: " + name);
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
                 continue;
             }
             int count = parser.getAttributeCount();
