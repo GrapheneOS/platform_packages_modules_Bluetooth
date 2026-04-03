@@ -30,6 +30,7 @@ import android.media.session.PlaybackState;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.SystemClock;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
@@ -405,7 +406,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                         + Request.Opcodes.toString(request.opcode()));
         Request.Results status = Request.Results.COMMAND_CANNOT_BE_COMPLETED;
 
-        if (!Utils.isPtsTestMode()
+        if (!Core.IsPtsModeEnabled()
                 && mMediaPlayerList.getActivePlayer() == null
                 && request.opcode() == Request.Opcodes.PLAY) {
             Log.d(TAG, "Player is not active. GMCS send media key for PLAY");

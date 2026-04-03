@@ -54,7 +54,6 @@ public final class Utils {
     public static final String PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name";
 
     private static final int MICROS_PER_UNIT = 625;
-    private static final String PTS_TEST_MODE_PROPERTY = "persist.bluetooth.pts";
 
     private static final String ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio";
 
@@ -265,15 +264,5 @@ public final class Utils {
     /** Converts {@code milliseconds} to unit. Each unit is 0.625 millisecond. */
     public static int millsToUnit(int milliseconds) {
         return (int) (TimeUnit.MILLISECONDS.toMicros(milliseconds) / MICROS_PER_UNIT);
-    }
-
-    /**
-     * Check if we are running in PTS test mode. To enable/disable PTS test mode, invoke {@code adb
-     * shell setprop persist.bluetooth.pts true/false}
-     *
-     * @return true if in PTS Test mode, false otherwise
-     */
-    public static boolean isPtsTestMode() {
-        return SystemProperties.getBoolean(PTS_TEST_MODE_PROPERTY, false);
     }
 }

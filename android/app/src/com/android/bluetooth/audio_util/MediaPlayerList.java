@@ -36,12 +36,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemProperties;
 import android.provider.MediaStore;
+import android.sysprop.bluetooth.Core;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.KeyEvent;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.avrcp.AvrcpPassthrough;
 import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
@@ -850,7 +850,7 @@ public class MediaPlayerList {
 
         mActivePlayerId = playerId;
 
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             sendFolderUpdate(true, true, false);
         } else if (Util.areMultiplePlayersSupported()) {
             if (mActivePlayerId != mAddressedPlayerId) {

@@ -47,10 +47,10 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.RemoteCallbackList;
 import android.sysprop.BluetoothProperties;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
@@ -603,7 +603,7 @@ public class HapClientService extends ConnectableProfile {
             return null;
         }
 
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             // Force sending over the air command. Returned result is not affected.
             mNativeInterface.getPresetInfo(device, presetIndex);
         }
@@ -615,7 +615,7 @@ public class HapClientService extends ConnectableProfile {
     }
 
     List<BluetoothHapPresetInfo> getAllPresetInfo(BluetoothDevice device) {
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             // Force sending over the air command. Returned result is not affected.
             mNativeInterface.getAllPresetInfo(device);
         }

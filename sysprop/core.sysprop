@@ -18,6 +18,15 @@ prop {
 }
 
 prop {
+    api_name: "IsPtsModeEnabled"
+    type: Boolean
+    default_value: "false"
+    scope: Public
+    access: Readonly
+    prop_name: "persist.bluetooth.pts"
+}
+
+prop {
     api_name: "getLeVendorCapabilitiesEnabled"
     type: Boolean
     scope: Internal

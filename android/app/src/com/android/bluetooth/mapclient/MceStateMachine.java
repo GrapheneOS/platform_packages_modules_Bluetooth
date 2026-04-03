@@ -61,12 +61,12 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.SystemProperties;
 import android.provider.Telephony;
+import android.sysprop.bluetooth.Core;
 import android.telecom.PhoneAccount;
 import android.telephony.SmsManager;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapbMessageMime;
@@ -474,7 +474,7 @@ class MceStateMachine extends StateMachine {
     @SuppressWarnings("EnumOrdinal")
     Bmessage.Type getDefaultMessageType() {
         synchronized (mLock) {
-            if (Utils.isPtsTestMode()) {
+            if (Core.IsPtsModeEnabled()) {
                 int messageType = SystemProperties.getInt(SEND_MESSAGE_TYPE, -1);
                 if (messageType > 0 && messageType < Bmessage.Type.values().length) {
                     return Bmessage.Type.values()[messageType];
@@ -629,7 +629,7 @@ class MceStateMachine extends StateMachine {
                 mDatabase = new MapClientContent(mAdapterService, callbacks, mDevice);
             }
             onConnectionStateChanged(mPreviousState, STATE_CONNECTED);
-            if (Utils.isPtsTestMode()) return;
+            if (Core.IsPtsModeEnabled()) return;
 
             mMasClient.makeRequest(new RequestSetPath(FOLDER_TELECOM));
             mMasClient.makeRequest(new RequestSetPath(FOLDER_MSG));
@@ -689,7 +689,7 @@ class MceStateMachine extends StateMachine {
                     // bit mask - excludedMessageType filters out unsupported message types
                     byte excludedMessageTypes =
                             MessagesFilter.MESSAGE_TYPE_EMAIL | MessagesFilter.MESSAGE_TYPE_IM;
-                    if (Utils.isPtsTestMode()) {
+                    if (Core.IsPtsModeEnabled()) {
                         excludedMessageTypes =
                                 (byte)
                                         SystemProperties.getInt(

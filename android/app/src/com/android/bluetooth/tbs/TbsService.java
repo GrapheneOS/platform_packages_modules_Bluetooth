@@ -25,9 +25,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothLeCall;
 import android.bluetooth.BluetoothProfile;
 import android.sysprop.BluetoothProperties;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.profile.ProfileService;
@@ -90,7 +90,7 @@ public class TbsService extends ProfileService {
     }
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             Log.d(TAG, "PTS test: setDeviceAuthorized");
             setDeviceAuthorized(device, true);
             return;
@@ -141,7 +141,7 @@ public class TbsService extends ProfileService {
         int authorization =
                 mDeviceAuthorizations.getOrDefault(
                         device,
-                        Utils.isPtsTestMode()
+                        Core.IsPtsModeEnabled()
                                 ? BluetoothDevice.ACCESS_ALLOWED
                                 : BluetoothDevice.ACCESS_UNKNOWN);
         if (authorization != BluetoothDevice.ACCESS_UNKNOWN) {
