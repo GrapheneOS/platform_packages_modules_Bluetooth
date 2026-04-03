@@ -17,7 +17,6 @@
 package com.android.bluetooth;
 
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable;
 import static android.bluetooth.BluetoothUtils.USER_HANDLE_NULL;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
@@ -434,10 +433,5 @@ public final class Utils {
      */
     public static @NonNull String formatSimple(@NonNull String format, Object... args) {
         return android.bluetooth.BluetoothUtils.formatSimple(format, args);
-    }
-
-    /** Execute a remote callback without propagating the RemoteException of a dead app */
-    public static void callbackToApp(RemoteExceptionIgnoringRunnable callback) {
-        callback.run();
     }
 }

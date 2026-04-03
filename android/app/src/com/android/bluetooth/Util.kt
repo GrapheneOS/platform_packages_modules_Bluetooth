@@ -38,6 +38,7 @@ import android.bluetooth.BluetoothDevice.METADATA_DEVICE_TYPE
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
+import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
 import android.content.AttributionSource
 import android.content.Context
 import android.content.pm.PackageInfo
@@ -849,6 +850,9 @@ object Util {
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
     }
+
+    /** Execute a remote callback without propagating the RemoteException of a dead app */
+    @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
 
     /** Invokes `toJoin.`[join()][Thread.join] uninterruptibly. */
     @JvmStatic

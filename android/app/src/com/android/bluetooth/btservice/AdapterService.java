@@ -39,8 +39,8 @@ import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
 
+import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.isPackageNameAccurate;
-import static com.android.bluetooth.Utils.callbackToApp;
 import static com.android.bluetooth.Utils.isDualModeAudioEnabled;
 
 import static java.util.Objects.requireNonNull;

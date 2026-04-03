@@ -21,8 +21,8 @@ import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_B
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_FIRST_MATCH;
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST;
 
+import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.checkCallerTargetSdk;
-import static com.android.bluetooth.Utils.callbackToApp;
 import static com.android.bluetooth.le_scan.BatchScanUtil.permittedResults;
 import static com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED;
 
