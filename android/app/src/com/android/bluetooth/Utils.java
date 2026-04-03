@@ -29,7 +29,6 @@ import android.content.AttributionSource;
 import android.content.Context;
 import android.os.Binder;
 import android.os.ParcelUuid;
-import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.util.Log;
 
@@ -37,9 +36,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -279,42 +275,5 @@ public final class Utils {
      */
     public static boolean isPtsTestMode() {
         return SystemProperties.getBoolean(PTS_TEST_MODE_PROPERTY, false);
-    }
-
-    private static final DateTimeFormatter DATE_TIME_FORMATTER =
-            DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
-
-    /**
-     * Get the current system local time as a formatted string.
-     *
-     * @return A formatted string representing the current time ("MM-dd HH:mm:ss.SSS")
-     */
-    public static String getLocalTimeString() {
-        return formatInstant(Instant.now());
-    }
-
-    /**
-     * Converts a time value from {@link android.os.SystemClock#elapsedRealtime()} to a
-     * human-readable string.
-     *
-     * <p>To get a `long` time value, see {@link SystemClockTimeProvider#elapsedRealtime()}
-     *
-     * @param elapsedRealtimeMillis The timestamp from elapsedRealtime() to convert.
-     * @return A formatted string representing the given time ("MM-dd HH:mm:ss.SSS").
-     */
-    public static String formatElapsedRealtime(long elapsedRealtimeMillis) {
-        final long timeDeltaMillis = elapsedRealtimeMillis - SystemClock.elapsedRealtime();
-        final long eventTimeEpochMillis = System.currentTimeMillis() + timeDeltaMillis;
-        return formatInstant(Instant.ofEpochMilli(eventTimeEpochMillis));
-    }
-
-    /**
-     * Formats a specific Instant into a system local time string.
-     *
-     * @param instant The Instant to format
-     * @return A formatted string representing the given Instant ("MM-dd HH:mm:ss.SSS")
-     */
-    public static String formatInstant(Instant instant) {
-        return DATE_TIME_FORMATTER.format(instant);
     }
 }

@@ -168,7 +168,7 @@ object BatchScanUtil {
         batchRecord: ByteArray,
     ): Set<ScanResult> {
         if (numRecords == 0) return emptySet()
-        val now = Utils.getLocalTimeString()
+        val now = Util.getLocalTimeString()
         val elapsed = SystemClock.elapsedRealtime()
         Log.d(
             TAG,

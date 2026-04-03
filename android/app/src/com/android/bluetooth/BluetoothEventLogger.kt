@@ -34,7 +34,7 @@ class BluetoothEventLogger(private val size: Int, private val title: String) {
         if (events.size == size) {
             events.remove()
         }
-        events.add("${Utils.getLocalTimeString()} $msg")
+        events.add("${Util.getLocalTimeString()} $msg")
     }
 
     /** Add the event record */

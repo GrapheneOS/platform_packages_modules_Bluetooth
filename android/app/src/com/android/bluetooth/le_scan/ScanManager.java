@@ -227,7 +227,7 @@ public class ScanManager {
                     @Override
                     public void onReceive(Context context, Intent intent) {
                         var elapsed = mTimeProvider.elapsedRealtime();
-                        var time = Utils.formatElapsedRealtime(elapsed);
+                        var time = Util.formatElapsedRealtime(elapsed);
                         Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
                         var isActionRefreshBatchedScan =
                                 intent.getAction().equals(ACTION_REFRESH_BATCHED_SCAN);
@@ -1169,7 +1169,7 @@ public class ScanManager {
         // [batchTriggerIntervalMillis, 1.1 * batchTriggerIntervalMillis]
         final long windowLengthMillis = batchTriggerIntervalMillis / 10;
         final long windowStartMs = mTimeProvider.elapsedRealtime() + batchTriggerIntervalMillis;
-        final var windowStartReadable = Utils.formatElapsedRealtime(windowStartMs);
+        final var windowStartReadable = Util.formatElapsedRealtime(windowStartMs);
         Log.d(TAG, header + "For=" + windowStartReadable + " (" + windowStartMs + "ms)");
         client.getAppScanStats().recordBatchAlarmScheduled();
         mAlarmManager.setWindow(

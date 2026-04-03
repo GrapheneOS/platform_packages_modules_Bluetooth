@@ -55,6 +55,7 @@ import android.os.Looper
 import android.os.PowerExemptionManager
 import android.os.Process
 import android.os.RemoteException
+import android.os.SystemClock
 import android.os.UserHandle
 import android.os.UserManager
 import android.permission.PermissionManager
@@ -69,6 +70,9 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 import com.android.modules.utils.build.SdkLevel
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
@@ -856,6 +860,40 @@ object Util {
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
     }
+
+    private val DATE_TIME_FORMATTER =
+        DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
+
+    /**
+     * Get the current system local time as a formatted string.
+     *
+     * @return A formatted string representing the current time ("MM-dd HH:mm:ss.SSS")
+     */
+    @JvmStatic fun getLocalTimeString() = formatInstant(Instant.now())
+
+    /**
+     * Converts a time value from [android.os.SystemClock.elapsedRealtime] to a human-readable
+     * string.
+     *
+     * To get a `long` time value, see [SystemClockTimeProvider.elapsedRealtime]
+     *
+     * @param elapsedRealtimeMillis The timestamp from elapsedRealtime() to convert.
+     * @return A formatted string representing the given time ("MM-dd HH:mm:ss.SSS").
+     */
+    @JvmStatic
+    fun formatElapsedRealtime(elapsedRealtimeMillis: Long): String {
+        val timeDeltaMillis = elapsedRealtimeMillis - SystemClock.elapsedRealtime()
+        val eventTimeEpochMillis = System.currentTimeMillis() + timeDeltaMillis
+        return formatInstant(Instant.ofEpochMilli(eventTimeEpochMillis))
+    }
+
+    /**
+     * Formats a specific Instant into a system local time string.
+     *
+     * @param instant The Instant to format
+     * @return A formatted string representing the given Instant ("MM-dd HH:mm:ss.SSS")
+     */
+    @JvmStatic fun formatInstant(instant: Instant) = DATE_TIME_FORMATTER.format(instant)
 
     @JvmStatic
     @Throws(XmlPullParserException::class, IOException::class)
