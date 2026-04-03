@@ -329,28 +329,4 @@ public final class Utils {
         while ((type = parser.next()) != XmlPullParser.END_DOCUMENT
                 && (type != XmlPullParser.END_TAG || parser.getDepth() > outerDepth)) {}
     }
-
-    /**
-     * Converts pause and tonewait pause characters to Android representation. RFC 3601 says pause
-     * is 'p' and tonewait is 'w'.
-     */
-    public static String convertPreDial(String phoneNumber) {
-        if (phoneNumber == null) {
-            return null;
-        }
-        int len = phoneNumber.length();
-        StringBuilder ret = new StringBuilder(len);
-
-        for (int i = 0; i < len; i++) {
-            char c = phoneNumber.charAt(i);
-
-            if (c == 'p' || c == 'P') {
-                c = ',';
-            } else if (c == 'w' || c == 'W') {
-                c = ';';
-            }
-            ret.append(c);
-        }
-        return ret.toString();
-    }
 }

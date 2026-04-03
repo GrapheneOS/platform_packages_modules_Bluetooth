@@ -855,6 +855,24 @@ object Util {
     }
 
     /**
+     * Converts pause and tonewait pause characters to Android representation. RFC 3601 says pause
+     * is 'p' and tonewait is 'w'.
+     */
+    @JvmStatic
+    fun formatPhoneNumber(phoneNumber: String) =
+        phoneNumber
+            .map { c ->
+                when (c) {
+                    'p',
+                    'P' -> ','
+                    'w',
+                    'W' -> ';'
+                    else -> c
+                }
+            }
+            .joinToString(separator = "")
+
+    /**
      * Move a message to the given folder.
      *
      * @param context the context to use
