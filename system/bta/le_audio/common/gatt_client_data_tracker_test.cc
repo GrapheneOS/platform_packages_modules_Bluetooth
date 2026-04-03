@@ -25,6 +25,7 @@
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "btm_api_mock.h"
 #include "stack/include/bt_types.h"
+#include "stack/mock/mock_stack_btm_interface.h"
 
 namespace bluetooth {
 
@@ -50,23 +51,23 @@ public:
 
   NiceMock<gatt::MockBtaGattServerInterface> gatt_server_interface_;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
+  NiceMock<MockBtmClientInterface> mock_btm_interface_;
 
   void SetUp(void) override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
 
+    set_mock_btm_client_interface(&mock_btm_interface_);
+
     // Use peripheral role by default
-    get_btm_client_interface().link_policy.BTM_GetRole = [](const RawAddress& /* remote_bd_addr */,
-                                                            tBT_TRANSPORT /* transport */,
-                                                            tHCI_ROLE* p_role) -> tBTM_STATUS {
-      *p_role = HCI_ROLE_PERIPHERAL;
-      return tBTM_STATUS::BTM_SUCCESS;
-    };
+    ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
+                                 Return(tBTM_STATUS::BTM_SUCCESS)));
 
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
   }
 
-  void TearDown(void) override {}
+  void TearDown(void) override { reset_mock_btm_client_interface(); }
 };
 
 TEST_F(GattClientDataTrackerTest, ConnectDisconnect) {
@@ -182,12 +183,9 @@ TEST_F(GattClientDataTrackerTest, RejectCentralRole) {
   tBT_TRANSPORT transport = BT_TRANSPORT_LE;
 
   // Mock BTM_GetRole to return HCI_ROLE_CENTRAL
-  get_btm_client_interface().link_policy.BTM_GetRole = [](const RawAddress& /* remote_bd_addr */,
-                                                          tBT_TRANSPORT /* transport */,
-                                                          tHCI_ROLE* p_role) -> tBTM_STATUS {
-    *p_role = HCI_ROLE_CENTRAL;
-    return tBTM_STATUS::BTM_SUCCESS;
-  };
+  ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_CENTRAL),
+                               Return(tBTM_STATUS::BTM_SUCCESS)));
 
   // Call the handler
   auto device_entry =
@@ -206,9 +204,8 @@ TEST_F(GattClientDataTrackerTest, RejectBtmGetRoleFailure) {
   tBT_TRANSPORT transport = BT_TRANSPORT_LE;
 
   // Mock BTM_GetRole to return failure
-  get_btm_client_interface().link_policy.BTM_GetRole =
-          [](const RawAddress& /* remote_bd_addr */, tBT_TRANSPORT /* transport */,
-             tHCI_ROLE* /* p_role */) -> tBTM_STATUS { return tBTM_STATUS::BTM_WRONG_MODE; };
+  ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillByDefault(Return(tBTM_STATUS::BTM_WRONG_MODE));
 
   // Call the handler
   auto device_entry =

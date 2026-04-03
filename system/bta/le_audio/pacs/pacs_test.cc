@@ -26,6 +26,7 @@
 #include "btm_api_mock.h"
 #include "pacs/pacs_packets.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/mock/mock_stack_btm_interface.h"
 
 using ::testing::_;
 using ::testing::DoAll;
@@ -63,19 +64,19 @@ public:
   std::shared_ptr<Pacs> pacs_;
 
   NiceMock<gatt::MockBtaGattServerInterface> gatt_server_interface_;
+  NiceMock<MockBtmClientInterface> mock_btm_interface_;
   MockPacsCallbacks pac_callbacks_;
 
   virtual void SetUp(void) override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
 
+    set_mock_btm_client_interface(&mock_btm_interface_);
+
     // Use peripheral role by default
-    get_btm_client_interface().link_policy.BTM_GetRole = [](const RawAddress& /* remote_bd_addr */,
-                                                            tBT_TRANSPORT /* transport */,
-                                                            tHCI_ROLE* p_role) -> tBTM_STATUS {
-      *p_role = HCI_ROLE_PERIPHERAL;
-      return tBTM_STATUS::BTM_SUCCESS;
-    };
+    ON_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+            .WillByDefault(DoAll(testing::SetArgPointee<2>(HCI_ROLE_PERIPHERAL),
+                                 Return(tBTM_STATUS::BTM_SUCCESS)));
 
     ON_CALL(gatt_server_interface_, HandleValueIndication(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
@@ -85,7 +86,10 @@ public:
     pacs_ = InstantiatePacs();
   }
 
-  virtual void TearDown(void) override { ReleasePacs(std::move(pacs_)); }
+  virtual void TearDown(void) override {
+    ReleasePacs(std::move(pacs_));
+    reset_mock_btm_client_interface();
+  }
 };
 
 TEST_F(PacsTestsBase, InstantiateRelease) {
