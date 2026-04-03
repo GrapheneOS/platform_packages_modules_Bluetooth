@@ -60,8 +60,8 @@ class MediaAudioServer(private val context: Context) {
      */
     private var audioFocusState = AtomicInteger(AudioManager.AUDIOFOCUS_NONE)
 
-    /* Used with Audio Focus Requests to track the our focus state over time */
-    val audioFocusListener = OnAudioFocusChangeListener { focusChange ->
+    /* Used with Audio Focus Requests to track our focus state over time */
+    private val audioFocusListener = OnAudioFocusChangeListener { focusChange ->
         onAudioFocusStateChanged(focusChange)
     }
 

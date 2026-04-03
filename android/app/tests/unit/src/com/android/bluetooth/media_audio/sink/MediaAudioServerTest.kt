@@ -18,6 +18,7 @@ package com.android.bluetooth.media_audio.sink
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,15 +39,15 @@ import org.mockito.Mock
 import org.mockito.Mockito.anyLong
 import org.mockito.Mockito.spy
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-
-// TODO: BT MBS asserts?
 
 @RunWith(AndroidJUnit4::class)
 class MediaAudioServerTest {
@@ -55,6 +56,7 @@ class MediaAudioServerTest {
         StaticMockitoRule(
             AvrcpControllerService::class.java,
             A2dpSinkService::class.java,
+            BluetoothMediaBrowserService::class.java,
             Executors::class.java,
             MediaPlayer::class.java,
         )
@@ -62,6 +64,8 @@ class MediaAudioServerTest {
 
     @Mock private lateinit var mockContext: Context
     @Mock private lateinit var mockAudioManager: AudioManager
+    @Mock private lateinit var mockPackageManager: PackageManager
+    @Mock private lateinit var mockMediaBrowserService: BluetoothMediaBrowserService
     @Mock private lateinit var mockMediaPlayer: TestMediaPlayer
 
     private val device = TestUtils.getTestDevice(12)
@@ -95,6 +99,14 @@ class MediaAudioServerTest {
             .whenever(mockAudioManager)
             .abandonAudioFocus(any())
 
+        doReturn(mockPackageManager)
+            .whenever(mockContext)
+            .getSystemService(eq(PackageManager::class.java))
+        doReturn(mockPackageManager).whenever(mockContext).packageManager
+        mockIotDeviceType(false)
+        mockTvDeviceType(false)
+        mockXrDeviceType(false)
+
         ExtendedMockito.doReturn(mockMediaPlayer).`when` {
             MediaPlayer.create(any(), any(), any(), any())
         }
@@ -109,14 +121,30 @@ class MediaAudioServerTest {
         mediaSourceLe2 = spy(MediaSource(device2, MediaSource.Protocol.MCP_CLIENT))
         audioSourceLe2 = spy(AudioSource(device2, AudioSource.Protocol.BAP_UNICAST_SERVER))
 
-        // We mock context so the server under test doesn't actually start this. Now we can start it
-        // and check changes to the fields on our own to assert the right data was passed
-        val bluetoothBrowserMediaServiceStartIntent: Intent =
-            TestUtils.prepareIntentToStartBluetoothBrowserMediaService()
-        browserServiceTestRule.startService(bluetoothBrowserMediaServiceStartIntent)
+        // Mock all the functions MediaAudioServer uses to do nothing, so we can verify on them
+        ExtendedMockito.doNothing().`when` {
+            BluetoothMediaBrowserService.onTrackChanged(anyOrNull<MediaSource.Metadata>())
+        }
+        ExtendedMockito.doNothing().`when` {
+            BluetoothMediaBrowserService.onPlaybackStateChanged(
+                anyOrNull<MediaSource.PlaybackStatus>()
+            )
+        }
+        ExtendedMockito.doNothing().`when` {
+            BluetoothMediaBrowserService.onNowPlayingQueueChanged(
+                anyOrNull<List<MediaSource.Metadata>>()
+            )
+        }
+        ExtendedMockito.doNothing().`when` {
+            BluetoothMediaBrowserService.onAudioFocusStateChanged(any<Int>())
+        }
+        ExtendedMockito.doNothing().`when` {
+            BluetoothMediaBrowserService.onBrowseNodeChanged(anyOrNull<String>())
+        }
+        ExtendedMockito.doReturn("").`when` { BluetoothMediaBrowserService.dump() }
 
-        // Ensure our MediaBrowserService starts with a blank state
-        BluetoothMediaBrowserService.reset()
+        // Set the static instance to a mock
+        BluetoothMediaBrowserService.setInstance(mockMediaBrowserService)
     }
 
     // Lifecycle
@@ -199,6 +227,7 @@ class MediaAudioServerTest {
         mediaAudioServer = makeServer(mediaEnabled = false, audioEnabled = true)
 
         mediaAudioServer.cleanup()
+        assertThat(MediaAudioServer.getInstance()).isNull()
 
         verify(mockContext, never()).stopService(ArgumentMatchers.any(Intent::class.java))
     }
@@ -209,6 +238,7 @@ class MediaAudioServerTest {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = false)
 
         mediaAudioServer.cleanup()
+        assertThat(MediaAudioServer.getInstance()).isNull()
 
         val intentCaptor = argumentCaptor<Intent>()
         verify(mockContext).stopService(intentCaptor.capture())
@@ -222,6 +252,7 @@ class MediaAudioServerTest {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
         mediaAudioServer.cleanup()
+        assertThat(MediaAudioServer.getInstance()).isNull()
 
         val intentCaptor = argumentCaptor<Intent>()
         verify(mockContext).stopService(intentCaptor.capture())
@@ -2064,6 +2095,8 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onTrackChanged(metadataClassic) })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         val metadataClassic2 = createMetadata("CLASSIC2_TITLE_1")
         setMetadataForSource(mediaSourceClassic2, metadataClassic2)
@@ -2072,6 +2105,11 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onTrackChanged(metadataClassic2) },
+            never(),
+        )
+
         // Change metadata on (Active) Device 1 Media Source -> metadata updates
         metadataClassic = createMetadata("CLASSIC_TITLE_1b")
         setMetadataForSource(mediaSourceClassic, metadataClassic)
@@ -2079,7 +2117,8 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
-        // assertThat(BluetoothMediaBrowserService.getMetadata()).isEqualTo(metadataClassic)
+
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onTrackChanged(metadataClassic) })
     }
 
     /* Test: Metadata changes from a Media Source should not be forwarded onward if they are not for
@@ -2097,6 +2136,8 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onTrackChanged(metadataClassic) })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var metadataClassic2 = createMetadata("CLASSIC2_TITLE_1a")
         setMetadataForSource(mediaSourceClassic2, metadataClassic2)
@@ -2105,6 +2146,11 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onTrackChanged(metadataClassic2) },
+            never(),
+        )
+
         // Change metadata on (Inactive) Device 2 Media Source -> Previous state remains
         metadataClassic2 = createMetadata("CLASSIC2_TITLE_1b")
         setMetadataForSource(mediaSourceClassic2, metadataClassic2)
@@ -2112,7 +2158,11 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
-        // assertThat(BluetoothMediaBrowserService.getMetadata()).isEqualTo(metadataClassic)
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onTrackChanged(metadataClassic2) },
+            never(),
+        )
     }
 
     /* Test: Removing the active device when more than one device is connected does not set a new
@@ -2130,6 +2180,8 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onTrackChanged(metadataClassic) })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var metadataClassic2 = createMetadata("CLASSIC2_TITLE_1")
         setMetadataForSource(mediaSourceClassic2, metadataClassic2)
@@ -2138,11 +2190,22 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getMetadata()).isEqualTo(metadataClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onTrackChanged(metadataClassic2) },
+            never(),
+        )
+
         // Remove (Active) Device 1 -> No active device remains
         mediaAudioServer.unregisterMediaSource(mediaSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getMetadata()).isNull()
+
+        // TODO(Flags.media_audio_server): This variable helps it know the type. It can be removed
+        // and replaced with null explicitly when this flag is removed and the AVRCP code is cleaned
+        // up
+        val nullMetadata: MediaSource.Metadata? = null
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onTrackChanged(nullMetadata) })
 
         // Change metadata on (Inactive) Device 2 Media Source -> No changes to metadata state
         metadataClassic2 = createMetadata("CLASSIC2_TITLE_1b")
@@ -2151,7 +2214,11 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getMetadata()).isNull()
-        // assertThat(BluetoothMediaBrowserService.getMetadata()).isNull()
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onTrackChanged(metadataClassic2) },
+            never(),
+        )
     }
 
     // playback state
@@ -2171,6 +2238,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         val statusClassic2 = createPlaybackStatus(MediaSource.PlaybackState.STOPPED)
         setPlaybackStatusForSource(mediaSourceClassic2, statusClassic2)
@@ -2179,21 +2250,146 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
-        // Change metadata on (Active) Device 1 Media Source -> status updates
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic2) },
+            never(),
+        )
+
+        // Change status on (Active) Device 1 Media Source -> status updates. Use something other
+        // than PLAYING so we don't strictly need to be prepared()/have audio focus. We'll test that
+        // explicitly in a different test below
+        statusClassic = createPlaybackStatus(MediaSource.PlaybackState.FAST_FORWARDING)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        classicCallback.onPlaybackStatusChanged(statusClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+    }
+
+    /* Test: Playback state changes to PLAYING from a Media Source that is the active/preferred
+     * source when we have focus should be forwarded on to the browser service. Audio manager should
+     * not get involved because we have focus.
+     */
+    @Test
+    fun onPlaybackStatusChanged_toPlayingForActiveDeviceWithFocus_browserServiceUpdated() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Media Source -> Device is active, status is set
+        var statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PAUSED)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        val classicCallback = addMediaSource(mediaSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
+        // Grab focus
+        mediaAudioServer.prepare()
+
+        // Change playback state to playing
         statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
         setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
         classicCallback.onPlaybackStatusChanged(statusClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
-        // assertThat(BluetoothMediaBrowserService.getPlaybackStatus()).isEqualTo(statusClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+    }
+
+    /* Test: Playback state changes to PLAYING from a Media Source that is the active/preferred
+     * source when we do not have focus will subsequently check to see if focus can be automatically
+     * gained. If focus can be gained, a request will be made of AudioManager. Either way, the
+     * playback state change should be forwarded on to the browser service
+     */
+    @Test
+    fun onPlaybackStatusChanged_toPlayingForActiveDeviceWithoutFocusCanGrab_focusRequestedBrowserServiceUpdated() {
+        // Mock as an IoT device, which is allowed to automatically gain focus when playback starts
+        mockIotDeviceType(true)
+
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Media Source -> Device is active, status is set
+        var statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PAUSED)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        val classicCallback = addMediaSource(mediaSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
+        // Change playback state to playing. Note we don't have focus yet
+        statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        classicCallback.onPlaybackStatusChanged(statusClassic)
+
+        // State should be updated, we request focus and never send a pause
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+        verify(mediaSourceClassic, never()).onPause()
+        verify(mockAudioManager).requestAudioFocus(any())
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+    }
+
+    /* Test: Playback state changes to PLAYING from a Media Source that is the active/preferred
+     * source when we do not have focus will subsequently check to see if focus can be automatically
+     * gained. If focus can be gained, a request will be made of AudioManager. Either way, the
+     * playback state change should be forwarded on to the browser service
+     */
+    @Test
+    fun onPlaybackStatusChanged_toPlayingForActiveDeviceWithoutFocusCantGrab_pauseSentBrowserServiceUpdated() {
+        // We haven't set the device type to be any type that is allowed to automatically gain focus
+        // when playback starts
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Media Source -> Device is active, status is set
+        var statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PAUSED)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        val classicCallback = addMediaSource(mediaSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
+        // Change playback state to playing. Note we don't have focus yet
+        statusClassic = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
+        setPlaybackStatusForSource(mediaSourceClassic, statusClassic)
+        classicCallback.onPlaybackStatusChanged(statusClassic)
+
+        // State should be updated, but we send a pause and never request focus
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
+        verify(mediaSourceClassic).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
     }
 
     /* Test: Playback state changes from a Media Source should not be forwarded onward if they are
      * not for the active/preferred source.
      */
     @Test
-    fun onPlaybackStatusChanged_forNonActiveDevice_browserServiceNotUpdated() {
+    fun onPlaybackStatusChanged_forNonActiveDevice_pauseSentBrowserServiceNotUpdated() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
         // Add Device 1 Media Source -> Device is active, status is set
@@ -2204,6 +2400,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var statusClassic2 = createPlaybackStatus(MediaSource.PlaybackState.STOPPED)
         setPlaybackStatusForSource(mediaSourceClassic2, statusClassic2)
@@ -2212,6 +2412,11 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic2) },
+            never(),
+        )
+
         // Change status on (Inactive) Device 2 Media Source -> No changes to metadata state
         statusClassic2 = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
         setPlaybackStatusForSource(mediaSourceClassic2, statusClassic2)
@@ -2219,7 +2424,12 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
-        // assertThat(BluetoothMediaBrowserService.getPlaybackStatus()).isEqualTo(statusClassic)
+        verify(mediaSourceClassic2).onPause()
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic2) },
+            never(),
+        )
     }
 
     /* Test: Removing the active device when more than one device is connected does not set a new
@@ -2237,6 +2447,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var statusClassic2 = createPlaybackStatus(MediaSource.PlaybackState.STOPPED)
         setPlaybackStatusForSource(mediaSourceClassic2, statusClassic2)
@@ -2245,11 +2459,22 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getPlaybackStatus()).isEqualTo(statusClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic2) },
+            never(),
+        )
+
         // Remove (Active) Device 1 -> No active device remains
         mediaAudioServer.unregisterMediaSource(mediaSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getPlaybackStatus()).isNull()
+
+        // TODO(Flags.media_audio_server): This variable helps it know the type. It can be removed
+        // and replaced with null explicitly when this flag is removed and the AVRCP code is cleaned
+        // up
+        val nullStatus: MediaSource.PlaybackStatus? = null
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onPlaybackStateChanged(nullStatus) })
 
         // Change status on (Inactive) Device 2 Media Source -> No changes to metadata state
         statusClassic2 = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
@@ -2258,7 +2483,11 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getPlaybackStatus()).isNull()
-        // assertThat(BluetoothMediaBrowserService.getPlaybackStatus()).isNull(); // error?
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onPlaybackStateChanged(statusClassic2) },
+            never(),
+        )
     }
 
     // now playing list
@@ -2278,6 +2507,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous queue remains
         val queueClassic2 = createNowPlayingList(7)
         setNowPlayingListForSource(mediaSourceClassic2, queueClassic2)
@@ -2286,6 +2519,11 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic2) },
+            never(),
+        )
+
         // Change metadata on (Active) Device 1 Media Source -> queue updates
         queueClassic = createNowPlayingList(8)
         setNowPlayingListForSource(mediaSourceClassic, queueClassic)
@@ -2293,7 +2531,10 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
-        // assertThat(BluetoothMediaBrowserService.getNowPlayingList()).isEqualTo(queueClassic)
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic)
+        })
     }
 
     /* Test: Now Playing queue changes from a Media Source should not be forwarded on if they are
@@ -2311,6 +2552,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var queueClassic2 = createNowPlayingList(6)
         setNowPlayingListForSource(mediaSourceClassic2, queueClassic2)
@@ -2319,6 +2564,11 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic2) },
+            never(),
+        )
+
         // Change queue on (Inactive) Device 2 Media Source -> No changes to metadata state
         queueClassic2 = createNowPlayingList(8)
         setNowPlayingListForSource(mediaSourceClassic2, queueClassic2)
@@ -2326,7 +2576,11 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
-        // assertThat(BluetoothMediaBrowserService.getNowPlayingList()).isEqualTo(queueClassic)
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic2) },
+            never(),
+        )
     }
 
     /* Test: Removing the active device when more than one device is connected does not set a new
@@ -2344,6 +2598,10 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic)
+        })
+
         // Add Device 2 Media Source -> Device is inactive. Previous state remains
         var queueClassic2 = createNowPlayingList(6)
         setNowPlayingListForSource(mediaSourceClassic2, queueClassic2)
@@ -2352,11 +2610,22 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getNowPlayingList()).isEqualTo(queueClassic)
 
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic2) },
+            never(),
+        )
+
         // Remove (Active) Device 1 -> No active device remains
         mediaAudioServer.unregisterMediaSource(mediaSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getNowPlayingList()).isEmpty()
+
+        // TODO(Flags.media_audio_server): This variable helps it know the type. It can be removed
+        // and replaced with null explicitly when this flag is removed and the AVRCP code is cleaned
+        // up
+        val nullQueue: List<MediaSource.Metadata>? = null
+        ExtendedMockito.verify({ BluetoothMediaBrowserService.onNowPlayingQueueChanged(nullQueue) })
 
         // Change queue on (Inactive) Device 2 Media Source -> No changes to metadata state
         queueClassic2 = createNowPlayingList(8)
@@ -2365,7 +2634,11 @@ class MediaAudioServerTest {
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getNowPlayingList()).isEmpty()
-        // assertThat(BluetoothMediaBrowserService.getNowPlayingList()).isNull()
+
+        ExtendedMockito.verify(
+            { BluetoothMediaBrowserService.onNowPlayingQueueChanged(queueClassic2) },
+            never(),
+        )
     }
 
     // browse node
@@ -2375,14 +2648,75 @@ class MediaAudioServerTest {
     // changes while the UI is waiting on the response. The big impact is probably to the device
     // root contents changing
 
-    /* Test: */
-    @Test fun onBrowseNodeChanged_forActiveDevice_browserServiceUpdated() {}
+    /* Test: Sources that are the active device/preferred source can notify that a browse node has
+     * been updated and the browser service should be notified.
+     */
+    @Test
+    fun onBrowseNodeChanged_forActiveDevice_browserServiceUpdated() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
-    /* Test: */
-    @Test fun onBrowseNodeChanged_forNonActiveDevice_browserServiceUpdated() {}
+        // Add Device 1 Media Source -> Device is active
+        val classicCallback = addMediaSource(mediaSourceClassic)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
 
-    /* Test: */
-    @Test fun onBrowseNodeChanged_withNoActiveDevice_browserServiceUpdated() {}
+        // Source sends node changed
+        classicCallback.onBrowseNodeChanged("BROWSE_ID_CLASSIC")
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onBrowseNodeChanged("BROWSE_ID_CLASSIC")
+        })
+    }
+
+    /* Test: Sources that are not the active device/preferred source can notify that a browse node
+     * has been updated and the browser service should be notified. (See TODO above)
+     */
+    @Test
+    fun onBrowseNodeChanged_forNonActiveDevice_browserServiceUpdated() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Media Source -> Device is active, queue is set
+        addMediaSource(mediaSourceClassic)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+
+        // Add Device 2 Media Source -> Device is inactive. Previous state remains
+        val classicCallback2 = addMediaSource(mediaSourceClassic2)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+
+        // Source sends node changed
+        classicCallback2.onBrowseNodeChanged("BROWSE_ID_CLASSIC_2")
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onBrowseNodeChanged("BROWSE_ID_CLASSIC_2")
+        })
+    }
+
+    /* Test: Sources that are not the active device/preferred source can notify that a browse node
+     * has been updated and the browser service should be notified, even if there is NO active
+     * device currently. (See TODO above)
+     */
+    @Test
+    fun onBrowseNodeChanged_withNoActiveDevice_browserServiceUpdated() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Media Source -> Device is active, queue is set
+        addMediaSource(mediaSourceClassic)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+
+        // Add Device 2 Media Source -> Device is inactive. Previous state remains
+        val classicCallback2 = addMediaSource(mediaSourceClassic2)
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+
+        // Remove (Active) Device 1 -> No active device remains
+        mediaAudioServer.unregisterMediaSource(mediaSourceClassic)
+        assertThat(mediaAudioServer.getActiveDevice()).isNull()
+
+        // Source sends node changed
+        classicCallback2.onBrowseNodeChanged("BROWSE_ID_CLASSIC_2")
+
+        ExtendedMockito.verify({
+            BluetoothMediaBrowserService.onBrowseNodeChanged("BROWSE_ID_CLASSIC_2")
+        })
+    }
 
     // audio stream state
 
@@ -2485,6 +2819,7 @@ class MediaAudioServerTest {
     @Test
     fun dump_doesNotCrash() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+        addAudioSource(audioSourceClassic)
         val sb: StringBuilder = StringBuilder()
         mediaAudioServer.dump(sb)
         assertThat(sb.toString()).isNotEmpty()
@@ -2497,7 +2832,9 @@ class MediaAudioServerTest {
     private fun makeServer(mediaEnabled: Boolean, audioEnabled: Boolean): MediaAudioServer {
         ExtendedMockito.doReturn(mediaEnabled).`when` { AvrcpControllerService.isEnabled() }
         ExtendedMockito.doReturn(audioEnabled).`when` { A2dpSinkService.isEnabled() }
-        return MediaAudioServer(mockContext)
+        val server = MediaAudioServer(mockContext)
+        assertThat(MediaAudioServer.getInstance()).isEqualTo(server)
+        return server
     }
 
     private fun addMediaSource(source: MediaSource): MediaSource.Callback {
@@ -2589,6 +2926,24 @@ class MediaAudioServerTest {
 
     private fun mockFocusRequestResult(status: Int) {
         doReturn(status).whenever(mockAudioManager).requestAudioFocus(any())
+    }
+
+    private fun mockIotDeviceType(isIotDevice: Boolean) {
+        doReturn(isIotDevice)
+            .whenever(mockPackageManager)
+            .hasSystemFeature(PackageManager.FEATURE_EMBEDDED)
+    }
+
+    private fun mockTvDeviceType(isIotDevice: Boolean) {
+        doReturn(isIotDevice)
+            .whenever(mockPackageManager)
+            .hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+    }
+
+    private fun mockXrDeviceType(isIotDevice: Boolean) {
+        doReturn(isIotDevice)
+            .whenever(mockPackageManager)
+            .hasSystemFeature(PackageManager.FEATURE_XR_PERIPHERAL)
     }
 
     // MediaPlayer.java directs setLooping() calls straight to a native function, which mockito
