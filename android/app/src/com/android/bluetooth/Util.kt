@@ -850,6 +850,26 @@ object Util {
         return this?.contains(value) ?: false
     }
 
+    /** Invokes `toJoin.`[join()][Thread.join] uninterruptibly. */
+    @JvmStatic
+    fun joinUninterruptibly(toJoin: Thread) {
+        var interrupted = false
+        try {
+            while (true) {
+                try {
+                    toJoin.join()
+                    return
+                } catch (e: InterruptedException) {
+                    interrupted = true
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt()
+            }
+        }
+    }
+
     @JvmStatic
     fun enforceMainLooperIsUsed() {
         if (isInstrumentationTestMode) {

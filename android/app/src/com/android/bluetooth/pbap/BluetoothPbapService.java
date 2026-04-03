@@ -23,7 +23,7 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.Utils.joinUninterruptibly;
+import static com.android.bluetooth.Util.joinUninterruptibly;
 
 import static java.util.Objects.requireNonNull;
 
