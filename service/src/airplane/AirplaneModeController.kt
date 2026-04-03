@@ -196,10 +196,10 @@ class AirplaneModeController(
                 } else {
                     Log.i(TAG, "Enhancement Mode: will now turn Bluetooth OFF")
                 }
-            }
 
-            Log.i(TAG, "Triggering data backup")
-            BackupHelper.sendBroadcast(userContext)
+                Log.d(TAG, "Settings change is triggering data backup")
+                BackupHelper.sendBroadcast(userContext)
+            }
         }
 
         /** Log current airplaneSession. Session cannot be re-use */

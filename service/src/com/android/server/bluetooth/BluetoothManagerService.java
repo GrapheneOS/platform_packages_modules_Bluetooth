@@ -648,11 +648,12 @@ public class BluetoothManagerService {
 
     @VisibleForTesting
     Unit onBleScanDisabled() {
+        mBleAppManager.clearBleApps();
+
         if (mState.oneOf(State.OFF, State.BLE_TURNING_OFF)) {
             Log.v(TAG, "onBleScanDisabled: Nothing to do, Bluetooth is already off");
             return Unit.INSTANCE;
         }
-        mBleAppManager.clearBleApps();
 
         if (mState.oneOf(State.BLE_ON)) {
             Log.i(TAG, "onBleScanDisabled: Shutting down from BLE_ON");
