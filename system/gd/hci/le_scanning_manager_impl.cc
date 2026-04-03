@@ -644,9 +644,16 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
                    !is_scan_active(ScanCallerType::CSIS)) {
           // If we had ongoing Java scan with one of discovery or CSIS scan, stop and restart with
           // stored Java scan parameters
-          configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
-                         interval_ms_coded_, filter_policy_, phy_);
-          start_scan();
+          if (should_use_msft_filtering()) {
+            configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                           interval_ms_coded_, LeScanningFilterPolicy::FILTER_ACCEPT_LIST_ONLY,
+                           phy_);
+            msft_adv_monitor_enable(/*enable=*/true, /*restart_scan=*/true);
+          } else {
+            configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,
+                           interval_ms_coded_, filter_policy_, phy_);
+            start_scan();
+          }
         }
         // If we had both CSIS scan and discovery ongoing, simply leave the 1m low latency scan
         // as it is (coded Java scan as well if it exists)
@@ -715,7 +722,11 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
         // Only start scan if we need to
         if (update_start_scan(callerType)) {
-          start_scan();
+          if (should_use_msft_filtering()) {
+            msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/true);
+          } else {
+            start_scan();
+          }
         }
       } else {
         configure_scan(window_ms_1m_, interval_ms_1m_, le_scan_type_, window_ms_coded_,

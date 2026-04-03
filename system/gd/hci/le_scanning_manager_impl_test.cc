@@ -329,9 +329,20 @@ protected:
     LeScanningManagerTest::SetUp();
     com_android_bluetooth_flags_reset_flags();
     test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS);
+    test_controller_->AddSupported(OpCode::LE_ADV_FILTER);
     test_controller_->AddSupported(OpCode::LE_SET_EXTENDED_SCAN_ENABLE);
     test_controller_->SetBleExtendedAdvertisingSupport(true);
+
+    hci::Controller::VendorCapabilities vendor_caps = {};
+    vendor_caps.total_num_of_advt_tracked_ = 5;
+    EXPECT_CALL(*test_controller_, GetVendorCapabilities())
+            .Times(::testing::AnyNumber())
+            .WillRepeatedly(::testing::Return(vendor_caps));
     start_le_scanning_manager();
+
+    ASSERT_EQ(OpCode::LE_ADV_FILTER, test_hci_layer_->GetCommand().GetOpCode());
+    test_hci_layer_->IncomingEvent(LeAdvFilterReadExtendedFeaturesCompleteBuilder::Create(
+            1, ErrorCode::SUCCESS, 0x01, 0x01));
   }
 };
 
@@ -428,7 +439,6 @@ TEST_F(LeScanningManagerTest, scan_filter_add_ad_type_not_supported_test) {
 TEST_F(LeScanningManagerExtendedTest, is_coded_phy_supported_test) {
   int scan_phy = 4;  // BluetoothDevice.PHY_LE_CODED_MASK
 
-  start_le_scanning_manager();
   le_scanning_manager->SetScanParameters(LeScanType::ACTIVE, 1, 0x0004, 4800, 1, 0x0004, 4800,
                                          scan_phy);
   le_scanning_manager->Scan(true);
@@ -443,7 +453,6 @@ TEST_F(LeScanningManagerExtendedTest, is_coded_phy_supported_test) {
 TEST_F(LeScanningManagerExtendedTest, is_multiple_phy_supported_test) {
   int scan_phy = 5;  // BluetoothDevice.PHY_LE_1M_MASK | BluetoothDevice.PHY_LE_CODED_MASK
 
-  start_le_scanning_manager();
   le_scanning_manager->SetScanParameters(LeScanType::ACTIVE, 1, 0x0004, 4800, 1, 0x0004, 4800,
                                          scan_phy);
   le_scanning_manager->Scan(true);
