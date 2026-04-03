@@ -35,6 +35,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.METADATA_DEVICE_TYPE
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
 import android.content.AttributionSource
@@ -101,6 +102,32 @@ object Util {
         }
         return true
     }
+
+    /**
+     * Check if the given profile is related to LE Audio.
+     *
+     * @param profile the profile to check
+     * @return true if the profile is LE Audio related, false otherwise
+     */
+    @JvmStatic
+    fun isLeAudioRelatedProfile(profile: Int) =
+        profile == BluetoothProfile.LE_AUDIO ||
+            profile == BluetoothProfile.CSIP_SET_COORDINATOR ||
+            profile == BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT ||
+            profile == BluetoothProfile.HAP_CLIENT ||
+            profile == BluetoothProfile.VOLUME_CONTROL
+
+    /**
+     * Check if the given profile is a classic audio fallback profile.
+     *
+     * @param profile the profile to check
+     * @return true if the profile is a classic audio fallback profile, false otherwise
+     */
+    @JvmStatic
+    fun isClassicAudioFallbackProfile(profile: Int) =
+        profile == BluetoothProfile.HEADSET ||
+            profile == BluetoothProfile.A2DP ||
+            profile == BluetoothProfile.HEARING_AID
 
     /**
      * Get uid/pid string in a binder call

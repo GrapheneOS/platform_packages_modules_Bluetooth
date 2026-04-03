@@ -88,7 +88,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.bass_client.BassClientService;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
@@ -291,10 +290,10 @@ public class LeAudioServiceTest {
                                     mService != null && mService.isLeAudioSuppressed(device);
 
                             if (isSuppressed) {
-                                if (Utils.isLeAudioRelatedProfile(profile)) {
+                                if (Util.isLeAudioRelatedProfile(profile)) {
                                     return CONNECTION_POLICY_FORBIDDEN;
                                 }
-                                if (Utils.isClassicAudioFallbackProfile(profile)) {
+                                if (Util.isClassicAudioFallbackProfile(profile)) {
                                     return CONNECTION_POLICY_ALLOWED;
                                 }
                             }

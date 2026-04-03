@@ -2284,10 +2284,10 @@ public class AdapterService extends Service {
                 leAudioService.isPresent() && leAudioService.get().isLeAudioSuppressed(device);
 
         if (isLeAudioSuppressed) {
-            if (Utils.isLeAudioRelatedProfile(profile)) {
+            if (Util.isLeAudioRelatedProfile(profile)) {
                 return BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
             }
-            if (Utils.isClassicAudioFallbackProfile(profile)) {
+            if (Util.isClassicAudioFallbackProfile(profile)) {
                 return BluetoothProfile.CONNECTION_POLICY_ALLOWED;
             }
         }
