@@ -28,7 +28,7 @@ import android.os.SystemProperties;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.VisibleForTesting;
@@ -137,7 +137,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
                         () ->
                                 mAudioManager.setDeviceVolumeBehavior(
                                         deviceAttributes, deviceVolumeBehavior),
-                        Utils.BackgroundExecutor)
+                        Util.BackgroundExecutor)
                 .exceptionally(
                         e -> {
                             Log.e(TAG, "switchVolumeDevice has thrown an Exception", e);

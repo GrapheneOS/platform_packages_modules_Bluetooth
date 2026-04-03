@@ -16,7 +16,7 @@
 
 package com.android.bluetooth.hfp;
 
-import static com.android.bluetooth.Utils.BackgroundExecutor;
+import static com.android.bluetooth.Util.BackgroundExecutor;
 
 import static java.util.Objects.requireNonNull;
 

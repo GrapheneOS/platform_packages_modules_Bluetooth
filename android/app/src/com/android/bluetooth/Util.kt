@@ -81,6 +81,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -96,6 +98,9 @@ object Util {
     const val BD_ADDR_LEN = 6 // bytes
     const val TYPED_BD_ADDR_LEN = 7 // bytes
     private const val BD_UUID_LEN = 16 // bytes
+
+    /** Thread pool to handle background and outgoing blocking task */
+    @JvmField val BackgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     const val PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name"
 

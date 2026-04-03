@@ -16,14 +16,9 @@
 
 package com.android.bluetooth;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public final class Utils {
     private static final String TAG = Util.BT_PREFIX + Utils.class.getSimpleName();
-
-    /** Thread pool to handle background and outgoing blocking task */
-    public static final ExecutorService BackgroundExecutor = Executors.newSingleThreadExecutor();
 
     private Utils() {}
 }
