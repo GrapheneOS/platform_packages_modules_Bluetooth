@@ -2720,28 +2720,30 @@ class MediaAudioServerTest {
 
     // audio stream state
 
-    /* Test: Audio stream state changes from an Audio Source should be forwarded onward if they are
-     * for the active/preferred source.
+    /* Test: Audio stream state changes from an Audio Source should be reflected if they are for the
+     * active/preferred source.
      */
     @Test
     fun onAudioStreamStateChanged_forActiveDevice_browserServiceUpdated() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
         // Add Device 1 Audio Source -> Device is active, state is set
-        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.STREAMING)
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
         val classicCallback = addAudioSource(audioSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
 
         // Add Device 2 Audio Source -> Device is inactive. Previous state remains
-        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.IDLE)
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.CONFIGURED)
         val classicCallback2 = addAudioSource(audioSourceClassic2)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
 
-        // Change metadata on (Active) Device 1 Audio Source -> state updates
+        // Change stream state on (Active) Device 1 Audio Source -> state updates. Use something
+        // other than streaming so we don't have to worry about focus for this test. We'll test that
+        // explicitly in tests below
         setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.RELEASING)
         classicCallback.onStreamStateChanged(AudioSource.StreamState.RELEASING)
 
@@ -2749,55 +2751,191 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.RELEASING)
     }
 
-    /* Test: Audio stream state changes from an Audio Source should not be forwarded onward if they
-     * are not for the active/preferred source.
+    /* Test: Audio stream state changes to STREAMING from an Audio Source that is the
+     * active/preferred source when we have focus shouldn't cause interruptions in streaming
      */
     @Test
-    fun onAudioStreamStateChanged_forNonActiveDevice_browserServiceNotUpdated() {
+    fun onAudioStreamStateChanged_toStreamingForActiveDeviceWithFocus_noPauseNoFocusRequest() {
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
         // Add Device 1 Audio Source -> Device is active, state is set
-        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.STREAMING)
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
         val classicCallback = addAudioSource(audioSourceClassic)
 
-        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
-
-        // Add Device 2 Audio Source -> Device is inactive. Previous state remains
-        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.IDLE)
-        val classicCallback2 = addAudioSource(audioSourceClassic2)
+        // Add media source for pause testing
+        addMediaSource(mediaSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
 
-        // Change metadata on (Inactive) Device 2 Audio Source -> state updates
-        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.RELEASING)
-        classicCallback2.onStreamStateChanged(AudioSource.StreamState.RELEASING)
+        // Grab focus
+        mediaAudioServer.prepare()
+        clearInvocations(mockAudioManager)
+
+        // Change stream state on (Active) Device 1 Audio Source to streaming -> state updates, no
+        // pause sent, no focus request sent
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.STREAMING)
+        classicCallback.onStreamStateChanged(AudioSource.StreamState.STREAMING)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
         assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        verify(mediaSourceClassic, never()).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
     }
 
-    /* Test: Removing the active device when more than one device is connected does not set a new
-     * active device. When in this state, events from an audio source should not be forwarded on
+    /* Test: Audio stream state changes to STREAMING from an Audio Source that is the
+     * active/preferred source when we do not have focus and we're not allowed to automatically
+     * requested focus, then a pause will be sent.
      */
     @Test
-    fun onAudioStreamStateChanged_withNoActiveDevice_browserServiceNotUpdated() {
+    fun onAudioStreamStateChanged_toStreamingForActiveDeviceNoFocusCantGrab_pauseSent() {
+        // Note we're not a device type here that can automatically gain focus
         mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
 
         // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
+        val classicCallback = addAudioSource(audioSourceClassic)
+
+        // Add media source for pause testing
+        addMediaSource(mediaSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Change stream state on (Active) Device 1 Audio Source to streaming -> state updates,
+        // pause is sent, no focus request sent
         setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.STREAMING)
+        classicCallback.onStreamStateChanged(AudioSource.StreamState.STREAMING)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        verify(mediaSourceClassic).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
+    }
+
+    /* Test: Audio stream state changes to STREAMING from an Audio Source that is the
+     * active/preferred source when we do not have focus should subsequently check to see if focus
+     * can be automatically requested. If it can be requested, then a request will be sent. No pause
+     * will be sent.
+     */
+    @Test
+    fun onAudioStreamStateChanged_toStreamingForActiveDeviceNoFocusCanGrab_focusRequested() {
+        // Set a device type that can automatically gain focus when playback starts
+        mockIotDeviceType(true)
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
+        val classicCallback = addAudioSource(audioSourceClassic)
+
+        // Add media source for pause testing
+        addMediaSource(mediaSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Change stream state on (Active) Device 1 Audio Source to streaming -> state updates, no
+        // pause sent, focus request sent instead
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.STREAMING)
+        classicCallback.onStreamStateChanged(AudioSource.StreamState.STREAMING)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        verify(mediaSourceClassic, never()).onPause()
+        verify(mockAudioManager).requestAudioFocus(any())
+    }
+
+    /* Test: Audio stream state changes to STREAMING from an Audio Source that is not the
+     * active/preferred source when we do not have focus should be sent a pause
+     */
+    @Test
+    fun onAudioStreamStateChanged_toStreamingForNonActiveDeviceNoFocus_pauseSent() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
         val classicCallback = addAudioSource(audioSourceClassic)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
 
         // Add Device 2 Audio Source -> Device is inactive. Previous state remains
-        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.IDLE)
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.CONFIGURED)
         val classicCallback2 = addAudioSource(audioSourceClassic2)
+        addMediaSource(mediaSourceClassic2)
 
         assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
-        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.STREAMING)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Change stream state on (Inactive) Device 2 Audio Source to streaming -> state not
+        // updated, pause sent, no focus request sent
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.STREAMING)
+        classicCallback2.onStreamStateChanged(AudioSource.StreamState.STREAMING)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+        verify(mediaSourceClassic2).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
+    }
+
+    /* Test: Audio stream state changes to STREAMING from an Audio Source that is not the
+     * active/preferred source when we have focus should be sent a pause
+     */
+    @Test
+    fun onAudioStreamStateChanged_toStreamingForNonActiveDeviceWithFocus_pauseSent() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
+        val classicCallback = addAudioSource(audioSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Add Device 2 Audio Source -> Device is inactive. Previous state remains
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.CONFIGURED)
+        val classicCallback2 = addAudioSource(audioSourceClassic2)
+        addMediaSource(mediaSourceClassic2)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Grab focus
+        mediaAudioServer.prepare()
+        clearInvocations(mockAudioManager)
+
+        // Change stream state on (Inactive) Device 2 Audio Source to streaming -> state not
+        // updated, pause sent, no focus request sent
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.STREAMING)
+        classicCallback2.onStreamStateChanged(AudioSource.StreamState.STREAMING)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+        verify(mediaSourceClassic2).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
+    }
+
+    /* Test: Audio stream state changes to STREAMING from an Audio Source when we have no
+     * active/preferred source when we have focus should be sent a pause
+     */
+    @Test
+    fun onAudioStreamStateChanged_toStreamingWithNoActiveDeviceWithFocus_pauseSent() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
+        val classicCallback = addAudioSource(audioSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Add Device 2 Audio Source -> Device is inactive. Previous state remains
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.CONFIGURED)
+        val classicCallback2 = addAudioSource(audioSourceClassic2)
+        addMediaSource(mediaSourceClassic2)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
 
         // Remove (Active) Device 1 -> No active device remains
         mediaAudioServer.unregisterAudioSource(audioSourceClassic)
@@ -2805,12 +2943,58 @@ class MediaAudioServerTest {
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getStreamState()).isNull()
 
-        // Change metadata on (Inactive) Device 2 Audio Source -> no updates
-        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.RELEASING)
-        classicCallback2.onStreamStateChanged(AudioSource.StreamState.RELEASING)
+        // Grab focus
+        mediaAudioServer.prepare()
+        clearInvocations(mockAudioManager)
+
+        // Change stream state on (Inactive) Device 2 Audio Source to streaming -> state not
+        // updated, pause sent, no focus request sent
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.STREAMING)
+        classicCallback2.onStreamStateChanged(AudioSource.StreamState.STREAMING)
 
         assertThat(mediaAudioServer.getActiveDevice()).isNull()
         assertThat(mediaAudioServer.getStreamState()).isNull()
+        verify(mediaSourceClassic2).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
+    }
+
+    /* Test: Audio stream state changes to STREAMING from an Audio Source when we have no
+     * active/preferred source when we do not have focus should be sent a pause
+     */
+    @Test
+    fun onAudioStreamStateChanged_toStreamingWithNoActiveDeviceNoFocus_pauseSent() {
+        mediaAudioServer = makeServer(mediaEnabled = true, audioEnabled = true)
+
+        // Add Device 1 Audio Source -> Device is active, state is set
+        setStreamStateForSource(audioSourceClassic, AudioSource.StreamState.IDLE)
+        val classicCallback = addAudioSource(audioSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Add Device 2 Audio Source -> Device is inactive. Previous state remains
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.CONFIGURED)
+        val classicCallback2 = addAudioSource(audioSourceClassic2)
+        addMediaSource(mediaSourceClassic2)
+
+        assertThat(mediaAudioServer.getActiveDevice()?.device).isEqualTo(device)
+        assertThat(mediaAudioServer.getStreamState()).isEqualTo(AudioSource.StreamState.IDLE)
+
+        // Remove (Active) Device 1 -> No active device remains
+        mediaAudioServer.unregisterAudioSource(audioSourceClassic)
+
+        assertThat(mediaAudioServer.getActiveDevice()).isNull()
+        assertThat(mediaAudioServer.getStreamState()).isNull()
+
+        // Change stream state on (Inactive) Device 2 Audio Source to streaming -> state not
+        // updated, pause sent, no focus request sent
+        setStreamStateForSource(audioSourceClassic2, AudioSource.StreamState.STREAMING)
+        classicCallback2.onStreamStateChanged(AudioSource.StreamState.STREAMING)
+
+        assertThat(mediaAudioServer.getActiveDevice()).isNull()
+        assertThat(mediaAudioServer.getStreamState()).isNull()
+        verify(mediaSourceClassic2).onPause()
+        verify(mockAudioManager, never()).requestAudioFocus(any())
     }
 
     // Dump/toString
