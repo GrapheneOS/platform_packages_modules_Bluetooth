@@ -73,6 +73,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
@@ -83,6 +84,8 @@ object Util {
 
     private const val KEY_TEMP_ALLOW_LIST_DURATION_MS = "temp_allow_list_duration_ms"
     private const val DEFAULT_TEMP_ALLOW_LIST_DURATION_MS = 20_000L
+
+    private const val MICROS_PER_UNIT = 625
 
     /**
      * Check if we are running in `BluetoothInstrumentationTest` context by trying to load
@@ -860,6 +863,11 @@ object Util {
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
     }
+
+    /** Converts `milliseconds` to unit. Each unit is 0.625 millisecond. */
+    @JvmStatic
+    fun millsToUnit(milliseconds: Int) =
+        (TimeUnit.MILLISECONDS.toMicros(milliseconds.toLong()) / MICROS_PER_UNIT).toInt()
 
     private val DATE_TIME_FORMATTER =
         DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault())

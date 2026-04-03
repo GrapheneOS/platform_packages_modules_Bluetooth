@@ -39,7 +39,6 @@ import java.nio.charset.CharsetDecoder;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 public final class Utils {
     private static final String TAG = Util.BT_PREFIX + Utils.class.getSimpleName();
@@ -52,8 +51,6 @@ public final class Utils {
     public static final ExecutorService BackgroundExecutor = Executors.newSingleThreadExecutor();
 
     public static final String PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name";
-
-    private static final int MICROS_PER_UNIT = 625;
 
     private static final String ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio";
 
@@ -259,10 +256,5 @@ public final class Utils {
         if (context.checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED) != PERMISSION_GRANTED) {
             enforceCdmAssociation(cdm, context, source.getPackageName(), device);
         }
-    }
-
-    /** Converts {@code milliseconds} to unit. Each unit is 0.625 millisecond. */
-    public static int millsToUnit(int milliseconds) {
-        return (int) (TimeUnit.MILLISECONDS.toMicros(milliseconds) / MICROS_PER_UNIT);
     }
 }

@@ -68,7 +68,6 @@ import android.util.SparseIntArray;
 import androidx.annotation.Nullable;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
@@ -1105,9 +1104,9 @@ public class ScanManager {
                     client.getScannerId(), fullScanPercent, 100 - fullScanPercent, notifyThreshold);
             var scanMode = batchScanParams.getScanMode();
             int scanInterval =
-                    Utils.millsToUnit(BatchScanUtil.intervalMillis(mAdapterService, scanMode));
+                    Util.millsToUnit(BatchScanUtil.intervalMillis(mAdapterService, scanMode));
             int scanWindow =
-                    Utils.millsToUnit(BatchScanUtil.windowMillis(mAdapterService, scanMode));
+                    Util.millsToUnit(BatchScanUtil.windowMillis(mAdapterService, scanMode));
             Log.d(
                     TAG,
                     header

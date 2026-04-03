@@ -33,7 +33,7 @@ import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
 import com.android.bluetooth.Util.blockedByLocationOff
-import com.android.bluetooth.Utils.millsToUnit
+import com.android.bluetooth.Util.millsToUnit
 import com.android.bluetooth.btservice.AdapterService
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
