@@ -35,6 +35,7 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.support.v4.media.session.PlaybackStateCompat;
 
@@ -47,6 +48,7 @@ import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerNativeInterface.RemoteFeatures;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService.BrowseResult;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.tests.bluetooth.MockitoRule;
@@ -134,6 +136,7 @@ public class AvrcpControllerServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void setActiveDevice_whenA2dpSinkServiceIsNotInitialized_returnsFalse() {
         doReturn(Optional.empty()).when(mAdapterService).getA2dpSinkService();
         assertThat(mService.setActiveDevice(mDevice1)).isFalse();
@@ -478,6 +481,7 @@ public class AvrcpControllerServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnFocusChange_audioGainDeviceActive_sessionActivated() {
         mService.setActiveDevice(mDevice1);
         mService.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_GAIN);
@@ -488,6 +492,7 @@ public class AvrcpControllerServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testOnFocusChange_audioLoss_sessionDeactivated() {
         mService.setActiveDevice(mDevice1);
         mService.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS);
@@ -503,6 +508,7 @@ public class AvrcpControllerServiceTest {
      * first device by checking that it has remained as the active device.
      */
     @Test
+    @DisableFlags(Flags.FLAG_MEDIA_AUDIO_SERVER)
     public void testActiveDeviceMaintainsAudioFocusWhenOtherDeviceConnects_audioFocusMaintained() {
         mService.onConnectionStateChanged(true, true, mDevice1);
         // check set active device is called
