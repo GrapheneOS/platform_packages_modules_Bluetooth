@@ -25,8 +25,8 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static com.android.bluetooth.ChangeIds.DONOT_STEAL_AUDIO_ON_GATT_CONN;
+import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.transportToString;
-import static com.android.bluetooth.Utils.callbackToApp;
 import static com.android.bluetooth.gatt.ContextMap.RemoveReason.REASON_BINDER_DIED;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidHeadtrackerSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidTvRemoteSrvcUuid;

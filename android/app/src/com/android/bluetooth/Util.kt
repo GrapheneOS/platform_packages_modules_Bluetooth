@@ -38,29 +38,54 @@ import android.bluetooth.BluetoothDevice.METADATA_DEVICE_TYPE
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
+import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
+import android.bluetooth.BluetoothUtils.USER_HANDLE_NULL
+import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.GET_PERMISSIONS
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.Looper
+import android.os.ParcelUuid
 import android.os.PowerExemptionManager
 import android.os.Process
 import android.os.RemoteException
+import android.os.SystemClock
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.os.UserManager
 import android.permission.PermissionManager
 import android.permission.PermissionManager.PERMISSION_GRANTED
 import android.permission.PermissionManager.PERMISSION_HARD_DENIED
 import android.provider.DeviceConfig
+import android.provider.Telephony
+import android.sysprop.bluetooth.Ble
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
 import com.android.modules.utils.build.SdkLevel
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.charset.Charset
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 
 private const val TAG = Util.BT_PREFIX + "Util"
 
@@ -69,6 +94,26 @@ object Util {
 
     private const val KEY_TEMP_ALLOW_LIST_DURATION_MS = "temp_allow_list_duration_ms"
     private const val DEFAULT_TEMP_ALLOW_LIST_DURATION_MS = 20_000L
+
+    const val BD_ADDR_LEN = 6 // bytes
+    const val TYPED_BD_ADDR_LEN = 7 // bytes
+    private const val BD_UUID_LEN = 16 // bytes
+
+    /** Thread pool to handle background and outgoing blocking task */
+    @JvmField val BackgroundExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+
+    const val PAIRING_UI_PROPERTY = "bluetooth.pairing_ui_package.name"
+
+    private const val MICROS_PER_UNIT = 625
+
+    private const val ENABLE_DUAL_MODE_AUDIO = "persist.bluetooth.enable_dual_mode_audio"
+
+    // See https://en.wikipedia.org/wiki/Initialization-on-demand_holder_idiom
+    private object DualModeAudioSetting {
+        var sEnabled = SystemProperties.getBoolean(ENABLE_DUAL_MODE_AUDIO, false)
+    }
+
+    @JvmStatic var systemUiUid = USER_HANDLE_NULL.identifier
 
     /**
      * Check if we are running in `BluetoothInstrumentationTest` context by trying to load
@@ -174,7 +219,7 @@ object Util {
 
     @JvmStatic
     fun getRedactedAddressStringFromByte(address: ByteArray?): String? {
-        if (address == null || address.size != Utils.BD_ADDR_LEN) {
+        if (address == null || address.size != BD_ADDR_LEN) {
             return null
         }
 
@@ -658,7 +703,7 @@ object Util {
             return currentUser == callingUser ||
                 UserHandle.getAppId(Process.SYSTEM_UID) == UserHandle.getAppId(callingUid) ||
                 // SystemUiUid wrongfully run and request for User 0. It needs dedicated exception
-                UserHandle.getAppId(Utils.getSystemUiUid()) == UserHandle.getAppId(callingUid) ||
+                UserHandle.getAppId(systemUiUid) == UserHandle.getAppId(callingUid) ||
                 // In HSUM, UserHandle.SYSTEM is only for System, not human
                 (UserManager.isHeadlessSystemUserMode() && callingUser == UserHandle.SYSTEM) ||
                 // Allow any users in the same group (Managed, clone, private...)
@@ -845,6 +890,424 @@ object Util {
     @JvmStatic
     fun <T> Array<T>?.arrayContains(value: T): Boolean {
         return this?.contains(value) ?: false
+    }
+
+    /**
+     * Check if dual mode audio is enabled. This is set via the system property
+     * persist.bluetooth.enable_dual_mode_audio.
+     *
+     * When set to `false`, we will not connect A2DP and HFP on a dual mode (BR/EDR + BLE) device.
+     * We will only attempt to use BLE Audio in this scenario.
+     *
+     * When set to `true`, we will connect all the supported audio profiles (A2DP, HFP, and LE
+     * Audio) at the same time. In this state, we will respect calls to profile-specific APIs (e.g.
+     * if a SCO API is invoked, we will route audio over HFP). If no profile-specific API is invoked
+     * to route audio (e.g. Telecom routed phone calls, media, game audio, etc.), then audio will be
+     * routed in accordance with the preferred audio profiles for the remote device. You can get the
+     * preferred audio profiles for a remote device by calling
+     * [BluetoothAdapter.getPreferredAudioProfiles].
+     *
+     * @return true if dual mode audio is enabled, false otherwise
+     */
+    @JvmStatic
+    fun isDualModeAudioEnabled(): Boolean {
+        Log.i(TAG, "Dual mode enable state is: ${DualModeAudioSetting.sEnabled}")
+        return DualModeAudioSetting.sEnabled
+    }
+
+    /**
+     * Only exposed for testing, do not invoke this method outside of tests.
+     *
+     * @param enabled true if the dual mode state is enabled, false otherwise
+     */
+    @JvmStatic
+    fun setDualModeAudioStateForTesting(enabled: Boolean) {
+        Log.i(TAG, "Updating dual mode audio state for testing to: $enabled")
+        DualModeAudioSetting.sEnabled = enabled
+    }
+
+    @JvmStatic
+    fun getAddressStringFromByte(address: ByteArray?): String? {
+        if (address == null || address.size != BD_ADDR_LEN) {
+            return null
+        }
+
+        return String.format(
+            "%02X:%02X:%02X:%02X:%02X:%02X",
+            address[0],
+            address[1],
+            address[2],
+            address[3],
+            address[4],
+            address[5],
+        )
+    }
+
+    @JvmStatic fun byteArrayToInt(valueBuf: ByteArray) = byteArrayToInt(valueBuf, 0)
+
+    @JvmStatic fun byteArrayToLong(valueBuf: ByteArray) = byteArrayToLong(valueBuf, 0)
+
+    @JvmStatic
+    fun byteArrayToInt(valueBuf: ByteArray, offset: Int): Int {
+        val converter = ByteBuffer.wrap(valueBuf)
+        converter.order(ByteOrder.nativeOrder())
+        return converter.getInt(offset)
+    }
+
+    @JvmStatic
+    fun byteArrayToLong(valueBuf: ByteArray, offset: Int): Long {
+        val converter = ByteBuffer.wrap(valueBuf)
+        converter.order(ByteOrder.nativeOrder())
+        return converter.getLong(offset)
+    }
+
+    /**
+     * A parser to transfer a byte array to a UTF8 string
+     *
+     * @param valueBuf the byte array to transfer
+     * @return the transferred UTF8 string
+     */
+    @JvmStatic
+    fun byteArrayToUtf8String(valueBuf: ByteArray): String {
+        val decoder = Charset.forName("UTF8").newDecoder()
+        val byteBuffer = ByteBuffer.wrap(valueBuf)
+        var valueStr = ""
+        try {
+            valueStr = decoder.decode(byteBuffer).toString()
+        } catch (ex: Exception) {
+            Log.e(TAG, "Error when parsing byte array to UTF8 String. $ex")
+        }
+        return valueStr
+    }
+
+    @JvmStatic
+    fun intToByteArray(value: Int): ByteArray {
+        val converter = ByteBuffer.allocate(4)
+        converter.order(ByteOrder.nativeOrder())
+        converter.putInt(value)
+        return converter.array()
+    }
+
+    @JvmStatic
+    fun uuidToByteArray(pUuid: ParcelUuid): ByteArray {
+        val length = BD_UUID_LEN
+        val converter = ByteBuffer.allocate(length)
+        converter.order(ByteOrder.BIG_ENDIAN)
+        val msb: Long
+        val lsb: Long
+        val uuid = pUuid.uuid
+        msb = uuid.mostSignificantBits
+        lsb = uuid.leastSignificantBits
+        converter.putLong(msb)
+        converter.putLong(8, lsb)
+        return converter.array()
+    }
+
+    @JvmStatic
+    fun uuidsToByteArray(uuids: Array<ParcelUuid>): ByteArray {
+        val length = uuids.size * BD_UUID_LEN
+        val converter = ByteBuffer.allocate(length)
+        converter.order(ByteOrder.BIG_ENDIAN)
+        var uuid: UUID
+        var msb: Long
+        var lsb: Long
+        for (i in uuids.indices) {
+            uuid = uuids[i].uuid
+            msb = uuid.mostSignificantBits
+            lsb = uuid.leastSignificantBits
+            converter.putLong(i * BD_UUID_LEN, msb)
+            converter.putLong(i * BD_UUID_LEN + 8, lsb)
+        }
+        return converter.array()
+    }
+
+    @JvmStatic
+    fun byteArrayToUuid(valByteArray: ByteArray): Array<ParcelUuid> {
+        val numUuids = valByteArray.size / BD_UUID_LEN
+        val puuids = Array(numUuids) { ParcelUuid(UUID(0, 0)) }
+        var offset = 0
+
+        val converter = ByteBuffer.wrap(valByteArray)
+        converter.order(ByteOrder.BIG_ENDIAN)
+
+        for (i in 0 until numUuids) {
+            puuids[i] = ParcelUuid(UUID(converter.getLong(offset), converter.getLong(offset + 8)))
+            offset += BD_UUID_LEN
+        }
+        return puuids
+    }
+
+    @JvmStatic
+    @RequiresPermission(value = BLUETOOTH_PRIVILEGED, conditional = true)
+    fun enforceCdmAssociationIfNotBluetoothPrivileged(
+        context: Context,
+        cdm: CompanionDeviceManager,
+        source: AttributionSource,
+        device: BluetoothDevice,
+    ) {
+        if (
+            context.checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            enforceCdmAssociation(cdm, context, source.packageName!!, device)
+        }
+    }
+
+    /**
+     * Enforces that a Companion Device Manager (CDM) association exists between the calling
+     * application and the Bluetooth Device.
+     *
+     * @param cdm the CompanionDeviceManager object
+     * @param context the Bluetooth AdapterService context
+     * @param callingPackage the calling package
+     * @param device the remote BluetoothDevice
+     * @return `true` if there is a CDM association
+     * @throws SecurityException if the package name does not match the uid or the association
+     *   doesn't exist
+     */
+    private fun enforceCdmAssociation(
+        cdm: CompanionDeviceManager,
+        context: Context,
+        callingPackage: String,
+        device: BluetoothDevice,
+    ): Boolean {
+        val callingUid = Binder.getCallingUid()
+        if (!context.isPackageNameAccurate(callingPackage, callingUid)) {
+            throw SecurityException(
+                "hasCdmAssociation: Package name $callingPackage is" +
+                    " inaccurate for calling uid $callingUid"
+            )
+        }
+
+        for (association in cdm.allAssociations) {
+            if (
+                association.packageName == callingPackage &&
+                    !association.isSelfManaged &&
+                    device.address != null &&
+                    association.deviceMacAddress != null &&
+                    device.address.equals(
+                        association.deviceMacAddress.toString(),
+                        ignoreCase = true,
+                    )
+            ) {
+                return true
+            }
+        }
+        throw SecurityException(
+            "The application with package name $callingPackage" +
+                " does not have a CDM association with the Bluetooth Device"
+        )
+    }
+
+    /** Converts `milliseconds` to unit. Each unit is 0.625 millisecond. */
+    @JvmStatic
+    fun millsToUnit(milliseconds: Int) =
+        (TimeUnit.MILLISECONDS.toMicros(milliseconds.toLong()) / MICROS_PER_UNIT).toInt()
+
+    private val DATE_TIME_FORMATTER =
+        DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
+
+    /**
+     * Get the current system local time as a formatted string.
+     *
+     * @return A formatted string representing the current time ("MM-dd HH:mm:ss.SSS")
+     */
+    @JvmStatic fun getLocalTimeString() = formatInstant(Instant.now())
+
+    /**
+     * Converts a time value from [android.os.SystemClock.elapsedRealtime] to a human-readable
+     * string.
+     *
+     * To get a `long` time value, see [SystemClockTimeProvider.elapsedRealtime]
+     *
+     * @param elapsedRealtimeMillis The timestamp from elapsedRealtime() to convert.
+     * @return A formatted string representing the given time ("MM-dd HH:mm:ss.SSS").
+     */
+    @JvmStatic
+    fun formatElapsedRealtime(elapsedRealtimeMillis: Long): String {
+        val timeDeltaMillis = elapsedRealtimeMillis - SystemClock.elapsedRealtime()
+        val eventTimeEpochMillis = System.currentTimeMillis() + timeDeltaMillis
+        return formatInstant(Instant.ofEpochMilli(eventTimeEpochMillis))
+    }
+
+    /**
+     * Formats a specific Instant into a system local time string.
+     *
+     * @param instant The Instant to format
+     * @return A formatted string representing the given Instant ("MM-dd HH:mm:ss.SSS")
+     */
+    @JvmStatic fun formatInstant(instant: Instant) = DATE_TIME_FORMATTER.format(instant)
+
+    @JvmStatic
+    @Throws(XmlPullParserException::class, IOException::class)
+    fun skipCurrentTag(parser: XmlPullParser) {
+        val outerDepth = parser.depth
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.END_TAG if (parser.depth <= outerDepth) -> return
+            }
+        }
+    }
+
+    /**
+     * Converts pause and tonewait pause characters to Android representation. RFC 3601 says pause
+     * is 'p' and tonewait is 'w'.
+     */
+    @JvmStatic
+    fun formatPhoneNumber(phoneNumber: String) =
+        phoneNumber
+            .map { c ->
+                when (c) {
+                    'p',
+                    'P' -> ','
+                    'w',
+                    'W' -> ';'
+                    else -> c
+                }
+            }
+            .joinToString(separator = "")
+
+    /**
+     * Move a message to the given folder.
+     *
+     * @param context the context to use
+     * @param uri the message to move
+     * @param messageSent if the message is SENT or FAILED
+     * @return true if the operation succeeded
+     */
+    @JvmStatic
+    fun moveMessageToFolder(context: Context, uri: Uri?, messageSent: Boolean): Boolean {
+        if (uri == null) {
+            return false
+        }
+
+        val values = ContentValues(3)
+        if (messageSent) {
+            values.put(Telephony.Sms.READ, 1)
+            values.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+        } else {
+            values.put(Telephony.Sms.READ, 0)
+            values.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED)
+        }
+        values.put(Telephony.Sms.ERROR_CODE, 0)
+
+        return 1 ==
+            BluetoothMethodProxy.getInstance()
+                .contentResolverUpdate(context.contentResolver, uri, values, null, null)
+    }
+
+    /**
+     * CCC descriptor short integer value to string.
+     *
+     * @param cccValue the short value of CCC descriptor
+     * @return String value representing CCC state
+     */
+    @JvmStatic
+    fun cccIntToStr(cccValue: Short): String {
+        val NOTIFICATION_FLAG = 1 shl 0
+        val INDICATION_FLAG = 1 shl 1
+
+        val value = cccValue.toInt()
+
+        if (value == 0) {
+            return "NO SUBSCRIPTION"
+        }
+
+        val relevantBits = value and (NOTIFICATION_FLAG or INDICATION_FLAG)
+
+        return when (relevantBits) {
+            NOTIFICATION_FLAG or INDICATION_FLAG -> "NOTIFICATION|INDICATION"
+            NOTIFICATION_FLAG -> "NOTIFICATION"
+            INDICATION_FLAG -> "INDICATION"
+            else -> ""
+        }
+    }
+
+    /**
+     * Reverses the elements of `array`. This is equivalent to
+     * `Collections.reverse(Bytes.asList(array))`, but is likely to be more efficient.
+     */
+    @JvmStatic
+    fun reverse(array: ByteArray) {
+        var i = 0
+        var j = array.size - 1
+        while (i < j) {
+            val tmp = array[i]
+            array[i] = array[j]
+            array[j] = tmp
+            i++
+            j--
+        }
+    }
+
+    /** @see BluetoothUtils.formatSimple */
+    @JvmStatic
+    fun formatSimple(format: String, vararg args: Any?) = BluetoothUtils.formatSimple(format, *args)
+
+    /** Execute a remote callback without propagating the RemoteException of a dead app */
+    @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
+
+    /** Invokes `toJoin.`[join()][Thread.join] uninterruptibly. */
+    @JvmStatic
+    fun joinUninterruptibly(toJoin: Thread) {
+        var interrupted = false
+        try {
+            while (true) {
+                try {
+                    toJoin.join()
+                    return
+                } catch (e: InterruptedException) {
+                    interrupted = true
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt()
+            }
+        }
+    }
+
+    @JvmStatic
+    fun enforceMainLooperIsUsed() {
+        if (isInstrumentationTestMode) {
+            return
+        }
+        if (!Looper.getMainLooper().isCurrentThread) {
+            throw IllegalThreadStateException("Must be called on main thread")
+        }
+    }
+
+    @JvmStatic
+    fun enforceMainLooperIsNotUsed() {
+        if (isInstrumentationTestMode) {
+            return
+        }
+        if (Looper.getMainLooper().isCurrentThread) {
+            throw IllegalThreadStateException("Must NOT be called on main thread")
+        }
+    }
+
+    @JvmStatic
+    fun isAutonomousRepairingSupported() =
+        // TODO (b/440298497): Change this to flag and android check once the SDK check CL is in.
+        Flags.autonomousRepairingInitiation() &&
+            android.bluetooth.platform.flags.Flags.autonomousRepairingInitiation()
+
+    @JvmStatic
+    fun isBluetoothPairingHardeningSupported() =
+        Flags.apairing26q2PermissionImprovements() &&
+            android.bluetooth.platform.flags.Flags.bluetoothPairingHardening()
+
+    private const val MAX_SUPPORTED_TX_POWER_DBM = 10
+
+    /** Determines the maximum TX power (in dBm) that's allowed for the system. */
+    @JvmStatic
+    fun getMaxTxPowerDbm(): Int {
+        if (!Flags.allowMoreTxPower()) {
+            return 1
+        }
+        return Ble.max_tx_power_dbm().coerceAtMost(MAX_SUPPORTED_TX_POWER_DBM)
     }
 }
 

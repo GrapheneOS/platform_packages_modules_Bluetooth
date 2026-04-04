@@ -54,7 +54,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.hap.HapClientService;
@@ -150,12 +150,12 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         mockGetRemoteDevice(mAdapterService, mDevice1, mDevice2, mDevice3, mDevice4);
 
         mPhonePolicy = new PhonePolicy(mAdapterService, mLooper.getLooper(), mStorage);
-        mOriginalDualModeState = Utils.isDualModeAudioEnabled();
+        mOriginalDualModeState = Util.isDualModeAudioEnabled();
     }
 
     @After
     public void tearDown() throws Exception {
-        Utils.setDualModeAudioStateForTesting(mOriginalDualModeState);
+        Util.setDualModeAudioStateForTesting(mOriginalDualModeState);
     }
 
     int getLeAudioConnectionPolicy(BluetoothDevice dev) {
@@ -201,7 +201,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     private void processInitProfilePriorities_LeAudioOnlyHelper(
             int csipGroupId, int groupSize, boolean dualMode, boolean ashaDevice) {
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
         mPhonePolicy.mLeAudioEnabledByDefault = true;
         mPhonePolicy.mAutoConnectProfilesSupported = true;
         mockSystemPropertyGet(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, false);
@@ -429,7 +429,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
             boolean autoConnect,
             boolean leAudioEnabledByDefault,
             boolean bypassLeAudioAllowlist) {
-        Utils.setDualModeAudioStateForTesting(dualModeEnabled);
+        Util.setDualModeAudioStateForTesting(dualModeEnabled);
         mPhonePolicy.mLeAudioEnabledByDefault = leAudioEnabledByDefault;
         mPhonePolicy.mAutoConnectProfilesSupported = autoConnect;
         mockSystemPropertyGet(BYPASS_LE_AUDIO_ALLOWLIST_PROPERTY, bypassLeAudioAllowlist);
@@ -448,7 +448,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
      */
     @Test
     public void testLateConnectOfLeAudioEnabled_DualModeBud() {
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
         mPhonePolicy.mLeAudioEnabledByDefault = true;
         mPhonePolicy.mAutoConnectProfilesSupported = true;
 
@@ -555,7 +555,7 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
     @Test
     public void testLateConnectOfLeAudioEnabled_AshaAndLeAudioBud() {
-        Utils.setDualModeAudioStateForTesting(false);
+        Util.setDualModeAudioStateForTesting(false);
         mPhonePolicy.mLeAudioEnabledByDefault = true;
         mPhonePolicy.mAutoConnectProfilesSupported = true;
 

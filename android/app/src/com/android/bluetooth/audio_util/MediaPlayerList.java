@@ -36,12 +36,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemProperties;
 import android.provider.MediaStore;
+import android.sysprop.bluetooth.Core;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.KeyEvent;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.avrcp.AvrcpPassthrough;
 import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
@@ -582,7 +582,7 @@ public class MediaPlayerList {
 
             Folder playerFolder =
                     new Folder(
-                            Utils.formatSimple("%02d", id),
+                            com.android.bluetooth.Util.formatSimple("%02d", id),
                             false,
                             displayName,
                             (int) android.media.MediaDescription.BT_FOLDER_TYPE_MIXED);
@@ -623,7 +623,7 @@ public class MediaPlayerList {
 
         MediaBrowserWrapper wrapper = mMediaBrowserWrappers.get(playerIndex);
         // Player ID needs to be added back to path if we use the Bluetooth player wrapper.
-        final String playerPrefix = Utils.formatSimple("%02d", playerIndex);
+        final String playerPrefix = com.android.bluetooth.Util.formatSimple("%02d", playerIndex);
         // If we use the Bluetooth player wrapper, the mediaId will be empty and the root id
         // items will be fetched instead.
         wrapper.getFolderItems(
@@ -850,7 +850,7 @@ public class MediaPlayerList {
 
         mActivePlayerId = playerId;
 
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             sendFolderUpdate(true, true, false);
         } else if (Util.areMultiplePlayersSupported()) {
             if (mActivePlayerId != mAddressedPlayerId) {

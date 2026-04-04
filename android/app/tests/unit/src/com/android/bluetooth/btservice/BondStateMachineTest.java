@@ -53,7 +53,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
@@ -219,11 +219,11 @@ public class BondStateMachineTest {
 
         BluetoothDevice device1 =
                 getRealDevice(
-                        Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES),
+                        Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES),
                         BluetoothDevice.ADDRESS_TYPE_PUBLIC);
         BluetoothDevice device2 =
                 getRealDevice(
-                        Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2),
+                        Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2),
                         BluetoothDevice.ADDRESS_TYPE_RANDOM);
 
         // The createBond() request for two devices with different address types.

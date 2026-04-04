@@ -18,7 +18,7 @@ package com.android.bluetooth.map;
 import android.util.Log;
 
 import com.android.bluetooth.SignedLongLong;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
 
 import org.xmlpull.v1.XmlPullParser;
@@ -314,7 +314,7 @@ public class BluetoothMapConvoListingElement
                 newElement.addContact(BluetoothMapConvoContactElement.createFromXml(parser));
             } else {
                 Log.w(TAG, "Unknown XML tag: " + name);
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
             }
         }
         // As we have extracted all attributes, we should expect an end-tag

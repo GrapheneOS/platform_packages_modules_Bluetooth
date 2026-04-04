@@ -23,7 +23,7 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.Utils.joinUninterruptibly;
+import static com.android.bluetooth.Util.joinUninterruptibly;
 
 import static java.util.Objects.requireNonNull;
 
@@ -54,7 +54,6 @@ import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.InteropUtil;
 import com.android.bluetooth.flags.Flags;
@@ -496,7 +495,7 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
                     Intent intent = new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_CANCEL);
                     intent.setPackage(
                             SystemProperties.get(
-                                    Utils.PAIRING_UI_PROPERTY,
+                                    Util.PAIRING_UI_PROPERTY,
                                     getString(R.string.pairing_ui_package)));
                     PbapStateMachine stateMachine = (PbapStateMachine) msg.obj;
                     intent.putExtra(BluetoothDevice.EXTRA_DEVICE, stateMachine.getRemoteDevice());

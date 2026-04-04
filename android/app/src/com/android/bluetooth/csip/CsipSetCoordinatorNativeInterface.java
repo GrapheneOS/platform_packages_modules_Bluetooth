@@ -23,7 +23,6 @@ import android.bluetooth.BluetoothDevice;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -59,7 +58,7 @@ public class CsipSetCoordinatorNativeInterface {
     }
 
     BluetoothDevice getDevice(byte[] address) {
-        return mAdapterService.getRemoteDevice(Utils.getAddressStringFromByte(address));
+        return mAdapterService.getRemoteDevice(Util.getAddressStringFromByte(address));
     }
 
     private static byte[] getByteAddress(BluetoothDevice device) {

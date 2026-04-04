@@ -50,7 +50,6 @@ import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.profile.ConnectableProfile;
 import com.android.internal.annotations.VisibleForTesting;
@@ -406,7 +405,7 @@ public class SapService extends ConnectableProfile
                                 new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_REQUEST);
                         intent.setPackage(
                                 SystemProperties.get(
-                                        Utils.PAIRING_UI_PROPERTY,
+                                        Util.PAIRING_UI_PROPERTY,
                                         getString(R.string.pairing_ui_package)));
                         intent.putExtra(
                                 BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE,
@@ -700,7 +699,7 @@ public class SapService extends ConnectableProfile
         Intent intent = new Intent(BluetoothDevice.ACTION_CONNECTION_ACCESS_CANCEL);
         intent.setPackage(
                 SystemProperties.get(
-                        Utils.PAIRING_UI_PROPERTY, getString(R.string.pairing_ui_package)));
+                        Util.PAIRING_UI_PROPERTY, getString(R.string.pairing_ui_package)));
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         intent.putExtra(
                 BluetoothDevice.EXTRA_ACCESS_REQUEST_TYPE, BluetoothDevice.REQUEST_TYPE_SIM_ACCESS);

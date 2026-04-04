@@ -338,7 +338,8 @@ prop {
 prop {
     api_name: "max_tx_power_dbm"
     type: Integer
-    scope: Internal
+    default_value: "10"
+    scope: Public
     access: Readonly
     prop_name: "bluetooth.ble.max_tx_power_dbm.config"
 }

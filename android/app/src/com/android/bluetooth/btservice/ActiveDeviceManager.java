@@ -40,7 +40,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.internal.annotations.GuardedBy;
@@ -436,7 +435,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
     private boolean isAnyHearingAidDeviceActive() {
         return !mHearingAidActiveDevices.isEmpty()
                 || isLeAudioHearingAidDevice(mLeAudioActiveDevice);
-        }
+    }
 
     /**
      * Handles the active device logic for when A2DP is connected. Does the following: 1. Check if a
@@ -473,7 +472,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 if (mHfpConnectedDevices.contains(device)) {
                     boolean a2dpMadeActive = setA2dpActiveDevice(device, /* stopAudio= */ true);
                     boolean hfpMadeActive = setHfpActiveDevice(device);
-                    if ((a2dpMadeActive || hfpMadeActive) && !Utils.isDualModeAudioEnabled()) {
+                    if ((a2dpMadeActive || hfpMadeActive) && !Util.isDualModeAudioEnabled()) {
                         setLeAudioActiveDevice(null, /* stopAudio= */ false);
                     }
                     return;
@@ -483,7 +482,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                                 != CONNECTION_POLICY_ALLOWED
                         || mAudioManager.getMode() == AudioManager.MODE_NORMAL) {
                     boolean a2dpMadeActive = setA2dpActiveDevice(device, /* stopAudio= */ true);
-                    if (a2dpMadeActive && !Utils.isDualModeAudioEnabled()) {
+                    if (a2dpMadeActive && !Util.isDualModeAudioEnabled()) {
                         setLeAudioActiveDevice(null, /* stopAudio= */ false);
                     }
                 } else {
@@ -543,7 +542,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
                     /* Make LEA inactive if device is made active for any classic audio profile
                     and dual mode is disabled */
-                    if ((a2dpMadeActive || hfpMadeActive) && !Utils.isDualModeAudioEnabled()) {
+                    if ((a2dpMadeActive || hfpMadeActive) && !Util.isDualModeAudioEnabled()) {
                         setLeAudioActiveDevice(null, /* stopAudio= */ false);
                     }
                     return;
@@ -560,7 +559,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     boolean hfpMadeActive = setHfpActiveDevice(device);
 
                     // Makes LEA inactive if device is made active for HFP & dual mode is disabled
-                    if (hfpMadeActive && !Utils.isDualModeAudioEnabled()) {
+                    if (hfpMadeActive && !Util.isDualModeAudioEnabled()) {
                         setLeAudioActiveDevice(null, /* stopAudio= */ false);
                     }
                 } else {
@@ -649,7 +648,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     && Objects.equals(device, leAudio.get().getLeadDevice(device))) {
                 // New connected device: select it as active
                 boolean leAudioMadeActive = setLeAudioActiveDevice(device, /* stopAudio= */ true);
-                if (leAudioMadeActive && !Utils.isDualModeAudioEnabled()) {
+                if (leAudioMadeActive && !Util.isDualModeAudioEnabled()) {
                     setA2dpActiveDevice(null, /* stopAudio= */ false);
                     setHfpActiveDevice(null);
                 }
@@ -797,7 +796,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
     private void updateLeAudioActiveDeviceIfDualMode(
             @Nullable BluetoothDevice previousActiveDevice,
             @Nullable BluetoothDevice nextActiveDevice) {
-        if (!Utils.isDualModeAudioEnabled()) {
+        if (!Util.isDualModeAudioEnabled()) {
             return;
         }
 
@@ -852,7 +851,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 }
                 updateLeAudioActiveDeviceIfDualMode(mA2dpActiveDevice, device);
             } else {
-                if (Utils.isDualModeAudioEnabled()
+                if (Util.isDualModeAudioEnabled()
                         && !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
                     Log.i(TAG, "Set LE Audio in-active as new classic device become active ");
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
@@ -941,14 +940,14 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
                 }
 
-                if ((!Utils.isDualModeAudioEnabled() && device == null)) {
+                if ((!Util.isDualModeAudioEnabled() && device == null)) {
                     Log.i(TAG, "HFP active device is null. Try to fallback to the active device.");
                     synchronized (mLock) {
                         setFallbackDeviceActiveLocked(mHfpActiveDevice /* recentlyRemovedDevice */);
                     }
                 }
             } else {
-                if (Utils.isDualModeAudioEnabled()
+                if (Util.isDualModeAudioEnabled()
                         && !mAdapterService.isProfileSupported(device, BluetoothProfile.LE_AUDIO)) {
                     Log.i(TAG, "Set LE Audio in-active as new classic device become active ");
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
@@ -1058,7 +1057,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
             // Just assign locally the new value
             if (device != null && !Objects.equals(mLeAudioActiveDevice, device)) {
-                if (!Utils.isDualModeAudioEnabled()) {
+                if (!Util.isDualModeAudioEnabled()) {
                     setA2dpActiveDevice(null, /* stopAudio= */ false);
                     setHfpActiveDevice(null);
                 }
@@ -1071,7 +1070,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
             // active device to the HFP.
             // LE case has isBroadcastingAudio which would set the active device to null when
             // broadcasting the audio. So we shouldn't try to change the active device in this case.
-            if (device == null && !Utils.isDualModeAudioEnabled() && !isBroadcastingAudio()) {
+            if (device == null && !Util.isDualModeAudioEnabled() && !isBroadcastingAudio()) {
                 Log.i(TAG, "LE audio active device is null. Try to fallback to the active device.");
                 synchronized (mLock) {
                     setFallbackDeviceActiveLocked(mLeAudioActiveDevice /* recentlyRemovedDevice */);
@@ -1584,7 +1583,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         setHfpActiveDevice(headsetFallbackDevice);
                         /* If dual mode is enabled, LEA will be made active once all supported
                         classic audio profiles are made active for the device. */
-                        if (!Utils.isDualModeAudioEnabled()) {
+                        if (!Util.isDualModeAudioEnabled()) {
                             setLeAudioActiveDevice(null, /* stopAudio= */ false);
                         }
                         setHearingAidActiveDevice(null, /* stopAudio= */ false);
@@ -1603,7 +1602,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                             return false;
                         }
 
-                        if (!Utils.isDualModeAudioEnabled()) {
+                        if (!Util.isDualModeAudioEnabled()) {
                             setA2dpActiveDevice(null, /* stopAudio= */ false);
                             setHfpActiveDevice(null);
                         }
@@ -1615,7 +1614,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         Log.i(TAG, "Found a HFP fallback device: " + device);
                         setHfpActiveDevice(device);
                         setA2dpActiveDevice(a2dpFallbackDevice, /* stopAudio= */ true);
-                        if (!Utils.isDualModeAudioEnabled()) {
+                        if (!Util.isDualModeAudioEnabled()) {
                             setLeAudioActiveDevice(null, /* stopAudio= */ false);
                         }
                         setHearingAidActiveDevice(null, /* stopAudio= */ false);
@@ -1631,7 +1630,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                         }
 
                         setLeAudioActiveDevice(device, /* stopAudio= */ true);
-                        if (!Utils.isDualModeAudioEnabled()) {
+                        if (!Util.isDualModeAudioEnabled()) {
                             setA2dpActiveDevice(null, /* stopAudio= */ false);
                             setHfpActiveDevice(null);
                         }
@@ -1655,7 +1654,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 setHfpActiveDevice(headsetFallbackDevice);
                 /* If dual mode is enabled, LEA will be made active once all supported
                 classic audio profiles are made active for the device. */
-                if (!Utils.isDualModeAudioEnabled()) {
+                if (!Util.isDualModeAudioEnabled()) {
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
                 }
                 setHearingAidActiveDevice(null, /* stopAudio= */ false);
@@ -1673,7 +1672,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                     return false;
                 }
 
-                if (!Utils.isDualModeAudioEnabled()) {
+                if (!Util.isDualModeAudioEnabled()) {
                     setA2dpActiveDevice(null, /* stopAudio= */ false);
                     setHfpActiveDevice(null);
                 }
@@ -1684,7 +1683,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 Log.i(TAG, "Found a HFP fallback device: " + device);
                 setHfpActiveDevice(device);
                 setA2dpActiveDevice(a2dpFallbackDevice, /* stopAudio= */ true);
-                if (!Utils.isDualModeAudioEnabled()) {
+                if (!Util.isDualModeAudioEnabled()) {
                     setLeAudioActiveDevice(null, /* stopAudio= */ false);
                 }
                 setHearingAidActiveDevice(null, /* stopAudio= */ false);
@@ -1699,7 +1698,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 }
 
                 setLeAudioActiveDevice(device, /* stopAudio= */ true);
-                if (!Utils.isDualModeAudioEnabled()) {
+                if (!Util.isDualModeAudioEnabled()) {
                     setA2dpActiveDevice(null, /* stopAudio= */ false);
                     setHfpActiveDevice(null);
                 }
@@ -1833,7 +1832,7 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
 
         synchronized (mLock) {
             sb.append("  Audio mode: ").append(mAudioManager.getMode()).append("\n");
-            sb.append("  Dual mode audio: ").append(Utils.isDualModeAudioEnabled()).append("\n");
+            sb.append("  Dual mode audio: ").append(Util.isDualModeAudioEnabled()).append("\n");
             sb.append("  Broadcasting: ").append(isBroadcastingAudio()).append("\n");
             sb.append("  Pending active device: ");
             getDevicesInfo(sb, mPendingActiveDevice);

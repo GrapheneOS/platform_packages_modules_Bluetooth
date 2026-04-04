@@ -30,10 +30,11 @@ import android.media.session.PlaybackState;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.os.SystemClock;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.audio_util.MediaData;
 import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.audio_util.MediaPlayerWrapper;
@@ -405,7 +406,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
                         + Request.Opcodes.toString(request.opcode()));
         Request.Results status = Request.Results.COMMAND_CANNOT_BE_COMPLETED;
 
-        if (!Utils.isPtsTestMode()
+        if (!Core.IsPtsModeEnabled()
                 && mMediaPlayerList.getActivePlayer() == null
                 && request.opcode() == Request.Opcodes.PLAY) {
             Log.d(TAG, "Player is not active. GMCS send media key for PLAY");
@@ -892,7 +893,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
             byte[] gmcs_cccd =
                     mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
             if ((gmcs_cccd != null) && (gmcs_cccd.length != 0)) {
-                return Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd));
+                return Arrays.asList(Util.byteArrayToUuid(gmcs_cccd));
             }
         }
         return Collections.emptyList();
@@ -910,7 +911,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
             uuidList = new ArrayList<>();
         } else {
-            uuidList = new ArrayList<>(Arrays.asList(Utils.byteArrayToUuid(gmcs_cccd)));
+            uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gmcs_cccd)));
         }
 
         boolean updateDb = false;
@@ -930,7 +931,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (!mAdapterService.setMetadata(
                 device,
                 BluetoothDevice.METADATA_GMCS_CCCD,
-                Utils.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
             Log.e(
                     TAG,
                     "Can't set CCCD for GMCS characteristic UUID: "

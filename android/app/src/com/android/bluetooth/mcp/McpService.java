@@ -25,10 +25,10 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.os.ParcelUuid;
 import android.sysprop.BluetoothProperties;
+import android.sysprop.bluetooth.Core;
 import android.util.Log;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
@@ -94,7 +94,7 @@ public class McpService extends ProfileService {
     }
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
-        if (Utils.isPtsTestMode()) {
+        if (Core.IsPtsModeEnabled()) {
             Log.d(TAG, "PTS test: setDeviceAuthorized");
             setDeviceAuthorized(device, true);
             return;
@@ -131,7 +131,7 @@ public class McpService extends ProfileService {
         int authorization =
                 mDeviceAuthorizations.getOrDefault(
                         device,
-                        Utils.isPtsTestMode()
+                        Core.IsPtsModeEnabled()
                                 ? BluetoothDevice.ACCESS_ALLOWED
                                 : BluetoothDevice.ACCESS_UNKNOWN);
         if (authorization != BluetoothDevice.ACCESS_UNKNOWN) {

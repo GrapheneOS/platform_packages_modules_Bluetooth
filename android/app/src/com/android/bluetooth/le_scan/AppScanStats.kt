@@ -25,7 +25,7 @@ import android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED
 import android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY
 import android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER
 import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
-import com.android.bluetooth.Utils
+import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.le_scan.ScanThrottler.ScanAllowanceLedger
 import com.android.bluetooth.le_scan.ScanUtil.WEIGHT_AMBIENT_DISCOVERY
@@ -461,10 +461,10 @@ class AppScanStats(
     private fun LastScan.details(currTime: Long, elapsedTime: Long, active: Boolean) = buildString {
         val bootEpochMs = currTime - elapsedTime
 
-        val start = Utils.formatInstant(Instant.ofEpochMilli(bootEpochMs + startTimestamp))
+        val start = Util.formatInstant(Instant.ofEpochMilli(bootEpochMs + startTimestamp))
         val end =
             if (active) ""
-            else " --> ${Utils.formatInstant(Instant.ofEpochMilli(bootEpochMs + endTimestamp))}"
+            else " --> ${Util.formatInstant(Instant.ofEpochMilli(bootEpochMs + endTimestamp))}"
         append("[$start$end] (")
 
         val duration: Long

@@ -24,8 +24,8 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
-import static com.android.bluetooth.Utils.BD_ADDR_LEN;
-import static com.android.bluetooth.Utils.TYPED_BD_ADDR_LEN;
+import static com.android.bluetooth.Util.BD_ADDR_LEN;
+import static com.android.bluetooth.Util.TYPED_BD_ADDR_LEN;
 
 import android.annotation.NonNull;
 import android.app.BroadcastOptions;
@@ -52,7 +52,6 @@ import android.util.Pair;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -464,7 +463,7 @@ public class AdapterProperties {
             return mService.getNative()
                     .setAdapterProperty(
                             AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT,
-                            Utils.intToByteArray(timeout));
+                            Util.intToByteArray(timeout));
         }
     }
 
@@ -689,7 +688,7 @@ public class AdapterProperties {
                             break;
                         }
                         mAddress = val;
-                        String address = Utils.getAddressStringFromByte(mAddress);
+                        String address = Util.getAddressStringFromByte(mAddress);
                         mService.updateAdapterAddress(address);
                     }
                     case AbstractionLayer.BT_PROPERTY_CLASS_OF_DEVICE -> {
@@ -705,12 +704,12 @@ public class AdapterProperties {
                         debugLog("BT Class:" + mBluetoothClass);
                     }
                     case AbstractionLayer.BT_PROPERTY_UUIDS -> {
-                        mUuids = Utils.byteArrayToUuid(val);
+                        mUuids = Util.byteArrayToUuid(val);
                     }
                     case AbstractionLayer.BT_PROPERTY_ADAPTER_BONDED_DEVICES ->
                             updateBondedDevices(val);
                     case AbstractionLayer.BT_PROPERTY_ADAPTER_DISCOVERABLE_TIMEOUT -> {
-                        mDiscoverableTimeout = Utils.byteArrayToInt(val, 0);
+                        mDiscoverableTimeout = Util.byteArrayToInt(val, 0);
                         debugLog("Discoverable Timeout:" + mDiscoverableTimeout);
                     }
                     case AbstractionLayer.BT_PROPERTY_LOCAL_LE_FEATURES -> {
@@ -734,7 +733,7 @@ public class AdapterProperties {
         for (int j = 0; j < number; j++) {
             System.arraycopy(val, j * TYPED_BD_ADDR_LEN, addrByte, 0, BD_ADDR_LEN);
             addressType = val[(j * TYPED_BD_ADDR_LEN) + BD_ADDR_LEN];
-            String address = Utils.getAddressStringFromByte(addrByte);
+            String address = Util.getAddressStringFromByte(addrByte);
 
             debugLog(
                     "updateBondedDevices: Add device: "

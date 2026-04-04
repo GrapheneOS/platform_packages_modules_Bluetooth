@@ -16,7 +16,7 @@
 
 package com.android.bluetooth.avrcpcontroller;
 
-import static com.android.bluetooth.Utils.getAddressStringFromByte;
+import static com.android.bluetooth.Util.getAddressStringFromByte;
 
 import static java.util.Objects.requireNonNull;
 

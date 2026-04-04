@@ -35,7 +35,7 @@ import android.util.SparseArray;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.bluetooth.BluetoothStatsLog;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.metrics.MetricsLogger;
 
 import java.time.Duration;
@@ -580,7 +580,7 @@ class AppAdvertiseStats {
 
             sb.append("\n      ").append((i + 1)).append(":");
             sb.append("\n        └Start time                                     : ")
-                    .append(Utils.formatInstant(record.startTime));
+                    .append(Util.formatInstant(record.startTime));
             if (record.stopTime == null) {
                 Duration timeElapsed = Duration.between(record.startTime, currentTime);
                 sb.append("\n        └Elapsed time                                   : ")
@@ -588,7 +588,7 @@ class AppAdvertiseStats {
                         .append("ms");
             } else {
                 sb.append("\n        └Stop time                                      : ")
-                        .append(Utils.formatInstant(record.stopTime));
+                        .append(Util.formatInstant(record.stopTime));
             }
             sb.append("\n        └Duration(10ms unit)                            : ")
                     .append(record.duration);

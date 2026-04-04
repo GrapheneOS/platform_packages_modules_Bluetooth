@@ -49,7 +49,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.mockSystemPropertyGet
-import com.android.bluetooth.Utils
+import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.btservice.DisplayListener
 import com.android.bluetooth.flags.Flags
@@ -2489,8 +2489,8 @@ class ScanManagerTest() {
         verify(nativeInterface)
             .setScanParameters(
                 eq(scannerId1m),
-                eq(Utils.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
-                eq(Utils.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
                 eq(0),
                 any<Int>(),
                 any<Int>(),
@@ -2514,11 +2514,11 @@ class ScanManagerTest() {
         verify(nativeInterface)
             .setScanParameters(
                 eq(scannerId1m),
-                eq(Utils.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
-                eq(Utils.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
                 eq(scannerIdCoded),
-                eq(Utils.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
-                eq(Utils.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
                 eq(BluetoothDevice.PHY_LE_1M_MASK or BluetoothDevice.PHY_LE_CODED_MASK),
             )
 
@@ -2531,8 +2531,8 @@ class ScanManagerTest() {
                 any<Int>(),
                 any<Int>(),
                 eq(scannerIdCoded),
-                eq(Utils.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
-                eq(Utils.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
+                eq(Util.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
                 eq(BluetoothDevice.PHY_LE_CODED_MASK),
             )
 

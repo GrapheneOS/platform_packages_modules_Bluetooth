@@ -37,7 +37,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.util.DevicePolicyUtils;
 import com.android.bluetooth.util.GsmAlphabet;
@@ -109,7 +108,7 @@ public class AtPhonebook {
 
         mPairingPackage =
                 SystemProperties.get(
-                        Utils.PAIRING_UI_PROPERTY,
+                        Util.PAIRING_UI_PROPERTY,
                         mAdapterService.getString(R.string.pairing_ui_package));
         mPhonebooks.put("DC", new PhonebookResult()); // dialled calls
         mPhonebooks.put("RC", new PhonebookResult()); // received calls

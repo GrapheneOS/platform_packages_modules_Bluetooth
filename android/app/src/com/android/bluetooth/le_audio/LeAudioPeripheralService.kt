@@ -24,7 +24,7 @@ import android.os.Looper
 import android.os.RemoteCallbackList
 import android.os.SystemProperties
 import android.util.Log
-import com.android.bluetooth.Utils
+import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.ProfileService
@@ -101,7 +101,7 @@ constructor(
     }
 
     fun <T> syncPost(function: (LeAudioPeripheralService) -> T, defaultValue: T): T {
-        Utils.enforceMainLooperIsNotUsed()
+        Util.enforceMainLooperIsNotUsed()
 
         val task = FutureTask {
             if (!isAvailable) {

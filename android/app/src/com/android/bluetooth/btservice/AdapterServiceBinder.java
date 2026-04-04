@@ -34,6 +34,7 @@ import static com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser;
 import static com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery;
 import static com.android.bluetooth.Util.getBytesFromAddress;
 import static com.android.bluetooth.Util.getUidPidString;
+import static com.android.bluetooth.Util.isBluetoothPairingHardeningSupported;
 
 import static java.util.Objects.requireNonNull;
 
@@ -78,7 +79,6 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanUtil;
@@ -448,8 +448,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
 
-        if (!Utils.isBluetoothPairingHardeningSupported()
-                || !bondingInitiator(deviceProp, source)) {
+        if (!isBluetoothPairingHardeningSupported() || !bondingInitiator(deviceProp, source)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
 
@@ -471,7 +470,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
-        if (Utils.isBluetoothPairingHardeningSupported()) {
+        if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();
@@ -664,7 +663,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
             service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -710,7 +709,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -758,7 +757,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -827,7 +826,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        Utils.enforceCdmAssociationIfNotBluetoothPrivileged(
+        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
@@ -935,7 +934,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
-        if (Utils.isBluetoothPairingHardeningSupported()) {
+        if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();
@@ -1642,7 +1641,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        if (!Utils.isDualModeAudioEnabled()) {
+        if (!Util.isDualModeAudioEnabled()) {
             return BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
         }
 
@@ -1667,7 +1666,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         // If LE only mode is enabled, the dual mode audio feature is disabled
-        if (!Utils.isDualModeAudioEnabled()) {
+        if (!Util.isDualModeAudioEnabled()) {
             return BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
         }
 

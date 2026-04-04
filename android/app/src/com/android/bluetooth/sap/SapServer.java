@@ -35,12 +35,12 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.SystemProperties;
+import android.sysprop.bluetooth.Core;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.io.BufferedInputStream;
@@ -257,7 +257,8 @@ public class SapServer extends Thread implements Handler.Callback {
          * without first sending a graceful disconnect.
          * To enable this option set
          * persist.bluetooth.pts="true" or bt.sap.pts="true" */
-        Boolean ptsTest = Utils.isPtsTestMode() || SystemProperties.getBoolean("bt.sap.pts", false);
+        Boolean ptsTest =
+                Core.IsPtsModeEnabled() || SystemProperties.getBoolean("bt.sap.pts", false);
 
         /* put notification up for the user to be able to disconnect from the client*/
         Intent sapDisconnectIntent = new Intent(SapServer.SAP_DISCONNECT_ACTION);

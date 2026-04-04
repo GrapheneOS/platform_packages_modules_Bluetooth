@@ -16,7 +16,7 @@
 
 package com.android.bluetooth;
 
-import static com.android.bluetooth.Utils.formatSimple;
+import static com.android.bluetooth.Util.formatSimple;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -61,7 +61,7 @@ public class UtilsTest {
                     (byte) 0x01, (byte) 0x02, (byte) 0x03, (byte) 0x04,
                     (byte) 0x05, (byte) 0x06, (byte) 0x07, (byte) 0x08
                 };
-        long s = Utils.byteArrayToLong(valueBuf);
+        long s = Util.byteArrayToLong(valueBuf);
         assertThat(s).isEqualTo(0x0807060504030201L);
     }
 
@@ -77,7 +77,7 @@ public class UtilsTest {
         converter.putLong(8, 20);
         converter.putLong(16, 30);
         converter.putLong(24, 40);
-        assertThat(Utils.uuidsToByteArray(uuids)).isEqualTo(converter.array());
+        assertThat(Util.uuidsToByteArray(uuids)).isEqualTo(converter.array());
     }
 
     @Test

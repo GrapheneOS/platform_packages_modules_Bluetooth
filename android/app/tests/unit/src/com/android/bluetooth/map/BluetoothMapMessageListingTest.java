@@ -22,7 +22,7 @@ import android.util.Xml;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -161,7 +161,7 @@ public class BluetoothMapMessageListingTest {
                 }
                 String name = parser.getName();
                 if (!name.equalsIgnoreCase("MAP-msg-listing")) {
-                    Utils.skipCurrentTag(parser);
+                    Util.skipCurrentTag(parser);
                 }
                 readMessageElements(parser, newListing);
             }
@@ -180,7 +180,7 @@ public class BluetoothMapMessageListingTest {
             }
             String name = parser.getName();
             if (!name.trim().equalsIgnoreCase("msg")) {
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
                 continue;
             }
             newListing.add(createFromXml(parser));

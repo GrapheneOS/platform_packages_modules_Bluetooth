@@ -20,7 +20,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.annotation.SuppressLint;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -150,7 +150,7 @@ public class BipDateTime {
             TimeZone utc = TimeZone.getTimeZone("UTC");
             utc.setRawOffset(0);
             cal.setTimeZone(utc);
-            return Utils.formatSimple(
+            return Util.formatSimple(
                     "%04d%02d%02dT%02d%02d%02dZ",
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH) + 1,
@@ -160,7 +160,7 @@ public class BipDateTime {
                     cal.get(Calendar.SECOND));
         } else {
             cal.setTimeZone(TimeZone.getDefault());
-            return Utils.formatSimple(
+            return Util.formatSimple(
                     "%04d%02d%02dT%02d%02d%02d",
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH) + 1,

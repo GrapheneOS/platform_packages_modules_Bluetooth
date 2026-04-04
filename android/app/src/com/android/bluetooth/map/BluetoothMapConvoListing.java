@@ -18,7 +18,7 @@ package com.android.bluetooth.map;
 import android.util.Log;
 import android.util.Xml;
 
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -155,7 +155,7 @@ public class BluetoothMapConvoListing {
                 String name = parser.getName();
                 if (!name.equalsIgnoreCase(XML_TAG)) {
                     Log.w(TAG, "Unknown XML tag: " + name);
-                    Utils.skipCurrentTag(parser);
+                    Util.skipCurrentTag(parser);
                 }
                 readConversations(parser);
             }
@@ -184,7 +184,7 @@ public class BluetoothMapConvoListing {
             if (!name.trim()
                     .equalsIgnoreCase(BluetoothMapConvoListingElement.XML_TAG_CONVERSATION)) {
                 Log.w(TAG, "Unknown XML tag: " + name);
-                Utils.skipCurrentTag(parser);
+                Util.skipCurrentTag(parser);
                 continue;
             }
             // Add a single conversation

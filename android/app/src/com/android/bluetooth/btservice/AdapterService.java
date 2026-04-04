@@ -39,9 +39,9 @@ import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
 
+import static com.android.bluetooth.Util.callbackToApp;
+import static com.android.bluetooth.Util.isDualModeAudioEnabled;
 import static com.android.bluetooth.Util.isPackageNameAccurate;
-import static com.android.bluetooth.Utils.callbackToApp;
-import static com.android.bluetooth.Utils.isDualModeAudioEnabled;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
@@ -128,7 +128,6 @@ import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.a2dpsink.A2dpSinkService;
 import com.android.bluetooth.avrcp.AvrcpTargetService;
@@ -522,7 +521,7 @@ public class AdapterService extends Service {
     }
 
     <T> T syncPost(Supplier<T> supplier, T defaultValue) {
-        Utils.enforceMainLooperIsNotUsed();
+        Util.enforceMainLooperIsNotUsed();
 
         final FutureTask<T> task =
                 new FutureTask<>(
@@ -1149,7 +1148,7 @@ public class AdapterService extends Service {
                             .getPackageUid(
                                     "com.android.systemui", PackageManager.MATCH_SYSTEM_ONLY);
 
-            Utils.setSystemUiUid(systemUiUid);
+            Util.setSystemUiUid(systemUiUid);
         } catch (PackageManager.NameNotFoundException e) {
             // Some platforms, such as wearables do not have a system ui.
             Log.w(TAG, "Unable to resolve SystemUI's UID.", e);
@@ -2339,13 +2338,13 @@ public class AdapterService extends Service {
         String softwareVersion = "";
         switch (key) {
             case BluetoothDevice.METADATA_MANUFACTURER_NAME ->
-                    manufacturerName = Utils.byteArrayToUtf8String(bytesValue);
+                    manufacturerName = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_MODEL_NAME ->
-                    modelName = Utils.byteArrayToUtf8String(bytesValue);
+                    modelName = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_HARDWARE_VERSION ->
-                    hardwareVersion = Utils.byteArrayToUtf8String(bytesValue);
+                    hardwareVersion = Util.byteArrayToUtf8String(bytesValue);
             case BluetoothDevice.METADATA_SOFTWARE_VERSION ->
-                    softwareVersion = Utils.byteArrayToUtf8String(bytesValue);
+                    softwareVersion = Util.byteArrayToUtf8String(bytesValue);
             default -> {
                 // Do not log anything if metadata doesn't fall into above categories
                 return;
@@ -4020,7 +4019,7 @@ public class AdapterService extends Service {
                                             .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__FAIL,
                             source.getUid());
 
-            if (Utils.isAutonomousRepairingSupported()
+            if (Util.isAutonomousRepairingSupported()
                     && getBondState(device) == BluetoothDevice.BOND_BONDING
                     && isBondLost(device)
                     && !accepted) {
@@ -4667,7 +4666,7 @@ public class AdapterService extends Service {
                         + (" rxTime = " + rxTime)
                         + (" idleTime = " + idleTime)
                         + (" energyUsed = " + energyUsed)
-                        + (" ctrlState = " + Utils.formatSimple("0x%08x", ctrlState))
+                        + (" ctrlState = " + Util.formatSimple("0x%08x", ctrlState))
                         + (" traffic = " + Arrays.toString(data)));
     }
 

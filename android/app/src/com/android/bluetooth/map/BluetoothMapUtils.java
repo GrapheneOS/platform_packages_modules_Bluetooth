@@ -15,7 +15,7 @@
 
 package com.android.bluetooth.map;
 
-import static com.android.bluetooth.Utils.formatSimple;
+import static com.android.bluetooth.Util.formatSimple;
 
 import android.database.Cursor;
 import android.util.Base64;

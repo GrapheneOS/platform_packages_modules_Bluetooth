@@ -28,7 +28,7 @@ import android.os.HandlerThread
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.Utils
+import com.android.bluetooth.Util
 import com.android.bluetooth.mockBluetoothManager
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
@@ -77,12 +77,12 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         adapterService.mockPackageManager(packageManager)
         doCallRealMethod().whenever(adapterService).getBrEdrAddress(any<BluetoothDevice>())
         doCallRealMethod().whenever(adapterService).getBrEdrAddress(any<String>())
-        doReturn(Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
+        doReturn(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
             .whenever(adapterService)
-            .getIdentityAddress(Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
-        doReturn(Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
+            .getIdentityAddress(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
+        doReturn(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
             .whenever(adapterService)
-            .getIdentityAddress(Utils.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2))
+            .getIdentityAddress(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2))
         doReturn(true).whenever(nativeInterface).removeBond(any<ByteArray>())
 
         remoteDevices = RemoteDevices(adapterService, handlerThread.looper)

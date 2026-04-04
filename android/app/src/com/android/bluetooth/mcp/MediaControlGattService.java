@@ -48,7 +48,7 @@ import android.util.Log;
 import android.util.Pair;
 
 import com.android.bluetooth.BluetoothEventLogger;
-import com.android.bluetooth.Utils;
+import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.util.Text;
@@ -2429,7 +2429,7 @@ public class MediaControlGattService implements MediaControlGattServiceInterface
                 sb.append("\n      Characteristic: ")
                         .append(mcsUuidToString(entry.getKey()))
                         .append(", value: ")
-                        .append(Utils.cccIntToStr(entry.getValue()));
+                        .append(Util.cccIntToStr(entry.getValue()));
             }
         }
 

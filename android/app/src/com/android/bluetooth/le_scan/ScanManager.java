@@ -68,7 +68,6 @@ import android.util.SparseIntArray;
 import androidx.annotation.Nullable;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
@@ -227,7 +226,7 @@ public class ScanManager {
                     @Override
                     public void onReceive(Context context, Intent intent) {
                         var elapsed = mTimeProvider.elapsedRealtime();
-                        var time = Utils.formatElapsedRealtime(elapsed);
+                        var time = Util.formatElapsedRealtime(elapsed);
                         Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
                         var isActionRefreshBatchedScan =
                                 intent.getAction().equals(ACTION_REFRESH_BATCHED_SCAN);
@@ -1105,9 +1104,9 @@ public class ScanManager {
                     client.getScannerId(), fullScanPercent, 100 - fullScanPercent, notifyThreshold);
             var scanMode = batchScanParams.getScanMode();
             int scanInterval =
-                    Utils.millsToUnit(BatchScanUtil.intervalMillis(mAdapterService, scanMode));
+                    Util.millsToUnit(BatchScanUtil.intervalMillis(mAdapterService, scanMode));
             int scanWindow =
-                    Utils.millsToUnit(BatchScanUtil.windowMillis(mAdapterService, scanMode));
+                    Util.millsToUnit(BatchScanUtil.windowMillis(mAdapterService, scanMode));
             Log.d(
                     TAG,
                     header
@@ -1169,7 +1168,7 @@ public class ScanManager {
         // [batchTriggerIntervalMillis, 1.1 * batchTriggerIntervalMillis]
         final long windowLengthMillis = batchTriggerIntervalMillis / 10;
         final long windowStartMs = mTimeProvider.elapsedRealtime() + batchTriggerIntervalMillis;
-        final var windowStartReadable = Utils.formatElapsedRealtime(windowStartMs);
+        final var windowStartReadable = Util.formatElapsedRealtime(windowStartMs);
         Log.d(TAG, header + "For=" + windowStartReadable + " (" + windowStartMs + "ms)");
         client.getAppScanStats().recordBatchAlarmScheduled();
         mAlarmManager.setWindow(

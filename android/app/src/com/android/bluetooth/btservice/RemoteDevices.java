@@ -58,7 +58,6 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetHalConstants;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -334,13 +333,13 @@ public class RemoteDevices {
     }
 
     BluetoothDevice getDevice(byte[] address) {
-        String addressString = Utils.getAddressStringFromByte(address);
+        String addressString = Util.getAddressStringFromByte(address);
         return getDevice(addressString);
     }
 
     DeviceProperties addDeviceProperties(byte[] address, int addressType) {
         synchronized (mDevices) {
-            String key = Utils.getAddressStringFromByte(address);
+            String key = Util.getAddressStringFromByte(address);
             if (mDevices.containsKey(key)) {
                 debugLog(
                         ("Properties for device=" + toAnonymizedAddress(key))
@@ -1214,7 +1213,7 @@ public class RemoteDevices {
                         .append("] ")
                         .append(mName);
 
-                if (Utils.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
+                if (Util.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
                     sb.append("[Latest bond-loss reason: ")
                             .append(mLastBondLossReason.get())
                             .append("]");
@@ -1458,7 +1457,7 @@ public class RemoteDevices {
                                     "Remote Address is:"
                                             + Util.getRedactedAddressStringFromByte(val));
                     case AbstractionLayer.BT_PROPERTY_CLASS_OF_DEVICE -> {
-                        final int newBluetoothClass = Utils.byteArrayToInt(val);
+                        final int newBluetoothClass = Util.byteArrayToInt(val);
                         if (newBluetoothClass == deviceProperties.getBluetoothClass()) {
                             debugLog(
                                     "Skip class update, device="
@@ -1489,7 +1488,7 @@ public class RemoteDevices {
                     case AbstractionLayer.BT_PROPERTY_UUIDS,
                             AbstractionLayer.BT_PROPERTY_UUIDS_LE -> {
                         if (type == AbstractionLayer.BT_PROPERTY_UUIDS) {
-                            final ParcelUuid[] newUuids = Utils.byteArrayToUuid(val);
+                            final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
                             if (areUuidsEqual(newUuids, deviceProperties.getUuidsBrEdr())) {
                                 // SDP Skip adding UUIDs to property cache if equal
                                 debugLog("Skip uuids update for " + bdDevice.getAddress());
@@ -1499,7 +1498,7 @@ public class RemoteDevices {
                             }
                             deviceProperties.setUuidsBrEdr(newUuids);
                         } else if (type == AbstractionLayer.BT_PROPERTY_UUIDS_LE) {
-                            final ParcelUuid[] newUuidsLe = Utils.byteArrayToUuid(val);
+                            final ParcelUuid[] newUuidsLe = Util.byteArrayToUuid(val);
                             if (areUuidsEqual(newUuidsLe, deviceProperties.getUuidsLe())) {
                                 // SDP Skip adding UUIDs to property cache if equal
                                 debugLog("Skip LE uuids update for " + bdDevice.getAddress());
@@ -1517,7 +1516,7 @@ public class RemoteDevices {
                         }
                         // The device type from hal layer, defined in bluetooth.h,
                         // matches the type defined in BluetoothDevice.java
-                        deviceProperties.setDeviceType(Utils.byteArrayToInt(val));
+                        deviceProperties.setDeviceType(Util.byteArrayToInt(val));
                     }
                     case AbstractionLayer.BT_PROPERTY_DISCOVERY_RESULT_TYPE ->
                             deviceProperties.setDiscoveryResultType(val[0]);
@@ -1525,7 +1524,7 @@ public class RemoteDevices {
                             AbstractionLayer.BT_PROPERTY_UUIDS_FROM_LE_ADVERTISING_DATA -> {
                         final ParcelUuid[] newUuids;
                         if (val.length != 1) {
-                            newUuids = Utils.byteArrayToUuid(val);
+                            newUuids = Util.byteArrayToUuid(val);
                         } else if (val[0]
                                 == AbstractionLayer.BT_REASON_FOR_NO_UUIDS_EMPTY_UUID_LIST) {
                             newUuids = new ParcelUuid[0];
@@ -1716,11 +1715,11 @@ public class RemoteDevices {
         deviceProperties.setDeviceType(BluetoothDevice.DEVICE_TYPE_DUAL);
         // Dual mode devices have public identity address type
         deviceProperties.setIdentityAddress(
-                Utils.getAddressStringFromByte(secondaryAddress),
+                Util.getAddressStringFromByte(secondaryAddress),
                 BluetoothDevice.ADDRESS_TYPE_PUBLIC);
         mAddressMap.put(
                 deviceProperties.getIdentityAddress().getAddress(),
-                Utils.getAddressStringFromByte(mainAddress));
+                Util.getAddressStringFromByte(mainAddress));
     }
 
     /**
@@ -1764,9 +1763,9 @@ public class RemoteDevices {
                     }
                 };
 
-        String identityAddressString = Utils.getAddressStringFromByte(identityAddress);
+        String identityAddressString = Util.getAddressStringFromByte(identityAddress);
         deviceProperties.setIdentityAddress(identityAddressString, addressType);
-        mAddressMap.put(identityAddressString, Utils.getAddressStringFromByte(pseudoAddress));
+        mAddressMap.put(identityAddressString, Util.getAddressStringFromByte(pseudoAddress));
     }
 
     void aclStateChangeCallback(
@@ -1848,7 +1847,7 @@ public class RemoteDevices {
                     && deviceProperties.getBondingInitiator()
                             != DeviceProperties.BONDING_INITIATOR_NONE) {
                 // Don't remove device properties if bonding never attempted
-                removeDeviceProperties(Utils.getAddressStringFromByte(address));
+                removeDeviceProperties(Util.getAddressStringFromByte(address));
             }
             if (Flags.fixIntentSelectionForAcl()
                     || state == State.ON
@@ -1936,7 +1935,7 @@ public class RemoteDevices {
         // Send the ACTION_KEY_MISSING Intent here if the link is disconnected in a bond-loss
         // scenario, and none of the transports are connected indicating that we are done.
         // Note: Broadcast the ACTION_KEY_MISSING before the ACTION_ACL_DISCONNECTED.
-        if (Utils.isAutonomousRepairingSupported()
+        if (Util.isAutonomousRepairingSupported()
                 && mAdapterService.isBondLost(device)
                 && newState == AbstractionLayer.BT_ACL_STATE_DISCONNECTED
                 && deviceProperties.getLastBondLossReason().isPresent()
@@ -1996,7 +1995,7 @@ public class RemoteDevices {
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
         intent.setPackage(
                 SystemProperties.get(
-                        Utils.PAIRING_UI_PROPERTY,
+                        Util.PAIRING_UI_PROPERTY,
                         mAdapterService.getString(R.string.pairing_ui_package)));
 
         Log.i(TAG, "sendPairingCancelIntent: device=" + device);
@@ -2108,7 +2107,7 @@ public class RemoteDevices {
         // Bond loss detected, add to the count.
         mAdapterService.updateKeyMissingCount(device, true);
 
-        if (Utils.isAutonomousRepairingSupported()) {
+        if (Util.isAutonomousRepairingSupported()) {
             MetricsLogger.getInstance().count(BluetoothProtoEnums.BOND_LOSS_DETECTED_REPAIRING, 1);
             MetricsLogger.getInstance()
                     .logBluetoothEvent(
@@ -2139,7 +2138,7 @@ public class RemoteDevices {
             return;
         }
 
-        if (!Utils.isAutonomousRepairingSupported()) {
+        if (!Util.isAutonomousRepairingSupported()) {
             sendKeyMissingIntent(device, reason);
             return;
         }

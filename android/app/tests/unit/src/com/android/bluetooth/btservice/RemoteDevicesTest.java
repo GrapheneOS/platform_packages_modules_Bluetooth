@@ -31,7 +31,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetBluetoothManager;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
-import static com.android.bluetooth.Utils.joinUninterruptibly;
+import static com.android.bluetooth.Util.joinUninterruptibly;
 import static com.android.bluetooth.btservice.RemoteDevices.ACL_CONNECTION_DELIVERY_GROUP_POLICY;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -81,7 +81,6 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.Util;
-import com.android.bluetooth.Utils;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
@@ -1130,7 +1129,7 @@ public class RemoteDevicesTest {
         byte[] address = Util.getByteAddress(mDevice);
         int[] types = new int[] {AbstractionLayer.BT_PROPERTY_UUIDS};
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
-        byte[][] values = new byte[][] {Utils.uuidsToByteArray(sampleUuids)};
+        byte[][] values = new byte[][] {Util.uuidsToByteArray(sampleUuids)};
         mRemoteDevices.devicePropertyChangedCallback(
                 address, mDevice.getAddressType(), types, values);
 
