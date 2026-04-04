@@ -56,7 +56,8 @@ std::vector<std::shared_ptr<tSDP_DISC_REC>> sdp_disc_rec_vect;
 std::vector<std::shared_ptr<tSDP_DISC_ATTR>> sdp_disc_attr_vect;
 std::vector<std::shared_ptr<tSDP_PROTO_LIST_ELEM>> sdp_protolist_elem_vect;
 
-std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider*, bool);
+std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider*, bool,
+                                                             uint8_t depth = 0);
 
 static bool initialized = false;
 void setupSdpFuzz() {
@@ -97,7 +98,7 @@ std::vector<uint16_t> generateArbitraryAttrList(FuzzedDataProvider* fdp) {
   return attr_list;
 }
 
-tSDP_DISC_ATVAL generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp) {
+tSDP_DISC_ATVAL generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp, uint8_t depth = 0) {
   tSDP_DISC_ATVAL new_attrval;
 
   new_attrval.v.u8 = fdp->ConsumeIntegral<uint8_t>();
@@ -106,42 +107,44 @@ tSDP_DISC_ATVAL generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp) {
   for (int i = 0; i < 4; i++) {
     new_attrval.v.array[i] = fdp->ConsumeIntegral<uint8_t>();
   }
-  new_attrval.v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true).get();
+  new_attrval.v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
 
   return new_attrval;
 }
 
 std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider* fdp,
-                                                             bool allow_null) {
+                                                             bool allow_null, uint8_t depth) {
   // Give it a chance to return a nullptr
-  if ((allow_null && !fdp->ConsumeBool()) || sdp_disc_attr_vect.size() >= kMaxVectorSize) {
+  if (depth >= 10 || (allow_null && !fdp->ConsumeBool()) ||
+      sdp_disc_attr_vect.size() >= kMaxVectorSize) {
     return nullptr;
   }
 
   std::shared_ptr<tSDP_DISC_ATTR> new_attr(new tSDP_DISC_ATTR);
   sdp_disc_attr_vect.push_back(new_attr);
 
-  new_attr->p_next_attr = generateArbitrarySdpDiscAttr(fdp, true).get();
+  new_attr->p_next_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
   new_attr->attr_id =
           fdp->ConsumeBool() ? ATTR_ID_BT_PROFILE_DESC_LIST : fdp->ConsumeIntegral<uint16_t>();
   new_attr->attr_len_type = fdp->ConsumeBool() ? 16 : fdp->ConsumeIntegral<uint16_t>();
-  new_attr->attr_value = generateArbitrarySdpDiscAttrVal(fdp);
+  new_attr->attr_value = generateArbitrarySdpDiscAttrVal(fdp, depth + 1);
 
   return new_attr;
 }
 
 std::shared_ptr<tSDP_DISC_REC> generateArbitrarySdpDiscRecord(FuzzedDataProvider* fdp,
-                                                              bool allow_null) {
+                                                              bool allow_null, uint8_t depth = 0) {
   // Give it a chance to return a nullptr
-  if ((allow_null && !fdp->ConsumeBool()) || sdp_disc_rec_vect.size() >= kMaxVectorSize) {
+  if (depth >= 10 || (allow_null && !fdp->ConsumeBool()) ||
+      sdp_disc_rec_vect.size() >= kMaxVectorSize) {
     return nullptr;
   }
 
   std::shared_ptr<tSDP_DISC_REC> new_rec(new tSDP_DISC_REC);
   sdp_disc_rec_vect.push_back(new_rec);
 
-  new_rec->p_first_attr = generateArbitrarySdpDiscAttr(fdp, true).get();
-  new_rec->p_next_rec = generateArbitrarySdpDiscRecord(fdp, true).get();
+  new_rec->p_first_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
+  new_rec->p_next_rec = generateArbitrarySdpDiscRecord(fdp, true, depth + 1).get();
   new_rec->time_read = fdp->ConsumeIntegral<uint32_t>();
   new_rec->remote_bd_addr = generateRawAddress(fdp);
 
