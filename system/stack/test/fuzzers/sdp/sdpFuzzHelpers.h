@@ -98,18 +98,15 @@ std::vector<uint16_t> generateArbitraryAttrList(FuzzedDataProvider* fdp) {
   return attr_list;
 }
 
-tSDP_DISC_ATVAL generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp, uint8_t depth = 0) {
-  tSDP_DISC_ATVAL new_attrval;
-
-  new_attrval.v.u8 = fdp->ConsumeIntegral<uint8_t>();
-  new_attrval.v.u16 = fdp->ConsumeIntegral<uint16_t>();
-  new_attrval.v.u32 = fdp->ConsumeIntegral<uint32_t>();
-  for (int i = 0; i < 4; i++) {
-    new_attrval.v.array[i] = fdp->ConsumeIntegral<uint8_t>();
+void generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp, tSDP_DISC_ATVAL* new_attrval,
+                                     uint16_t attr_len, uint8_t depth = 0) {
+  new_attrval->v.u8 = fdp->ConsumeIntegral<uint8_t>();
+  new_attrval->v.u16 = fdp->ConsumeIntegral<uint16_t>();
+  new_attrval->v.u32 = fdp->ConsumeIntegral<uint32_t>();
+  for (uint16_t i = 0; i < attr_len; i++) {
+    new_attrval->v.array[i] = fdp->ConsumeIntegral<uint8_t>();
   }
-  new_attrval.v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
-
-  return new_attrval;
+  new_attrval->v.p_sub_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
 }
 
 std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider* fdp,
@@ -120,14 +117,21 @@ std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider*
     return nullptr;
   }
 
-  std::shared_ptr<tSDP_DISC_ATTR> new_attr(new tSDP_DISC_ATTR);
+  uint16_t attr_len_type =
+          fdp->ConsumeBool() ? (UUID_DESC_TYPE << 12 | 16) : fdp->ConsumeIntegral<uint16_t>();
+  uint16_t attr_len = SDP_DISC_ATTR_LEN(attr_len_type);
+
+  std::shared_ptr<tSDP_DISC_ATTR> new_attr(
+          reinterpret_cast<tSDP_DISC_ATTR*>(new uint8_t[sizeof(tSDP_DISC_ATTR) + attr_len]),
+          [](tSDP_DISC_ATTR* p) { delete[] reinterpret_cast<uint8_t*>(p); });
+
   sdp_disc_attr_vect.push_back(new_attr);
 
   new_attr->p_next_attr = generateArbitrarySdpDiscAttr(fdp, true, depth + 1).get();
   new_attr->attr_id =
           fdp->ConsumeBool() ? ATTR_ID_BT_PROFILE_DESC_LIST : fdp->ConsumeIntegral<uint16_t>();
-  new_attr->attr_len_type = fdp->ConsumeBool() ? 16 : fdp->ConsumeIntegral<uint16_t>();
-  new_attr->attr_value = generateArbitrarySdpDiscAttrVal(fdp, depth + 1);
+  new_attr->attr_len_type = attr_len_type;
+  generateArbitrarySdpDiscAttrVal(fdp, &new_attr->attr_value, attr_len, depth + 1);
 
   return new_attr;
 }
