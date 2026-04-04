@@ -939,7 +939,7 @@ static void dump(int fd, const char** /*arguments*/) {
   wakelock_debug_dump(fd);
   alarm_debug_dump(fd);
   bluetooth::csis::CsisClient::DebugDump(fd);
-  ::bluetooth::le_audio::has::HasClient::DebugDump(fd);
+  dprintf(fd, "%s\n", ::bluetooth::le_audio::has::HasClient::ToString().c_str());
   ::bluetooth::asha::HearingAid::DebugDump(fd);
   LeAudioClient::DebugDump(fd);
   btif_debug_le_audio_server_dump(fd);

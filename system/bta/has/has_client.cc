@@ -972,21 +972,21 @@ public:
     pending_operations_.clear();
   }
 
-  void Dump(int fd) const {
+  std::string ToString() const {
     std::stringstream stream;
     stream << " APP ID: " << +gatt_if_ << "\n";
-    if (devices_.size()) {
+    if (!devices_.size()) {
+      stream << "  \"No known HAS devices\"\n";
+    } else {
       stream << "  {\"Known HAS devices\": [";
       for (const auto& device : devices_) {
         stream << "\n    {";
         device.Dump(stream);
         stream << "\n    },\n";
       }
-      stream << "  ]}\n\n";
-    } else {
-      stream << "  \"No known HAS devices\"\n\n";
+      stream << "  ]}\n";
     }
-    dprintf(fd, "%s", stream.str().c_str());
+    return stream.str();
   }
 
   void OnGroupOpCoordinatorTimeout(void* /*p*/) {
@@ -2241,14 +2241,16 @@ void HasClient::CleanUp() {
   HasCtpGroupOpCoordinator::Cleanup();
 }
 
-void HasClient::DebugDump(int fd) {
+std::string HasClient::ToString() {
+  std::stringstream stream;
   std::scoped_lock<std::mutex> lock(instance_mutex);
-  dprintf(fd, "Hearing Access Service Client:\n");
+  stream << "Hearing Access Service Client:\n";
   if (instance) {
-    instance->Dump(fd);
+    stream << instance->ToString();
   } else {
-    dprintf(fd, "  no instance\n\n");
+    stream << "  no instance\n";
   }
+  return stream.str();
 }
 
 base::WeakPtr<HasClient> HasClient::GetWeakPtr() {
