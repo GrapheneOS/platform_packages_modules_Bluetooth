@@ -505,6 +505,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
         assertThat(scanController.scannerMap.getById(TEST_SCANNER_ID)).isNull()
+        verify(scanManager).stopScan(TEST_SCANNER_ID)
         verify(scanManager).unregisterScanner(TEST_SCANNER_ID)
     }
 
