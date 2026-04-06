@@ -362,7 +362,7 @@ impl Fifo {
         }
     }
 
-    fn get(&self, length: usize, timeout: Duration) -> Option<FifoFrame> {
+    fn get(&self, length: usize, timeout: Duration) -> Option<FifoFrame<'_>> {
         let queue = self.queue.lock().unwrap();
         if queue.capacity() == 0 {
             return None;

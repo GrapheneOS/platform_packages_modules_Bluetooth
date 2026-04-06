@@ -73,7 +73,7 @@ pub enum ReturnParameters {
 impl Command {
     /// Read an HCI Command packet
     pub fn from_bytes(data: &[u8]) -> Result<Self, Option<OpCode>> {
-        fn parse_packet(data: &[u8]) -> Option<(OpCode, Reader)> {
+        fn parse_packet(data: &[u8]) -> Option<(OpCode, Reader<'_>)> {
             let mut r = Reader::new(data);
             let opcode = r.read()?;
             let len = r.read_u8()? as usize;
