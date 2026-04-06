@@ -115,7 +115,7 @@ public class HfpClientConnectionServiceTest {
 
     private PhoneAccount getPhoneAccount(BluetoothDevice device) {
         PhoneAccountHandle handle = getPhoneAccountHandle(device);
-        Uri uri = Uri.fromParts(HfpClientConnectionService.HFP_SCHEME, device.getAddress(), null);
+        Uri uri = Uri.fromParts(HfpClientConnectionService.URI_SCHEME, device.getAddress(), null);
         return new PhoneAccount.Builder(handle, "HFP " + device.toString())
                 .setAddress(uri)
                 .setSupportedUriSchemes(Arrays.asList(PhoneAccount.SCHEME_TEL))

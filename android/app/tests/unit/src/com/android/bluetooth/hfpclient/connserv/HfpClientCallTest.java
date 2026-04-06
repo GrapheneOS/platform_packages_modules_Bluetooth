@@ -22,7 +22,6 @@ import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.bluetooth.BluetoothDevice;
-import android.os.Parcel;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -58,7 +57,6 @@ public class HfpClientCallTest {
         assertThat(call.getCreationElapsedMilli()).isGreaterThan(0);
         assertThat(call.isInBandRing()).isEqualTo(isInBandRing);
         assertThat(call.toString()).isNotNull();
-        assertThat(call.describeContents()).isEqualTo(0);
     }
 
     @Test
@@ -340,48 +338,5 @@ public class HfpClientCallTest {
                 true,
                 false,
                 call);
-    }
-
-    @Test
-    public void testParcelable() {
-        final BluetoothDevice device = getRealDevice("01:23:45:67:89:AB");
-
-        HfpClientCall call =
-                new HfpClientCall(
-                        /* device= */ device,
-                        /* call id= */ TEST_ID,
-                        /* call state= */ HfpClientCall.CALL_STATE_ACTIVE,
-                        /* phone number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
-                        /* outgoing= */ true,
-                        /* inBandRing= */ false);
-
-        assertCall(
-                device,
-                TEST_ID,
-                HfpClientCall.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
-
-        Parcel parcel = Parcel.obtain();
-        call.writeToParcel(parcel, 0 /* flags */);
-        parcel.setDataPosition(0);
-        HfpClientCall callOut = HfpClientCall.CREATOR.createFromParcel(parcel);
-        parcel.recycle();
-
-        assertCall(
-                device,
-                TEST_ID,
-                HfpClientCall.CALL_STATE_ACTIVE,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                callOut);
-
-        assertThat(HfpClientCall.CREATOR.newArray(5).length).isEqualTo(5);
     }
 }

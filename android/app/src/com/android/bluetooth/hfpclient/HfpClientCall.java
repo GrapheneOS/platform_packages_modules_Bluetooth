@@ -16,25 +16,16 @@
 
 package com.android.bluetooth.hfpclient;
 
-import static android.bluetooth.BluetoothUtils.writeStringToParcel;
-
-import android.annotation.NonNull;
 import android.bluetooth.BluetoothDevice;
-import android.os.Parcel;
-import android.os.Parcelable;
 import android.os.SystemClock;
 
 import java.util.UUID;
 
-/**
- * This class represents a single call, its state and properties.
- *
- * <p>HfpClientCall is Parcelable so it can be passed through the TelecomManager Connection Service
- * framework.
- */
-public final class HfpClientCall implements Parcelable {
+/** This class represents a single call, its state and properties. */
+public final class HfpClientCall {
 
     /* Call state */
+
     /** Call is active. */
     public static final int CALL_STATE_ACTIVE = 0;
 
@@ -72,7 +63,6 @@ public final class HfpClientCall implements Parcelable {
     private final long mCreationElapsedMilli;
     private final boolean mInBandRing;
 
-    /** Creates HfpClientCall instance. */
     public HfpClientCall(
             BluetoothDevice device,
             int id,
@@ -104,38 +94,9 @@ public final class HfpClientCall implements Parcelable {
         mCreationElapsedMilli = SystemClock.elapsedRealtime();
     }
 
-    /**
-     * Sets call's state.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param state new call state.
-     */
-    public void setState(int state) {
-        mState = state;
-    }
-
-    /**
-     * Sets call's number.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param number String representing phone number.
-     */
-    public void setNumber(String number) {
-        mNumber = number;
-    }
-
-    /**
-     * Sets this call as multi party call.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param multiParty if <code>true</code> sets this call as a part of multi party conference.
-     */
-    public void setMultiParty(boolean multiParty) {
-        mMultiParty = multiParty;
-    }
+    // -------------------------------------------------------------------------------------------//
+    // CALL STATE                                                                                 //
+    // -------------------------------------------------------------------------------------------//
 
     /**
      * Gets call's device.
@@ -165,12 +126,34 @@ public final class HfpClientCall implements Parcelable {
     }
 
     /**
+     * Sets call's state.
+     *
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param state new call state.
+     */
+    public void setState(int state) {
+        mState = state;
+    }
+
+    /**
      * Gets call's current state.
      *
      * @return state of this particular phone call.
      */
     public int getState() {
         return mState;
+    }
+
+    /**
+     * Sets call's number.
+     *
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param number String representing phone number.
+     */
+    public void setNumber(String number) {
+        mNumber = number;
     }
 
     /**
@@ -183,12 +166,14 @@ public final class HfpClientCall implements Parcelable {
     }
 
     /**
-     * Gets call's creation time in millis since epoch.
+     * Sets this call as multi party call.
      *
-     * @return long representing the creation time.
+     * <p>Note: This is an internal function and shouldn't be exposed
+     *
+     * @param multiParty if <code>true</code> sets this call as a part of multi party conference.
      */
-    public long getCreationElapsedMilli() {
-        return mCreationElapsedMilli;
+    public void setMultiParty(boolean multiParty) {
+        mMultiParty = multiParty;
     }
 
     /**
@@ -198,6 +183,15 @@ public final class HfpClientCall implements Parcelable {
      */
     public boolean isMultiParty() {
         return mMultiParty;
+    }
+
+    /**
+     * Gets call's creation time in millis since epoch.
+     *
+     * @return long representing the creation time.
+     */
+    public long getCreationElapsedMilli() {
+        return mCreationElapsedMilli;
     }
 
     /**
@@ -217,6 +211,10 @@ public final class HfpClientCall implements Parcelable {
     public boolean isInBandRing() {
         return mInBandRing;
     }
+
+    // -------------------------------------------------------------------------------------------//
+    // UTILITIES AND DEBUG                                                                        //
+    // -------------------------------------------------------------------------------------------//
 
     /**
      * Generate a log string for this call
@@ -247,44 +245,5 @@ public final class HfpClientCall implements Parcelable {
                 + (", mOutgoing: " + mOutgoing)
                 + (", mInBandRing: " + mInBandRing)
                 + "}";
-    }
-
-    /** {@link Parcelable.Creator} interface implementation. */
-    public static final @NonNull Parcelable.Creator<HfpClientCall> CREATOR =
-            new Parcelable.Creator<>() {
-                @Override
-                public HfpClientCall createFromParcel(Parcel in) {
-                    return new HfpClientCall(
-                            BluetoothDevice.CREATOR.createFromParcel(in),
-                            in.readInt(),
-                            UUID.fromString(in.readString()),
-                            in.readInt(),
-                            in.readString(),
-                            in.readInt() == 1,
-                            in.readInt() == 1,
-                            in.readInt() == 1);
-                }
-
-                @Override
-                public HfpClientCall[] newArray(int size) {
-                    return new HfpClientCall[size];
-                }
-            };
-
-    @Override
-    public void writeToParcel(Parcel out, int flags) {
-        mDevice.writeToParcel(out, flags);
-        out.writeInt(mId);
-        writeStringToParcel(out, mUUID.toString());
-        out.writeInt(mState);
-        writeStringToParcel(out, mNumber);
-        out.writeInt(mMultiParty ? 1 : 0);
-        out.writeInt(mOutgoing ? 1 : 0);
-        out.writeInt(mInBandRing ? 1 : 0);
-    }
-
-    @Override
-    public int describeContents() {
-        return 0;
     }
 }

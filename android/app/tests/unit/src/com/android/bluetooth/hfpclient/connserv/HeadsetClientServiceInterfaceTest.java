@@ -213,7 +213,7 @@ public class HeadsetClientServiceInterfaceTest {
 
     @Test
     public void testGetCurrentCalls() {
-        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isNull();
+        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEmpty();
         makeHeadsetClientServiceAvailable();
 
         List<HfpClientCall> calls = List.of(mTestCall);

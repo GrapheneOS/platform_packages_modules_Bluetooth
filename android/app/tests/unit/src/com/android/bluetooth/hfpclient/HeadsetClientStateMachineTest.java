@@ -349,16 +349,11 @@ public class HeadsetClientStateMachineTest {
         StackEvent eventCommandStatus = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
         eventCommandStatus.valueInt = AT_OK;
         sendMessage(StackEvent.STACK_EVENT, eventCommandStatus);
+        mTestLooper.dispatchAll();
 
-        ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
-        mInOrder.verify(mHeadsetClientService)
-                .sendBroadcast(intentArgument.capture(), anyString(), any(Bundle.class));
-        // Verify that the new call is being registered with the inBandRing flag set.
+        // Get the call added, assert it knows we're inband ringing
         HfpClientCall clientCall =
-                (HfpClientCall)
-                        intentArgument
-                                .getValue()
-                                .getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
+                (HfpClientCall) mHeadsetClientStateMachine.mCalls.values().toArray()[0];
         assertThat(clientCall.isInBandRing()).isTrue();
 
         // Disable In Band Ring and verify state gets propagated.
