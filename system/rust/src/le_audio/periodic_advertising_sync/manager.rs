@@ -48,17 +48,21 @@ pub(super) struct SyncRegistry {
     pub pending_requests: PendingRequests,
     // Currently established PA sync handles.
     pub active_handles: HashSet<SyncHandle>,
-    // Active event subscribers.
-    pub event_subscribers: Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>,
+    // Active event subscribers mapped by SyncHandle.
+    pub event_subscribers:
+        HashMap<SyncHandle, Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>>,
 }
 
 impl SyncRegistry {
-    // Broadcasts an event to all subscribers.
+    // Broadcasts an event to all subscribers of a specific handle.
     pub fn broadcast_event(&mut self, event: PeriodicAdvertisingSyncEvent) {
-        self.event_subscribers.retain(|sender| match sender.send(event.clone()) {
-            Ok(_) => true,
-            Err(mpsc::error::SendError(_)) => false,
-        });
+        let handle = event.sync_handle();
+        if let Some(subscribers) = self.event_subscribers.get_mut(&handle) {
+            subscribers.retain(|sender| match sender.send(event.clone()) {
+                Ok(_) => true,
+                Err(mpsc::error::SendError(_)) => false,
+            });
+        }
     }
 }
 
@@ -147,13 +151,21 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             error!("stop_sync failed: invalid handle: {}", handle);
             return Err(PeriodicAdvertisingSyncError::InvalidHandle);
         }
+        // Cleanup subscribers for this handle
+        sync_registry.event_subscribers.remove(&handle);
         self.shim.lock().unwrap().pin_mut().stop_sync(handle.into());
         Ok(())
     }
 
-    fn subscribe_events(&self) -> Self::EventStream {
+    fn subscribe_events(&self, handle: SyncHandle) -> Self::EventStream {
         let (sender, receiver) = mpsc::unbounded_channel();
-        self.sync_registry.lock().unwrap().event_subscribers.push(sender);
+        self.sync_registry
+            .lock()
+            .unwrap()
+            .event_subscribers
+            .entry(handle)
+            .or_default()
+            .push(sender);
         UnboundedReceiverStream::new(receiver)
     }
 }
@@ -181,35 +193,30 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_broadcast_event_reaches_all_active_subscribers() {
-        // Verify that multiple registered event subscribers all receive generated events.
+    async fn test_broadcast_event_reaches_relevant_subscribers_only() {
+        // Verify that events are only delivered to subscribers of the specific handle.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let mut stream1 = manager.subscribe_events();
-        let mut stream2 = manager.subscribe_events();
+        let handle1 = SyncHandle::from_masked(42);
+        let handle2 = SyncHandle::from_masked(43);
 
-        let sync_handle = SyncHandle::from_masked(42);
+        let mut stream1 = manager.subscribe_events(handle1);
+        let mut stream2 = manager.subscribe_events(handle2);
 
-        // Broadcast a simulated event.
-        let event = PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost { sync_handle };
+        // Broadcast event for handle1
+        let event =
+            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost { sync_handle: handle1 };
         manager.sync_registry.lock().unwrap().broadcast_event(event);
 
-        // Verify both subscribers receive it.
+        // Verify stream1 receives it, stream2 does not
         expect_that!(
             timeout(DEFAULT_TIMEOUT, stream1.next()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
-                    sync_handle: eq(sync_handle)
+                    sync_handle: eq(handle1)
                 }
             )))
         );
-        expect_that!(
-            timeout(DEFAULT_TIMEOUT, stream2.next()).await,
-            ok(some(matches_pattern!(
-                &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
-                    sync_handle: eq(sync_handle)
-                }
-            )))
-        );
+        expect_that!(timeout(Duration::from_millis(50), stream2.next()).await, err(anything()));
     }
 
     #[googletest::test]
@@ -218,22 +225,39 @@ mod test {
         // Verify that the manager automatically cleans up and removes event subscribers that have
         // been dropped.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let handle = SyncHandle::from_masked(10);
 
         {
-            let _stream = manager.subscribe_events();
-            expect_that!(manager.sync_registry.lock().unwrap().event_subscribers.len(), eq(1));
+            let _stream = manager.subscribe_events(handle);
+            expect_that!(
+                manager
+                    .sync_registry
+                    .lock()
+                    .unwrap()
+                    .event_subscribers
+                    .get(&handle)
+                    .map(|v| v.len()),
+                some(eq(1))
+            );
             // _stream dropped here.
         }
 
         // Broadcast to trigger cleanup logic.
         manager.sync_registry.lock().unwrap().broadcast_event(
-            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
-                sync_handle: SyncHandle::from_masked(0),
-            },
+            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost { sync_handle: handle },
         );
 
-        // Verify dead subscriber is removed.
-        expect_that!(manager.sync_registry.lock().unwrap().event_subscribers.len(), eq(0));
+        // Verify dead subscriber list is empty (or removed from map if empty)
+        expect_that!(
+            manager
+                .sync_registry
+                .lock()
+                .unwrap()
+                .event_subscribers
+                .get(&handle)
+                .map(|v| v.is_empty()),
+            any!(none(), some(eq(true)))
+        );
     }
 
     #[googletest::test]
