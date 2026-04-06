@@ -168,9 +168,9 @@ class GattInstance(val mDevice: BluetoothDevice, val mTransport: Int, val mConte
             "Trying to connect GATT on an already connected device $mDevice"
         }
 
-        mGatt = mDevice.connectGatt(mContext, false, mCallback, mTransport)
+        val gatt = mDevice.connectGatt(mContext, false, mCallback, mTransport)
+        mGatt = checkNotNull(gatt) { "Failed to connect GATT on $mDevice" }
 
-        checkNotNull(mGatt) { "Failed to connect GATT on $mDevice" }
         gattInstances.put(mDevice.address, this)
     }
 

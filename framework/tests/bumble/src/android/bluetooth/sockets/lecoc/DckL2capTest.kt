@@ -74,7 +74,7 @@ import pandora.l2cap.L2CAPProto.WaitDisconnectionRequest
 /** DCK L2CAP Tests */
 @RunWith(TestParameterInjector::class)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
-class DckL2capTest() : Closeable {
+class DckL2capTest : Closeable {
 
     @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
@@ -1221,7 +1221,9 @@ class DckL2capTest() : Closeable {
                 }
             }
 
-        return remoteDevice.connectGatt(context, false, gattCallback)
+        val gatt = remoteDevice.connectGatt(context, false, gattCallback)
+        assertThat(gatt).isNotNull()
+        return gatt!!
     }
 
     fun byteArrayToInt(byteArray: ByteArray, order: ByteOrder): Int {

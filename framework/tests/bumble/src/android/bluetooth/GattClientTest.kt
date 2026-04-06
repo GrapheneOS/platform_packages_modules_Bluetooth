@@ -109,7 +109,8 @@ class GattClientTest {
 
         val gattCallback = mock<BluetoothGattCallback>()
         val gatt = device.connectGatt(context, false, gattCallback)
-        gatt.close()
+        assertThat(gatt).isNotNull()
+        gatt!!.close()
 
         // Save the number of call in the callback to be checked later
         val invocations = mockingDetails(gattCallback).invocations
@@ -117,9 +118,10 @@ class GattClientTest {
 
         val gattCallback2 = mock<BluetoothGattCallback>()
         val gatt2 = device.connectGatt(context, false, gattCallback2)
+        assertThat(gatt2).isNotNull()
         verify(gattCallback2, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
-        disconnectAndWaitDisconnection(gatt2, gattCallback2)
+        disconnectAndWaitDisconnection(gatt2!!, gattCallback2)
 
         // After reconnecting, verify the first callback was not invoked.
         val invocationsAfterSomeTimes = mockingDetails(gattCallback).invocations
@@ -310,11 +312,12 @@ class GattClientTest {
         val inOrder = inOrder(gattCallback)
 
         val gatt = remoteLeDevice.connectGatt(context, false, gattCallback)
+        assertThat(gatt).isNotNull()
         inOrder
             .verify(gattCallback, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
-        gatt.disconnect()
+        gatt!!.disconnect()
         inOrder
             .verify(gattCallback, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_DISCONNECTED))
@@ -529,16 +532,18 @@ class GattClientTest {
                 BluetoothDevice.ADDRESS_TYPE_RANDOM,
             )
         val gatt = device.connectGatt(context, false, gattCallback)
+        assertThat(gatt).isNotNull()
         val gatt2 = device.connectGatt(context, false, gattCallback2)
+        assertThat(gatt2).isNotNull()
 
         try {
             verify(gattCallback2, timeout(1000))
                 .onConnectionStateChange(eq(gatt2), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
 
-            gatt.disconnect()
+            gatt!!.disconnect()
             gatt.close()
         } finally {
-            gatt2.disconnect()
+            gatt2!!.disconnect()
             gatt2.close()
         }
     }
@@ -632,16 +637,18 @@ class GattClientTest {
         val inOrder: InOrder = inOrder(gattCallbackA, gattCallbackB)
 
         val gattA = device.connectGatt(context, false, gattCallbackA)
+        assertThat(gattA).isNotNull()
         inOrder
             .verify(gattCallbackA, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
         val gattB = device.connectGatt(context, false, gattCallbackB)
+        assertThat(gattB).isNotNull()
         inOrder
             .verify(gattCallbackB, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
-        gattA.disconnect()
+        gattA!!.disconnect()
         inOrder
             .verify(gattCallbackA, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_DISCONNECTED))
@@ -651,7 +658,7 @@ class GattClientTest {
             .verify(gattCallbackA, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
-        gattB.disconnect()
+        gattB!!.disconnect()
         inOrder
             .verify(gattCallbackB, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_DISCONNECTED))
@@ -698,9 +705,10 @@ class GattClientTest {
         advertiseWithBumble()
 
         val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
+        assertThat(gatt).isNotNull()
         verify(callback, timeout(1000)).onConnectionStateChange(eq(gatt), eq(status), eq(state))
 
-        return gatt
+        return gatt!!
     }
 
     private fun connectGattAndWaitConnectionWithGattSettings(
@@ -728,11 +736,12 @@ class GattClientTest {
         advertiseWithBumble()
 
         val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
+        assertThat(gatt).isNotNull()
 
         val statusCaptor = ArgumentCaptor.forClass(Int::class.java)
         val stateCaptor = ArgumentCaptor.forClass(Int::class.java)
         verify(callback, timeout(1000))
-            .onConnectionStateChange(eq(gatt), statusCaptor.capture(), stateCaptor.capture())
+            .onConnectionStateChange(eq(gatt!!), statusCaptor.capture(), stateCaptor.capture())
 
         if (statusCaptor.value == GATT_SUCCESS && stateCaptor.value == STATE_CONNECTED) {
             return gatt
@@ -902,7 +911,8 @@ class GattClientTest {
                 val inOrder = inOrder(gattCallback)
 
                 val gatt = remoteLeDevice.connectGatt(context, false, gattCallback)
-                gatts.add(gatt)
+                assertThat(gatt).isNotNull()
+                gatts.add(gatt!!)
                 inOrder
                     .verify(gattCallback, timeout(gattCallbackTimeout))
                     .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
