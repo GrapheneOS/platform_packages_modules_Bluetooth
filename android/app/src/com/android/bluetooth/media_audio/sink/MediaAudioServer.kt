@@ -971,8 +971,10 @@ class MediaAudioServer(private val context: Context) {
                 Log.i(TAG, "[$device] onAudioStreamStateChanged(state=$state)")
 
                 val currentFocusState = getAudioFocusState()
+                val isActiveDevice = getActiveDevice()?.device == device
                 if (
-                    state == AudioSource.StreamState.STREAMING &&
+                    isActiveDevice &&
+                        state == AudioSource.StreamState.STREAMING &&
                         currentFocusState != AudioManager.AUDIOFOCUS_GAIN
                 ) {
                     if (canAutomaticallyRequestFocus()) {
@@ -995,6 +997,14 @@ class MediaAudioServer(private val context: Context) {
                         val mediaAudioDevice = mediaAudioDevices.get(device)
                         mediaAudioDevice?.pause()
                     }
+                } else if (!isActiveDevice && state == AudioSource.StreamState.STREAMING) {
+                    Log.i(
+                        TAG,
+                        "[$device] onAudioStreamStateChanged(state=$state): " +
+                            "not the active device, pausing",
+                    )
+                    val mediaAudioDevice = mediaAudioDevices.get(device)
+                    mediaAudioDevice?.pause()
                 }
             }
         }
