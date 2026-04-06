@@ -179,7 +179,6 @@ public class LeAudioStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_INTENT_BROADCAST_IN_STATE_MACHINE_CLEANUP)
     public void testDoQuit_inConnectedState_broadcastsDisconnectedIntent() {
         // Set up the state machine in a connected state
         generateConnectionMessageFromNative(STATE_CONNECTED, STATE_DISCONNECTED);

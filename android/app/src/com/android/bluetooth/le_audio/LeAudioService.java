@@ -894,11 +894,7 @@ public class LeAudioService extends ConnectableProfile {
                     if (sm == null) {
                         continue;
                     }
-                    if (Flags.leaudioIntentBroadcastInStateMachineCleanup()) {
-                        sm.doQuit();
-                    } else {
-                        sm.quit();
-                    }
+                    sm.doQuit();
                     sm.cleanup();
                 }
             } finally {
@@ -4548,11 +4544,7 @@ public class LeAudioService extends ConnectableProfile {
                     return;
                 }
                 Log.i(TAG, "removeStateMachine: removing state machine for device: " + device);
-                if (Flags.leaudioIntentBroadcastInStateMachineCleanup()) {
-                    sm.doQuit();
-                } else {
-                    sm.quit();
-                }
+                sm.doQuit();
                 sm.cleanup();
                 descriptor.mStateMachine = null;
             } finally {

@@ -296,9 +296,7 @@ class BassClientStateMachine extends StateMachine {
     public void doQuit() {
         Log.d(TAG, "doQuit for device " + mDevice);
         int currentState = getConnectionState();
-        if (Flags.leaudioIntentBroadcastInStateMachineCleanup()
-                && currentState != STATE_DISCONNECTED
-                && mLastConnectionState != -1) {
+        if (currentState != STATE_DISCONNECTED && mLastConnectionState != -1) {
             // Broadcast CONNECTION_STATE_CHANGED when state machine is turned off while
             // the device is connected
             broadcastConnectionState(mDevice, currentState, STATE_DISCONNECTED);
