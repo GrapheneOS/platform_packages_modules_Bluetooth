@@ -269,7 +269,9 @@ TEST_F(StackL2capTest, L2CA_Dumpsys) {
   ASSERT_EQ(0, fcntl(sv[1], F_SETFL, fcntl(sv[1], F_GETFL, 0) | O_NONBLOCK));
 
   L2CA_Dumpsys(sv[0]);
-  while (read(sv[1], buf, sizeof(buf)) != -1) {
+  // read would return 0 on EOF, we should stop reading after that
+  // Ideally.
+  while (read(sv[1], buf, sizeof(buf)) > 0) {
   }
 }
 
