@@ -160,7 +160,8 @@ class ConnParamTest {
         val observer = advertiseWithBumble()
 
         val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
-        verify(callback, timeout(1000)).onConnectionStateChange(eq(gatt), eq(status), eq(state))
+        assertThat(gatt).isNotNull()
+        verify(callback, timeout(1000)).onConnectionStateChange(eq(gatt!!), eq(status), eq(state))
         observer.cancel("Canceling advertisement")
 
         return gatt

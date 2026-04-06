@@ -27,6 +27,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import com.google.common.truth.Truth.assertThat
 import com.google.protobuf.Empty
 import io.grpc.Deadline
 import java.util.UUID
@@ -194,8 +195,8 @@ class DckTestRule(
                     }
 
                 val gatt = device.connectGatt(context, false, callback)
-
-                awaitClose { gatt.close() }
+                assertThat(gatt).isNotNull()
+                awaitClose { gatt!!.close() }
             }
             .conflate()
             .shareIn(coroutine, SharingStarted.Lazily)
