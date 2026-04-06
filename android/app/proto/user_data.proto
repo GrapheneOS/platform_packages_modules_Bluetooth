@@ -64,6 +64,7 @@ message UserStorage {
   reserved 2;  // previously current_connection_number
   repeated string active_a2dp_devices = 3;
   repeated string active_hfp_devices = 4;
+  bool is_tethering_on = 5;
 }
 
 message Device {
