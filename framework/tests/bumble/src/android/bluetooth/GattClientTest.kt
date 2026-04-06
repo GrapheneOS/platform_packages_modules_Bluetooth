@@ -1343,6 +1343,29 @@ class GattClientTest {
         }
     }
 
+    @Test
+    fun readRemoteRssi(@TestParameter autoConnect: Boolean) {
+        if (autoConnect) {
+            createLeBondAndWaitBonding(remoteLeDevice)
+        }
+        val gattCallback = mock<BluetoothGattCallback>()
+        val rssiCaptor = ArgumentCaptor.forClass(Int::class.java)
+
+        val gatt = connectGattAndWaitConnection(gattCallback, autoConnect)
+
+        try {
+            assertThat(gatt.readRemoteRssi()).isTrue()
+            verify(gattCallback, timeout(1000))
+                .onReadRemoteRssi(eq(gatt), rssiCaptor.capture(), eq(GATT_SUCCESS))
+
+            val rssi = rssiCaptor.value
+            assertThat(rssi).isAtLeast(-127)
+            assertThat(rssi).isAtMost(20)
+        } finally {
+            disconnectAndWaitDisconnection(gatt, gattCallback)
+        }
+    }
+
     private fun disconnectAndWaitDisconnection(
         gatt: BluetoothGatt,
         callback: BluetoothGattCallback,
