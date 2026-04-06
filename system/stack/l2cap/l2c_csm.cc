@@ -1022,8 +1022,18 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
         }
         for (int i = 0; i < p_lcb->pending_ecoc_conn_cnt; i++) {
           uint16_t cid = p_lcb->pending_ecoc_connection_cids[i];
+
+          if (cid == 0) {
+            log::warn("pending_ecoc_connection_cids[{}] is 0", i);
+            continue;
+          }
+
           tL2C_CCB* temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
-          l2cu_release_ccb(temp_p_ccb);
+          if (temp_p_ccb) {
+            l2cu_release_ccb(temp_p_ccb);
+          } else {
+            log::warn("temp_p_ccb is NULL, pending_ecoc_connection_cids[{}] is {}", i, cid);
+          }
         }
 
         p_lcb->pending_ecoc_conn_cnt = 0;
