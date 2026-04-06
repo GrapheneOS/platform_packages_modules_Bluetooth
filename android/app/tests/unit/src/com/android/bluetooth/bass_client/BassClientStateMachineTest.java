@@ -2698,7 +2698,6 @@ public class BassClientStateMachineTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_INTENT_BROADCAST_IN_STATE_MACHINE_CLEANUP)
     public void testDoQuit_inConnectedState_broadcastsDisconnectedIntent() {
         allowConnection(true);
         allowConnectGatt(true);

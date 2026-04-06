@@ -116,9 +116,7 @@ final class LeAudioStateMachine extends StateMachine {
 
     public void doQuit() {
         log("doQuit for device " + mDevice);
-        if (Flags.leaudioIntentBroadcastInStateMachineCleanup()
-                && mConnectionState != STATE_DISCONNECTED
-                && mLastConnectionState != -1) {
+        if (mConnectionState != STATE_DISCONNECTED && mLastConnectionState != -1) {
             // Broadcast CONNECTION_STATE_CHANGED when state machine is turned off while
             // the device is connected
             broadcastConnectionState(STATE_DISCONNECTED, mConnectionState);
