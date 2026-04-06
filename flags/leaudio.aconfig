@@ -282,16 +282,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_broadcast_add_source_from_peer_device"
-    namespace: "bluetooth"
-    description: "After connected adding broadcast source from the peer device"
-    bug: "447646642"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_always_clear_notified_flags"
     namespace: "bluetooth"
     description: "Clear notified flags on each start searching for sources"
