@@ -245,27 +245,6 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                 && hap.get().getConnectionPolicy(device) != CONNECTION_POLICY_FORBIDDEN;
     }
 
-    private boolean shouldBlockBroadcastForHapDevice(BluetoothDevice device, ParcelUuid[] uuids) {
-        if (!Flags.leaudioDisableBroadcastForHapDevice()) {
-            Log.i(TAG, "disableBroadcastForHapDevice: Flag is disabled");
-            return false;
-        }
-
-        final var hap = mAdapterService.getHapClientService();
-        if (hap.isEmpty()) {
-            Log.e(TAG, "shouldBlockBroadcastForHapDevice: No HapClientService");
-            return false;
-        }
-
-        if (!SystemProperties.getBoolean(SYSPROP_HAP_ENABLED, true)) {
-            Log.i(TAG, "shouldBlockBroadcastForHapDevice: SystemProperty is overridden to false");
-            return false;
-        }
-
-        return Util.arrayContains(uuids, BluetoothUuid.HAS)
-                && hap.get().getConnectionPolicy(device) == CONNECTION_POLICY_ALLOWED;
-    }
-
     // Policy implementation, all functions MUST be private
     private void processInitProfilePriorities(BluetoothDevice device, ParcelUuid[] uuids) {
         String log = "processInitProfilePriorities(" + device + "): ";
@@ -476,7 +455,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
         if (bassClient.isPresent()
                 && Util.arrayContains(uuids, BluetoothUuid.BASS)
                 && (bassClient.get().getConnectionPolicy(device) == CONNECTION_POLICY_UNKNOWN)) {
-            if (isLeAudioProfileAllowed && !shouldBlockBroadcastForHapDevice(device, uuids)) {
+            if (isLeAudioProfileAllowed) {
                 Log.d(TAG, log + "Setting BASS priority");
                 if (mAutoConnectProfilesSupported) {
                     bassClient.get().setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED);

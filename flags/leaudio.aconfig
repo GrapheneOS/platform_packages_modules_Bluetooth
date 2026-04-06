@@ -137,16 +137,6 @@ flag {
 }
 
 flag {
-    name: "leaudio_disable_broadcast_for_hap_device"
-    namespace: "bluetooth"
-    description: "Disable broadcast feature for HAP device"
-    bug: "391702876"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "leaudio_broadcast_source_channel_map_classification"
     namespace: "bluetooth"
     description: "Uses channel classification from buds who synced with the phone's broadcast stream to determine the BIG channel map"
