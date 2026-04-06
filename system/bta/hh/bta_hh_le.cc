@@ -1450,8 +1450,8 @@ static void read_pref_conn_params_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, 
     latency = 0;
   }
 
-  get_btm_client_interface().ble.BTM_BleSetPrefConnParams(
-          p_dev_cb->link_spec.addrt.bda, min_interval, max_interval, latency, timeout);
+  get_btm_client_interface().ble.BTM_BleSetPpcp(p_dev_cb->link_spec.addrt.bda, min_interval,
+                                                max_interval, latency, timeout);
   if (!stack::l2cap::get_interface().L2CA_UpdateBleConnParams(
               p_dev_cb->link_spec.addrt.bda, min_interval, max_interval, latency, timeout, 0, 0)) {
     log::warn("Unable to update L2CAP ble connection params peer:{}",

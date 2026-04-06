@@ -96,10 +96,18 @@ void btm_sec_add_ble_device(const RawAddress& bd_addr, tBT_DEVICE_TYPE dev_type,
             get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
 
     /* update conn params, use default value for background connection params */
-    p_device->conn_params.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
-    p_device->conn_params.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
-    p_device->conn_params.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
-    p_device->conn_params.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+    p_device->ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+    p_device->ppcp.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+    p_device->ppcp.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+    p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      p_device->has_app_pref_conn_params = false;
+      p_device->app_pref_conn_params.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+    }
 
     log::debug("Device added, handle=0x{:x}, p_device={}, bd_addr={}", p_device->ble_hci_handle,
                std::format_ptr(p_device), bd_addr);

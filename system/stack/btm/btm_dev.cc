@@ -145,7 +145,11 @@ void btm_sec_add_device(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
 
     /* use default value for background connection params */
     /* update conn params, use default value for background connection params */
-    memset(&p_device->conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+    memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      memset(&p_device->app_pref_conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+    }
 
     if (btif_storage_get_stored_remote_name(bd_addr,
                                             reinterpret_cast<char*>(&p_device->sec_bd_name))) {
@@ -366,7 +370,11 @@ BtmDevice* btm_sec_alloc_dev(const RawAddress& bd_addr) {
   }
 
   /* update conn params, use default value for background connection params */
-  memset(&p_device->conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+  memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+
+  if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+    memset(&p_device->app_pref_conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+  }
 
   p_device->ble_hci_handle =
           get_btm_client_interface().peer.BTM_GetHCIConnHandle(bd_addr, BT_TRANSPORT_LE);
@@ -616,7 +624,13 @@ static void consolidate_dev(BtmDevice* p_target, BtmDevice* p_device) {
   p_target->ble_hci_handle = temp_dev.ble_hci_handle;
   p_target->sec_rec.enc_key_size = temp_dev.sec_rec.enc_key_size;
   p_target->sec_rec.le_enc_key_size = temp_dev.sec_rec.le_enc_key_size;
-  p_target->conn_params = temp_dev.conn_params;
+  p_target->ppcp = temp_dev.ppcp;
+
+  if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+    p_target->has_app_pref_conn_params = temp_dev.has_app_pref_conn_params;
+    p_target->app_pref_conn_params = temp_dev.app_pref_conn_params;
+  }
+
   p_target->device_type |= temp_dev.device_type;
   p_target->sec_rec.sec_flags |= temp_dev.sec_rec.sec_flags;
 

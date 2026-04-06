@@ -464,7 +464,7 @@ TEST_F(RasClientTestNoInit, SetFirstSegmentTimeoutInLowPowerMode) {
           .WillOnce(Return(&services_to_return_));
 
   BtmDevice btm_device;
-  btm_device.conn_params.peripheral_latency = 2;
+  btm_device.ppcp.peripheral_latency = 2;
   EXPECT_CALL(btm_interface_, FindDevice(_)).WillOnce(Return(&btm_device));
 
   tBTA_GATTC p_data2;

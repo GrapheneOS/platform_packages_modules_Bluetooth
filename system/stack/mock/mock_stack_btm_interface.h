@@ -73,7 +73,10 @@ public:
   MOCK_METHOD(void, BTM_BleReadControllerFeatures, (tBTM_BLE_CTRL_FEATURES_CBACK* p_vsc_cback));
   MOCK_METHOD(void, BTM_BleSetPhy,
               (const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_phys, uint16_t phy_options));
-  MOCK_METHOD(void, BTM_BleSetPrefConnParams,
+  MOCK_METHOD(void, BTM_BleSetPpcp,
+              (const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+               uint16_t peripheral_latency, uint16_t supervision_tout));
+  MOCK_METHOD(void, BTM_BleSetAppPrefConnParams,
               (const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
                uint16_t peripheral_latency, uint16_t supervision_tout));
   MOCK_METHOD(bool, BTM_UseLeLink, (const RawAddress& bd_addr));

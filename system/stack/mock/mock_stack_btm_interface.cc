@@ -188,10 +188,17 @@ struct btm_client_interface_t btm_client_interface = {
                         [](tBTM_BLE_CTRL_FEATURES_CBACK* p_vsc_cback) {
                           btm_client_interface_mock->BTM_BleReadControllerFeatures(p_vsc_cback);
                         },
-                .BTM_BleSetPrefConnParams =
+                .BTM_BleSetPpcp =
                         [](const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
                            uint16_t peripheral_latency, uint16_t supervision_tout) {
-                          btm_client_interface_mock->BTM_BleSetPrefConnParams(
+                          btm_client_interface_mock->BTM_BleSetPpcp(
+                                  bd_addr, min_conn_int, max_conn_int, peripheral_latency,
+                                  supervision_tout);
+                        },
+                .BTM_BleSetAppPrefConnParams =
+                        [](const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                           uint16_t peripheral_latency, uint16_t supervision_tout) {
+                          btm_client_interface_mock->BTM_BleSetAppPrefConnParams(
                                   bd_addr, min_conn_int, max_conn_int, peripheral_latency,
                                   supervision_tout);
                         },

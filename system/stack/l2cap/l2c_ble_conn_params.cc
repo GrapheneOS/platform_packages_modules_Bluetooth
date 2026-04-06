@@ -524,30 +524,41 @@ void l2cble_use_preferred_conn_params(const RawAddress& bda) {
   tL2C_LCB* p_lcb = l2cu_find_lcb_by_bd_addr(bda, BT_TRANSPORT_LE);
   BtmDevice* p_device = btm_find_or_alloc_dev(bda);
 
+  if (p_lcb == nullptr || p_device == nullptr) {
+    return;
+  }
+
+  tBTM_LE_CONN_PRAMS* p_conn_params = nullptr;
+
+  if (com_android_bluetooth_flags_fix_ppcp_behavior() && p_device->has_app_pref_conn_params) {
+    p_conn_params = &p_device->app_pref_conn_params;
+  } else {
+    p_conn_params = &p_device->ppcp;
+  }
+
   /* If there are any preferred connection parameters, set them now */
-  if ((p_lcb != NULL) && (p_device != NULL) &&
-      (p_device->conn_params.min_conn_int >= BTM_BLE_CONN_INT_MIN) &&
-      (p_device->conn_params.min_conn_int <= BTM_BLE_CONN_INT_MAX) &&
-      (p_device->conn_params.max_conn_int >= BTM_BLE_CONN_INT_MIN) &&
-      (p_device->conn_params.max_conn_int <= BTM_BLE_CONN_INT_MAX) &&
-      (p_device->conn_params.peripheral_latency <= BTM_BLE_CONN_LATENCY_MAX) &&
-      (p_device->conn_params.supervision_tout >= BTM_BLE_CONN_SUP_TOUT_MIN) &&
-      (p_device->conn_params.supervision_tout <= BTM_BLE_CONN_SUP_TOUT_MAX) &&
-      ((p_lcb->min_interval < p_device->conn_params.min_conn_int &&
-        p_device->conn_params.min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) ||
-       (p_lcb->min_interval > p_device->conn_params.max_conn_int) ||
-       (p_lcb->latency > p_device->conn_params.peripheral_latency) ||
-       (p_lcb->timeout > p_device->conn_params.supervision_tout))) {
+  if ((p_conn_params->min_conn_int >= BTM_BLE_CONN_INT_MIN) &&
+      (p_conn_params->min_conn_int <= BTM_BLE_CONN_INT_MAX) &&
+      (p_conn_params->max_conn_int >= BTM_BLE_CONN_INT_MIN) &&
+      (p_conn_params->max_conn_int <= BTM_BLE_CONN_INT_MAX) &&
+      (p_conn_params->peripheral_latency <= BTM_BLE_CONN_LATENCY_MAX) &&
+      (p_conn_params->supervision_tout >= BTM_BLE_CONN_SUP_TOUT_MIN) &&
+      (p_conn_params->supervision_tout <= BTM_BLE_CONN_SUP_TOUT_MAX) &&
+      ((p_lcb->min_interval < p_conn_params->min_conn_int &&
+        p_conn_params->min_conn_int != BTM_BLE_CONN_PARAM_UNDEF) ||
+       (p_lcb->min_interval > p_conn_params->max_conn_int) ||
+       (p_lcb->latency > p_conn_params->peripheral_latency) ||
+       (p_lcb->timeout > p_conn_params->supervision_tout))) {
     log::verbose(
             "HANDLE={} min_conn_int={} max_conn_int={} peripheral_latency={} "
             "supervision_tout={}",
-            p_lcb->Handle(), p_device->conn_params.min_conn_int, p_device->conn_params.max_conn_int,
-            p_device->conn_params.peripheral_latency, p_device->conn_params.supervision_tout);
+            p_lcb->Handle(), p_conn_params->min_conn_int, p_conn_params->max_conn_int,
+            p_conn_params->peripheral_latency, p_conn_params->supervision_tout);
 
-    p_lcb->min_interval = p_device->conn_params.min_conn_int;
-    p_lcb->max_interval = p_device->conn_params.max_conn_int;
-    p_lcb->timeout = p_device->conn_params.supervision_tout;
-    p_lcb->latency = p_device->conn_params.peripheral_latency;
+    p_lcb->min_interval = p_conn_params->min_conn_int;
+    p_lcb->max_interval = p_conn_params->max_conn_int;
+    p_lcb->timeout = p_conn_params->supervision_tout;
+    p_lcb->latency = p_conn_params->peripheral_latency;
     p_lcb->conn_update_mask &= ~L2C_BLE_AGGRESSIVE_INITIAL_PARAM;
     p_lcb->conn_update_mask |= L2C_BLE_NEW_CONN_PARAM;
     l2cble_start_conn_update(p_lcb);

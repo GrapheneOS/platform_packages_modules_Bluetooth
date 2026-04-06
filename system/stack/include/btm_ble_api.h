@@ -149,7 +149,7 @@ bool BTM_ReadRemoteConnectionAddr(const RawAddress& pseudo_addr, RawAddress& con
 
 /********************************************************
  *
- * Function         BTM_BleSetPrefConnParams
+ * Function         BTM_BleSetPpcp
  *
  * Description      Set a peripheral's preferred connection parameters. When
  *                  any of the value does not want to be updated while others
@@ -165,9 +165,30 @@ bool BTM_ReadRemoteConnectionAddr(const RawAddress& pseudo_addr, RawAddress& con
  * Returns          void
  *
  ******************************************************************************/
-void BTM_BleSetPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
-                              uint16_t max_conn_int, uint16_t peripheral_latency,
-                              uint16_t supervision_tout);
+void BTM_BleSetPpcp(const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                    uint16_t peripheral_latency, uint16_t supervision_tout);
+
+/********************************************************
+ *
+ * Function         BTM_BleSetAppPrefConnParams
+ *
+ * Description      Set app-requested connection parameters. When
+ *                  any of the value does not want to be updated while others
+ *                  do, use BTM_BLE_CONN_PARAM_UNDEF for the ones want to
+ *                  leave untouched.
+ *
+ * Parameters:      bd_addr          - BD address of the peripheral
+ *                  min_conn_int     - minimum preferred connection interval
+ *                  max_conn_int     - maximum preferred connection interval
+ *                  peripheral_latency    - preferred peripheral latency
+ *                  supervision_tout - preferred supervision timeout
+ *
+ * Returns          void
+ *
+ ******************************************************************************/
+void BTM_BleSetAppPrefConnParams(const RawAddress& bd_addr, uint16_t min_conn_int,
+                                 uint16_t max_conn_int, uint16_t peripheral_latency,
+                                 uint16_t supervision_tout);
 
 /******************************************************************************
  *

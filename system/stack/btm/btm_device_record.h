@@ -148,8 +148,13 @@ public:
   bool outgoing;     /* true if device is originating ACL connection */
   enum class RoleSwitchPending { kNone = 0, kAfterEnc, kAfterCtkd } role_switch_pending;
 
-  // BLE connection parameters
-  tBTM_LE_CONN_PRAMS conn_params;
+  // BLE Peripheral Preferred Connection Parameters (PPCP)
+  tBTM_LE_CONN_PRAMS ppcp;
+
+  // BLE app-requested connection parameters
+  bool has_app_pref_conn_params = false;
+  tBTM_LE_CONN_PRAMS app_pref_conn_params;
+
   // security related properties
   BtmSecurityRecord sec_rec;
 
