@@ -19,6 +19,7 @@ package android.bluetooth.le;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
 import static android.Manifest.permission.UPDATE_DEVICE_STATS;
+import static android.bluetooth.BluetoothUtils.logRemoteException;
 
 import static java.util.Objects.requireNonNull;
 
@@ -416,7 +417,7 @@ public final class BluetoothLeScanner {
             }
             scan.stopScanForIntent(callbackIntent, mSource);
         } catch (RemoteException e) {
-            Log.e(TAG, "Failed to stop scan", e);
+            logRemoteException(TAG, e);
         }
     }
 
@@ -508,7 +509,7 @@ public final class BluetoothLeScanner {
                     mScan.registerAndStartScan(this, mSettings, mFilters, mWorkSource, mSource);
                     mLeScanClients.put(mCallback, this);
                 } catch (RemoteException e) {
-                    Log.e(TAG, "registerAndStartScan(): Exception", e);
+                    logRemoteException(TAG, e);
                     postCallbackError(mCallback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
                 }
             }
@@ -525,7 +526,7 @@ public final class BluetoothLeScanner {
                     mScan.stopScan(this, mSource);
                     mScan.unregisterScanner(this, mSource);
                 } catch (RemoteException e) {
-                    Log.e(TAG, "stopLeScan(): Failed to stop scan and unregister", e);
+                    logRemoteException(TAG, e);
                 }
                 mIsRegistered = false;
             }
@@ -541,7 +542,7 @@ public final class BluetoothLeScanner {
                 try {
                     mScan.flushPendingBatchResults(this, mSource);
                 } catch (RemoteException e) {
-                    Log.e(TAG, "flushPendingBatchResults(): Failed to get pending scan results", e);
+                    logRemoteException(TAG, e);
                 }
             }
         }
