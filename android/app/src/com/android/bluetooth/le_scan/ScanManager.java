@@ -486,21 +486,9 @@ public class ScanManager {
     }
 
     private void fetchUidPermission(ScanClient client) {
-        PackageManager packageManager = mAdapterService.getPackageManager();
-        if (packageManager == null) {
-            return;
-        }
-        String[] packages = packageManager.getPackagesForUid(client.getAppUid());
-        if (packages == null || packages.length == 0) {
-            return;
-        }
-        boolean hasPrivilegedPermission = false;
-        for (String packageName : packages) {
-            hasPrivilegedPermission =
-                    Util.checkPrivilegedPermission(
-                            mAdapterService, packageName, client.getAppUid());
-        }
-        mIsUidPrivilegedPermissionMap.put(client.getAppUid(), hasPrivilegedPermission);
+        mIsUidPrivilegedPermissionMap.put(
+                client.getAppUid(),
+                Util.checkPrivilegedPermission(mAdapterService, client.getAppUid()));
     }
 
     private void configureTimeout(ScanClient client) {

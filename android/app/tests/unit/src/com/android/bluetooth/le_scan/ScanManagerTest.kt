@@ -24,9 +24,6 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProtoEnums
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
-import android.content.Context
-import android.content.pm.PackageInfo
-import android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.BatteryStatsManager
@@ -190,6 +187,9 @@ class ScanManagerTest() {
 
         doReturn(context.user).whenever(adapterService).user
         doReturn(context.packageName).whenever(adapterService).packageName
+        doReturn(PackageManager.PERMISSION_DENIED)
+            .whenever(adapterService)
+            .checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
 
         scannerId = 0
         looper = TestLooper()
@@ -3112,20 +3112,9 @@ class ScanManagerTest() {
     }
 
     private fun mockPrivilegedPermission() {
-        doReturn(arrayOf(TEST_PRIVILEGED_PACKAGE_NAME))
-            .whenever(packageManager)
-            .getPackagesForUid(any())
-        val mockUserContext = mock<Context>()
-        doReturn(mockUserContext).whenever(adapterService).createContextAsUser(any(), any())
-        doReturn(packageManager).whenever(mockUserContext).packageManager
-        val privilegedPackageInfo =
-            PackageInfo().apply {
-                requestedPermissions = arrayOf(BLUETOOTH_PRIVILEGED)
-                requestedPermissionsFlags = intArrayOf(REQUESTED_PERMISSION_GRANTED)
-            }
-        doReturn(privilegedPackageInfo)
-            .whenever(packageManager)
-            .getPackageInfo(any<String>(), any<Int>())
+        doReturn(PackageManager.PERMISSION_GRANTED)
+            .whenever(adapterService)
+            .checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
     }
 
     companion object {
