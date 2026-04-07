@@ -25,6 +25,7 @@ cxxbridge_header("btif_bridge_header") {
     "src/btif.rs",
     "src/controller.rs",
     "src/metrics.rs",
+    "src/sysprop.rs",
     "src/profiles/a2dp.rs",
     "src/profiles/avrcp.rs",
     "src/profiles/csis.rs",
@@ -46,6 +47,7 @@ cxxbridge_cc("btif_bridge_code") {
     "src/btif.rs",
     "src/controller.rs",
     "src/metrics.rs",
+    "src/sysprop.rs",
     "src/profiles/a2dp.rs",
     "src/profiles/avrcp.rs",
     "src/profiles/csis.rs",
@@ -87,6 +89,7 @@ source_set("btif_cxx_bridge_code") {
     "metrics/metrics_shim.cc",
     "sdp/sdp_shim.cc",
     "socket/socket_shim.cc",
+    "sysprop/sysprop_shim.cc",
     "vc/vc_shim.cc",
   ]
 

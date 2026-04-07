@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include <bluetooth/sysprop.h>
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/string_helpers.h>
 
 #include <string>

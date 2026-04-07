@@ -38,7 +38,10 @@ static_library("profile_avrcp") {
     "device.cc",
   ]
 
-  deps = [ "//bt/flags:bluetooth_flags_c_lib" ]
+  deps = [
+    "//bt/flags:bluetooth_flags_c_lib",
+    "//bt/sysprop:libcom.android.sysprop.bluetooth",
+  ]
 
   configs += [ ":avrcp_config" ]
 }

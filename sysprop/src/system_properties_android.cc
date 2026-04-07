@@ -15,7 +15,7 @@
  */
 
 #include <bluetooth/log.h>
-#include <bluetooth/sysprop.h>
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/string_helpers.h>
 #include <cutils/properties.h>
 

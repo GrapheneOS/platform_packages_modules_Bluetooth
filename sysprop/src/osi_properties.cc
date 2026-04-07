@@ -16,7 +16,7 @@
  *
  ******************************************************************************/
 
-#include <bluetooth/sysprop.h>
+#include <bluetooth/sysprop_utils.h>
 #include <string.h>
 
 #include <algorithm>
