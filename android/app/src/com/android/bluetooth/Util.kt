@@ -727,8 +727,7 @@ object Util {
     @JvmOverloads
     @JvmStatic
     @RequiresPermission(BLUETOOTH_CONNECT)
-    fun enforceConnectPermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceConnectPermissionForDataDelivery(
         source: AttributionSource,
         tagOrMessage: String,
         method: String? = null,
@@ -738,7 +737,7 @@ object Util {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
         val message = if (method == null) tagOrMessage else "$tagOrMessage.$method()"
-        return context.enforcePermissionForDataDelivery(BLUETOOTH_CONNECT, source, message)
+        return enforcePermissionForDataDelivery(BLUETOOTH_CONNECT, source, message)
     }
 
     /**

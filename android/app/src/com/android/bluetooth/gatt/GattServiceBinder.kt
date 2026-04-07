@@ -38,6 +38,7 @@ import com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkCallerHasPrivilegedPermission
 import com.android.bluetooth.Util.checkCallerTargetSdk
 import com.android.bluetooth.Util.checkProfileAvailable
+import com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery
 import com.android.bluetooth.gatt.GattUtil.isHidCharUuid
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.getLastAttributionTag
@@ -498,9 +499,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         if (!gatt.callerIsSystemOrActiveOrManagedUser(TAG, "subrateModeRequest")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
         }
-        if (
-            !Util.enforceConnectPermissionForDataDelivery(gatt, source, TAG, "subrateModeRequest")
-        ) {
+        if (!gatt.enforceConnectPermissionForDataDelivery(source, TAG, "subrateModeRequest")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION
         }
         Util.enforceCdmAssociationIfNotBluetoothPrivileged(
@@ -612,15 +611,7 @@ private fun GattServiceBinder.gattEnforceConnect(
     allowPccBypass: Boolean = false,
 ): GattService? {
     val gatt = gatt() ?: return null
-    if (
-        !Util.enforceConnectPermissionForDataDelivery(
-            gatt,
-            source,
-            TAG,
-            method = null,
-            allowPccBypass,
-        )
-    ) {
+    if (!gatt.enforceConnectPermissionForDataDelivery(source, TAG, method = null, allowPccBypass)) {
         return null
     }
     return gatt
