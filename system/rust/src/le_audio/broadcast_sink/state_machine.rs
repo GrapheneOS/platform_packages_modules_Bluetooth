@@ -83,6 +83,7 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     LeaveSourceComplete,
     BigSyncLost(HciStatus),
 
+    Cleanup,
     Error(String),
 }
 
@@ -283,6 +284,11 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             StateMachineMessage::LeaveSourceComplete => self.on_leave_source_complete().await,
             StateMachineMessage::BigSyncLost(reason) => self.on_big_sync_lost(reason).await,
 
+            StateMachineMessage::Cleanup => {
+                *pa_sync_event_stream = None;
+                self.on_cleanup().await;
+                return false;
+            }
             StateMachineMessage::Error(error) => error!("{self}: Error: {error}"),
         }
         true
@@ -860,6 +866,35 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         self.transition_big(
             BigSyncState::Idle,
             lea_types::BroadcastSinkStatusChangedReason::BigSyncLost,
+            None,
+        )
+        .await;
+    }
+
+    async fn on_cleanup(&mut self) {
+        let state_name = format!("{self}");
+        if let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state {
+            Self::cleanup_bis_data_paths(
+                &big_sync_data.big_sync,
+                &big_sync_data.established_conn_handles,
+                &state_name,
+            )
+            .await;
+            let _ = big_sync_data.big_sync.terminate().await;
+        }
+
+        if let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state {
+            let sync_handle = pa_sync_data.sync_handle;
+            let context = self.context.clone();
+            spawn(async move {
+                let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
+            });
+        }
+
+        self.pa_sync_state = PaSyncState::Idle;
+        self.big_sync_state = BigSyncState::Idle;
+        self.notify_sync_status_changed(
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
             None,
         )
         .await;
