@@ -261,6 +261,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupViewsProfileUiEventListeners() {
+        recyclerViewAdapter.setOnLeAudioPeripheralInteractionListener(
+                new LeAudioRecycleViewAdapter.OnLeAudioPeripheralInteractionListener() {
+                    @Override
+                    public void onStreamTypeToggled(
+                            LeAudioDeviceStateWrapper device, int streamType, boolean enabled) {
+                        leAudioViewModel.setPeripheralStreamTypesEnabled(
+                                device.device, streamType, enabled);
+                    }
+
+                    @Override
+                    public void onGetEnabledStreamTypesClicked(LeAudioDeviceStateWrapper device) {
+                        leAudioViewModel.getPeripheralEnabledStreamTypes(device.device);
+                    }
+                });
+
         recyclerViewAdapter.setOnLeAudioInteractionListener(
                 new LeAudioRecycleViewAdapter.OnLeAudioInteractionListener() {
                     @Override
@@ -736,6 +751,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void cleanupViewsProfileUiEventListeners() {
+        recyclerViewAdapter.setOnLeAudioPeripheralInteractionListener(null);
         recyclerViewAdapter.setOnLeAudioInteractionListener(null);
         recyclerViewAdapter.setOnVolumeControlInteractionListener(null);
         recyclerViewAdapter.setOnHapInteractionListener(null);

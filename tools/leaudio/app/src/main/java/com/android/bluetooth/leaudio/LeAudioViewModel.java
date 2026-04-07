@@ -50,6 +50,15 @@ public class LeAudioViewModel extends AndroidViewModel {
         bluetoothProxy.connectLeAudio(device, connect);
     }
 
+    public void setPeripheralStreamTypesEnabled(
+            BluetoothDevice device, int streamTypes, boolean enabled) {
+        bluetoothProxy.setPeripheralStreamTypesEnabled(device, streamTypes, enabled);
+    }
+
+    public void getPeripheralEnabledStreamTypes(BluetoothDevice device) {
+        bluetoothProxy.getPeripheralEnabledStreamTypes(device);
+    }
+
     public void streamAction(Integer group_id, int action, Integer content_type) {
         bluetoothProxy.streamAction(group_id, action, content_type);
     }

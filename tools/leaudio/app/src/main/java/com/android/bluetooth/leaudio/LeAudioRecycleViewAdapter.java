@@ -31,6 +31,7 @@ import android.animation.ObjectAnimator;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHapClient;
 import android.bluetooth.BluetoothLeAudio;
+import android.bluetooth.BluetoothLeAudioPeripheral;
 import android.bluetooth.BluetoothLeBroadcastReceiveState;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -73,6 +74,7 @@ public class LeAudioRecycleViewAdapter
         extends RecyclerView.Adapter<LeAudioRecycleViewAdapter.ViewHolder> {
     private final AppCompatActivity parent;
     private OnItemClickListener clickListener;
+    private OnLeAudioPeripheralInteractionListener leAudioPeripheralInteractionListener;
     private OnLeAudioInteractionListener leAudioInteractionListener;
     private OnVolumeControlInteractionListener volumeControlInteractionListener;
     private OnBassInteractionListener bassInteractionListener;
@@ -161,6 +163,7 @@ public class LeAudioRecycleViewAdapter
         // Set state observables
         setGattBrConnectionObserver(holder, leAudioDeviceStateWrapper);
         setLeAudioStateObservers(holder, leAudioDeviceStateWrapper);
+        setLeAudioPeripheralStateObservers(holder, leAudioDeviceStateWrapper);
         setVolumeControlStateObservers(holder, leAudioDeviceStateWrapper);
         setVolumeControlUiStateObservers(holder, leAudioDeviceStateWrapper);
         setBassStateObservers(holder, leAudioDeviceStateWrapper);
@@ -293,6 +296,104 @@ public class LeAudioRecycleViewAdapter
                                     .getStringArray(R.array.mic_states)[microphone_state]);
                     holder.leAudioGroupMicrophoneSwitch.setActivated(false);
                 });
+    }
+
+    private void setLeAudioPeripheralStateObservers(
+            @NonNull ViewHolder holder, LeAudioDeviceStateWrapper leAudioDeviceStateWrapper) {
+        LeAudioDeviceStateWrapper.LeAudioPeripheralData svc_data =
+                leAudioDeviceStateWrapper.leAudioPeripheralData;
+        if (svc_data != null) {
+            if (svc_data.isConnectedMutable.hasObservers())
+                svc_data.isConnectedMutable.removeObservers(this.parent);
+            svc_data.isConnectedMutable.observe(
+                    this.parent,
+                    is_connected -> {
+                        holder.leAudioPeripheralStateText.setText(
+                                is_connected ? "CONNECTED" : "DISCONNECTED");
+
+                        if (holder.itemView
+                                        .findViewById(R.id.le_audio_peripheral_layout)
+                                        .getVisibility()
+                                != (is_connected ? View.VISIBLE : View.GONE))
+                            holder.itemView
+                                    .findViewById(R.id.le_audio_peripheral_layout)
+                                    .setVisibility(is_connected ? View.VISIBLE : View.GONE);
+                    });
+
+            holder.itemView
+                    .findViewById(R.id.le_audio_peripheral_layout)
+                    .setVisibility(
+                            svc_data.isConnectedMutable.getValue() != null
+                                            && svc_data.isConnectedMutable.getValue()
+                                    ? View.VISIBLE
+                                    : View.GONE);
+
+            if (svc_data.activeStreamTypesMutable.hasObservers())
+                svc_data.activeStreamTypesMutable.removeObservers(this.parent);
+            svc_data.activeStreamTypesMutable.observe(
+                    this.parent,
+                    streamTypes -> {
+                        List<String> streams = new ArrayList<>();
+                        if (streamTypes == 0) {
+                            streams.add("None");
+                        } else {
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_CALL) != 0)
+                                streams.add("Call");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA) != 0)
+                                streams.add("Media");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_GAME) != 0)
+                                streams.add("Game");
+                            if ((streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING)
+                                    != 0) streams.add("Recording");
+                            if ((streamTypes
+                                            & BluetoothLeAudioPeripheral
+                                                    .STREAM_TYPE_VOICE_ASSISTANT)
+                                    != 0) streams.add("Voice Assistant");
+                        }
+                        holder.leAudioPeripheralActiveStreamsText.setText(
+                                String.join(", ", streams));
+                    });
+
+            if (svc_data.enabledStreamTypesMutable.hasObservers())
+                svc_data.enabledStreamTypesMutable.removeObservers(this.parent);
+            svc_data.enabledStreamTypesMutable.observe(
+                    this.parent,
+                    streamTypes -> {
+                        holder.cbStreamCall.setOnCheckedChangeListener(null);
+                        holder.cbStreamMedia.setOnCheckedChangeListener(null);
+                        holder.cbStreamGame.setOnCheckedChangeListener(null);
+                        holder.cbStreamRecording.setOnCheckedChangeListener(null);
+                        holder.cbStreamVoiceAssistant.setOnCheckedChangeListener(null);
+
+                        holder.cbStreamCall.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_CALL) != 0);
+                        holder.cbStreamMedia.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA) != 0);
+                        holder.cbStreamGame.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_GAME) != 0);
+                        holder.cbStreamRecording.setChecked(
+                                (streamTypes & BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING)
+                                        != 0);
+                        holder.cbStreamVoiceAssistant.setChecked(
+                                (streamTypes
+                                                & BluetoothLeAudioPeripheral
+                                                        .STREAM_TYPE_VOICE_ASSISTANT)
+                                        != 0);
+
+                        holder.cbStreamCall.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamMedia.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamGame.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamRecording.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                        holder.cbStreamVoiceAssistant.setOnCheckedChangeListener(
+                                holder.peripheralStreamListener);
+                    });
+        } else {
+            holder.itemView.findViewById(R.id.le_audio_peripheral_layout).setVisibility(View.GONE);
+        }
     }
 
     private void setHasStateObservers(
@@ -1006,6 +1107,11 @@ public class LeAudioRecycleViewAdapter
         this.clickListener = listener;
     }
 
+    public void setOnLeAudioPeripheralInteractionListener(
+            @Nullable OnLeAudioPeripheralInteractionListener listener) {
+        this.leAudioPeripheralInteractionListener = listener;
+    }
+
     public void setOnLeAudioInteractionListener(@Nullable OnLeAudioInteractionListener listener) {
         this.leAudioInteractionListener = listener;
     }
@@ -1051,6 +1157,12 @@ public class LeAudioRecycleViewAdapter
 
     public interface OnItemClickListener {
         void onItemClick(LeAudioDeviceStateWrapper leAudioDeviceStateWrapper);
+    }
+
+    public interface OnLeAudioPeripheralInteractionListener {
+        void onStreamTypeToggled(LeAudioDeviceStateWrapper device, int streamType, boolean enabled);
+
+        void onGetEnabledStreamTypesClicked(LeAudioDeviceStateWrapper device);
     }
 
     public interface OnLeAudioInteractionListener {
@@ -1216,6 +1328,17 @@ public class LeAudioRecycleViewAdapter
         private Switch leAudioGroupMicrophoneSwitch;
         private TextView leAudioGroupMicrophoneState;
 
+        // LeAudio Peripheral stuff
+        private TextView leAudioPeripheralStateText;
+        private TextView leAudioPeripheralActiveStreamsText;
+        private android.widget.CheckBox cbStreamCall;
+        private android.widget.CheckBox cbStreamMedia;
+        private android.widget.CheckBox cbStreamGame;
+        private android.widget.CheckBox cbStreamRecording;
+        private android.widget.CheckBox cbStreamVoiceAssistant;
+        private Button btnGetEnabledStreams;
+        private android.widget.CompoundButton.OnCheckedChangeListener peripheralStreamListener;
+
         // LeAudio HAP stuff
         private Switch hapConnectionSwitch;
         private Switch gattBrConnectionSwitch;
@@ -1282,6 +1405,7 @@ public class LeAudioRecycleViewAdapter
             deviceName = itemView.findViewById(R.id.device_name);
 
             SetupLeAudioView(itemView);
+            setupLeAudioPeripheralView(itemView);
             setupVcView(itemView);
             setupHapView(itemView);
             setupGattBrView(itemView);
@@ -1293,6 +1417,57 @@ public class LeAudioRecycleViewAdapter
                         Integer position = getAdapterPosition();
                         if (clickListener != null && position != RecyclerView.NO_POSITION) {
                             clickListener.onItemClick(devices.get(position));
+                        }
+                    });
+        }
+
+        private void setupLeAudioPeripheralView(@NonNull View itemView) {
+            leAudioPeripheralStateText = itemView.findViewById(R.id.peripheral_state_text);
+            leAudioPeripheralActiveStreamsText =
+                    itemView.findViewById(R.id.peripheral_active_streams_text);
+
+            cbStreamCall = itemView.findViewById(R.id.cb_stream_call);
+            cbStreamMedia = itemView.findViewById(R.id.cb_stream_media);
+            cbStreamGame = itemView.findViewById(R.id.cb_stream_game);
+            cbStreamRecording = itemView.findViewById(R.id.cb_stream_recording);
+            cbStreamVoiceAssistant = itemView.findViewById(R.id.cb_stream_voice_assistant);
+            btnGetEnabledStreams = itemView.findViewById(R.id.btn_get_enabled_streams);
+
+            peripheralStreamListener =
+                    (buttonView, isChecked) -> {
+                        if (leAudioPeripheralInteractionListener != null) {
+                            int streamType = 0;
+                            if (buttonView == cbStreamCall)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_CALL;
+                            else if (buttonView == cbStreamMedia)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA;
+                            else if (buttonView == cbStreamGame)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_GAME;
+                            else if (buttonView == cbStreamRecording)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING;
+                            else if (buttonView == cbStreamVoiceAssistant)
+                                streamType = BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT;
+
+                            if (streamType != 0) {
+                                leAudioPeripheralInteractionListener.onStreamTypeToggled(
+                                        devices.get(ViewHolder.this.getAdapterPosition()),
+                                        streamType,
+                                        isChecked);
+                            }
+                        }
+                    };
+
+            cbStreamCall.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamMedia.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamGame.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamRecording.setOnCheckedChangeListener(peripheralStreamListener);
+            cbStreamVoiceAssistant.setOnCheckedChangeListener(peripheralStreamListener);
+
+            btnGetEnabledStreams.setOnClickListener(
+                    view -> {
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onGetEnabledStreamTypesClicked(
+                                    devices.get(ViewHolder.this.getAdapterPosition()));
                         }
                     });
         }
