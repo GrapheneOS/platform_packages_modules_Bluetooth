@@ -17,6 +17,7 @@
 #![allow(dead_code)]
 
 use futures::StreamExt;
+use futures::future::join_all;
 use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
@@ -38,7 +39,7 @@ use crate::le_audio::broadcast_sink::traits::{
 };
 use crate::le_audio::iso_manager::traits::{
     BigCreateSyncParameters, BigSync, DataPathDirection, IsoConnectionHandle, IsoDataStream,
-    IsoManager, IsoManagerError, Result as IsoResult,
+    IsoManager, IsoManagerError, RemoveIsoDataPathDirection, Result as IsoResult,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncEvent,
@@ -69,8 +70,12 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
+    LeaveSource {
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    },
     JoinSourceComplete(Box<BigSyncData<Backend>>),
     JoinSourceFailed,
+    LeaveSourceComplete,
     BigSyncLost(HciStatus),
 
     Error(String),
@@ -262,10 +267,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             StateMachineMessage::JoinSource { bis_indices, broadcast_code, responder } => {
                 self.on_join_source(bis_indices, broadcast_code, responder).await
             }
+            StateMachineMessage::LeaveSource { responder } => self.on_leave_source(responder).await,
             StateMachineMessage::JoinSourceComplete(big_sync_data) => {
                 self.on_join_source_complete(*big_sync_data).await
             }
             StateMachineMessage::JoinSourceFailed => self.on_join_source_failed().await,
+            StateMachineMessage::LeaveSourceComplete => self.on_leave_source_complete().await,
             StateMachineMessage::BigSyncLost(reason) => self.on_big_sync_lost(reason).await,
 
             StateMachineMessage::Error(error) => error!("{self}: Error: {error}"),
@@ -656,6 +663,40 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let _ = responder.send(Ok(()));
     }
 
+    async fn on_leave_source(
+        &mut self,
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    ) {
+        let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state else {
+            warn!(
+                "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+            return;
+        };
+
+        let (context, big_sync_data, state_name) =
+            (self.context.clone(), big_sync_data.clone(), format!("{self}"));
+        let mut task = ManagedTask::default();
+        task.set(
+            spawn(async move {
+                let _ = Self::task_leave_source(big_sync_data, &state_name).await;
+                let _ = context.message_sender.send(StateMachineMessage::LeaveSourceComplete).await;
+            })
+            .abort_handle(),
+        );
+
+        self.transition_big(
+            BigSyncState::Leaving(task),
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            None,
+        )
+        .await;
+
+        let _ = responder.send(Ok(()));
+    }
+
     async fn on_join_source_complete(&mut self, big_sync_data: BigSyncData<Backend>) {
         if !matches!(
             self.big_sync_state,
@@ -708,6 +749,23 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         self.transition_big(
             BigSyncState::Idle,
             lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed,
+            None,
+        )
+        .await;
+    }
+
+    async fn on_leave_source_complete(&mut self) {
+        if !matches!(self.big_sync_state, BigSyncState::Leaving(_)) {
+            warn!(
+                "{self}: LeaveSourceComplete ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            return;
+        }
+
+        self.transition_big(
+            BigSyncState::Idle,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
             None,
         )
         .await;
@@ -813,5 +871,32 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             };
         }
         Ok(big_sync_data)
+    }
+
+    async fn cleanup_bis_data_paths(
+        big_sync: &<Backend::IsoManager as IsoManager>::BigSync,
+        established_conn_handles: &HashSet<IsoConnectionHandle>,
+        state_name: &str,
+    ) {
+        let removal_futures = established_conn_handles.iter().filter_map(|&handle| {
+            big_sync.get_bis_connection(handle).map(|bis| async move {
+                let _ = bis.remove_iso_data_path(RemoveIsoDataPathDirection::Output).await;
+                info!("{state_name}: Removed path for handle {handle}.");
+            })
+        });
+        join_all(removal_futures).await;
+    }
+
+    async fn task_leave_source(
+        big_sync_data: BigSyncData<Backend>,
+        state_name: &str,
+    ) -> IsoResult<()> {
+        Self::cleanup_bis_data_paths(
+            &big_sync_data.big_sync,
+            &big_sync_data.established_conn_handles,
+            state_name,
+        )
+        .await;
+        big_sync_data.big_sync.terminate().await
     }
 }
