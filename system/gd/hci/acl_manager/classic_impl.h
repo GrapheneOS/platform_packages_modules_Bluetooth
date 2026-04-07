@@ -382,7 +382,7 @@ public:
     auto address = connection_complete.GetBdAddr();
 
     acl_scheduler_.ReportAclConnectionCompletion(
-            address,
+            connection_complete,
             handler_->BindOnceOn(this, &classic_impl::create_and_announce_connection,
                                  connection_complete, Role::CENTRAL, Initiator::LOCALLY_INITIATED),
             handler_->BindOnceOn(this, &classic_impl::create_and_announce_connection,
