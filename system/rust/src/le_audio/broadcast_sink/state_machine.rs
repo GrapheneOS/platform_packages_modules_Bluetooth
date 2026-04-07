@@ -73,6 +73,11 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     LeaveSource {
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
+    UpdateSource {
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    },
     JoinSourceComplete(Box<BigSyncData<Backend>>),
     JoinSourceFailed,
     LeaveSourceComplete,
@@ -268,6 +273,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 self.on_join_source(bis_indices, broadcast_code, responder).await
             }
             StateMachineMessage::LeaveSource { responder } => self.on_leave_source(responder).await,
+            StateMachineMessage::UpdateSource { bis_indices, broadcast_code, responder } => {
+                self.on_update_source(bis_indices, broadcast_code, responder).await
+            }
             StateMachineMessage::JoinSourceComplete(big_sync_data) => {
                 self.on_join_source_complete(*big_sync_data).await
             }
@@ -697,6 +705,74 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let _ = responder.send(Ok(()));
     }
 
+    async fn on_update_source(
+        &mut self,
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    ) {
+        let BigSyncState::Synced(last_big_sync_data, _) = &self.big_sync_state else {
+            warn!(
+                "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+            return;
+        };
+
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_indices) {
+            Some(res) => res,
+            None => {
+                let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
+                    "Invalid BIS indices or configuration".to_string(),
+                )));
+                return;
+            }
+        };
+
+        let (context, last_big_sync_data, state_name) =
+            (self.context.clone(), last_big_sync_data.clone(), format!("{self}"));
+        let mut task = ManagedTask::default();
+        task.set(
+            spawn(async move {
+                match Self::task_update_source(
+                    context.clone(),
+                    last_big_sync_data,
+                    pa_sync_data,
+                    bis_indices,
+                    broadcast_code,
+                    config,
+                    &state_name,
+                )
+                .await
+                {
+                    Ok(big_sync_data) => {
+                        let _ = context
+                            .message_sender
+                            .send(StateMachineMessage::JoinSourceComplete(Box::new(big_sync_data)))
+                            .await;
+                    }
+                    Err(_) => {
+                        let _ = context
+                            .message_sender
+                            .send(StateMachineMessage::JoinSourceFailed)
+                            .await;
+                    }
+                }
+            })
+            .abort_handle(),
+        );
+
+        self.transition_big(
+            BigSyncState::Updating(task, None),
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            None,
+        )
+        .await;
+
+        let _ = responder.send(Ok(()));
+    }
+
     async fn on_join_source_complete(&mut self, big_sync_data: BigSyncData<Backend>) {
         if !matches!(
             self.big_sync_state,
@@ -898,5 +974,27 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         )
         .await;
         big_sync_data.big_sync.terminate().await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn task_update_source(
+        context: Arc<StateMachineContext<Backend>>,
+        last_big_sync_data: BigSyncData<Backend>,
+        pa_sync_data: Arc<PaSyncData>,
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        config: BroadcastConfiguration,
+        state_name: &str,
+    ) -> IsoResult<BigSyncData<Backend>> {
+        Self::task_leave_source(last_big_sync_data, state_name).await?;
+        Self::task_join_source(
+            context,
+            pa_sync_data,
+            bis_indices,
+            broadcast_code,
+            config,
+            state_name,
+        )
+        .await
     }
 }
