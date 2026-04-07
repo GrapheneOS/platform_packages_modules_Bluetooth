@@ -124,6 +124,16 @@ flag {
 }
 
 flag {
+    name: "fix_service_discovery_cancel_status"
+    namespace: "bluetooth"
+    description: "Prevent callback from firing during discovery cancel when service changed"
+    bug: "500203677"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "fix_gatt_cl_send_next_cmd_inq_l2cap_failure"
     namespace: "bluetooth"
     description: "Ensure gatt_end_operation is called when L2CAP fails to send an ATT message"
