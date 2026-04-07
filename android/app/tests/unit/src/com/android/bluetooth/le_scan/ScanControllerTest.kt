@@ -270,7 +270,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         assertThat(app.scannerId).isEqualTo(TEST_SCANNER_ID)
         assertThat(app.deathRecipient).isNotNull()
-        verify(callback).onScannerRegistered(NO_ERROR)
+        verify(callback, never()).onError(any())
     }
 
     @Test

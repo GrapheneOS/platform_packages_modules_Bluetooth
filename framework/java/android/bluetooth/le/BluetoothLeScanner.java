@@ -527,23 +527,6 @@ public final class BluetoothLeScanner {
                     });
         }
 
-        /** Application interface registered - app is ready to go */
-        @Override
-        public synchronized void onScannerRegistered(int status) {
-            if (status == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
-                    || status == ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
-                Log.e(TAG, "onScannerRegistered(): Unregistering the app");
-                synchronized (mScanClients) {
-                    mScanClients.remove(mCallback);
-                }
-            }
-            // If scanning too frequently, don't report anything to the app.
-            if (status != ScanCallback.NO_ERROR
-                    && status != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
-                postCallbackError(mCallback, status);
-            }
-        }
-
         @Hide
         @Override
         public synchronized void onScanResult(final ScanResult scanResult) {
@@ -583,11 +566,24 @@ public final class BluetoothLeScanner {
         }
 
         @Override
-        public void onScanManagerErrorCallback(int errorCode) {
-            if (VDBG) {
-                Log.d(TAG, "onScanManagerErrorCallback(): errorCode=" + errorCode);
-            }
-            executeIfRegistered(() -> mCallback.onScanFailed(errorCode));
+        public synchronized void onError(int error) {
+            executeIfRegistered(
+                    () -> {
+                        if (error == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
+                                || error
+                                        == ScanCallback
+                                                .SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                            Log.e(TAG, "onError(): Unregistering the app");
+                            mScanClients.remove(mCallback);
+                        } else if (VDBG) {
+                            Log.d(TAG, "onError(" + error + ")");
+                        }
+
+                        // If scanning too frequently, don't report anything to the app.
+                        if (error != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+                            mCallback.onScanFailed(error);
+                        }
+                    });
         }
     }
 

@@ -416,25 +416,6 @@ public class BassClientService extends ConnectableProfile {
                     });
         }
 
-        @Override
-        public void onScannerRegistered(int status) {
-            if (status != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
-                return;
-            }
-            Log.e(TAG, "ScanCallback.onScannerRegistered(): registration failed");
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    return;
-                }
-                mIsRegistered = false;
-            }
-            if (mIsForegroundScan) {
-                mCallbacks.notifySearchStartFailed(BluetoothStatusCodes.ERROR_UNKNOWN);
-            }
-            mIsForegroundScan = false;
-            mIsBackgroundScan = false;
-        }
-
         synchronized boolean isRegistered() {
             return mIsRegistered;
         }
@@ -526,7 +507,23 @@ public class BassClientService extends ConnectableProfile {
         public void onFoundOrLost(boolean onFound, ScanResult scanResult) {}
 
         @Override
-        public void onScanManagerErrorCallback(int errorCode) {}
+        public void onError(int error) {
+            if (error != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                return;
+            }
+            Log.e(TAG, "ScanCallback.onError(): registration failed");
+            synchronized (this) {
+                if (!mIsRegistered) {
+                    return;
+                }
+                mIsRegistered = false;
+            }
+            if (mIsForegroundScan) {
+                mCallbacks.notifySearchStartFailed(BluetoothStatusCodes.ERROR_UNKNOWN);
+            }
+            mIsForegroundScan = false;
+            mIsBackgroundScan = false;
+        }
     }
 
     @VisibleForTesting public final TimeoutHandler mTimeoutHandler = new TimeoutHandler();

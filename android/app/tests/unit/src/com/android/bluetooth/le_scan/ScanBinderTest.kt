@@ -138,7 +138,7 @@ class ScanBinderTest {
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
         verify(scanController)
             .registerAndStartScan(source, callback, emptyFilters, defaultSettings, null, true)
-        verify(callback, never()).onScannerRegistered(any<Int>())
+        verify(callback, never()).onError(any<Int>())
     }
 
     @Test

@@ -2316,15 +2316,6 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         @Override
-        public synchronized void onScannerRegistered(int status) {
-            if (status != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
-                return;
-            }
-            Log.e(TAG, "ScanCallback.onScannerRegistered(): registration failed");
-            mIsRegistered = false;
-        }
-
-        @Override
         public void onScanResult(ScanResult scanResult) {
             synchronized (this) {
                 if (!mIsRegistered) {
@@ -2359,7 +2350,15 @@ public class LeAudioService extends ConnectableProfile {
         public void onFoundOrLost(boolean onFound, ScanResult scanResult) {}
 
         @Override
-        public void onScanManagerErrorCallback(int errorCode) {}
+        public void onError(int error) {
+            if (error != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                return;
+            }
+            Log.e(TAG, "ScanCallback.onError(): registration failed");
+            synchronized (this) {
+                mIsRegistered = false;
+            }
+        }
     }
 
     /**

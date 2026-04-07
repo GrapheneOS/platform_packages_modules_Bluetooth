@@ -467,15 +467,7 @@ public class BassClientServiceTest {
         doReturn(Optional.of(mMcpService)).when(mAdapterService).getMcpService();
 
         mBassScanCallbackCaptor = ArgumentCaptor.forClass(IScannerCallback.class);
-        doAnswer(
-                        invocation -> {
-                            try {
-                                mBassScanCallbackCaptor.getValue().onScannerRegistered(0);
-                            } catch (RemoteException e) {
-                                // the mocked onScannerRegistered doesn't throw RemoteException
-                            }
-                            return null;
-                        })
+        doAnswer(invocation -> null)
                 .when(mScanController)
                 .registerAndStartScanInternal(
                         mBassScanCallbackCaptor.capture(), any(), any(), any());

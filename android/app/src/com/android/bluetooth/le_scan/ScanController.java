@@ -632,8 +632,8 @@ public class ScanController {
             unregisterScanner(scannerId);
             return;
         }
-        callbackToApp(app.getCallback(), (cb) -> cb.onScannerRegistered(status));
         if (status != ScanCallback.NO_ERROR) {
+            callbackToApp(app.getCallback(), (cb) -> cb.onError(status));
             unregisterScanner(scannerId);
             return;
         }
@@ -888,7 +888,7 @@ public class ScanController {
             return;
         }
         if (app.getCallback() != null) {
-            callbackToApp(app.getCallback(), (cb) -> cb.onScanManagerErrorCallback(errorCode));
+            callbackToApp(app.getCallback(), (cb) -> cb.onError(errorCode));
         } else {
             try {
                 sendErrorByPendingIntent(app.getPendingIntent(), errorCode);
@@ -960,8 +960,7 @@ public class ScanController {
                 && appScanStats.isScanningTooFrequently()
                 && !hasPrivilegedPermission) {
             Log.e(TAG, "registerAndStartScan(): " + appScanStats + " is scanning too frequently");
-            callbackToApp(
-                    callback, (cb) -> cb.onScannerRegistered(SCAN_FAILED_SCANNING_TOO_FREQUENTLY));
+            callbackToApp(callback, (cb) -> cb.onError(SCAN_FAILED_SCANNING_TOO_FREQUENTLY));
             return;
         }
         registerAndStartScan(
