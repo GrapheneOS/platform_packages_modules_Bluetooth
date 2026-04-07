@@ -77,6 +77,20 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
     }
 
     @Test
+    fun tetheringOn_isPersisted() =
+        runTest(testDispatcher) {
+            // Set the tethering state to true
+            storage.setTetheringOn(true)
+            assertThat(storage.isTetheringOn()).isTrue()
+
+            // Simulate a Bluetooth restart / device reboot
+            emulateBluetoothRestart()
+
+            // Verifies the state is correctly restored from persistent storage
+            assertThat(storage.isTetheringOn()).isTrue()
+        }
+
+    @Test
     fun setGetProfileConnectionPolicy() =
         runTest(testDispatcher) {
             val profile = BluetoothProfile.A2DP
