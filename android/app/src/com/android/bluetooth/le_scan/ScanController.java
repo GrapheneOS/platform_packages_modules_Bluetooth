@@ -65,6 +65,7 @@ import com.android.bluetooth.ActionOnDeathRecipient;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -89,6 +90,8 @@ public class ScanController {
     private static final String TAG = ScanUtil.TAG_PREFIX + ScanController.class.getSimpleName();
 
     private static final long RUN_SYNC_WAIT_TIME_MS = 2000L;
+    @VisibleForTesting static final long SCAN_RESPONSE_TIMEOUT_MS = 5_000L;
+    private static final long SCAN_RESPONSE_STALE_MS = 30_000L;
 
     // onFoundLost related constants
     @VisibleForTesting static final int ADVT_STATE_ONFOUND = 0;
@@ -123,11 +126,14 @@ public class ScanController {
     private final ScanManager mScanManager;
     private final ScanSuspendManager mScanSuspendManager;
     private final PeriodicScanManager mPeriodicScanManager;
+    private final TimeProvider mTimeProvider;
 
     private volatile boolean mIsAvailable = true;
     private volatile boolean mTestModeEnabled = false;
     private volatile boolean mIsMsftAdvMonitorEnabled = false;
     private Handler mTestModeHandler;
+
+    private final Map<String, DeferredScanResult> mDeferredScanResults = new HashMap<>();
 
     public ScanController(
             AdapterService adapterService,
@@ -189,6 +195,7 @@ public class ScanController {
         mHandlerThread.start();
         mLooper = requireNonNullElseGet(looper, mHandlerThread::getLooper);
         mHandler = new Handler(mLooper);
+        mTimeProvider = requireNonNull(timeProvider);
         mScanManager =
                 requireNonNullElseGet(
                         scanManager,
@@ -209,6 +216,37 @@ public class ScanController {
                                         mAdapterService, this, periodicScanNativeInterface));
     }
 
+    @VisibleForTesting
+    void processDeferredScanResults() {
+        if (!Flags.scanResultWithoutScanResponse()) {
+            return;
+        }
+
+        long currentTime = mTimeProvider.elapsedRealtime();
+        var it = mDeferredScanResults.entrySet().iterator();
+        while (it.hasNext()) {
+            var scanResult = it.next().getValue();
+            if (scanResult.timestampMs + SCAN_RESPONSE_TIMEOUT_MS < currentTime) {
+                if (scanResult.timestampMs + SCAN_RESPONSE_STALE_MS > currentTime) {
+                    onScanResultInternal(
+                            scanResult.eventType,
+                            scanResult.addressType,
+                            scanResult.address,
+                            scanResult.primaryPhy,
+                            scanResult.secondaryPhy,
+                            scanResult.advertisingSid,
+                            scanResult.txPower,
+                            scanResult.rssi,
+                            scanResult.periodicAdvInt,
+                            scanResult.advData,
+                            scanResult.originalAddress,
+                            true);
+                }
+                it.remove();
+            }
+        }
+    }
+
     public void cleanup() {
         Log.i(TAG, "cleanup()");
         mIsAvailable = false;
@@ -217,6 +255,7 @@ public class ScanController {
                 () -> {
                     mBinder.cleanup();
                     mScannerMap.clear();
+                    mDeferredScanResults.clear();
                     mScanManager.cleanup();
                     mPeriodicScanManager.cleanup();
                     mHandlerThread.quitSafely();
@@ -288,6 +327,21 @@ public class ScanController {
         }
     }
 
+    @SuppressWarnings("ArrayRecordComponent")
+    public record DeferredScanResult(
+            int eventType,
+            int addressType,
+            String address,
+            int primaryPhy,
+            int secondaryPhy,
+            int advertisingSid,
+            int txPower,
+            int rssi,
+            int periodicAdvInt,
+            byte[] advData,
+            String originalAddress,
+            long timestampMs) {}
+
     /** Callback method for a scan result. */
     void onScanResult(
             int eventType,
@@ -318,7 +372,12 @@ public class ScanController {
                 rssi,
                 periodicAdvInt,
                 advData,
-                originalAddress);
+                originalAddress,
+                /* isDeferredResult= */ false);
+
+        if (Flags.scanResultWithoutScanResponse()) {
+            processDeferredScanResults();
+        }
     }
 
     void onScanResultInternal(
@@ -332,7 +391,10 @@ public class ScanController {
             int rssi,
             int periodicAdvInt,
             byte[] advData,
-            String originalAddress) {
+            String originalAddress,
+            boolean isDeferredResult) {
+        // isDeferredResult is true when a buffered scannable advertisement is being
+        // dispatched because the scan response timeout (SCAN_RESPONSE_TIMEOUT_MS) has expired.
         Log.v(
                 TAG,
                 "onScanResult(): "
@@ -368,6 +430,38 @@ public class ScanController {
         var noPermission = new ArrayList<ScanClient>();
         var noFilterMatched = new ArrayList<ScanClient>();
         var notAllMatches = new ArrayList<ScanClient>();
+
+        // When a timeout occurs, treat it as if it were a scan response.
+        boolean isScanResponse = (eventType & ET_SCAN_RESPONSE_MASK) != 0 || isDeferredResult;
+        boolean requiresScanResponse =
+                (eventType & ET_SCANNABLE_MASK) != 0
+                        && !isScanResponse
+                        && !mIsMsftAdvMonitorEnabled;
+
+        if (Flags.scanResultWithoutScanResponse() && !isDeferredResult) {
+            if (isScanResponse) {
+                // If this is a scan response, remove it from the buffer
+                mDeferredScanResults.remove(address);
+            } else if (requiresScanResponse) {
+                // If this is a scannable advertisement, add it to the buffer
+                mDeferredScanResults.putIfAbsent(
+                        address,
+                        new DeferredScanResult(
+                                eventType,
+                                addressType,
+                                address,
+                                primaryPhy,
+                                secondaryPhy,
+                                advertisingSid,
+                                txPower,
+                                rssi,
+                                periodicAdvInt,
+                                advData,
+                                originalAddress,
+                                mTimeProvider.elapsedRealtime()));
+            }
+        }
+
         for (ScanClient client : mScanManager.getRegularScanQueue()) {
             var app = mScannerMap.getById(client.getScannerId());
             if (app == null) {
@@ -377,15 +471,10 @@ public class ScanController {
 
             final ScanSettings settings = client.getSettings();
             final byte[] scanRecordData;
-            boolean isScanResponse = (eventType & ET_SCAN_RESPONSE_MASK) != 0;
-            boolean requiresScanResponse =
-                    (eventType & ET_SCANNABLE_MASK) != 0
-                            && !isScanResponse
-                            && !mIsMsftAdvMonitorEnabled;
 
             if ((settings.getScanType() == ScanSettings.SCAN_TYPE_ACTIVE && requiresScanResponse)
                     || (settings.getScanType() == ScanSettings.SCAN_TYPE_PASSIVE
-                            && isScanResponse)) {
+                            && (isDeferredResult || isScanResponse))) {
                 scanTypeMismatch.add(client);
                 continue;
             }

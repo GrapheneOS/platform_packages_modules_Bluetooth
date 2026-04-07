@@ -39,11 +39,13 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.os.UserHandle
 import android.os.WorkSource
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.le_scan.BatchScanUtil.DEFAULT_REPORT_DELAY_FLOOR_MS
 import com.android.bluetooth.le_scan.BatchScanUtil.enforceReportDelayFloor
@@ -52,11 +54,13 @@ import com.android.bluetooth.mockGetRemoteDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
 import com.android.bluetooth.mockResources
-import com.android.bluetooth.util.TimeProvider
+import com.android.tests.bluetooth.FakeTimeProvider
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.protobuf.ByteString
+import java.time.Duration
+import kotlin.time.ExperimentalTime
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -79,6 +83,7 @@ import platform.test.runner.parameterized.Parameters
 /** Test cases for [ScanController]. */
 @SmallTest
 @RunWith(ParameterizedAndroidJunit4::class)
+@OptIn(ExperimentalTime::class)
 class ScanControllerTest(flags: FlagsWrapper) {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule(flags.flags)
@@ -90,7 +95,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Mock private lateinit var periodicScanManager: PeriodicScanManager
     @Mock private lateinit var periodicScanNativeInterface: PeriodicScanNativeInterface
     @Mock private lateinit var companionDeviceManager: CompanionDeviceManager
-    @Mock private lateinit var timeProvider: TimeProvider
+    private val timeProvider = FakeTimeProvider()
 
     private val context = InstrumentationRegistry.getInstrumentation().context
     private val device = getTestDevice(TEST_ADDRESS)
@@ -641,6 +646,104 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val sb = StringBuilder()
         scanController.dump(sb)
         assertThat(sb.toString()).isNotNull()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_RESULT_WITHOUT_SCAN_RESPONSE)
+    fun onScanResult_scannable_dispatchedAfterTimeout() {
+        val callback = mock<IScannerCallback>()
+        val app =
+            addScannerApp(
+                callback = callback,
+                filters = listOf(ScanFilter.Builder().setDeviceAddress(TEST_ADDRESS).build()),
+            )
+        val client =
+            createScanClient(
+                app,
+                settings =
+                    ScanSettings.Builder().setScanType(ScanSettings.SCAN_TYPE_ACTIVE).build(),
+                hasNetworkSettingsPermission = true,
+            )
+        doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
+
+        // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
+        scanController.onScanResult(
+            0x13,
+            0,
+            TEST_ADDRESS,
+            1,
+            0,
+            0xFF,
+            127,
+            -50,
+            0,
+            ByteArray(0),
+            TEST_ADDRESS,
+        )
+        verify(callback, never()).onScanResult(any())
+
+        // 2. Advance time beyond SCAN_RESPONSE_TIMEOUT_MS
+        timeProvider.advanceTime(Duration.ofMillis(ScanController.SCAN_RESPONSE_TIMEOUT_MS + 100))
+
+        // 3. Trigger deferred results cleanup/dispatch
+        scanController.processDeferredScanResults()
+
+        // 4. Verify original scannable ADV was dispatched
+        val captor = argumentCaptor<ScanResult>()
+        verify(callback).onScanResult(captor.capture())
+        assertThat(captor.firstValue.device.address).isEqualTo(TEST_ADDRESS)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_RESULT_WITHOUT_SCAN_RESPONSE)
+    fun onScanResult_scannable_dispatchedWhenResponseReceived() {
+        val callback = mock<IScannerCallback>()
+        val app = addScannerApp(callback = callback)
+        val client =
+            createScanClient(
+                app,
+                settings =
+                    ScanSettings.Builder().setScanType(ScanSettings.SCAN_TYPE_ACTIVE).build(),
+                hasNetworkSettingsPermission = true,
+            )
+        doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
+
+        // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
+        scanController.onScanResult(
+            0x13,
+            0,
+            TEST_ADDRESS,
+            1,
+            0,
+            0xFF,
+            127,
+            -50,
+            0,
+            ByteArray(0),
+            TEST_ADDRESS,
+        )
+        verify(callback, never()).onScanResult(any())
+
+        // 2. Receive scan response for the same device (0x1B: legacy, connectable, scannable, scan
+        // response)
+        scanController.onScanResult(
+            0x1B,
+            0,
+            TEST_ADDRESS,
+            1,
+            0,
+            0xFF,
+            127,
+            -50,
+            0,
+            byteArrayOf(0x01), // some data
+            TEST_ADDRESS,
+        )
+
+        // 3. Verify it was dispatched (by onScanResultInternal called for the scan response)
+        verify(callback).onScanResult(any())
     }
 
     private fun createSettings(

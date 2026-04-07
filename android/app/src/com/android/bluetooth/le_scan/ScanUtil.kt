@@ -684,6 +684,7 @@ object ScanTestUtil {
             0x0,
             HexEncoding.decode(test),
             "DD:34:02:05:5C:4E",
+            false,
         )
     }
 }
