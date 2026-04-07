@@ -918,6 +918,38 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
+    fun testPermissionEnforcement_ViaExtensionFunctionPermissionMethod_MatchingAnnotation_Passes() {
+        lint()
+            .files(
+                kotlin(
+                        """
+            package test.pkg
+            import android.content.Context
+            class FooBinder(val context: Context, val util: Util): IFoo.Stub() {
+                @android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                override fun connect() {
+                    with(util) {
+                        context.enforcePermissionForDataDelivery(android.Manifest.permission.BLUETOOTH_CONNECT, "message")
+                    }
+                }
+            }
+            class Util() {
+                @android.annotation.PermissionMethod
+                fun Context.enforcePermissionForDataDelivery(
+                    @android.annotation.PermissionName permission: String,
+                    message: String
+                ) {
+                }
+            }
+            """
+                    )
+                    .indented(),
+                *stubs,
+            )
+            .run()
+            .expectClean()
+    }
+
     fun testLambdaAndDirectCall_PermissionsAreCorrect_Passes() {
         lint()
             .files(

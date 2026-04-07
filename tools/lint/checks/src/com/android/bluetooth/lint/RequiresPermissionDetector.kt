@@ -26,7 +26,6 @@ import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
-import com.android.tools.lint.detector.api.getUMethod
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiLiteralExpression
 import com.intellij.psi.PsiMethod
@@ -242,9 +241,12 @@ class RequiresPermissionDetector : Detector(), SourceCodeScanner {
             ) {
                 extractPermissionFromArgument(node, 0)
             } else if (isPermissionMethodCall(node)) {
-                method.getUMethod()?.uastParameters?.forEachIndexed { index, parameter ->
-                    if (hasPermissionNameAnnotation(parameter)) {
-                        extractPermissionFromArgument(node, index)
+                val mapping = context.evaluator.computeArgumentMapping(node, method)
+                for ((arg, parameter) in mapping) {
+                    if (parameter.hasAnnotation(ANNOTATION_PERMISSION_NAME)) {
+                        ConstantEvaluator.evaluate(context, arg)?.toString()?.let {
+                            enforcedPermissions.allOf.add(it)
+                        }
                     }
                 }
             }

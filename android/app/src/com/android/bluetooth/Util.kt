@@ -535,22 +535,26 @@ object Util {
         }
 
     /** Returns `true` if the caller holds [NETWORK_SETTINGS] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
     fun Context.checkCallerHasNetworkSettingsPermission() =
         checkCallerHasPermission(NETWORK_SETTINGS)
 
     /** Returns `true` if the caller holds [NETWORK_SETUP_WIZARD] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
     fun Context.checkCallerHasNetworkSetupWizardPermission() =
         checkCallerHasPermission(NETWORK_SETUP_WIZARD)
 
     /** Returns `true` if the caller holds [RADIO_SCAN_WITHOUT_LOCATION] */
     @JvmStatic
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     fun Context.checkCallerHasScanWithoutLocationPermission() =
         checkCallerHasPermission(RADIO_SCAN_WITHOUT_LOCATION)
 
     /** Returns `true` if the caller holds [BLUETOOTH_PRIVILEGED] */
     @JvmStatic
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     fun Context.checkCallerHasPrivilegedPermission() =
         checkCallerHasPermission(BLUETOOTH_PRIVILEGED)
 
@@ -572,7 +576,9 @@ object Util {
     }
 
     /** Returns `true` if the caller holds [WRITE_SMS] */
-    @JvmStatic fun Context.checkCallerHasWriteSmsPermission() = checkCallerHasPermission(WRITE_SMS)
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
+    @JvmStatic
+    fun Context.checkCallerHasWriteSmsPermission() = checkCallerHasPermission(WRITE_SMS)
 
     @PermissionMethod
     private fun Context.checkCallerHasPermission(@PermissionName permission: String) =
