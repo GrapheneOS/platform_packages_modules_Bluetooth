@@ -21,7 +21,10 @@ import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
+import static android.bluetooth.BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE;
 import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
+
+import static com.android.bluetooth.le_audio.LeAudioConstants.BAAS_UUID;
 
 import static java.util.Objects.requireNonNull;
 
@@ -352,110 +355,99 @@ public class BassClientService extends ConnectableProfile {
 
     private class BassScanCallbackWrapper extends IScannerCallback.Stub {
         private final List<ScanFilter> mBaasUuidFilters = new ArrayList<>();
-        private boolean mIsScanning = false;
-        private boolean mIsScannerInitializing = false;
 
-        void registerAndStartScan(List<ScanFilter> filters) {
-            synchronized (this) {
-                if (mIsScannerInitializing) {
-                    Log.d(TAG, "registerAndStartScan: Scanner is already initializing");
-                    if (mIsForegroundScan) {
-                        mCallbacks.notifySearchStartFailed(
-                                BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE);
-                    }
-                    return;
+        @GuardedBy("this")
+        private boolean mIsRegistered = false;
+
+        synchronized void start(List<ScanFilter> filters) {
+            if (mIsRegistered) {
+                Log.d(TAG, "ScanCallback.start: Scanner is already initialized");
+                if (mIsForegroundScan) {
+                    mCallbacks.notifySearchStartFailed(ERROR_ALREADY_IN_TARGET_STATE);
                 }
-                if (filters != null) {
-                    mBaasUuidFilters.addAll(filters);
-                }
+                return;
+            }
 
-                if (!BassUtils.containUuid(mBaasUuidFilters, LeAudioConstants.BAAS_UUID)) {
-                    byte[] serviceData = {0x00, 0x00, 0x00}; // Broadcast_ID
-                    byte[] serviceDataMask = {0x00, 0x00, 0x00};
+            mIsRegistered = true;
 
-                    mBaasUuidFilters.add(
-                            new ScanFilter.Builder()
-                                    .setServiceData(
-                                            LeAudioConstants.BAAS_UUID,
-                                            serviceData,
-                                            serviceDataMask)
-                                    .build());
-                }
+            mBaasUuidFilters.addAll(filters);
 
-                mIsScannerInitializing = true;
-                var source = getAttributionSource();
+            if (!BassUtils.containUuid(mBaasUuidFilters, BAAS_UUID)) {
+                byte[] serviceData = {0x00, 0x00, 0x00}; // Broadcast_ID
+                byte[] serviceDataMask = {0x00, 0x00, 0x00};
 
-                ScanSettings settings =
-                        new ScanSettings.Builder()
-                                .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
-                                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                                .setLegacy(false)
+                var scanFilter =
+                        new ScanFilter.Builder()
+                                .setServiceData(BAAS_UUID, serviceData, serviceDataMask)
                                 .build();
-                runOnScanThread(
-                        () ->
-                                mScanController.registerAndStartScanInternal(
-                                        this, source, settings, mBaasUuidFilters));
+                mBaasUuidFilters.add(scanFilter);
             }
+
+            var source = getAttributionSource(); // TODO we should not use source internally
+
+            ScanSettings settings =
+                    new ScanSettings.Builder()
+                            .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
+                            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                            .setLegacy(false)
+                            .build();
+            runOnScanThread(
+                    () -> {
+                        mScanController.registerAndStartScanInternal(
+                                this, source, settings, mBaasUuidFilters);
+                        if (mIsForegroundScan) {
+                            mCallbacks.notifySearchStarted(
+                                    BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
+                        }
+                    });
         }
 
-        void stopScanAndUnregister() {
-            synchronized (this) {
-                runOnScanThread(
-                        () -> {
-                            mScanController.stopScan(this);
-                            mScanController.unregisterScanner(this);
-                        });
-                mBaasUuidFilters.clear();
-                mIsScanning = false;
-                mIsScannerInitializing = false;
+        synchronized void stop() {
+            if (!mIsRegistered) {
+                Log.d(TAG, "ScanCallback.stop: Scanner is not initialized");
+                return;
             }
-        }
-
-        boolean isBroadcastAudioAnnouncementScanActive() {
-            synchronized (this) {
-                return mIsScanning;
-            }
-        }
-
-        boolean isBroadcastAudioAnnouncementScanInitializing() {
-            synchronized (this) {
-                return mIsScannerInitializing;
-            }
+            mIsRegistered = false;
+            mBaasUuidFilters.clear();
+            runOnScanThread(
+                    () -> {
+                        mScanController.stopScan(this);
+                        mScanController.unregisterScanner(this);
+                    });
         }
 
         @Override
         public void onScannerRegistered(int status) {
-            Log.d(TAG, "onScannerRegistered: Status: " + status);
+            if (status != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                return;
+            }
+            Log.e(TAG, "ScanCallback.onScannerRegistered(): registration failed");
             synchronized (this) {
-                mIsScannerInitializing = false;
-                if (status != ScanCallback.NO_ERROR) {
-                    Log.e(TAG, "onScannerRegistered: Scanner registration failed: " + status);
-                    if (mIsForegroundScan) {
-                        mCallbacks.notifySearchStartFailed(BluetoothStatusCodes.ERROR_UNKNOWN);
-                    }
-                    mIsScanning = false;
-                    mIsForegroundScan = false;
-                    mIsBackgroundScan = false;
+                if (!mIsRegistered) {
                     return;
                 }
-                mIsScanning = true;
-
-                // `ScanController#onScannerRegistered` starts the scan for us
-                if (mIsForegroundScan) {
-                    mCallbacks.notifySearchStarted(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
-                }
+                mIsRegistered = false;
             }
+            if (mIsForegroundScan) {
+                mCallbacks.notifySearchStartFailed(BluetoothStatusCodes.ERROR_UNKNOWN);
+            }
+            mIsForegroundScan = false;
+            mIsBackgroundScan = false;
+        }
+
+        synchronized boolean isRegistered() {
+            return mIsRegistered;
         }
 
         @Override
         public void onScanResult(ScanResult result) {
-            Log.d(TAG, "onScanResult:" + result);
             synchronized (this) {
-                if (!mIsScanning) {
+                if (!mIsRegistered) {
                     Log.d(TAG, "onScanResult: Ignoring result as scan stopped.");
                     return;
                 }
             }
+            Log.d(TAG, "onScanResult:" + result);
 
             Integer broadcastId = LeAudioUtils.getBroadcastId(result);
             if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
@@ -1047,7 +1039,7 @@ public class BassClientService extends ConnectableProfile {
         setBassClientService(null);
         synchronized (mSearchScanCallbackLock) {
             if (isAnySearchInProgress()) {
-                mBassScanCallback.stopScanAndUnregister();
+                mBassScanCallback.stop();
             }
             mIsForegroundScan = false;
             mIsBackgroundScan = false;
@@ -2585,7 +2577,7 @@ public class BassClientService extends ConnectableProfile {
                     }
                 }
 
-                if (isAnySearchInitializing() || isAnySearchInProgress()) {
+                if (isAnySearchInProgress()) {
                     Log.d(TAG, "startSearchingForSources: already initializing or started");
                     return;
                 }
@@ -2688,7 +2680,7 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
 
-            mBassScanCallback.registerAndStartScan(filters);
+            mBassScanCallback.start(filters);
             // Invoke search callbacks in onScannerRegistered
             sEventLogger.logi(
                     TAG,
@@ -2736,7 +2728,7 @@ public class BassClientService extends ConnectableProfile {
                 if (isAnySearchInProgress()
                         && getBroadcastIdsOfSyncedBroadcasters()
                                 .containsAll(broadcastsToKeepSynced)) {
-                    mBassScanCallback.stopScanAndUnregister();
+                    mBassScanCallback.stop();
 
                     informConnectedDeviceAboutScanOffloadStop();
                     sEventLogger.logi(
@@ -2815,7 +2807,7 @@ public class BassClientService extends ConnectableProfile {
                     }
                     return;
                 }
-                mBassScanCallback.stopScanAndUnregister();
+                mBassScanCallback.stop();
 
                 printAllSyncData();
 
@@ -2951,19 +2943,7 @@ public class BassClientService extends ConnectableProfile {
     @VisibleForTesting
     boolean isAnySearchInProgress() {
         synchronized (mSearchScanCallbackLock) {
-            return mBassScanCallback.isBroadcastAudioAnnouncementScanActive();
-        }
-    }
-
-    /**
-     * Return true if a search is already initializing
-     *
-     * @return true if a search is already initializing
-     */
-    @VisibleForTesting
-    boolean isAnySearchInitializing() {
-        synchronized (mSearchScanCallbackLock) {
-            return mBassScanCallback.isBroadcastAudioAnnouncementScanInitializing();
+            return mBassScanCallback.isRegistered();
         }
     }
 

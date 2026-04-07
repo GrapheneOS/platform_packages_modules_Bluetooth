@@ -415,7 +415,12 @@ public final class BluetoothLeScanner {
             Log.w(TAG, "stopScan(callback): BLE is not available");
             return;
         }
-        wrapper.stopLeScan(scan);
+        try {
+            scan.stopScan(wrapper, mSource);
+            scan.unregisterScanner(wrapper, mSource);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+        }
     }
 
     /**
@@ -469,7 +474,11 @@ public final class BluetoothLeScanner {
             Log.w(TAG, "flushPendingScanResults(): BLE is not available");
             return;
         }
-        wrapper.flushPendingBatchResults(scan);
+        try {
+            scan.flushPendingBatchResults(wrapper, mSource);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+        }
     }
 
     /**
@@ -498,104 +507,65 @@ public final class BluetoothLeScanner {
         }
     }
 
-    /** Bluetooth Scan interface callbacks */
+    /** Scan interface callbacks */
     private final class CallbackWrapper extends IScannerCallback.Stub {
         @NonNull private final ScanCallback mCallback;
-
-        private boolean mIsRegistered;
 
         CallbackWrapper(@NonNull ScanCallback scanCallback) {
             mCallback = scanCallback;
         }
 
-        @RequiresPermission(BLUETOOTH_SCAN)
-        void stopLeScan(IBluetoothScan scan) {
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    Log.e(TAG, "stopLeScan(): Error state, mIsRegistered=false");
-                    return;
-                }
-                try {
-                    scan.stopScan(this, mSource);
-                    scan.unregisterScanner(this, mSource);
-                } catch (RemoteException e) {
-                    logRemoteException(TAG, e);
-                }
-                mIsRegistered = false;
-            }
-        }
-
-        @RequiresPermission(BLUETOOTH_SCAN)
-        void flushPendingBatchResults(IBluetoothScan scan) {
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    Log.e(TAG, "flushPendingBatchResults(): Error state, mIsRegistered=false");
-                    return;
-                }
-                try {
-                    scan.flushPendingBatchResults(this, mSource);
-                } catch (RemoteException e) {
-                    logRemoteException(TAG, e);
-                }
-            }
+        private void executeIfRegistered(Runnable runnable) {
+            executeFromBinder(
+                    mHandler::post,
+                    () -> {
+                        synchronized (mScanClients) {
+                            if (mScanClients.containsKey(mCallback)) {
+                                runnable.run();
+                            }
+                        }
+                    });
         }
 
         /** Application interface registered - app is ready to go */
         @Override
-        public void onScannerRegistered(int status) {
-            String header = "onScannerRegistered(status=" + status + "): ";
-            Log.d(TAG, header + "mIsRegistered=" + mIsRegistered);
-            synchronized (this) {
-                if (status == ScanCallback.NO_ERROR) {
-                    mIsRegistered = true;
-                } else {
-                    // If scanning too frequently, don't report anything to the app.
-                    if (status != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
-                        postCallbackError(
-                                mCallback,
-                                ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED);
-                    }
-                    synchronized (mScanClients) {
-                        mScanClients.remove(mCallback);
-                    }
+        public synchronized void onScannerRegistered(int status) {
+            if (status == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
+                    || status == ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                Log.e(TAG, "onScannerRegistered(): Unregistering the app");
+                synchronized (mScanClients) {
+                    mScanClients.remove(mCallback);
                 }
+            }
+            // If scanning too frequently, don't report anything to the app.
+            if (status != ScanCallback.NO_ERROR
+                    && status != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+                postCallbackError(mCallback, status);
             }
         }
 
-        /** Callback reporting an LE scan result. */
         @Hide
         @Override
-        public void onScanResult(final ScanResult scanResult) {
+        public synchronized void onScanResult(final ScanResult scanResult) {
             Attributable.setAttributionSource(scanResult, mSource);
             if (VDBG) {
                 Log.d(TAG, "onScanResult(): " + scanResult.toString());
-            } else if (Log.isLoggable(TAG, Log.DEBUG)) {
-                Log.d(TAG, "onScanResult(): mIsRegistered=" + mIsRegistered);
+            } else if (Log.isLoggable(TAG, Log.VERBOSE)) {
+                Log.v(TAG, "onScanResult()");
             }
-
-            // Check null in case the scan has been stopped
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    if (Log.isLoggable(TAG, Log.DEBUG)) {
-                        Log.d(TAG, "onScanResult(): Ignoring result as scan stopped");
-                    }
-                    return;
-                }
-            }
-            executeFromBinder(
-                    mHandler::post,
+            executeIfRegistered(
                     () -> {
-                        if (Log.isLoggable(TAG, Log.DEBUG)) {
-                            Log.d(TAG, "onScanResult(): Handler run");
+                        if (Log.isLoggable(TAG, Log.VERBOSE)) {
+                            Log.v(TAG, "onScanResult(): Handler run");
                         }
                         mCallback.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, scanResult);
                     });
         }
 
         @Override
-        public void onBatchScanResults(final List<ScanResult> results) {
+        public synchronized void onBatchScanResults(final List<ScanResult> results) {
             Attributable.setAttributionSource(results, mSource);
-            executeFromBinder(mHandler::post, () -> mCallback.onBatchScanResults(results));
+            executeIfRegistered(() -> mCallback.onBatchScanResults(results));
         }
 
         @Override
@@ -605,31 +575,19 @@ public final class BluetoothLeScanner {
                 Log.d(TAG, "onFoundOrLost(): onFound=" + onFound + " " + scanResult.toString());
             }
 
-            // Check null in case the scan has been stopped
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    return;
-                }
-            }
             int callbackType =
                     onFound
                             ? ScanSettings.CALLBACK_TYPE_FIRST_MATCH
                             : ScanSettings.CALLBACK_TYPE_MATCH_LOST;
-            executeFromBinder(
-                    mHandler::post, () -> mCallback.onScanResult(callbackType, scanResult));
+            executeIfRegistered(() -> mCallback.onScanResult(callbackType, scanResult));
         }
 
         @Override
-        public void onScanManagerErrorCallback(final int errorCode) {
+        public void onScanManagerErrorCallback(int errorCode) {
             if (VDBG) {
                 Log.d(TAG, "onScanManagerErrorCallback(): errorCode=" + errorCode);
             }
-            synchronized (this) {
-                if (!mIsRegistered) {
-                    return;
-                }
-            }
-            postCallbackError(mCallback, errorCode);
+            executeIfRegistered(() -> mCallback.onScanFailed(errorCode));
         }
     }
 

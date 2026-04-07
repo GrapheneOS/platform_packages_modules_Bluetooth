@@ -49,6 +49,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
@@ -3161,7 +3162,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         injectAndVerifyDeviceConnected(mLeftDevice);
         injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
-        verify(mScanController)
+        verify(mScanController, atLeastOnce())
                 .registerAndStartScanInternal(scanCallbacks.capture(), any(), any(), any());
 
         ScanResult scanResult = new ScanResult(mRightDevice, null, 0, 0);

@@ -864,7 +864,7 @@ public class LeAudioService extends ConnectableProfile {
             }
         }
 
-        mScanCallback.stopBackgroundScan();
+        mScanCallback.stop();
 
         // Don't wait for async call with INACTIVE group status, clean active
         // device for active group.
@@ -2216,10 +2216,10 @@ public class LeAudioService extends ConnectableProfile {
         mSystemSuspended = suspended;
         if (suspended) {
             Log.d(TAG, "system suspended, stop background scan");
-            mScanCallback.stopBackgroundScan();
+            mScanCallback.stop();
         } else if (isScannerNeeded()) {
             Log.d(TAG, "system resumed, restore background scan");
-            mScanCallback.startBackgroundScan();
+            mScanCallback.start();
         }
     }
 
@@ -2272,21 +2272,17 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private class AudioServerScanCallback extends IScannerCallback.Stub {
-        private boolean mIsScanning = false;
-        private boolean mIsScannerInitializing = false;
+        @GuardedBy("this")
+        private boolean mIsRegistered = false;
 
-        synchronized void startBackgroundScan() {
-            if (mIsScanning) {
-                Log.i(TAG, "startBackgroundScan: Scanner is already registered");
+        synchronized void start() {
+            if (mIsRegistered) {
+                Log.i(TAG, "ScanCallback.start: Scanner is already registered");
                 return;
             }
 
-            if (mIsScannerInitializing) {
-                Log.i(TAG, "startBackgroundScan: Scanner is already initializing");
-                return;
-            }
+            mIsRegistered = true;
 
-            mIsScannerInitializing = true;
             var source = getAttributionSource();
 
             ScanFilter filter =
@@ -2306,13 +2302,12 @@ public class LeAudioService extends ConnectableProfile {
                                     this, source, settings, List.of(filter)));
         }
 
-        synchronized void stopBackgroundScan() {
-            if (!mIsScanning) { // TODO we should also stop the scan if it is being initialized
-                Log.d(TAG, "Scanner is not running");
+        synchronized void stop() {
+            if (!mIsRegistered) {
+                Log.d(TAG, "ScanCallback.stop: Scanner is not running");
                 return;
             }
-            mIsScanning = false;
-            mIsScannerInitializing = false;
+            mIsRegistered = false;
             mScanController.doOnScanThread(
                     () -> {
                         mScanController.stopScan(this);
@@ -2322,19 +2317,20 @@ public class LeAudioService extends ConnectableProfile {
 
         @Override
         public synchronized void onScannerRegistered(int status) {
-            Log.d(TAG, "onScannerRegistered: status: " + status);
-            mIsScannerInitializing = false;
-            if (status != ScanCallback.NO_ERROR) {
-                mIsScanning = false;
+            if (status != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
                 return;
             }
-            mIsScanning = true;
-
-            // `ScanController#onScannerRegistered` starts the scan for us
+            Log.e(TAG, "ScanCallback.onScannerRegistered(): registration failed");
+            mIsRegistered = false;
         }
 
         @Override
         public void onScanResult(ScanResult scanResult) {
+            synchronized (this) {
+                if (!mIsRegistered) {
+                    return;
+                }
+            }
             Log.d(TAG, "onScanResult: " + scanResult.getDevice());
             BluetoothDevice device = scanResult.getDevice();
             if (device == null) {
@@ -3842,7 +3838,7 @@ public class LeAudioService extends ConnectableProfile {
                             deviceDescriptor.mAclConnected = false;
 
                             if (isScannerNeeded()) {
-                                mScanCallback.startBackgroundScan();
+                                mScanCallback.start();
                             }
 
                             boolean disconnectDueToUnbond =
@@ -4551,7 +4547,7 @@ public class LeAudioService extends ConnectableProfile {
             }
             mDeviceDescriptors.remove(device);
             if (!isScannerNeeded()) {
-                mScanCallback.stopBackgroundScan();
+                mScanCallback.stop();
             }
         } finally {
             mGroupWriteLock.unlock();
@@ -4585,7 +4581,7 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (!isScannerNeeded()) {
-            mScanCallback.stopBackgroundScan();
+            mScanCallback.stop();
         }
 
         /* Set by default earliest connected device */
@@ -4624,7 +4620,7 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (!isScannerNeeded()) {
-            mScanCallback.stopBackgroundScan();
+            mScanCallback.stop();
         }
 
         mGroupReadLock.lock();
@@ -5314,7 +5310,7 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         if (isScannerNeeded()) {
-            mScanCallback.startBackgroundScan();
+            mScanCallback.start();
         }
     }
 
@@ -5429,7 +5425,7 @@ public class LeAudioService extends ConnectableProfile {
         if (mBluetoothEnabled) {
             setAuthorizationForRelatedProfiles(device, true);
             if (isScannerNeeded()) {
-                mScanCallback.startBackgroundScan();
+                mScanCallback.start();
             }
         }
     }
