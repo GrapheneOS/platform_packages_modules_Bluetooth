@@ -714,7 +714,7 @@ object Util {
         context: Context,
         source: AttributionSource,
         message: String,
-    ) = enforcePermissionForDataDelivery(context, BLUETOOTH_ADVERTISE, source, message)
+    ) = context.enforcePermissionForDataDelivery(BLUETOOTH_ADVERTISE, source, message)
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns
@@ -738,7 +738,7 @@ object Util {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
         val message = if (method == null) tagOrMessage else "$tagOrMessage.$method()"
-        return enforcePermissionForDataDelivery(context, BLUETOOTH_CONNECT, source, message)
+        return context.enforcePermissionForDataDelivery(BLUETOOTH_CONNECT, source, message)
     }
 
     /**
@@ -756,7 +756,7 @@ object Util {
         source: AttributionSource,
         tag: String,
         method: String,
-    ) = enforcePermissionForDataDelivery(context, BLUETOOTH_SCAN, source, "$tag.$method()")
+    ) = context.enforcePermissionForDataDelivery(BLUETOOTH_SCAN, source, "$tag.$method()")
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns
@@ -776,12 +776,11 @@ object Util {
         if (isPccUid() && !allowPccBypass) {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
-        return enforcePermissionForPreflight(context, BLUETOOTH_CONNECT, source)
+        return context.enforcePermissionForPreflight(BLUETOOTH_CONNECT, source)
     }
 
     @PermissionMethod
-    fun enforcePermissionForDataDelivery(
-        context: Context,
+    fun Context.enforcePermissionForDataDelivery(
         @PermissionName permission: String,
         source: AttributionSource,
         message: String?,
@@ -790,9 +789,8 @@ object Util {
             return true
         }
         val currentAttribution =
-            AttributionSource.Builder(context.attributionSource).setNext(source).build()
-        val permissionManager =
-            context.getSystemService(PermissionManager::class.java) ?: return false
+            AttributionSource.Builder(attributionSource).setNext(source).build()
+        val permissionManager = getSystemService(PermissionManager::class.java) ?: return false
         val result =
             permissionManager.checkPermissionForDataDeliveryFromDataSource(
                 permission,
@@ -813,13 +811,11 @@ object Util {
     }
 
     @PermissionMethod
-    private fun enforcePermissionForPreflight(
-        context: Context,
+    private fun Context.enforcePermissionForPreflight(
         @PermissionName permission: String,
         source: AttributionSource,
     ): Boolean {
-        val permissionManager =
-            context.getSystemService(PermissionManager::class.java) ?: return false
+        val permissionManager = getSystemService(PermissionManager::class.java) ?: return false
         val result = permissionManager.checkPermissionForPreflight(permission, source)
         if (result == PERMISSION_GRANTED) {
             return true
