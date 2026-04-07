@@ -35,7 +35,7 @@ uint16_t AvrcSdpRecordHelper::AddRecord(const AvrcpSdpRecord& sdp_record_referen
     request_id = ++request_id_counter_;
     log::debug("Generated request id: {}", request_id);
   }
-  sdp_record_request_map_.insert({request_id_counter_, sdp_record_reference});
+  sdp_record_request_map_.insert({request_id, sdp_record_reference});
   AvrcpSdpRecord merged_sdp_records;
   MergeSdpRecords(merged_sdp_records);
   if (sdp_record_handle_ == RECORD_NOT_ASSIGNED) {
