@@ -68,6 +68,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -106,7 +107,7 @@ public class RemoteDevices {
 
     record AclLinkSpec(BluetoothDevice device, int transport) {}
 
-    private final Set<AclLinkSpec> mConnectedDevices = new HashSet<AclLinkSpec>();
+    private final Set<AclLinkSpec> mConnectedDevices = ConcurrentHashMap.newKeySet();
 
     /**
      * Bluetooth HFP v1.8 specifies the Battery Charge indicator of AG can take values from {@code
@@ -2695,6 +2696,15 @@ public class RemoteDevices {
         writer.println(sbKnown);
 
         StringBuilder sbConnections = new StringBuilder();
+        sbConnections.append("  Connected devices: ").append(mConnectedDevices.size()).append("\n");
+        for (AclLinkSpec link : mConnectedDevices) {
+            sbConnections
+                    .append(link.device)
+                    .append(" transport: ")
+                    .append(Util.transportToString(link.transport))
+                    .append("\n");
+        }
+        sbConnections.append("\n");
         mConnectionLogger.dump(sbConnections);
         writer.println(sbConnections);
     }
