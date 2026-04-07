@@ -768,15 +768,14 @@ object Util {
     @JvmOverloads
     @JvmStatic
     @RequiresPermission(BLUETOOTH_CONNECT)
-    fun enforceConnectPermissionForPreflight(
-        context: Context,
+    fun Context.enforceConnectPermissionForPreflight(
         source: AttributionSource,
         allowPccBypass: Boolean = false,
     ): Boolean {
         if (isPccUid() && !allowPccBypass) {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
-        return context.enforcePermissionForPreflight(BLUETOOTH_CONNECT, source)
+        return enforcePermissionForPreflight(BLUETOOTH_CONNECT, source)
     }
 
     @PermissionMethod
