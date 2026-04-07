@@ -18,32 +18,41 @@
 
 use futures::StreamExt;
 use log::{error, info, warn};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{fmt, future};
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
-use tokio::{select, spawn};
+use tokio::{pin, select, spawn};
 
 use super::BackendContext;
 use crate::Address;
+use crate::le_audio::broadcast_sink::configuration_provider::{
+    BroadcastConfiguration, BroadcastConfigurationProvider,
+};
 use crate::le_audio::broadcast_sink::traits::{
     BroadcastSinkBackend, Error as BroadcastSinkError, LeAudioBroadcastSinkCallbacks,
     Result as BroadcastSinkResult,
 };
-use crate::le_audio::iso_manager::traits::IsoConnectionHandle;
+use crate::le_audio::iso_manager::traits::{
+    BigCreateSyncParameters, BigSync, DataPathDirection, IsoConnectionHandle, IsoDataStream,
+    IsoManager, IsoManagerError, Result as IsoResult,
+};
 use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncEvent,
     PeriodicAdvertisingSyncManager, SyncHandle,
 };
 use crate::le_audio::types as lea_types;
-use crate::pdl::hci::AddressType;
+use crate::pdl::hci::{AddressType, HciStatus};
+
+const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 
 // Messages that can be sent to the state machine.
 #[derive(Debug)]
-pub enum StateMachineMessage {
+pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
+    // --- PA related ---
     StartPaSync {
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
@@ -53,6 +62,17 @@ pub enum StateMachineMessage {
     },
     PaSyncEstablished(Arc<PaSyncData>),
     PaSyncFailed,
+
+    // --- BIG related ---
+    JoinSource {
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    },
+    JoinSourceComplete(Box<BigSyncData<Backend>>),
+    JoinSourceFailed,
+    BigSyncLost(HciStatus),
+
     Error(String),
 }
 
@@ -107,43 +127,82 @@ impl From<&PaSyncState> for lea_types::PeriodicAdvertisingSyncState {
     }
 }
 
+// Context for a synced ISO stream (BIG).
+#[derive(Debug, Clone)]
+pub struct BigSyncData<Backend: BroadcastSinkBackend> {
+    pub big_sync: <Backend::IsoManager as IsoManager>::BigSync,
+    pub conn_handle_to_bis_index: HashMap<IsoConnectionHandle, u8>,
+    pub established_conn_handles: HashSet<IsoConnectionHandle>,
+    pub config: BroadcastConfiguration,
+}
+
+// Internal representation of BIG synchronization state.
+#[derive(Debug)]
+enum BigSyncState<Backend: BroadcastSinkBackend> {
+    Idle,
+    Syncing(ManagedTask, Option<BigSyncData<Backend>>),
+    Synced(BigSyncData<Backend>, ManagedTask /* monitor task */),
+    Leaving(ManagedTask),
+    Updating(ManagedTask, Option<BigSyncData<Backend>>),
+}
+
+impl<Backend: BroadcastSinkBackend> From<&BigSyncState<Backend>> for lea_types::BigSyncState {
+    fn from(state: &BigSyncState<Backend>) -> Self {
+        match state {
+            BigSyncState::Idle => Self::Idle,
+            BigSyncState::Syncing(_, _) => Self::Syncing,
+            BigSyncState::Synced(_, _) => Self::Synced,
+            BigSyncState::Leaving(_) => Self::Leaving,
+            BigSyncState::Updating(_, _) => Self::Updating,
+        }
+    }
+}
+
 // Context for shared resources used by the state machine.
 struct StateMachineContext<Backend: BroadcastSinkBackend> {
     broadcast_id: lea_types::BroadcastId,
     backend: Arc<BackendContext<Backend>>,
-    message_sender: mpsc::Sender<StateMachineMessage>,
+    message_sender: mpsc::Sender<StateMachineMessage<Backend>>,
 }
 
 // State machine for a single broadcast sink.
 pub struct StateMachine<Backend: BroadcastSinkBackend> {
     context: Arc<StateMachineContext<Backend>>,
-    message_receiver: mpsc::Receiver<StateMachineMessage>,
+    message_receiver: mpsc::Receiver<StateMachineMessage<Backend>>,
+    config_provider: BroadcastConfigurationProvider,
 
     pa_sync_state: PaSyncState,
+    big_sync_state: BigSyncState<Backend>,
 }
 
-impl<Backend: BroadcastSinkBackend> fmt::Display for StateMachine<Backend> {
+impl<Backend: BroadcastSinkBackend + fmt::Debug> fmt::Display for StateMachine<Backend> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "[Broadcast ID: {}, PA: {}]",
+            "[Broadcast ID: {}, PA: {}, BIG: {}]",
             u32::from(self.context.broadcast_id),
             lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state),
+            lea_types::BigSyncState::from(&self.big_sync_state),
         )
     }
 }
 
-impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
+impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     pub async fn run(
-        message_sender: mpsc::Sender<StateMachineMessage>,
-        message_receiver: mpsc::Receiver<StateMachineMessage>,
+        message_sender: mpsc::Sender<StateMachineMessage<Backend>>,
+        message_receiver: mpsc::Receiver<StateMachineMessage<Backend>>,
         backend: Arc<BackendContext<Backend>>,
         broadcast_id: lea_types::BroadcastId,
     ) {
         let context = Arc::new(StateMachineContext { broadcast_id, backend, message_sender });
 
-        let mut state_machine =
-            Self { context, message_receiver, pa_sync_state: PaSyncState::Idle };
+        let mut state_machine = Self {
+            context,
+            message_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
         state_machine.loop_main().await;
     }
 
@@ -180,7 +239,7 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
 
     async fn handle_message(
         &mut self,
-        message: StateMachineMessage,
+        message: StateMachineMessage<Backend>,
         pa_sync_event_stream: &mut Option<
             Pin<Box<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::EventStream>>,
         >,
@@ -198,6 +257,16 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
                 self.on_pa_sync_established(data, pa_sync_event_stream).await;
             }
             StateMachineMessage::PaSyncFailed => self.on_pa_sync_failed().await,
+
+            // --- BIG related ---
+            StateMachineMessage::JoinSource { bis_indices, broadcast_code, responder } => {
+                self.on_join_source(bis_indices, broadcast_code, responder).await
+            }
+            StateMachineMessage::JoinSourceComplete(big_sync_data) => {
+                self.on_join_source_complete(*big_sync_data).await
+            }
+            StateMachineMessage::JoinSourceFailed => self.on_join_source_failed().await,
+            StateMachineMessage::BigSyncLost(reason) => self.on_big_sync_lost(reason).await,
 
             StateMachineMessage::Error(error) => error!("{self}: Error: {error}"),
         }
@@ -258,7 +327,7 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
             broadcast_id: self.context.broadcast_id,
             reason,
             pa_sync_state: lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state),
-            big_sync_state: lea_types::BigSyncState::Idle,
+            big_sync_state: lea_types::BigSyncState::from(&self.big_sync_state),
             bis_sync_state,
             num_bis,
         };
@@ -274,6 +343,16 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
     ) {
         self.pa_sync_state = new_state;
         self.notify_sync_status_changed(reason, None).await;
+    }
+
+    async fn transition_big(
+        &mut self,
+        new_state: BigSyncState<Backend>,
+        reason: lea_types::BroadcastSinkStatusChangedReason,
+        map: Option<&HashMap<IsoConnectionHandle, u8>>,
+    ) {
+        self.big_sync_state = new_state;
+        self.notify_sync_status_changed(reason, map).await;
     }
 
     // --- Message Handler Funcions ---
@@ -470,6 +549,188 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
         }
     }
 
+    fn validate_and_get_subgroup_index(
+        broadcast_metadata: &Option<lea_types::BroadcastMetadata>,
+        bis_indices: lea_types::BisIndexMask,
+    ) -> Option<usize> {
+        let metadata = broadcast_metadata.as_ref()?;
+        if bis_indices.count() == 0 {
+            return None;
+        }
+
+        metadata.base.subgroups.iter().position(|subgroup| {
+            let subgroup_mask = lea_types::BisIndexMask::from_indices(
+                &subgroup.bis_configs.iter().map(|bis| bis.bis_index).collect::<Vec<_>>(),
+            );
+            (subgroup_mask.bits() & bis_indices.bits()) == bis_indices.bits()
+        })
+    }
+
+    fn get_pa_sync_data_and_config(
+        &self,
+        bis_indices: lea_types::BisIndexMask,
+    ) -> Option<(Arc<PaSyncData>, BroadcastConfiguration)> {
+        let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
+            warn!("{self}: Operation ignored, PA not synced.");
+            return None;
+        };
+
+        Self::validate_and_get_subgroup_index(&pa_sync_data.broadcast_metadata, bis_indices)
+            .and_then(|idx| {
+                pa_sync_data
+                    .broadcast_metadata
+                    .as_ref()
+                    .map(|broadcast_metadata| &broadcast_metadata.base.subgroups[idx])
+            })
+            .and_then(|subgroup| self.config_provider.select_config(subgroup))
+            .map(|config| (pa_sync_data.clone(), config))
+            .or_else(|| {
+                warn!("{self}: No supported configuration found for requested BIS indices.");
+                None
+            })
+    }
+
+    async fn on_join_source(
+        &mut self,
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+    ) {
+        if !matches!(self.big_sync_state, BigSyncState::Idle) {
+            warn!(
+                "{self}: JoinSource ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+            return;
+        }
+
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_indices) {
+            Some(res) => res,
+            None => {
+                let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
+                    "Invalid BIS indices or configuration".to_string(),
+                )));
+                return;
+            }
+        };
+
+        let (context, state_name) = (self.context.clone(), format!("{self}"));
+        let mut task = ManagedTask::default();
+        task.set(
+            spawn(async move {
+                match Self::task_join_source(
+                    context.clone(),
+                    pa_sync_data,
+                    bis_indices,
+                    broadcast_code,
+                    config,
+                    &state_name,
+                )
+                .await
+                {
+                    Ok(big_sync_data) => {
+                        let _ = context
+                            .message_sender
+                            .send(StateMachineMessage::JoinSourceComplete(Box::new(big_sync_data)))
+                            .await;
+                    }
+                    Err(_) => {
+                        let _ = context
+                            .message_sender
+                            .send(StateMachineMessage::JoinSourceFailed)
+                            .await;
+                    }
+                }
+            })
+            .abort_handle(),
+        );
+
+        self.transition_big(
+            BigSyncState::Syncing(task, None),
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            None,
+        )
+        .await;
+
+        let _ = responder.send(Ok(()));
+    }
+
+    async fn on_join_source_complete(&mut self, big_sync_data: BigSyncData<Backend>) {
+        if !matches!(
+            self.big_sync_state,
+            BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
+        ) {
+            warn!(
+                "{self}: JoinSourceComplete received in unexpected state, terminating BIG.
+             (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            let big_sync = big_sync_data.big_sync;
+            spawn(async move {
+                let _ = big_sync.terminate().await;
+            });
+            return;
+        }
+
+        let context = self.context.clone();
+        let mut monitor = ManagedTask::default();
+        let big_sync_for_monitor = big_sync_data.big_sync.clone();
+        monitor.set(
+            spawn(async move {
+                let reason = big_sync_for_monitor.on_lost().await;
+                let _ = context.message_sender.send(StateMachineMessage::BigSyncLost(reason)).await;
+            })
+            .abort_handle(),
+        );
+
+        let map = big_sync_data.conn_handle_to_bis_index.clone();
+        self.transition_big(
+            BigSyncState::Synced(big_sync_data, monitor),
+            lea_types::BroadcastSinkStatusChangedReason::JoinSourceComplete,
+            Some(&map),
+        )
+        .await;
+    }
+
+    async fn on_join_source_failed(&mut self) {
+        if !matches!(
+            self.big_sync_state,
+            BigSyncState::Syncing(_, _) | BigSyncState::Updating(_, _)
+        ) {
+            warn!(
+                "{self}: JoinSourceFailed ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            return;
+        }
+
+        self.transition_big(
+            BigSyncState::Idle,
+            lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed,
+            None,
+        )
+        .await;
+    }
+
+    async fn on_big_sync_lost(&mut self, reason: HciStatus) {
+        if !matches!(self.big_sync_state, BigSyncState::Synced(_, _)) {
+            warn!(
+                "{self}: BigSyncLost ignored, state mismatch (current BIG state: {:?})",
+                self.big_sync_state
+            );
+            return;
+        }
+
+        warn!("{self}: BIG Sync Lost: {reason:?}");
+        self.transition_big(
+            BigSyncState::Idle,
+            lea_types::BroadcastSinkStatusChangedReason::BigSyncLost,
+            None,
+        )
+        .await;
+    }
+
     // --- Task Helper Functions ---
 
     async fn task_start_pa_sync(
@@ -496,5 +757,61 @@ impl<Backend: BroadcastSinkBackend> StateMachine<Backend> {
                 let _ = context.message_sender.send(StateMachineMessage::PaSyncFailed).await;
             }
         }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn task_join_source(
+        context: Arc<StateMachineContext<Backend>>,
+        pa_sync_data: Arc<PaSyncData>,
+        bis_indices: lea_types::BisIndexMask,
+        broadcast_code: Option<lea_types::BroadcastCode>,
+        config: BroadcastConfiguration,
+        state_name: &str,
+    ) -> IsoResult<BigSyncData<Backend>> {
+        let params = BigCreateSyncParameters {
+            sync_handle: u16::from(pa_sync_data.sync_handle) as u8,
+            encryption: broadcast_code.is_some(),
+            broadcast_code: broadcast_code.unwrap_or_default().into(),
+            mse: 0,
+            big_sync_timeout: BIG_SYNC_TIMEOUT,
+            bis_indices: bis_indices.indices().collect(),
+        };
+
+        let big_sync = context.backend.iso_manager.big_create_sync(params).await?;
+        info!("{state_name}: BIG Create Sync success.");
+
+        let bis_connections: Vec<_> = big_sync.bis_connections();
+
+        let mut big_sync_data = BigSyncData::<Backend> {
+            big_sync: big_sync.clone(),
+            conn_handle_to_bis_index: bis_connections
+                .iter()
+                .zip(bis_indices.indices())
+                .map(|(bis, idx)| (bis.conn_handle(), idx))
+                .collect(),
+            established_conn_handles: HashSet::new(),
+            config: config.clone(),
+        };
+
+        let big_lost_future = big_sync.on_lost();
+        pin!(big_lost_future);
+
+        for bis_connection in bis_connections {
+            let handle = bis_connection.conn_handle();
+            let path_params =
+                config.data_path_configuration.to_setup_params(DataPathDirection::Output);
+
+            select! {
+                res = bis_connection.setup_iso_data_path(path_params) => {
+                    res?;
+                    big_sync_data.established_conn_handles.insert(handle);
+                },
+                lost = &mut big_lost_future => {
+                    warn!("{state_name}: BIG Lost during setup: {lost:?}");
+                    return Err(IsoManagerError::Disconnected);
+                }
+            };
+        }
+        Ok(big_sync_data)
     }
 }
