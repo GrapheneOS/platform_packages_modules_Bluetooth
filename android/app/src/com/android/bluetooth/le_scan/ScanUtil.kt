@@ -554,7 +554,8 @@ object ScanUtil {
         "ScanSettings(mode=${ScanMode(scanMode)}" +
             ", reportDelayMs=$reportDelayMillis" +
             ", callbackType=${CallbackType(callbackType)}" +
-            ", resultType=${ResultType(scanResultType)})"
+            ", resultType=${ResultType(scanResultType)}" +
+            ", scanType=${Type(scanType)})"
 
     fun ScanFilter.toStringWithoutNullParam() = buildString {
         append("Filter: [")
