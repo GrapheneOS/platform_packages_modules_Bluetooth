@@ -668,13 +668,11 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
 
         Log.i(TAG, "connectAllEnabledProfiles: device=" + device + ", from " + getUidPidString());
-        MetricsLogger.getInstance()
-                .logBluetoothEvent(
-                        device,
-                        BluetoothStatsLog
-                                .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__INITIATOR_CONNECTION,
-                        BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START,
-                        source.getUid());
+        int eventType =
+                BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__INITIATOR_CONNECTION;
+        int state = BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START;
+        MetricsLogger.getInstance().logBluetoothEvent(device, eventType, state, source.getUid());
 
         if (Flags.hapOnMainLooper()) {
             return service.syncPost(
@@ -888,7 +886,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         service.addAssociatedPackage(device, source.getPackageName());
         service.getRemoteDevices().fetchUuids(device, transport);
-        MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_REQUEST, 1);
+        logFetchUuidsMetric(device, transport, source.getUid());
         return true;
     }
 
@@ -917,7 +915,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         service.addAssociatedPackage(device, source.getPackageName());
         service.getRemoteDevices().fetchUuids(device, transport);
-        MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_REQUEST, 1);
+        logFetchUuidsMetric(device, transport, source.getUid());
         return true;
     }
 
@@ -2107,5 +2105,20 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
         BondStatus bondStatus = service.getBondStatus(device, transport);
         return bondStatus != null ? bondStatus.getParcel() : null;
+    }
+
+    private static void logFetchUuidsMetric(BluetoothDevice device, int transport, int uid) {
+        MetricsLogger.getInstance().cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_REQUEST, 1);
+
+        int state = BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__STATE_UNKNOWN;
+        if (transport == TRANSPORT_LE) {
+            state = BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__LE;
+        } else if (transport == TRANSPORT_BREDR) {
+            state = BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__CLASSIC;
+        }
+        int eventType =
+                BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__FETCH_UUIDS_WITH_SDP;
+        MetricsLogger.getInstance().logBluetoothEvent(device, eventType, state, uid);
     }
 }
