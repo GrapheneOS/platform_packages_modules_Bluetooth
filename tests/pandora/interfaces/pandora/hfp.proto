@@ -35,6 +35,9 @@ service HFP {
   rpc AnswerCallAsHandsfree(AnswerCallAsHandsfreeRequest) returns (AnswerCallAsHandsfreeResponse);
   // End a call from a peer device (as a handsfree)
   rpc EndCallAsHandsfree(EndCallAsHandsfreeRequest) returns (EndCallAsHandsfreeResponse);
+  // Release a specific call identified by its index
+  rpc ReleaseCallByIndexAsHandsfree(ReleaseCallByIndexAsHandsfreeRequest)
+      returns (ReleaseCallByIndexAsHandsfreeResponse);
   // Decline an incoming call from a peer device (as a handsfree)
   rpc DeclineCallAsHandsfree(DeclineCallAsHandsfreeRequest)
       returns (DeclineCallAsHandsfreeResponse);
@@ -147,6 +150,13 @@ message EndCallAsHandsfreeRequest {
 }
 
 message EndCallAsHandsfreeResponse {}
+
+message ReleaseCallByIndexAsHandsfreeRequest {
+  Connection connection = 1;
+  int32 index = 2;
+}
+
+message ReleaseCallByIndexAsHandsfreeResponse {}
 
 message DeclineCallAsHandsfreeRequest {
   Connection connection = 1;

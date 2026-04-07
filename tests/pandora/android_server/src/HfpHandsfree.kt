@@ -121,6 +121,20 @@ class HfpHandsfree(val context: Context) : HFPImplBase(), Closeable {
         }
     }
 
+    override fun releaseCallByIndexAsHandsfree(
+        request: ReleaseCallByIndexAsHandsfreeRequest,
+        responseObserver: StreamObserver<ReleaseCallByIndexAsHandsfreeResponse>,
+    ) {
+        grpcUnary(scope, responseObserver) {
+            val device = request.connection.toBluetoothDevice(bluetoothAdapter)
+            bluetoothHfpClient
+                .getCurrentCalls(device)
+                .firstOrNull { it.id == request.index }
+                ?.let { bluetoothHfpClient.terminateCall(device, it) }
+            ReleaseCallByIndexAsHandsfreeResponse.getDefaultInstance()
+        }
+    }
+
     override fun consultCallByIndexAsHandsfree(
         request: ConsultCallByIndexAsHandsfreeRequest,
         responseObserver: StreamObserver<ConsultCallByIndexAsHandsfreeResponse>,
