@@ -40,7 +40,6 @@
 
 #include "bta/dm/bta_dm_device_search.h"
 #include "bta/dm/bta_dm_disc.h"
-#include "bta/dm/bta_dm_gatt_client.h"
 #include "bta/dm/bta_dm_int.h"
 #include "bta/dm/bta_dm_pm_offload.h"
 #include "bta/dm/bta_dm_sec_int.h"
@@ -70,7 +69,6 @@
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_inq.h"
 #include "stack/include/btm_status.h"
-#include "stack/include/gatt_api.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/main_thread.h"
 #include "stack/include/stack_le_connection.h"

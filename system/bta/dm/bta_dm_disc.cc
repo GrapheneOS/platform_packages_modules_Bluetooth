@@ -35,13 +35,11 @@
 #include "btif/include/btif_storage.h"
 #include "common/circular_buffer.h"
 #include "device/include/interop.h"
-#include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
 #include "osi/include/allocator.h"
 #include "osi/include/osi.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/include/bt_name.h"
-#include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_log_history.h"
 #include "stack/include/gap_api.h"  // GAP_BleReadPeerPrefConnParams

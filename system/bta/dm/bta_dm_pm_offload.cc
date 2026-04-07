@@ -30,7 +30,6 @@
 #include <memory>
 
 #include "bluetooth/types/address.h"
-#include "bta/dm/bta_dm_int.h"
 #include "bta/dm/sniff_offload/sniff_offload.h"
 #include "bta/dm/sniff_offload/sniff_offload_config_reader.h"
 #include "bta/dm/sniff_offload/sniff_offload_structs.h"

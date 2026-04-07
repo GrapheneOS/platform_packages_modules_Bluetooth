@@ -30,7 +30,6 @@
 #include "btif/include/btif_config.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
-#include "device/include/interop_config.h"
 #include "internal_include/bt_target.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_log_history.h"
