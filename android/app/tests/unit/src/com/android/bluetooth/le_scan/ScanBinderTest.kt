@@ -81,6 +81,7 @@ class ScanBinderTest {
     @Mock private lateinit var permissionManager: PermissionManager
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var scanController: ScanController
+    @Mock private lateinit var scannerCallback: IScannerCallback
 
     private val context = InstrumentationRegistry.getInstrumentation().context
     private val device = getTestDevice(89)
@@ -119,74 +120,69 @@ class ScanBinderTest {
 
     @Test
     fun registerAndStartScan() {
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
 
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
         // The callback should not be invoked directly by the binder in the success path
-        verify(callback, never()).onScannerRegistered(any<Int>(), any<Int>())
+        verify(scannerCallback, never()).onScannerRegistered(any<Int>())
     }
 
     @Test
     @DisableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
     fun registerAndStartScan_withoutLocationPermission() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
 
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_EARLY_REJECT_UNAUTHORIZED_SCANS)
     fun registerAndStartScan_withoutLocationPermission_failsRegistration() {
         doReturn(false).whenever(locationManager).isLocationEnabledForUser(any())
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
 
         // Ensure we fast-fail and invoke the callback without calling registerAndStartScan
-        verify(callback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED, -1)
+        verify(scannerCallback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), any(), any(), any())
     }
 
     @Test
     fun registerAndStartScan_afterCleanup_failsRegistration() {
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
         binder.cleanup()
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
 
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), eq(true), any(), any())
-        verify(callback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED, -1)
+        verify(scannerCallback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
     }
 
     @Test
     fun registerAndStartScan_withDefaultSettings_doesNotEnforcePrivilegedPermission() {
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
         verify(adapterService, never()).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
@@ -196,15 +192,14 @@ class ScanBinderTest {
         doReturn(PERMISSION_GRANTED)
             .whenever(adapterService)
             .checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED)
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
     }
 
     @Test
@@ -213,13 +208,12 @@ class ScanBinderTest {
         doReturn(PERMISSION_SOFT_DENIED)
             .whenever(adapterService)
             .checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED)
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
-        verify(callback).onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR, -1)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        verify(scannerCallback).onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR)
         verify(adapterService, never())
             .enforceCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED), any())
         verify(scanController, never())
@@ -228,21 +222,19 @@ class ScanBinderTest {
 
     @Test
     fun registerAndStartScan_withAmbientDiscoveryMode_enforcesPrivilegedPermission() {
-        val callback = mock<IScannerCallback>()
         val settings =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY).build()
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
     }
 
     @Test
     fun registerAndStartScan_withBatchScanFull_doesNotEnforcePrivilegedPermission() {
-        val callback = mock<IScannerCallback>()
         val settings =
             ScanSettings.Builder()
                 .setReportDelay(1000)
@@ -251,15 +243,14 @@ class ScanBinderTest {
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
         verify(adapterService, never()).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
     }
 
     @Test
     fun registerAndStartScan_withBatchScanTruncated_enforcesPrivilegedPermission() {
-        val callback = mock<IScannerCallback>()
         val settings =
             ScanSettings.Builder()
                 .setReportDelay(1000)
@@ -268,10 +259,10 @@ class ScanBinderTest {
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(callback, settings, filters, workSource, source)
+        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(callback, workSource, source, true, settings, filters)
+            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
     }
 
     @Test
@@ -279,15 +270,21 @@ class ScanBinderTest {
     fun registerAndStartScan_withHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
-        val callback = mock<IScannerCallback>()
         doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
         doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
             .whenever(adapterService)
             .numOfOffloadedScanFilterSupported
 
-        binder.registerAndStartScan(callback, settings, listOf(), null, source)
+        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
         verify(scanController)
-            .registerAndStartScan(eq(callback), anyOrNull(), eq(source), any(), eq(settings), any())
+            .registerAndStartScan(
+                eq(scannerCallback),
+                anyOrNull(),
+                eq(source),
+                any(),
+                eq(settings),
+                any(),
+            )
     }
 
     @Test
@@ -295,11 +292,11 @@ class ScanBinderTest {
     fun registerAndStartScan_noHardwareResources_failsOutOfHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
-        val callback = mock<IScannerCallback>()
         doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
 
-        binder.registerAndStartScan(callback, settings, listOf(), null, source)
-        verify(callback).onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES, -1)
+        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        verify(scannerCallback)
+            .onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), any(), any(), any())
     }
@@ -310,14 +307,14 @@ class ScanBinderTest {
             .whenever(adapterService)
             .offloadedTransportDiscoveryDataScanSupported
 
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val transportBlockFilter = mock<TransportBlockFilter>()
         val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
         val filters = listOf(filter)
 
-        binder.registerAndStartScan(callback, settings, filters, null, source)
-        verify(scanController).registerAndStartScan(callback, null, source, true, settings, filters)
+        binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
+        verify(scanController)
+            .registerAndStartScan(scannerCallback, null, source, true, settings, filters)
     }
 
     @Test
@@ -326,32 +323,27 @@ class ScanBinderTest {
             .whenever(adapterService)
             .offloadedTransportDiscoveryDataScanSupported
 
-        val callback = mock<IScannerCallback>()
         val settings = ScanSettings.Builder().build()
         val transportBlockFilter = mock<TransportBlockFilter>()
         val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
         val filters = listOf(filter)
 
         assertThrows(IllegalArgumentException::class.java) {
-            binder.registerAndStartScan(callback, settings, filters, null, source)
+            binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
         }
     }
 
     @Test
     fun unregisterScanner() {
-        val scannerId = 1
-
-        binder.unregisterScanner(scannerId, source)
-        verify(scanController).unregisterScanner(scannerId)
+        binder.unregisterScanner(scannerCallback, source)
+        verify(scanController).unregisterScanner(scannerCallback)
     }
 
     @Test
     fun unregisterScanner_afterCleanup_doesNothing() {
-        val scannerId = 1
-
         binder.cleanup()
-        binder.unregisterScanner(scannerId, source)
-        verify(scanController, never()).unregisterScanner(scannerId)
+        binder.unregisterScanner(scannerCallback, source)
+        verify(scanController, never()).unregisterScanner(scannerCallback)
     }
 
     @Test
@@ -395,10 +387,8 @@ class ScanBinderTest {
 
     @Test
     fun stopScan() {
-        val scannerId = 1
-
-        binder.stopScan(scannerId, source)
-        verify(scanController).stopScan(scannerId)
+        binder.stopScan(scannerCallback, source)
+        verify(scanController).stopScan(scannerCallback)
     }
 
     @Test
@@ -411,10 +401,8 @@ class ScanBinderTest {
 
     @Test
     fun flushPendingBatchResults() {
-        val scannerId = 1
-
-        binder.flushPendingBatchResults(scannerId, source)
-        verify(scanController).flushPendingBatchResults(scannerId)
+        binder.flushPendingBatchResults(scannerCallback, source)
+        verify(scanController).flushPendingBatchResults(scannerCallback)
     }
 
     @Test

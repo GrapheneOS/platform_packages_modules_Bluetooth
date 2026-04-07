@@ -346,15 +346,13 @@ public class BassClientService extends ConnectableProfile {
             new BluetoothEventLogger(LOG_NB_EVENTS, TAG + " event log");
 
     private class BassScanCallbackWrapper extends IScannerCallback.Stub {
-        private static final int SCANNER_ID_NOT_INITIALIZED = -2;
-        private static final int SCANNER_ID_INITIALIZING = -1;
-
         private final List<ScanFilter> mBaasUuidFilters = new ArrayList<>();
-        private int mScannerId = SCANNER_ID_NOT_INITIALIZED;
+        private boolean mIsScanning = false;
+        private boolean mIsScannerInitializing = false;
 
         void registerAndStartScan(List<ScanFilter> filters) {
             synchronized (this) {
-                if (mScannerId == SCANNER_ID_INITIALIZING) {
+                if (mIsScannerInitializing) {
                     Log.d(TAG, "registerAndStartScan: Scanner is already initializing");
                     if (mIsForegroundScan) {
                         mCallbacks.notifySearchStartFailed(
@@ -379,7 +377,7 @@ public class BassClientService extends ConnectableProfile {
                                     .build());
                 }
 
-                mScannerId = SCANNER_ID_INITIALIZING;
+                mIsScannerInitializing = true;
                 var source = getAttributionSource();
 
                 ScanSettings settings =
@@ -397,44 +395,45 @@ public class BassClientService extends ConnectableProfile {
 
         void stopScanAndUnregister() {
             synchronized (this) {
-                final var scannerIdToStop = mScannerId;
                 runOnScanThread(
                         () -> {
-                            mScanController.stopScan(scannerIdToStop);
-                            mScanController.unregisterScanner(scannerIdToStop);
+                            mScanController.stopScan(this);
+                            mScanController.unregisterScanner(this);
                         });
                 mBaasUuidFilters.clear();
-                mScannerId = SCANNER_ID_NOT_INITIALIZED;
+                mIsScanning = false;
+                mIsScannerInitializing = false;
             }
         }
 
         boolean isBroadcastAudioAnnouncementScanActive() {
             synchronized (this) {
-                return mScannerId >= 0;
+                return mIsScanning;
             }
         }
 
         boolean isBroadcastAudioAnnouncementScanInitializing() {
             synchronized (this) {
-                return mScannerId == SCANNER_ID_INITIALIZING;
+                return mIsScannerInitializing;
             }
         }
 
         @Override
-        public void onScannerRegistered(int status, int scannerId) {
-            Log.d(TAG, "onScannerRegistered: Status: " + status + ", id:" + scannerId);
+        public void onScannerRegistered(int status) {
+            Log.d(TAG, "onScannerRegistered: Status: " + status);
             synchronized (this) {
+                mIsScannerInitializing = false;
                 if (status != ScanCallback.NO_ERROR) {
                     Log.e(TAG, "onScannerRegistered: Scanner registration failed: " + status);
                     if (mIsForegroundScan) {
                         mCallbacks.notifySearchStartFailed(BluetoothStatusCodes.ERROR_UNKNOWN);
                     }
-                    mScannerId = SCANNER_ID_NOT_INITIALIZED;
+                    mIsScanning = false;
                     mIsForegroundScan = false;
                     mIsBackgroundScan = false;
                     return;
                 }
-                mScannerId = scannerId;
+                mIsScanning = true;
 
                 // `ScanController#onScannerRegistered` starts the scan for us
                 if (mIsForegroundScan) {
@@ -447,7 +446,7 @@ public class BassClientService extends ConnectableProfile {
         public void onScanResult(ScanResult result) {
             Log.d(TAG, "onScanResult:" + result);
             synchronized (this) {
-                if (mScannerId < 0) {
+                if (!mIsScanning) {
                     Log.d(TAG, "onScanResult: Ignoring result as scan stopped.");
                     return;
                 }
@@ -533,11 +532,12 @@ public class BassClientService extends ConnectableProfile {
         public void onScanManagerErrorCallback(int errorCode) {
             Log.d(TAG, "onScanManagerErrorCallback: errorCode = " + errorCode);
             synchronized (this) {
-                if (mScannerId < 0) {
+                if (!mIsScanning) {
                     return;
                 }
             }
-            mScannerId = SCANNER_ID_NOT_INITIALIZED;
+            mIsScanning = false;
+            mIsScannerInitializing = false;
             mIsBackgroundScan = false;
             mIsForegroundScan = false;
             informConnectedDeviceAboutScanOffloadStop();

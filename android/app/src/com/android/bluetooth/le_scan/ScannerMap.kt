@@ -157,6 +157,9 @@ class ScannerMap(
 
     fun getByUuid(uuid: UUID) = findBy("UUID=$uuid") { it.uuid == uuid }
 
+    fun getByCallback(callback: IScannerCallback) =
+        findBy("callback=$callback") { it.callback?.asBinder() == callback.asBinder() }
+
     fun getByPendingIntent(pendingIntent: PendingIntent) =
         findBy("pendingIntent=$pendingIntent") { it.pendingIntent == pendingIntent }
 

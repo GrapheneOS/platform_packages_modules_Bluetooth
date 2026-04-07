@@ -2272,25 +2272,21 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private class AudioServerScanCallback extends IScannerCallback.Stub {
-        // See BluetoothLeScanner.BleScanCallbackWrapper.mScannerId
-        static final int SCANNER_NOT_INITIALIZED = -2;
-        static final int SCANNER_INITIALIZING = -1;
-        int mScannerId = SCANNER_NOT_INITIALIZED;
+        private boolean mIsScanning = false;
+        private boolean mIsScannerInitializing = false;
 
         synchronized void startBackgroundScan() {
-            if (mScannerId >= 0) {
-                Log.i(
-                        TAG,
-                        "startBackgroundScan: Scanner is already registered with id " + mScannerId);
+            if (mIsScanning) {
+                Log.i(TAG, "startBackgroundScan: Scanner is already registered");
                 return;
             }
 
-            if (mScannerId == SCANNER_INITIALIZING) {
+            if (mIsScannerInitializing) {
                 Log.i(TAG, "startBackgroundScan: Scanner is already initializing");
                 return;
             }
 
-            mScannerId = SCANNER_INITIALIZING;
+            mIsScannerInitializing = true;
             var source = getAttributionSource();
 
             ScanFilter filter =
@@ -2311,27 +2307,28 @@ public class LeAudioService extends ConnectableProfile {
         }
 
         synchronized void stopBackgroundScan() {
-            if (mScannerId < 0) {
-                Log.d(TAG, "Scanner is not running (mScannerId=" + mScannerId + ")");
+            if (!mIsScanning) { // TODO we should also stop the scan if it is being initialized
+                Log.d(TAG, "Scanner is not running");
                 return;
             }
-            final var scannerIdToStop = mScannerId;
+            mIsScanning = false;
+            mIsScannerInitializing = false;
             mScanController.doOnScanThread(
                     () -> {
-                        mScanController.stopScan(scannerIdToStop);
-                        mScanController.unregisterScanner(scannerIdToStop);
+                        mScanController.stopScan(this);
+                        mScanController.unregisterScanner(this);
                     });
-            mScannerId = SCANNER_NOT_INITIALIZED;
         }
 
         @Override
-        public synchronized void onScannerRegistered(int status, int scannerId) {
-            Log.d(TAG, "onScannerRegistered: status: " + status + ", id:" + scannerId);
+        public synchronized void onScannerRegistered(int status) {
+            Log.d(TAG, "onScannerRegistered: status: " + status);
+            mIsScannerInitializing = false;
             if (status != ScanCallback.NO_ERROR) {
-                mScannerId = SCANNER_NOT_INITIALIZED;
+                mIsScanning = false;
                 return;
             }
-            mScannerId = scannerId;
+            mIsScanning = true;
 
             // `ScanController#onScannerRegistered` starts the scan for us
         }

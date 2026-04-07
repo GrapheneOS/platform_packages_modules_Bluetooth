@@ -480,9 +480,7 @@ public final class BluetoothLeScanner {
         @Nullable private final WorkSource mWorkSource;
         @NonNull private final ScanCallback mCallback;
 
-        // 0: not registered
-        // > 0: registered and scan started
-        private int mScannerId;
+        private boolean mIsRegistered;
 
         BleScanCallbackWrapper(
                 @NonNull IBluetoothScan bluetoothScan,
@@ -495,7 +493,6 @@ public final class BluetoothLeScanner {
             mSettings = settings;
             mWorkSource = workSource;
             mCallback = scanCallback;
-            mScannerId = 0;
         }
 
         // The permission {@link android.Manifest.permission#UPDATE_DEVICE_STATS} is required by
@@ -520,29 +517,29 @@ public final class BluetoothLeScanner {
         @RequiresPermission(BLUETOOTH_SCAN)
         void stopLeScan() {
             synchronized (this) {
-                if (mScannerId <= 0) {
-                    Log.e(TAG, "stopLeScan(): Error state, mScannerId=" + mScannerId);
+                if (!mIsRegistered) {
+                    Log.e(TAG, "stopLeScan(): Error state, mIsRegistered=false");
                     return;
                 }
                 try {
-                    mScan.stopScan(mScannerId, mSource);
-                    mScan.unregisterScanner(mScannerId, mSource);
+                    mScan.stopScan(this, mSource);
+                    mScan.unregisterScanner(this, mSource);
                 } catch (RemoteException e) {
                     Log.e(TAG, "stopLeScan(): Failed to stop scan and unregister", e);
                 }
-                mScannerId = -1;
+                mIsRegistered = false;
             }
         }
 
         @RequiresPermission(BLUETOOTH_SCAN)
         void flushPendingBatchResults() {
             synchronized (this) {
-                if (mScannerId <= 0) {
-                    Log.e(TAG, "flushPendingBatchResults(): Error state, mScannerId=" + mScannerId);
+                if (!mIsRegistered) {
+                    Log.e(TAG, "flushPendingBatchResults(): Error state, mIsRegistered=false");
                     return;
                 }
                 try {
-                    mScan.flushPendingBatchResults(mScannerId, mSource);
+                    mScan.flushPendingBatchResults(this, mSource);
                 } catch (RemoteException e) {
                     Log.e(TAG, "flushPendingBatchResults(): Failed to get pending scan results", e);
                 }
@@ -551,13 +548,12 @@ public final class BluetoothLeScanner {
 
         /** Application interface registered - app is ready to go */
         @Override
-        public void onScannerRegistered(int status, int scannerId) {
-            String header =
-                    "onScannerRegistered(status=" + status + ", scannerId=" + scannerId + "): ";
-            Log.d(TAG, header + "mScannerId=" + mScannerId);
+        public void onScannerRegistered(int status) {
+            String header = "onScannerRegistered(status=" + status + "): ";
+            Log.d(TAG, header + "mIsRegistered=" + mIsRegistered);
             synchronized (this) {
                 if (status == ScanCallback.NO_ERROR) {
-                    mScannerId = scannerId;
+                    mIsRegistered = true;
                 } else {
                     // If scanning too frequently, don't report anything to the app.
                     if (status == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
@@ -580,12 +576,12 @@ public final class BluetoothLeScanner {
             if (VDBG) {
                 Log.d(TAG, "onScanResult(): " + scanResult.toString());
             } else if (Log.isLoggable(TAG, Log.DEBUG)) {
-                Log.d(TAG, "onScanResult(): mScannerId=" + mScannerId);
+                Log.d(TAG, "onScanResult(): mIsRegistered=" + mIsRegistered);
             }
 
             // Check null in case the scan has been stopped
             synchronized (this) {
-                if (mScannerId <= 0) {
+                if (!mIsRegistered) {
                     if (Log.isLoggable(TAG, Log.DEBUG)) {
                         Log.d(TAG, "onScanResult(): Ignoring result as scan stopped");
                     }
@@ -616,7 +612,7 @@ public final class BluetoothLeScanner {
 
             // Check null in case the scan has been stopped
             synchronized (this) {
-                if (mScannerId <= 0) {
+                if (!mIsRegistered) {
                     return;
                 }
             }
@@ -633,7 +629,7 @@ public final class BluetoothLeScanner {
                 Log.d(TAG, "onScanManagerErrorCallback(): errorCode=" + errorCode);
             }
             synchronized (this) {
-                if (mScannerId <= 0) {
+                if (!mIsRegistered) {
                     return;
                 }
             }
