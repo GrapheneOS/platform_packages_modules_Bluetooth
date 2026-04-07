@@ -151,14 +151,6 @@ tGATT_STATUS BTA_GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_id,
     return GATT_ERROR;
   }
 
-  tGATT_IF gatt_if;
-  RawAddress remote_bda;
-  tBT_TRANSPORT transport;
-  if (!GATT_GetConnectionInfor(conn_id, &gatt_if, remote_bda, &transport)) {
-    log::error("Unknown connection_id=0x{:x} fail sending notification", conn_id);
-    return GATT_ERROR;
-  }
-
   if (need_confirm) {
     return GATTS_HandleValueIndication(conn_id, attr_id, value.size(), value.data());
   } else {

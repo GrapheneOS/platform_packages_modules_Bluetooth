@@ -471,7 +471,7 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
   log::verbose("");
   if ((p_reg == NULL) || (p_tcb == NULL)) {
     log::error("Unknown  conn_id=0x{:x}", conn_id);
-    return GATT_ILLEGAL_PARAMETER;
+    return GATT_ERROR;
   }
 
   if (!GATT_HANDLE_IS_VALID(attr_handle)) {
@@ -575,7 +575,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
 
   if ((p_reg == NULL) || (p_tcb == NULL)) {
     log::error("Unknown  conn_id: {}", conn_id);
-    return GATT_ILLEGAL_PARAMETER;
+    return GATT_ERROR;
   }
 
   if (!GATT_HANDLE_IS_VALID(attr_handle)) {
