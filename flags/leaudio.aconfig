@@ -12,6 +12,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_fix_update_available_context_type"
+    namespace: "bluetooth"
+    description: "Fix update available context type to java"
+    bug: "500312116"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_improve_state_machine_invalid_status"
     namespace: "bluetooth"
     description: "Improve handling state machine internal invalid status"
