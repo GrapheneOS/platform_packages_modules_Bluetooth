@@ -716,11 +716,10 @@ object Util {
      */
     @JvmStatic
     @RequiresPermission(BLUETOOTH_ADVERTISE)
-    fun enforceAdvertisePermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceAdvertisePermissionForDataDelivery(
         source: AttributionSource,
         message: String,
-    ) = context.enforcePermissionForDataDelivery(BLUETOOTH_ADVERTISE, source, message)
+    ) = enforcePermissionForDataDelivery(BLUETOOTH_ADVERTISE, source, message)
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns
