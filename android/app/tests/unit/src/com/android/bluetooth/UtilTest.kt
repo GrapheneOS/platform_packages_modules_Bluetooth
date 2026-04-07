@@ -38,6 +38,8 @@ import com.android.bluetooth.Util.checkCallerHasFineLocation
 import com.android.bluetooth.Util.checkCallerHasWriteSmsPermission
 import com.android.bluetooth.Util.checkCallerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkProfileAvailable
+import com.android.bluetooth.Util.enforceAdvertisePermissionForDataDelivery
+import com.android.bluetooth.Util.enforceConnectPermissionForPreflight
 import com.android.bluetooth.Util.formatSimple
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService
@@ -111,9 +113,9 @@ class UtilTest {
     fun checkPermissionMethod_doesNotCrash() {
         try {
             val source = context.attributionSource
-            Util.enforceAdvertisePermissionForDataDelivery(context, source, "message")
+            context.enforceAdvertisePermissionForDataDelivery(source, "message")
             context.checkCallerHasWriteSmsPermission()
-            Util.enforceConnectPermissionForPreflight(context, source)
+            context.enforceConnectPermissionForPreflight(source)
         } catch (e: SecurityException) {
             // SecurityException could happen.
         }

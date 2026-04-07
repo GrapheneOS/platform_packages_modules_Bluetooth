@@ -27,6 +27,7 @@ import android.content.AttributionSource
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.checkCallerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkProfileAvailable
+import com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 
 internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
@@ -51,7 +52,7 @@ internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
             service == null ||
                 !service.checkProfileAvailable(TAG) ||
                 !service.checkCallerIsSystemOrActiveOrManagedUser(TAG) ||
-                !Util.enforceConnectPermissionForDataDelivery(service, source, TAG)
+                !service.enforceConnectPermissionForDataDelivery(source, TAG)
         ) {
             return null
         }

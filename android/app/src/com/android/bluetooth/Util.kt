@@ -535,22 +535,26 @@ object Util {
         }
 
     /** Returns `true` if the caller holds [NETWORK_SETTINGS] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
     fun Context.checkCallerHasNetworkSettingsPermission() =
         checkCallerHasPermission(NETWORK_SETTINGS)
 
     /** Returns `true` if the caller holds [NETWORK_SETUP_WIZARD] */
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
     fun Context.checkCallerHasNetworkSetupWizardPermission() =
         checkCallerHasPermission(NETWORK_SETUP_WIZARD)
 
     /** Returns `true` if the caller holds [RADIO_SCAN_WITHOUT_LOCATION] */
     @JvmStatic
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     fun Context.checkCallerHasScanWithoutLocationPermission() =
         checkCallerHasPermission(RADIO_SCAN_WITHOUT_LOCATION)
 
     /** Returns `true` if the caller holds [BLUETOOTH_PRIVILEGED] */
     @JvmStatic
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     fun Context.checkCallerHasPrivilegedPermission() =
         checkCallerHasPermission(BLUETOOTH_PRIVILEGED)
 
@@ -572,7 +576,9 @@ object Util {
     }
 
     /** Returns `true` if the caller holds [WRITE_SMS] */
-    @JvmStatic fun Context.checkCallerHasWriteSmsPermission() = checkCallerHasPermission(WRITE_SMS)
+    @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
+    @JvmStatic
+    fun Context.checkCallerHasWriteSmsPermission() = checkCallerHasPermission(WRITE_SMS)
 
     @PermissionMethod
     private fun Context.checkCallerHasPermission(@PermissionName permission: String) =
@@ -710,11 +716,10 @@ object Util {
      */
     @JvmStatic
     @RequiresPermission(BLUETOOTH_ADVERTISE)
-    fun enforceAdvertisePermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceAdvertisePermissionForDataDelivery(
         source: AttributionSource,
         message: String,
-    ) = enforcePermissionForDataDelivery(context, BLUETOOTH_ADVERTISE, source, message)
+    ) = enforcePermissionForDataDelivery(BLUETOOTH_ADVERTISE, source, message)
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns
@@ -727,8 +732,7 @@ object Util {
     @JvmOverloads
     @JvmStatic
     @RequiresPermission(BLUETOOTH_CONNECT)
-    fun enforceConnectPermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceConnectPermissionForDataDelivery(
         source: AttributionSource,
         tagOrMessage: String,
         method: String? = null,
@@ -738,7 +742,7 @@ object Util {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
         val message = if (method == null) tagOrMessage else "$tagOrMessage.$method()"
-        return enforcePermissionForDataDelivery(context, BLUETOOTH_CONNECT, source, message)
+        return enforcePermissionForDataDelivery(BLUETOOTH_CONNECT, source, message)
     }
 
     /**
@@ -751,12 +755,11 @@ object Util {
      */
     @JvmStatic
     @RequiresPermission(BLUETOOTH_SCAN)
-    fun enforceScanPermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceScanPermissionForDataDelivery(
         source: AttributionSource,
         tag: String,
         method: String,
-    ) = enforcePermissionForDataDelivery(context, BLUETOOTH_SCAN, source, "$tag.$method()")
+    ) = enforcePermissionForDataDelivery(BLUETOOTH_SCAN, source, "$tag.$method()")
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns
@@ -768,20 +771,18 @@ object Util {
     @JvmOverloads
     @JvmStatic
     @RequiresPermission(BLUETOOTH_CONNECT)
-    fun enforceConnectPermissionForPreflight(
-        context: Context,
+    fun Context.enforceConnectPermissionForPreflight(
         source: AttributionSource,
         allowPccBypass: Boolean = false,
     ): Boolean {
         if (isPccUid() && !allowPccBypass) {
             throw SecurityException("PCC UIDs are blocked by default from Bluetooth APIs.")
         }
-        return enforcePermissionForPreflight(context, BLUETOOTH_CONNECT, source)
+        return enforcePermissionForPreflight(BLUETOOTH_CONNECT, source)
     }
 
     @PermissionMethod
-    fun enforcePermissionForDataDelivery(
-        context: Context,
+    fun Context.enforcePermissionForDataDelivery(
         @PermissionName permission: String,
         source: AttributionSource,
         message: String?,
@@ -790,9 +791,8 @@ object Util {
             return true
         }
         val currentAttribution =
-            AttributionSource.Builder(context.attributionSource).setNext(source).build()
-        val permissionManager =
-            context.getSystemService(PermissionManager::class.java) ?: return false
+            AttributionSource.Builder(attributionSource).setNext(source).build()
+        val permissionManager = getSystemService(PermissionManager::class.java) ?: return false
         val result =
             permissionManager.checkPermissionForDataDeliveryFromDataSource(
                 permission,
@@ -813,13 +813,11 @@ object Util {
     }
 
     @PermissionMethod
-    private fun enforcePermissionForPreflight(
-        context: Context,
+    private fun Context.enforcePermissionForPreflight(
         @PermissionName permission: String,
         source: AttributionSource,
     ): Boolean {
-        val permissionManager =
-            context.getSystemService(PermissionManager::class.java) ?: return false
+        val permissionManager = getSystemService(PermissionManager::class.java) ?: return false
         val result = permissionManager.checkPermissionForPreflight(permission, source)
         if (result == PERMISSION_GRANTED) {
             return true
