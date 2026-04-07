@@ -751,12 +751,11 @@ object Util {
      */
     @JvmStatic
     @RequiresPermission(BLUETOOTH_SCAN)
-    fun enforceScanPermissionForDataDelivery(
-        context: Context,
+    fun Context.enforceScanPermissionForDataDelivery(
         source: AttributionSource,
         tag: String,
         method: String,
-    ) = context.enforcePermissionForDataDelivery(BLUETOOTH_SCAN, source, "$tag.$method()")
+    ) = enforcePermissionForDataDelivery(BLUETOOTH_SCAN, source, "$tag.$method()")
 
     /**
      * Returns `true` if the [BLUETOOTH_CONNECT] permission is granted for the calling app. Returns

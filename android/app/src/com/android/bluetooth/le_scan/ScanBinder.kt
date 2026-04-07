@@ -332,7 +332,7 @@ private fun ScanBinder.hasDisavowedLocationOrHasPermission(source: AttributionSo
 @RequiresPermission(BLUETOOTH_SCAN)
 private fun ScanBinder.getController(source: AttributionSource, method: String): ScanController? {
     if (!isAvailable) return null
-    if (!enforceScanPermissionForDataDelivery(adapterService, source, TAG, method)) return null
+    if (!adapterService.enforceScanPermissionForDataDelivery(source, TAG, method)) return null
     return scanController
 }
 
