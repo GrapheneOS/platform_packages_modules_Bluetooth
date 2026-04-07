@@ -55,6 +55,7 @@ import android.os.ParcelUuid;
 import android.os.SystemProperties;
 import android.util.Log;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
@@ -2053,6 +2054,24 @@ public class RemoteDevices {
             Integer pairingVariant) {
         String address = device.getAddress();
 
+        mAdapterService
+                .getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "onBondStateChange: newState="
+                                + BondStateMachine.bondStateToString(newState)
+                                + " transport="
+                                + Util.transportToString(transport)
+                                + " pairingAlgorithm="
+                                + (pairingAlgorithm != null
+                                        ? Util.pairingAlgorithmToString(pairingAlgorithm)
+                                        : "null")
+                                + " pairingVariant="
+                                + (pairingVariant != null
+                                        ? Util.pairingVariantToString(pairingVariant)
+                                        : "null"));
+
         if (newState == BluetoothDevice.BOND_NONE) {
             removeDeviceProperties(address);
         } else if (newState == BluetoothDevice.BOND_BONDED) {
@@ -2064,18 +2083,6 @@ public class RemoteDevices {
                 return;
             }
 
-            Log.i(
-                    TAG,
-                    "onBondStateChange: device="
-                            + device
-                            + " newState="
-                            + newState
-                            + " transport="
-                            + Util.transportToString(transport)
-                            + " pairingAlgorithm="
-                            + Util.pairingAlgorithmToString(pairingAlgorithm)
-                            + " pairingVariant="
-                            + Util.pairingVariantToString(pairingVariant));
             DeviceProperties deviceProperties = getDeviceProperties(device);
             if (deviceProperties != null) {
                 deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
@@ -2097,12 +2104,9 @@ public class RemoteDevices {
             return;
         }
 
-        Log.i(
-                TAG,
-                "keyMissingCallback device: "
-                        + device
-                        + ", reason: "
-                        + Util.bondLossReasonToString(reason));
+        mAdapterService
+                .getBondingLogger()
+                .logi(TAG, device, "keyMissingCallback: " + Util.bondLossReasonToString(reason));
 
         // Log transition to key missing state, if the key missing count is 0 which indicates
         // that the device is bonded until now.
@@ -2159,9 +2163,9 @@ public class RemoteDevices {
         deviceProperties.setLastBondLossReason(Optional.of(reason));
         if (reason == BluetoothDevice.BOND_LOSS_REASON_BREDR_AUTH_FAILURE
                 || reason == BluetoothDevice.BOND_LOSS_REASON_LE_ENCRYPT_FAILURE) {
-            Log.i(
-                    TAG,
-                    "Bond loss is detected, initiating autonomous repairing for device: " + device);
+            mAdapterService
+                    .getBondingLogger()
+                    .logi(TAG, device, "keyMissingCallback: Initiating autonomous repairing");
 
             // If the create bond procedure fails, that will be detected in
             // BondStateMachine.createBond(). ACL disconnect will be initiated from that place

@@ -124,6 +124,7 @@ import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
@@ -285,6 +286,9 @@ public class AdapterService extends Service {
 
     private final BluetoothEventLogger mDeviceDiscoveryLogger =
             new BluetoothEventLogger(15, "Device Discovery Events");
+
+    private final BluetoothDeviceEventLogger mBondingLogger =
+            new BluetoothDeviceEventLogger(30, "Bonding Events");
 
     private final DeviceConfigListener mDeviceConfigListener = new DeviceConfigListener();
 
@@ -802,6 +806,10 @@ public class AdapterService extends Service {
 
     BluetoothEventLogger getDeviceDiscoveryLogger() {
         return mDeviceDiscoveryLogger;
+    }
+
+    BluetoothDeviceEventLogger getBondingLogger() {
+        return mBondingLogger;
     }
 
     public Optional<MediaAudioServer> getMediaAudioServer() {
@@ -3033,6 +3041,18 @@ public class AdapterService extends Service {
             OobData remoteP192Data,
             OobData remoteP256Data,
             String callingPackage) {
+        final int callingUid = Binder.getCallingUid();
+        mBondingLogger.logi(
+                TAG,
+                device,
+                "createBond: transport="
+                        + Util.transportToString(transport)
+                        + ", app="
+                        + callingPackage
+                        + " uid="
+                        + callingUid
+                        + " pid="
+                        + Binder.getCallingPid());
         DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
         int bondState = deviceProp != null ? deviceProp.getBondState() : BluetoothDevice.BOND_NONE;
 
@@ -3081,7 +3101,7 @@ public class AdapterService extends Service {
             return false;
         }
 
-        if (!isPackageNameAccurate(this, callingPackage, Binder.getCallingUid())) {
+        if (!isPackageNameAccurate(this, callingPackage, callingUid)) {
             return false;
         }
 
@@ -3129,6 +3149,16 @@ public class AdapterService extends Service {
     }
 
     boolean removeBond(BluetoothDevice device) {
+        final int callingUid = Binder.getCallingUid();
+        mBondingLogger.logi(
+                TAG,
+                device,
+                "removeBond: from app="
+                        + Util.appNameOrUnknown(this, callingUid)
+                        + " uid="
+                        + callingUid
+                        + " pid="
+                        + Binder.getCallingPid());
         String header = "removeBond(" + device + "): ";
         DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
         if (deviceProp == null) {
@@ -4770,6 +4800,7 @@ public class AdapterService extends Service {
         StringBuilder sb = new StringBuilder();
         mScanModeChanges.dump(sb);
         mDeviceDiscoveryLogger.dump(sb);
+        mBondingLogger.dump(sb);
         writer.println(sb);
 
         writer.println("Enabled Profile Services:");

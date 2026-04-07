@@ -39,6 +39,7 @@ import android.os.Message;
 import android.os.UserManager;
 import android.util.Log;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
@@ -559,15 +560,18 @@ public final class BondStateMachine extends StateMachine {
         intent.setFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         // Workaround for Android Auto until pre-accepting pairing requests is added.
         intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
-        logI(
-                "sendPairingRequestIntent: ACTION_PAIRING_REQUEST device="
-                        + device
-                        + ", variant="
-                        + Util.pairingVariantToString(variant)
-                        + ", pairingContext="
-                        + Util.pairingContextToString(pairingContext)
-                        + ", pairingAlgo="
-                        + Util.pairingAlgorithmToString(pairingAlgo));
+        mAdapterService
+                .getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "sendPairingRequestIntent: ACTION_PAIRING_REQUEST, variant="
+                                + Util.pairingVariantToString(variant)
+                                + ", pairingContext="
+                                + Util.pairingContextToString(pairingContext)
+                                + ", pairingAlgo="
+                                + Util.pairingAlgorithmToString(pairingAlgo));
+
         mAdapterService.sendOrderedBroadcast(
                 intent,
                 BLUETOOTH_CONNECT,
@@ -832,21 +836,27 @@ public final class BondStateMachine extends StateMachine {
         msg.getData().putInt(KEY_PAIRING_INITIATOR, pairingInitiator);
         msg.getData().putInt(KEY_HCI_REASON, hciReason);
 
-        logI(
-                "bondStateChangeCallback: Status:"
-                        + status
-                        + " Address:"
-                        + device
-                        + " Transport:"
-                        + Util.transportToString(transport)
-                        + " newState:"
-                        + bondStateToString(msg.arg1)
-                        + " pairingAlgorithm:"
-                        + (pairingAlgorithm != null
-                                ? Util.pairingAlgorithmToString(pairingAlgorithm)
-                                : "Unknown")
-                        + " hciReason:"
-                        + hciReason);
+        mAdapterService
+                .getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "bondStateChangeCallback: Status:"
+                                + status
+                                + " Transport:"
+                                + Util.transportToString(transport)
+                                + " State:"
+                                + bondStateToString(msg.arg1)
+                                + " pairingAlgorithm:"
+                                + (pairingAlgorithm != null
+                                        ? Util.pairingAlgorithmToString(pairingAlgorithm)
+                                        : "N/A")
+                                + " pairingVariant:"
+                                + (pairingVariant != null
+                                        ? Util.pairingVariantToString(pairingVariant)
+                                        : "N/A")
+                                + " hciReason:"
+                                + hciReason);
 
         sendMessage(msg);
     }
