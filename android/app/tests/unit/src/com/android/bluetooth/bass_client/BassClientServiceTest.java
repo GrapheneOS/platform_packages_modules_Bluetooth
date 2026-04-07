@@ -6387,7 +6387,6 @@ public class BassClientServiceTest {
      * group.
      */
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ADD_SOURCE_FROM_PEER_DEVICE)
     public void sinkBassStateReady_addNewSourceFromPeer() throws RemoteException {
         prepareConnectedDeviceGroup();
         doReturn(true).when(mLeAudioService).isPlaying(TEST_BROADCAST_ID);
@@ -6441,7 +6440,6 @@ public class BassClientServiceTest {
      * suspended.
      */
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_ADD_SOURCE_FROM_PEER_DEVICE)
     public void sinkBassStateReady_doNotAddNewSourceFromPeerIfSuspended() throws RemoteException {
         prepareConnectedDeviceGroup();
         doReturn(true).when(mLeAudioService).isPlaying(TEST_BROADCAST_ID);
