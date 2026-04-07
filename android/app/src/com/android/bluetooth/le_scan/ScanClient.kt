@@ -53,6 +53,7 @@ private constructor(
 
     var started = false
     var appDied = false
+    var startUseAllowanceTimestamp: Long? = null
 
     constructor(
         app: ScannerApp,

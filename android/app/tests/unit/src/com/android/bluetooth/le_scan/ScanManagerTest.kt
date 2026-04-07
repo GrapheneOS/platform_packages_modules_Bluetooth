@@ -69,6 +69,7 @@ import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_SCREEN_OFF_BALANCED_WIND
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_SCREEN_OFF_LOW_POWER_INTERVAL
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_MODE_SCREEN_OFF_LOW_POWER_WINDOW
 import com.android.bluetooth.le_scan.ScanUtil.convertAllowanceToRemainingTime
+import com.android.bluetooth.le_scan.ScanUtil.convertRealTimeToAllowance
 import com.android.bluetooth.le_scan.ScanUtil.getScanAllowance
 import com.android.bluetooth.metrics.MetricsLogger
 import com.android.bluetooth.mockGetSystemService
@@ -82,6 +83,9 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.time.Duration
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 import org.junit.After
 import org.junit.Before
@@ -530,6 +534,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testFilteredScanOutOfAllowance(@TestParameter isFiltered: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val scanModeMap =
             mapOf(
                 ScanSettings.SCAN_MODE_BALANCED to ScanSettings.SCAN_MODE_BALANCED,
@@ -545,17 +553,11 @@ class ScanManagerTest() {
             setScreenOn(true)
             // Create scan client
             val client = createScanClient(isFiltered, scanMode)
-            // Move time forward to clear any pending refill job
-            advanceTime(
-                ALLOWANCE_REFILL_WINDOW -
-                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance
-            )
-            this@ScanManagerTest.looper.dispatchAll()
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
@@ -575,12 +577,191 @@ class ScanManagerTest() {
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
+            // Move time forward to clear any pending refill job
+            advanceTime(
+                ALLOWANCE_REFILL_WINDOW -
+                    (timeProvider.elapsedRealtime() -
+                            client.appScanStats!!.scanAllowanceLedger.refillTimestamp)
+                        .milliseconds
+            )
+            this@ScanManagerTest.looper.dispatchAll()
         }
     }
 
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_connectingStateChange_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        doReturn(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
+            .whenever(adapterService)
+            .scanDowngradeDuration
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
+        startScan(client)
+
+        // Slightly advance time and set as connecting
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance += getScanAllowance() / 10
+        setConnectingState(true)
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+
+        // Advance time to trigger clear connecting state
+        advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
+        expectedSpentAllowance +=
+            convertRealTimeToAllowance(
+                client,
+                DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING.toMillis(),
+                scanMode,
+            )
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_startStopSecondScan_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
+        startScan(client)
+
+        // Slightly advance time and start a second scan
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance += getScanAllowance() / 10
+        val second_client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
+        startScan(second_client)
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        // There should be two record usage jobs when two scans are running
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(2)
+
+        // Slightly advance time and stop the second scan
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance += getScanAllowance() / 10
+        stopScan(second_client)
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_screenOffOn_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
+        startScan(client)
+
+        // Slightly advance time and turn off screen
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance +=
+            getScanAllowance() / 10 +
+                convertRealTimeToAllowance(
+                    client,
+                    ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
+                    scanMode,
+                )
+        setScreenOn(false)
+        // Advance time to trigger regular scan delayed screen off throttling
+        advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        if (isBatch) {
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
+        } else {
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
+        }
+
+        // Slightly advance time and turn on screen
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        // regular scan is lowered to SCAN_MODE_SCREEN_OFF when screen is off so no allowace is used
+        if (isBatch) {
+            expectedSpentAllowance += getScanAllowance() / 10
+        }
+        setScreenOn(true)
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance__appImportanceChange_recordUsage(@TestParameter isBatch: Boolean) {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, isBatch = isBatch)
+        startScan(client)
+
+        // Slightly advance time and set as background app
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance +=
+            getScanAllowance() / 10 +
+                convertRealTimeToAllowance(
+                    client,
+                    ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis(),
+                    scanMode,
+                )
+        setAppImportance(false, Binder.getCallingUid())
+        // Advance time to trigger regular scan delayed background throttling
+        advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        // There should be only one record usage job when only one scan is running
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
+
+        // Slightly advance time and set as foreground app
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance += getScanAllowance() / 10
+        setAppImportance(true, Binder.getCallingUid())
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+
+        // Slightly advance time and set as foreground UI, there should be no record usage jobs
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        expectedSpentAllowance += getScanAllowance() / 10
+        setAppImportance(
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
+            Binder.getCallingUid(),
+        )
+        assertThat(client.appScanStats!!.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceForNewScan() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         // Turn on screen
@@ -594,7 +775,8 @@ class ScanManagerTest() {
         scanManager.mScanThrottler.recordUsageRunnables!![client] = fakeStepDownRunnable
         scanManager.mHandler!!.postDelayed(
             fakeStepDownRunnable,
-            (convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2).inWholeMilliseconds,
+            (convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
+                .inWholeMilliseconds,
         )
         // Start the scan. This should remove the fake runnable and post a new one.
         startScan(client)
@@ -602,13 +784,13 @@ class ScanManagerTest() {
         // Verify that the new, real record usage runnable is in the map.
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
 
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
         // After restarting the scan, we can check that the initial record allowace usage message is
         // not triggered
         assertThat(looper.dispatchAll()).isEqualTo(0)
 
         // The next job should record allowance usage
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode) / 2)
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
 
         // Dispatching should now record allowance usage.
         looper.dispatchAll()
@@ -648,6 +830,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_recordUsageNotScheduled_noRefillJobScheduled() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         val scanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
@@ -666,6 +852,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_recordUsageNotRun_noRefillJobScheduled() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
@@ -696,6 +886,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceRefill_refillJobRun() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         // Set filtered scan flag
         val isFiltered = true
         var scannerCount = 0
@@ -720,7 +914,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so record usage message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(1)
@@ -733,7 +927,9 @@ class ScanManagerTest() {
             // Move time forward so refill message can be dispatched
             advanceTime(
                 ALLOWANCE_REFILL_WINDOW -
-                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance
+                    (timeProvider.elapsedRealtime() -
+                            client.appScanStats!!.scanAllowanceLedger.refillTimestamp)
+                        .milliseconds
             )
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(scannerCount)
@@ -750,7 +946,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanWithLargeAllowance(@TestParameter isFiltered: Boolean) {
-        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, 24 * 60 * 60) // 24h
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            24.hours.inWholeSeconds.toInt(),
+        )
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             scannerId += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
@@ -761,14 +960,16 @@ class ScanManagerTest() {
             // Move time forward to clear any pending refill job
             advanceTime(
                 ALLOWANCE_REFILL_WINDOW -
-                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance
+                    (timeProvider.elapsedRealtime() -
+                            client.appScanStats!!.scanAllowanceLedger.refillTimestamp)
+                        .milliseconds
             )
             this@ScanManagerTest.looper.dispatchAll()
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Allowance is refilled right after record allowance usage
@@ -797,7 +998,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
@@ -828,7 +1029,7 @@ class ScanManagerTest() {
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
@@ -863,13 +1064,13 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNotNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so delayed screen off throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(throttledScanMode)
         }
     }
@@ -899,12 +1100,12 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNotNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Turn on screen, this cancel any pending delayed screen off throttle job
             setScreenOn(true)
-            assertThat(scanManager.mScanThrottler.pendingScreenOffThrottleTask).isNull()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
     }
@@ -934,13 +1135,13 @@ class ScanManagerTest() {
             startScan(client)
             // Set as background app, this schedules background uid throttle job with delay
             setAppImportance(false, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(1)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so delayed background uid throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(0)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(throttledScanMode)
         }
     }
@@ -969,12 +1170,12 @@ class ScanManagerTest() {
             startScan(client)
             // Set as background app, this schedules background uid throttle job with delay
             setAppImportance(false, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(1)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as foreground app, this cancel any pending delayed background uid throttle job
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(scanManager.mScanThrottler.backgroundUidThrottleRunnables).hasSize(0)
+            assertThat(scanManager.mBackgroundUidThrottleRunnables).hasSize(0)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
     }
@@ -1000,6 +1201,12 @@ class ScanManagerTest() {
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as background app
             setAppImportance(false, Binder.getCallingUid())
+            // 'scan_allowance_throttling_enabled' flag is used to gate delayed background
+            // throttling
+            if (scanManager.mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+                advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+                this@ScanManagerTest.looper.dispatchAll()
+            }
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
@@ -1032,6 +1239,12 @@ class ScanManagerTest() {
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as background app
             setAppImportance(false, Binder.getCallingUid())
+            // 'scan_allowance_throttling_enabled' flag is used to gate delayed background
+            // throttling
+            if (scanManager.mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+                advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+                this@ScanManagerTest.looper.dispatchAll()
+            }
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
@@ -1253,6 +1466,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testDowngradeDuringScanForConcurrencyOutOfAllowance() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         doReturn(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             .whenever(adapterService)
             .scanDowngradeDuration
@@ -1282,7 +1499,7 @@ class ScanManagerTest() {
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             // Move time forward so record allowance usage message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(
                     client.appScanStats!!.scanAllowanceLedger.spentScanAllowance >=
@@ -1384,6 +1601,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_BatchScan() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val isBatch = true
         val isAutoBatch = false
@@ -1401,8 +1622,6 @@ class ScanManagerTest() {
             val scanMode = scanModeMap.keyAt(i)
             val expectedScanMode = scanModeMap.get(scanMode)
 
-            // Turn off screen
-            setScreenOn(false)
             // Create scan client
             val client =
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
@@ -1412,20 +1631,20 @@ class ScanManagerTest() {
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams.scanMode).isEqualTo(expectedScanMode)
             // Move time forward so scan allowance check message can be dispatched
-            advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), scanMode))
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanQueue).contains(client)
-            // Allowance is refilled immediately for SCAN_MODE_LOW_POWER, so scan mode does not
-            // change. For other scan mode,
+            // Allowance is refilled immediately except for SCAN_MODE_LOW_LATENCY, so scan mode
+            // does not change. For SCAN_MODE_LOW_LATENCY,
             // allowance refill job is scheduled and scan mode is lowered to SCAN_MODE_SCREEN_OFF
             // due to out of allowance
             assertThat(scanManager.batchScanParams.scanMode)
                 .isEqualTo(
-                    if (scanMode == ScanSettings.SCAN_MODE_LOW_POWER)
-                        ScanSettings.SCAN_MODE_LOW_POWER
-                    else ScanSettings.SCAN_MODE_SCREEN_OFF
+                    if (scanMode == ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        ScanSettings.SCAN_MODE_SCREEN_OFF
+                    else expectedScanMode
                 )
             // Move time forward so refill message can be dispatched
             advanceTime(ALLOWANCE_REFILL_WINDOW)
@@ -1439,6 +1658,10 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowance_BatchScanOutOfAllowance() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
         val isFiltered = true
         val isBatch = true
         val isAutoBatch = false
@@ -1452,7 +1675,7 @@ class ScanManagerTest() {
             )
         startScan(client)
         // Move time forward so scan allowance check message can be dispatched
-        advanceTime(convertAllowanceToRemainingTime(getScanAllowance(), previousScanMode))
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), previousScanMode))
         this@ScanManagerTest.looper.dispatchAll()
         assertThat(
                 client.appScanStats!!.scanAllowanceLedger.spentScanAllowance >= getScanAllowance()
@@ -1479,6 +1702,77 @@ class ScanManagerTest() {
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams.scanMode).isEqualTo(expectedScanMode)
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_stopStartScan_recordUsage() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        // Set filtered scan flag
+        val isFiltered = true
+        var scannerCount = 0
+        val scanModes =
+            listOf(
+                ScanSettings.SCAN_MODE_BALANCED,
+                ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY,
+                ScanSettings.SCAN_MODE_LOW_LATENCY,
+            )
+        scanModes.forEach { scanMode ->
+            scannerId += 1
+            scannerCount += 1
+            // Turn on screen
+            setScreenOn(true)
+            // Create scan client
+            val client = createScanClient(isFiltered, scanMode)
+            // Start scan, this sends scan allowance check message with delay
+            startScan(client)
+            // There is no usage record
+            assertThat(client.settings.scanMode).isEqualTo(scanMode)
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
+            assertThat(
+                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
+                        kotlin.time.Duration.ZERO
+                )
+                .isTrue()
+            // Move time forward half way and stop scan early
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
+            this@ScanManagerTest.looper.dispatchAll()
+            stopScan(client)
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
+            assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
+            assertThat(
+                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
+                        getScanAllowance() / 2
+                )
+                .isTrue()
+            // Move time forward half way to mimic idle between scan
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
+            // Start scan
+            startScan(client)
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
+            // Move time forward half way to trigger record usage job
+            advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
+            this@ScanManagerTest.looper.dispatchAll()
+            assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
+            assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(1)
+            assertThat(
+                    client.appScanStats!!.scanAllowanceLedger.spentScanAllowance ==
+                        getScanAllowance()
+                )
+                .isTrue()
+            // Move time forward to clear any pending refill job
+            advanceTime(
+                ALLOWANCE_REFILL_WINDOW -
+                    (timeProvider.elapsedRealtime() -
+                            client.appScanStats!!.scanAllowanceLedger.refillTimestamp)
+                        .milliseconds
+            )
+            this@ScanManagerTest.looper.dispatchAll()
+            stopScan(client)
         }
     }
 
@@ -1927,6 +2221,12 @@ class ScanManagerTest() {
         setAppImportance(false, uid4)
         // Turn off screen
         setScreenOn(false)
+        // 'scan_allowance_throttling_enabled' flag is used to gate delayed background / screen off
+        // throttling
+        if (scanManager.mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+            this@ScanManagerTest.looper.dispatchAll()
+        }
         // Verify radio scan stop is logged with the third app when screen turns off
         inOrder
             .verify(metricsLogger)
@@ -2130,6 +2430,11 @@ class ScanManagerTest() {
         advanceTime(50)
         // Turn off screen
         setScreenOn(false)
+        // 'scan_allowance_throttling_enabled' flag is used to gate delayed screen off throttling
+        if (scanManager.mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
+            this@ScanManagerTest.looper.dispatchAll()
+        }
         inOrder
             .verify(metricsLogger)
             .cacheCount(eq(BluetoothProtoEnums.LE_SCAN_RADIO_DURATION_REGULAR), any<Long>())

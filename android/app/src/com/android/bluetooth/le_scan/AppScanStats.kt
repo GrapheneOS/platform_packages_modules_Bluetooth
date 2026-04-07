@@ -111,7 +111,7 @@ class AppScanStats(
     var isRegistered = false
     var appImportance = IMPORTANCE_CACHED
 
-    var scanAllowanceLedger = ScanAllowanceLedger()
+    var scanAllowanceLedger = ScanAllowanceLedger(timeProvider.elapsedRealtime())
 
     private var scansStarted = 0
     private var scansStopped = 0
