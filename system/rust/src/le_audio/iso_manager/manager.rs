@@ -195,8 +195,10 @@ pub(super) struct CigState {
 // Internal state and subscribers for a Broadcast Isochronous Stream (BIS).
 #[derive(Default)]
 pub(super) struct BisState {
-    // Shared termination flag used to synchronize resource state.
+    // Active data subscribers for this stream.
     pub data_subscribers: Vec<mpsc::Sender<IsoDataPacket>>,
+    // Reference to the internal BIS state for synchronization.
+    pub inner: Weak<BisInner>,
 }
 
 // Internal state and signals for a Broadcast Isochronous Group (BIG).
@@ -571,6 +573,7 @@ impl Cig for CigImpl {
         let events = manager.create_cis_internal(conn_params).await?;
         let mut cis_list = self.0.cis_connections.lock().unwrap();
         let mut result = Vec::new();
+        let mut registry = manager.iso_registry.lock().unwrap();
         for event in events {
             let (sender, _) = broadcast::channel(1);
             let cis_inner = Arc::new(CisInner {
@@ -580,17 +583,14 @@ impl Cig for CigImpl {
                 disconnected_sender: sender.clone(),
                 disconnect_reason: Mutex::new(None),
             });
-            {
-                let mut registry = manager.iso_registry.lock().unwrap();
-                registry.cis.insert(
-                    event.cis_conn_handle,
-                    CisState {
-                        data_subscribers: Vec::new(),
-                        inner: Arc::downgrade(&cis_inner),
-                        disconnected_sender: Some(sender),
-                    },
-                );
-            }
+            registry.cis.insert(
+                event.cis_conn_handle,
+                CisState {
+                    data_subscribers: Vec::new(),
+                    inner: Arc::downgrade(&cis_inner),
+                    disconnected_sender: Some(sender),
+                },
+            );
             let cis = CisImpl(cis_inner);
             cis_list.push(cis.clone());
             result.push(cis);
@@ -599,37 +599,38 @@ impl Cig for CigImpl {
     }
 }
 
-/// Concrete implementation of a BIS resource.
-///
-/// Note: BisImpl does not use the `Arc<Inner>` pattern because BIS handles are managed
-/// collectively by their parent BIG. Unlike CIS, individual BIS do not have independent
-/// HCI disconnection commands or complex RAII state that needs to be synchronized
-/// across clones. Its lifecycle is effectively tied to the parent BIG's termination flag.
-#[derive(Clone, Debug)]
-pub struct BisImpl {
-    conn_handle: IsoConnectionHandle,
-    manager: Weak<IsoManagerImpl>,
-    terminated: Arc<AtomicBool>,
+#[derive(Debug)]
+pub(super) struct BisInner {
+    // BIS connection handle.
+    pub conn_handle: IsoConnectionHandle,
+    // Weak reference to the manager.
+    pub manager: Weak<IsoManagerImpl>,
+    // Shared termination flag with parent BIG.
+    pub terminated: Arc<AtomicBool>,
 }
+
+/// Concrete implementation of a BIS resource.
+#[derive(Clone, Debug)]
+pub struct BisImpl(Arc<BisInner>);
 
 impl IsoDataStream for BisImpl {
     type DataStream = ReceiverStream<IsoDataPacket>;
     fn conn_handle(&self) -> IsoConnectionHandle {
-        self.conn_handle
+        self.0.conn_handle
     }
 
     fn write(&self, data: &[u8]) {
-        if self.terminated.load(Ordering::SeqCst) {
+        if self.0.terminated.load(Ordering::SeqCst) {
             return;
         }
-        if let Some(manager) = self.manager.upgrade() {
-            manager.send_iso_data_internal(self.conn_handle, data);
+        if let Some(manager) = self.0.manager.upgrade() {
+            manager.send_iso_data_internal(self.0.conn_handle, data);
         }
     }
 
     fn read(&self) -> Self::DataStream {
-        if let Some(manager) = self.manager.upgrade() {
-            manager.subscribe_bis_data(self.conn_handle)
+        if let Some(manager) = self.0.manager.upgrade() {
+            manager.subscribe_bis_data(self.0.conn_handle)
         } else {
             let (_, receiver) = mpsc::channel(1);
             ReceiverStream::new(receiver)
@@ -637,21 +638,21 @@ impl IsoDataStream for BisImpl {
     }
 
     async fn setup_iso_data_path(&self, path_params: SetupIsoDataPathParameters) -> Result<()> {
-        if self.terminated.load(Ordering::SeqCst) {
+        if self.0.terminated.load(Ordering::SeqCst) {
             return Err(IsoManagerError::Disconnected);
         }
-        let manager = self.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("setup_iso_data_path: bis_conn_handle: {}", self.conn_handle);
-        manager.setup_iso_data_path_internal(self.conn_handle, path_params).await
+        let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
+        info!("setup_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
+        manager.setup_iso_data_path_internal(self.0.conn_handle, path_params).await
     }
 
     async fn remove_iso_data_path(&self, data_path_dir: RemoveIsoDataPathDirection) -> Result<()> {
-        if self.terminated.load(Ordering::SeqCst) {
+        if self.0.terminated.load(Ordering::SeqCst) {
             return Err(IsoManagerError::Disconnected);
         }
-        let manager = self.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
-        info!("remove_iso_data_path: bis_conn_handle: {}", self.conn_handle);
-        manager.remove_iso_data_path_internal(self.conn_handle, data_path_dir).await
+        let manager = self.0.manager.upgrade().ok_or(IsoManagerError::Disconnected)?;
+        info!("remove_iso_data_path: bis_conn_handle: {}", self.0.conn_handle);
+        manager.remove_iso_data_path_internal(self.0.conn_handle, data_path_dir).await
     }
 }
 
@@ -1360,15 +1361,28 @@ impl IsoManager for Arc<IsoManagerImpl> {
         let event = self.create_big_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
         let terminated = Arc::new(AtomicBool::new(false));
-        let bis_connections = event
-            .bis_conn_handles
-            .iter()
-            .map(|&conn_handle| BisImpl {
-                conn_handle,
-                manager: Arc::downgrade(self),
-                terminated: terminated.clone(),
-            })
-            .collect();
+        let bis_connections: Vec<_> = {
+            let mut registry = self.iso_registry.lock().unwrap();
+            event
+                .bis_conn_handles
+                .iter()
+                .map(|&conn_handle| {
+                    let bis_inner = Arc::new(BisInner {
+                        conn_handle,
+                        manager: Arc::downgrade(self),
+                        terminated: terminated.clone(),
+                    });
+                    registry.bis.insert(
+                        conn_handle,
+                        BisState {
+                            data_subscribers: Vec::new(),
+                            inner: Arc::downgrade(&bis_inner),
+                        },
+                    );
+                    BisImpl(bis_inner)
+                })
+                .collect()
+        };
 
         let big_inner = Arc::new(BigInner {
             big_handle: event.big_handle,
@@ -1394,15 +1408,28 @@ impl IsoManager for Arc<IsoManagerImpl> {
         let event = self.big_create_sync_internal(big_handle, params).await?;
         let (sender, _) = broadcast::channel(1);
         let terminated = Arc::new(AtomicBool::new(false));
-        let bis_connections = event
-            .bis_conn_handles
-            .iter()
-            .map(|&conn_handle| BisImpl {
-                conn_handle,
-                manager: Arc::downgrade(self),
-                terminated: terminated.clone(),
-            })
-            .collect();
+        let bis_connections: Vec<_> = {
+            let mut registry = self.iso_registry.lock().unwrap();
+            event
+                .bis_conn_handles
+                .iter()
+                .map(|&conn_handle| {
+                    let bis_inner = Arc::new(BisInner {
+                        conn_handle,
+                        manager: Arc::downgrade(self),
+                        terminated: terminated.clone(),
+                    });
+                    registry.bis.insert(
+                        conn_handle,
+                        BisState {
+                            data_subscribers: Vec::new(),
+                            inner: Arc::downgrade(&bis_inner),
+                        },
+                    );
+                    BisImpl(bis_inner)
+                })
+                .collect()
+        };
 
         let big_inner = Arc::new(BigInner {
             big_handle: event.big_handle,
@@ -1834,11 +1861,11 @@ mod test {
     #[tokio::test]
     async fn test_bis_impl_returns_correct_handle() {
         // Verify that BisImpl accurately reports its assigned connection conn_handle.
-        let bis = BisImpl {
+        let bis = BisImpl(Arc::new(BisInner {
             conn_handle: IsoConnectionHandle::from_masked(5),
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: Arc::new(AtomicBool::new(false)),
-        };
+        }));
         expect_that!(bis.conn_handle(), eq(IsoConnectionHandle::from_masked(5)));
     }
 
@@ -1846,11 +1873,11 @@ mod test {
     #[tokio::test]
     async fn test_bis_impl_setup_path_fails_when_terminated() {
         // Verify that setup_iso_data_path for BIS fails if terminated.
-        let bis = BisImpl {
+        let bis = BisImpl(Arc::new(BisInner {
             conn_handle: IsoConnectionHandle::from_masked(1),
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: Arc::new(AtomicBool::new(true)),
-        };
+        }));
         let result = timeout(
             DEFAULT_TIMEOUT,
             bis.setup_iso_data_path(SetupIsoDataPathParameters {
@@ -2141,12 +2168,12 @@ mod test {
 
         // Use the actual terminated flag from big_inner for the test's BIS object.
         // In reality, BIS objects would be created via manager and share this.
-        let bis = BisImpl {
+        let bis = BisImpl(Arc::new(BisInner {
             conn_handle: bis_handle,
             manager: Arc::downgrade(&manager),
             // Manually link to the same flag for validation in this unit test.
             terminated: big_inner.terminated.clone(),
-        };
+        }));
 
         // Trigger BIG Sync lost.
         manager
@@ -2231,7 +2258,10 @@ mod test {
         let mut registry = IsoRegistry::default();
         let conn_handle = IsoConnectionHandle::from_masked(2);
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
-        registry.bis.insert(conn_handle, BisState { data_subscribers: vec![subscriber_sender] });
+        registry.bis.insert(
+            conn_handle,
+            BisState { data_subscribers: vec![subscriber_sender], inner: Weak::new() },
+        );
 
         let time_stamp = Some(Duration::from_micros(2));
         let seq_nb = 2;
@@ -2254,7 +2284,10 @@ mod test {
 
         {
             let (sender, _rx) = mpsc::channel(TEST_BUFFER_SIZE);
-            registry.bis.insert(conn_handle, BisState { data_subscribers: vec![sender] });
+            registry.bis.insert(
+                conn_handle,
+                BisState { data_subscribers: vec![sender], inner: Weak::new() },
+            );
         }
 
         let data = vec![];
