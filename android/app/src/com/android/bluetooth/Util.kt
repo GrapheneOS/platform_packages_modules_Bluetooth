@@ -217,6 +217,59 @@ object Util {
         }
 
     @JvmStatic
+    fun pairingVariantToString(pairingVariant: Int) =
+        when (pairingVariant) {
+            BluetoothDevice.PAIRING_VARIANT_PIN -> "PIN_CODE"
+            BluetoothDevice.PAIRING_VARIANT_PASSKEY -> "PASSKEY_ENTRY"
+            BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION -> "PASSKEY_CONFIRMATION"
+            BluetoothDevice.PAIRING_VARIANT_CONSENT -> "CONSENT"
+            BluetoothDevice.PAIRING_VARIANT_DISPLAY_PASSKEY -> "DISPLAY_PASSKEY"
+            BluetoothDevice.PAIRING_VARIANT_DISPLAY_PIN -> "DISPLAY_PIN"
+            BluetoothDevice.PAIRING_VARIANT_OOB_CONSENT -> "OOB_CONSENT"
+            BluetoothDevice.PAIRING_VARIANT_PIN_16_DIGITS -> "PIN_16_DIGITS"
+            else -> "Unknown pairing variant ($pairingVariant)"
+        }
+
+    @JvmStatic
+    fun pairingAlgorithmToString(pairingAlgorithm: Int) =
+        when (pairingAlgorithm) {
+            BluetoothDevice.PAIRING_ALGORITHM_LE_LEGACY -> "LE_LEGACY"
+            BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY -> "BREDR_LEGACY"
+            BluetoothDevice.PAIRING_ALGORITHM_BREDR_SSP -> "BREDR_SSP"
+            BluetoothDevice.PAIRING_ALGORITHM_SC -> "SC"
+            else -> "Unknown pairing algorithm ($pairingAlgorithm)"
+        }
+
+    @JvmStatic
+    fun encryptionAlgorithmToString(encryptionAlgo: Int) =
+        when (encryptionAlgo) {
+            BluetoothDevice.ENCRYPTION_ALGORITHM_NONE -> "NONE"
+            BluetoothDevice.ENCRYPTION_ALGORITHM_E0 -> "E0"
+            BluetoothDevice.ENCRYPTION_ALGORITHM_AES -> "AES"
+            else -> "Unknown encryption algorithm ($encryptionAlgo)"
+        }
+
+    @JvmStatic
+    fun pairingContextToString(pairingContext: Int) =
+        when (pairingContext) {
+            BluetoothDevice.PAIRING_CONTEXT_USER_PARTICIPATION_REQUESTED ->
+                "USER_PARTICIPATION_REQUESTED"
+            BluetoothDevice.PAIRING_CONTEXT_USER_APPROVAL_REQUESTED -> "USER_APPROVAL_REQUESTED"
+            BluetoothDevice.PAIRING_CONTEXT_REPAIRING -> "REPAIRING"
+            else -> "Unknown pairing context ($pairingContext)"
+        }
+
+    @JvmStatic
+    fun bondLossReasonToString(bondLossReason: Int) =
+        when (bondLossReason) {
+            BluetoothDevice.BOND_LOSS_REASON_BREDR_AUTH_FAILURE -> "BREDR_AUTH_FAILURE"
+            BluetoothDevice.BOND_LOSS_REASON_BREDR_INCOMING_PAIRING -> "BREDR_INCOMING_PAIRING"
+            BluetoothDevice.BOND_LOSS_REASON_LE_ENCRYPT_FAILURE -> "LE_ENCRYPT_FAILURE"
+            BluetoothDevice.BOND_LOSS_REASON_LE_INCOMING_PAIRING -> "LE_INCOMING_PAIRING"
+            else -> "Unknown bond loss reason ($bondLossReason)"
+        }
+
+    @JvmStatic
     fun getRedactedAddressStringFromByte(address: ByteArray?): String? {
         if (address == null || address.size != BD_ADDR_LEN) {
             return null

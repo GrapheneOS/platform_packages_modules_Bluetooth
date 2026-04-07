@@ -1199,9 +1199,17 @@ public class RemoteDevices {
                         .append("] [0x")
                         .append(String.format("%06X", mBluetoothClass))
                         .append("] [Pairing Algorithm BR/EDR: ")
-                        .append(mBredrBond != null ? mBredrBond.getPairingAlgorithm() : "N/A")
+                        .append(
+                                mBredrBond != null
+                                        ? Util.pairingAlgorithmToString(
+                                                mBredrBond.getPairingAlgorithm())
+                                        : "N/A")
                         .append(" LE: ")
-                        .append(mLeBond != null ? mLeBond.getPairingAlgorithm() : "N/A")
+                        .append(
+                                mLeBond != null
+                                        ? Util.pairingAlgorithmToString(
+                                                mLeBond.getPairingAlgorithm())
+                                        : "N/A")
                         .append("] [ACL BR/EDR:")
                         .append(connectedBrEdr ? "Y" : "N")
                         .append(" LE:")
@@ -1615,11 +1623,11 @@ public class RemoteDevices {
                 "updateBondStatus: "
                         + deviceProperties.getDevice()
                         + " transport: "
-                        + (transport == BluetoothDevice.TRANSPORT_BREDR ? "BR/EDR" : "LE")
+                        + Util.transportToString(transport)
                         + ", algorithm:"
-                        + pairingAlgorithm
+                        + Util.pairingAlgorithmToString(pairingAlgorithm)
                         + ", variant:"
-                        + pairingVariant);
+                        + Util.pairingVariantToString(pairingVariant));
         deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
     }
 
@@ -2063,11 +2071,11 @@ public class RemoteDevices {
                             + " newState="
                             + newState
                             + " transport="
-                            + transport
+                            + Util.transportToString(transport)
                             + " pairingAlgorithm="
-                            + pairingAlgorithm
+                            + Util.pairingAlgorithmToString(pairingAlgorithm)
                             + " pairingVariant="
-                            + pairingVariant);
+                            + Util.pairingVariantToString(pairingVariant));
             DeviceProperties deviceProperties = getDeviceProperties(device);
             if (deviceProperties != null) {
                 deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
@@ -2089,7 +2097,12 @@ public class RemoteDevices {
             return;
         }
 
-        Log.i(TAG, "keyMissingCallback device: " + device + ", reason: " + reason);
+        Log.i(
+                TAG,
+                "keyMissingCallback device: "
+                        + device
+                        + ", reason: "
+                        + Util.bondLossReasonToString(reason));
 
         // Log transition to key missing state, if the key missing count is 0 which indicates
         // that the device is bonded until now.
@@ -2184,9 +2197,9 @@ public class RemoteDevices {
                         + ", enabled: "
                         + encryptionEnable
                         + ", transport: "
-                        + transport
+                        + Util.transportToString(transport)
                         + ", encryptionAlgo: "
-                        + encryptionAlgo
+                        + Util.encryptionAlgorithmToString(encryptionAlgo)
                         + ", keySize: "
                         + keySize);
 
@@ -2231,7 +2244,11 @@ public class RemoteDevices {
         // If there are no cached UUIDs and the device is bonding, wait for service discovery
         // results from the bonding process.
         if (deviceProperties != null && deviceProperties.isBonding()) {
-            debugLog("Skip fetch UUIDs due to bonding peer:" + device + " transport:" + transport);
+            debugLog(
+                    "Skip fetch UUIDs due to bonding peer:"
+                            + device
+                            + " transport:"
+                            + Util.transportToString(transport));
             MetricsLogger.getInstance()
                     .cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_SKIP_ALREADY_BONDED, 1);
             return;
@@ -2250,7 +2267,7 @@ public class RemoteDevices {
                     "Skip fetch UUIDs are they are already cached peer:"
                             + device
                             + " transport:"
-                            + transport);
+                            + Util.transportToString(transport));
             MetricsLogger.getInstance()
                     .cacheCount(BluetoothProtoEnums.SDP_FETCH_UUID_SKIP_ALREADY_CACHED, 1);
             return;
@@ -2298,7 +2315,7 @@ public class RemoteDevices {
                 "fetchUuids: Start service discovery for device:"
                         + device
                         + " transport:"
-                        + transport);
+                        + Util.transportToString(transport));
         mAdapterService
                 .getNative()
                 .getRemoteServices(Util.getBytesFromAddress(device.getAddress()), transport);
@@ -2681,7 +2698,12 @@ public class RemoteDevices {
 
         keyMissingIntent.putExtra(BluetoothDevice.EXTRA_BOND_LOSS_REASON, reason);
 
-        Log.d(TAG, "sendKeyMissingIntent: device=" + device + " reason=" + reason);
+        Log.d(
+                TAG,
+                "sendKeyMissingIntent: device="
+                        + device
+                        + " reason="
+                        + Util.bondLossReasonToString(reason));
 
         mAdapterService.sendOrderedBroadcast(
                 keyMissingIntent,

@@ -563,11 +563,11 @@ public final class BondStateMachine extends StateMachine {
                 "sendPairingRequestIntent: ACTION_PAIRING_REQUEST device="
                         + device
                         + ", variant="
-                        + variant
+                        + Util.pairingVariantToString(variant)
                         + ", pairingContext="
-                        + pairingContext
+                        + Util.pairingContextToString(pairingContext)
                         + ", pairingAlgo="
-                        + pairingAlgo);
+                        + Util.pairingAlgorithmToString(pairingAlgo));
         mAdapterService.sendOrderedBroadcast(
                 intent,
                 BLUETOOTH_CONNECT,
@@ -833,17 +833,19 @@ public final class BondStateMachine extends StateMachine {
         msg.getData().putInt(KEY_HCI_REASON, hciReason);
 
         logI(
-                "bondStateChangeCallback: Status: "
+                "bondStateChangeCallback: Status:"
                         + status
-                        + " Address: "
+                        + " Address:"
                         + device
-                        + " Transport: "
-                        + transport
-                        + " newState: "
+                        + " Transport:"
+                        + Util.transportToString(transport)
+                        + " newState:"
                         + bondStateToString(msg.arg1)
-                        + " pairingAlgorithm: "
-                        + pairingAlgorithm
-                        + " hciReason: "
+                        + " pairingAlgorithm:"
+                        + (pairingAlgorithm != null
+                                ? Util.pairingAlgorithmToString(pairingAlgorithm)
+                                : "Unknown")
+                        + " hciReason:"
                         + hciReason);
 
         sendMessage(msg);
@@ -896,11 +898,11 @@ public final class BondStateMachine extends StateMachine {
                 "sspRequestCallback: "
                         + Util.getRedactedAddressStringFromByte(address)
                         + " pairingVariant "
-                        + pairingVariant
+                        + Util.pairingVariantToString(pairingVariant)
                         + " passkey: "
                         + (Build.isDebuggable() ? passkey : "******")
                         + "pairingAlgorithm: "
-                        + pairingAlgorithm);
+                        + Util.pairingAlgorithmToString(pairingAlgorithm));
 
         BluetoothDevice device = mRemoteDevices.getDevice(address);
         if (device == null) {
@@ -1104,7 +1106,7 @@ public final class BondStateMachine extends StateMachine {
                         + ") for "
                         + transport
                         + " "
-                        + pairingAlgorithm);
+                        + Util.pairingAlgorithmToString(pairingAlgorithm));
         if (transport == BluetoothDevice.TRANSPORT_BREDR
                 && pairingAlgorithm == BluetoothDevice.PAIRING_ALGORITHM_BREDR_LEGACY) {
             return BluetoothDevice.PAIRING_VARIANT_DISPLAY_PIN;
@@ -1147,7 +1149,7 @@ public final class BondStateMachine extends StateMachine {
         logW(
                 "getPairingAlgorithm: Incorrect transport or (native)pairing algorithm, transport: "
                         + transport
-                        + " pairingAlgorithm: "
+                        + " nativePairingAlgorithm: "
                         + nativePairingAlgorithm);
 
         return (transport == BluetoothDevice.TRANSPORT_LE)
