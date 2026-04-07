@@ -28,6 +28,7 @@ import android.os.HandlerThread
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.BluetoothEventLogger
 import com.android.bluetooth.Util
 import com.android.bluetooth.mockBluetoothManager
 import com.android.bluetooth.mockGetSystemService
@@ -61,6 +62,7 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var nativeInterface: AdapterNativeInterface
+    @Mock private lateinit var deviceDiscoveryLogger: BluetoothEventLogger
 
     private lateinit var adapterProperties: AdapterProperties
     private lateinit var remoteDevices: RemoteDevices
@@ -71,6 +73,8 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         doReturn(nativeInterface).whenever(adapterService).native
         handlerThread = HandlerThread("RemoteDevicesTestHandlerThread")
         handlerThread.start()
+
+        doReturn(deviceDiscoveryLogger).whenever(adapterService).deviceDiscoveryLogger
 
         adapterService.mockBluetoothManager()
         adapterService.mockGetSystemService<CompanionDeviceManager>()

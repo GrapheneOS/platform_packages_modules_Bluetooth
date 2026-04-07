@@ -906,10 +906,10 @@ public class AdapterProperties {
     }
 
     void discoveryStateChangeCallback(int state) {
-        infoLog("Callback:discoveryStateChangeCallback with state:" + state);
         synchronized (mObject) {
             Intent intent;
             if (state == AbstractionLayer.BT_DISCOVERY_STOPPED) {
+                mService.getDeviceDiscoveryLogger().logi(TAG, "Native discovery stopped");
                 mNativeDiscovering = false;
                 mService.clearDiscoveryData();
                 mDiscoveryEndMs = System.currentTimeMillis();
@@ -917,6 +917,7 @@ public class AdapterProperties {
                 mService.sendBroadcast(
                         intent, BLUETOOTH_SCAN, getBroadcastOptionsForDiscoveryFinished());
             } else if (state == AbstractionLayer.BT_DISCOVERY_STARTED) {
+                mService.getDeviceDiscoveryLogger().logi(TAG, "Native discovery started");
                 mNativeDiscovering = true;
                 mDiscoveryEndMs = System.currentTimeMillis() + DEFAULT_DISCOVERY_TIMEOUT_MS;
                 intent = new Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED);

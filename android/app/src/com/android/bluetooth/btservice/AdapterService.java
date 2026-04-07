@@ -283,6 +283,9 @@ public class AdapterService extends Service {
     private final BluetoothEventLogger mScanModeChanges =
             new BluetoothEventLogger(10, "Scan Mode Changes");
 
+    private final BluetoothEventLogger mDeviceDiscoveryLogger =
+            new BluetoothEventLogger(15, "Device Discovery Events");
+
     private final DeviceConfigListener mDeviceConfigListener = new DeviceConfigListener();
 
     private final BluetoothHciVendorSpecificDispatcher mBluetoothHciVendorSpecificDispatcher =
@@ -797,6 +800,10 @@ public class AdapterService extends Service {
         return mMetadataListeners;
     }
 
+    BluetoothEventLogger getDeviceDiscoveryLogger() {
+        return mDeviceDiscoveryLogger;
+    }
+
     public Optional<MediaAudioServer> getMediaAudioServer() {
         return mMediaAudioServer;
     }
@@ -1172,6 +1179,9 @@ public class AdapterService extends Service {
     // Clears both the discovery packages and discovered devices list.
     void clearDiscoveryData() {
         synchronized (mDiscoveringPackages) {
+            mDeviceDiscoveryLogger.logi(
+                    TAG,
+                    "clearDiscoveryData: " + mDiscoveredDevices.size() + " devices discovered");
             mDiscoveringPackages.clear();
 
             if (Flags.sendDiscoveredDevToNewPkgs()) {
@@ -2813,8 +2823,8 @@ public class AdapterService extends Service {
 
     boolean startDiscovery(AttributionSource source) {
         UserHandle callingUser = Binder.getCallingUserHandle();
-        Log.d(TAG, "startDiscovery");
         String callingPackage = source.getPackageName();
+        mDeviceDiscoveryLogger.logi(TAG, "startDiscovery: App: " + callingPackage);
         mAppOps.checkPackage(Binder.getCallingUid(), callingPackage);
         boolean isQApp = Util.checkCallerTargetSdk(this, source, Build.VERSION_CODES.Q);
         boolean hasDisavowedLocation =
@@ -2879,6 +2889,7 @@ public class AdapterService extends Service {
 
     public boolean cancelDiscovery(AttributionSource source) {
         String callingPackage = source.getPackageName();
+        mDeviceDiscoveryLogger.logi(TAG, "cancelDiscovery: App: " + callingPackage);
         if (getState() != State.ON) {
             return false;
         }
@@ -4758,6 +4769,7 @@ public class AdapterService extends Service {
         writer.println("ScanMode: " + scanModeName(getScanMode()));
         StringBuilder sb = new StringBuilder();
         mScanModeChanges.dump(sb);
+        mDeviceDiscoveryLogger.dump(sb);
         writer.println(sb);
 
         writer.println("Enabled Profile Services:");
