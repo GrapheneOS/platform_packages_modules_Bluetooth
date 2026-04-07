@@ -23,6 +23,13 @@
 #include "common/postable_context.h"
 #include "include/bt_status.h"
 
+#define CRASH_IF_NOT_ON_MAIN_THREAD()                     \
+  do {                                                    \
+    if (!is_main_thread()) {                              \
+      log::fatal("should be called on the main thread!"); \
+    }                                                     \
+  } while (0)
+
 using BtMainClosure = std::function<void()>;
 
 bluetooth::common::MessageLoopThread* get_main_thread();
