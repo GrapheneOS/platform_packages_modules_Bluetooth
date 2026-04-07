@@ -134,13 +134,7 @@ tGATT_STATUS BTA_GATTS_AddService(tGATT_IF server_if, std::vector<btgatt_db_elem
 
 bool BTA_GATTS_DeleteService(tGATT_IF gatt_if, uint16_t service_id) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  std::optional<Uuid> svc_uuid = GATTS_LookupServiceUuidByStartHandle(service_id);
-  if (!svc_uuid) {
-    log::error("can't delete service - no service {} found", service_id);
-    return false;
-  }
-
-  return GATTS_DeleteService(gatt_if, &(svc_uuid.value()), service_id);
+  return GATTS_DeleteService(gatt_if, service_id);
 }
 
 void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,

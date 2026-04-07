@@ -357,13 +357,12 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   return GATT_SERVICE_STARTED;
 }
 
-static bool is_active_service(const Uuid& app_uuid128, Uuid* p_svc_uuid, uint16_t start_handle) {
+static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
   for (auto& info : *gatt_cb.srv_list_info) {
     Uuid* p_this_uuid = gatts_get_service_uuid(info.p_db);
 
-    if (p_this_uuid && app_uuid128 == info.app_uuid && *p_svc_uuid == *p_this_uuid &&
-        (start_handle == info.s_hdl)) {
-      log::error("Active Service Found: {}", *p_svc_uuid);
+    if (p_this_uuid && app_uuid128 == info.app_uuid && (start_handle == info.s_hdl)) {
+      log::error("Active Service Found with handle {}", start_handle);
       return true;
     }
   }
@@ -377,14 +376,13 @@ static bool is_active_service(const Uuid& app_uuid128, Uuid* p_svc_uuid, uint16_
  * Description      This function is called to delete a service.
  *
  * Parameter        gatt_if       : application interface
- *                  p_svc_uuid    : service UUID
  *                  start_handle  : start handle of the service
  *
  * Returns          true if the operation succeeded, false if the handle block
  *                  was not found.
  *
  ******************************************************************************/
-bool GATTS_DeleteService(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst) {
+bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst) {
   log::verbose("");
 
   tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
@@ -393,13 +391,13 @@ bool GATTS_DeleteService(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst) 
     return false;
   }
 
-  auto it = gatt_find_hdl_buffer_by_app_id(p_reg->app_uuid128, p_svc_uuid, svc_inst);
+  auto it = gatt_find_hdl_buffer_by_app_id(p_reg->app_uuid128, svc_inst);
   if (it == gatt_cb.hdl_list_info->end()) {
     log::error("No Service found");
     return false;
   }
 
-  if (is_active_service(p_reg->app_uuid128, p_svc_uuid, svc_inst)) {
+  if (is_active_service(p_reg->app_uuid128, svc_inst)) {
     GATTS_StopService(it->asgn_range.s_handle);
   }
 
