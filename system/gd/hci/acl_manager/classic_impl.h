@@ -337,6 +337,12 @@ public:
     REMOTE_INITIATED,
   };
 
+  struct PendingConnectionComplete {
+    ConnectionCompleteView view;
+    Role role;
+    Initiator initiator;
+  };
+
   void create_and_announce_connection(ConnectionCompleteView connection_complete, Role current_role,
                                       Initiator initiator) {
     auto status = connection_complete.GetStatus();
@@ -352,6 +358,19 @@ public:
       return;
     }
     uint16_t handle = connection_complete.GetConnectionHandle();
+    if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race()) {
+      if (round_robin_scheduler_.IsRegistered(handle)) {
+        log::warn("Connection for handle 0x{:04x} is already registered", handle);
+        if (pending_connection_complete_events_.find(handle) !=
+            pending_connection_complete_events_.end()) {
+          log::warn("Event already pending for handle: {}.", handle);
+        }
+        pending_connection_complete_events_.insert_or_assign(
+                handle, PendingConnectionComplete{std::move(connection_complete), current_role,
+                                                  initiator});
+        return;
+      }
+    }
     auto queue = std::make_shared<AclConnection::Queue>(10);
     auto queue_down_end = queue->GetDownEnd();
     round_robin_scheduler_.Register(RoundRobinScheduler::ConnectionType::CLASSIC, handle, queue);
@@ -375,11 +394,25 @@ public:
                                            std::move(connection), std::move(current_role)));
   }
 
+  void handle_unknown_connection(uint16_t handle, Address address, ErrorCode status,
+                                 std::string valid_incoming_addresses) {
+    log::warn("No matching connection to {} ({})", address, ErrorCodeText(status));
+    if (status == ErrorCode::SUCCESS) {
+      pending_connection_complete_events_.erase(handle);
+      /* This state is considered unexpected in this fallback path.*/
+      log::error("No prior connection request for {} expecting:{}", address,
+                 valid_incoming_addresses.c_str());
+    }
+    remote_name_request_module_.ReportRemoteNameRequestCancellation(address);
+  }
+
   void on_connection_complete(EventView packet) {
     ConnectionCompleteView connection_complete = ConnectionCompleteView::Create(packet);
     log::assert_that(connection_complete.IsValid(), "assert failed: connection_complete.IsValid()");
     auto status = connection_complete.GetStatus();
     auto address = connection_complete.GetBdAddr();
+
+    uint16_t handle = connection_complete.GetConnectionHandle();
 
     acl_scheduler_.ReportAclConnectionCompletion(
             connection_complete,
@@ -388,19 +421,8 @@ public:
             handler_->BindOnceOn(this, &classic_impl::create_and_announce_connection,
                                  connection_complete, Role::PERIPHERAL,
                                  Initiator::REMOTE_INITIATED),
-            handler_->BindOnce(
-                    [=](RemoteNameRequestModule* remote_name_request_module, Address address,
-                        ErrorCode status, std::string valid_incoming_addresses) {
-                      log::warn("No matching connection to {} ({})", address,
-                                ErrorCodeText(status));
-                      if (status == ErrorCode::SUCCESS) {
-                        /* This state is considered unexpected in this fallback path.*/
-                        log::error("No prior connection request for {} expecting:{}", address,
-                                   valid_incoming_addresses.c_str());
-                      }
-                      remote_name_request_module->ReportRemoteNameRequestCancellation(address);
-                    },
-                    base::Unretained(&remote_name_request_module_), address, status));
+            handler_->BindOnceOn(this, &classic_impl::handle_unknown_connection, handle, address,
+                                 status));
   }
 
   void cancel_connect(Address address) {
@@ -433,6 +455,16 @@ public:
             },
             kRemoveConnectionAfterwards);
     connections.crash_on_unknown_handle_ = event_also_routes_to_other_receivers;
+    if (com_android_bluetooth_flags_fix_classic_acl_conn_discon_race()) {
+      auto it = pending_connection_complete_events_.find(handle);
+      if (it != pending_connection_complete_events_.end()) {
+        auto pending_event = std::move(it->second);
+        pending_connection_complete_events_.erase(it);
+        handler_->Post(common::BindOnce(&classic_impl::create_and_announce_connection,
+                                        common::Unretained(this), std::move(pending_event.view),
+                                        pending_event.role, pending_event.initiator));
+      }
+    }
   }
 
   void on_connection_packet_type_changed(EventView packet) {
@@ -783,6 +815,7 @@ public:
   os::Handler* client_handler_ = nullptr;
 
   std::unique_ptr<RoleChangeView> delayed_role_change_ = nullptr;
+  std::map<uint16_t, PendingConnectionComplete> pending_connection_complete_events_;
 };
 
 }  // namespace acl_manager

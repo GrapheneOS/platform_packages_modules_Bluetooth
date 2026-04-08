@@ -54,3 +54,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "fix_classic_acl_conn_discon_race"
+    namespace : "bluetooth"
+    description: "Fix the classic ACL connection and disconnection race."
+    bug: "495775546"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
