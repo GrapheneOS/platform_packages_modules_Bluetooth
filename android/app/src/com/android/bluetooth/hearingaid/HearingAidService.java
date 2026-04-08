@@ -76,7 +76,6 @@ public class HearingAidService extends ConnectableProfile {
     private final Map<BluetoothDevice, HearingAidStateMachine> mStateMachines = new HashMap<>();
     private final Map<BluetoothDevice, Long> mDeviceHiSyncIdMap = new ConcurrentHashMap<>();
     private final Map<BluetoothDevice, Integer> mDeviceCapabilitiesMap = new HashMap<>();
-    private final Map<Long, Boolean> mHiSyncIdConnectedMap = new HashMap<>();
     private final AudioManagerOnAudioDevicesAddedCallback mAudioManagerOnAudioDevicesAddedCallback =
             new AudioManagerOnAudioDevicesAddedCallback();
     private final AudioManagerOnAudioDevicesRemovedCallback
@@ -142,10 +141,9 @@ public class HearingAidService extends ConnectableProfile {
             mStateMachines.clear();
         }
 
-        // Clear HiSyncId map, capabilities map and HiSyncId Connected map
+        // Clear HiSyncId map and capabilities map
         mDeviceHiSyncIdMap.clear();
         mDeviceCapabilitiesMap.clear();
-        mHiSyncIdConnectedMap.clear();
 
         if (mStateMachinesThread != null) {
             try {
@@ -784,17 +782,6 @@ public class HearingAidService extends ConnectableProfile {
                             + " toState="
                             + toState);
             return;
-        }
-        if (toState == STATE_CONNECTED) {
-            long myHiSyncId = getHiSyncId(device);
-            if (!mHiSyncIdConnectedMap.getOrDefault(myHiSyncId, false)) {
-                mHiSyncIdConnectedMap.put(myHiSyncId, true);
-            }
-        }
-        if (fromState == STATE_CONNECTED && getConnectedDevices().isEmpty()) {
-            long myHiSyncId = getHiSyncId(device);
-            mHiSyncIdConnectedMap.put(myHiSyncId, false);
-            // ActiveDeviceManager will call removeActiveDevice().
         }
         // Check if the device is disconnected - if unbond, remove the state machine
         if (toState == STATE_DISCONNECTED) {
