@@ -478,6 +478,12 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
     return GATT_ILLEGAL_PARAMETER;
   }
 
+  if (val_len > GATT_MAX_ATTR_LEN) {
+    log::warn("value too long, trimming conn_id=0x{:x}, attr_handle=0x{:x}, val_len = {}", conn_id,
+              attr_handle, val_len);
+    return GATT_ERROR;
+  }
+
   tGATT_VALUE indication;
   indication.conn_id = conn_id;
   indication.handle = attr_handle;
@@ -580,6 +586,12 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
 
   if (!GATT_HANDLE_IS_VALID(attr_handle)) {
     return GATT_ILLEGAL_PARAMETER;
+  }
+
+  if (val_len > GATT_MAX_ATTR_LEN) {
+    log::warn("value too long, conn_id=0x{:x}, attr_handle=0x{:x}, val_len = {}", conn_id,
+              attr_handle, val_len);
+    return GATT_ERROR;
   }
 
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_NOTIF == TRUE)

@@ -793,6 +793,11 @@ class GattServerManager(
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_CONNECTED
         }
 
+        if (value.size > bluetooth.constants.Core.GATT_MAX_ATTR_LEN) {
+            Log.d(TAG, "sendNotification(): value is too long")
+            return BluetoothStatusCodes.ERROR_BAD_PARAMETERS
+        }
+
         Log.d(TAG, "sendNotification(): $device, handle=$handle, connId=$connId, confirm=$confirm")
 
         if (confirm) {

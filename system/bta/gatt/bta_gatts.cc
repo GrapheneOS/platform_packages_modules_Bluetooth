@@ -146,11 +146,6 @@ void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,
 tGATT_STATUS BTA_GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_id,
                                              std::vector<uint8_t> value, bool need_confirm) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  if (value.size() > GATT_MAX_ATTR_LEN) {
-    log::error("data to indicate is too long");
-    return GATT_ERROR;
-  }
-
   if (need_confirm) {
     return GATTS_HandleValueIndication(conn_id, attr_id, value.size(), value.data());
   } else {

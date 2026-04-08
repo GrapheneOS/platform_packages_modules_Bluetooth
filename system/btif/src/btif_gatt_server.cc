@@ -439,11 +439,6 @@ static BtStatus btif_gatts_delete_service(int server_if, int service_handle) {
 static BtStatus btif_gatts_send_indication(int /* server_if */, int attribute_handle, int conn_id,
                                            int confirm, const uint8_t* value, size_t length) {
   CHECK_BTGATT_INIT();
-
-  if (length > GATT_MAX_ATTR_LEN) {
-    length = GATT_MAX_ATTR_LEN;
-  }
-
   return do_in_main_thread(BindOnce(
           [](tCONN_ID conn_id, uint16_t attribute_handle, std::vector<uint8_t> value,
              bool need_confirm) {
