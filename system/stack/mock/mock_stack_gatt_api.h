@@ -184,17 +184,13 @@ struct GATTS_AddService {
 extern struct GATTS_AddService GATTS_AddService;
 
 // Name: GATTS_DeleteService
-// Params: tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst
+// Params: tGATT_IF gatt_if, uint16_t svc_inst
 // Return: bool
 struct GATTS_DeleteService {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst)> body{
-          [](tGATT_IF /* gatt_if */, Uuid* /* p_svc_uuid */, uint16_t /* svc_inst */) {
-            return return_value;
-          }};
-  bool operator()(tGATT_IF gatt_if, Uuid* p_svc_uuid, uint16_t svc_inst) {
-    return body(gatt_if, p_svc_uuid, svc_inst);
-  }
+  std::function<bool(tGATT_IF gatt_if, uint16_t svc_inst)> body{
+          [](tGATT_IF /* gatt_if */, uint16_t /* svc_inst */) { return return_value; }};
+  bool operator()(tGATT_IF gatt_if, uint16_t svc_inst) { return body(gatt_if, svc_inst); }
 };
 extern struct GATTS_DeleteService GATTS_DeleteService;
 

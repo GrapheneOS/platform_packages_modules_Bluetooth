@@ -247,13 +247,11 @@ tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle) {
  *
  ******************************************************************************/
 std::list<tGATT_HDL_LIST_ELEM>::iterator gatt_find_hdl_buffer_by_app_id(const Uuid& app_uuid128,
-                                                                        Uuid* p_svc_uuid,
                                                                         uint16_t start_handle) {
   auto end_it = gatt_cb.hdl_list_info->end();
   auto it = gatt_cb.hdl_list_info->begin();
   for (; it != end_it; it++) {
-    if (app_uuid128 == it->asgn_range.app_uuid128 && *p_svc_uuid == it->asgn_range.svc_uuid &&
-        (start_handle == it->asgn_range.s_handle)) {
+    if (app_uuid128 == it->asgn_range.app_uuid128 && (start_handle == it->asgn_range.s_handle)) {
       return it;
     }
   }

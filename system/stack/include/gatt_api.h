@@ -769,15 +769,13 @@ typedef struct {
  * Description      This function is called to delete a service.
  *
  * Parameter        gatt_if       : application interface
- *                  p_svc_uuid    : service UUID
  *                  svc_inst      : instance of the service inside the
  *                                  application
  *
  * Returns          true if operation succeed, else false
  *
  ******************************************************************************/
-[[nodiscard]] bool GATTS_DeleteService(tGATT_IF gatt_if, bluetooth::Uuid* p_svc_uuid,
-                                       uint16_t svc_inst);
+[[nodiscard]] bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst);
 
 /*******************************************************************************
  *
