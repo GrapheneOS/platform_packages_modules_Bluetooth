@@ -112,14 +112,14 @@ void BTA_GATTS_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTS);
 }
 
-tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const stack::tGATT_CBACK* p_cback,
-                               bool eatt_support) {
+tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
+                               const stack::tGATT_CBACK* p_cback, bool eatt_support) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_gatts_enabled) {
     bta_gatts_enable();
   }
 
-  return stack::appRegister(app_uuid, "GattServer", p_cback, eatt_support);
+  return stack::appRegister(app_uuid, name, p_cback, eatt_support);
 }
 
 void BTA_GATTS_AppDeregister(tGATT_IF gatt_if) {

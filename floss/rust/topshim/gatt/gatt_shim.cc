@@ -383,7 +383,7 @@ std::unique_ptr<GattClientIntf> GetGattClientProfile(const BtIntf& intf) {
 }
 
 tBT_STATUS_LEGACY GattServerIntf::register_server(Uuid uuid, bool eatt_support) const {
-  return toLegacyStatus(server_intf_->register_server(uuid, eatt_support));
+  return toLegacyStatus(server_intf_->register_server(uuid, "FlossServer", eatt_support));
 }
 
 tBT_STATUS_LEGACY GattServerIntf::unregister_server(int server_if) const {

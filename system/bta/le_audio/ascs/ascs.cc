@@ -174,7 +174,8 @@ struct Ascs::service_impl {
             .p_req_cb = &ascs_req_cb,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(uuid::kAudioStreamControlServiceUuid, &ascs_ops, false);
+    server_if_ = BTA_GATTS_AppRegister(uuid::kAudioStreamControlServiceUuid, "AscsServer",
+                                       &ascs_ops, false);
     log::assert_that(server_if_ != stack::GATT_IF_INVALID, "Failed to register GATT Server");
     log::info("GATT Server Registered with server_if: {}", server_if_);
 

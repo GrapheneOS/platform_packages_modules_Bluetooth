@@ -111,8 +111,8 @@ TEST_F(VcsTestBase, RegisterGattService) {
           .initial_volume = 0,
           .initial_mute_state = MuteState::kNotMuted,
           .initial_volume_setting_persisted = VolumeSettingPersisted::kResetVolumeSetting};
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, false))
-          .WillOnce(DoAll(SaveArg<0>(&uuid), testing::SaveArg<1>(&p_gatt_event_source_cb),
+  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
+          .WillOnce(DoAll(SaveArg<0>(&uuid), testing::SaveArg<2>(&p_gatt_event_source_cb),
                           Return(0xDE)));
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   vcs_->RegisterGattService(service_descriptor, &vcs_callbacks_);
@@ -121,7 +121,7 @@ TEST_F(VcsTestBase, RegisterGattService) {
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Ignore second call to register
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, false))
+  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
           .Times(0);
   vcs_->RegisterGattService(service_descriptor, &vcs_callbacks_);
 
@@ -148,8 +148,8 @@ public:
     VcsTestBase::SetUp();
 
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, false))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
+    EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kVolumeControlServiceUuid, _, _, false))
+            .WillRepeatedly(DoAll(SaveArg<2>(&p_gatt_event_source_cb_), Return(0xDE)));
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))

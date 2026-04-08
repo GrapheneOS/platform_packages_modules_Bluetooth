@@ -188,7 +188,7 @@ void SetMockBtaGattInterface(MockBtaGattInterface* mock_bta_gatt_interface);
 class BtaGattServerInterface {
 public:
   virtual void Disable() = 0;
-  virtual tGATT_IF AppRegister(const bluetooth::Uuid& /* app_uuid */,
+  virtual tGATT_IF AppRegister(const bluetooth::Uuid& /* app_uuid */, const std::string& /* name */,
                                const bluetooth::stack::tGATT_CBACK* /* p_cback */,
                                bool /* eatt_support */) = 0;
   virtual void AppDeregister(tGATT_IF server_if) = 0;
@@ -210,8 +210,8 @@ public:
   // clang-format off
   MOCK_METHOD((void), Disable, ());
   MOCK_METHOD((tGATT_IF), AppRegister,
-              (const bluetooth::Uuid& uuid, const bluetooth::stack::tGATT_CBACK* cb,
-               bool eatt_support),
+              (const bluetooth::Uuid& uuid, const std::string& name,
+               const bluetooth::stack::tGATT_CBACK* cb, bool eatt_support),
               (override));
   MOCK_METHOD((void), AppDeregister, (tGATT_IF server_if), (override));
   MOCK_METHOD((tGATT_STATUS), AddService,

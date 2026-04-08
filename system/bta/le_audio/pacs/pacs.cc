@@ -170,8 +170,8 @@ struct Pacs::service_impl {
             .p_req_cb = &pacs_callbacks,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, &pacs_ops,
-                                       true /* eatt_support */);
+    server_if_ = BTA_GATTS_AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, "PacsServer",
+                                       &pacs_ops, true /* eatt_support */);
     log::assert_that(server_if_ != stack::GATT_IF_INVALID, "Failed to register GATT Server");
     log::info("GATT Server Registered with server_if: {}", server_if_);
 

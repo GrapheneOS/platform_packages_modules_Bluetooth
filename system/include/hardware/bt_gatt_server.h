@@ -142,7 +142,7 @@ typedef struct {
 /** Represents the standard BT-GATT server interface. */
 typedef struct {
   /** Registers a GATT server application with the stack */
-  BtStatus (*register_server)(const bluetooth::Uuid& uuid, bool eatt_support);
+  BtStatus (*register_server)(const bluetooth::Uuid& uuid, std::string name, bool eatt_support);
 
   /** Unregister a server application from the stack */
   BtStatus (*unregister_server)(int server_if);

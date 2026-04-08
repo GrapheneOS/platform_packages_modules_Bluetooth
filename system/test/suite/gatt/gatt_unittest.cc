@@ -42,7 +42,7 @@ TEST_F(GattTest, GattServerRegister) {
   // Registers gatt server.
   bluetooth::Uuid gatt_server_uuid = bluetooth::Uuid::From128BitBE(
           bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-  gatt_server_interface()->register_server(gatt_server_uuid, false);
+  gatt_server_interface()->register_server(gatt_server_uuid, "test_server", false);
   semaphore_wait(register_server_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error registering GATT server app callback.";
 
@@ -54,7 +54,7 @@ TEST_F(GattTest, GattServerBuild) {
   // Registers gatt server.
   bluetooth::Uuid gatt_server_uuid = bluetooth::Uuid::From128BitBE(
           bluetooth::os::GenerateRandom<bluetooth::Uuid::kNumBytes128>());
-  gatt_server_interface()->register_server(gatt_server_uuid, false);
+  gatt_server_interface()->register_server(gatt_server_uuid, "test_server", false);
   semaphore_wait(register_server_callback_sem_);
   EXPECT_TRUE(status() == BT_STATUS_SUCCESS) << "Error registering GATT server app callback.";
 

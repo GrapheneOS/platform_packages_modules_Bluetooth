@@ -103,7 +103,7 @@ public class GattNativeInterface extends NativeInterface<GattNativeCallback> {
             int maxConnectionEventLen);
 
     private native void gattServerRegisterAppNative(
-            long appUuidMsb, long appUuidLsb, boolean eattSupport);
+            long appUuidMsb, long appUuidLsb, String name, boolean eattSupport);
 
     private native void gattServerUnregisterAppNative(int serverIf);
 
@@ -359,9 +359,9 @@ public class GattNativeInterface extends NativeInterface<GattNativeCallback> {
     }
 
     /** Register GATT server */
-    void gattServerRegisterApp(@NonNull UUID uuid, boolean eattSupport) {
+    void gattServerRegisterApp(@NonNull UUID uuid, String name, boolean eattSupport) {
         gattServerRegisterAppNative(
-                uuid.getMostSignificantBits(), uuid.getLeastSignificantBits(), eattSupport);
+                uuid.getMostSignificantBits(), uuid.getLeastSignificantBits(), name, eattSupport);
     }
 
     /** Unregister GATT server */

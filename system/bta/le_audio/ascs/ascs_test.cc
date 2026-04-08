@@ -105,8 +105,8 @@ TEST_F(AscsTestsBase, RegisterCallbacks) {
 
   // Check GATT server app registration
   Ascs::ServiceDescriptor service_descriptor;
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _))
-          .WillOnce(DoAll(SaveArg<0>(&uuid), SaveArg<1>(&p_gatt_event_source_cb), Return(0xDE)));
+  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _, _))
+          .WillOnce(DoAll(SaveArg<0>(&uuid), SaveArg<2>(&p_gatt_event_source_cb), Return(0xDE)));
   EXPECT_CALL(gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
   ascs_->RegisterGattService(service_descriptor, &asc_callbacks_);
   ASSERT_NE(nullptr, p_gatt_event_source_cb);
@@ -114,7 +114,7 @@ TEST_F(AscsTestsBase, RegisterCallbacks) {
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Ignore second call to register
-  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _))
+  EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _, _))
           .Times(0);
   ascs_->RegisterGattService(service_descriptor, &asc_callbacks_);
 
@@ -185,8 +185,8 @@ public:
     AscsTestsBase::SetUp();
 
     // Mock GATT application registration success
-    EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _))
-            .WillRepeatedly(DoAll(SaveArg<1>(&p_gatt_event_source_cb_), Return(0xDE)));
+    EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _, _))
+            .WillRepeatedly(DoAll(SaveArg<2>(&p_gatt_event_source_cb_), Return(0xDE)));
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))

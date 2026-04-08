@@ -77,16 +77,6 @@ static std::vector<uint8_t> toVector(JNIEnv* env, jbyteArray ba) {
   return data_vec;
 }
 
-static std::string jstr_to_str(JNIEnv* env, jstring js) {
-  const char* cstr = env->GetStringUTFChars(js, NULL);
-  if (cstr == nullptr) {
-    return "";
-  }
-  std::string ret = std::string(cstr);
-  env->ReleaseStringUTFChars(js, cstr);
-  return ret;
-}
-
 namespace android {
 
 /**
@@ -1054,7 +1044,8 @@ static void gattClientRegisterAppNative(JNIEnv* env, jobject /* object */, jlong
     return;
   }
   Uuid uuid(app_uuid_msb, app_uuid_lsb);
-  sGattIf->client->register_client(uuid, jstr_to_str(env, name).c_str(), eatt_support);
+  std::string name_str = stringFromJstring(env, name);
+  sGattIf->client->register_client(uuid, std::move(name_str), eatt_support);
 }
 
 static void gattClientUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint clientIf) {
@@ -1318,13 +1309,14 @@ static int gattSubrateModeRequestNative(JNIEnv* env, jobject /* object */, jint 
  * Native server functions
  */
 
-static void gattServerRegisterAppNative(JNIEnv* /* env */, jobject /* object */, jlong app_uuid_msb,
-                                        jlong app_uuid_lsb, jboolean eatt_support) {
+static void gattServerRegisterAppNative(JNIEnv* env, jobject /* object */, jlong app_uuid_msb,
+                                        jlong app_uuid_lsb, jstring name, jboolean eatt_support) {
   if (!sGattIf) {
     return;
   }
   Uuid uuid(app_uuid_msb, app_uuid_lsb);
-  sGattIf->server->register_server(uuid, eatt_support);
+  std::string name_str = stringFromJstring(env, name);
+  sGattIf->server->register_server(uuid, std::move(name_str), eatt_support);
 }
 
 static void gattServerUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint serverIf) {
@@ -2104,7 +2096,8 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientConfigureMTUNative", "(II)V", (void*)gattClientConfigureMTUNative},
           {"gattConnectionParameterUpdateNative", "(ILjava/lang/String;IIIIII)V",
            (void*)gattConnectionParameterUpdateNative},
-          {"gattServerRegisterAppNative", "(JJZ)V", (void*)gattServerRegisterAppNative},
+          {"gattServerRegisterAppNative", "(JJLjava/lang/String;Z)V",
+           (void*)gattServerRegisterAppNative},
           {"gattServerUnregisterAppNative", "(I)V", (void*)gattServerUnregisterAppNative},
           {"gattServerConnectNative", "(ILjava/lang/String;IZI)V", (void*)gattServerConnectNative},
           {"gattServerDisconnectNative", "(ILjava/lang/String;I)V",

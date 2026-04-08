@@ -750,7 +750,7 @@ void BTA_GATTS_Disable(void);
  * Returns          GATT_IF_INVALID for error, otherwise the app id
  *
  ******************************************************************************/
-tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid,
+tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
                                const bluetooth::stack::tGATT_CBACK* p_cback, bool eatt_support);
 
 /*******************************************************************************

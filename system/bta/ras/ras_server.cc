@@ -174,7 +174,7 @@ public:
             .p_req_cb = &ras_p_req_cb,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(app_uuid_, &ras_ops, false);
+    server_if_ = BTA_GATTS_AppRegister(app_uuid_, "RasServer", &ras_ops, false);
     log::info("server_if: {}", server_if_);
 
     if (server_if_ == stack::GATT_IF_INVALID) {

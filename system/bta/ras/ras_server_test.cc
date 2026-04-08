@@ -156,8 +156,8 @@ protected:
   void SetUp() override {
     RasServerTestNoInit::SetUp();
     // AppRegister should be triggered when Initialize
-    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
-            .WillOnce(DoAll(testing::SaveArg<1>(&captured_gatt_callback_), Return(1)));
+    EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
+            .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
 
     EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _))
             .WillOnce([](tGATT_IF /*server_if*/, std::vector<btgatt_db_element_t>* service) {
@@ -189,8 +189,8 @@ protected:
 TEST_F(RasServerTestNoInit, InitializationSuccessful) {
   // AppRegister should be triggered when Initialize
   void (*p_reg_cb)(tGATT_STATUS status, tGATT_IF server_if, const bluetooth::Uuid& uuid);
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
-          .WillOnce(DoAll(testing::SaveArg<1>(&captured_gatt_callback_), Return(1)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
+          .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
 
   EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
 
@@ -201,8 +201,8 @@ TEST_F(RasServerTestNoInit, InitializationSuccessful) {
 
 TEST_F(RasServerTestNoInit, ConnectAndDisconnect) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
   GetRasServer()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 
@@ -222,8 +222,8 @@ TEST_F(RasServerTestNoInit, ConnectAndDisconnect) {
 
 TEST_F(RasServerTestNoInit, IgnoreBrEdr) {
   // AppRegister should be triggered when Initialize
-  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
+  EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
+          .WillOnce(DoAll(SaveArg<2>(&captured_gatt_callback_), Return(GATT_SUCCESS)));
   GetRasServer()->Initialize();
   ASSERT_NE(captured_gatt_callback_, nullptr);
 

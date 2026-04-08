@@ -161,7 +161,7 @@ public:
             .p_req_cb = &vap_req_cb,
     };
 
-    server_if_ = BTA_GATTS_AppRegister(app_uuid_, &vap_ops, true);
+    server_if_ = BTA_GATTS_AppRegister(app_uuid_, "VapServer", &vap_ops, true);
     log::info("server_if: {}", server_if_);
 
     if (server_if_ == stack::GATT_IF_INVALID) {

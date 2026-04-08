@@ -167,7 +167,7 @@ typedef struct {
 
 typedef struct {
   /** Registers a GATT client application with the stack */
-  BtStatus (*register_client)(const bluetooth::Uuid& uuid, const char* name, bool eatt_support);
+  BtStatus (*register_client)(const bluetooth::Uuid& uuid, std::string name, bool eatt_support);
 
   /** Unregister a client application from the stack */
   BtStatus (*unregister_client)(int client_if);

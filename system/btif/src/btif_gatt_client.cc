@@ -283,7 +283,7 @@ void btm_read_rssi_cb(tBTM_STATUS status, int8_t rssi, RawAddress address) {
  *  Client API Functions
  ******************************************************************************/
 
-static BtStatus btif_gattc_register_app(const Uuid& uuid, const char* name, bool eatt_support) {
+static BtStatus btif_gattc_register_app(const Uuid& uuid, std::string name, bool eatt_support) {
   CHECK_BTGATT_INIT();
 
   return do_in_main_thread(BindOnce(
@@ -303,7 +303,7 @@ static BtStatus btif_gattc_register_app(const Uuid& uuid, const char* name, bool
                             uuid),
                     eatt_support);
           },
-          uuid, std::string(name), eatt_support));
+          uuid, std::move(name), eatt_support));
 }
 
 static void btif_gattc_unregister_app_impl(int client_if) { BTA_GATTC_AppDeregister(client_if); }
