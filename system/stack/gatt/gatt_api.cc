@@ -78,19 +78,6 @@ static tGATT_HDL_LIST_ELEM& gatt_add_an_item_to_list(uint16_t s_handle) {
  *                  GATT SERVER API
  *
  *****************************************************************************/
-/*******************************************************************************
- *
- * Function         GATTS_NVRegister
- *
- * Description      Application manager calls this function to register for
- *                  NV save callback function.  There can be one and only one
- *                  NV save callback function.
- *
- * Parameter        p_cb_info : callback information
- *
- * Returns          true if registered OK, else false
- *
- ******************************************************************************/
 bool GATTS_NVRegister(tGATT_APPL_INFO* p_cb_info) {
   bool status = false;
   if (p_cb_info) {
@@ -167,21 +154,6 @@ static void gatt_update_for_database_change() {
   }
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_AddService
- *
- * Description      This function is called to add GATT service.
- *
- * Parameter        gatt_if : application if
- *                  service : pseudo-representation of service and it's content
- *                  count   : size of service
- *
- * Returns          on success GATT_SERVICE_STARTED is returned, and
- *                  attribute_handle field inside service elements are filled.
- *                  on error error status is returned.
- *
- ******************************************************************************/
 tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, int count) {
   uint16_t s_hdl = 0;
   bool save_hdl = false;
@@ -369,19 +341,6 @@ static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
   return false;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_DeleteService
- *
- * Description      This function is called to delete a service.
- *
- * Parameter        gatt_if       : application interface
- *                  start_handle  : start handle of the service
- *
- * Returns          true if the operation succeeded, false if the handle block
- *                  was not found.
- *
- ******************************************************************************/
 bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst) {
   log::verbose("");
 
@@ -416,17 +375,6 @@ bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst) {
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_StopService
- *
- * Description      This function is called to stop a service
- *
- * Parameter         service_handle : this is the start handle of a service
- *
- * Returns          None.
- *
- ******************************************************************************/
 void GATTS_StopService(uint16_t service_handle) {
   log::info("service = 0x{:x}", service_handle);
 
@@ -445,22 +393,7 @@ void GATTS_StopService(uint16_t service_handle) {
   gatt_cb.srv_list_info->erase(it);
   gatt_update_last_srv_info();
 }
-/*******************************************************************************
- *
- * Function         GATTs_HandleValueIndication
- *
- * Description      This function sends a handle value indication to a client.
- *
- * Parameter        conn_id: connection identifier.
- *                  attr_handle: Attribute handle of this handle value
- *                               indication.
- *                  val_len: Length of the indicated attribute value.
- *                  p_val: Pointer to the indicated attribute value data.
- *
- * Returns          GATT_SUCCESS if successfully sent or queued; otherwise error
- *                  code.
- *
- ******************************************************************************/
+
 tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                          uint8_t* p_val) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
@@ -549,21 +482,7 @@ static tGATT_STATUS GATTS_HandleMultipleValueNotification(
   return attp_send_sr_msg(*p_tcb, cid, p_buf);
 }
 #endif
-/*******************************************************************************
- *
- * Function         GATTS_HandleValueNotification
- *
- * Description      This function sends a handle value notification to a client.
- *
- * Parameter        conn_id: connection identifier.
- *                  attr_handle: Attribute handle of this handle value
- *                               indication.
- *                  val_len: Length of the indicated attribute value.
- *                  p_val: Pointer to the indicated attribute value data.
- *
- * Returns          GATT_SUCCESS if successfully sent; otherwise error code.
- *
- ******************************************************************************/
+
 tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                            uint8_t* p_val) {
   tGATT_VALUE notif;
@@ -652,20 +571,6 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
   return cmd_sent;
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_SendRsp
- *
- * Description      This function sends the server response to client.
- *
- * Parameter        conn_id: connection identifier.
- *                  trans_id: transaction id
- *                  status: response status
- *                  p_msg: pointer to message parameters structure.
- *
- * Returns          GATT_SUCCESS if successfully sent; otherwise error code.
- *
- ******************************************************************************/
 tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS status,
                            tGATTS_RSP* p_msg) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
@@ -693,22 +598,6 @@ tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS sta
                                  sr_res_p);
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_OffloadCharacteristics
- *
- * Description      This function is called to offload characteristics for GATT server.
- *
- * Parameter        conn_id         : connection ID.
- *                  service         : pointer array describing service and characteristics.
- *                  elements_count  : number of elements in the array.
- *                  endpoint_id     : ID of the hub end point.
- *                  hub_id          : ID of the hub to which the end point belongs.
- *                  uid             : UID of the app.
- *                  attribution_tag : attribution tag of the app.
- *                  promise         : object used to signal the completion status.
- *
- ******************************************************************************/
 void GATTS_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
                                   size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,
                                   int uid, std::string attribution_tag,
@@ -717,16 +606,6 @@ void GATTS_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service
                                hub_id, uid, std::move(attribution_tag), std::move(promise));
 }
 
-/*******************************************************************************
- *
- * Function         GATTS_UnoffloadCharacteristics
- *
- * Description      This function is called to unoffload a session for GATT server.
- *
- * Parameter        conn_id         : connection ID.
- *                  session_id      : session ID.
- *
- ******************************************************************************/
 void GATTS_UnoffloadCharacteristics(tCONN_ID conn_id, uint16_t session_id) {
   log::info("conn_id: {}, session_id: {}", conn_id, session_id);
   gatt_unoffload_session(conn_id, session_id);
@@ -755,18 +634,6 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
 /*                                                                            */
 /******************************************************************************/
 
-/*******************************************************************************
- *
- * Function         GATTC_ConfigureMTU
- *
- * Description      This function is called to configure the ATT MTU size.
- *
- * Parameters       conn_id: connection identifier.
- *                  mtu    - attribute MTU size..
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
@@ -815,32 +682,6 @@ tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
   return result;
 }
 
-/******************************************************************************
- *
- * Function         GATTC_TryMtuRequest
- *
- * Description      This function shall be called before calling
- *                  GATTC_ConfigureMTU in order to check if operation is
- *                  available to do.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   conn_id    : connection id  (input)
- *                   current_mtu: current mtu on the link (output)
- *
- * Returns          tGATTC_TryMtuRequestResult:
- *                  - MTU_EXCHANGE_NOT_DONE_YET: There was no MTU Exchange
- *                      procedure on the link. User can call GATTC_ConfigureMTU
- *                      now.
- *                  - MTU_EXCHANGE_NOT_ALLOWED : Not allowed for BR/EDR or if
- *                      link does not exist
- *                  - MTU_EXCHANGE_ALREADY_DONE: MTU Exchange is done. MTU
- *                      should be taken from current_mtu
- *                  - MTU_EXCHANGE_IN_PROGRESS : Other use is doing MTU
- *                      Exchange. Conn_id is stored for result.
- *
- ******************************************************************************/
 tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
                                                tBT_TRANSPORT transport, tCONN_ID conn_id,
                                                uint16_t* current_mtu) {
@@ -877,19 +718,6 @@ tGATTC_TryMtuRequestResult GATTC_TryMtuRequest(const RawAddress& remote_bda,
   return MTU_EXCHANGE_ALREADY_DONE;
 }
 
-/*******************************************************************************
- * Function         GATTC_UpdateUserAttMtuIfNeeded
- *
- * Description      This function to be called when user requested MTU after
- *                  MTU Exchange has been already done. This will update data
- *                  length in the controller.
- *
- * Parameters        remote_bda : peer device address. (input)
- *                   transport  : physical transport of the GATT connection
- *                                 (BR/EDR or LE) (input)
- *                   user_mtu: user request mtu
- *
- ******************************************************************************/
 void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT transport,
                                     uint16_t user_mtu) {
   log::info("{}, mtu={}", remote_bda, user_mtu);
@@ -931,22 +759,6 @@ std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
   return result;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Discover
- *
- * Description      This function is called to do a discovery procedure on ATT
- *                  server.
- *
- * Parameters       conn_id: connection identifier.
- *                  disc_type:discovery type.
- *                  start_handle and end_handle: range of handles for discovery
- *                  uuid: uuid to discovery. set to Uuid::kEmpty for requests
- *                        that don't need it
- *
- * Returns          GATT_SUCCESS if command received/sent successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_t start_handle,
                             uint16_t end_handle, const Uuid& uuid) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
@@ -996,20 +808,6 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
   return GATTC_Discover(conn_id, disc_type, start_handle, end_handle, Uuid::kEmpty);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Read
- *
- * Description      This function is called to read the value of an attribute
- *                  from the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  type    - attribute read type.
- *                  p_read  - read operation parameters.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM* p_read) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
@@ -1107,20 +905,6 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_Write
- *
- * Description      This function is called to write the value of an attribute
- *                  to the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  type    - attribute write type.
- *                  p_write  - write operation parameters.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p_write) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
@@ -1157,20 +941,6 @@ tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_ExecuteWrite
- *
- * Description      This function is called to send an Execute write request to
- *                  the server.
- *
- * Parameters       conn_id: connection identifier.
- *                  is_execute - to execute or cancel the prepared write
- *                               request(s)
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
@@ -1195,19 +965,6 @@ tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_SendHandleValueConfirm
- *
- * Description      This function is called to send a handle value confirmation
- *                  as response to a handle value notification from server.
- *
- * Parameters       conn_id: connection identifier.
- *                  cid: channel id.
- *
- * Returns          GATT_SUCCESS if command started successfully.
- *
- ******************************************************************************/
 tGATT_STATUS GATTC_SendHandleValueConfirm(tCONN_ID conn_id, uint16_t cid) {
   log::info("conn_id=0x{:04x} , cid=0x{:04x}", conn_id, cid);
 
@@ -1232,22 +989,6 @@ tGATT_STATUS GATTC_SendHandleValueConfirm(tCONN_ID conn_id, uint16_t cid) {
   return attp_send_cl_confirmation_msg(*p_tcb, cid);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_OffloadCharacteristics
- *
- * Description      This function is called to offload characteristics for GATT client.
- *
- * Parameter        conn_id         : connection ID.
- *                  service         : pointer array describing service and characteristics.
- *                  elements_count  : number of elements in the service array.
- *                  endpoint_id     : ID of the hub end point.
- *                  hub_id          : ID of the hub to which the end point belongs.
- *                  uid             : UID of the app.
- *                  attribution_tag : attribution tag of the app.
- *                  promise         : object used to signal the completion status.
- *
- ******************************************************************************/
 void GATTC_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
                                   size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,
                                   int uid, std::string attribution_tag,
@@ -1256,32 +997,11 @@ void GATTC_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service
                                hub_id, uid, std::move(attribution_tag), std::move(promise));
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_UnoffloadCharacteristics
- *
- * Description      This function is called to unoffload characteristics for GATT client.
- *
- * Parameter        conn_id         : connection ID.
- *                  session_id      : session ID.
- *
- ******************************************************************************/
 void GATTC_UnoffloadCharacteristics(tCONN_ID conn_id, uint16_t session_id) {
   log::info("conn_id: {}, session_id: {}", conn_id, session_id);
   gatt_unoffload_session(conn_id, session_id);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_InformNotificationHandle
- *
- * Description      This function is called to inform the registered notification handle for GATT
- *client.
- *
- * Parameter        remote_bda    : peer device address. (input)
- *                  handle        : notification handle
- *
- ******************************************************************************/
 void GATTC_InformNotificationHandle(const RawAddress& remote_bda, uint16_t handle) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
   if (!p_tcb) {
@@ -1291,16 +1011,6 @@ void GATTC_InformNotificationHandle(const RawAddress& remote_bda, uint16_t handl
   gattc_inform_notification_handle(p_tcb, handle);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_InformServiceChangedIndication
- *
- * Description      This function is called to inform the service changed indication for GATT
- *client.
- *
- * Parameter        remote_bda    : peer device address. (input)
- *
- ******************************************************************************/
 void GATTC_InformServiceChangedIndication(const RawAddress& remote_bda) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
   if (!p_tcb) {
@@ -1310,15 +1020,6 @@ void GATTC_InformServiceChangedIndication(const RawAddress& remote_bda) {
   gattc_offload_handle_service_changed_indication(p_tcb);
 }
 
-/*******************************************************************************
- *
- * Function         GATTC_SetDefaultMtu
- *
- * Description      Set the default MTU for ATT bearer associated with remote device.
- *
- * Parameter        remote_bda    : peer device address. (input)
- *
- ******************************************************************************/
 void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(remote_bda, BT_TRANSPORT_LE);
   if (!p_tcb) {
@@ -1346,20 +1047,6 @@ void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
 /*                                                                            */
 /******************************************************************************/
 
-/*******************************************************************************
- *
- * Function         GATT_BR_Connect
- *
- * Description      This function initiate a connection to a remote device on
- *                  GATT channel.
- *
- * Parameters       gatt_if: application interface
- *                  bd_addr: peer device address.
- *
- * Returns          true if connection started; false if connection start
- *                  failure.
- *
- ******************************************************************************/
 bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
   /* Make sure app is registered */
   tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
@@ -1409,18 +1096,6 @@ bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_Disconnect
- *
- * Description      This function disconnects the GATT channel for this
- *                  registered application.
- *
- * Parameters       conn_id: connection identifier.
- *
- * Returns          GATT_SUCCESS if disconnected.
- *
- ******************************************************************************/
 tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
@@ -1442,20 +1117,6 @@ tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
   return GATT_SUCCESS;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_GetConnectionInfor
- *
- * Description      This function uses conn_id to find its associated BD address
- *                  and application interface
- *
- * Parameters        conn_id: connection id  (input)
- *                   p_gatt_if: application interface (output)
- *                   bd_addr: peer device address. (output)
- *
- * Returns          true the logical link information is found for conn_id
- *
- ******************************************************************************/
 bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
                              tBT_TRANSPORT* p_transport) {
   tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
@@ -1475,21 +1136,6 @@ bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& 
   return true;
 }
 
-/*******************************************************************************
- *
- * Function         GATT_GetConnIdIfConnected
- *
- * Description      This function finds the conn_id if the logical link for BD
- *                  address and application interface is connected
- *
- * Parameters        gatt_if: application interface (input)
- *                   bd_addr: peer device address. (input)
- *                   p_conn_id: connection id  (output)
- *                   transport: transport option
- *
- * Returns          true the logical link is connected
- *
- ******************************************************************************/
 bool GATT_GetConnIdIfConnected(tGATT_IF gatt_if, const RawAddress& bd_addr, tCONN_ID* p_conn_id,
                                tBT_TRANSPORT transport) {
   tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
