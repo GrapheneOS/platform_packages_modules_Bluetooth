@@ -56,6 +56,7 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.bluetooth.util.Text;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
@@ -2150,6 +2151,8 @@ class HeadsetStateMachine extends StateMachine {
         if (operatorName == null) {
             operatorName = "";
         }
+        // HFP spec limits network operator to 16 characters
+        operatorName = Text.truncateUtf8String(operatorName, 16);
         mNativeInterface.copsResponse(device, operatorName);
     }
 
