@@ -2292,7 +2292,11 @@ public class BassClientService extends ConnectableProfile {
 
             checkAndStopBroadcastMonitoring();
             checkAndStopAnnouncementMonitoring();
-            removeSinkMetadataFromGroupIfWholeUnsynced(device);
+            if (Flags.leaudioBroadcastAlwaysUsePeerMetadataOnReconnect()) {
+                removeSinkMetadata(device);
+            } else {
+                removeSinkMetadataFromGroupIfWholeUnsynced(device);
+            }
             mSyncStatusMap.remove(device);
 
             stopBackgroundSearching();
@@ -3987,6 +3991,10 @@ public class BassClientService extends ConnectableProfile {
      */
     private void removeSinkMetadataFromGroupIfWholeUnsynced(
             BluetoothDevice device, int broadcastId) {
+        if (Flags.leaudioBroadcastAlwaysUsePeerMetadataOnReconnect()) {
+            return;
+        }
+
         if (device == null || broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
             Log.e(
                     TAG,
@@ -4031,6 +4039,10 @@ public class BassClientService extends ConnectableProfile {
      *     has been removed, it may still be synchronized with the broadcast.
      */
     private void removeSinkMetadataFromGroupIfWholeUnsynced(BluetoothDevice device) {
+        if (Flags.leaudioBroadcastAlwaysUsePeerMetadataOnReconnect()) {
+            return;
+        }
+
         if (device == null) {
             Log.e(
                     TAG,
@@ -4870,10 +4882,14 @@ public class BassClientService extends ConnectableProfile {
             for (BluetoothLeBroadcastReceiveState receiveState : getAllSources(groupDevice)) {
                 int targetBroadcastId = receiveState.getBroadcastId();
 
-                // Path 1: Found existing metadata to restore.
-                if (getMetadataFromSinkWithBroadcastId(sink, targetBroadcastId) != null) {
-                    Log.d(TAG, "findActionableBroadcastId: Found source to restore for " + sink);
-                    return Optional.of(targetBroadcastId);
+                if (!Flags.leaudioBroadcastAlwaysUsePeerMetadataOnReconnect()) {
+                    // Path 1: Found existing metadata to restore.
+                    if (getMetadataFromSinkWithBroadcastId(sink, targetBroadcastId) != null) {
+                        Log.d(
+                                TAG,
+                                "findActionableBroadcastId: Found source to restore for " + sink);
+                        return Optional.of(targetBroadcastId);
+                    }
                 }
 
                 // Path 2: Found new metadata from a peer to add.
