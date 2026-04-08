@@ -19,6 +19,7 @@ package android.bluetooth.le;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
 import static android.Manifest.permission.UPDATE_DEVICE_STATS;
+import static android.bluetooth.BluetoothUtils.executeFromBinder;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 
 import static java.util.Objects.requireNonNull;
@@ -589,7 +590,8 @@ public final class BluetoothLeScanner {
                     return;
                 }
             }
-            mHandler.post(
+            executeFromBinder(
+                    mHandler::post,
                     () -> {
                         if (Log.isLoggable(TAG, Log.DEBUG)) {
                             Log.d(TAG, "onScanResult(): Handler run");
@@ -601,7 +603,7 @@ public final class BluetoothLeScanner {
         @Override
         public void onBatchScanResults(final List<ScanResult> results) {
             Attributable.setAttributionSource(results, mSource);
-            mHandler.post(() -> mCallback.onBatchScanResults(results));
+            executeFromBinder(mHandler::post, () -> mCallback.onBatchScanResults(results));
         }
 
         @Override
@@ -621,7 +623,8 @@ public final class BluetoothLeScanner {
                     onFound
                             ? ScanSettings.CALLBACK_TYPE_FIRST_MATCH
                             : ScanSettings.CALLBACK_TYPE_MATCH_LOST;
-            mHandler.post(() -> mCallback.onScanResult(callbackType, scanResult));
+            executeFromBinder(
+                    mHandler::post, () -> mCallback.onScanResult(callbackType, scanResult));
         }
 
         @Override
@@ -648,7 +651,7 @@ public final class BluetoothLeScanner {
     }
 
     private void postCallbackError(final ScanCallback callback, final int errorCode) {
-        mHandler.post(() -> callback.onScanFailed(errorCode));
+        executeFromBinder(mHandler::post, () -> callback.onScanFailed(errorCode));
     }
 
     private boolean isSettingsConfigAllowedForScan(ScanSettings settings) {
