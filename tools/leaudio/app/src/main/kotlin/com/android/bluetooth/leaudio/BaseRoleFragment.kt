@@ -91,6 +91,13 @@ abstract class BaseRoleFragment : Fragment() {
                 override fun onGetEnabledStreamTypesClicked(device: LeAudioDeviceStateWrapper) {
                     leAudioViewModel.getPeripheralEnabledStreamTypes(device.device)
                 }
+
+                override fun onDirectedAdvTargetToggled(
+                    device: LeAudioDeviceStateWrapper,
+                    isSelected: Boolean,
+                ) {
+                    leAudioViewModel.setDirectedAdvTarget(device, isSelected)
+                }
             }
         )
 

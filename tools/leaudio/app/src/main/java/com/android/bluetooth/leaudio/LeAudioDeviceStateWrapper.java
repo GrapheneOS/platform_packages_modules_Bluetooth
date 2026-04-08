@@ -38,6 +38,7 @@ public class LeAudioDeviceStateWrapper {
     public HapData hapData = null;
 
     public MutableLiveData<Boolean> isGattBrConnectedMutable = new MutableLiveData<>();
+    public MutableLiveData<Boolean> isDirectedAdvTargetMutable = new MutableLiveData<>(false);
 
     public LeAudioDeviceStateWrapper(BluetoothDevice device) {
         this.device = device;

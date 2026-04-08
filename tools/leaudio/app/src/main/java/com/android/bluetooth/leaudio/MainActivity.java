@@ -140,6 +140,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem advItem = menu.findItem(R.id.action_advertise);
+        MenuItem bapGenItem = menu.findItem(R.id.action_advertise_general_announcement);
+        MenuItem bapTgtItem = menu.findItem(R.id.action_advertise_targeted_announcement);
+
+        if (advItem != null) {
+            advItem.setChecked(
+                    Boolean.TRUE.equals(leAudioViewModel.getLeAudioAdvertisingState().getValue()));
+        }
+        if (bapGenItem != null) {
+            bapGenItem.setChecked(
+                    Boolean.TRUE.equals(
+                            leAudioViewModel.getBapGeneralAnnouncementState().getValue()));
+        }
+        if (bapTgtItem != null) {
+            bapTgtItem.setChecked(
+                    Boolean.TRUE.equals(
+                            leAudioViewModel.getBapTargetedAnnouncementState().getValue()));
+        }
+
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         Intent intent = null;
 
@@ -167,6 +191,66 @@ public class MainActivity extends AppCompatActivity {
                             .show();
                 }
                 return true;
+
+            case R.id.action_advertise:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enable = !item.isChecked();
+                leAudioViewModel.setAdvertising(enable);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enable ? "Started" : "Stopped") + " Advertising LE Audio",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
+            case R.id.action_advertise_general_announcement:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enableGeneral = !item.isChecked();
+                leAudioViewModel.startBapAnnouncement(enableGeneral, false);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enableGeneral ? "Started" : "Stopped")
+                                        + " BAP General Announcement",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
+            case R.id.action_advertise_targeted_announcement:
+                if (leAudioViewModel.getBluetoothEnabledLive().getValue() == null
+                        || !leAudioViewModel.getBluetoothEnabledLive().getValue()) {
+                    Toast.makeText(
+                                    MainActivity.this,
+                                    "Bluetooth is not enabled",
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return true;
+                }
+                boolean enableTargeted = !item.isChecked();
+                leAudioViewModel.startBapAnnouncement(enableTargeted, true);
+                Toast.makeText(
+                                MainActivity.this,
+                                (enableTargeted ? "Started" : "Stopped")
+                                        + " BAP Targeted Announcement",
+                                Toast.LENGTH_SHORT)
+                        .show();
+                return true;
+
             default:
                 // If we got here, the user's action was not recognized.
                 // Invoke the superclass to handle it.onCreate
@@ -226,9 +310,22 @@ public class MainActivity extends AppCompatActivity {
                                             Toast.LENGTH_SHORT)
                                     .show();
                         });
+
+        leAudioViewModel
+                .getLeAudioAdvertisingState()
+                .observe(this, state -> invalidateOptionsMenu());
+        leAudioViewModel
+                .getBapGeneralAnnouncementState()
+                .observe(this, state -> invalidateOptionsMenu());
+        leAudioViewModel
+                .getBapTargetedAnnouncementState()
+                .observe(this, state -> invalidateOptionsMenu());
     }
 
     private void cleanupLeAudioViewModel() {
         leAudioViewModel.getBluetoothEnabledLive().removeObservers(this);
+        leAudioViewModel.getLeAudioAdvertisingState().removeObservers(this);
+        leAudioViewModel.getBapGeneralAnnouncementState().removeObservers(this);
+        leAudioViewModel.getBapTargetedAnnouncementState().removeObservers(this);
     }
 }

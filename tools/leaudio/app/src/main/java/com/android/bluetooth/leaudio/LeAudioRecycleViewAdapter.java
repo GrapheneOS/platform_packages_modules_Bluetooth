@@ -202,6 +202,16 @@ public class LeAudioRecycleViewAdapter
         setBassStateObservers(holder, leAudioDeviceStateWrapper);
         setHasStateObservers(holder, leAudioDeviceStateWrapper);
         setBassUiStateObservers(holder, leAudioDeviceStateWrapper);
+
+        if (leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.hasObservers())
+            leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.removeObservers(this.parent);
+        leAudioDeviceStateWrapper.isDirectedAdvTargetMutable.observe(
+                this.parent,
+                is_directed_target -> {
+                    if (is_directed_target != holder.swDirectedAdvTarget.isChecked()) {
+                        holder.swDirectedAdvTarget.setChecked(is_directed_target);
+                    }
+                });
     }
 
     private void setGattBrConnectionObserver(
@@ -343,23 +353,11 @@ public class LeAudioRecycleViewAdapter
                     is_connected -> {
                         holder.leAudioPeripheralStateText.setText(
                                 is_connected ? "CONNECTED" : "DISCONNECTED");
-
-                        if (holder.itemView
-                                        .findViewById(R.id.le_audio_peripheral_layout)
-                                        .getVisibility()
-                                != (is_connected ? View.VISIBLE : View.GONE))
-                            holder.itemView
-                                    .findViewById(R.id.le_audio_peripheral_layout)
-                                    .setVisibility(is_connected ? View.VISIBLE : View.GONE);
                     });
 
             holder.itemView
                     .findViewById(R.id.le_audio_peripheral_layout)
-                    .setVisibility(
-                            svc_data.isConnectedMutable.getValue() != null
-                                            && svc_data.isConnectedMutable.getValue()
-                                    ? View.VISIBLE
-                                    : View.GONE);
+                    .setVisibility(View.VISIBLE);
 
             if (svc_data.activeStreamTypesMutable.hasObservers())
                 svc_data.activeStreamTypesMutable.removeObservers(this.parent);
@@ -1216,6 +1214,8 @@ public class LeAudioRecycleViewAdapter
         void onStreamTypeToggled(LeAudioDeviceStateWrapper device, int streamType, boolean enabled);
 
         void onGetEnabledStreamTypesClicked(LeAudioDeviceStateWrapper device);
+
+        void onDirectedAdvTargetToggled(LeAudioDeviceStateWrapper device, boolean isSelected);
     }
 
     public interface OnLeAudioInteractionListener {
@@ -1391,6 +1391,7 @@ public class LeAudioRecycleViewAdapter
         private android.widget.CheckBox cbStreamVoiceAssistant;
         private Button btnGetEnabledStreams;
         private android.widget.CompoundButton.OnCheckedChangeListener peripheralStreamListener;
+        private Switch swDirectedAdvTarget;
 
         // LeAudio HAP stuff
         private Switch hapConnectionSwitch;
@@ -1523,6 +1524,16 @@ public class LeAudioRecycleViewAdapter
                                     devices.get(ViewHolder.this.getAdapterPosition()));
                         }
                     });
+
+            swDirectedAdvTarget = itemView.findViewById(R.id.sw_directed_adv_target);
+            swDirectedAdvTarget.setOnCheckedChangeListener(
+                    (buttonView, isChecked) -> {
+                        if (!buttonView.isPressed()) return; // Only respond to user clicks
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onDirectedAdvTargetToggled(
+                                    devices.get(ViewHolder.this.getAdapterPosition()), isChecked);
+                        }
+                    });
         }
 
         private void setupGattBrView(@NonNull View itemView) {
@@ -1536,6 +1547,16 @@ public class LeAudioRecycleViewAdapter
                         if (gattBrListener != null) {
                             gattBrListener.onToggleSwitch(
                                     devices.get(ViewHolder.this.getAdapterPosition()), b);
+                        }
+                    });
+
+            swDirectedAdvTarget = itemView.findViewById(R.id.sw_directed_adv_target);
+            swDirectedAdvTarget.setOnCheckedChangeListener(
+                    (buttonView, isChecked) -> {
+                        if (!buttonView.isPressed()) return; // Only respond to user clicks
+                        if (leAudioPeripheralInteractionListener != null) {
+                            leAudioPeripheralInteractionListener.onDirectedAdvTargetToggled(
+                                    devices.get(ViewHolder.this.getAdapterPosition()), isChecked);
                         }
                     });
         }
