@@ -938,7 +938,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         state_name: &str,
     ) -> IsoResult<BigSyncData<Backend>> {
         let params = BigCreateSyncParameters {
-            sync_handle: u16::from(pa_sync_data.sync_handle) as u8,
+            sync_handle: pa_sync_data.sync_handle,
             encryption: broadcast_code.is_some(),
             broadcast_code: broadcast_code.unwrap_or_default().into(),
             mse: 0,

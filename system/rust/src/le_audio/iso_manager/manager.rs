@@ -1465,6 +1465,7 @@ mod test {
         AclConnectionHandle, AdvertisingHandle, BigCreateSyncParameters, CigParameters, CodecId,
         CreateBigParameters, CreateCisParameters, DataPathDirection, DataPathId,
     };
+    use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
 
     const TEST_BUFFER_SIZE: usize = 10;
 
@@ -2468,7 +2469,7 @@ mod test {
         let result = timeout(
             DEFAULT_TIMEOUT,
             manager.big_create_sync(BigCreateSyncParameters {
-                sync_handle: 1,
+                sync_handle: SyncHandle::from_masked(1),
                 encryption: false,
                 broadcast_code: [0; 16],
                 mse: 0,
