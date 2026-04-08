@@ -24,8 +24,8 @@
 class BtaGattServerQueue {
 public:
   static void Clean(tCONN_ID conn_id);
-  static void SendNotification(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value,
-                               bool need_confirm);
+  static void SendNotification(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value);
+  static void SendIndication(tCONN_ID conn_id, uint16_t handle, std::vector<uint8_t> value);
   static void NotificationCallback(tCONN_ID conn_id);
   static void CongestionCallback(tCONN_ID conn_id, bool congested);
 

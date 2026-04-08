@@ -221,7 +221,7 @@ static void btapp_gatts_conf_cback(tCONN_ID conn_id, uint32_t /* trans_id */,
           conn_id));
 }
 
-static void btapp_gatts_conf_send_fail_cback(tCONN_ID conn_id, tGATT_STATUS status) {
+static void btapp_gatts_conf_send_cback(tCONN_ID conn_id, tGATT_STATUS status) {
   do_in_jni_thread(BindOnce(
           [](tCONN_ID conn_id, tGATT_STATUS status) {
             HAL_CBACK(bt_gatt_callbacks, server->indication_sent_cb, conn_id, status);
@@ -442,12 +442,16 @@ static BtStatus btif_gatts_send_indication(int /* server_if */, int attribute_ha
   return do_in_main_thread(BindOnce(
           [](tCONN_ID conn_id, uint16_t attribute_handle, std::vector<uint8_t> value,
              bool need_confirm) {
-            tGATT_STATUS status = BTA_GATTS_HandleValueIndication(conn_id, attribute_handle,
-                                                                  std::move(value), need_confirm);
-
-            if (status != GATT_SUCCESS || !need_confirm) {
-              btapp_gatts_conf_send_fail_cback(conn_id, status);
-              return;
+            tGATT_STATUS status;
+            if (need_confirm) {
+              status = BTA_GATTS_HandleValueIndication(conn_id, attribute_handle, std::move(value));
+              if (status != GATT_SUCCESS) {
+                btapp_gatts_conf_send_cback(conn_id, status);
+              }
+            } else {
+              status = BTA_GATTS_HandleValueNotification(conn_id, attribute_handle,
+                                                         std::move(value));
+              btapp_gatts_conf_send_cback(conn_id, status);
             }
           },
           static_cast<tCONN_ID>(conn_id), attribute_handle, std::vector(value, value + length),

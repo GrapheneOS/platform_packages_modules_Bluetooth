@@ -449,8 +449,11 @@ public:
        response[0] = (uint8_t)CtpRespOpcode::RESPONSE_CODE;
        response[1] = (uint8_t)rsp_code_value;
        log::debug("Send VAS Control Point notification");
-       BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id,
-                                       response, !use_notification);
+       if (use_notification) {
+         BTA_GATTS_HandleValueNotification(remote_client->conn_id_, attr_id, response);
+       } else {
+         BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, response);
+       }
        remote_client->handling_control_point_command_ = false;
      }
    }
@@ -496,7 +499,11 @@ public:
        value[0] = va_session_state;
 
        log::debug("Send VA Session State notification");
-       BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value, !use_notification);
+       if (use_notification) {
+         BTA_GATTS_HandleValueNotification(remote_client->conn_id_, attr_id, value);
+       } else {
+         BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value);
+       }
      }
    }
 
@@ -513,7 +520,11 @@ public:
        std::vector<uint8_t> value(va_name.begin(), va_name.end());
 
        log::debug("Send VA Name notification");
-       BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value, !use_notification);
+       if (use_notification) {
+         BTA_GATTS_HandleValueNotification(remote_client->conn_id_, attr_id, value);
+       } else {
+         BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value);
+       }
      }
    }
 
@@ -529,7 +540,11 @@ public:
        std::vector<uint8_t> value(va_uuid_str.begin(), va_uuid_str.end());
 
        log::debug("Send VA UUID notification");
-       BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value, !use_notification);
+       if (use_notification) {
+         BTA_GATTS_HandleValueNotification(remote_client->conn_id_, attr_id, value);
+       } else {
+         BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value);
+       }
      }
    }
 

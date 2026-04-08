@@ -430,7 +430,7 @@ struct VcsServer::service_impl {
       log::info("Notifying volume state to device {}", device->pseudo_addr);
       std::vector<uint8_t> value = {volume_setting_, static_cast<uint8_t>(mute_state_),
                                     change_counter_};
-      BTA_GATTS_HandleValueIndication(conn_id, volume_state_handle_, value, false);
+      BTA_GATTS_HandleValueNotification(conn_id, volume_state_handle_, value);
     }
   }
 
@@ -441,7 +441,7 @@ struct VcsServer::service_impl {
     if ((ccc_value & GATT_CLT_CONFIG_NOTIFICATION) != 0) {
       log::info("Notifying volume flags to device {}", device->pseudo_addr);
       std::vector<uint8_t> value = {volume_flags_.raw};
-      BTA_GATTS_HandleValueIndication(conn_id, volume_flags_handle_, value, false);
+      BTA_GATTS_HandleValueNotification(conn_id, volume_flags_handle_, value);
     }
   }
 

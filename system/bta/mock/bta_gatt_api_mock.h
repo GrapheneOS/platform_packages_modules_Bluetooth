@@ -196,8 +196,9 @@ public:
                                   std::vector<btgatt_db_element_t>* /* service */) = 0;
   virtual bool DeleteService(tGATT_IF /* server_if */, uint16_t /* service_id */) = 0;
   virtual tGATT_STATUS HandleValueIndication(uint16_t /* conn_id */, uint16_t /* attr_id */,
-                                             std::vector<uint8_t> /* value */,
-                                             bool /* need_confirm */) = 0;
+                                             std::vector<uint8_t> /* value */) = 0;
+  virtual tGATT_STATUS HandleValueNotification(uint16_t /* conn_id */, uint16_t /* attr_id */,
+                                               std::vector<uint8_t> /* value */) = 0;
   virtual void SendRsp(uint16_t /* conn_id */, uint32_t /* trans_id */, tGATT_STATUS /* status */,
                        std::unique_ptr<tGATTS_RSP> /* p_msg */) = 0;
   virtual void InitBonded() = 0;
@@ -216,8 +217,10 @@ public:
   MOCK_METHOD((tGATT_STATUS), AddService,
               (tGATT_IF server_if, std::vector<btgatt_db_element_t>* service), (override));
   MOCK_METHOD(bool, DeleteService, (tGATT_IF server_if, uint16_t service_id));
-  MOCK_METHOD(tGATT_STATUS, HandleValueIndication,
-              (uint16_t conn_id, uint16_t attr_id, std::vector<uint8_t> value, bool need_confirm));
+  MOCK_METHOD((tGATT_STATUS), HandleValueIndication,
+              (uint16_t conn_id, uint16_t attr_id, std::vector<uint8_t> value));
+  MOCK_METHOD((tGATT_STATUS), HandleValueNotification,
+              (uint16_t conn_id, uint16_t attr_id, std::vector<uint8_t> value));
   MOCK_METHOD(void, SendRsp,
               (uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,
                std::unique_ptr<tGATTS_RSP> p_msg));

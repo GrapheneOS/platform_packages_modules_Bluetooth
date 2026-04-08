@@ -77,7 +77,9 @@ public:
       return tBTM_STATUS::BTM_SUCCESS;
     };
 
-    ON_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+    ON_CALL(gatt_server_interface_, HandleValueIndication(_, _, _))
+            .WillByDefault(Return(GATT_SUCCESS));
+    ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
     pacs_ = InstantiatePacs();
@@ -1141,31 +1143,31 @@ TEST_F(PacsTests, UpdateContextAvailability) {
                                     GATT_CLT_CONFIG_NOTIFICATION);
 
     // Check dev1 - expect no update when the same value is set
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAvailableAudioContexts(test_dev1,
                                         audio_context_availability_by_device.at(test_dev1));
     // After that, send a different value and expect the notification
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
     pacs_->UpdateAvailableAudioContexts(test_dev1,
                                         audio_context_availability_by_device.at(test_dev2));
 
     // Check dev2 - expect no update when the same value is set
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAvailableAudioContexts(test_dev2,
                                         audio_context_availability_by_device.at(test_dev2));
     // After that, send a different value and expect the notification
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
     pacs_->UpdateAvailableAudioContexts(test_dev2,
                                         audio_context_availability_by_device.at(test_dev1));
 
     // Check dev3 (not subscribed to notifications) - expect no update when any value is set
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAvailableAudioContexts(test_dev3,
                                         audio_context_availability_by_device.at(test_dev3));
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAvailableAudioContexts(test_dev3,
                                         audio_context_availability_by_device.at(test_dev2));
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAvailableAudioContexts(test_dev3,
                                         audio_context_availability_by_device.at(test_dev1));
   }
@@ -1180,7 +1182,7 @@ TEST_F(PacsTests, UnsubscribeFromNotifications) {
                                   GATT_CLT_CONFIG_NOTIFICATION);
 
   // Update should trigger a notification
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
   pacs_->UpdateAvailableAudioContexts(
           test_dev1, types::BidirectionalPair<types::AudioContexts>(
                              types::AudioContexts(types::LeAudioContextType::MEDIA),
@@ -1192,7 +1194,7 @@ TEST_F(PacsTests, UnsubscribeFromNotifications) {
                                   GATT_CLT_CONFIG_NONE);
 
   // Update should NOT trigger a notification
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
   pacs_->UpdateAvailableAudioContexts(
           test_dev1, types::BidirectionalPair<types::AudioContexts>(
                              types::AudioContexts(types::LeAudioContextType::GAME),
@@ -1213,7 +1215,7 @@ TEST_F(PacsTests, UpdatePacSetWithEmptyRecords) {
 
   // Expect one notification for dev1
   std::vector<uint8_t> sent_value;
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
           .WillOnce(DoAll(SaveArg<2>(&sent_value), Return(GATT_SUCCESS)));
 
   // Update sink PAC set with ID 0.
@@ -1329,11 +1331,11 @@ TEST_F(PacsTests, UpdateAudioChannelLocations) {
                                     GATT_CLT_CONFIG_NOTIFICATION);
 
     // Check dev1 - expect no update when the same value is set
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
     pacs_->UpdateAudioChannelLocations(svc_desc_.audio_locations);
 
     // After that, send a different values - expect only 2 devices notified with 2 char values each
-    EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(4);
+    EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(4);
 
     const types::BidirectionalPair<types::AudioLocations> new_locations = {
             .sink = codec_spec_conf::kLeAudioLocationBottomFrontCenter,
@@ -1364,11 +1366,10 @@ TEST_F(PacsTests, UpdatePacSet) {
 
   // Expect one notification for dev1
   std::vector<uint8_t> sent_value;
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
           .WillOnce(DoAll(SaveArg<2>(&sent_value),
                           [this, test_dev1](uint16_t conn_id, uint16_t handle,
-                                            const std::vector<uint8_t>& /*value*/,
-                                            bool indicated) -> tGATT_STATUS {
+                                            const std::vector<uint8_t>& /*value*/) -> tGATT_STATUS {
                             EXPECT_EQ(conn_id, conn_id_by_address_.at(test_dev1));
 
                             // Find the handle for the first sink PAC
@@ -1382,7 +1383,6 @@ TEST_F(PacsTests, UpdatePacSet) {
                             }
                             EXPECT_NE(expected_handle, 0);
                             EXPECT_EQ(handle, expected_handle);
-                            EXPECT_FALSE(indicated);
                             return GATT_SUCCESS;
                           }));
 
@@ -1408,14 +1408,14 @@ TEST_F(PacsTests, UpdatePacSet) {
                                   GATT_CLT_CONFIG_INDICATION, 0);
 
   // Expect one indication for dev1
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _)).Times(1);
 
   // Update source PAC set with ID 2. This corresponds to the first source PAC set.
   pacs_->UpdatePacSet(2, new_records);
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Test with non-existent PAC set ID
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _)).Times(0);
   pacs_->UpdatePacSet(99, new_records);
 }
 

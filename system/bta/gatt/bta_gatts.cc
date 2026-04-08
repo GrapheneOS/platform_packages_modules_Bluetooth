@@ -144,13 +144,15 @@ void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,
 }
 
 tGATT_STATUS BTA_GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_id,
-                                             std::vector<uint8_t> value, bool need_confirm) {
+                                             std::vector<uint8_t> value) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  if (need_confirm) {
-    return GATTS_HandleValueIndication(conn_id, attr_id, value.size(), value.data());
-  } else {
-    return GATTS_HandleValueNotification(conn_id, attr_id, value.size(), value.data());
-  }
+  return GATTS_HandleValueIndication(conn_id, attr_id, value.size(), value.data());
+}
+
+tGATT_STATUS BTA_GATTS_HandleValueNotification(uint16_t conn_id, uint16_t attr_id,
+                                               std::vector<uint8_t> value) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
+  return GATTS_HandleValueNotification(conn_id, attr_id, value.size(), value.data());
 }
 
 static void notify_pm_br_gatt_conn_open(const RawAddress& bda) {

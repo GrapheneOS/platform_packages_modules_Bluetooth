@@ -683,8 +683,11 @@ struct Pacs::service_impl {
     auto contextsValue = pacs::AudioContextsCharValueBuilder::Create(
                                  available_contexts.sink.value(), available_contexts.source.value())
                                  ->SerializeToBytes();
-    BTA_GATTS_HandleValueIndication(conn_id, available_audio_context_handle_, contextsValue,
-                                    ccc_value == GATT_CLT_CONFIG_INDICATION);
+    if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
+      BTA_GATTS_HandleValueIndication(conn_id, available_audio_context_handle_, contextsValue);
+    } else {
+      BTA_GATTS_HandleValueNotification(conn_id, available_audio_context_handle_, contextsValue);
+    }
   }
 
   void UpdateAudioChannelLocations(
@@ -732,8 +735,13 @@ struct Pacs::service_impl {
         pac_device->data.last_notified_audio_locations.get(direction) = locations;
         auto locations_value = pacs::AudioLocationsCharValueBuilder::Create(locations.to_ullong())
                                        ->SerializeToBytes();
-        BTA_GATTS_HandleValueIndication(conn_id, audio_channel_allocation_handle_.get(direction),
-                                        locations_value, ccc_value == GATT_CLT_CONFIG_INDICATION);
+        if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
+          BTA_GATTS_HandleValueIndication(conn_id, audio_channel_allocation_handle_.get(direction),
+                                          locations_value);
+        } else {
+          BTA_GATTS_HandleValueNotification(
+                  conn_id, audio_channel_allocation_handle_.get(direction), locations_value);
+        }
       }
     }
   }
@@ -760,8 +768,11 @@ struct Pacs::service_impl {
                 record.codec_spec_caps, record.metadata));
       }
       auto pac_value = pacs::PacCharValueBuilder::Create(pac_gatt_value)->SerializeToBytes();
-      BTA_GATTS_HandleValueIndication(conn_id, char_handle, pac_value,
-                                      ccc_value == GATT_CLT_CONFIG_INDICATION);
+      if (ccc_value == GATT_CLT_CONFIG_INDICATION) {
+        BTA_GATTS_HandleValueIndication(conn_id, char_handle, pac_value);
+      } else {
+        BTA_GATTS_HandleValueNotification(conn_id, char_handle, pac_value);
+      }
     }
   }
 

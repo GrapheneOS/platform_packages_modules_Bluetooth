@@ -416,8 +416,7 @@ TEST_F(RasServerTest, PushRealTimeData) {
           false, (uint8_t*)&ccc_value, sizeof(uint16_t));
 
   // Expect a notification
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(test_conn_id_, _, _, false))
-          .Times(1);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(test_conn_id_, _, _)).Times(1);
 
   GetRasServer()->PushProcedureData(test_address_, procedure_counter, true, data);
 }
@@ -433,8 +432,7 @@ TEST_F(RasServerTest, PushOnDemandData) {
           false, (uint8_t*)&ccc_value, sizeof(uint16_t));
 
   // Expect a data ready indication
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(test_conn_id_, _, _, true))
-          .Times(1);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(test_conn_id_, _, _)).Times(1);
 
   GetRasServer()->PushProcedureData(test_address_, procedure_counter, true, data);
 }
@@ -458,7 +456,7 @@ TEST_F(RasServerTest, DataOverwritten) {
   overwritten_value1[1] = (procedure_counter1 >> 8) & 0xFF;
 
   EXPECT_CALL(mock_gatt_server_interface_,
-              HandleValueIndication(test_conn_id_, _, overwritten_value1, true))
+              HandleValueIndication(test_conn_id_, _, overwritten_value1))
           .Times(1);
 
   // Push data segments to fill and overflow buffer
@@ -505,8 +503,7 @@ TEST_F(RasServerTest, UnsupportedOpcode) {
           static_cast<uint8_t>(EventCode::RESPONSE_CODE),
           static_cast<uint8_t>(ResponseCodeValue::OP_CODE_NOT_SUPPORTED),
   };
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(_, _, expected_response, true))
-          .Times(1);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(_, _, expected_response)).Times(1);
 
   // Simulate a write to the RAS Control Point
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
@@ -527,9 +524,9 @@ TEST_F(RasServerTest, GetAckRangingData) {
 
   uint16_t procedure_counter = 0x6677;
   std::vector<uint8_t> data = {0x01, 0x02, 0x03, 0x04};
-  EXPECT_CALL(mock_gatt_server_interface_,
-              HandleValueIndication(_, GetCharacteristicHandle(kRasRangingDataReadyCharacteristic),
-                                    _, true))
+  EXPECT_CALL(
+          mock_gatt_server_interface_,
+          HandleValueIndication(_, GetCharacteristicHandle(kRasRangingDataReadyCharacteristic), _))
           .Times(1);
   // Push data into the buffer
   GetRasServer()->PushProcedureData(test_address_, procedure_counter, true, data);
@@ -548,12 +545,11 @@ TEST_F(RasServerTest, GetAckRangingData) {
           static_cast<uint8_t>((procedure_counter >> 8) & 0xFF),
   };
   EXPECT_CALL(mock_gatt_server_interface_,
-              HandleValueIndication(_, GetCharacteristicHandle(kRasOnDemandDataCharacteristic), _,
-                                    true))
+              HandleValueIndication(_, GetCharacteristicHandle(kRasOnDemandDataCharacteristic), _))
           .Times(1);
   EXPECT_CALL(mock_gatt_server_interface_,
               HandleValueIndication(_, GetCharacteristicHandle(kRasControlPointCharacteristic),
-                                    expected_get_response, true))
+                                    expected_get_response))
           .Times(1);
 
   // Simulate a write to the RAS Control Point
@@ -576,7 +572,7 @@ TEST_F(RasServerTest, GetAckRangingData) {
   };
   EXPECT_CALL(mock_gatt_server_interface_,
               HandleValueIndication(_, GetCharacteristicHandle(kRasControlPointCharacteristic),
-                                    expected_ack_response, true))
+                                    expected_ack_response))
           .Times(1);
 
   // Simulate a write to the RAS Control Point

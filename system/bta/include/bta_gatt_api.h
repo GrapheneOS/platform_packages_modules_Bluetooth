@@ -802,20 +802,33 @@ bool BTA_GATTS_DeleteService(tGATT_IF server_if, uint16_t service_id);
  *
  * Function         BTA_GATTS_HandleValueIndication
  *
- * Description      This function is called to read a characteristics
- *                  descriptor.
+ * Description      This function is called to send Indication
  *
  * Parameters       conn_id - connection identifier.
  *                  attr_id - attribute ID to indicate.
  *                  value - data to indicate.
- *                  need_confirm - if this indication expects a confirmation or
- *                                 not.
  *
  * Returns          GATT_SUCCESS or error code
  *
  ******************************************************************************/
 tGATT_STATUS BTA_GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_id,
-                                             std::vector<uint8_t> value, bool need_confirm);
+                                             std::vector<uint8_t> value);
+
+/*******************************************************************************
+ *
+ * Function         BTA_GATTS_HandleValueNotification
+ *
+ * Description      This function is called to send Notification
+ *
+ * Parameters       conn_id - connection identifier.
+ *                  attr_id - attribute ID to indicate.
+ *                  value - data to indicate.
+ *
+ * Returns          GATT_SUCCESS or error code
+ *
+ ******************************************************************************/
+tGATT_STATUS BTA_GATTS_HandleValueNotification(uint16_t conn_id, uint16_t attr_id,
+                                               std::vector<uint8_t> value);
 
 /*******************************************************************************
  *

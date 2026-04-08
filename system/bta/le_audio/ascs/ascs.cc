@@ -795,7 +795,7 @@ struct Ascs::service_impl {
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::POINT,
                             "Sending ASE {} state notification", ase_state.state);
 
-    BTA_GATTS_HandleValueIndication(conn_id, char_value_handle, notify_value, false);
+    BTA_GATTS_HandleValueNotification(conn_id, char_value_handle, notify_value);
   }
 
   uint16_t GetConnectionId(const RawAddress& pseudo_addr) const {
@@ -835,7 +835,7 @@ struct Ascs::service_impl {
 
     log::info("Sending ASE control point notification value: {}",
               base::HexEncode(notify_value.data(), notify_value.size()));
-    BTA_GATTS_HandleValueIndication(conn_id, ase_ctp_characteristic_handle_, notify_value, false);
+    BTA_GATTS_HandleValueNotification(conn_id, ase_ctp_characteristic_handle_, notify_value);
   }
 
   void Dump(std::stringstream& stream) const {

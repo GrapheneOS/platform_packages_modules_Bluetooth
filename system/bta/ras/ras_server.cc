@@ -316,7 +316,11 @@ public:
       uint16_t attr_id =
               GetCharacteristic(kRasRealTimeRangingDataCharacteristic)->attribute_handle_;
       log::debug("Send Real-time Ranging Data is_last {}", is_last);
-      BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, data, !use_notification);
+      if (use_notification) {
+        BTA_GATTS_HandleValueNotification(tracker.conn_id_, attr_id, data);
+      } else {
+        BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, data);
+      }
     }
 
     if (ccc_data_ready == GATT_CLT_CONFIG_NONE && ccc_data_over_written == GATT_CLT_CONFIG_NONE) {
@@ -339,7 +343,11 @@ public:
         std::vector<uint8_t> value(kRingingCounterSize);
         value[0] = (procedure_counter & 0xFF);
         value[1] = (procedure_counter >> 8) & 0xFF;
-        BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, value, need_confirm);
+        if (need_confirm) {
+          BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, value);
+        } else {
+          BTA_GATTS_HandleValueNotification(tracker.conn_id_, attr_id, value);
+        }
       }
     }
 
@@ -359,7 +367,11 @@ public:
       std::vector<uint8_t> value(kRingingCounterSize);
       value[0] = (begin->ranging_counter_ & 0xFF);
       value[1] = (begin->ranging_counter_ >> 8) & 0xFF;
-      BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, value, need_confirm);
+      if (need_confirm) {
+        BTA_GATTS_HandleValueIndication(tracker.conn_id_, attr_id, value);
+      } else {
+        BTA_GATTS_HandleValueNotification(tracker.conn_id_, attr_id, value);
+      }
       tracker.buffers_.erase(begin);
     }
   }
@@ -677,8 +689,11 @@ public:
           break;
         }
         log::info("Send On Demand Ranging Data, segment {}", i);
-        BTA_GATTS_HandleValueIndication(tracker->conn_id_, attr_id, it->segments_[i],
-                                        !use_notification);
+        if (use_notification) {
+          BTA_GATTS_HandleValueNotification(tracker->conn_id_, attr_id, it->segments_[i]);
+        } else {
+          BTA_GATTS_HandleValueIndication(tracker->conn_id_, attr_id, it->segments_[i]);
+        }
       }
       log::info("Send COMPLETE_RANGING_DATA_RESPONSE, ranging_counter:{}", ranging_counter);
       std::vector<uint8_t> response(3, 0);
@@ -687,7 +702,7 @@ public:
       response[2] = (ranging_counter >> 8) & 0xFF;
       BTA_GATTS_HandleValueIndication(
               tracker->conn_id_,
-              GetCharacteristic(kRasControlPointCharacteristic)->attribute_handle_, response, true);
+              GetCharacteristic(kRasControlPointCharacteristic)->attribute_handle_, response);
       tracker->handling_control_point_command_ = false;
       return;
     } else {
@@ -726,7 +741,7 @@ public:
     response[1] = (uint8_t)response_code_value;
     BTA_GATTS_HandleValueIndication(
             tracker->conn_id_, GetCharacteristic(kRasControlPointCharacteristic)->attribute_handle_,
-            response, true);
+            response);
     tracker->handling_control_point_command_ = false;
   }
 

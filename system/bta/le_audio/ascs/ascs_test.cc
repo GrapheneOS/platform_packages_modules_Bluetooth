@@ -77,7 +77,7 @@ public:
     };
 
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
-    ON_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+    ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
     ascs_ = InstantiateAscs();
   }
@@ -767,7 +767,7 @@ TEST_F(AscsTests, RemoteWriteAseCtpConfigCodec) {
 
   // Expect a notification on the control point
   std::vector<uint8_t> notified_value;
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
           .WillOnce(DoAll(SaveArg<2>(&notified_value), Return(GATT_SUCCESS)));
   ascs_->AseCtpRequestResponse(test_dev, response);
 
@@ -807,7 +807,7 @@ TEST_F(AscsTests, UpdateAseStateNotifies) {
 
   // Expect a notification on the ASE characteristic
   std::vector<uint8_t> notified_value;
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _))
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
           .WillOnce(DoAll(SaveArg<2>(&notified_value), Return(GATT_SUCCESS)));
   ascs_->UpdateAseState(test_dev, sink_ase_id, new_state);
 
@@ -872,7 +872,7 @@ TEST_F(AscsTests, UpdateAseStateNoSubscription) {
   Ascs::AseState new_state = {.state = ascs::AseState::IDLE};
 
   // Expect NO notification
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
   ascs_->UpdateAseState(test_dev, sink_ase_id, new_state);
 }
 
@@ -898,13 +898,13 @@ TEST_F(AscsTests, UpdateAseStateTwice) {
   Ascs::AseState idle_state = {.state = ascs::AseState::IDLE};
 
   // Expect one notification for the first update
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
   ascs_->UpdateAseState(test_dev, sink_ase_id, idle_state);
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 
   // Update again with the same state - expect another notification even if value is the same
   // Note: This behavior is mandated by ASCS V1.0, Sec. 5
-  EXPECT_CALL(gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(1);
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
   ascs_->UpdateAseState(test_dev, sink_ase_id, idle_state);
   Mock::VerifyAndClearExpectations(&gatt_server_interface_);
 }

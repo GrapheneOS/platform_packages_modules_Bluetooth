@@ -167,7 +167,7 @@ TEST_F(VapServerTest, init_start_stop_va_session) {
   uint16_t cp_handle = GetCharacteristicHandle(::vap::uuid::kVasControlPointCharacteristic);
   ASSERT_NE(0, cp_handle);
 
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(1, cp_handle, _, _)).Times(1);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(1, cp_handle, _)).Times(1);
 
   uint8_t init_req_value[] = {(uint8_t)::vap::CtpOpcode::INITIALIZE_VA_SESSION};
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
@@ -182,7 +182,7 @@ TEST_F(VapServerTest, init_start_stop_va_session) {
                                                              sizeof(start_req_value));
   SyncOnMainLoop();
 
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(1, cp_handle, _, _)).Times(1);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(1, cp_handle, _)).Times(1);
 
   GetVapServer()->NotifyVaSessionStarted({test_address_}, true);
   SyncOnMainLoop();
@@ -251,7 +251,7 @@ TEST_F(VapServerTest, notify_vasession_stopped_session_not_active) {
   SyncOnMainLoop();
   // Session state is not ACTIVE here.
 
-  EXPECT_CALL(mock_gatt_server_interface_, HandleValueIndication(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(_, _, _)).Times(0);
   GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
   SyncOnMainLoop();
 }
