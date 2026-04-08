@@ -22,6 +22,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_handle_invalid_remote_behavior_on_ase_notifications"
+    namespace: "bluetooth"
+    description: "Improve handling invalid remote behavior on ASE notifications"
+    bug: "500740510"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_improve_state_machine_invalid_status"
     namespace: "bluetooth"
     description: "Improve handling state machine internal invalid status"
