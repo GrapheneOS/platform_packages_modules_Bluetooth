@@ -54,3 +54,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "scan_result_without_scan_response"
+    namespace: "bluetooth"
+    description: "Dispatch scan results when timeout without scan response"
+    bug: "492331540"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
