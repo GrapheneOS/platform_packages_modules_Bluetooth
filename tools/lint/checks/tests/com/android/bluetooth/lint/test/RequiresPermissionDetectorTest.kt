@@ -22,8 +22,12 @@ import com.android.tools.lint.checks.infrastructure.TestFile
 import com.android.tools.lint.checks.infrastructure.TestLintTask
 import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.Issue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 @Suppress("UnstableApiUsage")
+@RunWith(JUnit4::class)
 class RequiresPermissionDetectorTest : LintDetectorTest() {
 
     override fun getDetector(): Detector = RequiresPermissionDetector()
@@ -38,7 +42,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
 
     override fun lint(): TestLintTask = super.lint().allowMissingSdk()
 
-    fun testAidlMethodWithoutRequiresPermission_NoEnforcementNeeded_Passes() {
+    @Test
+    fun aidlMethodWithoutRequiresPermission_noEnforcementNeeded_passes() {
         lint()
             .files(
                 kotlin(
@@ -57,7 +62,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithValuePermission_MissingImplementationAnnotation_Fails() {
+    @Test
+    fun aidlMethodWithValuePermission_missingImplementationAnnotation_fails() {
         lint()
             .files(
                 kotlin(
@@ -84,7 +90,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_MatchingAnnotationNoEnforcement_Fails() {
+    @Test
+    fun aidlMethodWithValuePermission_matchingAnnotationNoEnforcement_fails() {
         lint()
             .files(
                 kotlin(
@@ -112,7 +119,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_MissingAnnotationButHasEnforcement_Passes() {
+    @Test
+    fun aidlMethodWithValuePermission_missingAnnotationButHasEnforcement_passes() {
         lint()
             .files(
                 kotlin(
@@ -133,7 +141,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithValuePermission_MissingAnnotationButHasWrongEnforcement_Fails() {
+    @Test
+    fun aidlMethodWithValuePermission_missingAnnotationButHasWrongEnforcement_fails() {
         lint()
             .files(
                 kotlin(
@@ -163,7 +172,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_MissingAnnotationButHasEnforcementInHelper_Passes() {
+    @Test
+    fun aidlMethodWithValuePermission_missingAnnotationButHasEnforcementInHelper_passes() {
         lint()
             .files(
                 kotlin(
@@ -197,7 +207,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithoutRequiresPermission_NoAnnotationButHasEnforcementInHelper_Fails() {
+    @Test
+    fun aidlMethodWithoutRequiresPermission_noAnnotationButHasEnforcementInHelper_fails() {
         lint()
             .files(
                 kotlin(
@@ -236,7 +247,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_MatchingAnnotationAndEnforcement_Passes() {
+    @Test
+    fun aidlMethodWithValuePermission_matchingAnnotationAndEnforcement_passes() {
         lint()
             .files(
                 kotlin(
@@ -258,7 +270,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithShortValuePermission_MatchingAnnotationAndEnforcement_Passes() {
+    @Test
+    fun aidlMethodWithShortValuePermission_matchingAnnotationAndEnforcement_passes() {
         lint()
             .files(
                 kotlin(
@@ -281,7 +294,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithAllOfPermission_MismatchedAnnotationValues_Fails() {
+    @Test
+    fun aidlMethodWithAllOfPermission_mismatchedAnnotationValues_fails() {
         lint()
             .files(
                 kotlin(
@@ -310,7 +324,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithAllOfPermission_MatchingAnnotationAndFullEnforcement_Passes() {
+    @Test
+    fun aidlMethodWithAllOfPermission_matchingAnnotationAndFullEnforcement_passes() {
         lint()
             .files(
                 kotlin(
@@ -336,7 +351,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAidlMethodWithAllOfPermission_MatchingAnnotationButPartialEnforcement_Fails() {
+    @Test
+    fun aidlMethodWithAllOfPermission_matchingAnnotationButPartialEnforcement_fails() {
         lint()
             .files(
                 kotlin(
@@ -370,7 +386,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithAnyOfPermission_MismatchedAnnotationValues_Fails() {
+    @Test
+    fun aidlMethodWithAnyOfPermission_mismatchedAnnotationValues_fails() {
         lint()
             .files(
                 kotlin(
@@ -401,7 +418,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testPermissionEnforcementViaPermissionChecker_CorrectlyAnnotatedAndEnforced_Passes() {
+    @Test
+    fun permissionEnforcementViaPermissionChecker_correctlyAnnotatedAndEnforced_passes() {
         lint()
             .files(
                 kotlin(
@@ -424,7 +442,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testPermissionEnforcementViaPermissionManager_CorrectlyAnnotatedAndEnforced_Passes() {
+    @Test
+    fun permissionEnforcementViaPermissionManager_correctlyAnnotatedAndEnforced_passes() {
         lint()
             .files(
                 kotlin(
@@ -446,7 +465,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testAllOf_MatchingAnnotationButIncorrectAnyOfInsteadOfAllOf_Fails() {
+    @Test
+    fun allOf_matchingAnnotationButIncorrectAnyOfInsteadOfAllOf_fails() {
         lint()
             .files(
                 kotlin(
@@ -477,7 +497,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_CallsUnrelatedMethod_Fails() {
+    @Test
+    fun aidlMethodWithValuePermission_callsUnrelatedMethod_fails() {
         lint()
             .files(
                 kotlin(
@@ -508,7 +529,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testAidlMethodWithValuePermission_CallsMethodEnforcingPermission_Passes() {
+    @Test
+    fun aidlMethodWithValuePermission_callsMethodEnforcingPermission_passes() {
         lint()
             .files(
                 kotlin(
@@ -537,7 +559,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testBinderClearCallingIdentity_EnforcementInsideBlock_Ignored_Fails() {
+    @Test
+    fun binderClearCallingIdentity_enforcementInsideBlock_ignored_fails() {
         lint()
             .files(
                 kotlin(
@@ -575,7 +598,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testBinderClearCallingIdentity_EnforcementOutsideBlock_Recognized_Passes() {
+    @Test
+    fun binderClearCallingIdentity_enforcementOutsideBlock_recognized_passes() {
         lint()
             .files(
                 kotlin(
@@ -618,7 +642,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testClientSidePropagation_UnnecessaryAnnotation_TooBroad_Fails() {
+    @Test
+    fun clientSidePropagation_unnecessaryAnnotation_tooBroad_fails() {
         lint()
             .files(
                 kotlin(
@@ -648,7 +673,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testClientSidePropagation_CalleeTooBroad_Fails() {
+    @Test
+    fun clientSidePropagation_calleeTooBroad_fails() {
         lint()
             .files(
                 kotlin(
@@ -683,7 +709,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testClientSidePropagation_CallerTooNarrow_Fails() {
+    @Test
+    fun clientSidePropagation_callerTooNarrow_fails() {
         lint()
             .files(
                 kotlin(
@@ -719,7 +746,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testClientSidePropagation_AnyOfAnnotation_Correct_Passes() {
+    @Test
+    fun clientSidePropagation_anyOfAnnotation_correct_passes() {
         lint()
             .files(
                 kotlin(
@@ -751,7 +779,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testClientSidePropagation_CalleeHasEnforcePermission_Recognized_Passes() {
+    @Test
+    fun clientSidePropagation_calleeHasEnforcePermission_recognized_passes() {
         lint()
             .files(
                 kotlin(
@@ -778,7 +807,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testClientSidePropagation_AnyOfCallee_CallerTooNarrow_Fails() {
+    @Test
+    fun clientSidePropagation_anyOfCallee_callerTooNarrow_fails() {
         lint()
             .files(
                 kotlin(
@@ -818,7 +848,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testPermissionEnforcement_ViaPermissionMethodAndPermissionName_MatchingAnnotation_Passes() {
+    @Test
+    fun permissionEnforcement_viaPermissionMethodAndPermissionName_matchingAnnotation_passes() {
         lint()
             .files(
                 kotlin(
@@ -847,7 +878,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testPermissionEnforcement_ViaPermissionMethodMissingPermissionName_Fails() {
+    @Test
+    fun permissionEnforcement_viaPermissionMethodMissingPermissionName_fails() {
         lint()
             .files(
                 kotlin(
@@ -880,7 +912,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testPermissionEnforcement_ViaPermissionMethodAndPermissionName_WrongAnnotation_Fails() {
+    @Test
+    fun permissionEnforcement_viaPermissionMethodAndPermissionName_wrongAnnotation_fails() {
         lint()
             .files(
                 kotlin(
@@ -918,7 +951,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testPermissionEnforcement_ViaExtensionFunctionPermissionMethod_MatchingAnnotation_Passes() {
+    @Test
+    fun permissionEnforcement_viaExtensionFunctionPermissionMethod_matchingAnnotation_passes() {
         lint()
             .files(
                 kotlin(
@@ -950,7 +984,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testLambdaAndDirectCall_PermissionsAreCorrect_Passes() {
+    @Test
+    fun lambdaAndDirectCall_permissionsAreCorrect_passes() {
         lint()
             .files(
                 java(
@@ -998,7 +1033,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testBroadcastPermissionMismatch_Fails() {
+    @Test
+    fun broadcastPermissionMismatch_fails() {
         lint()
             .files(
                 kotlin(
@@ -1034,7 +1070,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testBroadcastPermissionMismatch_Passes() {
+    @Test
+    fun broadcastPermissionMatch_passes() {
         lint()
             .files(
                 kotlin(
@@ -1073,7 +1110,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testBroadcastAsUserPermissionMismatch_Fails() {
+    @Test
+    fun broadcastAsUserPermissionMismatch_fails() {
         lint()
             .files(
                 kotlin(
@@ -1110,7 +1148,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testBroadcastAsUserPermissionMismatch_Passes() {
+    @Test
+    fun broadcastAsUserPermissionMatch_passes() {
         lint()
             .files(
                 kotlin(
@@ -1139,7 +1178,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testOrderedAndStickyBroadcasts_PermissionMismatch_Fails() {
+    @Test
+    fun orderedAndStickyBroadcasts_permissionMismatch_fails() {
         lint()
             .files(
                 kotlin(
@@ -1201,7 +1241,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testOrderedBroadcast_PermissionMatch_Passes() {
+    @Test
+    fun orderedBroadcast_permissionMatch_passes() {
         lint()
             .files(
                 kotlin(
@@ -1234,7 +1275,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testBroadcastMultiplePermissions_Mismatch_Fails() {
+    @Test
+    fun broadcastMultiplePermissions_mismatch_fails() {
         lint()
             .files(
                 kotlin(
@@ -1273,7 +1315,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             )
     }
 
-    fun testBroadcastMultiplePermissions_Match_Passes() {
+    @Test
+    fun broadcastMultiplePermissions_match_passes() {
         lint()
             .files(
                 kotlin(
@@ -1308,7 +1351,8 @@ class RequiresPermissionDetectorTest : LintDetectorTest() {
             .expectClean()
     }
 
-    fun testBroadcastAsUserMultiplePermissions_Match_Passes() {
+    @Test
+    fun broadcastAsUserMultiplePermissions_match_passes() {
         lint()
             .files(
                 kotlin(
