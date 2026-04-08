@@ -160,8 +160,9 @@ class ScannerMap(
     fun getByCallback(callback: IScannerCallback) =
         findBy("callback=$callback") { it.callback?.asBinder() == callback.asBinder() }
 
-    fun getByPendingIntent(pendingIntent: PendingIntent) =
-        findBy("pendingIntent=$pendingIntent") { it.pendingIntent == pendingIntent }
+    fun getByPendingIntent(pendingIntent: PendingIntent) = apps.firstOrNull {
+        it.pendingIntent == pendingIntent
+    }
 
     private fun findBy(criteria: String, predicate: (ScannerApp) -> Boolean): ScannerApp? {
         val app = apps.find(predicate)
