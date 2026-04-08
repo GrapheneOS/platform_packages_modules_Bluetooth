@@ -735,6 +735,7 @@ public class HearingAidService extends ConnectableProfile {
             HearingAidStateMachine sm = mStateMachines.get(device);
             if (sm == null) {
                 mDeviceHiSyncIdMap.remove(device);
+                mDeviceCapabilitiesMap.remove(device);
                 return;
             }
             if (sm.getConnectionState() != STATE_DISCONNECTED) {
@@ -743,6 +744,7 @@ public class HearingAidService extends ConnectableProfile {
                 return;
             }
             mDeviceHiSyncIdMap.remove(device);
+            mDeviceCapabilitiesMap.remove(device);
             removeStateMachine(device);
         }
     }
@@ -790,6 +792,7 @@ public class HearingAidService extends ConnectableProfile {
             if (bondState == BluetoothDevice.BOND_NONE) {
                 Log.d(TAG, device + " is unbond. Remove state machine");
                 mDeviceHiSyncIdMap.remove(device);
+                mDeviceCapabilitiesMap.remove(device);
                 removeStateMachine(device);
             }
         }
