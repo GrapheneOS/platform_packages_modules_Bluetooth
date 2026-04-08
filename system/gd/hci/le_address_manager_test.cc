@@ -28,6 +28,8 @@
 using ::bluetooth::os::Handler;
 using ::bluetooth::os::Thread;
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace hci {
 namespace {
@@ -93,7 +95,7 @@ public:
     if (paused) {
       resume_promise_ = std::make_unique<std::promise<void>>();
       auto resume_future = resume_promise_->get_future();
-      auto result = resume_future.wait_for(std::chrono::milliseconds(1000));
+      auto result = resume_future.wait_for(1000ms);
       EXPECT_NE(std::future_status::timeout, result);
     }
   }
@@ -168,8 +170,8 @@ TEST_F(LeAddressManagerTest, register_unregister_callback) {
 TEST_F(LeAddressManagerTest, rotator_address_for_single_client) {
   Octet16 irk = {0xec, 0x02, 0x34, 0xa3, 0x57, 0xc8, 0xad, 0x05,
                  0x34, 0x10, 0x10, 0xa6, 0x0a, 0x39, 0x7d, 0x9b};
-  auto minimum_rotation_time = std::chrono::milliseconds(1000);
-  auto maximum_rotation_time = std::chrono::milliseconds(3000);
+  auto minimum_rotation_time = 1000ms;
+  auto maximum_rotation_time = 3000ms;
   AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
   le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
           LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS, remote_address, irk, false,
@@ -186,8 +188,8 @@ TEST_F(LeAddressManagerTest, rotator_address_for_single_client) {
 
 TEST_F(LeAddressManagerTest, rotator_non_resolvable_address_for_single_client) {
   Octet16 irk = {};
-  auto minimum_rotation_time = std::chrono::milliseconds(1000);
-  auto maximum_rotation_time = std::chrono::milliseconds(3000);
+  auto minimum_rotation_time = 1000ms;
+  auto maximum_rotation_time = 3000ms;
   AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
   le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
           LeAddressManager::AddressPolicy::USE_NON_RESOLVABLE_ADDRESS, remote_address, irk, false,
@@ -209,8 +211,8 @@ TEST_F(LeAddressManagerTest, set_resolvable_address_with_rpa_offload) {
 
   Octet16 irk = {0xec, 0x02, 0x34, 0xa3, 0x57, 0xc8, 0xad, 0x05,
                  0x34, 0x10, 0x10, 0xa6, 0x0a, 0x39, 0x7d, 0x9b};
-  auto minimum_rotation_time = std::chrono::milliseconds(1000);
-  auto maximum_rotation_time = std::chrono::milliseconds(3000);
+  auto minimum_rotation_time = 1000ms;
+  auto maximum_rotation_time = 3000ms;
   AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
   le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
           LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS, remote_address, irk, false,
@@ -235,8 +237,8 @@ TEST_F(LeAddressManagerTest, DISABLED_rotator_address_for_multiple_clients) {
   AllocateClients(2);
   Octet16 irk = {0xec, 0x02, 0x34, 0xa3, 0x57, 0xc8, 0xad, 0x05,
                  0x34, 0x10, 0x10, 0xa6, 0x0a, 0x39, 0x7d, 0x9b};
-  auto minimum_rotation_time = std::chrono::milliseconds(1000);
-  auto maximum_rotation_time = std::chrono::milliseconds(3000);
+  auto minimum_rotation_time = 1000ms;
+  auto maximum_rotation_time = 3000ms;
   AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
   le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
           LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS, remote_address, irk, false,
@@ -279,7 +281,7 @@ TEST_F(LeAddressManagerTest, generate_rpa_with_invalid_prands) {
   // which will trigger the InSequence mocks for the random data generator.
   le_address_manager_->SetPrivacyPolicyForInitiatorAddressForTest(
           LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS, AddressWithType(), Octet16(),
-          std::chrono::milliseconds(1000), std::chrono::milliseconds(3000));
+          1000ms, 3000ms);
   sync_handler(handler_);
 
   // Get the LE_SET_RANDOM_ADDRESS command and extract the RPA.
@@ -332,7 +334,7 @@ TEST_F(LeAddressManagerTest, generate_nrpa_with_invalid_random) {
   // which will trigger the InSequence mocks for the random data generator.
   le_address_manager_->SetPrivacyPolicyForInitiatorAddressForTest(
           LeAddressManager::AddressPolicy::USE_NON_RESOLVABLE_ADDRESS, AddressWithType(), Octet16(),
-          std::chrono::milliseconds(1000), std::chrono::milliseconds(3000));
+          1000ms, 3000ms);
   sync_handler(handler_);
 
   auto packet = hci_layer_->GetCommand(OpCode::LE_SET_RANDOM_ADDRESS);
@@ -370,8 +372,8 @@ public:
 
     Octet16 irk = {0xec, 0x02, 0x34, 0xa3, 0x57, 0xc8, 0xad, 0x05,
                    0x34, 0x10, 0x10, 0xa6, 0x0a, 0x39, 0x7d, 0x9b};
-    auto minimum_rotation_time = std::chrono::milliseconds(1000);
-    auto maximum_rotation_time = std::chrono::milliseconds(3000);
+    auto minimum_rotation_time = 1000ms;
+    auto maximum_rotation_time = 3000ms;
     AddressWithType remote_address(Address::kEmpty, AddressType::RANDOM_DEVICE_ADDRESS);
     le_address_manager_->SetPrivacyPolicyForInitiatorAddress(
             LeAddressManager::AddressPolicy::USE_RESOLVABLE_ADDRESS, remote_address, irk, false,

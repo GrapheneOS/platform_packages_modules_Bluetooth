@@ -71,8 +71,8 @@ constexpr uint16_t kHciHandle = 123;
 [[maybe_unused]] constexpr bool kIsDirectConnection = true;
 [[maybe_unused]] constexpr bool kIsBackgroundConnection = !kIsDirectConnection;
 constexpr Octet16 kRotationIrk = {};
-constexpr std::chrono::milliseconds kMinimumRotationTime(14 * 1000);
-constexpr std::chrono::milliseconds kMaximumRotationTime(16 * 1000);
+constexpr std::chrono::milliseconds kMinimumRotationTime = 14s;
+constexpr std::chrono::milliseconds kMaximumRotationTime = 16s;
 constexpr uint16_t kIntervalMax = 0x40;
 constexpr uint16_t kIntervalMin = 0x20;
 constexpr uint16_t kLatency = 0x60;
@@ -271,8 +271,8 @@ protected:
     hci::Address address = Address::FromString("D0:05:04:03:02:01").value();
     hci::AddressWithType address_with_type(address, hci::AddressType::RANDOM_DEVICE_ADDRESS);
     Octet16 rotation_irk{};
-    auto minimum_rotation_time = std::chrono::milliseconds(7 * 60 * 1000);
-    auto maximum_rotation_time = std::chrono::milliseconds(15 * 60 * 1000);
+    std::chrono::milliseconds minimum_rotation_time = 7min;
+    std::chrono::milliseconds maximum_rotation_time = 15min;
     le_impl_->set_privacy_policy_for_initiator_address(
             LeAddressManager::AddressPolicy::USE_STATIC_ADDRESS, address_with_type, rotation_irk,
             minimum_rotation_time, maximum_rotation_time);
