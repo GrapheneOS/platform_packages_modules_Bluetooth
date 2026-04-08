@@ -131,9 +131,10 @@ protected:
 
     log::debug("Setup for test {} in test suite {}.", test_info->name(),
                test_info->test_suite_name());
-    temp_dir_ = std::filesystem::temp_directory_path();
     test_name_ = test_info->name();
     std::replace(test_name_.begin(), test_name_.end(), '/', '_');
+
+    temp_dir_ = std::filesystem::temp_directory_path() / test_name_;
 
     temp_snoop_log_ = temp_dir_ / "btsnoop_hci.log";
     temp_snoop_log_last_ = temp_dir_ / "btsnoop_hci.log.last";
