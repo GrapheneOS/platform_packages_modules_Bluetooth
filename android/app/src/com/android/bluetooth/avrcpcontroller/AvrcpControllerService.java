@@ -749,9 +749,7 @@ public class AvrcpControllerService extends ProfileService {
         }
 
         sb.append("\n  Desired Volume Strategy: ")
-                .append(
-                        AvrcpControllerVolumeHandler.strategyToString(
-                                AvrcpControllerVolumeHandler.getDesiredVolumeStrategy(this)))
+                .append(AvrcpControllerVolumeHandler.getDesiredVolumeStrategy())
                 .append("\n");
 
         if (!Flags.mediaAudioServer()) {

@@ -39,3 +39,14 @@ prop {
     access: Readonly
     prop_name: "bluetooth.avrcp.controller.browsing.enabled"
 }
+
+# Volume strategy used by AVRCP Controller
+prop {
+    api_name: "GetAvrcpControllerVolumeStrategy"
+    type: Enum
+    enum_values: "relative|absolute|loud"
+    default_value: "absolute"
+    scope: Public
+    access: Readonly
+    prop_name: "bluetooth.avrcp.controller.volume.strategy"
+}
