@@ -532,6 +532,40 @@ struct btif_storage_get_services {
 };
 extern struct btif_storage_get_services btif_storage_get_services;
 
+// Name: btif_storage_set_ble_ppcp
+// Params: const RawAddress& addr, uint16_t min_conn_int, uint16_t max_conn_int, uint16_t
+// peripheral_latency, uint16_t supervision_tout Return: bt_status_t
+struct btif_storage_set_ble_ppcp {
+  static bt_status_t return_value;
+  std::function<bt_status_t(const RawAddress& addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                            uint16_t peripheral_latency, uint16_t supervision_tout)>
+          body{[](const RawAddress& /* addr */, uint16_t /* min_conn_int */,
+                  uint16_t /* max_conn_int */, uint16_t /* peripheral_latency */,
+                  uint16_t /* supervision_tout */) { return return_value; }};
+  bt_status_t operator()(const RawAddress& addr, uint16_t min_conn_int, uint16_t max_conn_int,
+                         uint16_t peripheral_latency, uint16_t supervision_tout) {
+    return body(addr, min_conn_int, max_conn_int, peripheral_latency, supervision_tout);
+  }
+};
+extern struct btif_storage_set_ble_ppcp btif_storage_set_ble_ppcp;
+
+// Name: btif_storage_get_ble_ppcp
+// Params: const RawAddress& addr, uint16_t* min_conn_int, uint16_t* max_conn_int, uint16_t*
+// peripheral_latency, uint16_t* supervision_tout Return: bt_status_t
+struct btif_storage_get_ble_ppcp {
+  static bt_status_t return_value;
+  std::function<bt_status_t(const RawAddress& addr, uint16_t* min_conn_int, uint16_t* max_conn_int,
+                            uint16_t* peripheral_latency, uint16_t* supervision_tout)>
+          body{[](const RawAddress& /* addr */, uint16_t* /* min_conn_int */,
+                  uint16_t* /* max_conn_int */, uint16_t* /* peripheral_latency */,
+                  uint16_t* /* supervision_tout */) { return return_value; }};
+  bt_status_t operator()(const RawAddress& addr, uint16_t* min_conn_int, uint16_t* max_conn_int,
+                         uint16_t* peripheral_latency, uint16_t* supervision_tout) {
+    return body(addr, min_conn_int, max_conn_int, peripheral_latency, supervision_tout);
+  }
+};
+extern struct btif_storage_get_ble_ppcp btif_storage_get_ble_ppcp;
+
 }  // namespace btif_storage
 }  // namespace mock
 }  // namespace test

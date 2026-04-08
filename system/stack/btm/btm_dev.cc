@@ -138,10 +138,23 @@ void btm_sec_add_device(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
 
     /* use default value for background connection params */
     /* update conn params, use default value for background connection params */
-    memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
-
     if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
-      memset(&p_device->app_pref_conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+      if (btif_storage_get_ble_ppcp(bd_addr, &p_device->ppcp.min_conn_int,
+                                    &p_device->ppcp.max_conn_int,
+                                    &p_device->ppcp.peripheral_latency,
+                                    &p_device->ppcp.supervision_tout) != BT_STATUS_SUCCESS) {
+        p_device->ppcp.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+        p_device->ppcp.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+      }
+      p_device->has_app_pref_conn_params = false;
+      p_device->app_pref_conn_params.min_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.max_conn_int = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.peripheral_latency = BTM_BLE_CONN_PARAM_UNDEF;
+      p_device->app_pref_conn_params.supervision_tout = BTM_BLE_CONN_PARAM_UNDEF;
+    } else {
+      memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
     }
 
     if (btif_storage_get_stored_remote_name(bd_addr,
@@ -363,10 +376,16 @@ BtmDevice* btm_sec_alloc_dev(const RawAddress& bd_addr) {
   }
 
   /* update conn params, use default value for background connection params */
-  memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
-
   if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+    if (btif_in_fetch_bonded_device(bd_addr.ToString()) != BT_STATUS_SUCCESS ||
+        btif_storage_get_ble_ppcp(bd_addr, &p_device->ppcp.min_conn_int,
+                                  &p_device->ppcp.max_conn_int, &p_device->ppcp.peripheral_latency,
+                                  &p_device->ppcp.supervision_tout) != BT_STATUS_SUCCESS) {
+      memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+    }
     memset(&p_device->app_pref_conn_params, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
+  } else {
+    memset(&p_device->ppcp, 0xff, sizeof(tBTM_LE_CONN_PRAMS));
   }
 
   p_device->ble_hci_handle =

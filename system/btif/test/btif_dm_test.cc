@@ -360,3 +360,24 @@ TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
 
   main_thread_shut_down();
 }
+
+TEST_F(BtifDmWithStackTest, test_ppcp_storage) {
+  RawAddress addr = RawAddress::FromString("11:22:33:44:55:66").value();
+  uint16_t conn_interval_min = 0x0010;
+  uint16_t conn_interval_max = 0x0020;
+  uint16_t peripheral_latency = 0x0001;
+  uint16_t supervision_timeout = 0x0100;
+
+  bt_status_t status = btif_storage_set_ble_ppcp(addr, conn_interval_min, conn_interval_max,
+                                                 peripheral_latency, supervision_timeout);
+  EXPECT_EQ(status, BT_STATUS_SUCCESS);
+
+  uint16_t r_conn_interval_min, r_conn_interval_max, r_peripheral_latency, r_supervision_timeout;
+  status = btif_storage_get_ble_ppcp(addr, &r_conn_interval_min, &r_conn_interval_max,
+                                     &r_peripheral_latency, &r_supervision_timeout);
+  EXPECT_EQ(status, BT_STATUS_SUCCESS);
+  EXPECT_EQ(r_conn_interval_min, conn_interval_min);
+  EXPECT_EQ(r_conn_interval_max, conn_interval_max);
+  EXPECT_EQ(r_peripheral_latency, peripheral_latency);
+  EXPECT_EQ(r_supervision_timeout, supervision_timeout);
+}

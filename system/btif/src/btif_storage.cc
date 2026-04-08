@@ -1768,3 +1768,36 @@ void btif_debug_linkkey_type_dump(int fd) {
     dprintf(fd, "\n");
   }
 }
+
+bt_status_t btif_storage_set_ble_ppcp(const RawAddress& addr, uint16_t min_conn_int,
+                                      uint16_t max_conn_int, uint16_t peripheral_latency,
+                                      uint16_t supervision_tout) {
+  std::string bdstr = addr.ToString();
+  uint16_t ppcp[4];
+  ppcp[0] = min_conn_int;
+  ppcp[1] = max_conn_int;
+  ppcp[2] = peripheral_latency;
+  ppcp[3] = supervision_tout;
+
+  bool ret =
+          btif_config_set_bin(bdstr, BTIF_STORAGE_KEY_LE_PPCP, (const uint8_t*)ppcp, sizeof(ppcp));
+  return ret ? BT_STATUS_SUCCESS : BT_STATUS_FAIL;
+}
+
+bt_status_t btif_storage_get_ble_ppcp(const RawAddress& addr, uint16_t* min_conn_int,
+                                      uint16_t* max_conn_int, uint16_t* peripheral_latency,
+                                      uint16_t* supervision_tout) {
+  std::string bdstr = addr.ToString();
+  uint16_t ppcp[4];
+  size_t len = sizeof(ppcp);
+
+  if (btif_config_get_bin(bdstr, BTIF_STORAGE_KEY_LE_PPCP, (uint8_t*)ppcp, &len) &&
+      len == sizeof(ppcp)) {
+    *min_conn_int = ppcp[0];
+    *max_conn_int = ppcp[1];
+    *peripheral_latency = ppcp[2];
+    *supervision_tout = ppcp[3];
+    return BT_STATUS_SUCCESS;
+  }
+  return BT_STATUS_FAIL;
+}

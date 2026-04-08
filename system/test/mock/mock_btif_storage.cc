@@ -78,6 +78,8 @@ struct btif_storage_get_remote_controller_sc_support btif_storage_get_remote_con
 struct btif_storage_get_remote_host_sc_support btif_storage_get_remote_host_sc_support;
 struct btif_storage_set_remote_device_property btif_storage_set_remote_device_property;
 struct btif_storage_get_services btif_storage_get_services;
+struct btif_storage_set_ble_ppcp btif_storage_set_ble_ppcp;
+struct btif_storage_get_ble_ppcp btif_storage_get_ble_ppcp;
 
 }  // namespace btif_storage
 }  // namespace mock
@@ -120,6 +122,8 @@ std::optional<bool> btif_storage_get_remote_host_sc_support::return_value = std:
 bt_status_t btif_storage_set_remote_device_property::return_value = BT_STATUS_SUCCESS;
 std::vector<bluetooth::Uuid> btif_storage_get_services::return_value =
         std::vector<bluetooth::Uuid>();
+bt_status_t btif_storage_set_ble_ppcp::return_value = BT_STATUS_SUCCESS;
+bt_status_t btif_storage_get_ble_ppcp::return_value = BT_STATUS_SUCCESS;
 
 }  // namespace btif_storage
 }  // namespace mock
@@ -295,6 +299,20 @@ std::vector<bluetooth::Uuid> btif_storage_get_services(const RawAddress& addr,
                                                        tBT_TRANSPORT transport) {
   inc_func_call_count(__func__);
   return test::mock::btif_storage::btif_storage_get_services(addr, transport);
+}
+bt_status_t btif_storage_set_ble_ppcp(const RawAddress& addr, uint16_t min_conn_int,
+                                      uint16_t max_conn_int, uint16_t peripheral_latency,
+                                      uint16_t supervision_tout) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_storage::btif_storage_set_ble_ppcp(addr, min_conn_int, max_conn_int,
+                                                             peripheral_latency, supervision_tout);
+}
+bt_status_t btif_storage_get_ble_ppcp(const RawAddress& addr, uint16_t* min_conn_int,
+                                      uint16_t* max_conn_int, uint16_t* peripheral_latency,
+                                      uint16_t* supervision_tout) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_storage::btif_storage_get_ble_ppcp(addr, min_conn_int, max_conn_int,
+                                                             peripheral_latency, supervision_tout);
 }
 // Mocked functions complete
 // END mockcify generation

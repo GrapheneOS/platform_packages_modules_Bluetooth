@@ -246,6 +246,11 @@ void BTM_BleSetPpcp(const RawAddress& bd_addr, uint16_t min_conn_int, uint16_t m
         }
       }
 
+      if (com_android_bluetooth_flags_fix_ppcp_behavior() && p_device->sec_rec.is_bonded()) {
+        btif_storage_set_ble_ppcp(p_device->bd_addr, p_device->ppcp.min_conn_int,
+                                  p_device->ppcp.max_conn_int, p_device->ppcp.peripheral_latency,
+                                  p_device->ppcp.supervision_tout);
+      }
     } else {
       log::error("Unknown Device, setting rejected");
     }
