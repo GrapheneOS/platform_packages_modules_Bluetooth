@@ -137,6 +137,7 @@ using bluetooth::le_audio::types::CisState;
 using bluetooth::le_audio::types::DataPathState;
 using bluetooth::le_audio::types::LeAudioContextType;
 using bluetooth::le_audio::types::LeAudioLtvMap;
+using bluetooth::le_audio::utils::IsCodecUsingLtvFormat;
 
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeCodecConfiguration;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeDisable;
@@ -2379,6 +2380,36 @@ private:
       }
     };
 
+    auto is_config_matching = [](const struct ase* ase,
+                                 const struct bluetooth::le_audio::client_parser::ascs::
+                                         ase_codec_configured_state_params& rsp) {
+      if (rsp.codec_id != ase->codec_config.id) {
+        log::error("ASE: {}, codec does not match {} != {}", ase->id, rsp.codec_id.ToString(),
+                   ase->codec_config.id.ToString());
+        return false;
+      }
+
+      if (!IsCodecUsingLtvFormat(rsp.codec_id)) {
+        /* Means this is vendor codec. Just compare raw data */
+        return ase->codec_config.vendor_params == rsp.codec_spec_conf;
+      }
+
+      bool parse_success = false;
+      LeAudioLtvMap codec_config_ltv = LeAudioLtvMap::Parse(
+              rsp.codec_spec_conf.data(), rsp.codec_spec_conf.size(), parse_success);
+      if (!parse_success) {
+        log::error("ASE: {}, parsing LTV Failed", ase->id);
+        return false;
+      }
+      if (codec_config_ltv != ase->codec_config.params) {
+        log::error("ASE: {}, LTV does not match: {} != {}", ase->id, codec_config_ltv.ToString(),
+                   ase->codec_config.params.ToString());
+        return false;
+      }
+
+      return true;
+    };
+
     /* ase contain current ASE state. New state is in "arh" */
     switch (ase->state) {
       case AseState::BTA_LE_AUDIO_ASE_STATE_IDLE: {
@@ -2549,6 +2580,25 @@ private:
         ase->reconfigure = false;
         qos_config_update(rsp, ase->qos_preferences, ase->qos_config);
 
+        auto cig_state = group->cig.GetState();
+        if (com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications()) {
+          if (!ase->active) {
+            log::warn("Remote {} configures inactive ase_id: {}, ignore it.",
+                      leAudioDevice->address_, ase->id);
+            return;
+          }
+
+          if (cig_state == CigState::CREATING) {
+            log::warn("Remote {} reconfigured ase {} while CIG is creating",
+                      leAudioDevice->address_, ase->id);
+            if (!is_config_matching(ase, rsp)) {
+              state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                      group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_TRANSITION);
+            }
+            return;
+          }
+        }
+
         if (leAudioDevice->HaveAnyUnconfiguredAses()) {
           /* Waiting for others to be reconfigured */
           return;
@@ -2587,7 +2637,7 @@ private:
 
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING ||
             group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
-          if (group->cig.GetState() == CigState::CREATED) {
+          if (cig_state == CigState::CREATED) {
             /* It can happen on the earbuds switch scenario. When one device
              * is getting remove while other is adding to the stream and CIG is
              * already created.

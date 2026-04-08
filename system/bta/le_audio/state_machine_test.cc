@@ -303,7 +303,9 @@ protected:
     set_com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
     set_com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig(true);
-    com::android::bluetooth::flags::provider_->leaudio_fix_qos_reconfiguration(true);
+    set_com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration(true);
+    set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
+            true);
 
     init_message_loop_thread();
     reset_mock_function_count_map();
@@ -1215,13 +1217,20 @@ protected:
     SyncOnMainLoop();
   }
 
-  void InjectInitialConfiguredNotification(LeAudioDeviceGroup* group) {
+  void InjectConfiguredNotification(LeAudioDeviceGroup* group, bool cached = false) {
     for (auto* device = group->GetFirstDevice(); device != nullptr;
          device = group->GetNextDevice(device)) {
       for (auto& ase : device->ases_) {
-        client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
-        InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
-                                   &codec_configured_state_params);
+        if (cached) {
+          if (ase.active) {
+            InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
+                                       &cached_codec_configuration_map_[ase.id]);
+          }
+        } else {
+          client_parser::ascs::ase_codec_configured_state_params codec_configured_state_params;
+          InjectAseStateNotification(&ase, device, group, ascs::kAseStateCodecConfigured,
+                                     &codec_configured_state_params);
+        }
       }
     }
     SyncOnMainLoop();
@@ -5756,7 +5765,7 @@ TEST_F(StateMachineTest, testStateTransitionTimeoutAndDisconnectWhenConfigured) 
                                   GATT_WRITE_NO_RSP, _, _))
           .Times(1);
 
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   group->PrintDebugState();
 
@@ -5807,7 +5816,7 @@ TEST_F(StateMachineTest, testStateTransitionTimeoutAndDisconnectWhenQoSConfigure
                                   GATT_WRITE_NO_RSP, _, _))
           .Times(2);
 
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   group->PrintDebugState();
 
@@ -5859,7 +5868,7 @@ TEST_F(StateMachineTest, testStateTransitionTimeoutAndDisconnectWhenEnabling) {
                                   GATT_WRITE_NO_RSP, _, _))
           .Times(3);
 
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   group->PrintDebugState();
 
@@ -5906,7 +5915,7 @@ TEST_F(StateMachineTest, testInjectReleasingStateWhenEnabling) {
   PrepareConfigureQosHandler(group, 2);
   PrepareEnableHandler(group, 0, true, false);
 
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
   EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
@@ -8670,7 +8679,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_ConfigurationCaching) {
   PrepareDisableHandler(group);
   PrepareReleaseHandler(group);
 
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   auto* leAudioDevice = group->GetFirstDevice();
   auto expected_devices_written = 0;
@@ -11688,7 +11697,7 @@ TEST_F(StateMachineTest, testDoNotQoSConfiguredIfNotStreaming) {
   auto* earbudRight = group->GetNextDevice(earbudLeft);
 
   log::debug("[TESTING] Inject initial ASE state notification");
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   log::debug("[TESTING] right earbud indicates there are available context");
   DeviceContextsUpdate(earbudRight, types::kLeAudioDirectionSink, audio_contexts, audio_contexts);
@@ -11992,7 +12001,7 @@ TEST_F(StateMachineTest, testDoNotCodecConfigureDeviceWithoutContextsAvailable) 
           .Times(AtLeast(3));
 
   log::debug("[TESTING] Inject initial ASE state notification");
-  InjectInitialConfiguredNotification(group);
+  InjectConfiguredNotification(group);
 
   log::debug("[TESTING] right earbud indicates there are available context");
   DeviceContextsUpdate(earbudRight, types::kLeAudioDirectionSink, audio_contexts, audio_contexts);
@@ -12687,6 +12696,91 @@ TEST_F(StateMachineTest, testReconfigureFromMediaToConversationalBeforeCigWasCre
   ASSERT_TRUE(conv_source_is_enabled);
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(StateMachineTest, testInvalidRemoteBehavior_SendingSpareCodecConfiguredNtfWhileCigCreation) {
+  auto leaudio_group_id = 2;
+  auto num_devices = 2;
+
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel;
+
+  /* Scenario:
+   * 1. Configure group for Conversational
+   * 2. Stay in CIG Creating state and simulate unexpected ASE Codec Configured notification with
+   * same parameters
+   * 3. Expect state machine ignores it
+   */
+
+  // Prepare multiple fake connected devices in a group
+  auto* group =
+          PrepareSingleTestDeviceGroup(leaudio_group_id, kContextTypeConversational, num_devices,
+                                       kContextTypeConversational | kContextTypeMedia);
+  ASSERT_NE(group, nullptr);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareReleaseHandler(group);
+
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, kContextTypeConversational,
+                         {.sink = types::AudioContexts(kContextTypeConversational),
+                          .source = types::AudioContexts(kContextTypeConversational)},
+                         {.sink = {}, .source = {}});
+
+  SyncOnMainLoop();
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+  ASSERT_EQ(group->cig.GetState(), types::CigState::CREATING);
+
+  EXPECT_CALL(mock_callbacks_, OnStateMachineInvalidStatusCb(leaudio_group_id, _)).Times(0);
+  InjectConfiguredNotification(group, true);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(StateMachineTest, testInvalidRemoteBehavior_SendingNewConfigurationWhileCigCreation) {
+  auto leaudio_group_id = 2;
+  auto num_devices = 2;
+
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel;
+
+  /* Scenario:
+   * 1. Configure group for Conversational
+   * 2. Stay in CIG Creating state and simulate unexpected ASE Codec Configured notification with
+   * new parameters
+   * 3. Expect state machine reports ASE STATE TRANSITION ERROR
+   */
+
+  // Prepare multiple fake connected devices in a group
+  auto* group =
+          PrepareSingleTestDeviceGroup(leaudio_group_id, kContextTypeConversational, num_devices,
+                                       kContextTypeConversational | kContextTypeMedia);
+  ASSERT_NE(group, nullptr);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareReleaseHandler(group);
+
+  ON_CALL(*mock_iso_manager_, CreateCig).WillByDefault(Return());
+
+  InjectInitialIdleNotification(group);
+
+  StartStream_onMainloop(group, kContextTypeConversational,
+                         {.sink = types::AudioContexts(kContextTypeConversational),
+                          .source = types::AudioContexts(kContextTypeConversational)},
+                         {.sink = {}, .source = {}});
+
+  SyncOnMainLoop();
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+  ASSERT_EQ(group->cig.GetState(), types::CigState::CREATING);
+
+  EXPECT_CALL(mock_callbacks_,
+              OnStateMachineInvalidStatusCb(
+                      leaudio_group_id, StateMachineInvalidStatus::INVALID_ASE_STATE_TRANSITION))
+          .Times(AtLeast(1));
+  InjectConfiguredNotification(group);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }
 
