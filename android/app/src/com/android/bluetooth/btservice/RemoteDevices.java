@@ -88,6 +88,8 @@ public class RemoteDevices {
     private final AdapterService mAdapterService;
     private final BluetoothAdapter mAdapter;
     private final Object mObject = new Object();
+    private final BluetoothDeviceEventLogger mConnectionLogger =
+            new BluetoothDeviceEventLogger(30, "Connection Events");
 
     private static final int MESSAGE_NOTIFY_UUIDS = 1;
     private static final int MESSAGE_SERVICE_DISCOVERY_TIMEOUT = 2;
@@ -1199,13 +1201,13 @@ public class RemoteDevices {
                         .append(Util.deviceTypeToString(mDeviceType))
                         .append("] [0x")
                         .append(String.format("%06X", mBluetoothClass))
-                        .append("] [Pairing Algorithm BR/EDR: ")
+                        .append("] [Pairing Algorithm BR/EDR:")
                         .append(
                                 mBredrBond != null
                                         ? Util.pairingAlgorithmToString(
                                                 mBredrBond.getPairingAlgorithm())
                                         : "N/A")
-                        .append(" LE: ")
+                        .append(" LE:")
                         .append(
                                 mLeBond != null
                                         ? Util.pairingAlgorithmToString(
@@ -1215,15 +1217,15 @@ public class RemoteDevices {
                         .append(connectedBrEdr ? "Y" : "N")
                         .append(" LE:")
                         .append(connectedLe ? "Y" : "N")
-                        .append("] [ Encryption status(BR/EDR): ")
+                        .append("] [ Encryption status(BR/EDR):")
                         .append(connectedBrEdr ? mBredrLink.getEncryptionStatus() : "N/A")
-                        .append(" LE: ")
+                        .append(" LE:")
                         .append(connectedLe ? mLeLink.getEncryptionStatus() : "N/A")
                         .append("] ")
                         .append(mName);
 
                 if (Util.isAutonomousRepairingSupported() && mLastBondLossReason.isPresent()) {
-                    sb.append("[Latest bond-loss reason: ")
+                    sb.append("[Latest bond-loss reason:")
                             .append(mLastBondLossReason.get())
                             .append("]");
                 }
@@ -1807,18 +1809,20 @@ public class RemoteDevices {
 
         int state = mAdapterService.getState();
 
-        infoLog(
+        mConnectionLogger.logi(
+                TAG,
+                device,
                 "aclStateChangeCallback: "
-                        + Util.transportToString(transport)
                         + (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED
-                                ? " Connected "
-                                : " Disconnected ")
-                        + device
-                        + "("
+                                ? "Connected tranport:"
+                                : "Disconnected transport:")
+                        + Util.transportToString(transport)
+                        + "Address type:"
                         + Util.addressTypeToString(addressType)
-                        + ") reason: "
+                        + "reason:"
                         + hciReason
-                        + (" adapter state: " + State.$.toString(state)));
+                        + "Adapter state:"
+                        + State.$.toString(state));
 
         Intent intent = null;
         if (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED) {
@@ -2192,19 +2196,19 @@ public class RemoteDevices {
                             + Util.getRedactedAddressStringFromByte(address));
             return;
         }
-        Log.d(
+
+        mConnectionLogger.logi(
                 TAG,
-                "encryptionChangeCallback device: "
-                        + bluetoothDevice
-                        + ", status: "
+                bluetoothDevice,
+                "encryptionChangeCallback: status="
                         + status
-                        + ", enabled: "
+                        + ", enabled="
                         + encryptionEnable
-                        + ", transport: "
+                        + ", transport="
                         + Util.transportToString(transport)
-                        + ", encryptionAlgo: "
+                        + ", encryptionAlgo="
                         + Util.encryptionAlgorithmToString(encryptionAlgo)
-                        + ", keySize: "
+                        + ", keySize="
                         + keySize);
 
         logEncryptionEvent(bluetoothDevice, transport, encryptionEnable);
@@ -2689,6 +2693,10 @@ public class RemoteDevices {
         writer.println(sbBonded);
         writer.println("  Other devices: " + knownCount);
         writer.println(sbKnown);
+
+        StringBuilder sbConnections = new StringBuilder();
+        mConnectionLogger.dump(sbConnections);
+        writer.println(sbConnections);
     }
 
     // TODO: Remove this when use_autonomous_repairing flag is removed.
