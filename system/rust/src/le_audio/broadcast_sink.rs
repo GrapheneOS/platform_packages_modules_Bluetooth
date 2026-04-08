@@ -19,9 +19,33 @@
 //! This module implements the Broadcast Sink role, handling synchronization with
 //! Broadcast Sources and managing the lifecycle of Broadcast Isochronous Groups (BIG).
 
+#![allow(dead_code)]
+
 mod configuration_provider;
 mod handle;
+mod state_machine;
 pub mod traits;
 mod worker;
 
 pub use traits::{LeAudioBroadcastSink, LeAudioBroadcastSinkCallbacks};
+
+use traits::BroadcastSinkBackend;
+
+use std::sync::Arc;
+use tokio::sync::Mutex;
+
+struct BackendContext<Backend: BroadcastSinkBackend> {
+    pub iso_manager: Arc<Backend::IsoManager>,
+    pub pa_sync_manager: Arc<Backend::PaSyncManager>,
+    pub callbacks: Arc<Mutex<Backend::Callbacks>>,
+}
+
+impl<Backend: BroadcastSinkBackend> BackendContext<Backend> {
+    pub fn new(
+        iso_manager: Arc<Backend::IsoManager>,
+        pa_sync_manager: Arc<Backend::PaSyncManager>,
+        callbacks: Arc<Mutex<Backend::Callbacks>>,
+    ) -> Self {
+        Self { iso_manager, pa_sync_manager, callbacks }
+    }
+}
