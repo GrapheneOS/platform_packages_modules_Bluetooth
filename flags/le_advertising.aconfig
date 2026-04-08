@@ -28,3 +28,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "encrypted_advertising_data"
+    namespace: "bluetooth"
+    description: "Encrypted Advertising Data Process"
+    bug: "500270848"
+}
