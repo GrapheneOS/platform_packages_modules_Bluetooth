@@ -109,6 +109,17 @@ pub enum PeriodicAdvertisingSyncEvent {
     },
 }
 
+impl PeriodicAdvertisingSyncEvent {
+    /// Returns the sync handle associated with this event.
+    pub fn sync_handle(&self) -> SyncHandle {
+        match self {
+            Self::PeriodicAdvertisingReport { sync_handle, .. } => *sync_handle,
+            Self::PeriodicAdvertisingSyncLost { sync_handle } => *sync_handle,
+            Self::BigInfoAdvertisingReport { sync_handle, .. } => *sync_handle,
+        }
+    }
+}
+
 /// Errors returned by PeriodicAdvertisingSyncManager operations.
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum PeriodicAdvertisingSyncError {
@@ -159,6 +170,6 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync {
     /// for a radio-level confirmation event.
     fn stop_sync(&self, handle: SyncHandle) -> impl Future<Output = Result<()>> + Send;
 
-    /// Subscribes to periodic sync events.
-    fn subscribe_events(&self) -> Self::EventStream;
+    /// Subscribes to periodic sync events for a specific handle.
+    fn subscribe_events(&self, handle: SyncHandle) -> Self::EventStream;
 }

@@ -329,7 +329,13 @@ mod test {
         let sync_handle = SyncHandle::from_masked(10);
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
-        sync_registry.lock().unwrap().event_subscribers.push(subscriber_sender);
+        sync_registry
+            .lock()
+            .unwrap()
+            .event_subscribers
+            .entry(sync_handle)
+            .or_default()
+            .push(subscriber_sender);
 
         let data = vec![1, 2, 3];
         callbacks.on_periodic_advertising_report(
@@ -365,7 +371,13 @@ mod test {
         sync_registry.lock().unwrap().active_handles.insert(sync_handle);
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
-        sync_registry.lock().unwrap().event_subscribers.push(subscriber_sender);
+        sync_registry
+            .lock()
+            .unwrap()
+            .event_subscribers
+            .entry(sync_handle)
+            .or_default()
+            .push(subscriber_sender);
 
         callbacks.on_periodic_advertising_sync_lost(sync_handle.into());
 
@@ -392,7 +404,13 @@ mod test {
         let sync_handle = SyncHandle::from_masked(88);
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
-        sync_registry.lock().unwrap().event_subscribers.push(subscriber_sender);
+        sync_registry
+            .lock()
+            .unwrap()
+            .event_subscribers
+            .entry(sync_handle)
+            .or_default()
+            .push(subscriber_sender);
 
         callbacks.on_biginfo_advertising_report(88, true);
 
