@@ -292,6 +292,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_broadcast_always_use_peer_metadata_on_reconnect"
+    namespace: "bluetooth"
+    description: "Always use peer metadata on reconnect"
+    bug: "500622265"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_broadcast_auto_switch_announcement"
     namespace: "bluetooth"
     description: "Automatic switching to broadcast audio upon announcement detection"
