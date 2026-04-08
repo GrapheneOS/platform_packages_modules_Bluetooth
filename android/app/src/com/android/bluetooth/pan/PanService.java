@@ -200,7 +200,8 @@ public class PanService extends ConnectableProfile
     @Override
     public void onBluetoothStateChange(int prevState, int newState) {
         if (!Flags.panPersistentTetheringOption()) {
-            throw new IllegalStateException("Impossible without panPersistentTetheringOption flag");
+            Log.e(TAG, "Impossible without panPersistentTetheringOption flag");
+            return;
         }
         if (newState != android.bluetooth.BluetoothAdapter.STATE_ON) {
             return;
