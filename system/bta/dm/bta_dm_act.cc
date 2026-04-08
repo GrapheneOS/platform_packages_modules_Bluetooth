@@ -270,6 +270,7 @@ void BTA_dm_on_hw_on(const std::string local_name) {
   bta_dm_le_rand(get_main_thread()->BindOnce(
           [](const std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
             BTIF_dm_enable(std::move(local_name));
+            bta_dm_disc_gattc_register();
             enable_promise.set_value();
           },
           std::move(local_name), std::move(enable_promise)));
@@ -286,8 +287,6 @@ void BTA_dm_on_hw_on(const std::string local_name) {
     // Initialize bluetooth low power manager
     bta_dm_init_pm();
   }
-
-  bta_dm_disc_gattc_register();
 
   enable_future.wait();
 }
