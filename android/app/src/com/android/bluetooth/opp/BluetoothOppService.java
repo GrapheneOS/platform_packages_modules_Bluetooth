@@ -931,6 +931,21 @@ public class BluetoothOppService extends ProfileService
             mNotifier.mNotificationMgr.cancel(info.mId);
         }
 
+        if (Flags.fixOppBatchCancelIssues()) {
+            if (info.mStatus != BluetoothShare.STATUS_CANCELED
+                    && newStatus == BluetoothShare.STATUS_CANCELED) {
+                Log.v(TAG, "Service handle info " + info.mId + " status CANCELED");
+                int i = findBatchWithTimeStamp(info.mTimestamp);
+                if (i != -1) {
+                    BluetoothOppBatch batch = mBatches.get(i);
+                    if (batch.hasShare(info)) {
+                        Log.v(TAG, "Service cancel batch for share " + info.mId);
+                        batch.cancelBatch();
+                    }
+                }
+            }
+        }
+
         info.mStatus = newStatus;
         info.mTotalBytes = cursor.getLong(cursor.getColumnIndexOrThrow(BluetoothShare.TOTAL_BYTES));
         info.mCurrentBytes =

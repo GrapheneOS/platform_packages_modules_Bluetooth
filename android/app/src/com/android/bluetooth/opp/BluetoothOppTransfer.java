@@ -56,6 +56,7 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.BluetoothObexTransport;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.ObexTransport;
@@ -368,8 +369,17 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
                         mContext.getContentResolver(), contentUri, updateValues, null, null);
     }
 
+    // TODO(b/501276061): Remove this SuppressLint when removing the flag.
     @SuppressLint("WaitNotInLoop")
     private void markBatchFailed(int failReason) {
+        if (Flags.fixOppBatchCancelIssues()) {
+            Log.d(TAG, "Mark all ShareInfo in the batch as failed with reason: " + failReason);
+            if (mBatch != null) {
+                mBatch.cancelBatch();
+            }
+            return;
+        }
+
         synchronized (this) {
             try {
                 wait(1000);

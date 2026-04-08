@@ -50,6 +50,7 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.HashMap;
@@ -351,7 +352,14 @@ class BluetoothOppNotification {
                                 + item.totalTotal);
             }
         }
+        int activeCount = cursor.getCount();
         cursor.close();
+
+        if (Flags.fixOppBatchCancelIssues()) {
+            if (activeCount == 0) {
+                mNotificationMgr.cancel(NOTIFICATION_ID_PROGRESS);
+            }
+        }
 
         // Add the notifications
         for (NotificationItem item : mNotifications.values()) {

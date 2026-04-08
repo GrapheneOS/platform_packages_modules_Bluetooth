@@ -49,6 +49,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.AlertActivity;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -362,16 +363,31 @@ public class BluetoothOppTransferActivity extends AlertActivity
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
 
                     // clear correspondent notification item
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 } else if (mWhichDialog == DIALOG_SEND_COMPLETE_SUCCESS) {
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 }
             }
             case DialogInterface.BUTTON_NEGATIVE -> {
                 if (mWhichDialog == DIALOG_RECEIVE_ONGOING || mWhichDialog == DIALOG_SEND_ONGOING) {
                     // "Stop" button
-                    this.getContentResolver().delete(mUri, null, null);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        Constants.updateShareStatus(
+                                this, mTransInfo.mID, BluetoothShare.STATUS_CANCELED);
+                    } else {
+                        this.getContentResolver().delete(mUri, null, null);
+                    }
 
                     String msg = "";
                     if (mWhichDialog == DIALOG_RECEIVE_ONGOING) {
@@ -381,7 +397,12 @@ public class BluetoothOppTransferActivity extends AlertActivity
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
 
-                    getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    if (Flags.fixOppBatchCancelIssues()) {
+                        getSystemService(NotificationManager.class)
+                                .cancel(BluetoothOppNotification.NOTIFICATION_ID_PROGRESS);
+                    } else {
+                        getSystemService(NotificationManager.class).cancel(mTransInfo.mID);
+                    }
                 } else if (mWhichDialog == DIALOG_SEND_COMPLETE_FAIL) {
                     BluetoothOppUtility.updateVisibilityToHidden(this, mUri);
                 }
