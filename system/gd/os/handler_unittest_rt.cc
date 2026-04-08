@@ -22,6 +22,8 @@
 #include "gtest/gtest.h"
 #include "os/handler.h"
 
+using namespace std::chrono_literals;
+
 /**
  * This tests the handler with a real timer.
  */
@@ -36,6 +38,7 @@ protected:
   }
   void TearDown() override {
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

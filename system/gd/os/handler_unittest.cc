@@ -37,6 +37,7 @@ protected:
     handler_ = new Handler(thread_);
   }
   void TearDown() override {
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }
@@ -135,6 +136,7 @@ TEST_F(HandlerTest, regression_489590494) {
 
   other_handler->Clear();
   handler_->Clear();
+  other_handler->WaitUntilStopped(2s);
   delete other_handler;
 }
 

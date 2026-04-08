@@ -69,10 +69,9 @@ protected:
     DeleteConfigFiles();
     handler_->Clear();
     handler_->WaitUntilStopped(200ms);
-    thread_->Stop();
-    storage_.reset();
     delete handler_;
     delete thread_;
+    storage_.reset();
     handler_ = nullptr;
     thread_ = nullptr;
   }

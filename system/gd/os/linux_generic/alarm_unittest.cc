@@ -46,6 +46,7 @@ protected:
   void TearDown() override {
     alarm_.reset();
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
     fake_timerfd_reset();

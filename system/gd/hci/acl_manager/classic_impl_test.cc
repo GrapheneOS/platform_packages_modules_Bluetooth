@@ -180,6 +180,7 @@ protected:
     delete hci_layer_;
 
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

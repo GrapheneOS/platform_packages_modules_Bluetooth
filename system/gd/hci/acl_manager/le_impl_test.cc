@@ -374,6 +374,7 @@ protected:
     test_storage_.reset();
 
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

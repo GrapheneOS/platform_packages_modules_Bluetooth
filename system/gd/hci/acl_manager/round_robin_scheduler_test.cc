@@ -85,6 +85,7 @@ public:
     round_robin_scheduler_.reset();
     controller_.reset();
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

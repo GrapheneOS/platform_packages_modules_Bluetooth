@@ -133,6 +133,7 @@ public:
     delete le_address_manager_;
     hci_layer_.reset();
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }
@@ -397,6 +398,7 @@ public:
     delete le_address_manager_;
     hci_layer_.reset();
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }
