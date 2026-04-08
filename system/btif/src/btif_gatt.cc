@@ -64,8 +64,10 @@ static void btif_gatt_cleanup_impl() {
     bt_gatt_callbacks = NULL;
   }
 
-  BTA_GATTC_Disable();
-  do_in_main_thread(base::BindOnce(&BTA_GATTS_Disable));
+  do_in_main_thread(base::BindOnce([]() {
+    BTA_GATTC_Disable();
+    BTA_GATTS_Disable();
+  }));
 }
 /*******************************************************************************
  *
