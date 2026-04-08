@@ -168,3 +168,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_defer_start_during_reconfig"
+    namespace: "bluetooth"
+    description: "Defer avdtp start during codec reconfiguration process"
+    bug: "500616099"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
