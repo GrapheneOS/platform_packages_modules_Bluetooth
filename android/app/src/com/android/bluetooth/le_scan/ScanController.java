@@ -788,18 +788,6 @@ public class ScanController {
         }
     }
 
-    /** Callback method for configuration of scan parameters. */
-    void onScanParamSetupCompleted(int status, int scannerId) {
-        enforceScanThread();
-        Log.d(TAG, "onScanParamSetupCompleted(): scannerId=" + scannerId + ", status=" + status);
-        var app = mScannerMap.getById(scannerId);
-        if (app == null) {
-            Log.e(TAG, "onScanParamSetupCompleted(): App not found for scannerId=" + scannerId);
-        } else if (app.getCallback() == null) {
-            Log.e(TAG, "onScanParamSetupCompleted(): App callback null for " + app);
-        }
-    }
-
     // callback from ScanManager for dispatch of errors apps.
     void onScanManagerErrorCallback(int scannerId, int errorCode) {
         enforceScanThread();

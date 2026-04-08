@@ -162,8 +162,8 @@ class ScanNativeCallback(
         onTrackAdvFoundLost(trackingInfo)
     }
 
-    fun onScanParamSetupCompleted(status: Int, scannerId: Int) = post {
-        onScanParamSetupCompleted(status, scannerId)
+    fun onScanParamSetupCompleted(status: Int, scannerId: Int) {
+        Log.d(TAG, "onScanParamSetupCompleted(status=$status, scannerId=$scannerId)")
     }
 
     fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) = post {
