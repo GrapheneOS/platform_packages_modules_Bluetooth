@@ -109,6 +109,10 @@ public:
   virtual void StartDiscovery(uint8_t duration) = 0;
 
   virtual void StopDiscovery() = 0;
+
+  virtual void StartCsisScan(uint8_t duration_sec) = 0;
+
+  virtual void StopCsisScan() = 0;
 };
 }  // namespace hci
 }  // namespace bluetooth

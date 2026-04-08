@@ -43,6 +43,7 @@
 #include "btif/include/stack_manager_t.h"
 #include "common/time_util.h"
 #include "hci/controller.h"
+#include "hci/le_scanning_manager.h"
 #include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "main/shim/le_scanning_manager.h"
@@ -351,89 +352,102 @@ tBTM_STATUS BTM_BleObserve(bool start, uint8_t duration, tBTM_INQ_RESULTS_CB* p_
     return tBTM_STATUS::BTM_ILLEGAL_VALUE;
   }
 
-  if (start) {
-    /* shared inquiry database, do not allow observe if any inquiry is active.
-     * except we are doing CSIS active scanning
-     */
-    if (btm_cb.ble_ctr_cb.is_ble_observe_active()) {
-      if (duration == 0) {
-        if (alarm_is_scheduled(btm_cb.ble_ctr_cb.observer_timer)) {
-          alarm_cancel(btm_cb.ble_ctr_cb.observer_timer);
+  if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+    if (start) {
+      btm_cb.ble_ctr_cb.p_obs_results_cb = p_results_cb;
+      btm_cb.ble_ctr_cb.p_obs_cmpl_cb = p_cmpl_cb;
+      bluetooth::shim::GetScanning()->StartCsisScan(duration);
+    } else {
+      btm_cb.ble_ctr_cb.p_obs_results_cb = NULL;
+      btm_cb.ble_ctr_cb.p_obs_cmpl_cb = NULL;
+      bluetooth::shim::GetScanning()->StopCsisScan();
+    }
+    return tBTM_STATUS::BTM_CMD_STARTED;
+  } else {
+    if (start) {
+      /* shared inquiry database, do not allow observe if any inquiry is active.
+       * except we are doing CSIS active scanning
+       */
+      if (btm_cb.ble_ctr_cb.is_ble_observe_active()) {
+        if (duration == 0) {
+          if (alarm_is_scheduled(btm_cb.ble_ctr_cb.observer_timer)) {
+            alarm_cancel(btm_cb.ble_ctr_cb.observer_timer);
+          } else {
+            log::error("Scan with no duration started twice!");
+          }
+        }
+        /*
+         * we stop current observation request for below scenarios
+         * 1. current ongoing scanning on 1m phy is low latency
+         */
+        bool is_ongoing_low_latency =
+                btm_cb.ble_ctr_cb.inq_var.is_1m_phy_configured() &&
+                btm_cb.ble_ctr_cb.inq_var.scan_interval_1m == ll_scan_interval &&
+                btm_cb.ble_ctr_cb.inq_var.scan_window_1m == ll_scan_window;
+        if (is_ongoing_low_latency) {
+          log::warn("Observer was already active, is_low_latency: {}", is_ongoing_low_latency);
+          return tBTM_STATUS::BTM_CMD_STARTED;
+        }
+        // stop any scan without low latency config
+        btm_ble_stop_observe();
+      }
+
+      btm_cb.ble_ctr_cb.p_obs_results_cb = p_results_cb;
+      btm_cb.ble_ctr_cb.p_obs_cmpl_cb = p_cmpl_cb;
+      status = tBTM_STATUS::BTM_CMD_STARTED;
+
+      /* scan is not started */
+      if (!btm_cb.ble_ctr_cb.is_ble_scan_active()) {
+        /* allow config of scan type */
+        cache.ClearAll();
+        btm_cb.ble_ctr_cb.inq_var.scan_type =
+                (btm_cb.ble_ctr_cb.inq_var.scan_type == BTM_BLE_SCAN_MODE_NONE)
+                        ? BTM_BLE_SCAN_MODE_ACTI
+                        : btm_cb.ble_ctr_cb.inq_var.scan_type;
+        btm_send_hci_set_scan_params(
+                btm_cb.ble_ctr_cb.inq_var.scan_type, (uint16_t)ll_scan_interval,
+                (uint8_t)ll_scan_window, btm_cb.ble_ctr_cb.inq_var.scan_interval_coded,
+                btm_cb.ble_ctr_cb.inq_var.scan_window_coded, (uint16_t)scan_phy,
+                btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type, BTM_BLE_DEFAULT_SFP);
+        if (use_msft_filtering()) {
+          btm_ble_msft_adv_mon_enable(/*enable=*/false, /*restart_scan=*/true);
         } else {
-          log::error("Scan with no duration started twice!");
+          btm_ble_start_scan();
         }
       }
-      /*
-       * we stop current observation request for below scenarios
-       * 1. current ongoing scanning on 1m phy is low latency
-       */
-      bool is_ongoing_low_latency =
-              btm_cb.ble_ctr_cb.inq_var.is_1m_phy_configured() &&
-              btm_cb.ble_ctr_cb.inq_var.scan_interval_1m == ll_scan_interval &&
-              btm_cb.ble_ctr_cb.inq_var.scan_window_1m == ll_scan_window;
-      if (is_ongoing_low_latency) {
-        log::warn("Observer was already active, is_low_latency: {}", is_ongoing_low_latency);
-        return tBTM_STATUS::BTM_CMD_STARTED;
+
+      btm_cb.neighbor.le_observe = {
+              .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+              .results = 0,
+      };
+
+      BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe started",
+                     "low latency scanning enabled");
+
+      if (status == tBTM_STATUS::BTM_CMD_STARTED) {
+        btm_cb.ble_ctr_cb.set_ble_observe_active();
+        if (duration != 0) {
+          /* start observer timer */
+          uint64_t duration_ms = duration * 1000;
+          alarm_set_on_mloop(btm_cb.ble_ctr_cb.observer_timer, duration_ms,
+                             btm_ble_observer_timer_timeout, NULL);
+        }
       }
-      // stop any scan without low latency config
+    } else if (btm_cb.ble_ctr_cb.is_ble_observe_active()) {
+      const uint64_t duration_timestamp =
+              timestamper_in_milliseconds.GetTimestamp() - btm_cb.neighbor.le_observe.start_time_ms;
+      BTM_LogHistory(
+              kBtmLogTag, RawAddress::kEmpty, "Le observe stopped",
+              std::format("duration_s:{:6.3f} results:{:<3}", (double)duration_timestamp / 1000.0,
+                          btm_cb.neighbor.le_observe.results));
+      status = tBTM_STATUS::BTM_CMD_STARTED;
       btm_ble_stop_observe();
+    } else {
+      log::error("Observe not active");
     }
 
-    btm_cb.ble_ctr_cb.p_obs_results_cb = p_results_cb;
-    btm_cb.ble_ctr_cb.p_obs_cmpl_cb = p_cmpl_cb;
-    status = tBTM_STATUS::BTM_CMD_STARTED;
-
-    /* scan is not started */
-    if (!btm_cb.ble_ctr_cb.is_ble_scan_active()) {
-      /* allow config of scan type */
-      cache.ClearAll();
-      btm_cb.ble_ctr_cb.inq_var.scan_type =
-              (btm_cb.ble_ctr_cb.inq_var.scan_type == BTM_BLE_SCAN_MODE_NONE)
-                      ? BTM_BLE_SCAN_MODE_ACTI
-                      : btm_cb.ble_ctr_cb.inq_var.scan_type;
-      btm_send_hci_set_scan_params(
-              btm_cb.ble_ctr_cb.inq_var.scan_type, (uint16_t)ll_scan_interval,
-              (uint8_t)ll_scan_window, btm_cb.ble_ctr_cb.inq_var.scan_interval_coded,
-              btm_cb.ble_ctr_cb.inq_var.scan_window_coded, (uint16_t)scan_phy,
-              btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type, BTM_BLE_DEFAULT_SFP);
-      if (use_msft_filtering()) {
-        btm_ble_msft_adv_mon_enable(/*enable=*/false, /*restart_scan=*/true);
-      } else {
-        btm_ble_start_scan();
-      }
-    }
-
-    btm_cb.neighbor.le_observe = {
-            .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
-            .results = 0,
-    };
-
-    BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe started",
-                   "low latency scanning enabled");
-
-    if (status == tBTM_STATUS::BTM_CMD_STARTED) {
-      btm_cb.ble_ctr_cb.set_ble_observe_active();
-      if (duration != 0) {
-        /* start observer timer */
-        uint64_t duration_ms = duration * 1000;
-        alarm_set_on_mloop(btm_cb.ble_ctr_cb.observer_timer, duration_ms,
-                           btm_ble_observer_timer_timeout, NULL);
-      }
-    }
-  } else if (btm_cb.ble_ctr_cb.is_ble_observe_active()) {
-    const uint64_t duration_timestamp =
-            timestamper_in_milliseconds.GetTimestamp() - btm_cb.neighbor.le_observe.start_time_ms;
-    BTM_LogHistory(
-            kBtmLogTag, RawAddress::kEmpty, "Le observe stopped",
-            std::format("duration_s:{:6.3f} results:{:<3}", (double)duration_timestamp / 1000.0,
-                        btm_cb.neighbor.le_observe.results));
-    status = tBTM_STATUS::BTM_CMD_STARTED;
-    btm_ble_stop_observe();
-  } else {
-    log::error("Observe not active");
+    return status;
   }
-
-  return status;
 }
 
 /*******************************************************************************
