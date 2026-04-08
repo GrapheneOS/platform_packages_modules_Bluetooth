@@ -1038,9 +1038,9 @@ public class ScanController {
         var callingPackage = source.getPackageName();
         Log.d(TAG, header + "source=" + source);
 
-        // Don't start scan if the Pi scan already in mScannerMap.
+        // Don't start scan if `pendingIntent` is already in `mScannerMap`
         if (mScannerMap.getByPendingIntent(pendingIntent) != null) {
-            Log.d(TAG, header + "Ignoring since the same PI scan is already in ScannerMap");
+            Log.d(TAG, header + "Scan already started for intent=" + pendingIntent);
             return;
         }
 
