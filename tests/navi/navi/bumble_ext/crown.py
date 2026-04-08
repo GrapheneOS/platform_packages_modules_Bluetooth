@@ -229,8 +229,8 @@ class AndroidCrownAdapter(CrownAdapter):
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'disable'])
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'wait-for-state:STATE_OFF'])
         # TODO: Remove this once the bug is fixed.
-        if (self.ad.adb.shell(['getprop', 'persist.bluetooth.leaudio_sw_offload']) != 'false'):
-            self.ad.adb.shell(['setprop', 'persist.bluetooth.leaudio_sw_offload', 'false'])
+        if (self.ad.adb.shell(['getprop', 'persist.bluetooth.sw_offload']) != 'false'):
+            self.ad.adb.shell(['setprop', 'persist.bluetooth.sw_offload', 'false'])
             with contextlib.suppress(adb.Error):
                 self.ad.adb.shell(['pkill -U bluetooth'])
                 time.sleep(0.5)
