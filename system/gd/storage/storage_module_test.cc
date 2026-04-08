@@ -49,7 +49,7 @@ using bluetooth::storage::StorageModule;
 
 using namespace std::chrono_literals;
 
-static const std::chrono::milliseconds kTestConfigSaveDelay = std::chrono::milliseconds(100);
+static const std::chrono::milliseconds kTestConfigSaveDelay = 100ms;
 static const size_t kTestTempDevicesCapacity = 10;
 
 class StorageModuleTest : public testing::Test {
@@ -273,7 +273,7 @@ TEST_F(StorageModuleTest, changed_config_causes_a_write) {
   // Change a property
   SetProperty("01:02:03:ab:cd:ea", BTIF_STORAGE_KEY_NAME, "foo");
 
-  ASSERT_TRUE(WaitForReactorIdle(std::chrono::milliseconds(1)));
+  ASSERT_TRUE(WaitForReactorIdle(1ms));
 
   // Tear down
   storage_.reset();

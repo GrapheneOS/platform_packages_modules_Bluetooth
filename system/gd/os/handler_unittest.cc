@@ -24,6 +24,8 @@
 #include "common/bind.h"
 #include "gtest/gtest.h"
 
+using namespace std::chrono_literals;
+
 namespace bluetooth {
 namespace os {
 namespace {
@@ -85,7 +87,7 @@ TEST_F(HandlerTest, post_task_cleared) {
   closure_can_continue.set_value();
   closure_finished_future.wait();
   ASSERT_EQ(val, 1);
-  handler_->WaitUntilStopped(std::chrono::milliseconds(10));
+  handler_->WaitUntilStopped(10ms);
 }
 
 void check_int(std::unique_ptr<int> number, std::shared_ptr<int> to_change) {
@@ -129,7 +131,7 @@ TEST_F(HandlerTest, regression_489590494) {
           handler_, std::move(value_promise)));
 
   // The task posted on the original handler should execute within a reasonable delay.
-  EXPECT_EQ(value_future.wait_for(std::chrono::milliseconds(10)), std::future_status::ready);
+  EXPECT_EQ(value_future.wait_for(10ms), std::future_status::ready);
 
   other_handler->Clear();
   handler_->Clear();
