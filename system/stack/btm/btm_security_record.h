@@ -252,7 +252,25 @@ public:
   bool is_bond_type_persistent() const { return bond_type == BOND_TYPE_PERSISTENT; }
   bool is_bond_type_temporary() const { return bond_type == BOND_TYPE_TEMPORARY; }
 
-  bool is_bonded(tBT_TRANSPORT transport = BT_TRANSPORT_AUTO) const;
+  bool is_bonded(tBT_TRANSPORT transport = BT_TRANSPORT_AUTO) const {
+    bool bonded = false;
+
+    // Check BR/EDR bond status if requested transport is BT_TRANSPORT_BR_EDR or BT_TRANSPORT_AUTO
+    if (transport != BT_TRANSPORT_LE) {
+      bluetooth::log::verbose("BREDR bond status - bond_type: {}, sec_flags: {}", bond_type,
+                              sec_flags);
+      bonded = is_bond_type_persistent() && is_link_key_known();
+    }
+
+    // Check LE bond status if requested transport is BT_TRANSPORT_LE or BT_TRANSPORT_AUTO
+    if (transport != BT_TRANSPORT_BR_EDR) {
+      bluetooth::log::verbose("BLE bond status - key_type: {}, sec_flags: {}", ble_keys.key_type,
+                              sec_flags);
+      bonded |= (ble_keys.key_type != BTM_LE_KEY_NONE && is_le_link_key_known());
+    }
+
+    return bonded;
+  }
 
   uint8_t get_encryption_key_size() const { return enc_key_size; }
 

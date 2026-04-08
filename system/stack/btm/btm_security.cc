@@ -333,24 +333,6 @@ uint8_t BtmSecurity::RemoveServiceByPsm(uint16_t psm) {
   return num_freed;
 }
 
-bool BtmSecurityRecord::is_bonded(tBT_TRANSPORT transport) const {
-  bool bonded = false;
-
-  // Check BR/EDR bond status if requested transport is BT_TRANSPORT_BR_EDR or BT_TRANSPORT_AUTO
-  if (transport != BT_TRANSPORT_LE) {
-    log::verbose("BREDR bond status - bond_type: {}, sec_flags: {}", bond_type, sec_flags);
-    bonded = is_bond_type_persistent() && is_link_key_known();
-  }
-
-  // Check LE bond status if requested transport is BT_TRANSPORT_LE or BT_TRANSPORT_AUTO
-  if (transport != BT_TRANSPORT_BR_EDR) {
-    log::verbose("BLE bond status - key_type: {}, sec_flags: {}", ble_keys.key_type, sec_flags);
-    bonded |= (ble_keys.key_type != BTM_LE_KEY_NONE && is_le_link_key_known());
-  }
-
-  return bonded;
-}
-
 // TODO: b/444620685 - Remove this function once the flag is fully rolled out, and replace all the
 // instances with actual functionality as the callbacks are invoked only from single place so do
 // that inline.
