@@ -29,6 +29,7 @@ import android.bluetooth.BluetoothProfile;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Looper;
 import android.os.Message;
 import android.support.v4.media.MediaBrowserCompat.MediaItem;
 import android.support.v4.media.session.MediaSessionCompat;
@@ -156,8 +157,9 @@ class AvrcpControllerStateMachine extends StateMachine {
             AvrcpControllerService service,
             MediaAudioServer mediaAudioServer,
             BluetoothDevice device,
-            AvrcpControllerNativeInterface nativeInterface) {
-        super(TAG);
+            AvrcpControllerNativeInterface nativeInterface,
+            Looper looper) {
+        super(TAG, looper);
         mAdapterService = adapterService;
         mDevice = device;
         mDeviceAddress = Util.getByteAddress(mDevice);
@@ -535,7 +537,9 @@ class AvrcpControllerStateMachine extends StateMachine {
 
                     int state = msg.arg1;
                     if (state == AvrcpControllerService.DEVICE_STATE_ACTIVE) {
-                        BluetoothMediaBrowserService.onAddressedPlayerChanged(mSessionCallbacks);
+                        // The callbacks will be run on this state machine's Looper
+                        BluetoothMediaBrowserService.onAddressedPlayerChanged(
+                                mSessionCallbacks, getHandler().getLooper());
                         BluetoothMediaBrowserService.onTrackChanged(
                                 mAddressedPlayer.getCurrentTrack());
                         BluetoothMediaBrowserService.onPlaybackStateChanged(
