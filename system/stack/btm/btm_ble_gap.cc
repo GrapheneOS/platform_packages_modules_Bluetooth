@@ -456,7 +456,7 @@ tBTM_STATUS BTM_BleObserve(bool start, uint8_t duration, tBTM_INQ_RESULTS_CB* p_
  *
  * Description      This function reads local LE features
  *
- * Parameters       p_cmn_vsc_cb : Locala LE capability structure
+ * Parameters       p_cmn_vsc_cb : Local LE capability structure
  *
  * Returns          void
  *
@@ -604,7 +604,7 @@ bool BTM_BleConfigPrivacy(bool privacy_mode) {
     btm_cb.ble_ctr_cb.privacy_mode = BTM_PRIVACY_NONE;
   } else /* privacy is turned on*/
   {
-    /* always set host random address, used when privacy 1.1 or priavcy 1.2 is
+    /* always set host random address, used when privacy 1.1 or privacy 1.2 is
      * disabled */
     btm_cb.ble_ctr_cb.addr_mgnt_cb.own_addr_type = BLE_ADDR_RANDOM;
     /* Allow host use public address when privacy
