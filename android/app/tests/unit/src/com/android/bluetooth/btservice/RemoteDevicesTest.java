@@ -80,6 +80,7 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
@@ -122,6 +123,7 @@ public class RemoteDevicesTest {
     @Mock private AdapterService mAdapterService;
     @Mock private PackageManager mPackageManager;
     @Mock private AdapterNativeInterface mNativeInterface;
+    @Mock private BluetoothDeviceEventLogger mMockBondingLogger;
 
     private final BluetoothDevice mDevice = getTestDevice(43);
 
@@ -154,6 +156,8 @@ public class RemoteDevicesTest {
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
         mRemoteDevices = new RemoteDevices(mAdapterService, mHandlerThread.getLooper());
+
+        doReturn(mMockBondingLogger).when(mAdapterService).getBondingLogger();
         verify(mAdapterService).getSystemService(BluetoothManager.class);
         verify(mAdapterService, times(2)).getPackageManager();
         verify(mAdapterService).getSystemService(CompanionDeviceManager.class);

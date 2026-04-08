@@ -55,6 +55,7 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
@@ -110,6 +111,7 @@ public class BondStateMachineTest {
     @Mock CsipSetCoordinatorService mCsipSetCoordinatorService;
     @Mock VolumeControlService mVolumeControlService;
     @Mock HapClientService mHapClientService;
+    @Mock BluetoothDeviceEventLogger mMockBondingLogger;
 
     private static final int TEST_BOND_REASON = BluetoothDevice.BOND_SUCCESS;
     private static final byte[] TEST_BT_ADDR_BYTES = {00, 11, 22, 33, 44, 55};
@@ -152,6 +154,9 @@ public class BondStateMachineTest {
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
         var userManager = mockGetSystemService(mAdapterService, UserManager.class);
         doReturn(List.of(mUser)).when(userManager).getUserProfiles();
+
+        doReturn(mMockBondingLogger).when(mAdapterService).getBondingLogger();
+
         mRemoteDevices = new RemoteDevices(mAdapterService, mLooper.getLooper());
 
         var context = InstrumentationRegistry.getInstrumentation().getContext();

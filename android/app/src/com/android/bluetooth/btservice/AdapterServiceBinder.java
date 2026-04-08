@@ -77,6 +77,7 @@ import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.util.Log;
 
+import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
@@ -445,6 +446,17 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (service == null) {
             return false;
         }
+
+        service.getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "cancelBondProcess: app="
+                                + source.getPackageName()
+                                + " uid="
+                                + source.getUid()
+                                + " pid="
+                                + source.getPid());
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
 
@@ -932,6 +944,19 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return false;
         }
 
+        service.getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "setPin: accept="
+                                + accept
+                                + ", app="
+                                + source.getPackageName()
+                                + " uid="
+                                + source.getUid()
+                                + " pid="
+                                + source.getPid());
+
         if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
             final int callingUid = Binder.getCallingUid();
@@ -977,6 +1002,19 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (service == null) {
             return false;
         }
+
+        service.getBondingLogger()
+                .logi(
+                        TAG,
+                        device,
+                        "setPairingConfirmation: accept="
+                                + accept
+                                + ", app="
+                                + source.getPackageName()
+                                + " uid="
+                                + source.getUid()
+                                + " pid="
+                                + source.getPid());
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
 
