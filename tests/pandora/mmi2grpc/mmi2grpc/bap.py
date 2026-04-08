@@ -122,7 +122,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20103(self, **kwargs):
+    def _mmi_20103(self, test: str, **kwargs):
         """
         Please take action to discover the (Sink PAC|Sink Audio Locations|Source PAC|
         |Source Audio Locations|Available Audio Contexts|Supported Audio Contexts|
@@ -133,7 +133,10 @@ class BAPProxy(ProfileProxy):
         Description: Verify that the Implementation Under Test \(IUT\) can send
         Discover All Characteristics command.
         """
-        self.gatt.DiscoverServices(connection=self.connection, force=True)
+        if "BAP/BA/CGGIT/CHA" in test:
+            self.gatt.DiscoverServices(connection=self.connection, force=False)
+        else:
+            self.gatt.DiscoverServices(connection=self.connection, force=True)
         return "OK"
 
     @match_description
