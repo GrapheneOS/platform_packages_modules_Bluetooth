@@ -4471,6 +4471,9 @@ public:
 
     if (CodecManager::GetInstance()->GetCodecLocation() ==
         bluetooth::le_audio::types::CodecLocation::HOST) {
+      current_encoder_config_ = group->GetAudioSessionCodecConfigForDirection(
+              configuration_context_type_, bluetooth::le_audio::types::kLeAudioDirectionSink);
+
       if (sw_enc_left || sw_enc_right) {
         log::warn("The encoder instance should have been already released.");
       }
@@ -4557,6 +4560,9 @@ public:
 
     if (CodecManager::GetInstance()->GetCodecLocation() ==
         bluetooth::le_audio::types::CodecLocation::HOST) {
+      current_decoder_config_ = group->GetAudioSessionCodecConfigForDirection(
+              configuration_context_type_, bluetooth::le_audio::types::kLeAudioDirectionSource);
+
       if (sw_dec_left.get() || sw_dec_right.get()) {
         log::warn("The decoder instance should have been already released.");
       }
