@@ -23,6 +23,7 @@
 
 mod configuration_provider;
 mod handle;
+mod jni;
 mod state_machine;
 pub mod traits;
 mod worker;

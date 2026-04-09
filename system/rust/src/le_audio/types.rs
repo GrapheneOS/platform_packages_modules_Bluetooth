@@ -1224,19 +1224,22 @@ impl fmt::Display for PublicBroadcastAnnouncement {
 #[repr(transparent)]
 pub struct BroadcastId(u32);
 
+/// The length of a Bluetooth broadcast code in bytes.
+pub const BROADCAST_CODE_LENGTH: usize = 16;
+
 /// Represents a 16-byte Bluetooth broadcast code.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(transparent)]
-pub struct BroadcastCode([u8; 16]);
+pub struct BroadcastCode(pub [u8; BROADCAST_CODE_LENGTH]);
 
-impl From<[u8; 16]> for BroadcastCode {
-    fn from(val: [u8; 16]) -> Self {
+impl From<[u8; BROADCAST_CODE_LENGTH]> for BroadcastCode {
+    fn from(val: [u8; BROADCAST_CODE_LENGTH]) -> Self {
         Self(val)
     }
 }
 
-impl From<BroadcastCode> for [u8; 16] {
-    fn from(val: BroadcastCode) -> [u8; 16] {
+impl From<BroadcastCode> for [u8; BROADCAST_CODE_LENGTH] {
+    fn from(val: BroadcastCode) -> [u8; BROADCAST_CODE_LENGTH] {
         val.0
     }
 }

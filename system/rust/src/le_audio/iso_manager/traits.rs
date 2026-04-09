@@ -152,7 +152,7 @@ pub struct BigCreateSyncParameters {
 
 /// Codec ID.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct CodecId {
     /// Coding format.
     pub coding_format: u8,
@@ -160,6 +160,24 @@ pub struct CodecId {
     pub company_id: u16,
     /// Vendor-specific codec_ID.
     pub vendor_specific_codec_id: u16,
+}
+
+impl From<CodecId> for u64 {
+    fn from(id: CodecId) -> Self {
+        (id.coding_format as u64)
+            | ((id.company_id as u64) << 8)
+            | ((id.vendor_specific_codec_id as u64) << 24)
+    }
+}
+
+impl From<u64> for CodecId {
+    fn from(val: u64) -> Self {
+        Self {
+            coding_format: (val & 0xFF) as u8,
+            company_id: ((val >> 8) & 0xFFFF) as u16,
+            vendor_specific_codec_id: ((val >> 24) & 0xFFFF) as u16,
+        }
+    }
 }
 
 /// Parameters for configuring a data path.
