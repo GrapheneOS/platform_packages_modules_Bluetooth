@@ -48,7 +48,8 @@ class AdvertiserMapTest {
         advertiserMap.addAppAdvertiseStats(uid, APP_NAME, id, source)
 
         val stats = advertiserMap.getAppAdvertiseStatsById(id)
-        assertThat(stats.mAppName).isEqualTo(APP_NAME)
+        assertThat(stats).isNotNull()
+        assertThat(stats!!.mAppName).isEqualTo(APP_NAME)
     }
 
     @Test
@@ -59,7 +60,8 @@ class AdvertiserMapTest {
         advertiserMap.addAppAdvertiseStats(uid, APP_NAME, id, source)
 
         val stats = advertiserMap.getAppAdvertiseStatsById(id)
-        assertThat(stats.mAppName).isEqualTo(APP_NAME)
+        assertThat(stats).isNotNull()
+        assertThat(stats!!.mAppName).isEqualTo(APP_NAME)
 
         advertiserMap.clear()
         assertThat(advertiserMap.getAppAdvertiseStatsById(id)).isNull()

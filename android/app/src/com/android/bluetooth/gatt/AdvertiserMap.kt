@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,185 +14,163 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.gatt;
+package com.android.bluetooth.gatt
 
-import android.bluetooth.le.AdvertiseData;
-import android.bluetooth.le.AdvertisingSetParameters;
-import android.bluetooth.le.PeriodicAdvertisingParameters;
-import android.content.AttributionSource;
-import android.util.Log;
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertisingSetParameters
+import android.bluetooth.le.PeriodicAdvertisingParameters
+import android.content.AttributionSource
+import android.util.Log
+import com.android.bluetooth.BluetoothEventLogger
+import com.android.internal.annotations.GuardedBy
 
-import androidx.annotation.VisibleForTesting;
-
-import com.android.bluetooth.BluetoothEventLogger;
-import com.android.internal.annotations.GuardedBy;
-
-import java.util.HashMap;
+private const val TAG = GattUtil.TAG_PREFIX + "AdvertiserMap"
 
 /** Helper class that keeps track of advertiser stats. */
 class AdvertiserMap {
-    private static final String TAG = GattUtil.TAG_PREFIX + AdvertiserMap.class.getSimpleName();
 
     /** Internal map to keep track of logging information by advertise id */
-    @GuardedBy("this")
-    private final HashMap<Integer, AppAdvertiseStats> mAppAdvertiseStats = new HashMap<>();
+    @GuardedBy("this") private val appAdvertiseStats = mutableMapOf<Int, AppAdvertiseStats>()
 
-    private final BluetoothEventLogger mLastAdvertises =
-            new BluetoothEventLogger(5, "Last Advertising");
+    private val lastAdvertises = BluetoothEventLogger(5, "Last Advertising")
 
     /** Add an entry to the stats map if it doesn't already exist. */
-    void addAppAdvertiseStats(int uid, String appName, int id, AttributionSource source) {
-        synchronized (this) {
-            if (!mAppAdvertiseStats.containsKey(id)) {
-                addAppAdvertiseStats(id, new AppAdvertiseStats(uid, id, appName, source));
+    fun addAppAdvertiseStats(uid: Int, appName: String, id: Int, source: AttributionSource) {
+        synchronized(this) {
+            if (!appAdvertiseStats.containsKey(id)) {
+                addAppAdvertiseStats(id, AppAdvertiseStats(uid, id, appName, source))
             }
         }
     }
 
-    @VisibleForTesting
-    synchronized void addAppAdvertiseStats(int id, AppAdvertiseStats stats) {
-        mAppAdvertiseStats.put(id, stats);
+    @Synchronized
+    fun addAppAdvertiseStats(id: Int, stats: AppAdvertiseStats) {
+        appAdvertiseStats[id] = stats
     }
 
     /** Remove the context for a given application ID. */
-    synchronized void removeAppAdvertiseStats(int id) {
-        mAppAdvertiseStats.remove(id);
+    @Synchronized
+    fun removeAppAdvertiseStats(id: Int) {
+        appAdvertiseStats.remove(id)
     }
 
     /** Get Logging info by ID */
-    synchronized AppAdvertiseStats getAppAdvertiseStatsById(int id) {
-        return mAppAdvertiseStats.get(id);
+    @Synchronized
+    fun getAppAdvertiseStatsById(id: Int): AppAdvertiseStats? {
+        return appAdvertiseStats[id]
     }
 
     /** update the advertiser ID by the register ID */
-    synchronized void setAdvertiserIdByRegId(int regId, int advertiserId) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(regId);
-        if (stats == null) {
-            return;
-        }
-        stats.setId(advertiserId);
-        mAppAdvertiseStats.remove(regId);
-        mAppAdvertiseStats.put(advertiserId, stats);
+    @Synchronized
+    fun setAdvertiserIdByRegId(regId: Int, advertiserId: Int) {
+        val stats = appAdvertiseStats[regId] ?: return
+        stats.setId(advertiserId)
+        appAdvertiseStats.remove(regId)
+        appAdvertiseStats[advertiserId] = stats
     }
 
-    synchronized void recordAdvertiseStart(
-            int id,
-            AdvertisingSetParameters parameters,
-            AdvertiseData advertiseData,
-            AdvertiseData scanResponse,
-            PeriodicAdvertisingParameters periodicParameters,
-            AdvertiseData periodicData,
-            int duration,
-            int maxExtAdvEvents) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        int advertiseInstanceCount = mAppAdvertiseStats.size();
-        Log.d(TAG, "advertiseInstanceCount is " + advertiseInstanceCount);
-        AppAdvertiseStats.recordAdvertiseInstanceCount(advertiseInstanceCount);
+    @Synchronized
+    fun recordAdvertiseStart(
+        id: Int,
+        parameters: AdvertisingSetParameters,
+        advertiseData: AdvertiseData?,
+        scanResponse: AdvertiseData?,
+        periodicParameters: PeriodicAdvertisingParameters?,
+        periodicData: AdvertiseData?,
+        duration: Int,
+        maxExtAdvEvents: Int,
+    ) {
+        val stats = appAdvertiseStats[id] ?: return
+        val advertiseInstanceCount = appAdvertiseStats.size
+        Log.d(TAG, "advertiseInstanceCount is $advertiseInstanceCount")
+        AppAdvertiseStats.recordAdvertiseInstanceCount(advertiseInstanceCount)
         stats.recordAdvertiseStart(
-                parameters,
-                advertiseData,
-                scanResponse,
-                periodicParameters,
-                periodicData,
-                duration,
-                maxExtAdvEvents,
-                advertiseInstanceCount);
+            parameters,
+            advertiseData,
+            scanResponse,
+            periodicParameters,
+            periodicData,
+            duration,
+            maxExtAdvEvents,
+            advertiseInstanceCount,
+        )
     }
 
-    synchronized void recordAdvertiseStop(int id) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.recordAdvertiseStop(mAppAdvertiseStats.size());
-        mAppAdvertiseStats.remove(id);
+    @Synchronized
+    fun recordAdvertiseStop(id: Int) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.recordAdvertiseStop(appAdvertiseStats.size)
+        appAdvertiseStats.remove(id)
 
-        StringBuilder sb = new StringBuilder();
-        AppAdvertiseStats.dumpToString(sb, stats);
-        mLastAdvertises.add(sb.toString());
+        val sb = StringBuilder()
+        AppAdvertiseStats.dumpToString(sb, stats)
+        lastAdvertises.add(sb.toString())
     }
 
-    synchronized void enableAdvertisingSet(
-            int id, boolean enable, int duration, int maxExtAdvEvents) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.enableAdvertisingSet(enable, duration, maxExtAdvEvents, mAppAdvertiseStats.size());
+    @Synchronized
+    fun enableAdvertisingSet(id: Int, enable: Boolean, duration: Int, maxExtAdvEvents: Int) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.enableAdvertisingSet(enable, duration, maxExtAdvEvents, appAdvertiseStats.size)
     }
 
-    synchronized void setAdvertisingData(int id, AdvertiseData data) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.setAdvertisingData(data);
+    @Synchronized
+    fun setAdvertisingData(id: Int, data: AdvertiseData?) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.setAdvertisingData(data)
     }
 
-    synchronized void setScanResponseData(int id, AdvertiseData data) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.setScanResponseData(data);
+    @Synchronized
+    fun setScanResponseData(id: Int, data: AdvertiseData?) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.setScanResponseData(data)
     }
 
-    synchronized void setAdvertisingParameters(int id, AdvertisingSetParameters parameters) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.setAdvertisingParameters(parameters);
+    @Synchronized
+    fun setAdvertisingParameters(id: Int, parameters: AdvertisingSetParameters) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.setAdvertisingParameters(parameters)
     }
 
-    synchronized void setPeriodicAdvertisingParameters(
-            int id, PeriodicAdvertisingParameters parameters) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.setPeriodicAdvertisingParameters(parameters);
+    @Synchronized
+    fun setPeriodicAdvertisingParameters(id: Int, parameters: PeriodicAdvertisingParameters?) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.setPeriodicAdvertisingParameters(parameters)
     }
 
-    synchronized void setPeriodicAdvertisingData(int id, AdvertiseData data) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.setPeriodicAdvertisingData(data);
+    @Synchronized
+    fun setPeriodicAdvertisingData(id: Int, data: AdvertiseData?) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.setPeriodicAdvertisingData(data)
     }
 
-    synchronized void onPeriodicAdvertiseEnabled(int id, boolean enable) {
-        AppAdvertiseStats stats = mAppAdvertiseStats.get(id);
-        if (stats == null) {
-            return;
-        }
-        stats.onPeriodicAdvertiseEnabled(enable);
+    @Synchronized
+    fun onPeriodicAdvertiseEnabled(id: Int, enable: Boolean) {
+        val stats = appAdvertiseStats[id] ?: return
+        stats.onPeriodicAdvertiseEnabled(enable)
     }
 
     /** Erases all entries. */
-    synchronized void clear() {
-        mAppAdvertiseStats.clear();
-        mLastAdvertises.clear();
+    @Synchronized
+    fun clear() {
+        appAdvertiseStats.clear()
+        lastAdvertises.clear()
     }
 
     /** Logs advertiser debug information. */
-    synchronized void dump(StringBuilder sb) {
-        mLastAdvertises.dump(sb, "  ");
+    @Synchronized
+    fun dump(sb: StringBuilder) {
+        lastAdvertises.dump(sb, "  ")
 
-        if (!mAppAdvertiseStats.isEmpty()) {
-            int size = mAppAdvertiseStats.size();
-            sb.append("  Total number of ongoing advertising                   : ").append(size);
-            sb.append("\n  Ongoing advertising:");
-            for (Integer key : mAppAdvertiseStats.keySet()) {
-                var stats = mAppAdvertiseStats.get(key);
-                AppAdvertiseStats.dumpToString(sb, stats);
+        if (appAdvertiseStats.isNotEmpty()) {
+            val size = appAdvertiseStats.size
+            sb.append("  Total number of ongoing advertising                   : ").append(size)
+            sb.append("\n  Ongoing advertising:")
+            for (key in appAdvertiseStats.keys) {
+                val stats = appAdvertiseStats[key]
+                AppAdvertiseStats.dumpToString(sb, stats)
             }
         }
-        sb.append("\n");
-        Log.d(TAG, sb.toString());
+        sb.append("\n")
+        Log.d(TAG, sb.toString())
     }
 }
