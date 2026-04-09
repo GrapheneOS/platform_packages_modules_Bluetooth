@@ -72,20 +72,21 @@ impl CallbackTransactionManager {
         value: Result<Vec<u8>, AttErrorCode>,
     ) -> Result<(), CallbackResponseError> {
         let mut pending = self.pending_transactions.borrow_mut();
-        if let Some(transaction) = pending.pending_transactions.remove(&(conn_id, trans_id)) {
-            if transaction.response.send(value).is_err() {
-                Err(CallbackResponseError::ListenerHungUp(trans_id))
-            } else {
-                trace!("got expected response for transaction {trans_id:?}");
-                Ok(())
+        match pending.pending_transactions.remove(&(conn_id, trans_id)) {
+            Some(transaction) => {
+                if transaction.response.send(value).is_err() {
+                    Err(CallbackResponseError::ListenerHungUp(trans_id))
+                } else {
+                    trace!("got expected response for transaction {trans_id:?}");
+                    Ok(())
+                }
             }
-        } else {
-            Err(CallbackResponseError::NonExistentTransaction(trans_id))
+            _ => Err(CallbackResponseError::NonExistentTransaction(trans_id)),
         }
     }
 
     /// Get an impl GattDatastore tied to a particular server
-    pub fn get_datastore(self: &Rc<Self>, server_id: ServerId) -> impl RawGattDatastore {
+    pub fn get_datastore(self: &Rc<Self>, server_id: ServerId) -> impl RawGattDatastore + use<> {
         GattDatastoreImpl { callback_transaction_manager: self.clone(), server_id }
     }
 }

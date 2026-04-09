@@ -93,7 +93,7 @@ impl CCallbacks {
 
 /// C Interface that setup an input PCM audio stream transported on one or more
 /// CIS/BIS Isochronous streams
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn swoff_leaudio_setup(
     iso_streams: *const CIsoStream,
     num_iso_streams: usize,
@@ -122,7 +122,7 @@ pub extern "C" fn swoff_leaudio_setup(
 }
 
 /// C Interface that drop the allocated `handle`, returned by `swoff_leaudio_setup()`
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn swoff_leaudio_drop(handle: *mut Stream) {
     // SAFETY: The C code returns `handle` pointing `Stream` object, which has been
     //         allocated by `swoff_leaudio_setup()`. It's required that this function
@@ -132,7 +132,7 @@ pub extern "C" fn swoff_leaudio_drop(handle: *mut Stream) {
 }
 
 /// C Interface writing the PCM input stream
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn swoff_leaudio_write(
     handle: *mut Stream,
     data: *const c_void,

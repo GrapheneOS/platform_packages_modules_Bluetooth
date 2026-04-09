@@ -176,7 +176,7 @@ enum PcmFormat {
 }
 
 #[rustfmt::skip]
-extern "C" {
+unsafe extern "C" {
     fn lc3_hr_frame_samples(
         hrmode: bool, dt_us: c_int, sr_hz: c_int
     ) -> c_int;

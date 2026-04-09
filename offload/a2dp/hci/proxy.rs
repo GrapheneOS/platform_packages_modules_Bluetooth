@@ -135,7 +135,7 @@ impl Module for A2dpModule {
                 log::debug!("A2dpModule::out_cmd: {:?}", cmd);
                 let mut state = self.state.lock().unwrap();
                 match cmd {
-                    hci::A2dpHardwareOffload::StartA2dpOffload(ref start) => {
+                    hci::A2dpHardwareOffload::StartA2dpOffload(start) => {
                         let status = self.start_a2dp_offload(&mut state, start);
 
                         let event = hci::CommandComplete {
@@ -148,7 +148,7 @@ impl Module for A2dpModule {
                         self.next().in_evt(&event.to_bytes());
                         return;
                     }
-                    hci::A2dpHardwareOffload::StopA2dpOffload(ref stop) => {
+                    hci::A2dpHardwareOffload::StopA2dpOffload(stop) => {
                         let status = self.stop_a2dp_offload(&mut state, stop);
 
                         let event = hci::CommandComplete {

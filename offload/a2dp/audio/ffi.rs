@@ -120,7 +120,7 @@ impl CCallbacks {
 /// * `callbacks` is a valid, non-null pointer to a `CCallbacks`.
 /// * The `audio` struct is initialized correctly, with the `codec_config` union
 ///   matching the `codec_type`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn swoff_a2dp_setup(
     audio: *const CAudioConfig,
     callbacks: *const CCallbacks,
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn swoff_a2dp_setup(
 }
 
 /// C Interface to tear down the A2DP audio offload stream.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn swoff_a2dp_teardown() {
     log::info!("A2dpModule::swoff_a2dp_teardown");
     client::teardown();
@@ -168,7 +168,7 @@ pub extern "C" fn swoff_a2dp_teardown() {
 /// The caller must ensure that:
 /// * `data` is a valid, non-null pointer to a buffer of at least `len` bytes.
 /// * The memory range `[data, data + len)` is valid for reading.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn swoff_a2dp_write(data: *const c_void, len: usize) -> isize {
     if data.is_null() {
         log::error!("swoff_a2dp_write: data pointer is null");

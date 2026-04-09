@@ -134,7 +134,7 @@ struct SbcEncParams {
 }
 
 #[rustfmt::skip]
-extern "C" {
+unsafe extern "C" {
     fn SBC_Encoder_Init(params: *mut SbcEncParams);
     fn SBC_Encode(params: *mut SbcEncParams, input: *const i16, output: *mut u8) -> u32;
 }

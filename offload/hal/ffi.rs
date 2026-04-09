@@ -211,10 +211,13 @@ impl CCallbacks {
 
         // SAFETY: The `handle` points the `RwLock<Option<T>>` wrapper object; it was allocated
         //         at the creation of the `Ffi` object and remain alive until its destruction.
-        if let Some(client) = unsafe { &*(*wrapper).read().unwrap() } {
-            f(client);
-        } else {
-            log::error!("FFI Callback called in bad state");
+        match unsafe { &*(*wrapper).read().unwrap() } {
+            Some(client) => {
+                f(client);
+            }
+            _ => {
+                log::error!("FFI Callback called in bad state");
+            }
         }
     }
 

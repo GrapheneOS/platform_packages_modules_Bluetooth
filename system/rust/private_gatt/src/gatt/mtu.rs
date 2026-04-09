@@ -57,7 +57,7 @@ impl AttMtu {
 
     /// Get the most recently negotiated MTU, or block if negotiation is ongoing
     /// (i.e. if an MTU_REQ is outstanding)
-    pub fn snapshot(&self) -> impl Future<Output = Option<usize>> {
+    pub fn snapshot(&self) -> impl Future<Output = Option<usize>> + use<> {
         let pending_snapshot = self.stable_mtu.lock();
         async move { pending_snapshot.await.as_deref().cloned() }
     }
@@ -97,11 +97,14 @@ impl AttMtu {
 
     fn on_incoming_request(&self, mtu: usize) {
         self.previous_mtu.set(mtu);
-        if let Ok(mut stable_mtu) = self.stable_mtu.try_lock() {
-            info!("Accepted an MTU_REQ of {mtu:?}");
-            *stable_mtu = mtu;
-        } else {
-            info!("Accepted an MTU_REQ while our own MTU_REQ was outstanding")
+        match self.stable_mtu.try_lock() {
+            Ok(mut stable_mtu) => {
+                info!("Accepted an MTU_REQ of {mtu:?}");
+                *stable_mtu = mtu;
+            }
+            _ => {
+                info!("Accepted an MTU_REQ while our own MTU_REQ was outstanding")
+            }
         }
     }
 }

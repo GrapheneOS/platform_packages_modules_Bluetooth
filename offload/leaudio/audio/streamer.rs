@@ -392,7 +392,7 @@ impl Clocker {
     }
 
     fn deadline(&mut self, iso: IsoState, now: Instant) -> Option<(Instant, [Option<u64>; 2])> {
-        let (i_ref, s_ref) = iso.streams.iter().enumerate().find(|(_, &s)| s.t0.is_some())?;
+        let (i_ref, s_ref) = iso.streams.iter().enumerate().find(|&(_, &s)| s.t0.is_some())?;
         let interval_us = self.interval_us as u64;
 
         let mut sn_ref = match self.seq_nums[i_ref] {

@@ -157,14 +157,17 @@ impl IHciProxy for HciProxy {
         let seqnum: u16 = seqnum.try_into().map_err(|_| ExceptionCode::ILLEGAL_ARGUMENT)?;
 
         let state = self.state.lock().unwrap();
-        if let (Some(arbiter), Some(_)) = (state.arbiter.upgrade(), state.tx_streams.get(&handle)) {
-            assert!(
-                data.len() <= arbiter.max_buf_len(),
-                "SDU Fragmentation over HCI is not supported"
-            );
-            arbiter.push_audio(&IsoData::new(handle, seqnum, data));
-        } else {
-            log::warn!("Trashing packet received in bad state");
+        match (state.arbiter.upgrade(), state.tx_streams.get(&handle)) {
+            (Some(arbiter), Some(_)) => {
+                assert!(
+                    data.len() <= arbiter.max_buf_len(),
+                    "SDU Fragmentation over HCI is not supported"
+                );
+                arbiter.push_audio(&IsoData::new(handle, seqnum, data));
+            }
+            _ => {
+                log::warn!("Trashing packet received in bad state");
+            }
         }
 
         Ok(())

@@ -134,7 +134,7 @@ impl SharedBox<AttClient> {
     pub fn read_attribute(
         &self,
         handle: AttHandle,
-    ) -> impl Future<Output = Result<Vec<u8>, AttErrorCode>> {
+    ) -> impl Future<Output = Result<Vec<u8>, AttErrorCode>> + use<> {
         let this = self.downgrade();
         async move { this.read_attribute(handle).await }
     }
@@ -144,7 +144,7 @@ impl SharedBox<AttClient> {
         &self,
         handle: AttHandle,
         data: &[u8],
-    ) -> impl Future<Output = Result<(), AttErrorCode>> {
+    ) -> impl Future<Output = Result<(), AttErrorCode>> + use<> {
         let this = self.downgrade();
         let data = data.to_vec();
         async move { this.write_attribute(handle, &data).await }

@@ -85,7 +85,7 @@ impl<T: Write> Write for Vec<T> {
 }
 
 macro_rules! pack {
-    ( $( ($x:expr, $n:expr) ),* ) => {
+    ( $( ($x:expr_2021, $n:expr_2021) ),* ) => {
         {
             let mut y = 0;
             let mut _shl = 0;
@@ -97,7 +97,7 @@ macro_rules! pack {
             y
         }
     };
-    ( $x:expr, $n:expr ) => { pack!(($x, $n)) };
+    ( $x:expr_2021, $n:expr_2021 ) => { pack!(($x, $n)) };
 }
 
 pub(crate) use pack;

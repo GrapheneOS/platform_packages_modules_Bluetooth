@@ -77,7 +77,7 @@ pub enum AttType {
 }
 
 macro_rules! att_type {
-    ($att_type:ident, $op_type:expr) => {
+    ($att_type:ident, $op_type:expr_2021) => {
         pub struct $att_type(Att);
 
         impl $att_type {

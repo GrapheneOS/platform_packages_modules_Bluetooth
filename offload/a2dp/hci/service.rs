@@ -141,18 +141,21 @@ impl IHciProxy for HciProxy {
         log::debug!("HciProxy::sendPacket: handle: {:?}", handle);
         let state = self.state.lock().unwrap();
         let is_valid_stream = state.stream.as_ref().is_some_and(|(h, _)| *h == handle);
-        if let (Some(arbiter), true) = (state.arbiter.upgrade(), is_valid_stream) {
-            assert!(
-                data.len() <= arbiter.acl_data_packet_length(),
-                "HciProxy::sendPacket: SDU Fragmentation over HCI is not supported"
-            );
-            arbiter.push_audio(&AclData::new(
-                handle,
-                AclType::First { is_flushable: true, is_broadcast: false },
-                data,
-            ));
-        } else {
-            log::warn!("HciProxy::sendPacket: Trashing packet received in bad state");
+        match (state.arbiter.upgrade(), is_valid_stream) {
+            (Some(arbiter), true) => {
+                assert!(
+                    data.len() <= arbiter.acl_data_packet_length(),
+                    "HciProxy::sendPacket: SDU Fragmentation over HCI is not supported"
+                );
+                arbiter.push_audio(&AclData::new(
+                    handle,
+                    AclType::First { is_flushable: true, is_broadcast: false },
+                    data,
+                ));
+            }
+            _ => {
+                log::warn!("HciProxy::sendPacket: Trashing packet received in bad state");
+            }
         }
 
         Ok(())

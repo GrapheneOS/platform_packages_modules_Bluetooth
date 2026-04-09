@@ -321,16 +321,16 @@ mod tests {
                     .try_into()
                     .unwrap(),
             );
-            let tx = if let MockDatastoreEvents::Read(
-                TCB_IDX,
-                CHARACTERISTIC_HANDLE,
-                AttributeBackingType::Characteristic,
-                tx,
-            ) = data_rx.recv().await.unwrap()
-            {
-                tx
-            } else {
-                unreachable!()
+            let tx = match data_rx.recv().await.unwrap() {
+                MockDatastoreEvents::Read(
+                    TCB_IDX,
+                    CHARACTERISTIC_HANDLE,
+                    AttributeBackingType::Characteristic,
+                    tx,
+                ) => tx,
+                _ => {
+                    unreachable!()
+                }
             };
             tx.send(Ok(DATA.to_vec())).unwrap();
             let (tcb_idx, resp) = transport_rx.recv().await.unwrap();
@@ -354,17 +354,17 @@ mod tests {
                     .try_into()
                     .unwrap(),
             );
-            let (tx, written_data) = if let MockDatastoreEvents::Write(
-                TCB_IDX,
-                CHARACTERISTIC_HANDLE,
-                AttributeBackingType::Characteristic,
-                written_data,
-                tx,
-            ) = data_rx.recv().await.unwrap()
-            {
-                (tx, written_data)
-            } else {
-                unreachable!()
+            let (tx, written_data) = match data_rx.recv().await.unwrap() {
+                MockDatastoreEvents::Write(
+                    TCB_IDX,
+                    CHARACTERISTIC_HANDLE,
+                    AttributeBackingType::Characteristic,
+                    written_data,
+                    tx,
+                ) => (tx, written_data),
+                _ => {
+                    unreachable!()
+                }
             };
             tx.send(Ok(())).unwrap();
             let (tcb_idx, resp) = transport_rx.recv().await.unwrap();
@@ -448,17 +448,17 @@ mod tests {
                     .try_into()
                     .unwrap(),
             );
-            let (tx, written_data) = if let MockDatastoreEvents::Write(
-                TCB_IDX,
-                DESCRIPTOR_HANDLE,
-                AttributeBackingType::Descriptor,
-                written_data,
-                tx,
-            ) = data_rx.recv().await.unwrap()
-            {
-                (tx, written_data)
-            } else {
-                unreachable!()
+            let (tx, written_data) = match data_rx.recv().await.unwrap() {
+                MockDatastoreEvents::Write(
+                    TCB_IDX,
+                    DESCRIPTOR_HANDLE,
+                    AttributeBackingType::Descriptor,
+                    written_data,
+                    tx,
+                ) => (tx, written_data),
+                _ => {
+                    unreachable!()
+                }
             };
             tx.send(Ok(())).unwrap();
             let (tcb_idx, resp) = transport_rx.recv().await.unwrap();

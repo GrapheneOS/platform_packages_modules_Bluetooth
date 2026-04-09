@@ -105,7 +105,7 @@ impl SharedBox<AttServerBearer> {
         &self,
         handle: AttHandle,
         data: Vec<u8>,
-    ) -> impl Future<Output = Result<(), IndicationError>> {
+    ) -> impl Future<Output = Result<(), IndicationError>> + use<> {
         trace!("sending indication for handle {handle:?}");
 
         let locked_indication_handler = self.indication_handler.lock();

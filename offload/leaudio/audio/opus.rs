@@ -193,7 +193,7 @@ impl<'a> From<&'a AudioConfig> for &'a OpusCConfig {
 const OPUS_APPLICATION_AUDIO: c_int = 2049;
 
 #[rustfmt::skip]
-extern "C" {
+unsafe extern "C" {
     fn opus_encoder_create(
         fs: i32,
         channels: c_int,

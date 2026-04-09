@@ -315,7 +315,7 @@ impl<'a> IsoData<'a> {
 
     fn sdu_header_len(sdu_fragment: &IsoSduFragment) -> usize {
         match sdu_fragment {
-            IsoSduFragment::First { ref hdr, .. } => 4 * (1 + hdr.timestamp.is_some() as usize),
+            IsoSduFragment::First { hdr, .. } => 4 * (1 + hdr.timestamp.is_some() as usize),
             IsoSduFragment::Continue { .. } => 0,
         }
     }

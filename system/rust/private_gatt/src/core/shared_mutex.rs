@@ -33,7 +33,7 @@ impl<T> SharedMutex<T> {
     /// the SharedMutex<> itself is dropped, all waiters will still
     /// instantly return None (rather than waiting for the lock to be
     /// released).
-    pub fn lock(&self) -> impl Future<Output = Option<OwnedMutexGuard<T>>> {
+    pub fn lock(&self) -> impl Future<Output = Option<OwnedMutexGuard<T>>> + use<T> {
         let mutex = self.lock.clone();
         let on_death = self.on_death.clone();
 

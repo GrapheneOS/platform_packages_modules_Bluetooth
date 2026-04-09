@@ -58,7 +58,7 @@ use ffi::{CInterface, Ffi};
 
 /// Entry-point for C/C++ implementation
 /// Add the binder service, and use HAL C/C++ backend defined as CInterface.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn __add_bluetooth_hci_service(cintf: CInterface, inherit_rt: bool) {
     android_logger::init_once(
         android_logger::Config::default()

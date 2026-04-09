@@ -83,7 +83,7 @@ impl<T: Read> Read for Vec<T> {
 }
 
 macro_rules! unpack {
-    ($v:expr, ($( $n:expr ),*)) => {
+    ($v:expr_2021, ($( $n:expr_2021 ),*)) => {
         {
             let mut _x = $v;
             ($({
@@ -93,7 +93,7 @@ macro_rules! unpack {
             }),*)
         }
     };
-    ($v:expr, $n:expr) => { unpack!($v, ($n)) };
+    ($v:expr_2021, $n:expr_2021) => { unpack!($v, ($n)) };
 }
 
 pub(crate) use unpack;
