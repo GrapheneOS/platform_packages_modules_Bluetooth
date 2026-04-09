@@ -19,6 +19,7 @@ package android.bluetooth.le;
 import static android.Manifest.permission.BLUETOOTH_ADVERTISE;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothUtils.executeFromBinder;
+import static android.bluetooth.le.AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR;
 
 import static java.util.Objects.requireNonNull;
 
@@ -76,14 +77,14 @@ public final class BluetoothLeAdvertiser {
             Collections.synchronizedMap(new HashMap<>());
 
     private final BluetoothAdapter mAdapter;
-    private final AttributionSource mAttributionSource;
+    private final AttributionSource mSource;
     private final Handler mHandler;
 
     /** Use BluetoothAdapter.getLeAdvertiser() instead. */
     @Hide
     public BluetoothLeAdvertiser(BluetoothAdapter bluetoothAdapter) {
         mAdapter = requireNonNull(bluetoothAdapter);
-        mAttributionSource = mAdapter.getAttributionSource();
+        mSource = mAdapter.getAttributionSource();
         mHandler = new Handler(Looper.getMainLooper());
     }
 
@@ -146,7 +147,7 @@ public final class BluetoothLeAdvertiser {
             }
             if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
                 Log.w(TAG, "startAdvertising(): BLE is not available");
-                postStartFailure(callback, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR);
+                postStartFailure(callback, ADVERTISE_FAILED_INTERNAL_ERROR);
                 return;
             }
             boolean isConnectable = settings.isConnectable();
@@ -267,7 +268,6 @@ public final class BluetoothLeAdvertiser {
             }
 
             stopAdvertisingSet(wrapper);
-
             mLegacyAdvertisers.remove(callback);
         }
     }
@@ -557,8 +557,7 @@ public final class BluetoothLeAdvertiser {
         }
         if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
             Log.w(TAG, "startAdvertisingSet(): BLE is not available");
-            postStartSetFailure(
-                    handler, callback, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR);
+            postStartSetFailure(handler, callback, ADVERTISE_FAILED_INTERNAL_ERROR);
             return;
         }
 
@@ -625,8 +624,7 @@ public final class BluetoothLeAdvertiser {
         IBluetoothAdvertise advertise = mAdapter.getBluetoothAdvertise();
         if (advertise == null) {
             Log.e(TAG, "Bluetooth Advertise is null");
-            postStartSetFailure(
-                    handler, callback, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR);
+            postStartSetFailure(handler, callback, ADVERTISE_FAILED_INTERNAL_ERROR);
             return;
         }
 
@@ -647,11 +645,10 @@ public final class BluetoothLeAdvertiser {
                     maxExtendedAdvertisingEvents,
                     gattServer == null ? null : gattServer.getCallbackId(),
                     wrapped,
-                    mAttributionSource);
+                    mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to start advertising set - ", e);
-            postStartSetFailure(
-                    handler, callback, AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR);
+            postStartSetFailure(handler, callback, ADVERTISE_FAILED_INTERNAL_ERROR);
             return;
         } catch (SecurityException e) {
             mCallbackWrappers.remove(callback);
@@ -683,7 +680,7 @@ public final class BluetoothLeAdvertiser {
             return;
         }
         try {
-            advertise.stopAdvertisingSet(wrapped, mAttributionSource);
+            advertise.stopAdvertisingSet(wrapped, mSource);
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to stop advertising - ", e);
         }
@@ -785,7 +782,7 @@ public final class BluetoothLeAdvertiser {
                             }
 
                             AdvertisingSet advertisingSet =
-                                    new AdvertisingSet(advertise, advertiserId, mAttributionSource);
+                                    new AdvertisingSet(advertise, advertiserId, mSource);
                             mAdvertisingSets.put(advertiserId, advertisingSet);
                             callback.onAdvertisingSetStarted(advertisingSet, txPower, status);
                         });

@@ -65,7 +65,7 @@ public final class DistanceMeasurementSession {
     private final DistanceMeasurementParams mDistanceMeasurementParams;
     private final Executor mExecutor;
     private final Callback mCallback;
-    private final AttributionSource mAttributionSource;
+    private final AttributionSource mSource;
 
     @Hide
     @Retention(RetentionPolicy.SOURCE)
@@ -90,7 +90,7 @@ public final class DistanceMeasurementSession {
         mExecutor = requireNonNull(executor);
         mCallback = requireNonNull(callback);
         mUuid = uuid;
-        mAttributionSource = source;
+        mSource = source;
     }
 
     /**
@@ -108,7 +108,7 @@ public final class DistanceMeasurementSession {
                     mUuid,
                     mDistanceMeasurementParams.getDevice(),
                     mDistanceMeasurementParams.getMethodId(),
-                    mAttributionSource);
+                    mSource);
         } catch (RemoteException e) {
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
