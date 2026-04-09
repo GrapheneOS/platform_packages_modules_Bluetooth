@@ -114,9 +114,9 @@ namespace android {
 namespace sysprop {
 namespace bluetooth {
 namespace Avrcp {
-bool absolute_volume() { return true; }
-bool isAvrcpControllerCoverArtEnabled() { return true; }
-bool isAvrcpControllerBrowsingEnabled() { return true; }
+bool AbsoluteVolume() { return true; }
+bool IsAvrcpControllerCoverArtEnabled() { return true; }
+bool IsAvrcpControllerBrowsingEnabled() { return true; }
 }  // namespace Avrcp
 
 namespace Bta {
