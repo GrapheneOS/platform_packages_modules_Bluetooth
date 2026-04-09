@@ -27,3 +27,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "delay_sdp_after_pair"
+    namespace: "bluetooth"
+    description: "Delay SDP connection to remote after pairing"
+    bug: "473926568"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

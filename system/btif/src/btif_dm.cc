@@ -50,6 +50,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <chrono>
 #include <mutex>
 #include <optional>
 
@@ -1327,9 +1328,28 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
 
         if (pairing_cb.sdp_over_classic ==
             btif_dm_pairing_cb_t::ServiceDiscoveryState::NOT_STARTED) {
-          log::info("scheduling SDP for {}", bd_addr);
           pairing_cb.sdp_over_classic = btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED;
-          btif_dm_get_remote_services(bd_addr, BT_TRANSPORT_BR_EDR);
+
+          /*  Check SDP needs to be delayed for this device  */
+          if (com_android_bluetooth_flags_delay_sdp_after_pair() &&
+              interop_match_addr(INTEROP_DELAY_SDP_AFTER_PAIR, bd_addr)) {
+            log::warn("scheduling SDP for {} with 1000ms delay", bd_addr);
+            do_in_main_thread_delayed(
+                    base::BindOnce(
+                            [](RawAddress bd_addr) {
+                              if (get_security_client_interface().BTM_IsBonded(
+                                          bd_addr, BT_TRANSPORT_BR_EDR)) {
+                                btif_dm_get_remote_services(bd_addr, BT_TRANSPORT_BR_EDR);
+                              } else {
+                                log::info("device {} is no longer bonded, skipping SDP", bd_addr);
+                              }
+                            },
+                            bd_addr),
+                    std::chrono::milliseconds(1000));
+          } else {
+            log::info("scheduling SDP for {}", bd_addr);
+            btif_dm_get_remote_services(bd_addr, BT_TRANSPORT_BR_EDR);
+          }
         }
       }
     }
