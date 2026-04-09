@@ -2115,12 +2115,16 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     }
 
     /**
-     * Get the bond state of the remote device.
+     * This API returns the bond state of the remote device.
+     *
+     * <p>Note: The bond state returned by this API may not correctly represent the actual bond
+     * state for all transports. To get the correct bond status for a specific transport, use {@link
+     * #getBondStatus(int)}
      *
      * <p>Possible values for the bond state are: {@link #BOND_NONE}, {@link #BOND_BONDING}, {@link
      * #BOND_BONDED}.
      *
-     * @return the bond state
+     * @return the bond state of the remote device
      */
     @RequiresLegacyBluetoothPermission
     @RequiresBluetoothConnectPermission
