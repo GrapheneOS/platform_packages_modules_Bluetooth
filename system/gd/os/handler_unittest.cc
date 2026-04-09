@@ -37,6 +37,7 @@ protected:
     handler_ = new Handler(thread_);
   }
   void TearDown() override {
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }
@@ -135,44 +136,24 @@ TEST_F(HandlerTest, regression_489590494) {
 
   other_handler->Clear();
   handler_->Clear();
+  other_handler->WaitUntilStopped(2s);
   delete other_handler;
 }
 
 // For Death tests, all the threading needs to be done in the ASSERT_DEATH call
-class HandlerDeathTest : public ::testing::Test {
-protected:
-  void ThreadSetUp() {
-    thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
-    handler_ = new Handler(thread_);
-  }
-
-  void ThreadTearDown() {
-    delete handler_;
-    delete thread_;
-  }
-
-  void ClearTwice() {
-    ThreadSetUp();
-    handler_->Clear();
-    handler_->Clear();
-    ThreadTearDown();
-  }
-
-  void NotCleared() {
-    ThreadSetUp();
-    ThreadTearDown();
-  }
-
-  Handler* handler_;
-  Thread* thread_;
-};
+class HandlerDeathTest : public ::testing::Test {};
 
 TEST_F(HandlerDeathTest, clear_after_handler_cleared) {
-  ASSERT_DEATH(ClearTwice(), "Handlers must only be cleared once");
+  Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
+  Handler* handler_ = new Handler(thread_);
+  handler_->Clear();
+  ASSERT_DEATH(handler_->Clear(), "Handlers must only be cleared once");
 }
 
 TEST_F(HandlerDeathTest, not_cleared_before_destruction) {
-  ASSERT_DEATH(NotCleared(), "Handlers must be cleared");
+  Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
+  Handler* handler_ = new Handler(thread_);
+  ASSERT_DEATH({ delete handler_; }, "Handlers must be cleared");
 }
 
 }  // namespace

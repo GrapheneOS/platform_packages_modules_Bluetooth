@@ -155,6 +155,7 @@ protected:
   void TearDown() override {
     handler_->Clear();
     delete connection_;
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

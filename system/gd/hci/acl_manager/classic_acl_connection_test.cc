@@ -253,6 +253,7 @@ protected:
 
   void TearDown() override {
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     delete thread_;
   }

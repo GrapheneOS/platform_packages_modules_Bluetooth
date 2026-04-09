@@ -158,6 +158,7 @@ protected:
     delete test_le_scanning_interface_;
     test_le_scanning_interface_ = nullptr;
     handler_->Clear();
+    handler_->WaitUntilStopped(2s);
     delete handler_;
     handler_ = nullptr;
     delete thread_;
