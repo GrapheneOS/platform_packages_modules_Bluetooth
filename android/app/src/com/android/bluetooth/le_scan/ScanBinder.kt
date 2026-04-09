@@ -88,6 +88,11 @@ class ScanBinder(
             return
         }
 
+        if (!isSettingsConfigAllowedForScan(settings)) {
+            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
+            return
+        }
+
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
@@ -138,6 +143,10 @@ class ScanBinder(
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
+        if (!isSettingsConfigAllowedForScan(settings)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
+        }
+
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
@@ -166,6 +175,10 @@ class ScanBinder(
         }
 
         if (!isSettingsAndFilterComboAllowed(settings, filters)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
+        }
+
+        if (!isSettingsConfigAllowedForScan(settings)) {
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
@@ -284,6 +297,11 @@ private fun ScanBinder.isSettingsAndFilterComboAllowed(
 
     return true
 }
+
+private fun ScanBinder.isSettingsConfigAllowedForScan(settings: ScanSettings) =
+    isOffloadedFilteringSupported(adapterService) ||
+        (settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
+            settings.reportDelayMillis == 0L)
 
 private fun ScanBinder.enforceTransportBlockFilterSupported(filters: List<ScanFilter>) {
     val hasTdsFilter = filters.any { it.transportBlockFilter != null }

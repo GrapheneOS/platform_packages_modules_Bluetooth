@@ -326,10 +326,6 @@ public final class BluetoothLeScanner {
                 return postCallbackErrorOrReturn(
                         callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
             }
-            if (!isSettingsConfigAllowedForScan(settings)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
             if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
                     && !isHardwareResourcesAvailableForScan(settings)) {
                 return postCallbackErrorOrReturn(
@@ -646,19 +642,6 @@ public final class BluetoothLeScanner {
 
     private void postCallbackError(final ScanCallback callback, final int errorCode) {
         executeFromBinder(mHandler::post, () -> callback.onScanFailed(errorCode));
-    }
-
-    private boolean isSettingsConfigAllowedForScan(ScanSettings settings) {
-        if (mAdapter.isOffloadedFilteringSupported()) {
-            return true;
-        }
-        final int callbackType = settings.getCallbackType();
-        // Only support regular scan if no offloaded filter support.
-        if (callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES
-                && settings.getReportDelayMillis() == 0) {
-            return true;
-        }
-        return false;
     }
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
