@@ -17,6 +17,8 @@
 //! Bluetooth Address Information
 
 use std::fmt;
+use std::str::FromStr;
+use thiserror::Error;
 
 /// Bluetooth Device address
 ///
@@ -66,6 +68,40 @@ impl Address {
     }
 }
 
+/// Error type for parsing a Bluetooth address.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ParseAddressError {
+    /// The address does not have exactly 6 parts separated by colons.
+    #[error("Bluetooth address must have exactly 6 parts separated by colons")]
+    InvalidLength,
+    /// The address contains invalid hexadecimal characters or parts of incorrect length.
+    #[error("Bluetooth address contains invalid format or hexadecimal characters")]
+    InvalidFormat,
+}
+
+impl FromStr for Address {
+    type Err = ParseAddressError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut bytes = [0u8; 6];
+        let mut parts = s.split(':');
+
+        for byte in bytes.iter_mut() {
+            let part = parts.next().ok_or(ParseAddressError::InvalidLength)?;
+            if part.len() != 2 {
+                return Err(ParseAddressError::InvalidFormat);
+            }
+            *byte = u8::from_str_radix(part, 16).map_err(|_| ParseAddressError::InvalidFormat)?;
+        }
+
+        if parts.next().is_some() {
+            return Err(ParseAddressError::InvalidLength);
+        }
+
+        Ok(Address::from_be_bytes(bytes))
+    }
+}
+
 /// Anonymized display format: XX:XX:XX:XX:aa:bb
 impl fmt::Display for Address {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -104,5 +140,21 @@ mod test {
         let bytes = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06];
         let addr = Address::from_be_bytes(bytes);
         assert_eq!(addr.to_be_bytes(), bytes);
+    }
+
+    #[test]
+    fn test_address_from_str() {
+        let addr_str = "AA:BB:CC:DD:EE:FF";
+        let addr: Result<Address, _> = addr_str.parse();
+        assert!(addr.is_ok());
+        assert_eq!(format!("{:?}", addr.unwrap()), addr_str);
+
+        assert_eq!("AA:BB:CC:DD:EE".parse::<Address>(), Err(ParseAddressError::InvalidLength));
+        assert_eq!("AA:BB:CC:DD:EE:GG".parse::<Address>(), Err(ParseAddressError::InvalidFormat));
+        assert_eq!(
+            "AA:BB:CC:DD:EE:FF:00".parse::<Address>(),
+            Err(ParseAddressError::InvalidLength)
+        );
+        assert_eq!("A:BB:CC:DD:EE:FF".parse::<Address>(), Err(ParseAddressError::InvalidFormat));
     }
 }
