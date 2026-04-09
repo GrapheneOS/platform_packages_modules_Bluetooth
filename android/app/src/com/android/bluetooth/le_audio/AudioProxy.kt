@@ -77,22 +77,17 @@ open class AudioProxy(
 
     fun cleanup() {
         audioManager.unregisterAudioDeviceCallback(audioManagerAudioDeviceCallback)
-        deviceAudioStates.keys.forEach { handleDeviceDisconnected(it) }
+        deviceAudioStates.values.forEach { stopPlayers(it) }
         deviceAudioStates.clear()
     }
 
     fun handleDeviceDisconnected(device: BluetoothDevice) {
-        val state = deviceAudioStates.remove(device) ?: return
-        state.sinkPlayer?.let {
-            if (it.isPlaying) {
-                it.stop()
-            }
-        }
-        state.sourcePlayer?.let {
-            if (it.isPlaying) {
-                it.stop()
-            }
-        }
+        deviceAudioStates.remove(device)?.let { stopPlayers(it) }
+    }
+
+    private fun stopPlayers(state: DeviceAudioState) {
+        state.sinkPlayer?.takeIf { it.isPlaying }?.let { it.stop() }
+        state.sourcePlayer?.takeIf { it.isPlaying }?.let { it.stop() }
     }
 
     /**
