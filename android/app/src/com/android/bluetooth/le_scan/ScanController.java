@@ -952,7 +952,7 @@ public class ScanController {
     }
 
     private void startScan(ScannerApp app) {
-        Log.d(TAG, "startScan(app=" + app + " with scannerId=" + app.getScannerId() + ")");
+        Log.d(TAG, "startScan(" + app + ")");
         String callingPackage = app.getSource().getPackageName();
         var settings = BatchScanUtil.enforceReportDelayFloor(app.getSettings());
         mAppOps.checkPackage(app.getUid(), callingPackage);
