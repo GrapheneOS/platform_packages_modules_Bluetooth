@@ -434,14 +434,22 @@ TEST_F(BtaWithContextTest, sniff_offload_feature__test_sysprop) {
   // Expect not to trigger bta_dm_init_pm due to sysprop enabled
   // and reset the value of .srvc_id.
   bluetooth::os::SetSystemProperty("persist.bluetooth.sniff_offload.enabled", "true");
-  BTA_dm_on_hw_on("test_name");
+
+  std::promise<void> enable_promise;
+  std::future<void> enable_future = enable_promise.get_future();
+  do_in_main_thread(base::BindOnce(&BTA_dm_on_hw_on, "test_name", std::move(enable_promise)));
+  enable_future.wait();
   EXPECT_EQ(0, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();
 
   // Expect to trigger bta_dm_init_pm and init the value of .srvc_id to
   // BTA_ID_MAX due to sysprop disabled.
   bluetooth::os::SetSystemProperty("persist.bluetooth.sniff_offload.enabled", "false");
-  BTA_dm_on_hw_on("test_name");
+
+  std::promise<void> enable_promise2;
+  std::future<void> enable_future2 = enable_promise2.get_future();
+  do_in_main_thread(base::BindOnce(&BTA_dm_on_hw_on, "test_name", std::move(enable_promise2)));
+  enable_future2.wait();
   EXPECT_EQ((uint8_t)BTA_ID_MAX, bta_dm_cb.pm_timer[0].srvc_id[0]);
   BTA_dm_on_hw_off();
 

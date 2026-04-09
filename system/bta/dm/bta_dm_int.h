@@ -28,6 +28,7 @@
 #include <bluetooth/types/ble_address_with_type.h>
 
 #include <format>
+#include <future>
 #include <list>
 #include <string>
 #include <vector>
@@ -290,7 +291,7 @@ extern tBTA_DM_ACL_CB bta_dm_acl_cb;
 /* DI control block */
 extern tBTA_DM_DI_CB bta_dm_di_cb;
 
-void BTA_dm_on_hw_on(const std::string local_name);
+void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise);
 void BTA_dm_on_hw_off();
 
 void bta_dm_enable(tBTA_DM_SEC_CBACK*, tBTA_DM_ACL_CBACK*);

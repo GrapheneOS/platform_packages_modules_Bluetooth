@@ -108,8 +108,11 @@ extern struct BTA_dm_on_hw_off BTA_dm_on_hw_off;
 // Params:
 // Return: void
 struct BTA_dm_on_hw_on {
-  std::function<void(const std::string)> body{[](const std::string) {}};
-  void operator()(const std::string local_name) { body(local_name); }
+  std::function<void(const std::string, std::promise<void> enable_promise)> body{
+          [](const std::string, std::promise<void> enable_promise) { enable_promise.set_value(); }};
+  void operator()(const std::string local_name, std::promise<void> enable_promise) {
+    body(local_name, std::move(enable_promise));
+  }
 };
 extern struct BTA_dm_on_hw_on BTA_dm_on_hw_on;
 
