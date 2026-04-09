@@ -166,4 +166,8 @@ public class McpService extends ProfileService {
     public void playRequest() {
         mGmcs.onMediaControlRequest(new Request(Request.Opcodes.PLAY, 0));
     }
+
+    public void pauseRequest() {
+        mGmcs.onMediaControlRequest(new Request(Request.Opcodes.PAUSE, 0));
+    }
 }
