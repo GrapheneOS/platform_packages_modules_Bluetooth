@@ -16,11 +16,20 @@
 
 #![allow(dead_code)]
 
-use tokio::sync::mpsc;
+use log::error;
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::Arc;
+use tokio::spawn;
+use tokio::sync::{Mutex, mpsc};
 
-use crate::le_audio::broadcast_sink::traits::Result;
+use super::BackendContext;
+use crate::le_audio::broadcast_sink::state_machine::{StateMachine, StateMachineMessage};
+use crate::le_audio::broadcast_sink::traits::{BroadcastSinkBackend, Error, Result};
 use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
 use crate::le_audio::types as lea_types;
+
+const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
 
 #[derive(Debug)]
 pub enum WorkerMessage {
@@ -51,14 +60,31 @@ pub enum WorkerMessage {
     Cleanup,
 }
 
-// Worker that runs the broadcast sink.
-pub struct Worker {
-    worker_message_receiver: mpsc::Receiver<WorkerMessage>,
+// Registry of active state machines.
+struct SourceRegistry<Backend: BroadcastSinkBackend + fmt::Debug> {
+    state_machines: HashMap<lea_types::BroadcastId, mpsc::Sender<StateMachineMessage<Backend>>>,
 }
 
-impl Worker {
-    pub fn new(worker_message_receiver: mpsc::Receiver<WorkerMessage>) -> Self {
-        Self { worker_message_receiver }
+// Worker that runs the broadcast sink.
+pub struct Worker<Backend: BroadcastSinkBackend + fmt::Debug> {
+    worker_message_receiver: mpsc::Receiver<WorkerMessage>,
+
+    backend: Arc<BackendContext<Backend>>,
+    sources: SourceRegistry<Backend>,
+}
+
+impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
+    pub fn new(
+        worker_message_receiver: mpsc::Receiver<WorkerMessage>,
+        callbacks: Arc<Mutex<Backend::Callbacks>>,
+        iso_manager: Arc<Backend::IsoManager>,
+        pa_sync_manager: Arc<Backend::PaSyncManager>,
+    ) -> Self {
+        Self {
+            worker_message_receiver,
+            backend: Arc::new(BackendContext::new(iso_manager, pa_sync_manager, callbacks)),
+            sources: SourceRegistry { state_machines: HashMap::new() },
+        }
     }
 
     pub async fn run(mut self) {
@@ -71,12 +97,92 @@ impl Worker {
 
     async fn handle_worker_message(&mut self, message: WorkerMessage) -> bool {
         match message {
-            WorkerMessage::StartPaSync { .. } => {}
-            WorkerMessage::StopPaSync { .. } => {}
-            WorkerMessage::JoinSource { .. } => {}
-            WorkerMessage::LeaveSource { .. } => {}
-            WorkerMessage::UpdateSource { .. } => {}
-            WorkerMessage::Cleanup => return false,
+            WorkerMessage::StartPaSync { params, responder } => {
+                let broadcast_id = params.broadcast_id;
+
+                let sender = self.sources.state_machines.entry(broadcast_id).or_insert_with(|| {
+                    let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+                    let backend = self.backend.clone();
+                    spawn(StateMachine::<Backend>::run(
+                        sender.clone(),
+                        receiver,
+                        backend,
+                        broadcast_id,
+                    ));
+                    sender
+                });
+
+                if let Err(error) =
+                    sender.send(StateMachineMessage::StartPaSync { params, responder }).await
+                {
+                    error!("Failed to send StartPaSync to broadcast_id {broadcast_id}: {error}.");
+                }
+            }
+            WorkerMessage::StopPaSync { broadcast_id, responder } => {
+                if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    if let Err(error) =
+                        sender.send(StateMachineMessage::StopPaSync { responder }).await
+                    {
+                        error!("Failed to send StopPaSync to SM {broadcast_id}: {error}");
+                    }
+                } else {
+                    let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
+                }
+            }
+            WorkerMessage::JoinSource { broadcast_id, bis_indices, broadcast_code, responder } => {
+                if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    if let Err(error) = sender
+                        .send(StateMachineMessage::JoinSource {
+                            bis_indices,
+                            broadcast_code,
+                            responder,
+                        })
+                        .await
+                    {
+                        error!("Failed to send JoinSource to SM {broadcast_id}: {error}");
+                    }
+                } else {
+                    let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
+                }
+            }
+            WorkerMessage::LeaveSource { broadcast_id, responder } => {
+                if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    if let Err(error) =
+                        sender.send(StateMachineMessage::LeaveSource { responder }).await
+                    {
+                        error!("Failed to send LeaveSource to SM {broadcast_id}: {error}");
+                    }
+                } else {
+                    let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
+                }
+            }
+            WorkerMessage::UpdateSource {
+                broadcast_id,
+                bis_indices,
+                broadcast_code,
+                responder,
+            } => {
+                if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
+                    if let Err(error) = sender
+                        .send(StateMachineMessage::UpdateSource {
+                            bis_indices,
+                            broadcast_code,
+                            responder,
+                        })
+                        .await
+                    {
+                        error!("Failed to send UpdateSource to SM {broadcast_id}: {error}");
+                    }
+                } else {
+                    let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
+                }
+            }
+            WorkerMessage::Cleanup => {
+                for sender in self.sources.state_machines.values() {
+                    let _ = sender.send(StateMachineMessage::Cleanup).await;
+                }
+                return false;
+            }
         }
         true
     }
@@ -90,15 +196,31 @@ mod test {
     use std::time::Duration;
     use tokio::time::timeout;
 
+    use crate::le_audio::broadcast_sink::traits::{
+        MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
+    };
+    use crate::le_audio::iso_manager::traits::MockIsoManager;
+    use crate::le_audio::periodic_advertising_sync::traits::MockPeriodicAdvertisingSyncManager;
+
     const TEST_TIMEOUT: Duration = Duration::from_millis(100);
     const CHANNEL_CAPACITY: usize = 1;
+    const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
 
     #[googletest::test]
     #[tokio::test]
     async fn worker_terminates_on_cleanup_message() {
         // Verify that the worker task completes successfully after receiving a Cleanup message.
         let (sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
-        let worker = Worker::new(receiver);
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            callbacks,
+            iso_manager,
+            pa_sync_manager,
+        );
 
         let handle = tokio::spawn(worker.run());
         sender.send(WorkerMessage::Cleanup).await.unwrap();
@@ -113,12 +235,200 @@ mod test {
         // Verify that the worker loop exits when the command sender is dropped and the channel
         // is closed.
         let (sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
-        let worker = Worker::new(receiver);
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            callbacks,
+            iso_manager,
+            pa_sync_manager,
+        );
 
         let handle = tokio::spawn(worker.run());
         drop(sender);
 
         let result = timeout(TEST_TIMEOUT, handle).await;
         expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn stop_pa_sync_returns_error_for_unknown_broadcast_id() {
+        // Verify that StopPaSync message returns UnknownBroadcastId error when the broadcast ID
+        // is not registered in the worker.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+
+        worker
+            .handle_worker_message(WorkerMessage::StopPaSync {
+                broadcast_id: TEST_BROADCAST_ID,
+                responder: response_sender,
+            })
+            .await;
+
+        expect_that!(
+            response_receiver.recv(),
+            ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_returns_error_for_unknown_broadcast_id() {
+        // Verify that JoinSource message returns UnknownBroadcastId error when the broadcast ID
+        // is not registered in the worker.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+
+        worker
+            .handle_worker_message(WorkerMessage::JoinSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                bis_indices: lea_types::BisIndexMask::from_bits(0),
+                broadcast_code: None,
+                responder: response_sender,
+            })
+            .await;
+
+        expect_that!(
+            response_receiver.recv(),
+            ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_returns_error_for_unknown_broadcast_id() {
+        // Verify that LeaveSource message returns UnknownBroadcastId error when the broadcast ID
+        // is not registered in the worker.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+
+        worker
+            .handle_worker_message(WorkerMessage::LeaveSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                responder: response_sender,
+            })
+            .await;
+
+        expect_that!(
+            response_receiver.recv(),
+            ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_returns_error_for_unknown_broadcast_id() {
+        // Verify that UpdateSource message returns UnknownBroadcastId error when the broadcast ID
+        // is not registered in the worker.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+
+        worker
+            .handle_worker_message(WorkerMessage::UpdateSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                bis_indices: lea_types::BisIndexMask::from_bits(0),
+                broadcast_code: None,
+                responder: response_sender,
+            })
+            .await;
+
+        expect_that!(
+            response_receiver.recv(),
+            ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn start_pa_sync_registers_new_broadcast_id() {
+        // Verify that StartPaSync message successfully registers a new state machine for a
+        // previously unknown broadcast ID, enabling subsequent messages to be processed.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let (response_sender, _response_receiver) = std::sync::mpsc::channel();
+
+        let params = PeriodicAdvertisingCreateSyncParameters {
+            broadcast_id: TEST_BROADCAST_ID,
+            advertising_sid: Default::default(),
+            advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
+            advertiser_addr: crate::Address::default(),
+            skip: 0,
+            sync_timeout: Duration::from_secs(1),
+        };
+
+        worker
+            .handle_worker_message(WorkerMessage::StartPaSync {
+                params,
+                responder: response_sender,
+            })
+            .await;
+
+        // Verify that a subsequent message for the same ID no longer returns UnknownBroadcastId
+        let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StopPaSync {
+                broadcast_id: TEST_BROADCAST_ID,
+                responder: response_sender2,
+            })
+            .await;
+
+        // SM will likely not respond yet, but it should not be UnknownBroadcastId error from
+        // Worker.
+        let result = response_receiver2.try_recv();
+        expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn handle_worker_message_returns_false_on_cleanup_message() {
+        // Verify that handle_worker_message returns false when receiving a Cleanup message,
+        // signaling the worker loop to terminate.
+        let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let result = worker.handle_worker_message(WorkerMessage::Cleanup).await;
+        expect_that!(result, is_false());
     }
 }

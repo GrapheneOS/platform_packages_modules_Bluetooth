@@ -1214,11 +1214,10 @@ mod test {
         let bis_conn_handle = IsoConnectionHandle::try_from(200).unwrap();
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(SUBSCRIBER_EVENT_BUFFER);
-        iso_registry
-            .lock()
-            .unwrap()
-            .bis
-            .insert(bis_conn_handle, BisState { data_subscribers: vec![subscriber_sender] });
+        iso_registry.lock().unwrap().bis.insert(
+            bis_conn_handle,
+            BisState { data_subscribers: vec![subscriber_sender], inner: std::sync::Weak::new() },
+        );
 
         let data = vec![0xAA, 0xBB, 0xCC, 0xDD];
         callbacks.on_bis_data_available(big_handle.into(), bis_conn_handle.into(), 5678, 99, &data);

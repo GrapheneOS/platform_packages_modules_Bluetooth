@@ -25,6 +25,7 @@ use thiserror::Error;
 #[cfg(test)]
 use tokio_stream::wrappers::ReceiverStream;
 
+use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
 use crate::pdl::hci::HciStatus;
 
 /// Identifier for a CIS.
@@ -136,7 +137,7 @@ pub struct CreateBigParameters {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BigCreateSyncParameters {
     /// Sync handle.
-    pub sync_handle: u8,
+    pub sync_handle: SyncHandle,
     /// Encryption.
     pub encryption: bool,
     /// Broadcast code.
