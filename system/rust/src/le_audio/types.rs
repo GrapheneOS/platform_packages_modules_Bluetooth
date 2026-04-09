@@ -1582,6 +1582,12 @@ pub enum DsaMode {
     IsoHw = 3,
 }
 
+// SAFETY: DsaMode is a simple enum that matches the C++ definition.
+unsafe impl cxx::ExternType for DsaMode {
+    type Id = cxx::type_id!("bluetooth::le_audio::DsaMode");
+    type Kind = cxx::kind::Trivial;
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

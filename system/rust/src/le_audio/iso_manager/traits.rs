@@ -180,6 +180,12 @@ impl From<u64> for CodecId {
     }
 }
 
+// SAFETY: CodecId is a simple struct that matches the C++ definition.
+unsafe impl cxx::ExternType for CodecId {
+    type Id = cxx::type_id!("bluetooth::le_audio::types::LeAudioCodecId");
+    type Kind = cxx::kind::Trivial;
+}
+
 /// Parameters for configuring a data path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigureDataPathParameters {

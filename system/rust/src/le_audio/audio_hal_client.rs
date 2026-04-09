@@ -16,6 +16,8 @@
 
 //! Audio HAL Client module for LE Audio.
 
+mod ffi;
+pub mod sink;
 pub mod traits;
 
 pub use traits::{SinkAudioHalClient, SourceAudioHalClient};
