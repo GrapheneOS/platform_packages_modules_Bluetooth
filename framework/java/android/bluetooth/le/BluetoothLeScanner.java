@@ -331,12 +331,6 @@ public final class BluetoothLeScanner {
                 return postCallbackErrorOrReturn(
                         callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
             }
-            if (!mAdapter.isOffloadedScanBatchingSupported()
-                    && settings.getReportDelayMillis() > 0) {
-                Log.w(TAG, "Batch scan requested but not supported");
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
             // If no filters are provided, initialize an empty list to simplify downstream logic
             if (filters == null) {
                 filters = new ArrayList<>();

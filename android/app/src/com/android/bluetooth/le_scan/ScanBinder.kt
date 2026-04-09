@@ -50,6 +50,7 @@ import com.android.bluetooth.Util.enforceScanPermissionForDataDelivery
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.isOffloadedFilteringSupported
+import com.android.bluetooth.le_scan.ScanUtil.isOffloadedScanBatchingSupported
 import com.android.bluetooth.le_scan.ScanUtil.toStringShort
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanBinder"
@@ -89,6 +90,11 @@ class ScanBinder(
         }
 
         if (!isSettingsConfigAllowedForScan(settings)) {
+            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
+            return
+        }
+
+        if (!isSettingsConfigAllowedForBatchScan(settings)) {
             callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
             return
         }
@@ -147,6 +153,10 @@ class ScanBinder(
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
+        if (!isSettingsConfigAllowedForBatchScan(settings)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
+        }
+
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
@@ -179,6 +189,10 @@ class ScanBinder(
         }
 
         if (!isSettingsConfigAllowedForScan(settings)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
+        }
+
+        if (!isSettingsConfigAllowedForBatchScan(settings)) {
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
@@ -302,6 +316,9 @@ private fun ScanBinder.isSettingsConfigAllowedForScan(settings: ScanSettings) =
     isOffloadedFilteringSupported(adapterService) ||
         (settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
             settings.reportDelayMillis == 0L)
+
+private fun ScanBinder.isSettingsConfigAllowedForBatchScan(settings: ScanSettings) =
+    isOffloadedScanBatchingSupported(adapterService) || settings.reportDelayMillis <= 0
 
 private fun ScanBinder.enforceTransportBlockFilterSupported(filters: List<ScanFilter>) {
     val hasTdsFilter = filters.any { it.transportBlockFilter != null }
