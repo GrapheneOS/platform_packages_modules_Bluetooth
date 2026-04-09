@@ -14,6 +14,8 @@
 """Generic & dependency free Bumble (reference) device."""
 
 from __future__ import annotations
+import os
+import re
 from bumble import transport
 from bumble.core import (
     BT_GENERIC_AUDIO_SERVICE,
@@ -36,6 +38,12 @@ from typing import Any, Dict, List, Optional
 # Default rootcanal HCI TCP address
 ROOTCANAL_HCI_ADDRESS = "localhost:6402"
 
+# Cuttlefish default port offsets
+# ADB port = 6520 + (instance_num - 1)
+# Netsim port = 7300 + (instance_num - 1)
+_CVD_ADB_PORT_BASE = 6520
+_CVD_NETSIM_PORT_BASE = 7300
+
 
 class PandoraDevice:
     """
@@ -56,8 +64,23 @@ class PandoraDevice:
     def __init__(self, config: Dict[str, Any]) -> None:
         self.config = config
         self.device = _make_device(config)
-        self._hci_name = config.get('transport',
-                                    f"tcp-client:{config.get('tcp', ROOTCANAL_HCI_ADDRESS)}")
+
+        hci_name = config.get('transport', f"tcp-client:{config.get('tcp', ROOTCANAL_HCI_ADDRESS)}")
+
+        # If on localhost, try to calculate the Netsim port from the ADB serial
+        if '127.0.0.1' in hci_name or 'localhost' in hci_name:
+            serial = config.get('adb_serial') or os.environ.get('ANDROID_SERIAL')
+            if serial:
+                match = re.search(r':(\d+)$', serial)
+                if match:
+                    adb_port = int(match.group(1))
+                    # Check if the port is within the expected Cuttlefish range (instance 1-16)
+                    if _CVD_ADB_PORT_BASE <= adb_port < _CVD_ADB_PORT_BASE + 16:
+                        instance_num = adb_port - _CVD_ADB_PORT_BASE + 1
+                        netsim_port = _CVD_NETSIM_PORT_BASE + (instance_num - 1)
+                        hci_name = f"tcp-client:127.0.0.1:{netsim_port}"
+
+        self._hci_name = hci_name
         self._hci = None
 
     @property

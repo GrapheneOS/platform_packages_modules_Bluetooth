@@ -47,13 +47,14 @@ BUMBLE_SERVER_GRPC_PORT = 7999
 ROOTCANAL_PORT_CUTTLEFISH = 7300
 
 
-def main(grpc_port: int, rootcanal_port: int, transport: str, config: str) -> None:
+def main(grpc_port: int, rootcanal_port: int, transport: str, config: str, adb_serial: str) -> None:
     register_experimental_services()
     if '<rootcanal-port>' in transport:
         transport = transport.replace('<rootcanal-port>', str(rootcanal_port))
 
     bumble_config = retrieve_config(config)
     bumble_config.setdefault('transport', transport)
+    bumble_config['adb_serial'] = adb_serial
     device = PandoraDevice(bumble_config)
 
     server_config = Config()
@@ -78,6 +79,7 @@ def args_parser() -> argparse.ArgumentParser:
                         default='tcp-client:127.0.0.1:<rootcanal-port>',
                         help='HCI transport (default: tcp-client:127.0.0.1:<rootcanal-port>)')
     parser.add_argument('--config', type=str, help='Bumble json configuration file')
+    parser.add_argument('--adb-serial', type=str, default='', help='ADB serial of the device')
 
     return parser
 
