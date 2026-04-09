@@ -1554,6 +1554,34 @@ pub const LE_AUDIO_CODEC_ID_LC3: CodecId =
 pub const LE_AUDIO_CODEC_ID_TRANSPARENT: CodecId =
     CodecId { coding_format: 0x03, company_id: 0x0000, vendor_specific_codec_id: 0x0000 };
 
+/// Represents configuration used to configure the local audio sessions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeAudioCodecConfiguration {
+    /// Number of channels.
+    pub num_channels: u8,
+    /// Sampling rate frequency.
+    pub sample_rate: SamplingFrequency,
+    /// Bits per sample.
+    pub bits_per_sample: BitsPerSample,
+    /// Data interval.
+    pub data_interval: Duration,
+}
+
+/// Dynamic Spatial Audio (DSA) mode.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, Default)]
+pub enum DsaMode {
+    /// DSA Disabled.
+    #[default]
+    Disabled = 0,
+    /// ACL based DSA.
+    Acl = 1,
+    /// ISO SW based DSA.
+    IsoSw = 2,
+    /// ISO HW based DSA.
+    IsoHw = 3,
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
