@@ -1832,14 +1832,8 @@ public class RemoteDevices {
                 mConnectedDevices.add(new AclLinkSpec(device, transport));
             }
 
-            if (Flags.fixIntentSelectionForAcl()
-                    || state == State.ON
-                    || state == State.TURNING_ON) {
-                intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
-                intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
-            } else if (state == State.BLE_ON || state == State.BLE_TURNING_ON) {
-                intent = new Intent(BluetoothAdapter.ACTION_BLE_ACL_CONNECTED);
-            }
+            intent = new Intent(BluetoothDevice.ACTION_ACL_CONNECTED);
+            intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
             mAdapterService
                     .getBatteryService()
                     .filter(battery -> transport == TRANSPORT_LE)
@@ -1863,15 +1857,9 @@ public class RemoteDevices {
                 // Don't remove device properties if bonding never attempted
                 removeDeviceProperties(Util.getAddressStringFromByte(address));
             }
-            if (Flags.fixIntentSelectionForAcl()
-                    || state == State.ON
-                    || state == State.TURNING_OFF) {
-                mAdapterService.notifyAclDisconnected(device, transport);
-                intent = new Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED);
-                intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
-            } else if (state == State.BLE_ON || state == State.BLE_TURNING_OFF) {
-                intent = new Intent(BluetoothAdapter.ACTION_BLE_ACL_DISCONNECTED);
-            }
+            mAdapterService.notifyAclDisconnected(device, transport);
+            intent = new Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+            intent.putExtra(BluetoothDevice.EXTRA_TRANSPORT, transport);
             // Reset battery level on complete disconnection
             if (mAdapterService.getConnectionState(device) == 0) {
                 mAdapterService

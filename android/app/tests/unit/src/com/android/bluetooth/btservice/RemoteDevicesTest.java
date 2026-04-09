@@ -871,8 +871,7 @@ public class RemoteDevicesTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_FIX_INTENT_SELECTION_FOR_ACL)
-    public void aclStateChangeCallback_bleOnWithFixIntentFlag_sendsAclIntent() {
+    public void aclStateChangeCallback_bleOn() {
         final int transport = TRANSPORT_BREDR;
         doReturn(State.BLE_ON).when(mAdapterService).getState();
 
@@ -901,35 +900,6 @@ public class RemoteDevicesTest {
         verifyIntentSent(
                 hasAction(BluetoothDevice.ACTION_ACL_DISCONNECTED),
                 hasExtra(BluetoothDevice.EXTRA_TRANSPORT, transport));
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_FIX_INTENT_SELECTION_FOR_ACL)
-    public void aclStateChangeCallback_bleOnWithoutFixIntentFlag_sendsBleAclIntent() {
-        final int transport = TRANSPORT_BREDR;
-        doReturn(State.BLE_ON).when(mAdapterService).getState();
-
-        // Test ACL Connected
-        mRemoteDevices.aclStateChangeCallback(
-                AbstractionLayer.BT_STATUS_SUCCESS,
-                Util.getByteAddress(mDevice),
-                mDevice.getAddressType(),
-                transport,
-                AbstractionLayer.BT_ACL_STATE_CONNECTED,
-                0, // hciReason
-                1); // handle
-        verifyIntentSent(hasAction(BluetoothAdapter.ACTION_BLE_ACL_CONNECTED));
-
-        // Test ACL Disconnected
-        mRemoteDevices.aclStateChangeCallback(
-                AbstractionLayer.BT_STATUS_SUCCESS,
-                Util.getByteAddress(mDevice),
-                mDevice.getAddressType(),
-                transport,
-                AbstractionLayer.BT_ACL_STATE_DISCONNECTED,
-                0, // hciReason
-                1); // handle
-        verifyIntentSent(hasAction(BluetoothAdapter.ACTION_BLE_ACL_DISCONNECTED));
     }
 
     @Test
