@@ -29,6 +29,7 @@ import android.bluetooth.le.IPeriodicAdvertisingCallback
 import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
+import android.bluetooth.le.ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_INTERNAL_ERROR
 import android.bluetooth.le.ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
 import android.bluetooth.le.ScanFilter
@@ -82,6 +83,11 @@ class ScanBinder(
             return
         }
 
+        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
+            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
+            return
+        }
+
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
@@ -125,13 +131,17 @@ class ScanBinder(
         settings: ScanSettings,
         filters: List<ScanFilter>,
         source: AttributionSource,
-    ) {
+    ): Int {
         val method = "registerPiAndStartScan"
+
+        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
+        }
 
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
-            return
+            return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
         }
 
         enforceTransportBlockFilterSupported(filters)
@@ -140,6 +150,7 @@ class ScanBinder(
         getController(source, method)?.post {
             registerPiAndStartScan(intent, settings, filters, source)
         }
+        return ScanCallback.NO_ERROR
     }
 
     override fun registerPiAndStartScanWithReturn(
@@ -152,6 +163,10 @@ class ScanBinder(
 
         if (!isHardwareResourcesAvailableForScan(source, settings)) {
             return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
+        }
+
+        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
@@ -249,6 +264,24 @@ private fun ScanBinder.isHardwareResourcesAvailableForScan(
     ) {
         return isOffloadedFilteringSupported(adapterService) && isHardwareTrackingFiltersAvailable()
     }
+    return true
+}
+
+private fun ScanBinder.isSettingsAndFilterComboAllowed(
+    settings: ScanSettings,
+    filterList: List<ScanFilter>,
+): Boolean {
+    val callbackType = settings.callbackType
+
+    // If onlost/onfound is requested, a non-empty filter is expected
+    val requiresFilter =
+        (callbackType and
+            (ScanSettings.CALLBACK_TYPE_FIRST_MATCH or ScanSettings.CALLBACK_TYPE_MATCH_LOST)) != 0
+
+    if (requiresFilter) {
+        return filterList.none { it.isAllFieldsEmpty }
+    }
+
     return true
 }
 

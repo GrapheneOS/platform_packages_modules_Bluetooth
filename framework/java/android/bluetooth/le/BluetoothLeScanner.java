@@ -338,10 +338,6 @@ public final class BluetoothLeScanner {
                 return postCallbackErrorOrReturn(
                         callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
             }
-            if (!isSettingsAndFilterComboAllowed(settings, filters)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
             if (!mAdapter.isOffloadedScanBatchingSupported()
                     && settings.getReportDelayMillis() > 0) {
                 Log.w(TAG, "Batch scan requested but not supported");
@@ -365,7 +361,8 @@ public final class BluetoothLeScanner {
                     }
                 } else {
                     try {
-                        scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
+                        return scan.registerPiAndStartScan(
+                                callbackIntent, settings, filters, mSource);
                     } catch (RemoteException e) {
                         return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
                     }
@@ -665,26 +662,6 @@ public final class BluetoothLeScanner {
             return true;
         }
         return false;
-    }
-
-    private static boolean isSettingsAndFilterComboAllowed(
-            ScanSettings settings, List<ScanFilter> filterList) {
-        final int callbackType = settings.getCallbackType();
-        // If onlost/onfound is requested, a non-empty filter is expected
-        if ((callbackType
-                        & (ScanSettings.CALLBACK_TYPE_FIRST_MATCH
-                                | ScanSettings.CALLBACK_TYPE_MATCH_LOST))
-                != 0) {
-            if (filterList == null) {
-                return false;
-            }
-            for (ScanFilter filter : filterList) {
-                if (filter.isAllFieldsEmpty()) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup

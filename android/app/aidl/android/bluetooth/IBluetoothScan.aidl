@@ -37,7 +37,7 @@ interface IBluetoothScan {
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN}, conditional=true)")
-    void registerPiAndStartScan(in PendingIntent intent, in ScanSettings settings, in List<ScanFilter> filters, in AttributionSource attributionSource);
+    int registerPiAndStartScan(in PendingIntent intent, in ScanSettings settings, in List<ScanFilter> filters, in AttributionSource attributionSource);
     // TODO(b/497584056): Rename back to `registerPiAndStartScan` on flag check_scan_hardware_resources_availability_in_binder cleanup
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN}, conditional=true)")
     int registerPiAndStartScanWithReturn(in PendingIntent intent, in ScanSettings settings, in List<ScanFilter> filters, in AttributionSource attributionSource);
