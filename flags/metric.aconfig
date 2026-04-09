@@ -30,3 +30,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "bqr_fix_unsupport_version"
+    namespace: "bluetooth"
+    description: "Fix for unsupported BQR version."
+    bug: "501011105"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

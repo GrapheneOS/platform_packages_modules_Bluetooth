@@ -1087,12 +1087,15 @@ private:
     }
 
     length += kVersion6_0ParamsTotalLen;
-    if (vendor_cap_supported_version <= kBqrVersion7_0) {
-      return length;
-    }
 
-    log::error("Unsupported BQR version: {:#x}", vendor_cap_supported_version);
-    return -1;
+    if (!com_android_bluetooth_flags_bqr_fix_unsupport_version()) {
+      if (vendor_cap_supported_version <= kBqrVersion7_0) {
+        return length;
+      }
+      log::error("Unsupported BQR version: {:#x}", vendor_cap_supported_version);
+      return -1;
+    }
+    return length;
   }
 
   std::vector<uint8_t> generate_unified_bqr_data(const uint8_t* bqr_raw_data,
