@@ -23,6 +23,7 @@ import static android.bluetooth.BluetoothUtils.executeFromBinder;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 
 import static java.util.Objects.requireNonNull;
+import static java.util.Objects.requireNonNullElse;
 
 import android.annotation.Hide;
 import android.annotation.NonNull;
@@ -48,7 +49,7 @@ import android.util.Log;
 
 import com.android.bluetooth.flags.Flags;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -321,19 +322,18 @@ public final class BluetoothLeScanner {
             Log.w(TAG, "doStartScan(): Scanner is not available");
             return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
         }
+        if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
+                && !isHardwareResourcesAvailableForScan(settings)) {
+            return postCallbackErrorOrReturn(
+                    callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
+        }
+        // If no filters are provided, initialize an empty list to simplify downstream logic
+        filters = requireNonNullElse(filters, Collections.emptyList());
+
         synchronized (mLeScanClients) {
             if (callback != null && mLeScanClients.containsKey(callback)) {
                 return postCallbackErrorOrReturn(
                         callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-            }
-            if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
-                    && !isHardwareResourcesAvailableForScan(settings)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
-            }
-            // If no filters are provided, initialize an empty list to simplify downstream logic
-            if (filters == null) {
-                filters = new ArrayList<>();
             }
             if (callback != null) {
                 new BleScanCallbackWrapper(scan, filters, settings, workSource, callback)
