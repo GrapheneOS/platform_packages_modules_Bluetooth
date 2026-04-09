@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Map;
 
 /** AdvStats class helps keep track of information about advertising on a per application basis. */
-class AppAdvertiseStats {
+public class AppAdvertiseStats {
     private static final String TAG = GattUtil.TAG_PREFIX + AppAdvertiseStats.class.getSimpleName();
 
     static final String[] PHY_LE_STRINGS = {"LE_1M", "LE_2M", "LE_CODED"};
