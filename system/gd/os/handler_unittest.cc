@@ -147,13 +147,24 @@ TEST_F(HandlerDeathTest, clear_after_handler_cleared) {
   Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
   Handler* handler_ = new Handler(thread_);
   handler_->Clear();
+
   ASSERT_DEATH(handler_->Clear(), "Handlers must only be cleared once");
+
+  handler_->WaitUntilStopped(2s);
+  delete handler_;
+  delete thread_;
 }
 
 TEST_F(HandlerDeathTest, not_cleared_before_destruction) {
   Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
   Handler* handler_ = new Handler(thread_);
+
   ASSERT_DEATH({ delete handler_; }, "Handlers must be cleared");
+
+  handler_->Clear();
+  handler_->WaitUntilStopped(2s);
+  delete handler_;
+  delete thread_;
 }
 
 }  // namespace
