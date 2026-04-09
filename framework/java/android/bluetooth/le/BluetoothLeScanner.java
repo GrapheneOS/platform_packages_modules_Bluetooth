@@ -316,18 +316,15 @@ public final class BluetoothLeScanner {
         if (settings == null) {
             throw new IllegalArgumentException("settings is null");
         }
-        if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
-            Log.w(TAG, "doStartScan(): BLE is not available");
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
+            Log.w(TAG, "doStartScan(): Scanner is not available");
             return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
         }
         synchronized (mLeScanClients) {
             if (callback != null && mLeScanClients.containsKey(callback)) {
                 return postCallbackErrorOrReturn(
                         callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-            }
-            IBluetoothScan scan = mAdapter.getBluetoothScan();
-            if (scan == null) {
-                return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
             }
             if (!isSettingsConfigAllowedForScan(settings)) {
                 return postCallbackErrorOrReturn(
