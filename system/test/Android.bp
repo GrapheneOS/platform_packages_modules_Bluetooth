@@ -158,6 +158,22 @@ filegroup {
     srcs: ["mts_defaults.map"],
 }
 
+// link to this library to benefit from a GTEST_LOG at the beginining and end of
+// each gtest to help investigating logs and analyze which test run when
+cc_library {
+    name: "bluetooth_gtest_logger",
+    srcs: ["common/gtest_logger.cc"],
+    host_supported: true,
+    static_libs: [
+        "libbluetooth_log",
+        "libgtest",
+    ],
+    shared_libs: [
+        "libbase",
+        "liblog",
+    ],
+}
+
 cc_defaults {
     name: "mts_defaults",
     // (b/445941769): Mainline tests get compiled against the new libc++.so but
@@ -167,6 +183,14 @@ cc_defaults {
     // The tests need to be linked with a version script else it leads to asan issues.
     version_script: ":mts_defaults_map",
     stl: "libc++_static",
+    whole_static_libs: [
+        "bluetooth_gtest_logger",
+        "libbluetooth_log",
+    ],
+    shared_libs: [
+        "libbase",
+        "liblog",
+    ],
     target: {
         android: {
             test_config_template: ":BluetoothGTestConfigTemplate",
