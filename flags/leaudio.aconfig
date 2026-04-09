@@ -322,6 +322,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_broadcast_always_update_channel_selection"
+    namespace: "bluetooth"
+    description: "Always update channel selection from RS no matter its state"
+    bug: "500963968"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_broadcast_sink_feature"
     namespace: "bluetooth"
     description: "LE Audio Broadcast Sink Feature"
