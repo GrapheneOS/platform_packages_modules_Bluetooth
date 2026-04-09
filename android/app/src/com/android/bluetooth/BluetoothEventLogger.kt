@@ -80,8 +80,9 @@ class BluetoothEventLogger(private val size: Int, private val title: String) {
 
     /** Dump all the events */
     @Synchronized
-    fun dump(sb: StringBuilder) {
-        sb.append("$title:\n")
-        events.forEach { msg -> sb.append("  $msg\n") }
+    @JvmOverloads
+    fun dump(sb: StringBuilder, prefix: String = "") {
+        sb.appendLine("$prefix$title:")
+        events.forEach { msg -> sb.appendLine("$prefix  $msg") }
     }
 }

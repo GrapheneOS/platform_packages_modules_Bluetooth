@@ -181,14 +181,14 @@ class AdvertiserMap {
 
     /** Logs advertiser debug information. */
     synchronized void dump(StringBuilder sb) {
-        mLastAdvertises.dump(sb);
+        mLastAdvertises.dump(sb, "  ");
 
         if (!mAppAdvertiseStats.isEmpty()) {
-            sb.append("  Total number of ongoing advertising                   : ")
-                    .append(mAppAdvertiseStats.size());
+            int size = mAppAdvertiseStats.size();
+            sb.append("  Total number of ongoing advertising                   : ").append(size);
             sb.append("\n  Ongoing advertising:");
             for (Integer key : mAppAdvertiseStats.keySet()) {
-                AppAdvertiseStats stats = mAppAdvertiseStats.get(key);
+                var stats = mAppAdvertiseStats.get(key);
                 AppAdvertiseStats.dumpToString(sb, stats);
             }
         }
