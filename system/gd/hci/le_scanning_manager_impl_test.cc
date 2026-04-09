@@ -42,6 +42,7 @@
 #include "hci/hci_packets.h"
 #include "os/thread.h"
 #include "packet/raw_builder.h"
+#include "stack/include/btm_client_interface.h"
 #include "storage/device.h"
 #include "storage/storage_module.h"
 
@@ -54,6 +55,9 @@ using namespace std::chrono_literals;
 using packet::kLittleEndian;
 using packet::PacketView;
 using packet::RawBuilder;
+
+// TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are migrated.
+tBTM_CB btm_cb;
 
 namespace {
 
