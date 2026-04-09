@@ -56,7 +56,7 @@ class ScannerApp(
     val pid = appScanStats.pid
     val name = appScanStats.name
 
-    override fun toString() = "ScannerApp(uid=$uid, name=$name)"
+    override fun toString() = "ScannerApp(uid=$uid, name=$name, scannerId=$scannerId)"
 
     fun linkToDeath(recipient: ActionOnDeathRecipient) {
         callback?.let { cb ->
