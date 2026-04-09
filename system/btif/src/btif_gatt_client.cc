@@ -181,7 +181,8 @@ static void btif_gattc_upstreams_evt(uint16_t event, char* p_param) {
       HAL_CBACK(callbacks, client->notify_cb, static_cast<int>(p_data->notify.conn_id), data);
 
       if (!p_data->notify.is_notify) {
-        BTA_GATTC_SendIndConfirm(p_data->notify.conn_id, p_data->notify.cid);
+        do_in_main_thread(
+                BindOnce(&BTA_GATTC_SendIndConfirm, p_data->notify.conn_id, p_data->notify.cid));
       }
 
       break;
@@ -285,7 +286,7 @@ void btm_read_rssi_cb(tBTM_STATUS status, int8_t rssi, RawAddress address) {
 static BtStatus btif_gattc_register_app(const Uuid& uuid, const char* name, bool eatt_support) {
   CHECK_BTGATT_INIT();
 
-  return do_in_jni_thread(BindOnce(
+  return do_in_main_thread(BindOnce(
           [](const Uuid& uuid, const std::string& name, bool eatt_support) {
             BTA_GATTC_AppRegister(
                     name, bta_gattc_cback,
@@ -356,9 +357,9 @@ static BtStatus btif_gattc_open(int client_if, const RawAddress& bd_addr, uint8_
                                 int preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
   CHECK_BTGATT_INIT();
   // Closure will own this value and free it.
-  return do_in_jni_thread(BindOnce(&btif_gattc_open_impl, client_if, bd_addr, addr_type, is_direct,
-                                   to_bt_transport(transport), opportunistic, preferred_mtu,
-                                   prefer_relax_mode, auto_mtu_enabled));
+  return do_in_main_thread(BindOnce(&btif_gattc_open_impl, client_if, bd_addr, addr_type, is_direct,
+                                    to_bt_transport(transport), opportunistic, preferred_mtu,
+                                    prefer_relax_mode, auto_mtu_enabled));
 }
 
 void btif_gattc_close_impl(int client_if, RawAddress address, int conn_id) {
@@ -376,23 +377,23 @@ void btif_gattc_close_impl(int client_if, RawAddress address, int conn_id) {
 
 static BtStatus btif_gattc_close(int client_if, const RawAddress& bd_addr, int conn_id) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(&btif_gattc_close_impl, client_if, bd_addr, conn_id));
+  return do_in_main_thread(BindOnce(&btif_gattc_close_impl, client_if, bd_addr, conn_id));
 }
 
 static BtStatus btif_gattc_refresh(int client_if, const RawAddress& bd_addr) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_Refresh, static_cast<tGATT_IF>(client_if), bd_addr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_Refresh, static_cast<tGATT_IF>(client_if), bd_addr));
 }
 
 static BtStatus btif_gattc_search_service(int conn_id, const Uuid*) {
   CHECK_BTGATT_INIT();
 
-  return do_in_jni_thread(
+  return do_in_main_thread(
           BindOnce(&BTA_GATTC_ServiceSearchRequest, static_cast<tCONN_ID>(conn_id)));
 }
 
 static void btif_gattc_discover_service_by_uuid(int conn_id, const Uuid& uuid) {
-  do_in_jni_thread(
+  do_in_main_thread(
           BindOnce(&BTA_GATTC_DiscoverServiceByUuid, static_cast<tCONN_ID>(conn_id), uuid));
 }
 
@@ -414,8 +415,8 @@ void read_char_cb(uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16
 
 static BtStatus btif_gattc_read_char(int conn_id, uint16_t handle, int auth_req) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_ReadCharacteristic, static_cast<tCONN_ID>(conn_id),
-                                   handle, auth_req, read_char_cb, nullptr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_ReadCharacteristic, static_cast<tCONN_ID>(conn_id),
+                                    handle, auth_req, read_char_cb, nullptr));
 }
 
 void read_using_char_uuid_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -437,9 +438,9 @@ void read_using_char_uuid_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t han
 static BtStatus btif_gattc_read_using_char_uuid(int conn_id, const Uuid& uuid, uint16_t s_handle,
                                                 uint16_t e_handle, int auth_req) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_ReadUsingCharUuid, static_cast<tCONN_ID>(conn_id),
-                                   uuid, s_handle, e_handle, auth_req, read_using_char_uuid_cb,
-                                   nullptr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_ReadUsingCharUuid, static_cast<tCONN_ID>(conn_id),
+                                    uuid, s_handle, e_handle, auth_req, read_using_char_uuid_cb,
+                                    nullptr));
 }
 
 void read_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -458,8 +459,8 @@ void read_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16
 
 static BtStatus btif_gattc_read_char_descr(int conn_id, uint16_t handle, int auth_req) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_ReadCharDescr, static_cast<tCONN_ID>(conn_id), handle,
-                                   auth_req, read_desc_cb, nullptr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_ReadCharDescr, static_cast<tCONN_ID>(conn_id),
+                                    handle, auth_req, read_desc_cb, nullptr));
 }
 
 void write_char_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -487,9 +488,9 @@ static BtStatus btif_gattc_write_char(int conn_id, uint16_t handle, int write_ty
     value.resize(GATT_MAX_ATTR_LEN);
   }
 
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_WriteCharValue, static_cast<tCONN_ID>(conn_id),
-                                   handle, write_type, std::move(value), auth_req, write_char_cb,
-                                   nullptr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_WriteCharValue, static_cast<tCONN_ID>(conn_id),
+                                    handle, write_type, std::move(value), auth_req, write_char_cb,
+                                    nullptr));
 }
 
 void write_descr_cb(uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -517,13 +518,13 @@ static BtStatus btif_gattc_write_char_descr(int conn_id, uint16_t handle, int au
     value.resize(GATT_MAX_ATTR_LEN);
   }
 
-  return do_in_jni_thread(BindOnce(&BTA_GATTC_WriteCharDescr, static_cast<tCONN_ID>(conn_id),
-                                   handle, std::move(value), auth_req, write_descr_cb, nullptr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_WriteCharDescr, static_cast<tCONN_ID>(conn_id),
+                                    handle, std::move(value), auth_req, write_descr_cb, nullptr));
 }
 
 static BtStatus btif_gattc_execute_write(int conn_id, int execute) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(
+  return do_in_main_thread(
           BindOnce(&BTA_GATTC_ExecuteWrite, static_cast<tCONN_ID>(conn_id), (uint8_t)execute));
 }
 
@@ -585,7 +586,7 @@ static BtStatus btif_gattc_read_remote_rssi(int client_if, const RawAddress& bd_
   CHECK_BTGATT_INIT();
   rssi_request_client_if = client_if;
 
-  return do_in_jni_thread(base::BindOnce(
+  return do_in_main_thread(base::BindOnce(
           [](int client_if, const RawAddress& bd_addr) {
             if (get_btm_client_interface().link_controller.BTM_ReadRSSI(
                         bd_addr, btm_read_rssi_cb) != tBTM_STATUS::BTM_CMD_STARTED) {
@@ -597,7 +598,7 @@ static BtStatus btif_gattc_read_remote_rssi(int client_if, const RawAddress& bd_
 
 static BtStatus btif_gattc_configure_mtu(int conn_id, int mtu) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(
+  return do_in_main_thread(BindOnce(
           base::IgnoreResult(static_cast<void (*)(tCONN_ID, uint16_t)>(&BTA_GATTC_ConfigureMTU)),
           static_cast<tCONN_ID>(conn_id), mtu));
 }
@@ -695,8 +696,8 @@ static BtStatus btif_gattc_offload_characteristics(int conn_id, btgatt_db_elemen
 
 static BtStatus btif_gattc_unoffload_characteristics(int conn_id, int session_id) {
   CHECK_BTGATT_INIT();
-  return do_in_jni_thread(BindOnce(base::IgnoreResult(&BTA_GATTC_UnoffloadCharacteristics),
-                                   static_cast<tCONN_ID>(conn_id), session_id));
+  return do_in_main_thread(BindOnce(base::IgnoreResult(&BTA_GATTC_UnoffloadCharacteristics),
+                                    static_cast<tCONN_ID>(conn_id), session_id));
 }
 
 }  // namespace
