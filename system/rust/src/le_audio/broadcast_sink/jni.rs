@@ -14,15 +14,34 @@
  * limitations under the License.
  */
 
-use jni::errors::Result;
-use jni::objects::{GlobalRef, JObject, JString, JValue};
-use jni::{Env, JavaVM, jni_sig, jni_str};
+use jni::errors::{Result, ThrowRuntimeExAndDefault};
+use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
+use jni::sys::jint;
+use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use log::{error, info};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{Mutex, mpsc};
 
 use crate::Address;
 use crate::jni::{describe_and_clear_exception, execute_with_jvm};
-use crate::le_audio::broadcast_sink::traits::LeAudioBroadcastSinkCallbacks;
+use crate::le_audio::broadcast_sink::handle::LeAudioBroadcastSinkHandle;
+use crate::le_audio::broadcast_sink::traits::{
+    BroadcastSinkBackend, LeAudioBroadcastSink, LeAudioBroadcastSinkCallbacks,
+};
+use crate::le_audio::broadcast_sink::worker::Worker;
+use crate::le_audio::iso_manager::manager::IsoManagerImpl;
+use crate::le_audio::periodic_advertising_sync::manager::PeriodicAdvertisingSyncManagerImpl;
+use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
 use crate::le_audio::types as lea_types;
+use crate::pdl::hci::AddressType;
+use crate::runtime::TASK_EXECUTOR;
+
+struct JniState {
+    sink: LeAudioBroadcastSinkHandle,
+}
+
+static STATE: std::sync::Mutex<Option<JniState>> = std::sync::Mutex::new(None);
 
 struct LeAudioBroadcastSinkJniCallbacks {
     jvm: JavaVM,
@@ -72,6 +91,235 @@ impl LeAudioBroadcastSinkCallbacks for LeAudioBroadcastSinkJniCallbacks {
                 error!("Failed to prepare BluetoothLeBroadcastSinkSyncStatus: {error:?}");
             }
         });
+    }
+}
+
+#[derive(Debug, Clone)]
+struct LeAudioBroadcastSinkBackendImpl;
+
+impl BroadcastSinkBackend for LeAudioBroadcastSinkBackendImpl {
+    type IsoManager = Arc<IsoManagerImpl>;
+    type PaSyncManager = PeriodicAdvertisingSyncManagerImpl;
+    type Callbacks = LeAudioBroadcastSinkJniCallbacks;
+}
+
+// Initializes the native broadcast sink.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_initNative<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    j_obj: JObject<'local>,
+) {
+    env.with_env(|env| -> Result<()> {
+        info!("initNative");
+
+        let mut state_guard = STATE.lock().unwrap();
+        if state_guard.is_some() {
+            return Ok(());
+        }
+
+        let jvm = env.get_java_vm()?;
+        let (worker_message_sender, worker_message_receiver) = mpsc::channel(10);
+
+        let callback_obj = env
+            .get_field(
+                &j_obj,
+                jni_str!("nativeCallback"),
+                jni_sig!("Lcom/android/bluetooth/le_audio/LeAudioBroadcastSinkNativeCallback;"),
+            )
+            .and_then(|val| val.l())?;
+
+        let callback_global_ref = env.new_global_ref(callback_obj)?;
+
+        let callbacks = Arc::new(Mutex::new(LeAudioBroadcastSinkJniCallbacks {
+            jvm,
+            callback_obj: callback_global_ref,
+        }));
+
+        let iso_manager = Arc::new(IsoManagerImpl::new());
+        let pa_sync_manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+
+        let worker = Worker::<LeAudioBroadcastSinkBackendImpl>::new(
+            worker_message_receiver,
+            callbacks,
+            iso_manager,
+            pa_sync_manager,
+        );
+        TASK_EXECUTOR.spawn(worker.run());
+
+        *state_guard =
+            Some(JniState { sink: LeAudioBroadcastSinkHandle::new(worker_message_sender) });
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+// Cleans up the native broadcast sink.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_cleanupNative<
+    'local,
+>(
+    _env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+) {
+    let mut state_guard = STATE.lock().unwrap();
+    if let Some(mut state) = state_guard.take() {
+        state.sink.cleanup();
+    }
+}
+
+// Adds a broadcast source.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_syncSourceInfoNative<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    broadcast_id: jint,
+    advertising_sid: jint,
+    advertiser_addr: JString<'local>,
+    advertiser_addr_type: jint,
+    skip: jint,
+    timeout: jint,
+) {
+    env.with_env(|env| -> Result<()> {
+        let address_str: String = env.get_string(&advertiser_addr)?.into();
+        let Ok(address) = address_str.parse::<Address>() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Failed to parse address"),
+            ))?;
+            return Ok(());
+        };
+        let params = PeriodicAdvertisingCreateSyncParameters {
+            broadcast_id: (broadcast_id as u32).try_into().unwrap(),
+            advertising_sid: (advertising_sid as u8).try_into().unwrap(),
+            advertiser_addr: address,
+            advertiser_addr_type: match advertiser_addr_type {
+                1 => AddressType::RandomDeviceAddress,
+                _ => AddressType::PublicDeviceAddress,
+            },
+            skip: skip as u16,
+            sync_timeout: Duration::from_millis(timeout as u64),
+        };
+
+        let mut state_guard = STATE.lock().unwrap();
+        if let Some(state) = state_guard.as_mut()
+            && let Err(error) = state.sink.start_pa_sync(params)
+        {
+            error!("Failed to start PA sync: {error:?}");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+// Removes a broadcast source.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_unsyncSourceInfoNative<
+    'local,
+>(
+    _env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    broadcast_id: jint,
+) {
+    let mut state_guard = STATE.lock().unwrap();
+    if let Some(state) = state_guard.as_mut()
+        && let Err(error) = state.sink.stop_pa_sync((broadcast_id as u32).try_into().unwrap())
+    {
+        error!("Failed to stop PA sync: {error:?}");
+    }
+}
+
+// Joins a broadcast source.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_syncSourceStreamNative<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    broadcast_id: jint,
+    bis_indices: jint,
+    broadcast_code: JByteArray<'local>,
+) {
+    env.with_env(|env| -> Result<()> {
+        let bis_mask = bis_indices as u32;
+        let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
+        let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
+            let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
+            array.copy_from_slice(&code_vec);
+            Some(lea_types::BroadcastCode::from(array))
+        } else {
+            None
+        };
+
+        let mut state_guard = STATE.lock().unwrap();
+        if let Some(state) = state_guard.as_mut()
+            && let Err(error) = state.sink.join_source(
+                (broadcast_id as u32).try_into().unwrap(),
+                lea_types::BisIndexMask::from(bis_mask),
+                code,
+            )
+        {
+            error!("Failed to join source: {error:?}");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+// Updates a broadcast source.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_updateSourceSettingsNative<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    broadcast_id: jint,
+    bis_indices: jint,
+    broadcast_code: JByteArray<'local>,
+) {
+    env.with_env(|env| -> Result<()> {
+        let bis_mask = bis_indices as u32;
+        let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
+        let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
+            let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
+            array.copy_from_slice(&code_vec);
+            Some(lea_types::BroadcastCode::from(array))
+        } else {
+            None
+        };
+
+        let mut state_guard = STATE.lock().unwrap();
+        if let Some(state) = state_guard.as_mut()
+            && let Err(error) = state.sink.update_source(
+                (broadcast_id as u32).try_into().unwrap(),
+                lea_types::BisIndexMask::from(bis_mask),
+                code,
+            )
+        {
+            error!("Failed to update source: {error:?}");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+// Leaves a broadcast source.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_unsyncSourceStreamNative<
+    'local,
+>(
+    _env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    broadcast_id: jint,
+) {
+    let mut state_guard = STATE.lock().unwrap();
+    if let Some(state) = state_guard.as_mut()
+        && let Err(error) = state.sink.leave_source((broadcast_id as u32).try_into().unwrap())
+    {
+        error!("Failed to leave source: {error:?}");
     }
 }
 

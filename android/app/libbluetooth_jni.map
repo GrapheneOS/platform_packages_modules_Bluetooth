@@ -1,4 +1,5 @@
 {
   global: JNI_OnLoad;
+  global: Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_*;
   local: *;
 };

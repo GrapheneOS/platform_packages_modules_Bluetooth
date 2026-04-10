@@ -19,6 +19,7 @@
 use cxx::UniquePtr;
 use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -70,6 +71,12 @@ impl SyncRegistry {
 pub struct PeriodicAdvertisingSyncManagerImpl {
     shim: Mutex<UniquePtr<pa_ffi::BleScannerInterfaceShim>>,
     sync_registry: Arc<Mutex<SyncRegistry>>,
+}
+
+impl fmt::Debug for PeriodicAdvertisingSyncManagerImpl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PeriodicAdvertisingSyncManagerImpl").finish()
+    }
 }
 
 impl PeriodicAdvertisingSyncManagerImpl {
