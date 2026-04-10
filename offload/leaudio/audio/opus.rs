@@ -173,7 +173,7 @@ impl Drop for OpusEncoder {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct OpusCConfig {
     frame_bytes: c_int,
     vbr: bool,

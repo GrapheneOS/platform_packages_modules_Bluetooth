@@ -43,4 +43,9 @@ interface IHciProxyCallbacks {
         in int anchor_point_delay,
         in int sdu_input_status
     );
+
+    /**
+     * ISO Data received from the controller
+     */
+    oneway void onIsoDataReceived(in int handle, in byte[] data);
 }

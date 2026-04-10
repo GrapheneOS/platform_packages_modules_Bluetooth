@@ -23,6 +23,7 @@ struct ModuleSinkState {
     out_cmd: Vec<Vec<u8>>,
     in_evt: Vec<Vec<u8>>,
     out_iso: mpsc::Receiver<Vec<u8>>,
+    in_iso: Vec<Vec<u8>>,
 }
 
 struct ModuleSink {
@@ -38,6 +39,7 @@ impl ModuleSink {
                 out_cmd: Default::default(),
                 in_evt: Default::default(),
                 out_iso: out_iso_rx,
+                in_iso: Default::default(),
             }),
             out_iso: out_iso_tx,
         }
@@ -53,6 +55,9 @@ impl Module for ModuleSink {
     }
     fn out_iso(&self, data: &[u8]) {
         self.out_iso.send(data.to_vec()).expect("Sending ISO packet");
+    }
+    fn in_iso(&self, data: &[u8]) {
+        self.state.lock().unwrap().in_iso.push(data.to_vec());
     }
 
     fn next(&self) -> &dyn Module {
@@ -1081,4 +1086,211 @@ fn framing_mode_failure() {
         }
         _ => panic!("Expected CommandComplete event"),
     }
+}
+
+#[test]
+fn peripheral_rx_setup() {
+    if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature() {
+        return;
+    }
+    let sink: Arc<ModuleSink> = Arc::new(ModuleSink::new());
+    let m = LeAudioModule::new(sink.clone());
+
+    m.in_evt(
+        &hci::CommandComplete {
+            num_hci_command_packets: 0,
+            return_parameters: ReturnParameters::Reset(hci::ResetComplete {
+                status: Status::Success,
+            }),
+        }
+        .to_bytes(),
+    );
+
+    m.in_evt(
+        &hci::CommandComplete {
+            num_hci_command_packets: 0,
+            return_parameters: ReturnParameters::LeReadBufferSizeV2(
+                hci::LeReadBufferSizeV2Complete {
+                    status: Status::Success,
+                    le_acl_data_packet_length: 0,
+                    total_num_le_acl_data_packets: 0,
+                    iso_data_packet_length: 16,
+                    total_num_iso_data_packets: 2,
+                },
+            ),
+        }
+        .to_bytes(),
+    );
+
+    // Establish CIS
+    m.in_evt(
+        &hci::LeCisEstablished {
+            status: Status::Success,
+            connection_handle: 0x123,
+            cig_sync_delay: 0,
+            cis_sync_delay: 0,
+            transport_latency_c_to_p: 0,
+            transport_latency_p_to_c: 0,
+            phy_c_to_p: 0x02,
+            phy_p_to_c: 0x02,
+            nse: 0,
+            bn_c_to_p: 2,
+            bn_p_to_c: 2,
+            ft_c_to_p: 1,
+            ft_p_to_c: 1,
+            max_pdu_c_to_p: 10,
+            max_pdu_p_to_c: 0,
+            iso_interval: 20_000 / 1250,
+        }
+        .to_bytes(),
+    );
+
+    // Setup Output data path
+    m.out_cmd(
+        &hci::LeSetupIsoDataPath {
+            connection_handle: 0x123,
+            data_path_direction: hci::LeDataPathDirection::Output,
+            data_path_id: 0x19, // DATA_PATH_ID_SOTWARE
+            codec_id: hci::LeCodecId {
+                coding_format: hci::CodingFormat::Transparent,
+                company_id: 0,
+                vendor_id: 0,
+            },
+            controller_delay: 0,
+            codec_configuration: vec![],
+        }
+        .to_bytes(),
+    );
+
+    let state = sink.state.lock().unwrap();
+
+    // Should forward with data_path_id = 0
+    assert_eq!(state.out_cmd.len(), 1);
+    let forwarded_cmd = &state.out_cmd[0];
+    let expected_cmd = hci::LeSetupIsoDataPath {
+        connection_handle: 0x123,
+        data_path_direction: hci::LeDataPathDirection::Output,
+        data_path_id: 0x00, // DATA_PATH_ID_HCI
+        codec_id: hci::LeCodecId {
+            coding_format: hci::CodingFormat::Transparent,
+            company_id: 0,
+            vendor_id: 0,
+        },
+        controller_delay: 0,
+        codec_configuration: vec![],
+    }
+    .to_bytes();
+    assert_eq!(forwarded_cmd, &expected_cmd);
+}
+
+#[test]
+fn peripheral_rx_data_plane() {
+    if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature() {
+        return;
+    }
+    let sink: Arc<ModuleSink> = Arc::new(ModuleSink::new());
+    let m = LeAudioModule::new(sink.clone());
+
+    m.in_evt(
+        &hci::CommandComplete {
+            num_hci_command_packets: 0,
+            return_parameters: ReturnParameters::Reset(hci::ResetComplete {
+                status: Status::Success,
+            }),
+        }
+        .to_bytes(),
+    );
+
+    m.in_evt(
+        &hci::CommandComplete {
+            num_hci_command_packets: 0,
+            return_parameters: ReturnParameters::LeReadBufferSizeV2(
+                hci::LeReadBufferSizeV2Complete {
+                    status: Status::Success,
+                    le_acl_data_packet_length: 0,
+                    total_num_le_acl_data_packets: 0,
+                    iso_data_packet_length: 16,
+                    total_num_iso_data_packets: 2,
+                },
+            ),
+        }
+        .to_bytes(),
+    );
+
+    // Establish CIS
+    m.in_evt(
+        &hci::LeCisEstablished {
+            status: Status::Success,
+            connection_handle: 0x123,
+            cig_sync_delay: 0,
+            cis_sync_delay: 0,
+            transport_latency_c_to_p: 0,
+            transport_latency_p_to_c: 0,
+            phy_c_to_p: 0x02,
+            phy_p_to_c: 0x02,
+            nse: 0,
+            bn_c_to_p: 2,
+            bn_p_to_c: 2,
+            ft_c_to_p: 1,
+            ft_p_to_c: 1,
+            max_pdu_c_to_p: 10,
+            max_pdu_p_to_c: 0,
+            iso_interval: 20_000 / 1250,
+        }
+        .to_bytes(),
+    );
+
+    // Setup Output data path
+    m.out_cmd(
+        &hci::LeSetupIsoDataPath {
+            connection_handle: 0x123,
+            data_path_direction: hci::LeDataPathDirection::Output,
+            data_path_id: 0x19, // DATA_PATH_ID_SOTWARE
+            codec_id: hci::LeCodecId {
+                coding_format: hci::CodingFormat::Transparent,
+                company_id: 0,
+                vendor_id: 0,
+            },
+            controller_delay: 0,
+            codec_configuration: vec![],
+        }
+        .to_bytes(),
+    );
+
+    // Complete the setup
+    m.in_evt(
+        &hci::CommandComplete {
+            num_hci_command_packets: 1,
+            return_parameters: ReturnParameters::LeSetupIsoDataPath(hci::LeIsoDataPathComplete {
+                status: Status::Success,
+                connection_handle: 0x123,
+            }),
+        }
+        .to_bytes(),
+    );
+
+    // Prepare a mock ISO packet for connection 0x123
+    // connection 0x123, pb_flag=2, ts_flag=0 -> 0x2123 (0x23, 0x21)
+    // len = 7 (0x07, 0x00)
+    // seq_num = 0 (0x00, 0x00)
+    // sdu_len = 3, status = 0 -> 0x0003 (0x03, 0x00)
+    // payload = [0x01, 0x02, 0x03]
+    let iso_data_123 = vec![0x23, 0x21, 0x07, 0x00, 0x00, 0x00, 0x03, 0x00, 0x01, 0x02, 0x03];
+
+    // Prepare a mock ISO packet for connection 0x456 (not setup)
+    // connection 0x456, pb_flag=2, ts_flag=0 -> 0x2456 (0x56, 0x24)
+    let iso_data_456 = vec![0x56, 0x24, 0x07, 0x00, 0x00, 0x00, 0x03, 0x00, 0x04, 0x05, 0x06];
+
+    m.in_iso(&iso_data_123);
+    m.in_iso(&iso_data_456);
+
+    let state = sink.state.lock().unwrap();
+
+    // connection 0x123's rx_state is Enabled, so data should be intercepted by proxy
+    // and passed to service, NOT forwarded to ModuleSink.
+    assert!(!state.in_iso.contains(&iso_data_123));
+
+    // connection 0x456's stream does not exist (or rx_state != Enabled),
+    // so data should bypass the proxy and be forwarded to ModuleSink.
+    assert!(state.in_iso.contains(&iso_data_456));
 }

@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::codec::{self, CodecConfig, Encode, PcmFrame};
-use crate::ffi::{CAudioConfig, CIsoStream};
+use crate::codec::{self, AudioConfig, Encode, PcmFrame};
+use crate::ffi::CIsoStream;
 use std::cmp::{max, min};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,14 +33,6 @@ pub trait Callbacks: Send + Sync + 'static {
     fn start(&self);
     fn stop(&self);
     fn send(&self, handle: u16, sequence_number: u16, data: &[u8]);
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct AudioConfig {
-    pub bitdepth: usize,
-    pub sample_rate: u32,
-    pub frame_duration_us: u32,
-    pub codec: CodecConfig,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -65,7 +57,7 @@ enum State {
 impl<Cb: Callbacks> Streamer<Cb> {
     pub fn new(
         iso: &[CIsoStream],
-        audio: &CAudioConfig,
+        audio: &AudioConfig,
         anchor_delay: Duration,
         callbacks: Cb,
     ) -> Result<Self, String> {
@@ -75,18 +67,17 @@ impl<Cb: Callbacks> Streamer<Cb> {
             _ => 1,
         };
 
-        let audio = AudioConfig::from(audio);
         if !matches!(audio.bitdepth, 16 | 24 | 32) {
             return Err(format!("Invalid bitdepth: {}", audio.bitdepth));
         }
 
-        codec::validate_encoder(&audio, channels_by_stream)?;
+        codec::validate_encoder(audio, channels_by_stream)?;
 
         Ok(Self {
             state: Mutex::new(State::Idle),
             iso: Arc::new(RwLock::new(iso)),
             callbacks: Arc::new(callbacks),
-            audio,
+            audio: *audio,
             anchor_delay,
         })
     }
@@ -171,17 +162,6 @@ impl<Cb: Callbacks> Streamer<Cb> {
             Ok(fifo.write(chunk))
         } else {
             Err("ISO stream(s) is not running".to_string())
-        }
-    }
-}
-
-impl AudioConfig {
-    fn from(config: &CAudioConfig) -> Self {
-        Self {
-            bitdepth: config.bitdepth as usize,
-            sample_rate: config.sample_rate as u32,
-            frame_duration_us: config.frame_duration_us as u32,
-            codec: CodecConfig::from(&config.codec_type, &config.codec_config),
         }
     }
 }

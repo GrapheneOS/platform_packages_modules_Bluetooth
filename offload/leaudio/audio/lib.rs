@@ -17,6 +17,7 @@
 mod client;
 mod codec;
 mod ffi;
+mod receiver;
 mod streamer;
 mod utils;
 

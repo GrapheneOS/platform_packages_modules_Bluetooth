@@ -21,7 +21,37 @@ use crate::lc3::{Lc3CConfig, Lc3Encoder};
 #[cfg(feature = "opus")]
 use crate::opus::{OpusCConfig, OpusEncoder};
 
-pub(crate) use crate::streamer::AudioConfig;
+#[derive(Clone, Copy)]
+pub(crate) struct AudioConfig {
+    pub bitdepth: usize,
+    pub sample_rate: u32,
+    pub frame_duration_us: u32,
+    pub codec: CodecConfig,
+}
+
+impl AudioConfig {
+    pub(crate) fn from(config: &crate::ffi::CAudioConfig) -> Self {
+        Self {
+            bitdepth: config.bitdepth as usize,
+            sample_rate: config.sample_rate as u32,
+            frame_duration_us: config.frame_duration_us as u32,
+            codec: CodecConfig::from(&config.codec_type, &config.codec_config),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dummy_for_test() -> Self {
+        Self {
+            bitdepth: 16,
+            sample_rate: 48000,
+            frame_duration_us: 10000,
+            #[cfg(feature = "lc3")]
+            codec: CodecConfig::Lc3(crate::lc3::Lc3CConfig::default()),
+            #[cfg(not(feature = "lc3"))]
+            codec: CodecConfig::Opus(crate::opus::OpusCConfig::default()),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub enum CodecConfig {

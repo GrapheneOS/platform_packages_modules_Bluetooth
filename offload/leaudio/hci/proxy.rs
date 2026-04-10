@@ -22,11 +22,15 @@ use hci::{
     ModuleBuilder, ReturnParameters, Status,
 };
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
-const DATA_PATH_ID: u8 = 0x19;
+const DATA_PATH_ID_HCI: u8 = 0x00;
+const DATA_PATH_ID_SOTWARE: u8 = 0x19;
 const REMOVE_ISO_DATA_PATH_DIRECTION_INPUT: u8 = 0x01;
 const REMOVE_ISO_DATA_PATH_DIRECTION_OUTPUT: u8 = 0x02;
+
+static IS_PERIPHERAL_DECODING_ENABLED: LazyLock<bool> =
+    LazyLock::new(bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature);
 
 /// LE Audio HCI-Proxy module builder
 pub struct LeAudioModuleBuilder {}
@@ -211,21 +215,29 @@ impl LeAudioModule {
     }
 
     fn setup_iso_data_path(&self, c: &hci::LeSetupIsoDataPath) -> CommandAction {
-        if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature()
-            && c.data_path_direction != LeDataPathDirection::Input
-        {
-            log::error!("Peripheral decoding not supported, but received Output path direction");
+        // Proxy data path interception rules based on the peripheral decoding flag:
+        // - Disabled: Intercepts only `DATA_PATH_ID_SOTWARE` for the `Input` (TX)
+        //   direction.
+        // - Enabled: Intercepts `DATA_PATH_ID_SOTWARE` for both directions, and forwards
+        //   with `DATA_PATH_ID_HCI` for the `Output` (RX) direction.
+        if !*IS_PERIPHERAL_DECODING_ENABLED && c.data_path_direction != LeDataPathDirection::Input {
+            log::error!(
+                "LeSetupIsoDataPath rejected: Peripheral decoding is disabled. \
+                    Only Input (TX) direction is supported for software data path."
+            );
 
-            let resp = hci::CommandComplete {
-                num_hci_command_packets: 1,
-                return_parameters: ReturnParameters::LeSetupIsoDataPath(
-                    hci::LeIsoDataPathComplete {
-                        status: Status::CommandDisallowed,
-                        connection_handle: c.connection_handle,
-                    },
-                ),
-            };
-            self.next().in_evt(&resp.to_bytes());
+            self.next().in_evt(
+                &hci::CommandComplete {
+                    num_hci_command_packets: 1,
+                    return_parameters: ReturnParameters::LeSetupIsoDataPath(
+                        hci::LeIsoDataPathComplete {
+                            status: Status::CommandDisallowed,
+                            connection_handle: c.connection_handle,
+                        },
+                    ),
+                }
+                .to_bytes(),
+            );
 
             return CommandAction::Skip;
         }
@@ -243,16 +255,18 @@ impl LeAudioModule {
 
             log::error!("Framing mode not supported for software offload");
 
-            let resp = hci::CommandComplete {
-                num_hci_command_packets: 1,
-                return_parameters: ReturnParameters::LeSetupIsoDataPath(
-                    hci::LeIsoDataPathComplete {
-                        status: Status::UnsupportedFeatureOrParameterValue,
-                        connection_handle: c.connection_handle,
-                    },
-                ),
-            };
-            self.next().in_evt(&resp.to_bytes());
+            self.next().in_evt(
+                &hci::CommandComplete {
+                    num_hci_command_packets: 1,
+                    return_parameters: ReturnParameters::LeSetupIsoDataPath(
+                        hci::LeIsoDataPathComplete {
+                            status: Status::UnsupportedFeatureOrParameterValue,
+                            connection_handle: c.connection_handle,
+                        },
+                    ),
+                }
+                .to_bytes(),
+            );
 
             return CommandAction::Skip;
         }
@@ -273,7 +287,8 @@ impl LeAudioModule {
                     // thus not implement the `DATA_PATH_ID_SOTWARE` to enable it.
                     // Fix the data_path_id to 0 (HCI) as a fallback
                     self.next().out_cmd(
-                        &hci::LeSetupIsoDataPath { data_path_id: 0, ..c.clone() }.to_bytes(),
+                        &hci::LeSetupIsoDataPath { data_path_id: DATA_PATH_ID_HCI, ..c.clone() }
+                            .to_bytes(),
                     );
 
                     return CommandAction::Skip;
@@ -282,6 +297,11 @@ impl LeAudioModule {
             hci::LeDataPathDirection::Output => {
                 log::info!("Send LeSetupIsoDataPath command -> Output (RX)");
                 stream.rx_state = StreamState::Enabling;
+                self.next().out_cmd(
+                    &hci::LeSetupIsoDataPath { data_path_id: DATA_PATH_ID_HCI, ..c.clone() }
+                        .to_bytes(),
+                );
+                return CommandAction::Skip;
             }
         }
 
@@ -328,7 +348,7 @@ impl Module for LeAudioModule {
                 );
             }
 
-            Ok(Command::LeSetupIsoDataPath(ref c)) if c.data_path_id == DATA_PATH_ID => {
+            Ok(Command::LeSetupIsoDataPath(ref c)) if c.data_path_id == DATA_PATH_ID_SOTWARE => {
                 match self.setup_iso_data_path(c) {
                     CommandAction::Skip => return,
                     CommandAction::Forward => (),
@@ -336,7 +356,7 @@ impl Module for LeAudioModule {
             }
 
             Ok(Command::LeRemoveIsoDataPath(ref c)) => 'command: {
-                if bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature() {
+                if *IS_PERIPHERAL_DECODING_ENABLED {
                     let mut state = self.state.lock().unwrap();
                     let Some(stream) = state.stream.get_mut(&c.connection_handle) else {
                         break 'command;
@@ -450,10 +470,7 @@ impl Module for LeAudioModule {
                 }
 
                 ReturnParameters::LeRemoveIsoDataPath(ref ret) => 'event: {
-                    let is_peripheral_decoding_flag =
-                        bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature();
-
-                    if !is_peripheral_decoding_flag && ret.status != Status::Success {
+                    if !*IS_PERIPHERAL_DECODING_ENABLED && ret.status != Status::Success {
                         break 'event;
                     }
 
@@ -462,7 +479,7 @@ impl Module for LeAudioModule {
                         break 'event;
                     };
 
-                    if is_peripheral_decoding_flag {
+                    if *IS_PERIPHERAL_DECODING_ENABLED {
                         let is_success = ret.status == Status::Success;
 
                         if stream.tx_state == StreamState::Disabling {
@@ -517,9 +534,7 @@ impl Module for LeAudioModule {
                 if stream.tx_state == StreamState::Enabled {
                     Service::stop_stream(e.connection_handle, DataDirection::INPUT);
                 }
-                if bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature()
-                    && stream.rx_state == StreamState::Enabled
-                {
+                if *IS_PERIPHERAL_DECODING_ENABLED && stream.rx_state == StreamState::Enabled {
                     Service::stop_stream(e.connection_handle, DataDirection::OUTPUT);
                 }
                 state.stream.remove(&e.connection_handle);
@@ -636,5 +651,30 @@ impl Module for LeAudioModule {
         }
 
         arbiter.push_incoming(&iso_data);
+    }
+
+    fn in_iso(&self, data: &[u8]) {
+        if !*IS_PERIPHERAL_DECODING_ENABLED {
+            self.next().in_iso(data);
+            return;
+        }
+        let Some(iso_data) = IsoData::from_bytes(data) else {
+            self.next().in_iso(data);
+            return;
+        };
+
+        let is_rx_enabled = self
+            .state
+            .lock()
+            .unwrap()
+            .stream
+            .get(&iso_data.connection_handle)
+            .is_some_and(|stream| stream.rx_state == StreamState::Enabled);
+
+        if is_rx_enabled {
+            Service::iso_data_received(iso_data.connection_handle, iso_data.payload);
+        } else {
+            self.next().in_iso(data);
+        }
     }
 }

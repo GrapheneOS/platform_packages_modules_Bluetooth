@@ -150,7 +150,7 @@ impl Drop for EncoderInstances {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Lc3CConfig {
     hr_mode: bool,
     block_bytes: c_int,

@@ -104,6 +104,13 @@ impl Service {
         };
     }
 
+    pub(crate) fn iso_data_received(handle: u16, data: &[u8]) {
+        let callbacks = SERVICE.state.lock().unwrap().callbacks.clone();
+        if let Some(callbacks) = callbacks {
+            let _ = callbacks.onIsoDataReceived(handle.into(), data);
+        }
+    }
+
     pub(crate) fn link_feedback(
         handle: u16,
         sequence_number: u16,
