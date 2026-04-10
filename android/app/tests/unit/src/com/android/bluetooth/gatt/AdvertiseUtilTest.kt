@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 /** Test cases for [AdvertiseUtil]. */
 @SmallTest
 @RunWith(AndroidJUnit4::class)
-class AdvertiseHelperTest {
+class AdvertiseUtilTest {
 
     @Test
     fun advertiseDataToBytes() {
