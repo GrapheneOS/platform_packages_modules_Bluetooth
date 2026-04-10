@@ -18,7 +18,7 @@ package com.android.bluetooth.gatt;
 
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.getMaxTxPowerDbm;
-import static com.android.bluetooth.gatt.AdvertiseHelper.advertiseDataToBytes;
+import static com.android.bluetooth.gatt.AdvertiseUtil.advertiseDataToBytes;
 
 import static java.util.Objects.requireNonNullElseGet;
 

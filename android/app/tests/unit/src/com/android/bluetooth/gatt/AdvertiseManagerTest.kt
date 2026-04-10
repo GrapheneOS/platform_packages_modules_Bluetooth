@@ -63,6 +63,7 @@ class AdvertiseManagerTest {
 
     @Before
     fun setUp() {
+        doReturn(DEVICE_NAME).whenever(adapterService).name
         adapterService.mockPackageManager(packageManager)
         doReturn(APP_NAME).whenever(packageManager).getNameForUid(anyInt())
 
@@ -159,6 +160,7 @@ class AdvertiseManagerTest {
     }
 
     private companion object {
+        private const val DEVICE_NAME = "TestDeviceName"
         private const val APP_NAME = "com.android.what.a.name"
     }
 }
