@@ -129,6 +129,7 @@ bluetooth::common::MessageLoopThread message_loop_thread(
         "test message loop", bluetooth::os::Thread::Priority::REAL_TIME);
 bluetooth::common::MessageLoopThread delayed_message_loop_thread("test delayed message loop");
 bluetooth::common::MessageLoopThread* get_main_thread() { return &message_loop_thread; }
+bool is_main_thread() { return message_loop_thread.IsRunningOnSameThread(); }
 std::vector<base::OnceClosure> pending_tasks_;
 std::vector<base::OnceClosure> pending_delayed_tasks_;
 bool hold_delayed_tasks = false;
@@ -2225,7 +2226,12 @@ protected:
     }
 
     ASSERT_NE(unicast_source_hal_cb_, nullptr);
-    unicast_source_hal_cb_->OnAudioMetadataUpdate(std::move(tracks_vec), dsa);
+    do_in_main_thread(base::BindOnce(
+            [](std::vector<playback_track_metadata_v7> tracks_vec, bluetooth::le_audio::DsaMode dsa,
+               LeAudioSourceAudioHalClient::Callbacks* cb) {
+              cb->OnAudioMetadataUpdate(std::move(tracks_vec), dsa);
+            },
+            std::move(tracks_vec), dsa, unicast_source_hal_cb_));
   }
 
   void UpdateLocalSourceMetadata(
@@ -2277,25 +2283,44 @@ protected:
       }
 
       ASSERT_NE(nullptr, unicast_sink_hal_cb_);
-      unicast_sink_hal_cb_->OnAudioMetadataUpdate(std::move(tracks_vec));
+      do_in_main_thread(base::BindOnce(
+              [](std::vector<record_track_metadata_v7> tracks_vec,
+                 LeAudioSinkAudioHalClient::Callbacks* cb) {
+                cb->OnAudioMetadataUpdate(std::move(tracks_vec));
+              },
+              std::move(tracks_vec), unicast_sink_hal_cb_));
     }
   }
 
   void UpdateLocalSourceEmptyMetadata(DsaMode dsa_mode = DsaMode::DISABLED) {
     std::vector<playback_track_metadata_v7> empty_tracks = {};
     ASSERT_NE(nullptr, unicast_source_hal_cb_);
-    unicast_source_hal_cb_->OnAudioMetadataUpdate(std::move(empty_tracks), dsa_mode);
+    do_in_main_thread(base::BindOnce(
+            [](std::vector<playback_track_metadata_v7> empty_tracks, DsaMode dsa_mode,
+               LeAudioSourceAudioHalClient::Callbacks* cb) {
+              cb->OnAudioMetadataUpdate(std::move(empty_tracks), dsa_mode);
+            },
+            std::move(empty_tracks), dsa_mode, unicast_source_hal_cb_));
+    SyncOnMainLoop();
   }
 
   void UpdateLocalSinkEmptyMetadata(void) {
     std::vector<record_track_metadata_v7> empty_tracks = {};
     ASSERT_NE(nullptr, unicast_sink_hal_cb_);
-    unicast_sink_hal_cb_->OnAudioMetadataUpdate(std::move(empty_tracks));
+    do_in_main_thread(base::BindOnce(
+            [](std::vector<record_track_metadata_v7> empty_tracks,
+               LeAudioSinkAudioHalClient::Callbacks* cb) {
+              cb->OnAudioMetadataUpdate(std::move(empty_tracks));
+            },
+            std::move(empty_tracks), unicast_sink_hal_cb_));
+    SyncOnMainLoop();
   }
 
   void LocalAudioSourceSuspend(void) {
     ASSERT_NE(unicast_source_hal_cb_, nullptr);
-    unicast_source_hal_cb_->OnAudioSuspend();
+    do_in_main_thread(
+            base::BindOnce([](LeAudioSourceAudioHalClient::Callbacks* cb) { cb->OnAudioSuspend(); },
+                           unicast_source_hal_cb_));
     SyncOnMainLoop();
   }
 
@@ -2325,7 +2350,9 @@ protected:
 
   void LocalAudioSinkSuspend(void) {
     ASSERT_NE(unicast_sink_hal_cb_, nullptr);
-    unicast_sink_hal_cb_->OnAudioSuspend();
+    do_in_main_thread(
+            base::BindOnce([](LeAudioSinkAudioHalClient::Callbacks* cb) { cb->OnAudioSuspend(); },
+                           unicast_sink_hal_cb_));
     SyncOnMainLoop();
   }
 
@@ -2349,7 +2376,10 @@ protected:
     ASSERT_NE(unicast_source_hal_cb_, nullptr);
 
     UpdateLocalSourceMetadata(usage, content_type, reconfigure_existing_stream);
+    SyncOnMainLoop();
+
     UpdateLocalSinkMetadata(audio_source);
+    SyncOnMainLoop();
 
     LocalAudioSourceResume(expected_resume_confirmation);
     SyncOnMainLoop();
@@ -2378,11 +2408,15 @@ protected:
      * If there will be such test oriented scenario, such resume choose logic
      * should be applied.
      */
-    unicast_source_hal_cb_->OnAudioSuspend();
+    do_in_main_thread(
+            base::BindOnce([](LeAudioSourceAudioHalClient::Callbacks* cb) { cb->OnAudioSuspend(); },
+                           unicast_source_hal_cb_));
 
     if (suspend_source) {
       ASSERT_NE(unicast_sink_hal_cb_, nullptr);
-      unicast_sink_hal_cb_->OnAudioSuspend();
+      do_in_main_thread(
+              base::BindOnce([](LeAudioSinkAudioHalClient::Callbacks* cb) { cb->OnAudioSuspend(); },
+                             unicast_sink_hal_cb_));
     }
     SyncOnMainLoop();
   }
@@ -12806,6 +12840,7 @@ TEST_F(UnicastTest, MusicDuringCallContextTypes_SpeedUpReconfigFlagEnabled) {
           .Times(1);
   UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC,
                             /*reconfigure=*/false);
+  SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
   Mock::VerifyAndClearExpectations(mock_le_audio_source_hal_client_);
   Mock::VerifyAndClearExpectations(mock_le_audio_sink_hal_client_);
@@ -13139,6 +13174,7 @@ TEST_F(UnicastTest, MediaContextRemovedFromAvailableContextsAfterSoundEffectStar
   EXPECT_CALL(mock_state_machine_, StartStream(_, _, _, _)).Times(0);
   EXPECT_CALL(mock_state_machine_, StopStream(_)).Times(1);
   UpdateLocalSourceMetadata(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, true);
+  SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_state_machine_);
 }
 

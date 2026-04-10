@@ -197,6 +197,7 @@ cc_library_static {
         "libbluetooth_types",
         "libbt-audio-asrc",
         "libbt-audio-hal-interface",
+        "libbt-btu-main-thread",
         "libflatbuffers-cpp",
         "liblc3",
         "server_configurable_flags",

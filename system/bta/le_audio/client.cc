@@ -7373,12 +7373,14 @@ public:
     }
   }
   void OnAudioSuspend(void) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSourceSuspend();
     }
   }
 
   void OnAudioResume(void) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSourceResume();
     }
@@ -7386,6 +7388,7 @@ public:
 
   void OnAudioMetadataUpdate(std::vector<struct playback_track_metadata_v7> source_metadata,
                              DsaMode dsa_mode) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSourceMetadataUpdate(source_metadata, dsa_mode);
     }
@@ -7395,17 +7398,20 @@ public:
 class SinkCallbacksImpl : public LeAudioSinkAudioHalClient::Callbacks {
 public:
   void OnAudioSuspend(void) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSinkSuspend();
     }
   }
   void OnAudioResume(void) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSinkResume();
     }
   }
 
   void OnAudioMetadataUpdate(std::vector<record_track_metadata_v7> sink_metadata) override {
+    CRASH_IF_NOT_ON_MAIN_THREAD();
     if (instance) {
       instance->OnLocalAudioSinkMetadataUpdate(sink_metadata);
     }
