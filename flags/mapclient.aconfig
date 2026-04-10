@@ -41,3 +41,13 @@ flag {
       purpose: PURPOSE_BUGFIX
   }
 }
+
+flag {
+    name: "map_fix_memory_leak_in_content_observer"
+    namespace: "bluetooth"
+    description: "Fix memory leak in BluetoothMapContentObserver by removing push messages properly"
+    bug: "501262607"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
