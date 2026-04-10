@@ -18,3 +18,13 @@ flag {
     description: "New API to get the original intent in Bluetooth Device Picker"
     bug: "395796600"
 }
+
+flag {
+    name: "fix_opp_batch_cancel_issues"
+    namespace: "bluetooth"
+    description: "Fixes issues when canceling multi-file transfer (batch)"
+    bug: "501276061"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
