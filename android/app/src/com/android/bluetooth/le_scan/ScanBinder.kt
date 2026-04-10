@@ -217,7 +217,7 @@ class ScanBinder(
     }
 
     override fun stopScanForIntent(intent: PendingIntent, source: AttributionSource) {
-        getController(source, "stopScanForIntent")?.post { stopScan(intent) }
+        getController(source, "stopScanForIntent")?.post { stopScanForIntent(intent) }
     }
 
     override fun flushPendingBatchResults(callback: IScannerCallback, source: AttributionSource) {
