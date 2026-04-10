@@ -1940,15 +1940,16 @@ class BassClientStateMachine extends StateMachine {
                 }
                 case INITIATE_PA_SYNC_TRANSFER -> {
                     int syncHandle = message.arg1;
-                    int sourceIdForPast = message.arg2;
-                    initiatePaSyncTransfer(syncHandle, sourceIdForPast);
+                    int sourceId = message.arg2;
+                    initiatePaSyncTransfer(syncHandle, sourceId);
                 }
                 case UPDATE_METADATA -> {
-                    int sourceIdForUpdateMetadata = message.arg1;
+                    int sourceId = message.arg1;
                     metaData = (BluetoothLeBroadcastMetadata) message.obj;
-                    setCurrentBroadcastMetadata(sourceIdForUpdateMetadata, metaData);
-                    updateMetadataWithReceiveStateIfBisSyncStateChanged(
-                            getBroadcastReceiveStateForSourceId(sourceIdForUpdateMetadata));
+                    setCurrentBroadcastMetadata(sourceId, metaData);
+                    BluetoothLeBroadcastReceiveState recvState =
+                            getBroadcastReceiveStateForSourceId(sourceId);
+                    updateMetadataWithReceiveStateIfBisSyncStateChanged(recvState);
                 }
                 case ENCRYPTION_STATE_CHANGED -> {
                     boolean isEncrypted = (message.arg1 == BassConstants.ENCRYPTED);
