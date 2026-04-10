@@ -162,3 +162,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "fix_mtu_exchange_race_condition"
+    namespace: "bluetooth"
+    description: "Fix multiple MTU exchange requests race condition in GATTC_SetDefaultMtu"
+    bug: "501255541"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
