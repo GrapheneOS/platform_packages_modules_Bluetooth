@@ -99,6 +99,15 @@ class ScanBinderTest {
         adapterService.mockGetSystemService(locationManager)
         doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
         adapterService.mockGetSystemService(permissionManager)
+        doReturn(State.ON).whenever(adapterService).state
+
+        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
+            .whenever(adapterService)
+            .numOfOffloadedScanFilterSupported
+        doReturn(DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE)
+            .whenever(adapterService)
+            .offloadedScanResultStorage
+
         doReturn(PackageManager.PERMISSION_GRANTED)
             .whenever(permissionManager)
             .checkPermissionForDataDeliveryFromDataSource(eq(ACCESS_FINE_LOCATION), any(), any())
@@ -114,7 +123,7 @@ class ScanBinderTest {
             }
             .whenever(scanController)
             .fetchOnScanThread<Any>(any(), any())
-        doReturn(State.ON).whenever(adapterService).state
+
         binder = ScanBinder(adapterService, scanController, testModeEnabled = false)
     }
 
@@ -271,9 +280,6 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
-        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
-            .whenever(adapterService)
-            .numOfOffloadedScanFilterSupported
 
         binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
         verify(scanController)
@@ -363,9 +369,6 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
-        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
-            .whenever(adapterService)
-            .numOfOffloadedScanFilterSupported
 
         val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
@@ -452,5 +455,6 @@ class ScanBinderTest {
 
     private companion object {
         private const val DEFAULT_NUM_OFFLOAD_SCAN_FILTER = 16
+        private const val DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE = 4096
     }
 }
