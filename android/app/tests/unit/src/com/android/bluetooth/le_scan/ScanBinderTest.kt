@@ -99,6 +99,16 @@ class ScanBinderTest {
         adapterService.mockGetSystemService(locationManager)
         doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
         adapterService.mockGetSystemService(permissionManager)
+        doReturn(State.ON).whenever(adapterService).state
+
+        doReturn(DEFAULT_NUM_HW_TRACK_FILTERS).whenever(scanController).numHwTrackFiltersAvailable()
+        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
+            .whenever(adapterService)
+            .numOfOffloadedScanFilterSupported
+        doReturn(DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE)
+            .whenever(adapterService)
+            .offloadedScanResultStorage
+
         doReturn(PackageManager.PERMISSION_GRANTED)
             .whenever(permissionManager)
             .checkPermissionForDataDeliveryFromDataSource(eq(ACCESS_FINE_LOCATION), any(), any())
@@ -114,7 +124,7 @@ class ScanBinderTest {
             }
             .whenever(scanController)
             .fetchOnScanThread<Any>(any(), any())
-        doReturn(State.ON).whenever(adapterService).state
+
         binder = ScanBinder(adapterService, scanController, testModeEnabled = false)
     }
 
@@ -270,10 +280,6 @@ class ScanBinderTest {
     fun registerAndStartScan_withHardwareResources() {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
-        doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
-        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
-            .whenever(adapterService)
-            .numOfOffloadedScanFilterSupported
 
         binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
         verify(scanController)
@@ -299,6 +305,43 @@ class ScanBinderTest {
             .onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun registerAndStartScan_withFirstMatchAndEmptyFilter_failsFeatureUnsupported() {
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
+        // Empty filter list + FIRST_MATCH should be rejected
+        val filters = listOf(ScanFilter.Builder().build())
+
+        binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
+        verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
+        verify(scanController, never())
+            .registerAndStartScan(any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun registerAndStartScan_noOffloadFilteringAndDelayedReport_failsFeatureUnsupported() {
+        doReturn(0).whenever(adapterService).numOfOffloadedScanFilterSupported
+        val settings =
+            ScanSettings.Builder()
+                .setReportDelay(1000) // Non-zero delay requires offload support
+                .build()
+
+        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
+    }
+
+    @Test
+    fun registerAndStartScan_noBatchingSupportAndDelayedReport_failsFeatureUnsupported() {
+        doReturn(0).whenever(adapterService).offloadedScanResultStorage
+        val settings =
+            ScanSettings.Builder()
+                .setReportDelay(1000) // Non-zero delay requires offload support
+                .build()
+
+        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
     }
 
     @Test
@@ -362,10 +405,6 @@ class ScanBinderTest {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
-        doReturn(5).whenever(scanController).numHwTrackFiltersAvailable()
-        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
-            .whenever(adapterService)
-            .numOfOffloadedScanFilterSupported
 
         val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
@@ -383,6 +422,28 @@ class ScanBinderTest {
         val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
         assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
         verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+    }
+
+    @Test
+    fun registerPiAndStartScan_invalidCombo_returnsFeatureUnsupported() {
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val settings =
+            ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_MATCH_LOST).build()
+        val filters = listOf(ScanFilter.Builder().build())
+
+        val result = binder.registerPiAndStartScan(intent, settings, filters, source)
+        assertThat(result).isEqualTo(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
+        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+    }
+
+    @Test
+    fun registerPiAndStartScan_noBatchSupport_returnsFeatureUnsupported() {
+        doReturn(0).whenever(adapterService).offloadedScanResultStorage
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val settings = ScanSettings.Builder().setReportDelay(500).build()
+
+        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
+        assertThat(result).isEqualTo(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
     }
 
     @Test
@@ -451,6 +512,8 @@ class ScanBinderTest {
     }
 
     private companion object {
+        private const val DEFAULT_NUM_HW_TRACK_FILTERS = 5
         private const val DEFAULT_NUM_OFFLOAD_SCAN_FILTER = 16
+        private const val DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE = 4096
     }
 }

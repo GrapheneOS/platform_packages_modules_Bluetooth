@@ -23,6 +23,7 @@ import static android.bluetooth.BluetoothUtils.executeFromBinder;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 
 import static java.util.Objects.requireNonNull;
+import static java.util.Objects.requireNonNullElse;
 
 import android.annotation.Hide;
 import android.annotation.NonNull;
@@ -48,7 +49,7 @@ import android.util.Log;
 
 import com.android.bluetooth.flags.Flags;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -316,63 +317,40 @@ public final class BluetoothLeScanner {
         if (settings == null) {
             throw new IllegalArgumentException("settings is null");
         }
-        if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
-            Log.w(TAG, "doStartScan(): BLE is not available");
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
+            Log.w(TAG, "doStartScan(): Scanner is not available");
             return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
         }
-        synchronized (mLeScanClients) {
-            if (callback != null && mLeScanClients.containsKey(callback)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-            }
-            IBluetoothScan scan = mAdapter.getBluetoothScan();
-            if (scan == null) {
-                return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
-            }
-            if (!isSettingsConfigAllowedForScan(settings)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
-            if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
-                    && !isHardwareResourcesAvailableForScan(settings)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
-            }
-            if (!isSettingsAndFilterComboAllowed(settings, filters)) {
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
-            if (!mAdapter.isOffloadedScanBatchingSupported()
-                    && settings.getReportDelayMillis() > 0) {
-                Log.w(TAG, "Batch scan requested but not supported");
-                return postCallbackErrorOrReturn(
-                        callback, ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED);
-            }
-            // If no filters are provided, initialize an empty list to simplify downstream logic
-            if (filters == null) {
-                filters = new ArrayList<>();
-            }
-            if (callback != null) {
+        if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
+                && !isHardwareResourcesAvailableForScan(settings)) {
+            return postCallbackErrorOrReturn(
+                    callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
+        }
+        // If no filters are provided, initialize an empty list to simplify downstream logic
+        filters = requireNonNullElse(filters, Collections.emptyList());
+
+        if (callback != null) {
+            synchronized (mLeScanClients) {
+                if (mLeScanClients.containsKey(callback)) {
+                    return postCallbackErrorOrReturn(
+                            callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
+                }
                 new BleScanCallbackWrapper(scan, filters, settings, workSource, callback)
                         .registerAndStartScan();
-            } else {
-                if (Flags.checkScanHardwareResourcesAvailabilityInBinder()) {
-                    try {
-                        return scan.registerPiAndStartScanWithReturn(
-                                callbackIntent, settings, filters, mSource);
-                    } catch (RemoteException e) {
-                        return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
-                    }
-                } else {
-                    try {
-                        scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
-                    } catch (RemoteException e) {
-                        return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
-                    }
-                }
             }
+            return ScanCallback.NO_ERROR;
         }
-        return ScanCallback.NO_ERROR;
+        try {
+            if (Flags.checkScanHardwareResourcesAvailabilityInBinder()) {
+                return scan.registerPiAndStartScanWithReturn(
+                        callbackIntent, settings, filters, mSource);
+            } else {
+                return scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
+            }
+        } catch (RemoteException e) {
+            return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+        }
     }
 
     /** Stops an ongoing Bluetooth LE scan. */
@@ -652,39 +630,6 @@ public final class BluetoothLeScanner {
 
     private void postCallbackError(final ScanCallback callback, final int errorCode) {
         executeFromBinder(mHandler::post, () -> callback.onScanFailed(errorCode));
-    }
-
-    private boolean isSettingsConfigAllowedForScan(ScanSettings settings) {
-        if (mAdapter.isOffloadedFilteringSupported()) {
-            return true;
-        }
-        final int callbackType = settings.getCallbackType();
-        // Only support regular scan if no offloaded filter support.
-        if (callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES
-                && settings.getReportDelayMillis() == 0) {
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean isSettingsAndFilterComboAllowed(
-            ScanSettings settings, List<ScanFilter> filterList) {
-        final int callbackType = settings.getCallbackType();
-        // If onlost/onfound is requested, a non-empty filter is expected
-        if ((callbackType
-                        & (ScanSettings.CALLBACK_TYPE_FIRST_MATCH
-                                | ScanSettings.CALLBACK_TYPE_MATCH_LOST))
-                != 0) {
-            if (filterList == null) {
-                return false;
-            }
-            for (ScanFilter filter : filterList) {
-                if (filter.isAllFieldsEmpty()) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
