@@ -392,17 +392,13 @@ tSDP_DISC_REC* SDP_FindServiceInDb(const tSDP_DISCOVERY_DB* p_db, uint16_t servi
       if ((p_attr->attr_id == ATTR_ID_SERVICE_CLASS_ID_LIST) &&
           (SDP_DISC_ATTR_TYPE(p_attr->attr_len_type) == DATA_ELE_SEQ_DESC_TYPE)) {
         for (p_sattr = p_attr->attr_value.v.p_sub_attr; p_sattr; p_sattr = p_sattr->p_next_attr) {
-          if ((SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE) &&
-              (SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) == 2)) {
-            log::verbose("SDP_FindServiceInDb - p_sattr value = 0x{:x} serviceuuid = 0x{:x}",
-                         p_sattr->attr_value.v.u16, service_uuid);
-            if (service_uuid == UUID_SERVCLASS_HDP_PROFILE) {
-              if ((p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SOURCE) ||
-                  (p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SINK)) {
-                log::verbose("SDP_FindServiceInDb found HDP source or sink\n");
-                return p_rec;
-              }
-            }
+          if (SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE &&
+              SDP_DISC_ATTR_LEN(p_sattr->attr_len_type) == 2 &&
+              service_uuid == UUID_SERVCLASS_HDP_PROFILE &&
+              (p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SOURCE ||
+               p_sattr->attr_value.v.u16 == UUID_SERVCLASS_HDP_SINK)) {
+            log::verbose("SDP_FindServiceInDb found HDP source or sink\n");
+            return p_rec;
           }
 
           if (SDP_DISC_ATTR_TYPE(p_sattr->attr_len_type) == UUID_DESC_TYPE &&
