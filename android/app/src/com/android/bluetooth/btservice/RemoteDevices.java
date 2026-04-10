@@ -21,7 +21,6 @@ import static android.bluetooth.BluetoothDevice.BATTERY_LEVEL_UNKNOWN;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_BREDR;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.toAnonymizedAddress;
@@ -2215,7 +2214,7 @@ public class RemoteDevices {
             Log.e(TAG, "onHeadsetConnectionStateChanged() remote device is null");
             return;
         }
-        if (toState == STATE_DISCONNECTED && !hasBatteryService(device)) {
+        if (toState == STATE_DISCONNECTED) {
             resetBatteryLevel(device, /* isBas= */ false);
         }
     }
@@ -2424,14 +2423,6 @@ public class RemoteDevices {
         return batteryLevel * 100 / (numberOfLevels - 1);
     }
 
-    @VisibleForTesting
-    boolean hasBatteryService(BluetoothDevice device) {
-        return mAdapterService
-                .getBatteryService()
-                .map(battery -> battery.getConnectionState(device) == STATE_CONNECTED)
-                .orElse(false);
-    }
-
     /** Handles headset client connection state change event. */
     public void handleHeadsetClientConnectionStateChanged(
             BluetoothDevice device, int fromState, int toState) {
@@ -2444,7 +2435,7 @@ public class RemoteDevices {
             Log.e(TAG, "onHeadsetClientConnectionStateChanged() remote device is null");
             return;
         }
-        if (toState == STATE_DISCONNECTED && !hasBatteryService(device)) {
+        if (toState == STATE_DISCONNECTED) {
             resetBatteryLevel(device, /* isBas= */ false);
         }
     }

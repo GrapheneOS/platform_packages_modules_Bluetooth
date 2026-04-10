@@ -262,38 +262,12 @@ public class RemoteDevicesTest {
         // .BATTERY_LEVEL_UNKNOWN
         mRemoteDevices.onHeadsetConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mAdapterService).getBatteryService();
         verifyBatteryLevelUpdate(BluetoothDevice.BATTERY_LEVEL_UNKNOWN);
 
         // Verify that updating battery level triggers ACTION_BATTERY_LEVEL_CHANGED intent again
         mRemoteDevices.updateBatteryLevel(mDevice, batteryLevel, /* fromBas= */ false);
         verifyBatteryLevelUpdate(batteryLevel);
 
-        verifyNoMoreInteractions(mAdapterService);
-    }
-
-    @Test
-    public void testOnHeadsetStateChangeWithBatteryService_NotResetBatteryLevel() {
-        int batteryLevel = 10;
-
-        makeBatteryServiceAvailable(mDevice);
-        assertThat(mRemoteDevices.hasBatteryService(mDevice)).isTrue();
-        verify(mAdapterService).getBatteryService();
-
-        // Verify that updating battery level triggers ACTION_BATTERY_LEVEL_CHANGED intent
-        mRemoteDevices.updateBatteryLevel(mDevice, batteryLevel, /* fromBas= */ false);
-        verifyBatteryLevelUpdate(batteryLevel);
-
-        // Verify that battery level is not reset
-        mRemoteDevices.onHeadsetConnectionStateChanged(
-                mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mAdapterService, times(2)).getBatteryService();
-
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNotNull();
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice).getBatteryLevel())
-                .isEqualTo(batteryLevel);
-
-        doReturn(Optional.empty()).when(mAdapterService).getBatteryService();
         verifyNoMoreInteractions(mAdapterService);
     }
 
@@ -500,7 +474,6 @@ public class RemoteDevicesTest {
         // .BATTERY_LEVEL_UNKNOWN
         mRemoteDevices.onHeadsetClientConnectionStateChanged(
                 mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mAdapterService).getBatteryService();
         verifyBatteryLevelUpdate(BluetoothDevice.BATTERY_LEVEL_UNKNOWN);
 
         // Verify that updating battery level triggers ACTION_BATTERY_LEVEL_CHANGED intent again
@@ -511,41 +484,11 @@ public class RemoteDevicesTest {
     }
 
     @Test
-    public void testHeadsetClientDisconnectedWithBatteryService_NotResetBatteryLevel() {
-        int batteryLevel = 10;
-
-        makeBatteryServiceAvailable(mDevice);
-        assertThat(mRemoteDevices.hasBatteryService(mDevice)).isTrue();
-        verify(mAdapterService).getBatteryService();
-
-        // Verify that device property is null initially
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
-
-        // Verify that updating battery level triggers ACTION_BATTERY_LEVEL_CHANGED intent
-        mRemoteDevices.updateBatteryLevel(mDevice, batteryLevel, /* fromBas= */ false);
-        verifyBatteryLevelUpdate(batteryLevel);
-
-        // Verify that battery level is not reset.
-        mRemoteDevices.onHeadsetClientConnectionStateChanged(
-                mDevice, STATE_DISCONNECTING, STATE_DISCONNECTED);
-        verify(mAdapterService, times(2)).getBatteryService();
-
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNotNull();
-        assertThat(mRemoteDevices.getDeviceProperties(mDevice).getBatteryLevel())
-                .isEqualTo(batteryLevel);
-
-        doReturn(Optional.empty()).when(mAdapterService).getBatteryService();
-        verifyNoMoreInteractions(mAdapterService);
-    }
-
-    @Test
     public void testUpdateBatteryLevelWithBas_overridesHfpBatteryLevel() {
         int batteryLevelHfp = 10;
         int batteryLevelBas = 15;
 
         makeBatteryServiceAvailable(mDevice);
-        assertThat(mRemoteDevices.hasBatteryService(mDevice)).isTrue();
-        verify(mAdapterService).getBatteryService();
 
         // Verify that device property is null initially
         assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
@@ -577,8 +520,6 @@ public class RemoteDevicesTest {
         int batteryLevelHfp2 = 20;
 
         makeBatteryServiceAvailable(mDevice);
-        assertThat(mRemoteDevices.hasBatteryService(mDevice)).isTrue();
-        verify(mAdapterService).getBatteryService();
 
         // Verify that device property is null initially
         assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
@@ -626,8 +567,6 @@ public class RemoteDevicesTest {
         int batteryLevel = 10;
 
         makeBatteryServiceAvailable(mDevice);
-        assertThat(mRemoteDevices.hasBatteryService(mDevice)).isTrue();
-        verify(mAdapterService).getBatteryService();
 
         // Verify that device property is null initially
         assertThat(mRemoteDevices.getDeviceProperties(mDevice)).isNull();
