@@ -161,6 +161,7 @@ public class BluetoothManagerService {
     private final ContentResolver mContentResolver;
     private final Context mContext;
     private final Looper mLooper;
+    private final boolean mIsDirectSwitchEnabled = Flags.systemServerDirectSwitch();
 
     private final String mHciInstanceName;
     private AutoOn mAutoOn;
@@ -404,7 +405,7 @@ public class BluetoothManagerService {
     }
 
     void onUserSwitching(UserHandle userHandle) {
-        if (Flags.systemServerDirectSwitch()) {
+        if (mIsDirectSwitchEnabled) {
             Log.d(TAG, "onUserSwitching(" + userHandle + ") -- Direct switch");
             handleSwitchUser(userHandle);
             return;
@@ -1051,7 +1052,7 @@ public class BluetoothManagerService {
     @VisibleForTesting
     void handleSwitchUser(UserHandle nextUser) {
         Log.d(TAG, "handleSwitchUser(" + nextUser + ")");
-        if (Flags.systemServerDirectSwitch()) {
+        if (mIsDirectSwitchEnabled) {
             if (mUser.equals(nextUser) && mState.oneOf(State.TURNING_ON)) {
                 // When shutting down, we must complete the switch in order to restart, else we skip
                 Log.d(TAG, "handleSwitchUser: nothing to do - fast switch on " + mUser);
@@ -1109,7 +1110,7 @@ public class BluetoothManagerService {
     }
 
     private void sendBluetoothServiceDownCallback() {
-        if (Flags.systemServerDirectSwitch() && isBinding()) {
+        if (mIsDirectSwitchEnabled && isBinding()) {
             // No need to call onBluetoothServiceDown if the service was never up
             return;
         }
@@ -1377,7 +1378,7 @@ public class BluetoothManagerService {
 
         mActiveLogs.add(ENABLE_DISABLE_REASON_USER_SWITCH, false);
 
-        if (Flags.systemServerDirectSwitch()) {
+        if (mIsDirectSwitchEnabled) {
             switch (mState.get()) {
                 case State.ON -> onToBleOn();
                 case State.BLE_ON -> bleOnToOff();
@@ -1401,7 +1402,7 @@ public class BluetoothManagerService {
     }
 
     private void executeUserSwitch(UserHandle nextUser) {
-        if (Flags.systemServerDirectSwitch()) {
+        if (mIsDirectSwitchEnabled) {
             mUser = nextUser;
             Log.i(TAG, "executeUserSwitch: Active user is " + mUser);
             mQuietEnable = false;
@@ -1576,15 +1577,15 @@ public class BluetoothManagerService {
             // When Bluetooth was not yet bound, prevent binding to complete
             Log.d(TAG, "bleTurningOnToOff: Cancel binding");
             mContext.unbindService(mConnection);
-            if (!Flags.systemServerDirectSwitch()) {
+            if (!mIsDirectSwitchEnabled) {
                 mHandler.removeMessages(MESSAGE_BLUETOOTH_SERVICE_CONNECTED);
             }
         }
-        if (!Flags.systemServerDirectSwitch()) {
+        if (!mIsDirectSwitchEnabled) {
             mHandler.removeMessages(MESSAGE_BLUETOOTH_STATE_CHANGE);
         }
         bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
-        if (Flags.systemServerDirectSwitch()) {
+        if (mIsDirectSwitchEnabled) {
             mHandler.removeMessages(MESSAGE_TIMEOUT_BIND);
             mHandler.removeMessages(MESSAGE_BLUETOOTH_STATE_CHANGE);
             mHandler.removeMessages(MESSAGE_BLUETOOTH_SERVICE_CONNECTED);
@@ -1676,12 +1677,12 @@ public class BluetoothManagerService {
         }
 
         if (mPendingUser != null) {
-            if (!Flags.systemServerDirectSwitch()) {
+            if (!mIsDirectSwitchEnabled) {
                 mHandler.removeCallbacksAndMessages(ON_SWITCH_USER_TOKEN);
             }
             if (!mPendingUser.equals(mUser)) {
                 Log.d(TAG, header + "Resume user switch to " + mPendingUser);
-                if (Flags.systemServerDirectSwitch()) {
+                if (mIsDirectSwitchEnabled) {
                     onToBleOn();
                 } else {
                     prepareUserSwitch(mPendingUser);
@@ -1698,14 +1699,14 @@ public class BluetoothManagerService {
     private void actionWhenBluetoothReachStateOff(int prevState) {
         String header = "actionWhenBluetoothReachStateOff(): ";
 
-        if (mPendingUser != null && Flags.systemServerDirectSwitch()) {
+        if (mPendingUser != null && mIsDirectSwitchEnabled) {
             Log.d(TAG, header + "Resume user switch to " + mPendingUser);
             UserHandle nextUser = mPendingUser;
             mPendingUser = null;
             executeUserSwitch(nextUser);
             return;
         }
-        if (mPendingUser != null && !Flags.systemServerDirectSwitch()) {
+        if (mPendingUser != null && !mIsDirectSwitchEnabled) {
             Log.d(TAG, header + "Resume user switch to " + mPendingUser);
             mHandler.removeCallbacksAndMessages(ON_SWITCH_USER_TOKEN);
             // Once everything is done finish the user switch if present
