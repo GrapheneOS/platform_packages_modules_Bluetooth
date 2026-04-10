@@ -214,3 +214,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "release_non_conference_active_call"
+    namespace: "bluetooth"
+    description: "release non-conference active call on AT+CHLD=1"
+    bug: "501288009"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
