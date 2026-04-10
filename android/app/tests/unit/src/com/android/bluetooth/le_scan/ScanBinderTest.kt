@@ -406,7 +406,7 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
 
-        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
+        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
         verify(scanController).registerPiAndStartScan(eq(intent), eq(settings), any(), eq(source))
     }
@@ -419,7 +419,7 @@ class ScanBinderTest {
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
 
-        val result = binder.registerPiAndStartScanWithReturn(intent, settings, listOf(), source)
+        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
         assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
         verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
     }
