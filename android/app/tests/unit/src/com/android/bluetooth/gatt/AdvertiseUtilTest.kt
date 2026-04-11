@@ -26,14 +26,14 @@ import java.util.UUID
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Test cases for [AdvertiseHelper]. */
+/** Test cases for [AdvertiseUtil]. */
 @SmallTest
 @RunWith(AndroidJUnit4::class)
-class AdvertiseHelperTest {
+class AdvertiseUtilTest {
 
     @Test
     fun advertiseDataToBytes() {
-        val emptyBytes = AdvertiseHelper.advertiseDataToBytes(null, "")
+        val emptyBytes = AdvertiseUtil.advertiseDataToBytes(null, "")
         assertThat(emptyBytes.size).isEqualTo(0)
 
         val manufacturerId = 1
@@ -53,19 +53,18 @@ class AdvertiseHelperTest {
         val deviceName = "TestDeviceName"
         val expectedAdvDataBytesLength = 86
 
-        val advDataBytes = AdvertiseHelper.advertiseDataToBytes(advertiseData, deviceName)
+        val advDataBytes = AdvertiseUtil.advertiseDataToBytes(advertiseData, deviceName)
         assertThat(advDataBytes.size).isEqualTo(expectedAdvDataBytesLength)
 
         val deviceNameLong = "TestDeviceNameLongTestDeviceName"
         val expectedAdvDataBytesLongNameLength = 98
 
-        val advDataBytesLongName =
-            AdvertiseHelper.advertiseDataToBytes(advertiseData, deviceNameLong)
+        val advDataBytesLongName = AdvertiseUtil.advertiseDataToBytes(advertiseData, deviceNameLong)
         assertThat(advDataBytesLongName.size).isEqualTo(expectedAdvDataBytesLongNameLength)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun checkLength_withGT255_throwsException() {
-        AdvertiseHelper.check_length(0X00, 256)
+        AdvertiseUtil.checkLength(0X00, 256)
     }
 }
