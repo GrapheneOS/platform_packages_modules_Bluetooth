@@ -34,25 +34,13 @@ private const val TAG = GattUtil.TAG_PREFIX + "AdvertiseBinder"
 
 class AdvertiseBinder(
     private val context: Context,
-    private var gattService: GattService?,
-    private var advertiseManager: AdvertiseManager?,
+    internal var gattService: GattService?,
+    internal var advertiseManager: AdvertiseManager?,
 ) : IBluetoothAdvertise.Stub() {
 
     fun cleanup() {
         gattService = null
         advertiseManager = null
-    }
-
-    @RequiresPermission(BLUETOOTH_ADVERTISE)
-    private fun withManagerRunOnAdvertiseThread(
-        source: AttributionSource,
-        block: AdvertiseManager.() -> Unit,
-    ) {
-        val gatt = gattService ?: return
-        val manager = advertiseManager ?: return
-        if (!gatt.checkProfileAvailable(TAG)) return
-        if (!gatt.enforceAdvertisePermissionForDataDelivery(source, TAG)) return
-        manager.doOnAdvertiseThread { manager.block() }
     }
 
     override fun startAdvertisingSet(
@@ -75,7 +63,7 @@ class AdvertiseBinder(
             context.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         }
 
-        withManagerRunOnAdvertiseThread(source) {
+        withManagerPost(source) {
             startAdvertisingSet(
                 parameters,
                 advertiseData,
@@ -92,12 +80,12 @@ class AdvertiseBinder(
     }
 
     override fun stopAdvertisingSet(callback: IAdvertisingSetCallback, source: AttributionSource) {
-        withManagerRunOnAdvertiseThread(source) { stopAdvertisingSet(callback) }
+        withManagerPost(source) { stopAdvertisingSet(callback) }
     }
 
     override fun getOwnAddress(advertiserId: Int, source: AttributionSource) {
         context.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
-        withManagerRunOnAdvertiseThread(source) { getOwnAddress(advertiserId) }
+        withManagerPost(source) { getOwnAddress(advertiserId) }
     }
 
     override fun enableAdvertisingSet(
@@ -107,7 +95,7 @@ class AdvertiseBinder(
         maxExtAdvEvents: Int,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) {
+        withManagerPost(source) {
             enableAdvertisingSet(advertiserId, enable, duration, maxExtAdvEvents, source)
         }
     }
@@ -117,7 +105,7 @@ class AdvertiseBinder(
         data: AdvertiseData?,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) { setAdvertisingData(advertiserId, data) }
+        withManagerPost(source) { setAdvertisingData(advertiserId, data) }
     }
 
     override fun setScanResponseData(
@@ -125,7 +113,7 @@ class AdvertiseBinder(
         data: AdvertiseData?,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) { setScanResponseData(advertiserId, data) }
+        withManagerPost(source) { setScanResponseData(advertiserId, data) }
     }
 
     override fun setAdvertisingParameters(
@@ -139,9 +127,7 @@ class AdvertiseBinder(
         ) {
             context.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         }
-        withManagerRunOnAdvertiseThread(source) {
-            setAdvertisingParameters(advertiserId, parameters)
-        }
+        withManagerPost(source) { setAdvertisingParameters(advertiserId, parameters) }
     }
 
     override fun setPeriodicAdvertisingParameters(
@@ -149,9 +135,7 @@ class AdvertiseBinder(
         parameters: PeriodicAdvertisingParameters?,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) {
-            setPeriodicAdvertisingParameters(advertiserId, parameters)
-        }
+        withManagerPost(source) { setPeriodicAdvertisingParameters(advertiserId, parameters) }
     }
 
     override fun setPeriodicAdvertisingData(
@@ -159,7 +143,7 @@ class AdvertiseBinder(
         data: AdvertiseData?,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) { setPeriodicAdvertisingData(advertiserId, data) }
+        withManagerPost(source) { setPeriodicAdvertisingData(advertiserId, data) }
     }
 
     override fun setPeriodicAdvertisingEnable(
@@ -167,8 +151,18 @@ class AdvertiseBinder(
         enable: Boolean,
         source: AttributionSource,
     ) {
-        withManagerRunOnAdvertiseThread(source) {
-            setPeriodicAdvertisingEnable(advertiserId, enable)
-        }
+        withManagerPost(source) { setPeriodicAdvertisingEnable(advertiserId, enable) }
     }
+}
+
+@RequiresPermission(BLUETOOTH_ADVERTISE)
+private fun AdvertiseBinder.withManagerPost(
+    source: AttributionSource,
+    block: AdvertiseManager.() -> Unit,
+) {
+    val gatt = gattService ?: return
+    val manager = advertiseManager ?: return
+    if (!gatt.checkProfileAvailable(TAG)) return
+    if (!gatt.enforceAdvertisePermissionForDataDelivery(source, TAG)) return
+    manager.doOnAdvertiseThread { manager.block() }
 }
