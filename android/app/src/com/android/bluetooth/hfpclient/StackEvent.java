@@ -24,9 +24,6 @@ import android.bluetooth.BluetoothDevice;
 import com.android.internal.annotations.VisibleForTesting;
 
 class StackEvent {
-    // Type of event that signifies a native event and consumed by state machine
-    public static final int STACK_EVENT = 100;
-
     // Event types for STACK_EVENT message (coming from native)
     public static final int EVENT_TYPE_NONE = 0;
     public static final int EVENT_TYPE_CONNECTION_STATE_CHANGED = 1;

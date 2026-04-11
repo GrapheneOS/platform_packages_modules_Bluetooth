@@ -216,15 +216,12 @@ public class HeadsetClientService extends ConnectableProfile {
                             synchronized (mStateMachineMap) {
                                 for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
                                     if (sm != null) {
-                                        sm.sendMessage(
-                                                HeadsetClientStateMachine.SET_SPEAKER_VOLUME,
-                                                streamValue);
+                                        sm.onVolumeChanged(streamValue);
                                     }
                                 }
                             }
                         }
                     } else if (action.equals(Intent.ACTION_BATTERY_CHANGED)) {
-                        int batteryIndicatorID = 2;
                         int batteryLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0);
 
                         if (batteryLevel == mLastBatteryLevel) {
@@ -238,10 +235,7 @@ public class HeadsetClientService extends ConnectableProfile {
                         synchronized (mStateMachineMap) {
                             for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
                                 if (sm != null) {
-                                    sm.sendMessage(
-                                            HeadsetClientStateMachine.SEND_BIEV,
-                                            batteryIndicatorID,
-                                            batteryLevel);
+                                    sm.onBatteryLevelChanged(batteryLevel);
                                 }
                             }
                         }
@@ -283,7 +277,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        sm.sendMessage(HeadsetClientStateMachine.CONNECT);
+        sm.connect();
         return true;
     }
 
@@ -306,7 +300,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        sm.sendMessage(HeadsetClientStateMachine.DISCONNECT);
+        sm.disconnect();
         return true;
     }
 
@@ -399,7 +393,7 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED) {
             return false;
         }
-        sm.sendMessage(HeadsetClientStateMachine.VOICE_RECOGNITION_START);
+        sm.startVoiceRecognition();
         return true;
     }
 
@@ -413,7 +407,7 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED) {
             return false;
         }
-        sm.sendMessage(HeadsetClientStateMachine.VOICE_RECOGNITION_STOP);
+        sm.stopVoiceRecognition();
         return true;
     }
 
@@ -510,7 +504,7 @@ public class HeadsetClientService extends ConnectableProfile {
         if (sm.isAudioOn()) {
             return false;
         }
-        sm.sendMessage(HeadsetClientStateMachine.CONNECT_AUDIO);
+        sm.connectAudio();
         return true;
     }
 
@@ -524,7 +518,7 @@ public class HeadsetClientService extends ConnectableProfile {
         if (!sm.isAudioOn()) {
             return false;
         }
-        sm.sendMessage(HeadsetClientStateMachine.DISCONNECT_AUDIO);
+        sm.disconnectAudio();
         return true;
     }
 
@@ -539,12 +533,11 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
             return false;
         }
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.HOLD_CALL);
-        sm.sendMessage(msg);
+        sm.holdCall();
         return true;
     }
 
-    boolean acceptCall(BluetoothDevice device, int flag) {
+    boolean acceptCall(BluetoothDevice device, int policy) {
         /* Phone calls from a single device are supported, hang up any calls on the other phone */
         synchronized (mStateMachineMap) {
             for (Map.Entry<BluetoothDevice, HeadsetClientStateMachine> entry :
@@ -552,6 +545,7 @@ public class HeadsetClientService extends ConnectableProfile {
                 if (entry.getValue() == null || entry.getKey().equals(device)) {
                     continue;
                 }
+
                 int connectionState = entry.getValue().getConnectionState();
                 Log.d(
                         TAG,
@@ -560,12 +554,11 @@ public class HeadsetClientService extends ConnectableProfile {
                                 + ". Possibly disconnecting on "
                                 + entry.getValue());
                 if (connectionState == STATE_CONNECTED) {
-                    entry.getValue()
-                            .obtainMessage(HeadsetClientStateMachine.TERMINATE_CALL)
-                            .sendToTarget();
+                    entry.getValue().terminateCall(/* uuid= */ null);
                 }
             }
         }
+
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
@@ -576,9 +569,7 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED) {
             return false;
         }
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.ACCEPT_CALL);
-        msg.arg1 = flag;
-        sm.sendMessage(msg);
+        sm.acceptCall(policy);
         return true;
     }
 
@@ -594,8 +585,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.REJECT_CALL);
-        sm.sendMessage(msg);
+        sm.rejectCall();
         return true;
     }
 
@@ -611,13 +601,11 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.TERMINATE_CALL);
-        msg.obj = uuid;
-        sm.sendMessage(msg);
+        sm.terminateCall(uuid);
         return true;
     }
 
-    boolean enterPrivateMode(BluetoothDevice device, int index) {
+    boolean enterPrivateMode(BluetoothDevice device, int callIndex) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {
             Log.e(TAG, "SM does not exist for device " + device);
@@ -629,9 +617,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.ENTER_PRIVATE_MODE);
-        msg.arg1 = index;
-        sm.sendMessage(msg);
+        sm.enterPrivateMode(callIndex);
         return true;
     }
 
@@ -656,19 +642,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return null;
         }
 
-        HfpClientCall call =
-                new HfpClientCall(
-                        device,
-                        HeadsetClientStateMachine.HF_ORIGINATED_CALL_ID,
-                        HfpClientCall.CALL_STATE_DIALING,
-                        number,
-                        false /* multiparty */,
-                        true /* outgoing */,
-                        sm.getInBandRing());
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.DIAL_NUMBER);
-        msg.obj = call;
-        sm.sendMessage(msg);
-        return call;
+        return sm.dial(number);
     }
 
     boolean sendDTMF(BluetoothDevice device, byte code) {
@@ -682,9 +656,8 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
             return false;
         }
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.SEND_DTMF);
-        msg.arg1 = code;
-        sm.sendMessage(msg);
+
+        sm.sendDtmf(code);
         return true;
     }
 
@@ -713,8 +686,8 @@ public class HeadsetClientService extends ConnectableProfile {
         if (connectionState != STATE_CONNECTED && connectionState != STATE_CONNECTING) {
             return false;
         }
-        Message msg = sm.obtainMessage(HeadsetClientStateMachine.EXPLICIT_CALL_TRANSFER);
-        sm.sendMessage(msg);
+
+        sm.transferCall();
         return true;
     }
 
@@ -731,10 +704,7 @@ public class HeadsetClientService extends ConnectableProfile {
             return false;
         }
 
-        Message msg =
-                sm.obtainMessage(
-                        HeadsetClientStateMachine.SEND_VENDOR_AT_COMMAND, vendorId, 0, atCommand);
-        sm.sendMessage(msg);
+        sm.sendVendorAtCommand(vendorId, atCommand);
         return true;
     }
 
@@ -788,7 +758,7 @@ public class HeadsetClientService extends ConnectableProfile {
             throw new IllegalStateException(
                     "State machine not found for stack event: " + stackEvent);
         }
-        sm.sendMessage(StackEvent.STACK_EVENT, stackEvent);
+        sm.onStackEvent(stackEvent);
     }
 
     private static boolean isConnectionEvent(StackEvent stackEvent) {
@@ -936,13 +906,10 @@ public class HeadsetClientService extends ConnectableProfile {
 
     protected void updateBatteryLevel() {
         int batteryLevel = mBatteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        int batteryIndicatorID = 2;
-
         synchronized (mStateMachineMap) {
             for (HeadsetClientStateMachine sm : mStateMachineMap.values()) {
                 if (sm != null) {
-                    sm.sendMessage(
-                            HeadsetClientStateMachine.SEND_BIEV, batteryIndicatorID, batteryLevel);
+                    sm.onBatteryLevelChanged(batteryLevel);
                 }
             }
         }

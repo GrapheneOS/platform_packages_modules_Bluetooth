@@ -86,36 +86,37 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class HeadsetClientStateMachine extends StateMachine {
     private static final String TAG = HeadsetClientStateMachine.class.getSimpleName();
 
-    static final int NO_ACTION = 0;
-    static final int IN_BAND_RING_ENABLED = 1;
-
     // external actions
-    public static final int AT_OK = 0;
-    public static final int CONNECT = 1;
-    public static final int DISCONNECT = 2;
-    public static final int CONNECT_AUDIO = 3;
-    public static final int DISCONNECT_AUDIO = 4;
-    public static final int VOICE_RECOGNITION_START = 5;
-    public static final int VOICE_RECOGNITION_STOP = 6;
-    public static final int SET_MIC_VOLUME = 7;
-    public static final int SET_SPEAKER_VOLUME = 8;
-    public static final int DIAL_NUMBER = 10;
-    public static final int ACCEPT_CALL = 12;
-    public static final int REJECT_CALL = 13;
-    public static final int HOLD_CALL = 14;
-    public static final int TERMINATE_CALL = 15;
-    public static final int ENTER_PRIVATE_MODE = 16;
-    public static final int SEND_DTMF = 17;
-    public static final int EXPLICIT_CALL_TRANSFER = 18;
-    public static final int DISABLE_NREC = 20;
-    public static final int SEND_VENDOR_AT_COMMAND = 21;
-    public static final int SEND_BIEV = 22;
-    public static final int SEND_ANDROID_AT_COMMAND = 23;
+    static final int AT_OK = 0;
+    static final int CONNECT = 1;
+    static final int DISCONNECT = 2;
+    static final int CONNECT_AUDIO = 3;
+    static final int DISCONNECT_AUDIO = 4;
+    static final int VOICE_RECOGNITION_START = 5;
+    static final int VOICE_RECOGNITION_STOP = 6;
+    static final int SET_MIC_VOLUME = 7;
+    static final int SET_SPEAKER_VOLUME = 8;
+    static final int DIAL_NUMBER = 10;
+    static final int ACCEPT_CALL = 12;
+    static final int REJECT_CALL = 13;
+    static final int HOLD_CALL = 14;
+    static final int TERMINATE_CALL = 15;
+    static final int ENTER_PRIVATE_MODE = 16;
+    static final int SEND_DTMF = 17;
+    static final int EXPLICIT_CALL_TRANSFER = 18;
+    static final int DISABLE_NREC = 20;
+    static final int SEND_VENDOR_AT_COMMAND = 21;
+    static final int SEND_BIEV = 22;
+    static final int SEND_ANDROID_AT_COMMAND = 23;
+    static final int SET_AUDIO_POLICY = 24;
+    static final int SET_LEGACY_AUDIO_ROUTE = 25;
+    static final int STACK_EVENT = 100;
 
     // internal actions
     @VisibleForTesting static final int QUERY_CURRENT_CALLS = 50;
@@ -123,9 +124,6 @@ public class HeadsetClientStateMachine extends StateMachine {
     @VisibleForTesting static final int SUBSCRIBER_INFO = 52;
     @VisibleForTesting static final int CONNECTING_TIMEOUT = 53;
     @VisibleForTesting static final int DISCONNECTING_TIMEOUT = 54;
-
-    // special action to handle terminating specific call from multiparty call
-    static final int TERMINATE_SPECIFIC_CALL = 53;
 
     // Timeouts.
     @VisibleForTesting static final int CONNECTING_TIMEOUT_MS = 10000; // 10s
@@ -270,10 +268,28 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     // -------------------------------------------------------------------------------------------//
+    // EVENTS FROM SERVICE                                                                        //
+    // -------------------------------------------------------------------------------------------//
+
+    public void onVolumeChanged(int volume) {
+        sendMessage(SET_SPEAKER_VOLUME, volume);
+    }
+
+    public void onBatteryLevelChanged(int level) {
+        sendMessage(SEND_BIEV, /* Battery Indicator */ 2, level);
+    }
+
+    public void onStackEvent(StackEvent event) {
+        sendMessage(STACK_EVENT, event);
+    }
+
+    // -------------------------------------------------------------------------------------------//
     // PUBLIC INTERFACES                                                                          //
     // -------------------------------------------------------------------------------------------//
 
-    boolean isConnected() {
+    // Connection State
+
+    public synchronized boolean isConnected() {
         return (mCurrentState == mConnected || mCurrentState == mAudioOn);
     }
 
@@ -295,20 +311,28 @@ public class HeadsetClientStateMachine extends StateMachine {
         return STATE_DISCONNECTED;
     }
 
+    public void connect() {
+        sendMessage(CONNECT);
+    }
+
+    public void disconnect() {
+        sendMessage(DISCONNECT);
+    }
+
+    // Audio Policy
+
     public int getAudioPolicyRemoteSupported() {
         return mAudioPolicyRemoteSupported;
     }
 
-     /**
+    /**
      * sets the {@link BluetoothSinkAudioPolicy} object device and send to the remote device using
      * Android specific AT commands.
      *
      * @param policies to be set policies
      */
     public void setAudioPolicy(BluetoothSinkAudioPolicy policies) {
-        debug("setAudioPolicy(policies=" + policies +")");
-        mAudioRoutePolicy.setAudioPolicy(policies);
-        sendAudioRoutePolicy();
+        sendMessage(SET_AUDIO_POLICY, policies);
     }
 
     public BluetoothSinkAudioPolicy getAudioPolicy() {
@@ -316,28 +340,97 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     public void setLegacyAudioRouteAllowed(boolean allowed) {
-        debug("setLegacyAudioRouteAllowed(allowed=" + allowed +")");
-        mAudioRoutePolicy.setLegacyAudioRouteAllowed(allowed);
-        sendAudioRoutePolicy();
+        sendMessage(SET_LEGACY_AUDIO_ROUTE, allowed ? 1 : 0);
     }
 
     public boolean getLegacyAudioRouteAllowed() {
         return mAudioRoutePolicy.isLegacyAudioRouteAllowed();
     }
 
-    boolean isAudioOn() {
+    // Audio State
+
+    public synchronized boolean isAudioOn() {
         return (mCurrentState == mAudioOn);
     }
 
-    synchronized int getAudioState() {
+    public synchronized int getAudioState() {
         return mAudioState;
     }
 
-    public List<HfpClientCall> getCurrentCalls() {
+    public boolean isInBandRinging() {
+        return mInBandRing;
+    }
+
+    public void connectAudio() {
+        sendMessage(CONNECT_AUDIO);
+    }
+
+    public void disconnectAudio() {
+        sendMessage(DISCONNECT_AUDIO);
+    }
+
+    // BVRA
+
+    public void startVoiceRecognition() {
+        sendMessage(VOICE_RECOGNITION_START);
+    }
+
+    public void stopVoiceRecognition() {
+        sendMessage(VOICE_RECOGNITION_STOP);
+    }
+
+    // Call Controls
+
+    public HfpClientCall dial(String number) {
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        HeadsetClientStateMachine.HF_ORIGINATED_CALL_ID,
+                        HfpClientCall.CALL_STATE_DIALING,
+                        number,
+                        false /* multiparty */,
+                        true /* outgoing */,
+                        mInBandRing);
+
+        sendMessage(DIAL_NUMBER, call);
+        return call;
+    }
+
+    public void sendDtmf(byte code) {
+        sendMessage(SEND_DTMF, code);
+    }
+
+    public void acceptCall(int policy) {
+        sendMessage(ACCEPT_CALL, policy);
+    }
+
+    public void rejectCall() {
+        sendMessage(REJECT_CALL);
+    }
+
+    public void terminateCall(UUID uuid) {
+        sendMessage(TERMINATE_CALL, uuid);
+    }
+
+    public void holdCall() {
+        sendMessage(HOLD_CALL);
+    }
+
+    public void enterPrivateMode(int callIndex) {
+        sendMessage(ENTER_PRIVATE_MODE, callIndex);
+    }
+
+    public void transferCall() {
+        sendMessage(EXPLICIT_CALL_TRANSFER);
+    }
+
+    public synchronized List<HfpClientCall> getCurrentCalls() {
         return new ArrayList<>(mCalls.values());
     }
 
-    public Bundle getCurrentAgEvents() {
+    // AG Indicators, for network state and battery level
+
+    public synchronized Bundle getCurrentAgEvents() {
         Bundle b = new Bundle();
         b.putInt(BluetoothHeadsetClient.EXTRA_NETWORK_STATUS, mIndicatorNetworkState);
         b.putInt(BluetoothHeadsetClient.EXTRA_NETWORK_SIGNAL_STRENGTH, mIndicatorNetworkSignal);
@@ -348,23 +441,9 @@ public class HeadsetClientStateMachine extends StateMachine {
         return b;
     }
 
-    @VisibleForTesting
-    static int getConnectionStateFromAudioState(int audioState) {
-        return switch (audioState) {
-            case BluetoothHeadsetClient.STATE_AUDIO_CONNECTED -> BluetoothAdapter.STATE_CONNECTED;
-            case BluetoothHeadsetClient.STATE_AUDIO_CONNECTING -> BluetoothAdapter.STATE_CONNECTING;
-            case BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED ->
-                    BluetoothAdapter.STATE_DISCONNECTED;
-            default -> BluetoothAdapter.STATE_DISCONNECTED;
-        };
-    }
+    // Supported Features
 
-    // Get if in band ring is currently enabled on device.
-    public boolean getInBandRing() {
-        return mInBandRing;
-    }
-
-    public Bundle getCurrentAgFeaturesBundle() {
+    public synchronized Bundle getCurrentAgFeaturesBundle() {
         Bundle b = new Bundle();
         if ((mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_3WAY)
                 == HeadsetClientHalConstants.PEER_FEAT_3WAY) {
@@ -409,7 +488,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         return b;
     }
 
-    public Set<Integer> getCurrentAgFeatures() {
+    public synchronized Set<Integer> getCurrentAgFeatures() {
         HashSet<Integer> features = new HashSet<>();
 
         if (isSupported(mPeerFeatures, HeadsetClientHalConstants.PEER_FEAT_3WAY)) {
@@ -447,6 +526,12 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     private static boolean isSupported(int bitfield, int mask) {
         return (bitfield & mask) == mask;
+    }
+
+    // Vendor specific AT Commands
+
+    public void sendVendorAtCommand(int vendorId, String atCommand) {
+        sendMessage(SEND_VENDOR_AT_COMMAND, vendorId, 0, atCommand);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -521,7 +606,11 @@ public class HeadsetClientStateMachine extends StateMachine {
                     transitionTo(mConnecting);
                 }
                 case DISCONNECT -> {} // ignore
-                case StackEvent.STACK_EVENT -> {
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
+                case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
                     debug("Stack event type: " + event.type);
                     switch (event.type) {
@@ -542,7 +631,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         // in Disconnected state
         private void processConnectionEvent(int state) {
             switch (state) {
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED:
+                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED -> {
                     warn("HFPClient Connecting from Disconnected state");
                     if (okToConnect(mDevice)) {
                         info("Incoming AG accepted");
@@ -560,13 +649,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                         // No state transition is involved, fire broadcast immediately
                         broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTED);
                     }
-                    break;
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING:
-                case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED:
-                case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTING:
-                default:
-                    info("ignoring state: " + state);
-                    break;
+                }
+                default -> info("ignoring state: " + state);
             }
         }
 
@@ -621,7 +705,11 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             switch (message.what) {
                 case CONNECT, CONNECT_AUDIO, DISCONNECT -> deferMessage(message);
-                case StackEvent.STACK_EVENT -> {
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
+                case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
                     debug("Connecting: event type: " + event.type);
                     switch (event.type) {
@@ -654,7 +742,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 debug("queuedAction:" + mQueuedActions.peek().first);
                             }
                             Pair<Integer, Object> queuedAction = mQueuedActions.poll();
-                            if (queuedAction == null || queuedAction.first == NO_ACTION) {
+                            if (queuedAction == null) {
                                 break;
                             }
                             switch (queuedAction.first) {
@@ -670,7 +758,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 default -> warn("Ignored CMD Result");
                             }
                         }
-
                         case StackEvent.EVENT_TYPE_UNKNOWN_EVENT -> {
                             if (mVendorProcessor.isAndroidAtCommand(event.valueString)
                                     && processAndroidSlcCommand(event.valueString)) {
@@ -679,10 +766,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 error("Unknown event, event=" + event.valueString);
                             }
                         }
-
-                        // case StackEvent.EVENT_TYPE_SUBSCRIBER_INFO:
-                        // case StackEvent.EVENT_TYPE_CURRENT_CALLS:
-                        // case StackEvent.EVENT_TYPE_OPERATOR_NAME:
                         default -> error("Connecting: ignoring stack event: " + event.type);
                     }
                 }
@@ -691,7 +774,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                     warn("Connection timeout");
                     transitionTo(mDisconnected);
                 }
-
                 default -> {
                     warn("Message not handled " + message);
                     return NOT_HANDLED;
@@ -703,11 +785,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         // in Connecting state
         private void processConnectionEvent(int state, int peerFeat, int chldFeat) {
             switch (state) {
-                case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED:
+                case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED -> {
                     transitionTo(mDisconnected);
-                    break;
-
-                case HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED:
+                }
+                case HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED -> {
                     debug("HFPClient Connected from Connecting state");
 
                     mPeerFeatures = peerFeat;
@@ -752,22 +833,18 @@ public class HeadsetClientStateMachine extends StateMachine {
                         warn("Couldn't query Android AT remote supported!");
                         transitionTo(mConnected);
                     }
-                    break;
-
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED:
+                }
+                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED -> {
                     warn("incoming connection event, device: " + mDevice);
                     // No state transition is involved, fire broadcast immediately
                     broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_CONNECTING);
                     broadcastConnectionState(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
-                    break;
-                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING:
+                }
+                case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING -> {
                     /* outgoing connecting started */
                     debug("outgoing connection started, ignore");
-                    break;
-                case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTING:
-                default:
-                    error("Incorrect state: " + state);
-                    break;
+                }
+                default -> error("Incorrect state: " + state);
             }
         }
 
@@ -822,6 +899,10 @@ public class HeadsetClientStateMachine extends StateMachine {
                         transitionTo(mDisconnecting);
                     }
                 }
+                case SET_AUDIO_POLICY -> {
+                    handleSetAudioPolicy((BluetoothSinkAudioPolicy) message.obj);
+                }
+                case SET_LEGACY_AUDIO_ROUTE -> handleSetLegacyAudioRouteAllowed(message.arg1 == 1);
 
                 case CONNECT_AUDIO -> {
                     if (!mNativeInterface.connectAudio(mDevice)) {
@@ -915,12 +996,12 @@ public class HeadsetClientStateMachine extends StateMachine {
                         mCalls.remove(HF_ORIGINATED_CALL_ID);
                     }
                 }
-                case ACCEPT_CALL -> acceptCall(message.arg1);
-                case REJECT_CALL -> rejectCall();
-                case HOLD_CALL -> holdCall();
-                case TERMINATE_CALL -> terminateCall();
-                case ENTER_PRIVATE_MODE -> enterPrivateMode(message.arg1);
-                case EXPLICIT_CALL_TRANSFER -> explicitCallTransfer();
+                case ACCEPT_CALL -> requestAcceptCall(message.arg1);
+                case REJECT_CALL -> requestRejectCall();
+                case HOLD_CALL -> requestHoldCall();
+                case TERMINATE_CALL -> requestTerminateCall((UUID) message.obj);
+                case ENTER_PRIVATE_MODE -> requestEnterPrivateMode(message.arg1);
+                case EXPLICIT_CALL_TRANSFER -> requestExplicitCallTransfer();
                 case SEND_DTMF -> {
                     if (mNativeInterface.sendDtmf(mDevice, (byte) message.arg1)) {
                         addQueuedAction(SEND_DTMF);
@@ -949,7 +1030,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                     }
                     queryCallsStart();
                 }
-                case StackEvent.STACK_EVENT -> {
+                case STACK_EVENT -> {
                     Intent intent = null;
                     StackEvent event = (StackEvent) message.obj;
                     debug("Connected: event type: " + event.type);
@@ -1080,7 +1161,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                             Pair<Integer, Object> queuedAction = mQueuedActions.poll();
 
                             // should not happen but...
-                            if (queuedAction == null || queuedAction.first == NO_ACTION) {
+                            if (queuedAction == null) {
                                 break;
                             }
 
@@ -1126,7 +1207,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                         }
                         case StackEvent.EVENT_TYPE_IN_BAND_RINGTONE -> {
                             intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            mInBandRing = event.valueInt == IN_BAND_RING_ENABLED;
+                            mInBandRing = event.valueInt == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
                             intent.putExtra(
                                     BluetoothHeadsetClient.EXTRA_IN_BAND_RING, event.valueInt);
                             intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
@@ -1199,7 +1280,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
                         event.device = mDevice;
                         event.valueInt = state;
-                        sendMessageDelayed(StackEvent.STACK_EVENT, event, ROUTING_DELAY_MS);
+                        sendMessageDelayed(STACK_EVENT, event, ROUTING_DELAY_MS);
                         break;
                     }
 
@@ -1274,46 +1355,36 @@ public class HeadsetClientStateMachine extends StateMachine {
         public synchronized boolean processMessage(Message message) {
             debug("AudioOn process message: " + message.what);
             switch (message.what) {
-                case DISCONNECT:
+                case DISCONNECT -> {
+                    disconnectSco();
                     deferMessage(message);
+                }
                 /*
-                 * fall through - disconnect audio first then expect
-                 * deferred DISCONNECT message in Connected state
+                 * just disconnect audio and wait for
+                 * StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED, that triggers State
+                 * Machines state changing
                  */
-                case DISCONNECT_AUDIO:
-                    /*
-                     * just disconnect audio and wait for
-                     * StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED, that triggers State
-                     * Machines state changing
-                     */
-                    if (mNativeInterface.disconnectAudio(mDevice)) {
-                        routeHfpAudio(false);
-                        returnAudioFocusIfNecessary();
-                    }
-                    break;
-
-                case HOLD_CALL:
-                    holdCall();
-                    break;
-
-                case StackEvent.STACK_EVENT:
+                case DISCONNECT_AUDIO -> disconnectSco();
+                case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
                     debug("AudioOn: event type: " + event.type);
                     switch (event.type) {
-                        case StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED:
+                        case StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED -> {
                             debug("AudioOn connection state changed" + event.valueInt);
                             processConnectionEvent(message, event.valueInt);
-                            break;
-                        case StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED:
+                        }
+                        case StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED -> {
                             debug("AudioOn audio state changed" + event.valueInt);
                             processAudioEvent(event.valueInt);
-                            break;
-                        default:
+                        }
+                        default -> {
                             return NOT_HANDLED;
+                        }
                     }
-                    break;
-                default:
+                }
+                default -> {
                     return NOT_HANDLED;
+                }
             }
             return HANDLED;
         }
@@ -1349,6 +1420,13 @@ public class HeadsetClientStateMachine extends StateMachine {
             routeHfpAudio(false);
             returnAudioFocusIfNecessary();
             transitionTo(mConnected);
+        }
+
+        private void disconnectSco() {
+            if (mNativeInterface.disconnectAudio(mDevice)) {
+                routeHfpAudio(false);
+                returnAudioFocusIfNecessary();
+            }
         }
 
         @Override
@@ -1402,7 +1480,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                     transitionTo(mDisconnected);
                 }
 
-                case StackEvent.STACK_EVENT -> {
+                case STACK_EVENT -> {
                     StackEvent event = (StackEvent) message.obj;
 
                     switch (event.type) {
@@ -1437,6 +1515,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
+    // -------------------------------------------------------------------------------------------//
+    // SCO MANAGEMENT                                                                             //
+    // -------------------------------------------------------------------------------------------//
+
     synchronized void routeHfpAudio(boolean enable) {
         debug("hfp_enable=" + enable);
         if (enable && !sAudioIsRouted) {
@@ -1448,11 +1530,10 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     // -------------------------------------------------------------------------------------------//
-    // CALL MANAGEMENT                                                                            //
+    // PENDING AT COMMAND MANAGEMENT                                                              //
     // -------------------------------------------------------------------------------------------//
 
-    @VisibleForTesting
-    void addQueuedAction(int action) {
+    private void addQueuedAction(int action) {
         addQueuedAction(action, 0);
     }
 
@@ -1463,6 +1544,10 @@ public class HeadsetClientStateMachine extends StateMachine {
     private void addQueuedAction(int action, int data) {
         mQueuedActions.add(new Pair<>(action, data));
     }
+
+    // -------------------------------------------------------------------------------------------//
+    // CALL MANAGEMENT                                                                            //
+    // -------------------------------------------------------------------------------------------//
 
     @VisibleForTesting
     HfpClientCall getCall(int... states) {
@@ -1582,7 +1667,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 warn("Outgoing call did not see a response, clear the calls and send CHUP");
                 // We send a terminate because we are in a bad state and trying to
                 // recover.
-                terminateCall();
+                requestTerminateCall(null);
 
                 // Clean out the state for outgoing call.
                 for (Integer idx : mCalls.keySet()) {
@@ -1667,7 +1752,11 @@ public class HeadsetClientStateMachine extends StateMachine {
         mCallsUpdate.clear();
     }
 
-    private void acceptCall(int flag) {
+    // -------------------------------------------------------------------------------------------//
+    // CALL ACTIONS                                                                               //
+    // -------------------------------------------------------------------------------------------//
+
+    private void requestAcceptCall(int flag) {
         int action = -1;
 
         debug("acceptCall: (" + flag + ")");
@@ -1687,13 +1776,13 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         debug("Call to accept: " + c);
         switch (c.getState()) {
-            case HfpClientCall.CALL_STATE_INCOMING:
+            case HfpClientCall.CALL_STATE_INCOMING -> {
                 if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
                     return;
                 }
                 action = HeadsetClientHalConstants.CALL_ACTION_ATA;
-                break;
-            case HfpClientCall.CALL_STATE_WAITING:
+            }
+            case HfpClientCall.CALL_STATE_WAITING -> {
                 if (callsInState(HfpClientCall.CALL_STATE_ACTIVE) == 0) {
                     // if no active calls present only plain accept is allowed
                     if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
@@ -1716,8 +1805,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                     error("Accept call with invalid flag: " + flag);
                     return;
                 }
-                break;
-            case HfpClientCall.CALL_STATE_HELD:
+            }
+            case HfpClientCall.CALL_STATE_HELD -> {
                 if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
                 } else if (flag == BluetoothHeadsetClient.CALL_ACCEPT_TERMINATE) {
@@ -1727,15 +1816,13 @@ public class HeadsetClientStateMachine extends StateMachine {
                 } else {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
                 }
-                break;
-            case HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD:
+            }
+            case HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_BTRH_1;
-                break;
-            case HfpClientCall.CALL_STATE_ALERTING:
-            case HfpClientCall.CALL_STATE_ACTIVE:
-            case HfpClientCall.CALL_STATE_DIALING:
-            default:
+            }
+            default -> {
                 return;
+            }
         }
 
         if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD) {
@@ -1750,7 +1837,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    private void rejectCall() {
+    private void requestRejectCall() {
         int action;
 
         debug("rejectCall");
@@ -1767,21 +1854,18 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         switch (c.getState()) {
-            case HfpClientCall.CALL_STATE_INCOMING:
+            case HfpClientCall.CALL_STATE_INCOMING -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
-                break;
-            case HfpClientCall.CALL_STATE_WAITING:
-            case HfpClientCall.CALL_STATE_HELD:
+            }
+            case HfpClientCall.CALL_STATE_WAITING, HfpClientCall.CALL_STATE_HELD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_CHLD_0;
-                break;
-            case HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD:
+            }
+            case HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_BTRH_2;
-                break;
-            case HfpClientCall.CALL_STATE_ACTIVE:
-            case HfpClientCall.CALL_STATE_DIALING:
-            case HfpClientCall.CALL_STATE_ALERTING:
-            default:
+            }
+            default -> {
                 return;
+            }
         }
 
         if (mNativeInterface.handleCallAction(mDevice, action, 0)) {
@@ -1792,7 +1876,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    private void holdCall() {
+    private void requestHoldCall() {
         int action;
 
         debug("holdCall");
@@ -1816,8 +1900,8 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    private void terminateCall() {
-        debug("terminateCall");
+    private void requestTerminateCall(UUID uuid) {
+        debug("terminateCall(uuid=" + uuid + ")");
 
         int action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
 
@@ -1840,8 +1924,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    @VisibleForTesting
-    void enterPrivateMode(int idx) {
+    private void requestEnterPrivateMode(int idx) {
         debug("enterPrivateMode: " + idx);
 
         HfpClientCall c = mCalls.get(idx);
@@ -1858,8 +1941,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    @VisibleForTesting
-    void explicitCallTransfer() {
+    private void requestExplicitCallTransfer() {
         debug("explicitCallTransfer");
 
         // can't transfer call if there is not enough call parties
@@ -1978,14 +2060,43 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    private void sendAudioRoutePolicy() {
-        debug("sendAudioRoutePolicy()");
+    private void handleSetAudioPolicy(BluetoothSinkAudioPolicy policies) {
+        debug("setAudioPolicy(policies=" + policies + ")");
 
-        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
-            info("sendAudioRoutePolicy(): Audio Policy feature not supported!");
+        mAudioRoutePolicy.setAudioPolicy(policies);
+
+        if (getConnectionState() != STATE_CONNECTED) {
             return;
         }
 
+        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
+            info("Audio Policy feature not supported!");
+            return;
+        }
+
+        sendAudioRoutePolicy();
+    }
+
+    private void handleSetLegacyAudioRouteAllowed(boolean allowed) {
+        debug("setLegacyAudioRouteAllowed(allowed=" + allowed + ")");
+
+        mAudioRoutePolicy.setLegacyAudioRouteAllowed(allowed);
+
+        if (getConnectionState() != STATE_CONNECTED) {
+            debug("setLegacyAudioRouteAllowed(allowed=" + allowed + "): Not connected");
+            return;
+        }
+
+        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
+            info("setLegacyAudioRouteAllowed(allowed=" + allowed + "): Feature not supported");
+            return;
+        }
+
+        sendAudioRoutePolicy();
+    }
+
+    private void sendAudioRoutePolicy() {
+        debug("sendAudioRoutePolicy()");
         if (!mNativeInterface.sendAndroidAt(mDevice, mAudioRoutePolicy.toAndroidAtCommand())) {
             error("sendAudioRoutePolicy(): Couldn't send call audio policies");
             return;
@@ -2105,6 +2216,17 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onAudioStateChanged(device, newState, prevState);
     }
 
+    @VisibleForTesting
+    static int getConnectionStateFromAudioState(int audioState) {
+        return switch (audioState) {
+            case BluetoothHeadsetClient.STATE_AUDIO_CONNECTED -> BluetoothAdapter.STATE_CONNECTED;
+            case BluetoothHeadsetClient.STATE_AUDIO_CONNECTING -> BluetoothAdapter.STATE_CONNECTING;
+            case BluetoothHeadsetClient.STATE_AUDIO_DISCONNECTED ->
+                    BluetoothAdapter.STATE_DISCONNECTED;
+            default -> BluetoothAdapter.STATE_DISCONNECTED;
+        };
+    }
+
     private void sendCallChangedIntent(HfpClientCall c) {
         debug("sendCallChangedIntent " + c);
 
@@ -2187,10 +2309,27 @@ public class HeadsetClientStateMachine extends StateMachine {
         return builder.toString();
     }
 
+    static String featureToString(int feature) {
+        return switch (feature) {
+            case HeadsetClientHalConstants.PEER_FEAT_3WAY -> "PEER_FEAT_3WAY";
+            case HeadsetClientHalConstants.PEER_FEAT_ECNR -> "PEER_FEAT_ECNR";
+            case HeadsetClientHalConstants.PEER_FEAT_VREC -> "PEER_FEAT_VREC";
+            case HeadsetClientHalConstants.PEER_FEAT_INBAND -> "PEER_FEAT_INBAND";
+            case HeadsetClientHalConstants.PEER_FEAT_VTAG -> "PEER_FEAT_VTAG";
+            case HeadsetClientHalConstants.PEER_FEAT_REJECT -> "PEER_FEAT_REJECT";
+            case HeadsetClientHalConstants.PEER_FEAT_ECS -> "PEER_FEAT_ECS";
+            case HeadsetClientHalConstants.PEER_FEAT_ECC -> "PEER_FEAT_ECC";
+            case HeadsetClientHalConstants.PEER_FEAT_EXTERR -> "PEER_FEAT_EXTERR";
+            case HeadsetClientHalConstants.PEER_FEAT_CODEC -> "PEER_FEAT_CODEC";
+            case HeadsetClientHalConstants.PEER_FEAT_HF_IND -> "PEER_FEAT_HF_IND";
+            case HeadsetClientHalConstants.PEER_FEAT_ESCO_S4 -> "PEER_FEAT_ESCO_S4";
+            default -> "UNKNOWN(" + feature + ")";
+        };
+    }
+
     @VisibleForTesting
     static String getMessageName(int what) {
         return switch (what) {
-            case StackEvent.STACK_EVENT -> "STACK_EVENT";
             case CONNECT -> "CONNECT";
             case DISCONNECT -> "DISCONNECT";
             case CONNECT_AUDIO -> "CONNECT_AUDIO";
@@ -2215,6 +2354,9 @@ public class HeadsetClientStateMachine extends StateMachine {
             case SUBSCRIBER_INFO -> "SUBSCRIBER_INFO";
             case CONNECTING_TIMEOUT -> "CONNECTING_TIMEOUT";
             case DISCONNECTING_TIMEOUT -> "DISCONNECTING_TIMEOUT";
+            case SET_AUDIO_POLICY -> "SET_AUDIO_POLICY";
+            case SET_LEGACY_AUDIO_ROUTE -> "SET_LEGACY_AUDIO_ROUTE";
+            case STACK_EVENT -> "STACK_EVENT";
             default -> "UNKNOWN(" + what + ")";
         };
     }
