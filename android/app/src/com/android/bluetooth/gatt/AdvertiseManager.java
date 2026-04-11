@@ -148,14 +148,9 @@ public class AdvertiseManager {
         return mAdvertiseBinder;
     }
 
-    private record AdvertiserInfo(
-            /* When id is negative, the registration is ongoing. When the registration finishes, id
-             * becomes equal to advertiser_id */
-            Integer id, ActionOnDeathRecipient deathRecipient, IAdvertisingSetCallback callback) {}
-
     private Map.Entry<IBinder, AdvertiserInfo> findAdvertiser(int advertiserId) {
         return mAdvertisers.entrySet().stream()
-                .filter(e -> e.getValue().id == advertiserId)
+                .filter(e -> e.getValue().getId() == advertiserId)
                 .findFirst()
                 .orElse(null);
     }
@@ -181,8 +176,8 @@ public class AdvertiseManager {
         }
 
         final var advertiserInfo = entry.getValue();
-        final var deathRecipient = advertiserInfo.deathRecipient;
-        final var callback = advertiserInfo.callback;
+        final var deathRecipient = advertiserInfo.getDeathRecipient();
+        final var callback = advertiserInfo.getCallback();
 
         if (status == 0) {
             entry.setValue(new AdvertiserInfo(advertiserId, deathRecipient, callback));
@@ -233,7 +228,7 @@ public class AdvertiseManager {
                         .map(manager -> manager.onAdvertisingEnabled(advertiserId, enable, status))
                         .orElse(true);
         if (shouldFireCallback) {
-            final var callback = entry.getValue().callback;
+            final var callback = entry.getValue().getCallback();
             callbackToApp(() -> callback.onAdvertisingEnabled(advertiserId, enable, status));
         }
     }
@@ -392,7 +387,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onOwnAddressRead(advertiserId, addressType, address));
     }
 
@@ -427,8 +422,8 @@ public class AdvertiseManager {
             return;
         }
 
-        final var advertiserId = advertiserInfo.id;
-        binder.unlinkToDeath(advertiserInfo.deathRecipient, 0);
+        final var advertiserId = advertiserInfo.getId();
+        binder.unlinkToDeath(advertiserInfo.getDeathRecipient(), 0);
 
         if (advertiserId < 0) {
             Log.i(TAG, "stopAdvertisingSet(): Advertiser not finished registration yet");
@@ -619,7 +614,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onAdvertisingDataSet(advertiserId, status));
     }
 
@@ -633,7 +628,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onScanResponseDataSet(advertiserId, status));
     }
 
@@ -650,7 +645,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onAdvertisingParametersUpdated(advertiserId, txPower, status));
     }
 
@@ -669,7 +664,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onPeriodicAdvertisingParametersUpdated(advertiserId, status));
     }
 
@@ -686,7 +681,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onPeriodicAdvertisingDataSet(advertiserId, status));
     }
 
@@ -703,7 +698,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final var callback = entry.getValue().callback;
+        final var callback = entry.getValue().getCallback();
         callbackToApp(() -> callback.onPeriodicAdvertisingEnabled(advertiserId, enable, status));
 
         final var appAdvertiseStats = mAdvertiserMap.getAppAdvertiseStatsById(advertiserId);

@@ -19,13 +19,21 @@ package com.android.bluetooth.gatt
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertisingSetParameters
+import android.bluetooth.le.IAdvertisingSetCallback
 import android.sysprop.bluetooth.Ble
 import android.util.Log
+import com.android.bluetooth.ActionOnDeathRecipient
 import com.android.bluetooth.flags.Flags
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
 private const val TAG = GattUtil.TAG_PREFIX + "AdvertiseUtil"
+
+data class AdvertiserInfo(
+    val id: Int, // Negative id means registration ongoing; Once registered, it is the advertiser_id
+    val deathRecipient: ActionOnDeathRecipient,
+    val callback: IAdvertisingSetCallback,
+)
 
 object AdvertiseUtil {
     private const val DEVICE_NAME_MAX = 26
