@@ -457,7 +457,7 @@ class ScanBinderTest {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
 
         binder.stopScanForIntent(intent, source)
-        verify(scanController).stopScan(intent)
+        verify(scanController).stopScanForIntent(intent)
     }
 
     @Test

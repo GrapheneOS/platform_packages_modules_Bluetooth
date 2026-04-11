@@ -101,7 +101,7 @@ public class ScanController {
     private final PendingIntent.CancelListener mScanIntentCancelListener =
             intent -> {
                 Log.d(TAG, "onCanceled(): Scanning PendingIntent canceled");
-                doOnScanThread(() -> stopScan(intent));
+                doOnScanThread(() -> stopScanForIntent(intent));
             };
 
     private final Map<Integer, Integer> mFilterIndexToMsftAdvMonitorMap = new HashMap<>();
@@ -1066,7 +1066,7 @@ public class ScanController {
         // If this fails, we should stop the scan immediately.
         if (!pendingIntent.addCancelListener(Runnable::run, mScanIntentCancelListener)) {
             Log.d(TAG, header + "Stopping scan as the PI scan is already cancelled");
-            stopScan(pendingIntent);
+            stopScanForIntent(pendingIntent);
         }
     }
 
@@ -1126,14 +1126,14 @@ public class ScanController {
         mScanManager.stopScan(scannerId);
     }
 
-    void stopScan(PendingIntent intent) {
+    void stopScanForIntent(PendingIntent intent) {
         enforceScanThread();
         var app = mScannerMap.getByPendingIntent(intent);
         if (app == null) {
-            Log.e(TAG, "stopScan(PendingIntent): App not found for intent=" + intent);
+            Log.e(TAG, "stopScanForIntent(intent=" + intent + "): App not found");
             return;
         }
-        Log.v(TAG, "stopScan(PendingIntent): For " + app + " with scannerId=" + app.getScannerId());
+        Log.v(TAG, "stopScanForIntent(): For " + app);
         intent.removeCancelListener(mScanIntentCancelListener);
         stopScan(app.getScannerId());
         unregisterScanner(app.getScannerId());
