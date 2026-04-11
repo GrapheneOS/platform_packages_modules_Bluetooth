@@ -18,7 +18,9 @@ package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertisingSetParameters
 import android.util.Log
+import com.android.bluetooth.Util
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
@@ -212,5 +214,31 @@ object AdvertiseUtil {
             )
             throw IllegalArgumentException("Length of data is greater than 255")
         }
+    }
+
+    @JvmStatic
+    fun adjustTxPower(params: AdvertisingSetParameters): AdvertisingSetParameters {
+        val systemMax = Util.getMaxTxPowerDbm()
+        if (params.txPowerLevel <= systemMax) return params
+
+        return AdvertisingSetParameters.Builder()
+            .apply {
+                setConnectable(params.isConnectable)
+                setDiscoverable(params.isDiscoverable)
+                setScannable(params.isScannable)
+                setLegacyMode(params.isLegacy)
+                setAnonymous(params.isAnonymous)
+                setIncludeTxPower(params.includeTxPower())
+                setPrimaryPhy(params.primaryPhy)
+                setSecondaryPhy(params.secondaryPhy)
+                setInterval(params.interval)
+                setTxPowerLevel(systemMax)
+                setOwnAddressType(params.ownAddressType)
+                setDirected(params.isDirected)
+                setHighDutyCycle(params.isHighDutyCycle)
+                setPeerAddressType(params.peerAddressType)
+                params.peerAddress?.let { setPeerAddress(it) }
+            }
+            .build()
     }
 }
