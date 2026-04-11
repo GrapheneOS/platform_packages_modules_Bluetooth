@@ -157,8 +157,6 @@ public class ScanManager {
     private final LocationManager mLocationManager;
     @VisibleForTesting final ScanThrottler mScanThrottler;
     private final BatchScanThrottler mBatchScanThrottler;
-    // Whether or not MSFT-based scanning hardware offload is available on this device
-    private final boolean mIsMsftSupported;
     // Whether or not to use MSFT-based scan filtering
     private final boolean mUseMsftFiltering;
 
@@ -246,9 +244,10 @@ public class ScanManager {
                     }
                 });
         mAdapterService.registerReceiver(mBatchAlarmReceiver.get(), filter);
-        mIsMsftSupported = mNativeInterface.isMsftSupported();
+        // Whether or not MSFT-based scanning hardware offload is available on this device
+        var isMsftSupported = mNativeInterface.isMsftSupported();
         // Prefer APCF filtering over MSFT if both are available
-        mUseMsftFiltering = !isFilteringSupported() && mIsMsftSupported;
+        mUseMsftFiltering = !isFilteringSupported() && isMsftSupported;
         mActivityManager = mAdapterService.getSystemService(ActivityManager.class);
         mLocationManager = mAdapterService.getSystemService(LocationManager.class);
         mIsConnecting = false;
@@ -276,7 +275,7 @@ public class ScanManager {
         }
         mBatchScanThrottler = new BatchScanThrottler(timeProvider, mScreenOn);
 
-        Log.d(TAG, "MSFT: isSupported=" + mIsMsftSupported + ", useFiltering=" + mUseMsftFiltering);
+        Log.d(TAG, "MSFT: isSupported=" + isMsftSupported + ", useFiltering=" + mUseMsftFiltering);
     }
 
     void cleanup() {
