@@ -179,7 +179,7 @@ static BtIoCap btm_sec_get_local_iocaps() {
 }
 
 static void NotifyBondingChange(BtmDevice& p_device, tHCI_STATUS status) {
-  (BtmSecurity::Get().app_->auth_complete_callback)(p_device.bd_addr, p_device.sec_bd_name, status);
+  BtmSecurity::Get().app_->auth_complete_callback(p_device.bd_addr, p_device.sec_bd_name, status);
 }
 
 static bool is_sec_state_equal(void* data, void* context) {
@@ -1888,8 +1888,6 @@ void btm_sec_conn_req(const RawAddress& bda, const DEV_CLASS dc) {
  *
  ******************************************************************************/
 static void btm_sec_bond_cancel_complete(void) {
-  BtmDevice* p_device;
-
   if ((BtmSecurity::Get().pairing_flags_ & BTM_PAIR_FLAGS_DISC_WHEN_DONE) ||
       (BTM_PAIR_STATE_WAIT_LOCAL_PIN == BtmSecurity::Get().pairing_state_ &&
        BTM_PAIR_FLAGS_WE_STARTED_DD & BtmSecurity::Get().pairing_flags_) ||
@@ -1905,8 +1903,8 @@ static void btm_sec_bond_cancel_complete(void) {
      * btm_sec_connected would not know
      * this function also needs to do proper clean up.
      */
-    p_device = btm_get_dev(BtmSecurity::Get().link_spec_.addrt.bda);
-    if (p_device != NULL) {
+    BtmDevice* p_device = btm_get_dev(BtmSecurity::Get().link_spec_.addrt.bda);
+    if (p_device != nullptr) {
       p_device->sec_rec.security_required = BTM_SEC_NONE;
     }
     BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_IDLE);
@@ -2231,7 +2229,7 @@ void btm_sec_rmt_name_request_complete(const RawAddress* p_bd_addr, const uint8_
     if ((BtmSecurity::Get().pairing_flags_ & BTM_PAIR_FLAGS_PIN_REQD) == 0) {
       log::verbose("calling pin_callback");
       BtmSecurity::Get().pairing_flags_ |= BTM_PAIR_FLAGS_PIN_REQD;
-      (BtmSecurity::Get().app_->pin_callback)(
+      BtmSecurity::Get().app_->pin_callback(
               p_device->bd_addr, p_device->dev_class, p_device->sec_bd_name,
               p_device->sec_rec.required_security_flags_for_pairing & BTM_SEC_IN_MIN_16_DIGIT_PIN,
               p_device->sec_rec.pairing_algorithm);

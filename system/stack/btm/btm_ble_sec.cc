@@ -1176,7 +1176,7 @@ static void btm_ble_get_auth_req(const BtmDevice* p_device, tBTM_LE_AUTH_REQ* p_
  ******************************************************************************/
 static tBTM_STATUS btm_ble_io_capabilities_req(BtmDevice* p_device, tBTM_LE_IO_REQ* p_data) {
   log::verbose("p_device->bd_addr:{}", p_device->bd_addr);
-  tBTM_STATUS status = (BtmSecurity::Get().app_->le_callback)(BTM_LE_IO_REQ_EVT, p_device->bd_addr,
+  tBTM_STATUS status = BtmSecurity::Get().app_->le_callback(BTM_LE_IO_REQ_EVT, p_device->bd_addr,
                                                               (tBTM_LE_EVT_DATA*)p_data);
   if (status != tBTM_STATUS::BTM_SUCCESS) {
     log::warn("Security callback failed {} for {}", btm_status_text(status), p_device->bd_addr);
@@ -1475,7 +1475,7 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
 
   if (p_data->complt.is_pair_cancel) {
     log::verbose("Pairing Cancel completed");
-    (BtmSecurity::Get().app_->bond_cancel_cmpl_callback)(tBTM_STATUS::BTM_SUCCESS);
+    BtmSecurity::Get().app_->bond_cancel_cmpl_callback(tBTM_STATUS::BTM_SUCCESS);
   }
 
   if (res != tBTM_STATUS::BTM_SUCCESS && p_data->complt.reason != SMP_CONN_TOUT) {
@@ -1520,7 +1520,7 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
 }
 
 static tBTM_STATUS btm_ble_sirk_verification_req(const RawAddress& bd_addr) {
-  tBTM_STATUS res = (BtmSecurity::Get().app_->sirk_verification_callback)(bd_addr);
+  tBTM_STATUS res = BtmSecurity::Get().app_->sirk_verification_callback(bd_addr);
   if (res == tBTM_STATUS::BTM_CMD_STARTED) {
     res = tBTM_STATUS::BTM_SUCCESS;
   } else {
@@ -1756,7 +1756,7 @@ static void btm_notify_new_key(uint8_t key_type) {
   }
 
   if (p_local_keys != nullptr) {
-    (BtmSecurity::Get().app_->le_key_callback)(key_type, p_local_keys);
+    BtmSecurity::Get().app_->le_key_callback(key_type, p_local_keys);
   }
 }
 
