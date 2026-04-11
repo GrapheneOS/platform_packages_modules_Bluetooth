@@ -410,6 +410,8 @@ TEST_F(BtaDmTest, bta_dm_disc_start__false) { bta_dm_disc_start(false); }
 
 TEST_F(BtaDmTest, bta_dm_disc_stop) { bta_dm_disc_stop(); }
 
+TEST_F(BtaDmTest, bta_dm_bond_cancel) { bta_dm_bond_cancel(kRawAddress); }
+
 TEST_F(BtaDmCustomAlarmTest, bta_dm_sniff_cback) {
   // Setup a connected device
   const tBT_TRANSPORT transport{BT_TRANSPORT_BR_EDR};

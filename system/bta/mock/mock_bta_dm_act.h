@@ -27,10 +27,11 @@
 // Original included files, if any
 #include <bluetooth/types/acl_link_spec.h>
 #include <bluetooth/types/ble_address_with_type.h>
+#include <bluetooth/types/hci_role.h>
 
-#include "bta/dm/bta_dm_disc_int.h"
-#include "bta/dm/bta_dm_int.h"
 #include "bta/dm/bta_dm_sec_int.h"
+#include "bta/include/bta_api.h"
+#include "bta/sys/bta_sys.h"
 
 // Mocked compile conditionals, if any
 

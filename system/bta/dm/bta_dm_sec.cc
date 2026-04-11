@@ -164,15 +164,13 @@ void bta_dm_bond(const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSP
 
 /** Cancels bonding with a peer device */
 void bta_dm_bond_cancel(const RawAddress& bd_addr) {
-  tBTM_STATUS status;
-  tBTA_DM_SEC sec_event;
-
   log::debug("addr:{}", bd_addr);
 
-  status = get_security_client_interface().BTM_SecBondCancel(bd_addr);
+  tBTM_STATUS status = get_security_client_interface().BTM_SecBondCancel(bd_addr);
 
   if (bta_dm_sec_cb.p_sec_cback &&
       (status != tBTM_STATUS::BTM_CMD_STARTED && status != tBTM_STATUS::BTM_SUCCESS)) {
+    tBTA_DM_SEC sec_event = {};
     sec_event.bond_cancel_cmpl.result = BTA_FAILURE;
 
     bta_dm_sec_cb.p_sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
@@ -315,13 +313,9 @@ static tBTM_STATUS bta_dm_pin_cback(const RawAddress& bd_addr, const DEV_CLASS& 
  ******************************************************************************/
 static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD_NAME& bd_name,
                                              const LinkKey& key, uint8_t key_type, bool is_ctkd) {
-  tBTA_DM_SEC sec_event;
-  tBTA_DM_AUTH_CMPL* p_auth_cmpl;
-  tBTA_DM_SEC_EVT event = BTA_DM_AUTH_CMPL_EVT;
+  tBTA_DM_SEC sec_event = {};
 
-  memset(&sec_event, 0, sizeof(tBTA_DM_SEC));
-
-  p_auth_cmpl = &sec_event.auth_cmpl;
+  tBTA_DM_AUTH_CMPL* p_auth_cmpl = &sec_event.auth_cmpl;
 
   p_auth_cmpl->bd_addr = bd_addr;
 
@@ -340,7 +334,7 @@ static tBTM_STATUS bta_dm_new_link_key_cback(const RawAddress& bd_addr, const BD
   sec_event.auth_cmpl.addr_type = dev_info.addr_type;
 
   if (bta_dm_sec_cb.p_sec_cback) {
-    bta_dm_sec_cb.p_sec_cback(event, &sec_event);
+    bta_dm_sec_cb.p_sec_cback(BTA_DM_AUTH_CMPL_EVT, &sec_event);
   }
 
   // Setting remove_dev_pending flag to false, where it will avoid deleting the security device
@@ -604,15 +598,11 @@ static void bta_dm_remove_sec_dev_entry(const RawAddress& remote_bd_addr) {
  *
  ******************************************************************************/
 static void bta_dm_bond_cancel_complete_cback(tBTM_STATUS result) {
-  tBTA_DM_SEC sec_event;
-
-  if (result == tBTM_STATUS::BTM_SUCCESS) {
-    sec_event.bond_cancel_cmpl.result = BTA_SUCCESS;
-  } else {
-    sec_event.bond_cancel_cmpl.result = BTA_FAILURE;
-  }
-
   if (bta_dm_sec_cb.p_sec_cback) {
+    tBTA_DM_SEC sec_event = {};
+    sec_event.bond_cancel_cmpl.result =
+            (result == tBTM_STATUS::BTM_SUCCESS) ? BTA_SUCCESS : BTA_FAILURE;
+
     bta_dm_sec_cb.p_sec_cback(BTA_DM_BOND_CANCEL_CMPL_EVT, &sec_event);
   }
 }
