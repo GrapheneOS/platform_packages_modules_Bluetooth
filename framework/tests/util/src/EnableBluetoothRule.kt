@@ -23,13 +23,15 @@ import org.junit.Assume.assumeTrue
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
+private const val ADAPTER_SERVICE_CLASS = "com.android.bluetooth.btservice.AdapterService"
+
 /**
  * TestRule to activate Bluetooth before the test.
  *
  * @param enableTestMode whether test mode is enabled. If set, Bluetooth scanner will return
  *   hardcoded results. Defaults to false.
- * @param toggleBluetooth whether to shutdown Bluetooth if it was already on at the beginning of the
- *   test. Defaults to false.
+ * @param toggleBluetooth whether to shut down Bluetooth if it was already on at the beginning of
+ *   the test. Defaults to false.
  */
 open class EnableBluetoothRule
 @JvmOverloads
@@ -42,20 +44,6 @@ constructor(
     val adapter = BlockingBluetoothAdapter.adapter
 
     private var wasBluetoothAdapterEnabled = true
-
-    private fun enableBluetoothTestMode() {
-        runShellCommandOrThrow(
-            "dumpsys activity service" +
-                " com.android.bluetooth.btservice.AdapterService set-test-mode enabled"
-        )
-    }
-
-    private fun disableBluetoothTestMode() {
-        runShellCommandOrThrow(
-            "dumpsys activity service" +
-                " com.android.bluetooth.btservice.AdapterService set-test-mode disabled"
-        )
-    }
 
     override fun onBefore(base: Statement, description: Description) {
         assumeTrue(TestUtils.hasBluetooth())
@@ -78,4 +66,14 @@ constructor(
             assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
         }
     }
+
+    private fun enableBluetoothTestMode() =
+        runShellCommandOrThrow(
+            "dumpsys activity service $ADAPTER_SERVICE_CLASS set-test-mode enabled"
+        )
+
+    private fun disableBluetoothTestMode() =
+        runShellCommandOrThrow(
+            "dumpsys activity service $ADAPTER_SERVICE_CLASS set-test-mode disabled"
+        )
 }

@@ -24,7 +24,7 @@ import org.junit.Assert.assertThrows
 private const val TAG = "Permissions"
 
 object Permissions {
-    private val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+    private val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
     interface PermissionContext : AutoCloseable {
         // Override AutoCloseable method to silent the requirement on Exception
@@ -69,11 +69,8 @@ object Permissions {
                     permissionsToEnforce.filter { it != permEnforced }.toTypedArray()
 
                 uiAutomation.adoptShellPermissionIdentity(*permissionsAllowed)
-                assertThrows(
-                    "$permEnforced is not enforced",
-                    SecurityException::class.java,
-                    { action() },
-                )
+                val msg = "$permEnforced is not enforced"
+                assertThrows(msg, SecurityException::class.java) { action() }
             }
         }
     }
@@ -83,17 +80,13 @@ object Permissions {
         if (newPermissions.size < 2) {
             throw IllegalArgumentException("Not supported for less than 2 permissions")
         }
-        newPermissions.forEach {
+        newPermissions.forEach { removedPermission ->
             val permissionsSet = newPermissions.toMutableSet()
-            val removedPermission = it
             permissionsSet.remove(removedPermission)
 
-            withPermissions(*arrayOf(*permissionsSet.toTypedArray())).use {
-                assertThrows(
-                    "SecurityException was not thrown after removing $removedPermission",
-                    SecurityException::class.java,
-                    { action() },
-                )
+            withPermissions(*permissionsSet.toTypedArray()).use {
+                val msg = "SecurityException was not thrown after removing $removedPermission"
+                assertThrows(msg, SecurityException::class.java) { action() }
             }
         }
     }
@@ -101,7 +94,7 @@ object Permissions {
     private fun restorePermissions(permissions: Set<String>) {
         if (UiAutomation.ALL_PERMISSIONS.equals(permissions)) {
             uiAutomation.adoptShellPermissionIdentity()
-        } else if (permissions.size == 0) {
+        } else if (permissions.isEmpty()) {
             uiAutomation.dropShellPermissionIdentity()
         } else {
             uiAutomation.adoptShellPermissionIdentity(*permissions.toTypedArray())
@@ -111,7 +104,7 @@ object Permissions {
 
     private fun replacePermissionsWith(vararg newPermissions: String): Set<String> {
         val currentPermissions = uiAutomation.getAdoptedShellPermissions()
-        if (newPermissions.size != 0) {
+        if (newPermissions.isNotEmpty()) {
             uiAutomation.adoptShellPermissionIdentity(*newPermissions)
         } else {
             uiAutomation.dropShellPermissionIdentity()
