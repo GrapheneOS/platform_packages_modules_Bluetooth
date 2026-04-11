@@ -24,7 +24,7 @@ from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
 from pandora.gatt_grpc import GATT
 from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest, AUDIO_SOURCE_VOICE_COMMUNICATION, \
-    AUDIO_USAGE_NOTIFICATION_RINGTONE, GROUP_STREAM_STATUS_STREAMING
+    AUDIO_USAGE_NOTIFICATION_RINGTONE, GROUP_STREAM_STATUS_STREAMING, LE_AUDIO_CONNECTION_POLICY_FORBIDDEN
 from pandora.le_audio_grpc import LeAudio
 import time
 
@@ -253,6 +253,8 @@ class BAPProxy(ProfileProxy):
         """
 
         assert self.connection is not None
+        self.le_audio.LeAudioSetConnectionPolicy(connection=self.connection,
+                                                 policy=LE_AUDIO_CONNECTION_POLICY_FORBIDDEN)
         self.host.Disconnect(connection=self.connection)
         self.connection = None
 

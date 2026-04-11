@@ -10,6 +10,8 @@ package pandora;
 // Service to trigger LE Audio procedures.
 service LeAudio {
   rpc Open(OpenRequest) returns (google.protobuf.Empty);
+  // Set connection policy for the profile
+  rpc LeAudioSetConnectionPolicy(LeAudioSetConnectionPolicyRequest) returns (google.protobuf.Empty);
   // Playback audio
   rpc LeAudioPlaybackAudio(stream LeAudioPlaybackAudioRequest)
       returns (LeAudioPlaybackAudioResponse);
@@ -30,6 +32,11 @@ service LeAudio {
   rpc LeAudioGetRingerMode(google.protobuf.Empty) returns (LeAudioGetRingerModeResponse);
   // Set ringer mode
   rpc LeAudioSetRingerMode(LeAudioSetRingerModeRequest) returns (google.protobuf.Empty);
+}
+
+enum LeAudioConnectionPolicy {
+  LE_AUDIO_CONNECTION_POLICY_ALLOWED = 0;
+  LE_AUDIO_CONNECTION_POLICY_FORBIDDEN = 1;
 }
 
 enum AudioUsage {
@@ -80,6 +87,12 @@ enum RingerMode {
 
 message OpenRequest {
   Connection connection = 1;
+}
+
+// Request of the `LeAudioSetConnectionPolicy` method.
+message LeAudioSetConnectionPolicyRequest {
+  Connection connection = 1;
+  LeAudioConnectionPolicy policy = 2;
 }
 
 // Request for the `LeAudioStart` method.
