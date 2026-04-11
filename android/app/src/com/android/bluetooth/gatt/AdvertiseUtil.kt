@@ -19,8 +19,9 @@ package com.android.bluetooth.gatt
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertisingSetParameters
+import android.sysprop.bluetooth.Ble
 import android.util.Log
-import com.android.bluetooth.Util
+import com.android.bluetooth.flags.Flags
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
@@ -218,7 +219,7 @@ object AdvertiseUtil {
 
     @JvmStatic
     fun adjustTxPower(params: AdvertisingSetParameters): AdvertisingSetParameters {
-        val systemMax = Util.getMaxTxPowerDbm()
+        val systemMax = getMaxTxPowerDbm()
         if (params.txPowerLevel <= systemMax) return params
 
         return AdvertisingSetParameters.Builder()
@@ -240,5 +241,15 @@ object AdvertiseUtil {
                 params.peerAddress?.let { setPeerAddress(it) }
             }
             .build()
+    }
+
+    private const val MAX_SUPPORTED_TX_POWER_DBM = 10
+
+    /** Determines the maximum TX power (in dBm) that's allowed for the system. */
+    private fun getMaxTxPowerDbm(): Int {
+        if (!Flags.allowMoreTxPower()) {
+            return 1
+        }
+        return Ble.max_tx_power_dbm().coerceAtMost(MAX_SUPPORTED_TX_POWER_DBM)
     }
 }
