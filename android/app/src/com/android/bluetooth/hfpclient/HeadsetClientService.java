@@ -38,7 +38,6 @@ import android.media.AudioManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.HandlerThread;
-import android.os.Message;
 import android.os.SystemProperties;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;

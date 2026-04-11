@@ -36,13 +36,13 @@ import java.util.UUID;
  * of the owning Connection Service. It will translate calls to Telecom connections, and ensure they
  * are added to Telecom.
  *
- * A device block should be created when a device first connects, and cleaned up when the device
+ * <p>A device block should be created when a device first connects, and cleaned up when the device
  * disconnects.
  *
- * Upon creation, a phone account will be created and registered with Telecom, allowing users to
+ * <p>Upon creation, a phone account will be created and registered with Telecom, allowing users to
  * target this specific device when dialing calls or associate incoming calls with this device.
  *
- * Any associated calls will be destroyed when this block is cleaned up, along with the account.
+ * <p>Any associated calls will be destroyed when this block is cleaned up, along with the account.
  */
 class HfpClientDeviceBlock {
     private static final String TAG = HfpClientDeviceBlock.class.getSimpleName();
@@ -89,8 +89,8 @@ class HfpClientDeviceBlock {
     /**
      * Cleanup this device block
      *
-     * This terminates existing conferences and calls associated with this device, and unregisters
-     * The phone account.
+     * <p>This terminates existing conferences and calls associated with this device, and
+     * unregisters The phone account.
      */
     synchronized void cleanup() {
         debug("Resetting state for device " + mDevice);
@@ -102,23 +102,17 @@ class HfpClientDeviceBlock {
     // BLOCK STATE                                                                                //
     // -------------------------------------------------------------------------------------------//
 
-    /**
-     * Get the device associated with this device block
-     */
+    /** Get the device associated with this device block */
     public BluetoothDevice getDevice() {
         return mDevice;
     }
 
-    /**
-     * Get the current audio state for this device
-     */
+    /** Get the current audio state for this device */
     public int getAudioState() {
         return mScoState.getInt(KEY_SCO_STATE);
     }
 
-    /**
-     * Get the current list of calls associated with this device
-     */
+    /** Get the current list of calls associated with this device */
     Map<UUID, HfpClientConnection> getCalls() {
         return mConnections;
     }
@@ -158,8 +152,8 @@ class HfpClientDeviceBlock {
      * Notify this device block of a request from Telecom to get the connection associated with a
      * given unknown call.
      *
-     * Unknown calls cannot definitively be determined to be incoming or outgoing. This can happen
-     * when Bluetooth connects to a device with a call in progress.
+     * <p>Unknown calls cannot definitively be determined to be incoming or outgoing. This can
+     * happen when Bluetooth connects to a device with a call in progress.
      */
     synchronized HfpClientConnection onCreateUnknownConnection(UUID callUuid) {
         HfpClientConnection connection = mConnections.get(callUuid);
@@ -173,9 +167,7 @@ class HfpClientDeviceBlock {
         }
     }
 
-    /**
-     * Notify this device block of a request from Telecom to conference two existing connections
-     */
+    /** Notify this device block of a request from Telecom to conference two existing connections */
     synchronized void onConference(Connection connection1, Connection connection2) {
         debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
 
@@ -195,9 +187,7 @@ class HfpClientDeviceBlock {
         }
     }
 
-    /**
-     * Notify this device block of a change in audio state
-     */
+    /** Notify this device block of a change in audio state */
     synchronized void onAudioStateChange(int newState, int oldState) {
         debug("Call audio state changed " + oldState + " -> " + newState);
         mScoState.putInt(KEY_SCO_STATE, newState);
@@ -214,9 +204,7 @@ class HfpClientDeviceBlock {
     // CALL HANDLING                                                                              //
     // -------------------------------------------------------------------------------------------//
 
-    /**
-     * Notify this block of an update to a given call.
-     */
+    /** Notify this block of an update to a given call. */
     synchronized void handleCall(HfpClientCall call) {
         debug("Got call " + call.toString());
 
@@ -269,17 +257,13 @@ class HfpClientDeviceBlock {
         updateConferenceableConnections();
     }
 
-    /**
-     * Find the connection object associated with the given call object, if present
-     */
+    /** Find the connection object associated with the given call object, if present */
     private synchronized HfpClientConnection findConnectionKey(HfpClientCall call) {
         debug("findConnectionKey local key set " + mConnections.toString());
         return mConnections.get(call.getUUID());
     }
 
-    /**
-     * Disconnect all calls and conferences
-     */
+    /** Disconnect all calls and conferences */
     private void disconnectAll() {
         for (HfpClientConnection connection : mConnections.values()) {
             connection.onHfpDisconnected();
@@ -303,9 +287,7 @@ class HfpClientDeviceBlock {
         return false;
     }
 
-    /**
-     * Create a new Telecom Connection based on a given call
-     */
+    /** Create a new Telecom Connection based on a given call */
     private synchronized HfpClientConnection buildConnection(HfpClientCall call, Uri number) {
         if (call == null && number == null) {
             error("Both call and number cannot be null.");
@@ -332,12 +314,12 @@ class HfpClientDeviceBlock {
     /**
      * Updates any conferenceable connections
      *
-     * This will inspect the current list of calls for the device and build a Telecom Conference if
-     * one exists. If one already exists, the state can be updated. It will ensure that the
+     * <p>This will inspect the current list of calls for the device and build a Telecom Conference
+     * if one exists. If one already exists, the state can be updated. It will ensure that the
      * conference has the right child Connections and the child Connections has the right parent set
      *
-     * Calls associated with this device that are _not_ currently in the Conference should be marked
-     * as conferenceable with the Conference.
+     * <p>Calls associated with this device that are _not_ currently in the Conference should be
+     * marked as conferenceable with the Conference.
      */
     private void updateConferenceableConnections() {
         boolean addConf = false;

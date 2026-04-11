@@ -77,12 +77,7 @@ public class BassObjectsFactory {
             AdapterService adapterService,
             ScanController scanController,
             Looper looper) {
-        return new BassClientStateMachine(
-                device,
-                service,
-                adapterService,
-                scanController,
-                looper);
+        return new BassClientStateMachine(device, service, adapterService, scanController, looper);
     }
 
     /**

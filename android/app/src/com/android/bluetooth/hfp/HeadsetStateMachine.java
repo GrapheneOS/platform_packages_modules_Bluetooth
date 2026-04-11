@@ -1817,7 +1817,7 @@ class HeadsetStateMachine extends StateMachine {
     private void setAudioParameters() {
         AudioManager am = mSystemInterface.getAudioManager();
         if (mSystemInterface.isScoManagedByAudioEnabled()) {
-            //TODO: to be removed once AHAL implements these
+            // TODO: to be removed once AHAL implements these
             // parameters based on AHAL communications
             Log.i(
                     TAG,
@@ -1827,8 +1827,8 @@ class HeadsetStateMachine extends StateMachine {
                             + (" hasNrecEnabled=" + mHasNrecEnabled)
                             + (" hasWbsEnabled=" + mHasWbsEnabled));
             am.setParameters("bt_lc3_swb=" + (mHasSwbLc3Enabled ? "on" : "off"));
-            am.setBluetoothHeadsetProperties(getCurrentDeviceName(), mHasNrecEnabled,
-             mHasWbsEnabled);
+            am.setBluetoothHeadsetProperties(
+                    getCurrentDeviceName(), mHasNrecEnabled, mHasWbsEnabled);
             return;
         }
         Log.i(

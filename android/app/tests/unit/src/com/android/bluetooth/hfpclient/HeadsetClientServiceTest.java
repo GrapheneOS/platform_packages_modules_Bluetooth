@@ -34,7 +34,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -66,7 +65,6 @@ import org.mockito.Mockito;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /** Test cases for {@link HeadsetClientService}. */
 @MediumTest
@@ -480,7 +478,8 @@ public class HeadsetClientServiceTest {
     }
 
     private void setBatteryLevel(int batteryLevel) {
-        doReturn(batteryLevel).when(mBatteryManager)
+        doReturn(batteryLevel)
+                .when(mBatteryManager)
                 .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
     }
 

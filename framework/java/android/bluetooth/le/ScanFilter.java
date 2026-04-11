@@ -16,7 +16,6 @@
 
 package android.bluetooth.le;
 
-
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.Hide;

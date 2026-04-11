@@ -77,7 +77,6 @@ import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.util.Log;
 
-import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;

@@ -1618,5 +1618,4 @@ public class AdapterServiceTest {
                         any(),
                         any());
     }
-
 }

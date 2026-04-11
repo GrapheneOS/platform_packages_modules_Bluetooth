@@ -29,11 +29,8 @@ import static android.content.pm.PackageManager.FEATURE_WATCH;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
-import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.AT_OK;
-import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.ENTER_PRIVATE_MODE;
-import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.EXPLICIT_CALL_TRANSFER;
 import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.STACK_EVENT;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -65,11 +62,9 @@ import android.content.res.Resources;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Looper;
-import android.os.Message;
 import android.os.SystemProperties;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
-import android.util.Pair;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
@@ -105,6 +100,7 @@ import java.util.Set;
 @RunWith(AndroidJUnit4.class)
 public class HeadsetClientStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
@@ -889,7 +885,8 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void
+            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         setUpServiceLevelConnection(true);
@@ -931,7 +928,8 @@ public class HeadsetClientStateMachineTest {
     //           connecting time if its true, otherwise use the default, and update in-band to
     //           whatever the default value is
     @Test
-    public void testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
+    public void
+            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(true);
         setupClassUnderTest();
         setUpServiceLevelConnection(true);
@@ -971,7 +969,8 @@ public class HeadsetClientStateMachineTest {
     //         enabled true.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void
+            testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         setUpServiceLevelConnection(true);
@@ -1011,7 +1010,8 @@ public class HeadsetClientStateMachineTest {
     //         enabled false.
     // Expected: The legacy method only updates the call establish policy, others are unchanged
     @Test
-    public void testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
+    public void
+            testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
         setForceSetAudioPolicyProperty(false);
         setupClassUnderTest();
         setUpServiceLevelConnection(true);
@@ -1445,12 +1445,10 @@ public class HeadsetClientStateMachineTest {
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CALL);
         event.valueInt = StackEvent.EVENT_TYPE_CALL;
         event.device = mDevice;
-        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT))
-                .isFalse();
+        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT)).isFalse();
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT))
-                .isTrue();
+        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT)).isTrue();
     }
 
     @Test
@@ -1498,12 +1496,10 @@ public class HeadsetClientStateMachineTest {
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_IN_BAND_RINGTONE);
         event.valueInt = StackEvent.EVENT_TYPE_IN_BAND_RINGTONE;
         event.device = mDevice;
-        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT))
-                .isFalse();
+        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT)).isFalse();
         mHeadsetClientStateMachine.onStackEvent(event);
         mTestLooper.dispatchAll();
-        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT))
-                .isTrue();
+        assertThat(mHeadsetClientStateMachine.doesSuperHaveDeferredMessages(STACK_EVENT)).isTrue();
     }
 
     @Test

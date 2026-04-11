@@ -18,7 +18,6 @@ package com.android.bluetooth.le_scan
 
 import android.bluetooth.le.ScanSettings
 import android.os.Handler
-import android.util.ArraySet
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags

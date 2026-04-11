@@ -200,7 +200,8 @@ public final class BluetoothSocket implements Closeable {
      * with IOStream documentation and with LE CoC sockets behavior
      */
     @EnabledSince(targetSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
-    @ChangeId static final long MAKE_SOCKET_READ_BEHAVIOR_CONSISTENT = 383671392L;
+    @ChangeId
+    static final long MAKE_SOCKET_READ_BEHAVIOR_CONSISTENT = 383671392L;
 
     /** prevents all native calls after destroyNative() */
     private volatile SocketState mSocketState;

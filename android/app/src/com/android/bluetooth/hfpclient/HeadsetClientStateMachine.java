@@ -696,8 +696,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                                 StackEvent.EVENT_TYPE_CALL_WAITING,
                                 StackEvent.EVENT_TYPE_VOLUME_CHANGED,
                                 StackEvent.EVENT_TYPE_IN_BAND_RINGTONE -> {
-                                info("Defer event=" + event + ", awaiting SLC and Android SLC");
-                                deferMessage(message);
+                            info("Defer event=" + event + ", awaiting SLC and Android SLC");
+                            deferMessage(message);
                         }
                         case StackEvent.EVENT_TYPE_CMD_RESULT -> {
                             int resultStatus = event.valueInt;
@@ -1174,7 +1174,9 @@ public class HeadsetClientStateMachine extends StateMachine {
                         case StackEvent.EVENT_TYPE_IN_BAND_RINGTONE -> {
                             debug("In-band ringtone state changed, info=" + event.valueInt);
                             intent = new Intent(BluetoothHeadsetClient.ACTION_AG_EVENT);
-                            mInBandRing = event.valueInt == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
+                            mInBandRing =
+                                    event.valueInt
+                                            == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
                             intent.putExtra(
                                     BluetoothHeadsetClient.EXTRA_IN_BAND_RING, event.valueInt);
                             intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
@@ -1222,7 +1224,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         private void processAudioEvent(int state) {
             debug(
                     "Handle audio event"
-                            + (", state="+ halAudioStateToString(state))
+                            + (", state=" + halAudioStateToString(state))
                             + (", routeAllowed=" + mAudioRoutePolicy.isCallEstablishAllowed()));
             switch (state) {
                 case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED,
@@ -2342,31 +2344,27 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     static String halConnectionStateToString(int state) {
-        return switch (state)  {
+        return switch (state) {
             case HeadsetClientHalConstants.CONNECTION_STATE_DISCONNECTED ->
-                "CONNECTION_STATE_DISCONNECTED";
+                    "CONNECTION_STATE_DISCONNECTED";
             case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTING ->
-                "CONNECTION_STATE_CONNECTING";
+                    "CONNECTION_STATE_CONNECTING";
             case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED ->
-                "CONNECTION_STATE_CONNECTED";
+                    "CONNECTION_STATE_CONNECTED";
             case HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED ->
-                "CONNECTION_STATE_SLC_CONNECTED";
+                    "CONNECTION_STATE_SLC_CONNECTED";
             default -> "UNKNOWN(" + state + ")";
         };
     }
 
     static String halAudioStateToString(int state) {
         return switch (state) {
-            case HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED ->
-                "AUDIO_STATE_DISCONNECTED";
-            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTING ->
-                "AUDIO_STATE_CONNECTING";
-            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED ->
-                "AUDIO_STATE_CONNECTED";
+            case HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED -> "AUDIO_STATE_DISCONNECTED";
+            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTING -> "AUDIO_STATE_CONNECTING";
+            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED -> "AUDIO_STATE_CONNECTED";
             case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC ->
-                "AUDIO_STATE_CONNECTED_MSBC";
-            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3 ->
-                "AUDIO_STATE_CONNECTED_LC3";
+                    "AUDIO_STATE_CONNECTED_MSBC";
+            case HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3 -> "AUDIO_STATE_CONNECTED_LC3";
             default -> "UNKNOWN(" + state + ")";
         };
     }

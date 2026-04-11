@@ -557,10 +557,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
             mCallback = callback;
             try {
                 mService.registerServer(
-                        mBluetoothGattServerCallback,
-                        eattSupport,
-                        mTransport,
-                        mAttributionSource);
+                        mBluetoothGattServerCallback, eattSupport, mTransport, mAttributionSource);
             } catch (RemoteException e) {
                 Log.e(TAG, "", e);
                 mCallback = null;
