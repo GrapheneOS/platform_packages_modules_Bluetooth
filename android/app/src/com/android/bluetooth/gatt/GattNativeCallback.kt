@@ -25,43 +25,39 @@ private const val TAG = "GattNativeCallback"
 
 class GattNativeCallback(
     adapterService: AdapterService,
-    private val gatt: GattService,
-    private val gattServer: GattServerManager,
+    internal val gatt: GattService,
+    internal val gattServer: GattServerManager,
 ) : NativeCallback(adapterService) {
 
-    fun onClientRegistered(status: Int, clientIf: Int, uuidMsb: Long, uuidLsb: Long) {
-        doOnGattThread { onClientRegisteredFromNative(status, clientIf, UUID(uuidMsb, uuidLsb)) }
+    fun onClientRegistered(status: Int, clientIf: Int, uuidMsb: Long, uuidLsb: Long) = post {
+        onClientRegisteredFromNative(status, clientIf, UUID(uuidMsb, uuidLsb))
     }
 
-    fun onConnected(clientIf: Int, connId: Int, transport: Int, status: Int, address: String) {
-        doOnGattThread {
+    fun onConnected(clientIf: Int, connId: Int, transport: Int, status: Int, address: String) =
+        post {
             onConnectedFromNative(clientIf, connId, transport, status, getDevice(address))
         }
-    }
 
-    fun onDisconnected(clientIf: Int, connId: Int, transport: Int, status: Int, address: String) {
-        doOnGattThread {
+    fun onDisconnected(clientIf: Int, connId: Int, transport: Int, status: Int, address: String) =
+        post {
             onDisconnectedFromNative(clientIf, connId, transport, status, getDevice(address))
         }
+
+    fun onClientPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) = post {
+        onClientPhyUpdateFromNative(connId, txPhy, rxPhy, status)
     }
 
-    fun onClientPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) {
-        doOnGattThread { onClientPhyUpdateFromNative(connId, txPhy, rxPhy, status) }
-    }
-
-    fun onClientPhyRead(clientIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) {
-        doOnGattThread {
+    fun onClientPhyRead(clientIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) =
+        post {
             onClientPhyReadFromNative(clientIf, getDevice(address), txPhy, rxPhy, status)
         }
-    }
 
-    fun onClientConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) {
-        doOnGattThread { onClientConnUpdateFromNative(connId, interval, latency, timeout, status) }
-    }
+    fun onClientConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) =
+        post {
+            onClientConnUpdateFromNative(connId, interval, latency, timeout, status)
+        }
 
-    fun onServiceChanged(connId: Int) {
-        doOnGattThread { onServiceChangedFromNative(connId) }
-    }
+    fun onServiceChanged(connId: Int) = post { onServiceChangedFromNative(connId) }
 
     fun onClientSubrateChange(
         connId: Int,
@@ -71,35 +67,31 @@ class GattNativeCallback(
         timeout: Int,
         subrateMode: Int,
         status: Int,
-    ) {
-        doOnGattThread {
-            onClientSubrateChangeFromNative(
-                connId,
-                subrateFactor,
-                latency,
-                contNum,
-                timeout,
-                subrateMode,
-                status,
-            )
-        }
+    ) = post {
+        onClientSubrateChangeFromNative(
+            connId,
+            subrateFactor,
+            latency,
+            contNum,
+            timeout,
+            subrateMode,
+            status,
+        )
     }
 
-    fun onServerPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) {
-        serverDoOnGattThread { onServerPhyUpdateFromNative(connId, txPhy, rxPhy, status) }
+    fun onServerPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) = serverPost {
+        onServerPhyUpdateFromNative(connId, txPhy, rxPhy, status)
     }
 
-    fun onServerPhyRead(serverIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) {
-        serverDoOnGattThread {
+    fun onServerPhyRead(serverIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) =
+        serverPost {
             onServerPhyReadFromNative(serverIf, getDevice(address), txPhy, rxPhy, status)
         }
-    }
 
-    fun onServerConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) {
-        serverDoOnGattThread {
+    fun onServerConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) =
+        serverPost {
             onServerConnUpdateFromNative(connId, interval, latency, timeout, status)
         }
-    }
 
     fun onServerSubrateChange(
         connId: Int,
@@ -109,84 +101,81 @@ class GattNativeCallback(
         timeout: Int,
         subrateMode: Int,
         status: Int,
-    ) {
-        serverDoOnGattThread {
-            onServerSubrateChangeFromNative(
-                connId,
-                subrateFactor,
-                latency,
-                contNum,
-                timeout,
-                subrateMode,
-                status,
-            )
-        }
+    ) = serverPost {
+        onServerSubrateChangeFromNative(
+            connId,
+            subrateFactor,
+            latency,
+            contNum,
+            timeout,
+            subrateMode,
+            status,
+        )
     }
 
     fun getSampleGattDbElement() = GattDbElement()
 
-    fun onGetGattDb(connId: Int, db: List<GattDbElement>) {
-        doOnGattThread { onGetGattDbFromNative(connId, db) }
+    fun onGetGattDb(connId: Int, db: List<GattDbElement>) = post {
+        onGetGattDbFromNative(connId, db)
     }
 
-    fun onRegisterForNotifications(connId: Int, status: Int, registered: Int, handle: Int) {
-        doOnGattThread { onRegisterForNotificationsFromNative(connId, status, registered, handle) }
+    fun onRegisterForNotifications(connId: Int, status: Int, registered: Int, handle: Int) = post {
+        onRegisterForNotificationsFromNative(connId, status, registered, handle)
     }
 
-    fun onNotify(connId: Int, address: String, handle: Int, isNotify: Boolean, data: ByteArray) {
-        doOnGattThread { onNotifyFromNative(connId, getDevice(address), handle, isNotify, data) }
+    fun onNotify(connId: Int, address: String, handle: Int, isNotify: Boolean, data: ByteArray) =
+        post {
+            onNotifyFromNative(connId, getDevice(address), handle, isNotify, data)
+        }
+
+    fun onReadCharacteristic(connId: Int, status: Int, handle: Int, data: ByteArray) = post {
+        onReadCharacteristicFromNative(connId, status, handle, data)
     }
 
-    fun onReadCharacteristic(connId: Int, status: Int, handle: Int, data: ByteArray) {
-        doOnGattThread { onReadCharacteristicFromNative(connId, status, handle, data) }
+    fun onWriteCharacteristic(connId: Int, status: Int, handle: Int, data: ByteArray) = post {
+        onWriteCharacteristicFromNative(connId, status, handle, data)
     }
 
-    fun onWriteCharacteristic(connId: Int, status: Int, handle: Int, data: ByteArray) {
-        doOnGattThread { onWriteCharacteristicFromNative(connId, status, handle, data) }
+    fun onExecuteCompleted(connId: Int, status: Int) = post {
+        onExecuteCompletedFromNative(connId, status)
     }
 
-    fun onExecuteCompleted(connId: Int, status: Int) {
-        doOnGattThread { onExecuteCompletedFromNative(connId, status) }
+    fun onReadDescriptor(connId: Int, status: Int, handle: Int, data: ByteArray) = post {
+        onReadDescriptorFromNative(connId, status, handle, data)
     }
 
-    fun onReadDescriptor(connId: Int, status: Int, handle: Int, data: ByteArray) {
-        doOnGattThread { onReadDescriptorFromNative(connId, status, handle, data) }
+    fun onWriteDescriptor(connId: Int, status: Int, handle: Int, data: ByteArray) = post {
+        onWriteDescriptorFromNative(connId, status, handle, data)
     }
 
-    fun onWriteDescriptor(connId: Int, status: Int, handle: Int, data: ByteArray) {
-        doOnGattThread { onWriteDescriptorFromNative(connId, status, handle, data) }
+    fun onReadRemoteRssi(clientIf: Int, address: String, rssi: Int, status: Int) = post {
+        onReadRemoteRssiFromNative(clientIf, getDevice(address), rssi, status)
     }
 
-    fun onReadRemoteRssi(clientIf: Int, address: String, rssi: Int, status: Int) {
-        doOnGattThread { onReadRemoteRssiFromNative(clientIf, getDevice(address), rssi, status) }
+    fun onConfigureMTU(connId: Int, status: Int, mtu: Int) = post {
+        onConfigureMTUFromNative(connId, status, mtu)
     }
 
-    fun onConfigureMTU(connId: Int, status: Int, mtu: Int) {
-        doOnGattThread { onConfigureMTUFromNative(connId, status, mtu) }
+    fun onClientCongestion(connId: Int, congested: Boolean) = post {
+        onClientCongestionFromNative(connId, congested)
     }
 
-    fun onClientCongestion(connId: Int, congested: Boolean) {
-        doOnGattThread { onClientCongestionFromNative(connId, congested) }
-    }
-
-    fun onClientCharacteristicsUnoffloaded(connId: Int, sessionId: Int, status: Int) {
-        doOnGattThread { onClientCharacteristicsUnoffloadedFromNative(connId, sessionId, status) }
+    fun onClientCharacteristicsUnoffloaded(connId: Int, sessionId: Int, status: Int) = post {
+        onClientCharacteristicsUnoffloadedFromNative(connId, sessionId, status)
     }
 
     /* Server callbacks */
 
-    fun onServerRegistered(status: Int, serverIf: Int, uuidMsb: Long, uuidLsb: Long) {
-        serverDoOnGattThread {
-            onServerRegisteredFromNative(status, serverIf, UUID(uuidMsb, uuidLsb))
-        }
+    fun onServerRegistered(status: Int, serverIf: Int, uuidMsb: Long, uuidLsb: Long) = serverPost {
+        onServerRegisteredFromNative(status, serverIf, UUID(uuidMsb, uuidLsb))
     }
 
-    fun onServiceAdded(status: Int, serverIf: Int, serviceAdded: List<GattDbElement>) {
-        serverDoOnGattThread { onServiceAddedFromNative(status, serverIf, serviceAdded) }
+    fun onServiceAdded(status: Int, serverIf: Int, serviceAdded: List<GattDbElement>) = serverPost {
+        onServiceAddedFromNative(status, serverIf, serviceAdded)
     }
 
-    fun onServiceDeleted(status: Int, serverIf: Int, srvcHandle: Int) {
-        serverDoOnGattThread { onServiceDeletedFromNative(status, serverIf, srvcHandle) }
+    fun onServiceDeleted(status: Int, serverIf: Int, srvcHandle: Int) = serverPost {
+        onServiceDeletedFromNative(status, serverIf, srvcHandle)
     }
 
     fun onClientConnected(
@@ -195,10 +184,8 @@ class GattNativeCallback(
         connected: Boolean,
         connId: Int,
         serverIf: Int,
-    ) {
-        serverDoOnGattThread {
-            onClientConnectedFromNative(getDevice(address), transport, connected, connId, serverIf)
-        }
+    ) = serverPost {
+        onClientConnectedFromNative(getDevice(address), transport, connected, connId, serverIf)
     }
 
     fun onServerReadCharacteristic(
@@ -208,17 +195,15 @@ class GattNativeCallback(
         handle: Int,
         offset: Int,
         isLong: Boolean,
-    ) {
-        serverDoOnGattThread {
-            onServerReadCharacteristicFromNative(
-                getDevice(address),
-                connId,
-                transId,
-                handle,
-                offset,
-                isLong,
-            )
-        }
+    ) = serverPost {
+        onServerReadCharacteristicFromNative(
+            getDevice(address),
+            connId,
+            transId,
+            handle,
+            offset,
+            isLong,
+        )
     }
 
     fun onServerReadDescriptor(
@@ -228,17 +213,15 @@ class GattNativeCallback(
         handle: Int,
         offset: Int,
         isLong: Boolean,
-    ) {
-        serverDoOnGattThread {
-            onServerReadDescriptorFromNative(
-                getDevice(address),
-                connId,
-                transId,
-                handle,
-                offset,
-                isLong,
-            )
-        }
+    ) = serverPost {
+        onServerReadDescriptorFromNative(
+            getDevice(address),
+            connId,
+            transId,
+            handle,
+            offset,
+            isLong,
+        )
     }
 
     fun onServerWriteCharacteristic(
@@ -251,20 +234,18 @@ class GattNativeCallback(
         needRsp: Boolean,
         isPrep: Boolean,
         data: ByteArray,
-    ) {
-        serverDoOnGattThread {
-            onServerWriteCharacteristicFromNative(
-                getDevice(address),
-                connId,
-                transId,
-                handle,
-                offset,
-                length,
-                needRsp,
-                isPrep,
-                data,
-            )
-        }
+    ) = serverPost {
+        onServerWriteCharacteristicFromNative(
+            getDevice(address),
+            connId,
+            transId,
+            handle,
+            offset,
+            length,
+            needRsp,
+            isPrep,
+            data,
+        )
     }
 
     fun onServerWriteDescriptor(
@@ -277,53 +258,47 @@ class GattNativeCallback(
         needRsp: Boolean,
         isPrep: Boolean,
         data: ByteArray,
-    ) {
-        serverDoOnGattThread {
-            onServerWriteDescriptorFromNative(
-                getDevice(address),
-                connId,
-                transId,
-                handle,
-                offset,
-                length,
-                needRsp,
-                isPrep,
-                data,
-            )
-        }
+    ) = serverPost {
+        onServerWriteDescriptorFromNative(
+            getDevice(address),
+            connId,
+            transId,
+            handle,
+            offset,
+            length,
+            needRsp,
+            isPrep,
+            data,
+        )
     }
 
-    fun onExecuteWrite(address: String, connId: Int, transId: Int, execWrite: Int) {
-        serverDoOnGattThread {
-            onExecuteWriteFromNative(getDevice(address), connId, transId, execWrite)
-        }
+    fun onExecuteWrite(address: String, connId: Int, transId: Int, execWrite: Int) = serverPost {
+        onExecuteWriteFromNative(getDevice(address), connId, transId, execWrite)
     }
 
     fun onResponseSendCompleted(status: Int, attrHandle: Int) {
         Log.d(TAG, "onResponseSendCompleted(status=$status, handle=$attrHandle)")
     }
 
-    fun onNotificationSent(connId: Int, status: Int) {
-        serverDoOnGattThread { onNotificationSentFromNative(connId, status) }
+    fun onNotificationSent(connId: Int, status: Int) = serverPost {
+        onNotificationSentFromNative(connId, status)
     }
 
-    fun onServerCongestion(connId: Int, congested: Boolean) {
-        serverDoOnGattThread { onServerCongestionFromNative(connId, congested) }
+    fun onServerCongestion(connId: Int, congested: Boolean) = serverPost {
+        onServerCongestionFromNative(connId, congested)
     }
 
-    fun onMtuChanged(connId: Int, mtu: Int) {
-        serverDoOnGattThread { onMtuChangedFromNative(connId, mtu) }
-    }
+    fun onMtuChanged(connId: Int, mtu: Int) = serverPost { onMtuChangedFromNative(connId, mtu) }
 
-    fun onServerCharacteristicsUnoffloaded(connId: Int, sessionId: Int, status: Int) {
-        serverDoOnGattThread {
-            onServerCharacteristicsUnoffloadedFromNative(connId, sessionId, status)
-        }
+    fun onServerCharacteristicsUnoffloaded(connId: Int, sessionId: Int, status: Int) = serverPost {
+        onServerCharacteristicsUnoffloadedFromNative(connId, sessionId, status)
     }
+}
 
-    private fun doOnGattThread(block: GattService.() -> Unit) = gatt.doOnGattThread { gatt.block() }
+private fun GattNativeCallback.post(block: GattService.() -> Unit) {
+    gatt.doOnGattThread { gatt.block() }
+}
 
-    private fun serverDoOnGattThread(block: GattServerManager.() -> Unit) = gatt.doOnGattThread {
-        gattServer.block()
-    }
+private fun GattNativeCallback.serverPost(block: GattServerManager.() -> Unit) {
+    gatt.doOnGattThread { gattServer.block() }
 }

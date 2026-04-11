@@ -22,18 +22,16 @@ import com.android.bluetooth.profile.NativeCallback
 
 class DistanceMeasurementNativeCallback(
     adapterService: AdapterService,
-    private val manager: DistanceMeasurementManager,
+    internal val manager: DistanceMeasurementManager,
 ) : NativeCallback(adapterService) {
 
-    fun onDistanceMeasurementStarted(address: String, method: Int) =
-        postOnDistanceMeasurementThread {
-            onDistanceMeasurementStarted(address, method)
-        }
+    fun onDistanceMeasurementStarted(address: String, method: Int) = post {
+        onDistanceMeasurementStarted(address, method)
+    }
 
-    fun onDistanceMeasurementStopped(address: String, reason: Int, method: Int) =
-        postOnDistanceMeasurementThread {
-            onDistanceMeasurementStopped(address, convertErrorCode(reason), method)
-        }
+    fun onDistanceMeasurementStopped(address: String, reason: Int, method: Int) = post {
+        onDistanceMeasurementStopped(address, convertErrorCode(reason), method)
+    }
 
     fun onDistanceMeasurementResult(
         address: String,
@@ -51,7 +49,7 @@ class DistanceMeasurementNativeCallback(
         detectedAttackLevel: Int,
         velocityMetersPerSecond: Double,
         method: Int,
-    ) = postOnDistanceMeasurementThread {
+    ) = post {
         onDistanceMeasurementResult(
             address,
             centimeter,
@@ -85,11 +83,6 @@ class DistanceMeasurementNativeCallback(
             else -> BluetoothStatusCodes.ERROR_UNKNOWN
         }
 
-    private fun postOnDistanceMeasurementThread(block: DistanceMeasurementManager.() -> Unit) =
-        manager.postOnDistanceMeasurementThread {
-            manager.block()
-        }
-
     companion object {
         /**
          * Do not modify without updating distance_measurement_manager.h match up with
@@ -104,4 +97,8 @@ class DistanceMeasurementNativeCallback(
         private const val REASON_INVALID_PARAMETERS = 6
         private const val REASON_INTERNAL_ERROR = 7
     }
+}
+
+private fun DistanceMeasurementNativeCallback.post(block: DistanceMeasurementManager.() -> Unit) {
+    manager.postOnDistanceMeasurementThread { manager.block() }
 }

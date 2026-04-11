@@ -21,47 +21,46 @@ import com.android.bluetooth.profile.NativeCallback
 
 class AdvertiseManagerNativeCallback(
     adapterService: AdapterService,
-    private val manager: AdvertiseManager,
+    internal val manager: AdvertiseManager,
 ) : NativeCallback(adapterService) {
 
-    fun onAdvertisingSetStarted(regId: Int, advertiserId: Int, txPower: Int, status: Int) {
-        doOnAdvertiseThread { onAdvertisingSetStarted(regId, advertiserId, txPower, status) }
+    fun onAdvertisingSetStarted(regId: Int, advertiserId: Int, txPower: Int, status: Int) = post {
+        onAdvertisingSetStarted(regId, advertiserId, txPower, status)
     }
 
-    fun onOwnAddressRead(advertiserId: Int, addressType: Int, address: String?) {
-        doOnAdvertiseThread { onOwnAddressRead(advertiserId, addressType, address) }
+    fun onOwnAddressRead(advertiserId: Int, addressType: Int, address: String?) = post {
+        onOwnAddressRead(advertiserId, addressType, address)
     }
 
-    fun onAdvertisingEnabled(advertiserId: Int, enable: Boolean, status: Int) {
-        doOnAdvertiseThread { onAdvertisingEnabled(advertiserId, enable, status) }
+    fun onAdvertisingEnabled(advertiserId: Int, enable: Boolean, status: Int) = post {
+        onAdvertisingEnabled(advertiserId, enable, status)
     }
 
-    fun onAdvertisingDataSet(advertiserId: Int, status: Int) {
-        doOnAdvertiseThread { onAdvertisingDataSet(advertiserId, status) }
+    fun onAdvertisingDataSet(advertiserId: Int, status: Int) = post {
+        onAdvertisingDataSet(advertiserId, status)
     }
 
-    fun onScanResponseDataSet(advertiserId: Int, status: Int) {
-        doOnAdvertiseThread { onScanResponseDataSet(advertiserId, status) }
+    fun onScanResponseDataSet(advertiserId: Int, status: Int) = post {
+        onScanResponseDataSet(advertiserId, status)
     }
 
-    fun onAdvertisingParametersUpdated(advertiserId: Int, txPower: Int, status: Int) {
-        doOnAdvertiseThread { onAdvertisingParametersUpdated(advertiserId, txPower, status) }
+    fun onAdvertisingParametersUpdated(advertiserId: Int, txPower: Int, status: Int) = post {
+        onAdvertisingParametersUpdated(advertiserId, txPower, status)
     }
 
-    fun onPeriodicAdvertisingParametersUpdated(advertiserId: Int, status: Int) {
-        doOnAdvertiseThread { onPeriodicAdvertisingParametersUpdated(advertiserId, status) }
+    fun onPeriodicAdvertisingParametersUpdated(advertiserId: Int, status: Int) = post {
+        onPeriodicAdvertisingParametersUpdated(advertiserId, status)
     }
 
-    fun onPeriodicAdvertisingDataSet(advertiserId: Int, status: Int) {
-        doOnAdvertiseThread { onPeriodicAdvertisingDataSet(advertiserId, status) }
+    fun onPeriodicAdvertisingDataSet(advertiserId: Int, status: Int) = post {
+        onPeriodicAdvertisingDataSet(advertiserId, status)
     }
 
-    fun onPeriodicAdvertisingEnabled(advertiserId: Int, enable: Boolean, status: Int) {
-        doOnAdvertiseThread { onPeriodicAdvertisingEnabled(advertiserId, enable, status) }
+    fun onPeriodicAdvertisingEnabled(advertiserId: Int, enable: Boolean, status: Int) = post {
+        onPeriodicAdvertisingEnabled(advertiserId, enable, status)
     }
+}
 
-    private fun doOnAdvertiseThread(block: AdvertiseManager.() -> Unit) =
-        manager.doOnAdvertiseThread {
-            manager.block()
-        }
+private fun AdvertiseManagerNativeCallback.post(block: AdvertiseManager.() -> Unit) {
+    manager.doOnAdvertiseThread { manager.block() }
 }
