@@ -32,9 +32,7 @@
 #include <future>
 
 #include "bta/dm/bta_dm_sec_int.h"
-#include "stack/btm/btm_sec.h"
 #include "stack/include/bt_device_type.h"
-#include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/main_thread.h"

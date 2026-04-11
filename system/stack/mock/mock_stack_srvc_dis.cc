@@ -21,8 +21,6 @@
 
 #include <bluetooth/types/address.h>
 
-#include <cstdint>
-
 #include "stack/include/srvc_api.h"
 #include "stack/srvc/srvc_dis_int.h"
 #include "stack/srvc/srvc_eng_int.h"

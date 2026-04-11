@@ -109,8 +109,7 @@ void btm_dm_sec_init() { get_security_client_interface().BTM_SecRegister(bta_sec
 /** Initialises the BT device security manager */
 void bta_dm_sec_enable(tBTA_DM_SEC_CBACK* p_sec_cback) {
   /* make sure security callback is saved - if no callback, do not erase the
-  previous one,
-  it could be an error recovery mechanism */
+  previous one, as it could be an error recovery mechanism */
   if (p_sec_cback != NULL) {
     bta_dm_sec_cb.p_sec_cback = p_sec_cback;
   }
