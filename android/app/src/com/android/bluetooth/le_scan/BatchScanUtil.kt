@@ -134,7 +134,6 @@ object BatchScanUtil {
         val header = "enforceReportDelayFloor():"
 
         if (originalDelay == 0L) {
-            Log.d(TAG, "$header Report delay is 0, skipping floor enforcement")
             return settings
         }
 
