@@ -9887,6 +9887,8 @@ public class BassClientServiceTest {
         onPeriodicAdvertisingReport();
         mLooper.dispatchAll();
 
+        verify(mMcpService).pauseRequest();
+        clearInvocations(mMcpService);
         verifyAddBroadcastSourceWithExpectedData(
                 "Test",
                 TEST_BROADCAST_ID,
@@ -9909,6 +9911,8 @@ public class BassClientServiceTest {
         mBassClientService.mNfcJoinReceiver.onReceive(mAdapterService, intent);
 
         verify(mockNm).cancel(AuracastUtils.NOTIFICATION_ID);
+        verify(mMcpService).pauseRequest();
+        clearInvocations(mMcpService);
 
         onScanResult(mSourceDevice, TEST_BROADCAST_ID);
         onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);

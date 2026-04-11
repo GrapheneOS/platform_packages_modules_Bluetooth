@@ -303,6 +303,11 @@ public class BassClientService extends ConnectableProfile {
                     for (BluetoothDevice sink : connectedSinks) {
                         // Only trigger the group operation on the primary device
                         if (leAudio.get().isPrimaryDevice(sink)) {
+                            // Ensure local track is paused before joining the broadcast
+                            getAdapterService()
+                                    .getMcpService()
+                                    .ifPresent(mcpService -> mcpService.pauseRequest());
+
                             addSourceByUri(sink, bName, bId, bCode);
                             mPendingNfcJoiningDevices.addAll(leAudio.get().getGroupDevices(sink));
                             break;
