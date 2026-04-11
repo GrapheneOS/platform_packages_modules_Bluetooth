@@ -30,6 +30,7 @@ import android.content.AttributionSource;
 import android.os.Bundle;
 import android.util.Log;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -62,8 +63,8 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(service, source, TAG)) {
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 

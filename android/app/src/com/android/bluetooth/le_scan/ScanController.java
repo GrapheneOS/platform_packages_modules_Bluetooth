@@ -22,8 +22,8 @@ import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_B
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_FIRST_MATCH;
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST;
 
+import static com.android.bluetooth.PermissionUtil.callerTargetSdk;
 import static com.android.bluetooth.Util.callbackToApp;
-import static com.android.bluetooth.Util.checkCallerTargetSdk;
 import static com.android.bluetooth.le_scan.BatchScanUtil.permittedResults;
 import static com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED;
 
@@ -63,6 +63,7 @@ import android.text.format.DateUtils;
 import android.util.Log;
 
 import com.android.bluetooth.ActionOnDeathRecipient;
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
@@ -1043,19 +1044,19 @@ public class ScanController {
         var settings = BatchScanUtil.enforceReportDelayFloor(app.getSettings());
         mAppOps.checkPackage(app.getUid(), callingPackage);
         var hasDisavowedLocation =
-                Util.hasDisavowedLocationForScan(
+                PermissionUtil.hasDisavowedLocationForScan(
                         mAdapterService, app.getSource(), mTestModeEnabled);
-        var isQApp = checkCallerTargetSdk(mAdapterService, app.getSource(), Build.VERSION_CODES.Q);
+        var isQApp = callerTargetSdk(mAdapterService, app.getSource(), Build.VERSION_CODES.Q);
         var userHandle = Binder.getCallingUserHandle();
         var hasLocationPermission = false; // Unacted upon if `hasDisavowedLocation` is true
         if (!hasDisavowedLocation) {
             if (isQApp) {
                 hasLocationPermission =
-                        Util.checkCallerHasFineLocation(
+                        PermissionUtil.callerHasFineLocation(
                                 mAdapterService, app.getSource(), userHandle);
             } else {
                 hasLocationPermission =
-                        Util.checkCallerHasCoarseOrFineLocation(
+                        PermissionUtil.callerHasCoarseOrFineLocation(
                                 mAdapterService, app.getSource(), userHandle);
             }
         }
@@ -1067,9 +1068,9 @@ public class ScanController {
                         callingPackage.equals(mExposureNotificationPackage),
                         hasDisavowedLocation,
                         hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
-                        Util.checkCallerHasNetworkSettingsPermission(mAdapterService),
-                        Util.checkCallerHasNetworkSetupWizardPermission(mAdapterService),
-                        Util.checkCallerHasScanWithoutLocationPermission(mAdapterService),
+                        PermissionUtil.callerHasNetworkSettings(mAdapterService),
+                        PermissionUtil.callerHasNetworkSetupWizard(mAdapterService),
+                        PermissionUtil.callerHasScanWithoutLocation(mAdapterService),
                         getAssociatedDevices(callingPackage));
         dispatchStartScan(app, client);
     }
@@ -1082,9 +1083,9 @@ public class ScanController {
                         app,
                         Binder.getCallingUid(),
                         Binder.getCallingUserHandle(),
-                        Util.checkCallerHasNetworkSettingsPermission(mAdapterService),
-                        Util.checkCallerHasNetworkSetupWizardPermission(mAdapterService),
-                        Util.checkCallerHasScanWithoutLocationPermission(mAdapterService));
+                        PermissionUtil.callerHasNetworkSettings(mAdapterService),
+                        PermissionUtil.callerHasNetworkSetupWizard(mAdapterService),
+                        PermissionUtil.callerHasScanWithoutLocation(mAdapterService));
         dispatchStartScan(app, client);
     }
 
@@ -1123,16 +1124,17 @@ public class ScanController {
         app.setEligibleForSanitizedExposureNotification(
                 callingPackage.equals(mExposureNotificationPackage));
         app.setHasDisavowedLocation(
-                Util.hasDisavowedLocationForScan(mAdapterService, source, mTestModeEnabled));
+                PermissionUtil.hasDisavowedLocationForScan(
+                        mAdapterService, source, mTestModeEnabled));
         if (!app.getHasDisavowedLocation()) {
             try {
-                if (checkCallerTargetSdk(mAdapterService, source, Build.VERSION_CODES.Q)) {
+                if (callerTargetSdk(mAdapterService, source, Build.VERSION_CODES.Q)) {
                     app.setHasLocationPermission(
-                            Util.checkCallerHasFineLocation(
+                            PermissionUtil.callerHasFineLocation(
                                     mAdapterService, source, app.getUserHandle()));
                 } else {
                     app.setHasLocationPermission(
-                            Util.checkCallerHasCoarseOrFineLocation(
+                            PermissionUtil.callerHasCoarseOrFineLocation(
                                     mAdapterService, source, app.getUserHandle()));
                 }
             } catch (SecurityException se) {
@@ -1141,11 +1143,11 @@ public class ScanController {
             }
         }
         app.setHasNetworkSettingsPermission(
-                Util.checkCallerHasNetworkSettingsPermission(mAdapterService));
+                PermissionUtil.callerHasNetworkSettings(mAdapterService));
         app.setHasNetworkSetupWizardPermission(
-                Util.checkCallerHasNetworkSetupWizardPermission(mAdapterService));
+                PermissionUtil.callerHasNetworkSetupWizard(mAdapterService));
         app.setHasScanWithoutLocationPermission(
-                Util.checkCallerHasScanWithoutLocationPermission(mAdapterService));
+                PermissionUtil.callerHasScanWithoutLocation(mAdapterService));
         app.setAssociatedDevices(getAssociatedDevices(callingPackage));
 
         mScanManager.registerScanner(app.getUuid());

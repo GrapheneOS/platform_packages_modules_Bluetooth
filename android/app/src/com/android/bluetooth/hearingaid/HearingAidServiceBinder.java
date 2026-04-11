@@ -28,6 +28,7 @@ import android.bluetooth.BluetoothHearingAid.AdvertisementServiceData;
 import android.bluetooth.IBluetoothHearingAid;
 import android.content.AttributionSource;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -67,8 +68,8 @@ class HearingAidServiceBinder extends IBluetoothHearingAid.Stub implements IProf
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(
                         service, source, TAG, null, allowPccBypass)) {
             return null;
         }
@@ -229,8 +230,8 @@ class HearingAidServiceBinder extends IBluetoothHearingAid.Stub implements IProf
         HearingAidService service = mService;
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceScanPermissionForDataDelivery(
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceScanForDataDelivery(
                         service, source, TAG, "getAdvertisementServiceData")) {
             return null;
         }

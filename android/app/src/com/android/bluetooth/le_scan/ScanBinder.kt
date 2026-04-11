@@ -40,13 +40,13 @@ import android.os.Binder
 import android.os.Build
 import android.os.WorkSource
 import android.util.Log
-import com.android.bluetooth.Util
+import com.android.bluetooth.PermissionUtil.callerHasCoarseOrFineLocation
+import com.android.bluetooth.PermissionUtil.callerHasFineLocation
+import com.android.bluetooth.PermissionUtil.callerHasPrivileged
+import com.android.bluetooth.PermissionUtil.callerTargetSdk
+import com.android.bluetooth.PermissionUtil.enforceScanForDataDelivery
+import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.Util.appNameOrUnknown
-import com.android.bluetooth.Util.checkCallerHasCoarseOrFineLocation
-import com.android.bluetooth.Util.checkCallerHasFineLocation
-import com.android.bluetooth.Util.checkCallerHasPrivilegedPermission
-import com.android.bluetooth.Util.checkCallerTargetSdk
-import com.android.bluetooth.Util.enforceScanPermissionForDataDelivery
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.isOffloadedFilteringSupported
@@ -113,7 +113,7 @@ class ScanBinder(
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
-        val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
+        val hasPrivilegedPermission = adapterService.callerHasPrivileged()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
             return SCAN_FAILED_INTERNAL_ERROR
@@ -170,7 +170,7 @@ class ScanBinder(
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
-        val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
+        val hasPrivilegedPermission = adapterService.callerHasPrivileged()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
             return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
@@ -360,21 +360,21 @@ private fun ScanBinder.enforcePrivilegedPermissionIfNeeded(
 }
 
 private fun ScanBinder.hasDisavowedLocationOrHasPermission(source: AttributionSource): Boolean {
-    if (Util.hasDisavowedLocationForScan(adapterService, source, testModeEnabled)) {
+    if (hasDisavowedLocationForScan(adapterService, source, testModeEnabled)) {
         return true
     }
-    val isQApp = adapterService.checkCallerTargetSdk(source, Build.VERSION_CODES.Q)
+    val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)
     return if (isQApp) {
-        adapterService.checkCallerHasFineLocation(source, Binder.getCallingUserHandle())
+        adapterService.callerHasFineLocation(source, Binder.getCallingUserHandle())
     } else {
-        adapterService.checkCallerHasCoarseOrFineLocation(source, Binder.getCallingUserHandle())
+        adapterService.callerHasCoarseOrFineLocation(source, Binder.getCallingUserHandle())
     }
 }
 
 @RequiresPermission(BLUETOOTH_SCAN)
 private fun ScanBinder.getController(source: AttributionSource, method: String): ScanController? {
     if (!isAvailable) return null
-    if (!adapterService.enforceScanPermissionForDataDelivery(source, TAG, method)) return null
+    if (!adapterService.enforceScanForDataDelivery(source, TAG, method)) return null
     return scanController
 }
 

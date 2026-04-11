@@ -28,6 +28,7 @@ import android.bluetooth.IBluetoothPanCallback;
 import android.content.AttributionSource;
 import android.util.Log;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -55,8 +56,8 @@ class PanServiceBinder extends IBluetoothPan.Stub implements IProfileServiceBind
             return mService;
         }
         if (!Util.checkProfileAvailable(mService, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(mService, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(mService, source, TAG)) {
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(mService, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(mService, source, TAG)) {
             return null;
         }
         return mService;

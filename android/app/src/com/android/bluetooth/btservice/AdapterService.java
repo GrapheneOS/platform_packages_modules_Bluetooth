@@ -39,9 +39,9 @@ import static android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
 import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
 
+import static com.android.bluetooth.PermissionUtil.isPackageNameAccurate;
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.isDualModeAudioEnabled;
-import static com.android.bluetooth.Util.isPackageNameAccurate;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
@@ -127,6 +127,7 @@ import android.util.SparseArray;
 import com.android.bluetooth.BluetoothDeviceEventLogger;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.BluetoothStatsLog;
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
@@ -2828,25 +2829,25 @@ public class AdapterService extends Service {
         String callingPackage = source.getPackageName();
         mDeviceDiscoveryLogger.logi(TAG, "startDiscovery: App: " + callingPackage);
         mAppOps.checkPackage(Binder.getCallingUid(), callingPackage);
-        boolean isQApp = Util.checkCallerTargetSdk(this, source, Build.VERSION_CODES.Q);
+        boolean isQApp = PermissionUtil.callerTargetSdk(this, source, Build.VERSION_CODES.Q);
         boolean hasDisavowedLocation =
-                Util.hasDisavowedLocationForScan(this, source, mTestModeEnabled);
+                PermissionUtil.hasDisavowedLocationForScan(this, source, mTestModeEnabled);
         String permission = null;
         if (getState() != State.ON) {
             return false;
         }
-        if (Util.checkCallerHasNetworkSettingsPermission(this)) {
+        if (PermissionUtil.callerHasNetworkSettings(this)) {
             permission = android.Manifest.permission.NETWORK_SETTINGS;
-        } else if (Util.checkCallerHasNetworkSetupWizardPermission(this)) {
+        } else if (PermissionUtil.callerHasNetworkSetupWizard(this)) {
             permission = android.Manifest.permission.NETWORK_SETUP_WIZARD;
         } else if (!hasDisavowedLocation) {
             if (isQApp) {
-                if (!Util.checkCallerHasFineLocation(this, source, callingUser)) {
+                if (!PermissionUtil.callerHasFineLocation(this, source, callingUser)) {
                     return false;
                 }
                 permission = android.Manifest.permission.ACCESS_FINE_LOCATION;
             } else {
-                if (!Util.checkCallerHasCoarseLocation(this, source, callingUser)) {
+                if (!PermissionUtil.callerHasCoarseLocation(this, source, callingUser)) {
                     return false;
                 }
                 permission = android.Manifest.permission.ACCESS_COARSE_LOCATION;

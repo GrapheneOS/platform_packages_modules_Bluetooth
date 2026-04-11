@@ -67,6 +67,7 @@ import android.util.SparseIntArray;
 
 import androidx.annotation.Nullable;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
@@ -487,7 +488,7 @@ public class ScanManager {
     private void fetchUidPermission(ScanClient client) {
         mIsUidPrivilegedPermissionMap.put(
                 client.getAppUid(),
-                Util.checkPrivilegedPermission(mAdapterService, client.getAppUid()));
+                PermissionUtil.hasPrivileged(mAdapterService, client.getAppUid()));
     }
 
     private void configureTimeout(ScanClient client) {

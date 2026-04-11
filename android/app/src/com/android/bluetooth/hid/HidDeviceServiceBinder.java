@@ -29,6 +29,7 @@ import android.bluetooth.IBluetoothHidDeviceCallback;
 import android.content.AttributionSource;
 import android.util.Log;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -69,8 +70,8 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
             return service;
         }
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(
                         service, source, TAG, null, allowPccBypass)) {
             return null;
         }

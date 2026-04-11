@@ -32,6 +32,7 @@ import android.bluetooth.le.ScanFilter;
 import android.content.AttributionSource;
 import android.util.Log;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -62,8 +63,8 @@ class BassClientServiceBinder extends IBluetoothLeBroadcastAssistant.Stub
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(service, source, TAG)) {
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 
@@ -81,8 +82,8 @@ class BassClientServiceBinder extends IBluetoothLeBroadcastAssistant.Stub
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceScanPermissionForDataDelivery(
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceScanForDataDelivery(
                         service, source, TAG, "getServiceAndEnforceScan")) {
             return null;
         }

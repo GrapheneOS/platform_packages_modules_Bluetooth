@@ -32,7 +32,7 @@ import android.bluetooth.le.ScanSettings.SCAN_MODE_SCREEN_OFF_BALANCED
 import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
-import com.android.bluetooth.Util.blockedByLocationOff
+import com.android.bluetooth.PermissionUtil.blockedByLocationOff
 import com.android.bluetooth.Util.millsToUnit
 import com.android.bluetooth.btservice.AdapterService
 import kotlin.time.Duration

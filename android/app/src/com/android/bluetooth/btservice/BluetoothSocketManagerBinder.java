@@ -30,6 +30,7 @@ import android.os.ParcelUuid;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -59,7 +60,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             AttributionSource source) {
         enforceActiveUser();
 
-        if (!Util.enforceConnectPermissionForPreflight(mService, source)) {
+        if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
             return null;
         }
 
@@ -125,7 +126,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             AttributionSource source) {
         enforceActiveUser();
 
-        if (!Util.enforceConnectPermissionForPreflight(mService, source)) {
+        if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
             return null;
         }
 
@@ -183,13 +184,13 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             AttributionSource source) {
         enforceActiveUser();
 
-        if (!Util.enforceConnectPermissionForPreflight(mService, source)) {
+        if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
             return null;
         }
 
         if ((Flags.lecocWithFixedPsm()
                 && type == BluetoothSocket.TYPE_LE
-                && !Util.checkCallerHasPrivilegedPermission(mService))) {
+                && !PermissionUtil.callerHasPrivileged(mService))) {
             // for non privileged app, ignore the input LE CoC Psm
             port = BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
         }
@@ -238,7 +239,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             AttributionSource source) {
         enforceActiveUser();
 
-        if (!Util.enforceConnectPermissionForPreflight(mService, source)) {
+        if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
             return null;
         }
 
@@ -249,7 +250,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
 
         if ((Flags.fixedPsmForOffloadSocket()
                 && type == BluetoothSocket.TYPE_LE
-                && !Util.checkCallerHasPrivilegedPermission(mService))) {
+                && !PermissionUtil.callerHasPrivileged(mService))) {
             // for non privileged app, ignore the input LE CoC Psm
             port = BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
         }
@@ -297,7 +298,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
     public void requestMaximumTxDataLength(BluetoothDevice device, AttributionSource source) {
         enforceActiveUser();
 
-        if (!Util.enforceConnectPermissionForPreflight(mService, source)) {
+        if (!PermissionUtil.enforceConnectForPreflight(mService, source)) {
             return;
         }
 
@@ -306,7 +307,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
     }
 
     private void enforceActiveUser() {
-        if (!Util.checkCallerIsSystemOrActiveOrManagedUser(mService, TAG)) {
+        if (!PermissionUtil.callerIsSystemOrActiveOrManagedUser(mService, TAG)) {
             throw new SecurityException("Not allowed for non-active user");
         }
     }

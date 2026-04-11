@@ -29,17 +29,18 @@ import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.PermissionUtil.blockedByLocationOff
+import com.android.bluetooth.PermissionUtil.callerHasCoarseLocation
+import com.android.bluetooth.PermissionUtil.callerHasCoarseOrFineLocation
+import com.android.bluetooth.PermissionUtil.callerHasFineLocation
+import com.android.bluetooth.PermissionUtil.callerHasWriteSms
+import com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser
+import com.android.bluetooth.PermissionUtil.enforceAdvertiseForDataDelivery
+import com.android.bluetooth.PermissionUtil.enforceCallingUidIsNotPcc
+import com.android.bluetooth.PermissionUtil.enforceConnectForPreflight
+import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.TestUtils.getTestDevice
-import com.android.bluetooth.Util.blockedByLocationOff
-import com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser
-import com.android.bluetooth.Util.checkCallerHasCoarseLocation
-import com.android.bluetooth.Util.checkCallerHasCoarseOrFineLocation
-import com.android.bluetooth.Util.checkCallerHasFineLocation
-import com.android.bluetooth.Util.checkCallerHasWriteSmsPermission
-import com.android.bluetooth.Util.checkCallerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkProfileAvailable
-import com.android.bluetooth.Util.enforceAdvertisePermissionForDataDelivery
-import com.android.bluetooth.Util.enforceConnectPermissionForPreflight
 import com.android.bluetooth.Util.formatSimple
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService
@@ -113,9 +114,9 @@ class UtilTest {
     fun checkPermissionMethod_doesNotCrash() {
         try {
             val source = context.attributionSource
-            context.enforceAdvertisePermissionForDataDelivery(source, "message")
-            context.checkCallerHasWriteSmsPermission()
-            context.enforceConnectPermissionForPreflight(source)
+            context.enforceAdvertiseForDataDelivery(source, "message")
+            context.callerHasWriteSms()
+            context.enforceConnectForPreflight(source)
         } catch (e: SecurityException) {
             // SecurityException could happen.
         }
@@ -124,7 +125,7 @@ class UtilTest {
     @Test
     fun enforceCallingUidIsNotPcc_whenNotPccUid_doesNotThrow() {
         Assume.assumeTrue(SdkLevel.isAtLeastC())
-        Util.enforceCallingUidIsNotPcc("testMethod")
+        enforceCallingUidIsNotPcc("testMethod")
     }
 
     @Test
@@ -281,12 +282,12 @@ class UtilTest {
         doReturn(packageInfo).whenever(packageManager).getPackageInfo(eq(packageName), any<Int>())
 
         // The flag REQUESTED_PERMISSION_NEVER_FOR_LOCATION has not yet been set
-        assertThat(Util.hasDisavowedLocationForScan(adapterService, sourceStart, false)).isFalse()
+        assertThat(hasDisavowedLocationForScan(adapterService, sourceStart, false)).isFalse()
 
         // Set the flag for BLUETOOTH_SCAN (Index 1)
         packageInfo.requestedPermissionsFlags =
             intArrayOf(0, PackageInfo.REQUESTED_PERMISSION_NEVER_FOR_LOCATION, 0)
-        assertThat(Util.hasDisavowedLocationForScan(adapterService, sourceStart, false)).isTrue()
+        assertThat(hasDisavowedLocationForScan(adapterService, sourceStart, false)).isTrue()
     }
 
     @Test
@@ -383,10 +384,10 @@ class UtilTest {
         val source = context.attributionSource
 
         locationManager.setLocationEnabledForUser(false, userHandle)
-        assertThat(context.checkCallerHasCoarseLocation(source, userHandle)).isFalse()
+        assertThat(context.callerHasCoarseLocation(source, userHandle)).isFalse()
 
         locationManager.setLocationEnabledForUser(true, userHandle)
-        context.checkCallerHasCoarseLocation(source, userHandle)
+        context.callerHasCoarseLocation(source, userHandle)
         if (!enableStatus) {
             locationManager.setLocationEnabledForUser(false, userHandle)
         }
@@ -400,10 +401,10 @@ class UtilTest {
         val source = context.attributionSource
 
         locationManager.setLocationEnabledForUser(false, userHandle)
-        assertThat(context.checkCallerHasCoarseOrFineLocation(source, userHandle)).isFalse()
+        assertThat(context.callerHasCoarseOrFineLocation(source, userHandle)).isFalse()
 
         locationManager.setLocationEnabledForUser(true, userHandle)
-        context.checkCallerHasCoarseOrFineLocation(source, userHandle)
+        context.callerHasCoarseOrFineLocation(source, userHandle)
         if (!enableStatus) {
             locationManager.setLocationEnabledForUser(false, userHandle)
         }
@@ -417,10 +418,10 @@ class UtilTest {
         val source = context.attributionSource
 
         locationManager.setLocationEnabledForUser(false, userHandle)
-        assertThat(context.checkCallerHasFineLocation(source, userHandle)).isFalse()
+        assertThat(context.callerHasFineLocation(source, userHandle)).isFalse()
 
         locationManager.setLocationEnabledForUser(true, userHandle)
-        context.checkCallerHasFineLocation(source, userHandle)
+        context.callerHasFineLocation(source, userHandle)
         if (!enableStatus) {
             locationManager.setLocationEnabledForUser(false, userHandle)
         }
@@ -429,7 +430,7 @@ class UtilTest {
     @Test
     fun checkCallerIsSystemOrActiveOrManagedUser() {
         // In Instrumentation mode, this is expected to return true
-        assertThat(context.checkCallerIsSystemOrActiveOrManagedUser(TAG)).isTrue()
+        assertThat(context.callerIsSystemOrActiveOrManagedUser(TAG)).isTrue()
         assertThat(context.callerIsSystemOrActiveOrManagedUser(TAG, "testMethod")).isTrue()
     }
 }

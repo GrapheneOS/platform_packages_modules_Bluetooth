@@ -29,9 +29,9 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
 import static com.android.bluetooth.ChangeIds.BONDING_APIS_REQUIRE_PRIVILEGED_PERMISSION;
 import static com.android.bluetooth.ChangeIds.ENFORCE_CONNECT;
-import static com.android.bluetooth.Util.callerIsSystem;
-import static com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser;
-import static com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery;
+import static com.android.bluetooth.PermissionUtil.callerIsSystem;
+import static com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser;
+import static com.android.bluetooth.PermissionUtil.enforceConnectForDataDelivery;
 import static com.android.bluetooth.Util.getBytesFromAddress;
 import static com.android.bluetooth.Util.getUidPidString;
 import static com.android.bluetooth.Util.isBluetoothPairingHardeningSupported;
@@ -78,6 +78,7 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothStatsLog;
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
@@ -137,8 +138,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         var service = getService();
         if (service == null
                 || !callerIsSystemOrActiveOrManagedUser(service, TAG, method)
-                || !enforceConnectPermissionForDataDelivery(
-                        service, source, TAG, method, allowPccBypass)) {
+                || !enforceConnectForDataDelivery(service, source, TAG, method, allowPccBypass)) {
             return null;
         }
         return service;
@@ -147,8 +147,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
     @RequiresPermission(BLUETOOTH_CONNECT)
     private AdapterService getServiceAndEnforceConnect(AttributionSource source, String method) {
         var service = getService();
-        if (service == null
-                || !enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (service == null || !enforceConnectForDataDelivery(service, source, TAG, method)) {
             return null;
         }
         return service;
@@ -160,7 +159,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         var service = getService();
         if (service == null
                 || !callerIsSystemOrActiveOrManagedUser(service, TAG, method)
-                || !Util.enforceScanPermissionForDataDelivery(service, source, TAG, method)) {
+                || !PermissionUtil.enforceScanForDataDelivery(service, source, TAG, method)) {
             return null;
         }
         return service;
@@ -210,7 +209,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         AdapterService service = getService();
         if (service == null
                 || !callerIsSystemOrActiveOrManagedUser(service, TAG, "getNameLengthForAdvertise")
-                || !Util.enforceAdvertisePermissionForDataDelivery(service, source, TAG)) {
+                || !PermissionUtil.enforceAdvertiseForDataDelivery(service, source, TAG)) {
             return -1;
         }
 
@@ -365,7 +364,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (service == null
                 || !callerIsSystemOrActiveOrManagedUser(service, TAG, "getProfileConnectionState")
                 || (checkConnect
-                        && !enforceConnectPermissionForDataDelivery(
+                        && !enforceConnectForDataDelivery(
                                 service, source, TAG, "getProfileConnectionState"))) {
             return STATE_DISCONNECTED;
         }
@@ -665,8 +664,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "connectAllEnabledProfiles")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(
-                service, source, TAG, "connectAllEnabledProfiles")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "connectAllEnabledProfiles")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -674,7 +672,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
             service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
         } else {
-            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -710,15 +708,14 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "disconnectAllEnabledProfiles")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(
-                service, source, TAG, "disconnectAllEnabledProfiles")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "disconnectAllEnabledProfiles")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -759,14 +756,14 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "disconnectAllAcl")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, "disconnectAllAcl")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "disconnectAllAcl")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
         if (!Flags.gattConnSettings()) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         } else {
-            Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                     service, service.getCompanionDeviceManager(), source, device);
         }
 
@@ -831,11 +828,11 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             throw new IllegalArgumentException("alias cannot be the empty string");
         }
 
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, "setRemoteAlias")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "setRemoteAlias")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
@@ -1377,7 +1374,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         } else if (!callerIsSystemOrActiveOrManagedUser(service, TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
-        } else if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        } else if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
@@ -1501,7 +1498,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         } else if (!callerIsSystemOrActiveOrManagedUser(service, TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
-        } else if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        } else if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1574,7 +1571,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
 
-        Util.enforceCallingUidIsNotPcc("AdapterServiceBinder.startRfcommListener");
+        PermissionUtil.enforceCallingUidIsNotPcc("AdapterServiceBinder.startRfcommListener");
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         return service.startRfcommListener(name, uuid, pendingIntent, source);
     }
@@ -1616,7 +1613,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
         requireNonNull(modeToProfileBundle);
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1654,7 +1651,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystem(TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1671,8 +1668,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (service == null) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
-        if (!enforceConnectPermissionForDataDelivery(
-                service, source, TAG, "isDualModeAudioEnabled")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "isDualModeAudioEnabled")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
@@ -1695,7 +1691,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
         requireNonNull(callback);
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1721,7 +1717,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
         requireNonNull(callback);
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1745,7 +1741,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
         requireNonNull(callback);
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1766,7 +1762,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
         requireNonNull(callback);
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1906,7 +1902,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1931,7 +1927,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             throw new IllegalStateException(
                     "Caller is not the system or part of the active/managed user");
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothDevice.ACTIVE_AUDIO_DEVICE_POLICY_DEFAULT;
         }
 
@@ -1951,7 +1947,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -1976,7 +1972,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             throw new IllegalStateException(
                     "Caller is not the system or part of the active/managed user");
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return true;
         }
 
@@ -1996,7 +1992,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, method)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, method)) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, method)) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -2025,7 +2021,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "setOnHead")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, "setOnHead")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "setOnHead")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -2087,7 +2083,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             throw new IllegalStateException(
                     "Caller is not the system or part of the active/managed user");
         }
-        if (!enforceConnectPermissionForDataDelivery(service, source, TAG, "getKeyMissingCount")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "getKeyMissingCount")) {
             return -1;
         }
 

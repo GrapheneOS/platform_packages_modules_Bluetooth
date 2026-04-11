@@ -21,7 +21,7 @@ import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
-import static com.android.bluetooth.Util.checkCallerTargetSdk;
+import static com.android.bluetooth.PermissionUtil.callerTargetSdk;
 
 import static java.util.Objects.requireNonNull;
 
@@ -36,6 +36,7 @@ import android.bluetooth.IBluetoothA2dp;
 import android.content.AttributionSource;
 import android.os.Build;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -64,7 +65,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)) {
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)) {
             return null;
         }
         return service;
@@ -90,8 +91,8 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
         }
 
         if (!Util.checkProfileAvailable(service, TAG)
-                || !Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG)
-                || !Util.enforceConnectPermissionForDataDelivery(
+                || !PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG)
+                || !PermissionUtil.enforceConnectForDataDelivery(
                         service, source, TAG, null, allowPccBypass)) {
             return null;
         }
@@ -229,7 +230,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return null;
         }
 
-        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         return service.getCodecStatus(device);
@@ -244,7 +245,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return;
         }
 
-        Util.enforceCdmAssociationIfNotBluetoothPrivileged(
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
                 service, service.getCompanionDeviceManager(), source, device);
 
         service.setCodecConfigPreference(device, codecConfig);
@@ -257,7 +258,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return;
         }
 
-        if (checkCallerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
+        if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
         service.enableOptionalCodecs(device);
@@ -270,7 +271,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return;
         }
 
-        if (checkCallerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
+        if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
         service.disableOptionalCodecs(device);
@@ -283,7 +284,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN;
         }
 
-        if (checkCallerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
+        if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
         return service.getSupportsOptionalCodecs(device);
@@ -296,7 +297,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN;
         }
 
-        if (checkCallerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
+        if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
         return service.getOptionalCodecsEnabled(device);
@@ -310,7 +311,7 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
             return;
         }
 
-        if (checkCallerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
+        if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
         service.setOptionalCodecsEnabled(device, value);

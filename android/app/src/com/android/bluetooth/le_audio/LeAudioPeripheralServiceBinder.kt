@@ -24,10 +24,10 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.IBluetoothLeAudioPeripheral
 import android.bluetooth.IBluetoothLeAudioPeripheralCallback
 import android.content.AttributionSource
+import com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser
+import com.android.bluetooth.PermissionUtil.enforceConnectForDataDelivery
 import com.android.bluetooth.Util
-import com.android.bluetooth.Util.checkCallerIsSystemOrActiveOrManagedUser
 import com.android.bluetooth.Util.checkProfileAvailable
-import com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
 
 internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
@@ -51,8 +51,8 @@ internal class LeAudioPeripheralServiceBinder(svc: LeAudioPeripheralService?) :
         if (
             service == null ||
                 !service.checkProfileAvailable(TAG) ||
-                !service.checkCallerIsSystemOrActiveOrManagedUser(TAG) ||
-                !service.enforceConnectPermissionForDataDelivery(source, TAG)
+                !service.callerIsSystemOrActiveOrManagedUser(TAG) ||
+                !service.enforceConnectForDataDelivery(source, TAG)
         ) {
             return null
         }

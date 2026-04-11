@@ -30,6 +30,7 @@ import android.content.AttributionSource;
 import android.net.Uri;
 import android.util.Log;
 
+import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
@@ -64,8 +65,8 @@ class MapClientServiceBinder extends IBluetoothMapClient.Stub implements IProfil
 
         if (!Util.checkProfileAvailable(service, TAG)
                 || !(getCallingUserHandle().isSystem()
-                        || Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG))
-                || !Util.enforceConnectPermissionForDataDelivery(service, source, TAG)) {
+                        || PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG))
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
         return service;
@@ -81,8 +82,8 @@ class MapClientServiceBinder extends IBluetoothMapClient.Stub implements IProfil
 
         if (!Util.checkProfileAvailable(service, TAG)
                 || !(getCallingUserHandle().isSystem()
-                        || Util.checkCallerIsSystemOrActiveOrManagedUser(service, TAG))
-                || !Util.enforceConnectPermissionForDataDelivery(service, source, TAG)) {
+                        || PermissionUtil.callerIsSystemOrActiveOrManagedUser(service, TAG))
+                || !PermissionUtil.enforceConnectForDataDelivery(service, source, TAG)) {
             return null;
         }
 

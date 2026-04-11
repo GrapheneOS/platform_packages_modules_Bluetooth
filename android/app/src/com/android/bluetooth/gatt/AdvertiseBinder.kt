@@ -27,8 +27,8 @@ import android.bluetooth.le.IAdvertisingSetCallback
 import android.bluetooth.le.PeriodicAdvertisingParameters
 import android.content.AttributionSource
 import android.content.Context
+import com.android.bluetooth.PermissionUtil.enforceAdvertiseForDataDelivery
 import com.android.bluetooth.Util.checkProfileAvailable
-import com.android.bluetooth.Util.enforceAdvertisePermissionForDataDelivery
 
 private const val TAG = GattUtil.TAG_PREFIX + "AdvertiseBinder"
 
@@ -163,6 +163,6 @@ private fun AdvertiseBinder.withManagerPost(
     val gatt = gattService ?: return
     val manager = advertiseManager ?: return
     if (!gatt.checkProfileAvailable(TAG)) return
-    if (!gatt.enforceAdvertisePermissionForDataDelivery(source, TAG)) return
+    if (!gatt.enforceAdvertiseForDataDelivery(source, TAG)) return
     manager.doOnAdvertiseThread { manager.block() }
 }

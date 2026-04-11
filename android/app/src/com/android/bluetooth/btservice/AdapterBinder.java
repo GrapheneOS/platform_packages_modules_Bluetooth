@@ -19,7 +19,7 @@ package com.android.bluetooth.btservice;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.DUMP;
 
-import static com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser;
+import static com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser;
 
 import android.annotation.RequiresPermission;
 import android.bluetooth.IAdapter;

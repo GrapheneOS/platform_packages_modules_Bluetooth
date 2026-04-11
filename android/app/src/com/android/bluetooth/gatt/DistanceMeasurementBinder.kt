@@ -29,9 +29,9 @@ import android.bluetooth.le.IDistanceMeasurementCallback
 import android.content.AttributionSource
 import android.content.Context
 import android.os.ParcelUuid
-import com.android.bluetooth.Util.callerIsSystemOrActiveOrManagedUser
+import com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser
+import com.android.bluetooth.PermissionUtil.enforceConnectForDataDelivery
 import com.android.bluetooth.Util.checkProfileAvailable
-import com.android.bluetooth.Util.enforceConnectPermissionForDataDelivery
 
 private const val TAG = GattUtil.TAG_PREFIX + "DistanceMeasurementBinder"
 
@@ -61,7 +61,7 @@ class DistanceMeasurementBinder(
         val manager = getManager()
         if (
             !context.callerIsSystemOrActiveOrManagedUser(TAG, "$TAG $method") ||
-                !context.enforceConnectPermissionForDataDelivery(source, "$TAG $method")
+                !context.enforceConnectForDataDelivery(source, "$TAG $method")
         ) {
             return null
         }
@@ -108,7 +108,7 @@ class DistanceMeasurementBinder(
         val methodName = "stopDistanceMeasurement"
         if (!context.callerIsSystemOrActiveOrManagedUser(TAG, methodName)) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
-        } else if (!context.enforceConnectPermissionForDataDelivery(source, "$TAG $methodName")) {
+        } else if (!context.enforceConnectForDataDelivery(source, "$TAG $methodName")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION
         }
         context.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
