@@ -159,7 +159,6 @@ public class HeadsetClientStateMachineTest {
     @After
     public void tearDown() throws Exception {
         mTestLooper.dispatchAll();
-        mHeadsetClientStateMachine.allowConnect = null;
         mHeadsetClientStateMachine.doQuit();
         mTestLooper.dispatchAll();
         verifyNoMoreInteractions(mHeadsetService);
@@ -170,7 +169,7 @@ public class HeadsetClientStateMachineTest {
     public void testIncomingPriorityReject() {
         doReturn(CONNECTION_POLICY_FORBIDDEN)
                 .when(mHeadsetClientService)
-                .getConnectionPolicy(any());
+                .getConnectionPolicy(mDevice);
 
         // Inject an event for when incoming connection is requested
         StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
@@ -1378,7 +1377,6 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     public void testStackEvent_toConnectingState_onDisconnectedState() {
-        allowConnection(true);
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
         event.device = mDevice;
@@ -1390,7 +1388,10 @@ public class HeadsetClientStateMachineTest {
 
     @Test
     public void testStackEvent_toConnectingState_disallowConnection_onDisconnectedState() {
-        allowConnection(false);
+        doReturn(CONNECTION_POLICY_FORBIDDEN)
+                .when(mHeadsetClientService)
+                .getConnectionPolicy(mDevice);
+
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
         event.device = mDevice;
@@ -1871,15 +1872,6 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
     }
 
-    /**
-     * Allow/disallow connection to any device
-     *
-     * @param allow if true, connection is allowed
-     */
-    private void allowConnection(boolean allow) {
-        mHeadsetClientStateMachine.allowConnect = allow;
-    }
-
     private void initToConnectingState() {
         doReturn(true).when(mNativeInterface).connect(any(BluetoothDevice.class));
 
@@ -1975,7 +1967,6 @@ public class HeadsetClientStateMachineTest {
 
     public static class TestHeadsetClientStateMachine extends HeadsetClientStateMachine {
 
-        Boolean allowConnect = null;
         boolean mForceSetAudioPolicyProperty = false;
 
         TestHeadsetClientStateMachine(
@@ -1990,11 +1981,6 @@ public class HeadsetClientStateMachineTest {
 
         public boolean doesSuperHaveDeferredMessages(int what) {
             return super.hasDeferredMessages(what);
-        }
-
-        @Override
-        public boolean okToConnect(BluetoothDevice device) {
-            return allowConnect != null ? allowConnect : super.okToConnect(device);
         }
     }
 }

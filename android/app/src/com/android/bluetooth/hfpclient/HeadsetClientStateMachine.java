@@ -632,25 +632,19 @@ public class HeadsetClientStateMachine extends StateMachine {
         private void processConnectionEvent(int state) {
             switch (state) {
                 case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED -> {
-                    warn("HFPClient Connecting from Disconnected state");
-                    if (okToConnect(mDevice)) {
-                        info("Incoming AG accepted");
-                        transitionTo(mConnecting);
-                    } else {
-                        info(
-                                "Incoming AG rejected. connectionPolicy="
-                                        + mService.getConnectionPolicy(mDevice)
-                                        + " bondState="
-                                        + mAdapterService.getBondState(mDevice));
-                        // reject the connection and stay in Disconnected state
-                        // itself
+                    int policy = mService.getConnectionPolicy(mDevice);
+                    int bondState = mAdapterService.getBondState(mDevice);
+                    if (policy == CONNECTION_POLICY_FORBIDDEN
+                            || (CONNECTION_POLICY_UNKNOWN == policy
+                                    && bondState != BluetoothDevice.BOND_BONDED)) {
+                        warn("Reject connection, policy=" + policy + ", bondState=" + bondState);
                         mNativeInterface.disconnect(mDevice);
-                        // the other profile connection should be initiated
-                        // No state transition is involved, fire broadcast immediately
                         broadcastConnectionState(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTED);
+                        return;
                     }
+                    transitionTo(mConnecting);
                 }
-                default -> info("ignoring state: " + state);
+                default -> {}
             }
         }
 
@@ -659,20 +653,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Exit Disconnected: " + getMessageName(getCurrentMessage().what));
             mPrevState = this;
         }
-    }
-
-    boolean okToConnect(BluetoothDevice device) {
-        int connectionPolicy = mService.getConnectionPolicy(device);
-        boolean ret = false;
-        // check connection policy and accept or reject the connection. if connection policy is
-        // undefined it is likely that our SDP has not completed and peer is initiating the
-        // connection. Allow this connection, provided the device is bonded
-        if ((CONNECTION_POLICY_FORBIDDEN < connectionPolicy)
-                || ((CONNECTION_POLICY_UNKNOWN == connectionPolicy)
-                        && (mAdapterService.getBondState(device) != BluetoothDevice.BOND_NONE))) {
-            ret = true;
-        }
-        return ret;
     }
 
     // -------------------------------------------------------------------------------------------//
