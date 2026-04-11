@@ -342,12 +342,7 @@ public final class BluetoothLeScanner {
             return ScanCallback.NO_ERROR;
         }
         try {
-            if (Flags.checkScanHardwareResourcesAvailabilityInBinder()) {
-                return scan.registerPiAndStartScanWithReturn(
-                        callbackIntent, settings, filters, mSource);
-            } else {
-                return scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
-            }
+            return scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
         } catch (RemoteException e) {
             return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
         }

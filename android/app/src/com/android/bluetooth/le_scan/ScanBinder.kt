@@ -136,7 +136,6 @@ class ScanBinder(
         getController(source, "unregisterScanner")?.post { unregisterScanner(callback) }
     }
 
-    // TODO(b/497584056): Delete on check_scan_hardware_resources_availability_in_binder cleanup
     override fun registerPiAndStartScan(
         intent: PendingIntent,
         settings: ScanSettings,
@@ -144,41 +143,6 @@ class ScanBinder(
         source: AttributionSource,
     ): Int {
         val method = "registerPiAndStartScan"
-
-        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
-            return SCAN_FAILED_FEATURE_UNSUPPORTED
-        }
-
-        if (!isSettingsConfigAllowedForScan(settings)) {
-            return SCAN_FAILED_FEATURE_UNSUPPORTED
-        }
-
-        if (!isSettingsConfigAllowedForBatchScan(settings)) {
-            return SCAN_FAILED_FEATURE_UNSUPPORTED
-        }
-
-        val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
-        if (!isBluetoothOn() && !hasPrivilegedPermission) {
-            Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
-            return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
-        }
-
-        enforceTransportBlockFilterSupported(filters)
-        enforcePrivilegedPermissionIfNeeded(settings, filters)
-
-        getController(source, method)?.post {
-            registerPiAndStartScan(intent, settings, filters, source)
-        }
-        return ScanCallback.NO_ERROR
-    }
-
-    override fun registerPiAndStartScanWithReturn(
-        intent: PendingIntent,
-        settings: ScanSettings,
-        filters: List<ScanFilter>,
-        source: AttributionSource,
-    ): Int {
-        val method = "registerPiAndStartScanWithReturn"
 
         if (!isHardwareResourcesAvailableForScan(source, settings)) {
             return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
