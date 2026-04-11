@@ -141,6 +141,9 @@ public class HeadsetClientStateMachine extends StateMachine {
 
     private final BluetoothDevice mDevice;
 
+    private int mAudioPolicyRemoteSupported = BluetoothStatusCodes.FEATURE_NOT_SUPPORTED;
+    private final HeadsetClientAudioRoutePolicy mAudioRoutePolicy;
+
     private final Disconnected mDisconnected;
     private final Connecting mConnecting;
     private final Connected mConnected;
@@ -173,16 +176,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     @VisibleForTesting ArrayDeque<Pair<Integer, Object>> mQueuedActions;
 
     @VisibleForTesting int mAudioState;
-    // Indicates whether audio can be routed to the device
-    private boolean mAudioRouteAllowed;
 
     private final boolean mClccPollDuringCall;
-
-    public int mAudioPolicyRemoteSupported;
-    private BluetoothSinkAudioPolicy mHsClientAudioPolicy;
-    private final int mConnectingTimePolicyProperty;
-    private final int mInBandRingtonePolicyProperty;
-    private final boolean mForceSetAudioPolicyProperty;
 
     @VisibleForTesting boolean mAudioWbs;
 
@@ -227,31 +222,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAudioSWB = false;
         mVoiceRecognitionActive = HeadsetClientHalConstants.VR_STATE_STOPPED;
 
-        mAudioRouteAllowed =
-                headsetClientService
-                        .getResources()
-                        .getBoolean(R.bool.headset_client_initial_audio_route_allowed);
-
-        mAudioRouteAllowed =
-                SystemProperties.getBoolean(
-                        "bluetooth.headset_client.initial_audio_route.enabled", mAudioRouteAllowed);
-
-        mClccPollDuringCall =
-                SystemProperties.getBoolean(
-                        "bluetooth.hfp.clcc_poll_during_call.enabled",
-                        mService.getResources().getBoolean(R.bool.hfp_clcc_poll_during_call));
-
-        mHsClientAudioPolicy = new BluetoothSinkAudioPolicy.Builder().build();
-        mConnectingTimePolicyProperty =
-                getAudioPolicySystemProp(
-                        "bluetooth.headset_client.audio_policy.connecting_time.config");
-        mInBandRingtonePolicyProperty =
-                getAudioPolicySystemProp(
-                        "bluetooth.headset_client.audio_policy.in_band_ringtone.config");
-        mForceSetAudioPolicyProperty =
-                SystemProperties.getBoolean(
-                        "bluetooth.headset_client.audio_policy.force_enabled", false);
-
         mIndicatorNetworkState = HeadsetClientHalConstants.NETWORK_STATE_NOT_AVAILABLE;
         mIndicatorNetworkType = HeadsetClientHalConstants.SERVICE_TYPE_HOME;
         mIndicatorNetworkSignal = 0;
@@ -259,6 +229,13 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         mOperatorName = null;
         mSubscriberInfo = null;
+
+        mAudioRoutePolicy = new HeadsetClientAudioRoutePolicy(mDevice, adapterService);
+
+        mClccPollDuringCall =
+                SystemProperties.getBoolean(
+                        "bluetooth.hfp.clcc_poll_during_call.enabled",
+                        mService.getResources().getBoolean(R.bool.hfp_clcc_poll_during_call));
 
         mQueuedActions = new ArrayDeque<>();
 
@@ -316,6 +293,36 @@ public class HeadsetClientStateMachine extends StateMachine {
             }
         }
         return STATE_DISCONNECTED;
+    }
+
+    public int getAudioPolicyRemoteSupported() {
+        return mAudioPolicyRemoteSupported;
+    }
+
+     /**
+     * sets the {@link BluetoothSinkAudioPolicy} object device and send to the remote device using
+     * Android specific AT commands.
+     *
+     * @param policies to be set policies
+     */
+    public void setAudioPolicy(BluetoothSinkAudioPolicy policies) {
+        debug("setAudioPolicy(policies=" + policies +")");
+        mAudioRoutePolicy.setAudioPolicy(policies);
+        sendAudioRoutePolicy();
+    }
+
+    public BluetoothSinkAudioPolicy getAudioPolicy() {
+        return mAudioRoutePolicy.getAudioPolicy();
+    }
+
+    public void setLegacyAudioRouteAllowed(boolean allowed) {
+        debug("setLegacyAudioRouteAllowed(allowed=" + allowed +")");
+        mAudioRoutePolicy.setLegacyAudioRouteAllowed(allowed);
+        sendAudioRoutePolicy();
+    }
+
+    public boolean getLegacyAudioRouteAllowed() {
+        return mAudioRoutePolicy.isLegacyAudioRouteAllowed();
     }
 
     boolean isAudioOn() {
@@ -1171,8 +1178,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC -> {
                     mAudioSWB = state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3;
                     mAudioWbs = state == HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_MSBC;
-                    debug("mAudioRouteAllowed=" + mAudioRouteAllowed);
-                    if (!mAudioRouteAllowed) {
+                    debug("isCallEstablishAllowed=" + mAudioRoutePolicy.isCallEstablishAllowed());
+                    if (!mAudioRoutePolicy.isCallEstablishAllowed()) {
                         info("Audio is not allowed! Disconnect SCO.");
                         sendMessage(HeadsetClientStateMachine.DISCONNECT_AUDIO);
                         // Don't continue connecting!
@@ -1914,8 +1921,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         return true;
     }
 
-    @VisibleForTesting
-    boolean processAndroidSlcCommand(String atString) {
+    private boolean processAndroidSlcCommand(String atString) {
         if (atString.lastIndexOf("+ANDROID:") < 0) {
             return false;
         }
@@ -1951,97 +1957,20 @@ public class HeadsetClientStateMachine extends StateMachine {
                     "processAndroidAtFeature:"
                             + BluetoothSinkAudioPolicy.HFP_SET_SINK_AUDIO_POLICY_ID
                             + " supported");
+
             setAudioPolicyRemoteSupported(true);
 
-            // Send default policies to the remote if it supports
-            if (getForceSetAudioPolicyProperty()) {
-                setAudioPolicy(
-                        new BluetoothSinkAudioPolicy.Builder(mHsClientAudioPolicy)
-                                .setActiveDevicePolicyAfterConnection(mConnectingTimePolicyProperty)
-                                .setInBandRingtonePolicy(mInBandRingtonePolicyProperty)
-                                .build());
+            if (mAudioRoutePolicy.getLegacyForceSendAudioPolicy()) {
+                sendAudioRoutePolicy();
             }
         }
     }
 
     // -------------------------------------------------------------------------------------------//
-    // SINK AUDIO POLICY                                                                          //
+    // AUDIO ROUTE POLICY MANAGEMENT                                                              //
     // -------------------------------------------------------------------------------------------//
 
-    public void setAudioRouteAllowed(boolean allowed) {
-        mAudioRouteAllowed = allowed;
-
-        int establishPolicy =
-                allowed
-                        ? BluetoothSinkAudioPolicy.POLICY_ALLOWED
-                        : BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED;
-
-        /*
-         * Backward compatibility for mAudioRouteAllowed
-         *
-         * Set default policies if
-         *  1. need to set audio policy from system props
-         *  2. remote device supports audio policy
-         */
-        if (getForceSetAudioPolicyProperty()) {
-            // set call establish policy and connecting policy to POLICY_ALLOWED if allowed=true,
-            // otherwise set them to the default values
-            int connectingTimePolicy =
-                    allowed
-                            ? BluetoothSinkAudioPolicy.POLICY_ALLOWED
-                            : getConnectingTimePolicyProperty();
-
-            setAudioPolicy(
-                    new BluetoothSinkAudioPolicy.Builder(mHsClientAudioPolicy)
-                            .setCallEstablishPolicy(establishPolicy)
-                            .setActiveDevicePolicyAfterConnection(connectingTimePolicy)
-                            .setInBandRingtonePolicy(getInBandRingtonePolicyProperty())
-                            .build());
-        } else {
-            setAudioPolicy(
-                    new BluetoothSinkAudioPolicy.Builder(mHsClientAudioPolicy)
-                            .setCallEstablishPolicy(establishPolicy)
-                            .build());
-        }
-    }
-
-    public boolean getAudioRouteAllowed() {
-        return mAudioRouteAllowed;
-    }
-
-    private static String createMaskString(BluetoothSinkAudioPolicy policies) {
-        StringBuilder mask = new StringBuilder();
-        mask.append(BluetoothSinkAudioPolicy.HFP_SET_SINK_AUDIO_POLICY_ID);
-        mask.append(",").append(policies.getCallEstablishPolicy());
-        mask.append(",").append(policies.getActiveDevicePolicyAfterConnection());
-        mask.append(",").append(policies.getInBandRingtonePolicy());
-        return mask.toString();
-    }
-
-    /**
-     * sets the {@link BluetoothSinkAudioPolicy} object device and send to the remote device using
-     * Android specific AT commands.
-     *
-     * @param policies to be set policies
-     */
-    public void setAudioPolicy(BluetoothSinkAudioPolicy policies) {
-        debug("setAudioPolicy: " + policies);
-        mHsClientAudioPolicy = policies;
-
-        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
-            info("Audio Policy feature not supported!");
-            return;
-        }
-
-        if (!mNativeInterface.sendAndroidAt(mDevice, "+ANDROID=" + createMaskString(policies))) {
-            error("Couldn't send call audio policies");
-            return;
-        }
-        addQueuedAction(SEND_ANDROID_AT_COMMAND);
-    }
-
-    @VisibleForTesting
-    void setAudioPolicyRemoteSupported(boolean supported) {
+    private void setAudioPolicyRemoteSupported(boolean supported) {
         if (supported) {
             mAudioPolicyRemoteSupported = BluetoothStatusCodes.FEATURE_SUPPORTED;
         } else {
@@ -2049,33 +1978,19 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
-    int getAudioPolicyRemoteSupported() {
-        return mAudioPolicyRemoteSupported;
-    }
+    private void sendAudioRoutePolicy() {
+        debug("sendAudioRoutePolicy()");
 
-    /** handles the value of {@link BluetoothSinkAudioPolicy} from system property */
-    private static int getAudioPolicySystemProp(String propKey) {
-        int mProp = SystemProperties.getInt(propKey, BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED);
-        if (mProp < BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED
-                || mProp > BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED) {
-            mProp = BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED;
+        if (getAudioPolicyRemoteSupported() != BluetoothStatusCodes.FEATURE_SUPPORTED) {
+            info("sendAudioRoutePolicy(): Audio Policy feature not supported!");
+            return;
         }
-        return mProp;
-    }
 
-    @VisibleForTesting
-    boolean getForceSetAudioPolicyProperty() {
-        return mForceSetAudioPolicyProperty;
-    }
-
-    @VisibleForTesting
-    int getConnectingTimePolicyProperty() {
-        return mConnectingTimePolicyProperty;
-    }
-
-    @VisibleForTesting
-    int getInBandRingtonePolicyProperty() {
-        return mInBandRingtonePolicyProperty;
+        if (!mNativeInterface.sendAndroidAt(mDevice, mAudioRoutePolicy.toAndroidAtCommand())) {
+            error("sendAudioRoutePolicy(): Couldn't send call audio policies");
+            return;
+        }
+        addQueuedAction(SEND_ANDROID_AT_COMMAND);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -2304,6 +2219,15 @@ public class HeadsetClientStateMachine extends StateMachine {
         };
     }
 
+    private static String remoteSupportToString(int support) {
+        return switch (support) {
+            case BluetoothStatusCodes.FEATURE_NOT_CONFIGURED -> "NOT_CONFIGURED";
+            case BluetoothStatusCodes.FEATURE_NOT_SUPPORTED -> "NOT_SUPPORTED";
+            case BluetoothStatusCodes.FEATURE_SUPPORTED -> "SUPPORTED";
+            default -> "UNKNOWN(" + support + ")";
+        };
+    }
+
     public void dump(StringBuilder sb) {
         ProfileService.println(
                 sb,
@@ -2322,9 +2246,11 @@ public class HeadsetClientStateMachine extends StateMachine {
         ProfileService.println(sb, "  mIndicatorBatteryLevel: " + mIndicatorBatteryLevel);
         ProfileService.println(sb, "  mOperatorName: " + mOperatorName);
         ProfileService.println(sb, "  mSubscriberInfo: " + mSubscriberInfo);
-        ProfileService.println(sb, "  mAudioRouteAllowed: " + mAudioRouteAllowed);
-        ProfileService.println(sb, "  mAudioPolicyRemoteSupported: " + mAudioPolicyRemoteSupported);
-        ProfileService.println(sb, "  mHsClientAudioPolicy: " + mHsClientAudioPolicy);
+        ProfileService.println(
+                sb,
+                "  mAudioPolicyRemoteSupported: "
+                        + remoteSupportToString(mAudioPolicyRemoteSupported));
+        ProfileService.println(sb, "  mAudioRoutePolicy: " + mAudioRoutePolicy.toString());
         ProfileService.println(sb, "  mInBandRing: " + mInBandRing);
 
         ProfileService.println(sb, "  mCalls:");

@@ -28,6 +28,7 @@ import static android.content.pm.PackageManager.FEATURE_WATCH;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
+import static com.android.bluetooth.TestUtils.mockSystemPropertyGet;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.AT_OK;
 import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.ENTER_PRIVATE_MODE;
@@ -38,10 +39,12 @@ import static com.android.bluetooth.hfpclient.HeadsetClientStateMachine.VOICE_RE
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atMost;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -63,6 +66,7 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemProperties;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.util.Pair;
@@ -77,7 +81,8 @@ import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.pbapclient.PbapClientService;
-import com.android.tests.bluetooth.MockitoRule;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
@@ -100,7 +105,8 @@ import java.util.Set;
 @RunWith(AndroidJUnit4.class)
 public class HeadsetClientStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
-    @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule
+    public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);
 
     @Mock private AdapterService mAdapterService;
     @Mock private PbapClientService mPbapClientService;
@@ -132,6 +138,8 @@ public class HeadsetClientStateMachineTest {
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetClientService).getConnectionPolicy(any());
 
+        setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
+
         doReturn(true).when(mMockHfpResources).getBoolean(eq(R.bool.hfp_clcc_poll_during_call));
         doReturn(2000)
                 .when(mMockHfpResources)
@@ -145,15 +153,7 @@ public class HeadsetClientStateMachineTest {
         doReturn(true).when(mNativeInterface).disconnect(any(BluetoothDevice.class));
 
         mTestLooper = new TestLooper();
-        mHeadsetClientStateMachine =
-                new TestHeadsetClientStateMachine(
-                        mDevice,
-                        mAdapterService,
-                        mHeadsetClientService,
-                        Optional.of(mHeadsetService),
-                        mTestLooper.getLooper(),
-                        mNativeInterface);
-        mTestLooper.dispatchAll();
+        setupClassUnderTest();
     }
 
     @After
@@ -241,50 +241,115 @@ public class HeadsetClientStateMachineTest {
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
-    private boolean processAndroidSlcCommand(String command) {
-        return mHeadsetClientStateMachine.processAndroidSlcCommand(command);
+    private void sendAndroidSlcResponse(String response) {
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
+        event.valueString = response;
+        event.device = mDevice;
+        sendMessage(StackEvent.STACK_EVENT, event);
     }
 
     @Test
-    public void testProcessAndroidSlcCommand() {
-        initToConnectedState();
+    public void testProcessAndroidSlcResponse_sinkAudioPolicySupported_featureSupported() {
+        initToConnectingState();
 
-        // True on correct AT command and BluetoothDevice
-        assertThat(processAndroidSlcCommand("+ANDROID: (SINKAUDIOPOLICY)")).isTrue();
-        assertThat(processAndroidSlcCommand("+ANDROID: ()")).isTrue();
-        assertThat(processAndroidSlcCommand("+ANDROID: (,,,)")).isTrue();
-        assertThat(processAndroidSlcCommand("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE)")).isTrue();
-        assertThat(
-                        processAndroidSlcCommand(
-                                "+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE,1,2,3),(1,2,3)"))
-                .isTrue();
-        assertThat(processAndroidSlcCommand("+ANDROID: 123")).isTrue();
-        assertThat(processAndroidSlcCommand("+ANDROID: ")).isTrue();
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY)");
 
-        // False on incorrect AT command format
-        assertThat(processAndroidSlcCommand("+ANDROID= (SINKAUDIOPOLICY)")).isFalse();
-        assertThat(processAndroidSlcCommand("RANDOM ^%$# STRING")).isFalse();
-        assertThat(processAndroidSlcCommand("")).isFalse();
-    }
-
-    @Test
-    public void testProcessAndroidSlcCommand_checkSinkAudioPolicy() {
-        initToConnectedState();
-
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(false);
-        assertThat(processAndroidSlcCommand("RANDOM ^%$# STRING")).isFalse();
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(false);
-        assertThat(processAndroidSlcCommand("+ANDROID= (SINKAUDIOPOLICY)")).isFalse();
-        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
-                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
-
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(false);
-        assertThat(processAndroidSlcCommand("+ANDROID: (SINKAUDIOPOLICY)")).isTrue();
         assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
                 .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_sinkAudioPolicySupportedWithList_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY,,)");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_multipleFeaturesSupported_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE)");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_multipleFeaturesSupportedWithList_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (SINKAUDIOPOLICY),(OTHERFEATURE,1,2,3),(1,2,3)");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_emptyFeature_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: ()");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_emptyFeatureWithList_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: (,,,)");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_correctFormatEmptyResponse_featureSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID: ");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_equalsNotColon_featureNotSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("+ANDROID= (SINKAUDIOPOLICY)");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void testProcessAndroidSlcResponse_veryWrongString_featureNotSupported() {
+        initToConnectingState();
+
+        sendAndroidSlcResponse("RANDOM ^%$# STRING");
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicyRemoteSupported())
+                .isEqualTo(BluetoothStatusCodes.FEATURE_NOT_SUPPORTED);
     }
 
     /** Test that In Band Ringtone information is relayed from phone. */
@@ -426,6 +491,9 @@ public class HeadsetClientStateMachineTest {
     }
 
     private void setUpServiceLevelConnection(boolean androidAtSupported) {
+        // Setup underlying connection
+        setUpHfpClientConnection();
+
         // Trigger SLC connection
         StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
@@ -434,6 +502,7 @@ public class HeadsetClientStateMachineTest {
         slcEvent.device = mDevice;
         sendMessage(StackEvent.STACK_EVENT, slcEvent);
 
+        // Trigger Android SLC connection
         setUpAndroidAt(androidAtSupported);
 
         verifySendBroadcastMultiplePermissions(hasExtra(EXTRA_STATE, STATE_CONNECTED));
@@ -448,6 +517,10 @@ public class HeadsetClientStateMachineTest {
      */
     private void setUpAndroidAt(boolean androidAtSupported) {
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=?");
+
+        // Remove the invocation for sending +ANDROID=? so verify + never() works
+        clearInvocations(mNativeInterface);
+
         if (androidAtSupported) {
             // inject Android AT features
             StackEvent unknownEvt = new StackEvent(StackEvent.EVENT_TYPE_UNKNOWN_EVENT);
@@ -477,7 +550,6 @@ public class HeadsetClientStateMachineTest {
 
     /* Utility function: supported AT command should lead to native call */
     private void runSupportedVendorAtCommand(String atCommand, int vendorId) {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         sendMessage(HeadsetClientStateMachine.SEND_VENDOR_AT_COMMAND, vendorId, 0, atCommand);
@@ -509,7 +581,6 @@ public class HeadsetClientStateMachineTest {
 
     /* utility function: unsupported vendor specific command shall be filtered. */
     public void runUnsupportedVendorAtCommand(String atCommand, int vendorId) {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         sendMessage(HeadsetClientStateMachine.SEND_VENDOR_AT_COMMAND, vendorId, 0, atCommand);
@@ -538,7 +609,6 @@ public class HeadsetClientStateMachineTest {
      */
     private void runSupportedVendorEvent(
             int vendorId, String vendorEventCode, String vendorEventArgument) {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         // Simulate a known event arrive
@@ -577,7 +647,6 @@ public class HeadsetClientStateMachineTest {
     /* Utility test function: unsupported vendor specific response shall be filtered out*/
     public void runUnsupportedVendorEvent(
             int vendorId, String vendorEventCode, String vendorEventArgument) {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         // Simulate an unknown event arrive
@@ -616,7 +685,6 @@ public class HeadsetClientStateMachineTest {
         doReturn(true).when(mNativeInterface).startVoiceRecognition(any(BluetoothDevice.class));
         doReturn(true).when(mNativeInterface).stopVoiceRecognition(any(BluetoothDevice.class));
 
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         // Simulate a voice recognition start
@@ -653,7 +721,6 @@ public class HeadsetClientStateMachineTest {
     /** Test send BIEV command */
     @Test
     public void testSendBIEVCommand() {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         int indicator_id = 2;
@@ -675,7 +742,6 @@ public class HeadsetClientStateMachineTest {
      */
     @Test
     public void testSendBatteryUpdateIndicatorWhenConnect() {
-        setUpHfpClientConnection();
         setUpServiceLevelConnection();
 
         verify(mHeadsetClientService).updateBatteryLevel();
@@ -738,32 +804,213 @@ public class HeadsetClientStateMachineTest {
         assertThat(mHeadsetClientStateMachine.mQueuedActions.peek()).isEqualTo(expectedPair);
     }
 
+    // Case 1: if remote is not supported
+    // Expect: Should not send +ANDROID to remote
     @Test
-    public void testSetAudioRouteAllowed() {
-        mHeadsetClientStateMachine.setAudioRouteAllowed(true);
+    public void testLegacySetAudioRouteAllowed_toTrue_remoteDoesntSupport_noCommandSent() {
+        setUpServiceLevelConnection(false);
 
-        assertThat(mHeadsetClientStateMachine.getAudioRouteAllowed()).isTrue();
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
 
-        // Case 1: if remote is not supported
-        // Expect: Should not send +ANDROID to remote
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(false);
-        verify(mNativeInterface, never()).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+        verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
+    }
 
-        // Case 2: if remote is supported and mForceSetAudioPolicyProperty is false
-        // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,0,0 to remote
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(true);
-        mHeadsetClientStateMachine.setForceSetAudioPolicyProperty(false);
-        mHeadsetClientStateMachine.setAudioRouteAllowed(true);
+    // Case 2: if remote is supported and mForceSetAudioPolicyProperty is false
+    // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,0,0 to remote, using compatibility rules that
+    //         ignore any set defaults. The existing BluetoothSinkAudioPolicy values should be used
+    //         once call establishment has been set to the given value
+    @Test
+    public void testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent() {
+        setForceSetAudioPolicyProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
+    }
 
-        mHeadsetClientStateMachine.setAudioRouteAllowed(false);
+    // Case 3: if remote is supported and mForceSetAudioPolicyProperty is true
+    // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,0,0 to remote
+    @Test
+    public void testLegacySetAudioRouteAllowed_remoteSupport_forceEnabled_commandSent() {
+        setForceSetAudioPolicyProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
+    }
+
+    // Case 4: Ensure that we can update from default -> true -> false
+    @Test
+    public void testLegacySetAudioRouteAllowed_changeValueTwice_remoteSupport_commandsSent() {
+        testLegacySetAudioRouteAllowed_toTrue_remoteSupport_forceDisabled_commandSent();
+
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isFalse();
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,0,0");
+    }
 
-        // Case 3: if remote is supported and mForceSetAudioPolicyProperty is true
-        // Expect: Should send +ANDROID=SINKAUDIOPOLICY,1,2,1 to remote
-        mHeadsetClientStateMachine.setForceSetAudioPolicyProperty(true);
-        mHeadsetClientStateMachine.setAudioRouteAllowed(true);
+    // Case 5: Ensure that we follow compatibility rules with BluetoothSinkAudioPolicy method. Set
+    //         a BluetoothSinkAudioPolicy. Then change the value using the legacy method with force
+    //         enabled true.
+    // Expected: With force enabled, the legacy method will update call establish always, update
+    //           connecting time if its true, otherwise use the default, and update in-band to
+    //           whatever the default value is
+    @Test
+    public void testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceEnabled_compatRulesApplied() {
+        setForceSetAudioPolicyProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // First setAudioPolicy
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,2,1");
+
+        // Next use Legacy
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+
+        BluetoothSinkAudioPolicy expected =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED)
+                        .build();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,1,0");
+    }
+
+    // Case 6: Ensure that we follow compatibility rules with BluetoothSinkAudioPolicy method. Set
+    //         a BluetoothSinkAudioPolicy. Then change the value using the legacy method with force
+    //         enabled false.
+    // Expected: With force enabled, the legacy method will update call establish always, update
+    //           connecting time if its true, otherwise use the default, and update in-band to
+    //           whatever the default value is
+    @Test
+    public void testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceEnabled_compatRulesApplied() {
+        setForceSetAudioPolicyProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // First setAudioPolicy
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
         verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,1,1");
+
+        // Next use Legacy
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+
+        BluetoothSinkAudioPolicy expected =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED)
+                        .build();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isFalse();
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,0,0");
+    }
+
+    // Case 7: Ensure that we follow compatibility rules with BluetoothSinkAudioPolicy method. Set
+    //         a BluetoothSinkAudioPolicy. Then change the value using the legacy method with force
+    //         enabled true.
+    // Expected: The legacy method only updates the call establish policy, others are unchanged
+    @Test
+    public void testLegacySetAudioRouteAllowed_toTrue_policyPreSet_forceDisabled_compatRulesApplied() {
+        setForceSetAudioPolicyProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // First setAudioPolicy
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,2,1");
+
+        // Next use Legacy
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
+
+        BluetoothSinkAudioPolicy expected =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
+    }
+
+    // Case 8: Ensure that we follow compatibility rules with BluetoothSinkAudioPolicy method. Set
+    //         a BluetoothSinkAudioPolicy. Then change the value using the legacy method with force
+    //         enabled false.
+    // Expected: The legacy method only updates the call establish policy, others are unchanged
+    @Test
+    public void testLegacySetAudioRouteAllowed_toFalse_policyPreSet_forceDisabled_compatRulesApplied() {
+        setForceSetAudioPolicyProperty(false);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
+
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // First setAudioPolicy
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,1,1");
+
+        // Next use Legacy
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(false);
+
+        BluetoothSinkAudioPolicy expected =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isFalse();
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,2,1,1");
     }
 
     @Test
@@ -950,26 +1197,64 @@ public class HeadsetClientStateMachineTest {
         assertName(unknownMessageInt, "UNKNOWN(" + unknownMessageInt + ")");
     }
 
-    /**
-     * Tests and verify behavior of the case where remote device doesn't support At Android but
-     * tries to send audio policy.
-     */
     @Test
-    public void testAndroidAtRemoteNotSupported_StateTransition_setAudioPolicy() {
-        setUpHfpClientConnection();
-        setUpServiceLevelConnection();
+    public void testDefaultAudioPolicy_forceEnabled_policySentToRemote() {
+        setForceSetAudioPolicyProperty(true);
+        setupClassUnderTest();
+        setUpServiceLevelConnection(true);
 
-        BluetoothSinkAudioPolicy dummyAudioPolicy = new BluetoothSinkAudioPolicy.Builder().build();
-        mHeadsetClientStateMachine.setAudioPolicy(dummyAudioPolicy);
-        verify(mNativeInterface, never()).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,0,0,0");
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,0,0");
     }
 
     @Test
-    public void testSetGetCallAudioPolicy() {
-        setUpHfpClientConnection();
+    public void testDefaultAudioPolicy_forceNotEnabled_policyNotSentToRemote() {
+        setForceSetAudioPolicyProperty(false);
+        setupClassUnderTest();
         setUpServiceLevelConnection(true);
 
-        BluetoothSinkAudioPolicy dummyAudioPolicy =
+        assertThat(mHeadsetClientStateMachine.getLegacyAudioRouteAllowed()).isTrue();
+
+        verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
+    }
+
+    @Test
+    public void testGetAudioPolicy_defaultValue() {
+        BluetoothSinkAudioPolicy expected =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_UNCONFIGURED)
+                        .build();
+
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(expected);
+    }
+
+    @Test
+    public void testSetAudioPolicy_remoteSupportsIt_policySent() {
+        setUpServiceLevelConnection(true);
+
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
+
+        // Test setAudioPolicy
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
+    }
+
+    @Test
+    public void testSetAudioPolicy_remoteDoesntSupportIt_policyNotSent() {
+        setUpServiceLevelConnection(false);
+
+        BluetoothSinkAudioPolicy policy =
                 new BluetoothSinkAudioPolicy.Builder()
                         .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
                         .setActiveDevicePolicyAfterConnection(
@@ -978,53 +1263,30 @@ public class HeadsetClientStateMachineTest {
                         .build();
 
         // Test if not support audio policy feature
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(false);
-        mHeadsetClientStateMachine.setAudioPolicy(dummyAudioPolicy);
-        verify(mNativeInterface, never()).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
-        assertThat(mHeadsetClientStateMachine.mQueuedActions).isEmpty();
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
 
-        // Test setAudioPolicy
-        mHeadsetClientStateMachine.setAudioPolicyRemoteSupported(true);
-        mHeadsetClientStateMachine.setAudioPolicy(dummyAudioPolicy);
-        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
-        assertThat(mHeadsetClientStateMachine.mQueuedActions).hasSize(1);
-        mHeadsetClientStateMachine.mQueuedActions.clear();
-
-        // Test if fail to sendAndroidAt
-        doReturn(false).when(mNativeInterface).sendAndroidAt(any(), anyString());
-        mHeadsetClientStateMachine.setAudioPolicy(dummyAudioPolicy);
-        assertThat(mHeadsetClientStateMachine.mQueuedActions).isEmpty();
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
+        verify(mNativeInterface, never()).sendAndroidAt(eq(mDevice), anyString());
     }
 
     @Test
-    public void testTestDefaultAudioPolicy() {
-        mHeadsetClientStateMachine.setForceSetAudioPolicyProperty(true);
-        initToConnectedState();
+    public void testSetAudioPolicy_remoteSupportsItButSendFails_failsGracefully() {
+        setUpServiceLevelConnection(true);
 
-        // Check if set default policy when Connecting -> Connected
-        // The testing sys prop is 0. It is ok to check if set audio policy while leaving connecting
-        // state.
-        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,0,0,0");
+        BluetoothSinkAudioPolicy policy =
+                new BluetoothSinkAudioPolicy.Builder()
+                        .setCallEstablishPolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .setActiveDevicePolicyAfterConnection(
+                                BluetoothSinkAudioPolicy.POLICY_NOT_ALLOWED)
+                        .setInBandRingtonePolicy(BluetoothSinkAudioPolicy.POLICY_ALLOWED)
+                        .build();
 
-        // Check if won't set default policy when AudioOn -> Connected
-        // Transit to AudioOn
-        mHeadsetClientStateMachine.setAudioRouteAllowed(true);
-        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
-        event.device = mDevice;
-        sendMessage(StackEvent.STACK_EVENT, event);
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.AudioOn.class);
+        // Test if fail to sendAndroidAt
+        doReturn(false).when(mNativeInterface).sendAndroidAt(any(), anyString());
+        mHeadsetClientStateMachine.setAudioPolicy(policy);
 
-        // Back to Connected
-        event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
-        event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
-        event.device = mDevice;
-        sendMessage(StackEvent.STACK_EVENT, event);
-        assertThat(mHeadsetClientStateMachine.getCurrentState())
-                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
-
-        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,0,0,0");
+        verify(mNativeInterface).sendAndroidAt(mDevice, "+ANDROID=SINKAUDIOPOLICY,1,2,1");
+        assertThat(mHeadsetClientStateMachine.getAudioPolicy()).isEqualTo(policy);
     }
 
     @Test
@@ -1296,7 +1558,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
-    public void testProcessStackEvent_CodecSelection_onConnectedState() {
+    public void testProcessStackEvent_audioStateChanged_codecMsbc_codecSet() {
         initToConnectedState();
         assertThat(mHeadsetClientStateMachine.getCurrentState())
                 .isInstanceOf(HeadsetClientStateMachine.Connected.class);
@@ -1310,11 +1572,18 @@ public class HeadsetClientStateMachineTest {
         sendMessage(StackEvent.STACK_EVENT, event);
         assertThat(mHeadsetClientStateMachine.mAudioWbs).isTrue();
         assertThat(mHeadsetClientStateMachine.mAudioSWB).isFalse();
+    }
+
+    @Test
+    public void testProcessStackEvent_audioStateChanged_codecLc3_codecSet() {
+        initToConnectedState();
+        assertThat(mHeadsetClientStateMachine.getCurrentState())
+                .isInstanceOf(HeadsetClientStateMachine.Connected.class);
 
         // Trigger a LC3 codec stack event. Expect to mAudioSWB = true.
         mHeadsetClientStateMachine.mAudioWbs = false;
         mHeadsetClientStateMachine.mAudioSWB = false;
-        event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED_LC3;
         event.device = mDevice;
         sendMessage(StackEvent.STACK_EVENT, event);
@@ -1448,6 +1717,18 @@ public class HeadsetClientStateMachineTest {
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(false));
     }
 
+    private void setupClassUnderTest() {
+        mHeadsetClientStateMachine =
+                new TestHeadsetClientStateMachine(
+                        mDevice,
+                        mAdapterService,
+                        mHeadsetClientService,
+                        Optional.of(mHeadsetService),
+                        mTestLooper.getLooper(),
+                        mNativeInterface);
+        mTestLooper.dispatchAll();
+    }
+
     /**
      * Allow/disallow connection to any device
      *
@@ -1477,7 +1758,7 @@ public class HeadsetClientStateMachineTest {
     }
 
     private void initToAudioOnState() {
-        mHeadsetClientStateMachine.setAudioRouteAllowed(true);
+        mHeadsetClientStateMachine.setLegacyAudioRouteAllowed(true);
         initToConnectedState();
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_AUDIO_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
@@ -1492,6 +1773,21 @@ public class HeadsetClientStateMachineTest {
         sendMessageAndVerifyTransition(
                 mHeadsetClientStateMachine.obtainMessage(HeadsetClientStateMachine.DISCONNECT),
                 HeadsetClientStateMachine.Disconnecting.class);
+    }
+
+    private static void setForceSetAudioPolicyProperty(Boolean value) {
+        String FORCE_ENABLED_PROP = "bluetooth.headset_client.audio_policy.force_enabled";
+        if (value == null) {
+            ExtendedMockito.doAnswer(
+                            inv -> {
+                                Object[] args = inv.getArguments();
+                                return (Boolean) args[1];
+                            })
+                    .when(() -> SystemProperties.getBoolean(eq(FORCE_ENABLED_PROP), anyBoolean()));
+        } else {
+            ExtendedMockito.doReturn(value)
+                    .when(() -> SystemProperties.getBoolean(eq(FORCE_ENABLED_PROP), anyBoolean()));
+        }
     }
 
     private void verifySendBroadcastMultiplePermissions(Matcher<Intent>... matchers) {
@@ -1565,25 +1861,6 @@ public class HeadsetClientStateMachineTest {
         @Override
         public boolean okToConnect(BluetoothDevice device) {
             return allowConnect != null ? allowConnect : super.okToConnect(device);
-        }
-
-        @Override
-        public int getConnectingTimePolicyProperty() {
-            return 2;
-        }
-
-        @Override
-        public int getInBandRingtonePolicyProperty() {
-            return 1;
-        }
-
-        void setForceSetAudioPolicyProperty(boolean flag) {
-            mForceSetAudioPolicyProperty = flag;
-        }
-
-        @Override
-        boolean getForceSetAudioPolicyProperty() {
-            return mForceSetAudioPolicyProperty;
         }
     }
 }
