@@ -226,7 +226,7 @@ public class ScanController {
     /** Notify Scan manager of bluetooth profile connection state changes */
     public void notifyProfileConnectionStateChange(int profile, int fromState, int toState) {
         enforceScanThread();
-        mScanManager.handleBluetoothProfileConnectionStateChanged(profile, fromState, toState);
+        mScanManager.handleProfileConnectionStateChanged(profile, fromState, toState);
     }
 
     public IBinder getBinder() {

@@ -956,8 +956,7 @@ public class ScanManager {
         }
     }
 
-    // TODO(b/397863857) Inline within `void handleProfileConnectionStateChanged` on cleanup
-    private void handleProfileConnectionStateChanged(int profile, int fromState, int toState) {
+    void handleProfileConnectionStateChanged(int profile, int fromState, int toState) {
         final boolean updatedConnectingState =
                 updateCountersAndCheckForConnectingState(toState, fromState);
         Log.d(
@@ -1739,13 +1738,5 @@ public class ScanManager {
                         + (", mProfilesConnected " + mProfilesConnected)
                         + (", mProfilesDisconnecting " + mProfilesDisconnecting));
         return (mProfilesConnecting > 0);
-    }
-
-    /**
-     * Handle bluetooth profile connection state changes (for A2DP, HFP, HFP Client, A2DP Sink and
-     * LE Audio).
-     */
-    void handleBluetoothProfileConnectionStateChanged(int profile, int fromState, int toState) {
-        handleProfileConnectionStateChanged(profile, fromState, toState);
     }
 }

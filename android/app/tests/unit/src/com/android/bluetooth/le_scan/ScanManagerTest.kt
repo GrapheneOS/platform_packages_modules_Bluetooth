@@ -2621,7 +2621,7 @@ class ScanManagerTest() {
             .scanDowngradeDuration
         assertThat(scanManager.mIsConnecting).isFalse()
 
-        scanManager.handleBluetoothProfileConnectionStateChanged(
+        scanManager.handleProfileConnectionStateChanged(
             BluetoothProfile.A2DP,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
@@ -2638,17 +2638,17 @@ class ScanManagerTest() {
             .scanDowngradeDuration
         assertThat(scanManager.mIsConnecting).isFalse()
 
-        scanManager.handleBluetoothProfileConnectionStateChanged(
+        scanManager.handleProfileConnectionStateChanged(
             BluetoothProfile.HEADSET,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
         )
-        scanManager.handleBluetoothProfileConnectionStateChanged(
+        scanManager.handleProfileConnectionStateChanged(
             BluetoothProfile.A2DP,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
         )
-        scanManager.handleBluetoothProfileConnectionStateChanged(
+        scanManager.handleProfileConnectionStateChanged(
             BluetoothProfile.HID_HOST,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
