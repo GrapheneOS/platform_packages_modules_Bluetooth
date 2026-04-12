@@ -769,7 +769,7 @@ public class ScanManager {
         if (client.getStarted() || mAdapterService.getScanUpgradeDuration().equals(Duration.ZERO)) {
             return false;
         }
-        if (client.getAppScanStats() == null || client.getAppScanStats().hasRecentScan()) {
+        if (client.getAppScanStats().hasRecentScan()) {
             return false;
         }
         if (!isAppForeground(client) || isBatchClient(client)) {
@@ -1107,7 +1107,7 @@ public class ScanManager {
                             ? client1m
                             : clientCoded;
         }
-        if (chosenClient != null && chosenClient.getAppScanStats() != null) {
+        if (chosenClient != null) {
             var chosenClientSettings = chosenClient.getSettings();
             mScanRadioStats.recordScanRadioStart(
                     chosenClient.getScanModeApp(),
@@ -1295,8 +1295,7 @@ public class ScanManager {
             return;
         }
         var header = "handleRegularScanTimeout(" + client + "): ";
-        var appScanStats = client.getAppScanStats();
-        var isScanningTooLong = appScanStats == null || appScanStats.isScanningTooLong();
+        var isScanningTooLong = client.getAppScanStats().isScanningTooLong();
         if (!isExemptFromScanTimeout(client) && isScanningTooLong) {
             Log.d(TAG, header + "Scan time was too long");
             if (!client.isFiltered()) {
