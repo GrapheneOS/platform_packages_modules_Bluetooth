@@ -1735,6 +1735,34 @@ bool acl_link_is_disconnecting(const RawAddress& remote_bda, tBT_TRANSPORT trans
   return false;
 }
 
+std::optional<bool> acl_peer_supports_cis_parameter_update(const RawAddress& remote_bda) {
+  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (p_acl == nullptr) {
+    log::debug("Unable to find active acl");
+    return std::nullopt;
+  }
+  if (!p_acl->peer_le_features) {
+    log::debug("Checking remote features but remote feature read is incomplete");
+    return std::nullopt;
+  }
+  return HCI_LE_CIS_PARAMETER_UPDATE_SUPPORTED(*p_acl->peer_le_features) &&
+         HCI_LE_CIS_PARAMETER_UPDATE_HOST_SUPPORTED(*p_acl->peer_le_features);
+}
+
+std::optional<bool> acl_peer_supports_cis_transport_latency_change(const RawAddress& remote_bda) {
+  tACL_CONN* p_acl = internal_.btm_bda_to_acl(remote_bda, BT_TRANSPORT_LE);
+  if (p_acl == nullptr) {
+    log::debug("Unable to find active acl");
+    return std::nullopt;
+  }
+  if (!p_acl->peer_le_features) {
+    log::debug("Checking remote features but remote feature read is incomplete");
+    return std::nullopt;
+  }
+  return HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_SUPPORTED(*p_acl->peer_le_features) &&
+         HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORTED(*p_acl->peer_le_features);
+}
+
 /*******************************************************************************
  *
  * Function         BTM_ReadConnectionAddr

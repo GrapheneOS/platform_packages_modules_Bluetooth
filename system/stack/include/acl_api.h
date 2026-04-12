@@ -22,6 +22,7 @@
 #include <bluetooth/types/hci_role.h>
 
 #include <cstdint>
+#include <optional>
 
 #include "stack/acl/acl.h"
 #include "stack/btm/btm_device_record.h"
@@ -245,6 +246,8 @@ bool acl_peer_supports_ble_connection_subrating(const RawAddress& remote_bda);
 bool acl_peer_supports_ble_connection_subrating_host(const RawAddress& remote_bda);
 
 bool acl_link_is_disconnecting(const RawAddress& remote_bdat, tBT_TRANSPORT transport);
+std::optional<bool> acl_peer_supports_cis_parameter_update(const RawAddress& remote_bda);
+std::optional<bool> acl_peer_supports_cis_transport_latency_change(const RawAddress& remote_bda);
 
 uint8_t btm_handle_to_acl_index(uint16_t hci_handle);
 

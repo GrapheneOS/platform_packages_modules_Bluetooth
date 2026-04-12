@@ -1093,6 +1093,11 @@ typedef struct {
 
 /* TODO(b/519140077): Temporary feature bit, check value of final spec from SIG, */
 #define HCI_LE_HDT_PHY_SUPPORTED(x) ((x)[7] & 0x01)
+// TODO(b/513494906): Update temporary assigned numbers
+#define HCI_LE_CIS_PARAMETER_UPDATE_SUPPORTED(x) ((x)[7] & 0x40)
+#define HCI_LE_CIS_PARAMETER_UPDATE_HOST_SUPPORTED(x) ((x)[7] & 0x20)
+#define HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_SUPPORTED(x) ((x)[6] & 0x20)
+#define HCI_LE_CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORTED(x) ((x)[6] & 0x10)
 
 /* Supported Commands*/
 #define HCI_NUM_SUPP_COMMANDS_BYTES 64

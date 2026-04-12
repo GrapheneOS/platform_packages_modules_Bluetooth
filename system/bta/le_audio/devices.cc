@@ -1279,6 +1279,16 @@ void LeAudioDevice::Dump(std::stringstream& stream) {
     stream << "\t  ";
     stream << "GmapClient: Not initialized\n";
   }
+  stream << "\t  IPU Support: "
+         << "CIG Parameter Update: "
+         << (peer_supports_cis_parameter_update_
+                     ? (*peer_supports_cis_parameter_update_ ? "Supported" : "Unsupported")
+                     : "Unknown")
+         << ", TL Change: "
+         << (peer_supports_cis_transport_latency_change_
+                     ? (*peer_supports_cis_transport_latency_change_ ? "Supported" : "Unsupported")
+                     : "Unknown")
+         << "\n";
 
   if (ases_.size() > 0) {
     stream << "\t  == ASEs (" << static_cast<int>(ases_.size()) << "):\n";
@@ -1726,6 +1736,35 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
       BTA_GATTC_Open(app_id, dev->address_, BTM_BLE_DIRECT_CONNECTION);
     }
   }
+}
+
+bool LeAudioDevice::IsIsoParameterUpdateSupported() const {
+  if (!local_ipu_supported_) {
+    auto controller = bluetooth::shim::GetController();
+    if (controller) {
+      local_ipu_supported_ = controller->SupportsCisTransportLatencyChange() &&
+                             controller->SupportsCisParameterUpdate();
+    }
+  }
+  if (!local_ipu_supported_.value_or(false)) {
+    return false;
+  }
+
+  if (!peer_supports_cis_parameter_update_) {
+    auto res = acl_peer_supports_cis_parameter_update(address_);
+    if (res) {
+      peer_supports_cis_parameter_update_ = *res;
+    }
+  }
+  if (!peer_supports_cis_transport_latency_change_) {
+    auto res = acl_peer_supports_cis_transport_latency_change(address_);
+    if (res) {
+      peer_supports_cis_transport_latency_change_ = *res;
+    }
+  }
+  // TODO(b/522378027): Confirm if spec allows partial support (OR logic instead of AND)
+  return peer_supports_cis_parameter_update_.value_or(false) &&
+         peer_supports_cis_transport_latency_change_.value_or(false);
 }
 
 size_t LeAudioDevices::Size() const { return leAudioDevices_.size(); }

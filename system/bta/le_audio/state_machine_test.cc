@@ -319,6 +319,7 @@ protected:
     init_message_loop_thread();
     reset_mock_function_count_map();
     set_mock_btm_client_interface(&btm_interface);
+    bluetooth::manager::SetMockBtmInterface(&btm_manager_interface);
     gatt::SetMockBtaGattInterface(&gatt_interface);
     gatt::SetMockBtaGattQueue(&gatt_queue);
 
@@ -860,6 +861,7 @@ protected:
     gatt::SetMockBtaGattQueue(nullptr);
     gatt::SetMockBtaGattInterface(nullptr);
     reset_mock_btm_client_interface();
+    bluetooth::manager::SetMockBtmInterface(nullptr);
 
     le_audio_devices_.clear();
     le_audio_device_groups_.clear();
@@ -2391,6 +2393,7 @@ protected:
 
   MockCsisClient mock_csis_client_module_;
   NiceMock<MockBtmClientInterface> btm_interface;
+  NiceMock<bluetooth::manager::MockBtmInterface> btm_manager_interface;
   gatt::MockBtaGattInterface gatt_interface;
   gatt::MockBtaGattQueue gatt_queue;
 

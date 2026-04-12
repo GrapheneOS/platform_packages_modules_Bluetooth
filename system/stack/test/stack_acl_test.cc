@@ -124,3 +124,53 @@ TEST_F(StackAclTest, acl_process_extended_features) {
 
   btm_acl_removed(hci_handle);
 }
+
+TEST_F(StackAclTest, acl_peer_supports_cis_parameter_update) {
+  const uint16_t hci_handle = 0x123;
+  const tBT_TRANSPORT transport = BT_TRANSPORT_LE;
+  const tHCI_ROLE link_role = HCI_ROLE_CENTRAL;
+  const AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = kRawAddress},
+                                 .transport = transport};
+
+  // 1. ACL not found -> should return nullopt
+  ASSERT_EQ(std::nullopt, acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::nullopt, acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Create ACL
+  btm_acl_created(link_spec, hci_handle, link_role);
+
+  // 2. ACL found but features not ready -> should return nullopt
+  ASSERT_EQ(std::nullopt, acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::nullopt, acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Set features: both unsupported
+  uint8_t features[8] = {0};
+  acl_set_peer_le_features_from_handle(hci_handle, features);
+  ASSERT_EQ(std::optional<bool>(false), acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::optional<bool>(false),
+            acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Set features: parameter update supported (both controller and host bits)
+  features[7] = 0x40 | 0x20;
+  acl_set_peer_le_features_from_handle(hci_handle, features);
+  ASSERT_EQ(std::optional<bool>(true), acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::optional<bool>(false),
+            acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Set features: latency change supported (both bits)
+  features[7] = 0;  // reset parameter update
+  features[6] = 0x20 | 0x10;
+  acl_set_peer_le_features_from_handle(hci_handle, features);
+  ASSERT_EQ(std::optional<bool>(false), acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::optional<bool>(true), acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Set features: both supported
+  features[7] = 0x40 | 0x20;
+  features[6] = 0x20 | 0x10;
+  acl_set_peer_le_features_from_handle(hci_handle, features);
+  ASSERT_EQ(std::optional<bool>(true), acl_peer_supports_cis_parameter_update(kRawAddress));
+  ASSERT_EQ(std::optional<bool>(true), acl_peer_supports_cis_transport_latency_change(kRawAddress));
+
+  // Clean up ACL
+  btm_acl_removed(hci_handle);
+}

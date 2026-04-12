@@ -43,6 +43,9 @@ public:
                                               uint8_t* p_static_addr_type) = 0;
   virtual bool AclPeerSupportsBleConnectionSubrating(const RawAddress& random_pseudo) = 0;
   virtual bool AclPeerSupportsBleConnectionSubratingHost(const RawAddress& random_pseudo) = 0;
+  virtual std::optional<bool> AclPeerSupportsCisParameterUpdate(const RawAddress& address) = 0;
+  virtual std::optional<bool> AclPeerSupportsCisTransportLatencyChange(
+          const RawAddress& address) = 0;
 
   virtual ~BtmInterface() = default;
 };
@@ -60,6 +63,10 @@ public:
               (RawAddress* random_pseudo, uint8_t* p_static_addr_type), (override));
   MOCK_METHOD((bool), AclPeerSupportsBleConnectionSubrating, (const RawAddress& bd_addr), (override));
   MOCK_METHOD((bool), AclPeerSupportsBleConnectionSubratingHost, (const RawAddress& bd_addr), (override));
+  MOCK_METHOD((std::optional<bool>), AclPeerSupportsCisParameterUpdate,
+              (const RawAddress& bd_addr), (override));
+  MOCK_METHOD((std::optional<bool>), AclPeerSupportsCisTransportLatencyChange,
+              (const RawAddress& bd_addr), (override));
   // clang-format on
 };
 

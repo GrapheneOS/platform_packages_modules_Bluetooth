@@ -975,6 +975,9 @@ cc_test {
         "fluoride_defaults",
         "mts_defaults",
     ],
+    cflags: [
+        "-DUNIT_TESTS",
+    ],
     host_supported: true,
     target: {
         darwin: {

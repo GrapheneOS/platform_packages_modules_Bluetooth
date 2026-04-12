@@ -99,6 +99,23 @@ void LeAudioDeviceGroup::RemoveNode(const std::shared_ptr<LeAudioDevice>& leAudi
   MetricsCollector::Get()->OnGroupSizeUpdate(group_id_, leAudioDevices_.size());
 }
 
+bool LeAudioDeviceGroup::IsIsoParameterUpdateSupported() const {
+  if (!IsIpuEnabled()) {
+    return false;
+  }
+  bool is_supported = false;
+  for (const auto& weak_dev : leAudioDevices_) {
+    auto dev = weak_dev.lock();
+    if (dev && dev->GetConnectionState() == DeviceConnectState::CONNECTED) {
+      if (!dev->IsIsoParameterUpdateSupported()) {
+        return false;
+      }
+      is_supported = true;
+    }
+  }
+  return is_supported;
+}
+
 bool LeAudioDeviceGroup::IsEmpty(void) const { return leAudioDevices_.size() == 0; }
 
 bool LeAudioDeviceGroup::IsAnyDeviceConnected(void) const { return NumOfConnected() != 0; }
@@ -3204,5 +3221,11 @@ bool LeAudioDeviceGroup::IsIpuEnabled() {
   }
   return ipu_enabled_value;
 }
+#ifdef UNIT_TESTS
+void LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest() {
+  log::warn("Test API is used");
+  is_ipu_enabled_cached = false;
+}
+#endif
 
 }  // namespace bluetooth::le_audio
