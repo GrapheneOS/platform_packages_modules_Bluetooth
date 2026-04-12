@@ -19,7 +19,6 @@ package android.bluetooth.cts;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.sysprop.BluetoothProperties;
-import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -127,23 +126,6 @@ public class TestUtils extends android.bluetooth.test_utils.TestUtils {
             default -> {
                 return false;
             }
-        }
-    }
-
-    /**
-     * DANGER: Put the current thread to sleep. Please only use this when it is ok to block the
-     * current thread.
-     *
-     * @param sleepMillis number of milliseconds to sleep for
-     * @deprecated Please try to avoid using this method at all cost, but use asynchronous wait to
-     *     handle timing conditions
-     */
-    @Deprecated
-    public static void sleep(int sleepMillis) {
-        try {
-            Thread.sleep(sleepMillis);
-        } catch (InterruptedException e) {
-            Log.e(TAG, "interrupted", e);
         }
     }
 }
