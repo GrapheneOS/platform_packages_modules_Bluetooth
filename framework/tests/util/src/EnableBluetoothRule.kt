@@ -46,7 +46,7 @@ constructor(
     private var wasBluetoothAdapterEnabled = true
 
     override fun onBefore(base: Statement, description: Description) {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(TestUtil.hasBluetooth())
         wasBluetoothAdapterEnabled = adapter.isEnabled
         if (!wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
@@ -60,7 +60,7 @@ constructor(
     }
 
     override fun onAfter(base: Statement, description: Description) {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(TestUtil.hasBluetooth())
         disableBluetoothTestMode()
         if (!wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()

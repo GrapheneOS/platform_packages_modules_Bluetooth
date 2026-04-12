@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,86 +14,73 @@
  * limitations under the License.
  */
 
-package android.bluetooth.test_utils;
+package android.bluetooth.test_utils
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.le.ScanRecord;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.util.Log;
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanRecord
+import android.content.Context
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.Condition
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
-import androidx.annotation.Nullable;
-import androidx.test.platform.app.InstrumentationRegistry;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.time.Duration;
-import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.Condition;
-import java.util.concurrent.locks.ReentrantLock;
+private const val TAG = "TestUtil"
 
 /** Utility class for Bluetooth CTS test. */
-public class TestUtils {
-    protected static final String TAG = TestUtils.class.getSimpleName();
+object TestUtil {
 
     /**
      * Checks whether this device has Bluetooth feature
      *
      * @return true if this device has Bluetooth feature
      */
-    public static boolean hasBluetooth() {
-        Context context = InstrumentationRegistry.getInstrumentation().getContext();
-        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH);
+    @JvmStatic
+    fun hasBluetooth(): Boolean {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        return context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
     }
 
     /**
-     * Adopt shell UID's permission via {@link android.app.UiAutomation}
+     * Adopt shell UID's permission via [android.app.UiAutomation]
      *
-     * @param permission permission to adopt
+     * @param permissions permissions to adopt
      */
-    public static void adoptPermissionAsShellUid(@Nullable String... permission) {
+    @JvmStatic
+    fun adoptPermissionAsShellUid(vararg permissions: String?) =
         InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(permission);
-    }
+            .uiAutomation
+            .adoptShellPermissionIdentity(*permissions)
 
     /** Drop all permissions adopted as shell UID */
-    public static void dropPermissionAsShellUid() {
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .dropShellPermissionIdentity();
-    }
+    @JvmStatic
+    fun dropPermissionAsShellUid() =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
 
-    /**
-     * @return permissions adopted from Shell on this process
-     */
-    public static Set<String> getAdoptedShellPermissions() {
-        return InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .getAdoptedShellPermissions();
-    }
+    /** @return permissions adopted from Shell on this process */
+    @JvmStatic
+    fun getAdoptedShellPermissions(): Set<String> =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.getAdoptedShellPermissions()
 
     /**
      * Utility method to call hidden ScanRecord.parseFromBytes method.
      *
      * @param bytes Raw bytes from BLE payload
-     * @return parsed {@link ScanRecord}, null if parsing failed
+     * @return parsed [ScanRecord], null if parsing failed
      */
-    public static ScanRecord parseScanRecord(byte[] bytes) {
-        Class<?> scanRecordClass = ScanRecord.class;
+    @JvmStatic
+    fun parseScanRecord(bytes: ByteArray): ScanRecord? =
         try {
-            Method method = scanRecordClass.getDeclaredMethod("parseFromBytes", byte[].class);
-            return (ScanRecord) method.invoke(null, bytes);
-        } catch (NoSuchMethodException
-                | IllegalAccessException
-                | IllegalArgumentException
-                | InvocationTargetException e) {
-            return null;
+            val method =
+                ScanRecord::class.java.getDeclaredMethod("parseFromBytes", ByteArray::class.java)
+            method.invoke(null, bytes) as ScanRecord
+        } catch (e: Exception) {
+            null
         }
-    }
 
     /**
      * Check if BLE is supported by this platform
@@ -101,9 +88,9 @@ public class TestUtils {
      * @param context current device context
      * @return true if BLE is supported, false otherwise
      */
-    public static boolean isBleSupported(Context context) {
-        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE);
-    }
+    @JvmStatic
+    fun isBleSupported(context: Context) =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
     /**
      * Check if this is an automotive device
@@ -111,9 +98,9 @@ public class TestUtils {
      * @param context current device context
      * @return true if this Android device is an automotive device, false otherwise
      */
-    public static boolean isAutomotive(Context context) {
-        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
-    }
+    @JvmStatic
+    fun isAutomotive(context: Context) =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
 
     /**
      * Check if this is a watch device
@@ -121,9 +108,9 @@ public class TestUtils {
      * @param context current device context
      * @return true if this Android device is a watch device, false otherwise
      */
-    public static boolean isWatch(Context context) {
-        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
-    }
+    @JvmStatic
+    fun isWatch(context: Context) =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
 
     /**
      * Check if this is a TV device
@@ -131,46 +118,35 @@ public class TestUtils {
      * @param context current device context
      * @return true if this Android device is a TV device, false otherwise
      */
-    public static boolean isTv(Context context) {
-        PackageManager pm = context.getPackageManager();
-        return pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-                || pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    @JvmStatic
+    fun isTv(context: Context): Boolean {
+        val pm = context.packageManager
+        return pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
+            pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
     /** Boilerplate class for profile listener */
-    public static class BluetoothCtsServiceConnector {
-        // Timeout for Proxy Connect
-        private static final Duration PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500);
-        private BluetoothProfile mProfileProxy = null;
-        private boolean mIsProfileReady = false;
-        private boolean mIsProfileConnecting = false;
-        private final Condition mConditionProfileConnection;
-        private final ReentrantLock mProfileConnectionLock;
-        private final String mLogTag;
-        private final int mProfileId;
-        private final BluetoothAdapter mAdapter;
-        private final Context mContext;
+    class BluetoothCtsServiceConnector(
+        private val logTag: String,
+        private val profileId: Int,
+        private val adapter: BluetoothAdapter,
+        private val context: Context,
+    ) {
 
-        public BluetoothCtsServiceConnector(
-                String logTag, int profileId, BluetoothAdapter adapter, Context context) {
-            mLogTag = Objects.requireNonNull(logTag);
-            mProfileId = profileId;
-            mAdapter = Objects.requireNonNull(adapter);
-            mContext = Objects.requireNonNull(context);
-            mProfileConnectionLock = new ReentrantLock();
-            mConditionProfileConnection = mProfileConnectionLock.newCondition();
-        }
+        var profileProxy: BluetoothProfile? = null
+            private set
 
-        public BluetoothProfile getProfileProxy() {
-            return mProfileProxy;
-        }
+        private var isProfileReady = false
+        private var isProfileConnecting = false
+        private val profileConnectionLock = ReentrantLock()
+        private val conditionProfileConnection: Condition = profileConnectionLock.newCondition()
 
         /** Close profile proxy */
-        public void closeProfileProxy() {
-            if (mProfileProxy != null) {
-                mAdapter.closeProfileProxy(mProfileId, mProfileProxy);
-                mProfileProxy = null;
-                mIsProfileReady = false;
+        fun closeProfileProxy() {
+            profileProxy?.let {
+                adapter.closeProfileProxy(profileId, it)
+                profileProxy = null
+                isProfileReady = false
             }
         }
 
@@ -179,9 +155,9 @@ public class TestUtils {
          *
          * @return true if the profile proxy is opened successfully
          */
-        public boolean openProfileProxyAsync() {
-            mIsProfileConnecting = mAdapter.getProfileProxy(mContext, mServiceListener, mProfileId);
-            return mIsProfileConnecting;
+        fun openProfileProxyAsync(): Boolean {
+            isProfileConnecting = adapter.getProfileProxy(context, serviceListener, profileId)
+            return isProfileConnecting
         }
 
         /**
@@ -189,9 +165,7 @@ public class TestUtils {
          *
          * @return true if the service is connected on time
          */
-        public boolean waitForProfileConnect() {
-            return waitForProfileConnect(PROXY_CONNECTION_TIMEOUT);
-        }
+        fun waitForProfileConnect() = waitForProfileConnect(PROXY_CONNECTION_TIMEOUT)
 
         /**
          * Wait for profile service to connect with timeouts
@@ -199,58 +173,57 @@ public class TestUtils {
          * @param timeout duration of the timeout
          * @return true if the service is connected on time
          */
-        private boolean waitForProfileConnect(Duration timeout) {
-            if (!mIsProfileConnecting) {
-                mIsProfileConnecting =
-                        mAdapter.getProfileProxy(mContext, mServiceListener, mProfileId);
+        private fun waitForProfileConnect(timeout: Duration): Boolean {
+            if (!isProfileConnecting) {
+                isProfileConnecting = adapter.getProfileProxy(context, serviceListener, profileId)
             }
-            if (!mIsProfileConnecting) {
-                return false;
+            if (!isProfileConnecting) {
+                return false
             }
-            mProfileConnectionLock.lock();
-            try {
-                // Wait for the Adapter to be disabled
-                while (!mIsProfileReady) {
-                    if (!mConditionProfileConnection.await(
-                            timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                        // Timeout
-                        Log.e(mLogTag, "Timeout while waiting for Profile Connect");
-                        break;
-                    } // else spurious wake-ups
+            profileConnectionLock.withLock {
+                try {
+                    // Wait for the Adapter to be disabled
+                    while (!isProfileReady) {
+                        if (
+                            !conditionProfileConnection.await(
+                                timeout.toMillis(),
+                                TimeUnit.MILLISECONDS,
+                            )
+                        ) {
+                            // Timeout
+                            Log.e(logTag, "Timeout while waiting for Profile Connect")
+                            break
+                        } // else spurious wake-ups
+                    }
+                } catch (e: InterruptedException) {
+                    Log.e(logTag, "waitForProfileConnect: interrupted")
                 }
-            } catch (InterruptedException e) {
-                Log.e(mLogTag, "waitForProfileConnect: interrupted");
-            } finally {
-                mProfileConnectionLock.unlock();
             }
-            mIsProfileConnecting = false;
-            return mIsProfileReady;
+            isProfileConnecting = false
+            return isProfileReady
         }
 
-        private final BluetoothProfile.ServiceListener mServiceListener =
-                new BluetoothProfile.ServiceListener() {
-                    @Override
-                    public void onServiceConnected(int profile, BluetoothProfile proxy) {
-                        mProfileConnectionLock.lock();
-                        try {
-                            mProfileProxy = proxy;
-                            mIsProfileReady = true;
-                            mConditionProfileConnection.signal();
-                        } finally {
-                            mProfileConnectionLock.unlock();
-                        }
+        private val serviceListener: BluetoothProfile.ServiceListener =
+            object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    profileConnectionLock.withLock {
+                        profileProxy = proxy
+                        isProfileReady = true
+                        conditionProfileConnection.signal()
                     }
+                }
 
-                    @Override
-                    public void onServiceDisconnected(int profile) {
-                        mProfileConnectionLock.lock();
-                        try {
-                            mIsProfileReady = false;
-                            mConditionProfileConnection.signal();
-                        } finally {
-                            mProfileConnectionLock.unlock();
-                        }
+                override fun onServiceDisconnected(profile: Int) {
+                    profileConnectionLock.withLock {
+                        isProfileReady = false
+                        conditionProfileConnection.signal()
                     }
-                };
+                }
+            }
+
+        companion object {
+            // Timeout for Proxy Connect
+            private val PROXY_CONNECTION_TIMEOUT = Duration.ofMillis(500)
+        }
     }
 }

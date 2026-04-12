@@ -26,7 +26,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
-import android.bluetooth.test_utils.TestUtils
+import android.bluetooth.test_utils.TestUtil
 import android.content.Context
 import android.os.ParcelUuid
 import android.platform.test.annotations.RequiresFlagsDisabled
@@ -62,7 +62,7 @@ class BleOnStateTest {
 
     @Before
     fun setUp() {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(TestUtil.hasBluetooth())
         wasBluetoothAdapterEnabled = adapter.isEnabled
         if (wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
@@ -72,7 +72,7 @@ class BleOnStateTest {
 
     @After
     fun tearDown() {
-        assumeTrue(TestUtils.hasBluetooth())
+        assumeTrue(TestUtil.hasBluetooth())
         assertThat(BlockingBluetoothAdapter.disableBLE()).isTrue()
         if (wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
