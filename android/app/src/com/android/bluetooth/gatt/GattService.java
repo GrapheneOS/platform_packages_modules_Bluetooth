@@ -417,7 +417,10 @@ public class GattService extends ProfileService {
 
     void onClientRegisteredFromNative(int status, int clientIf, UUID uuid) {
         enforceGattThread();
-        Log.d(TAG, "onClientRegistered(): UUID=" + uuid + ", clientIf=" + clientIf);
+        Log.d(
+                TAG,
+                ("onClientRegistered(" + statusToString(status))
+                        + (", clientIf=" + clientIf + ", UUID=" + uuid + ")"));
         var app = mClientMap.getByUuid(uuid);
         if (app == null) {
             return;
