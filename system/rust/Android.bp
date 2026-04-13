@@ -42,6 +42,7 @@ rust_defaults {
         "libthiserror",
         "libtokio",
         "libtokio_stream",
+        "libzerocopy",
     ],
     whole_static_libs: [
         "libbluetooth_le_audio_rs_bridge",

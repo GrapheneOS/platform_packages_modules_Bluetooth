@@ -16,4 +16,9 @@
 
 //! Audio Codec Interface (Encoder/Decoder) implementations.
 
+pub mod decoder;
+pub mod encoder;
 mod ffi;
+
+pub use decoder::Decoder;
+pub use encoder::Encoder;
