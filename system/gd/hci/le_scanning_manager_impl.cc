@@ -789,6 +789,9 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
           paused_ = false;
         }
         stop_scan(__func__);
+        // For simplicity, disable MSFT filtered scan whenever we stop LE scanning. Defer the
+        // decision on whether or not to re-enable it for later.
+        msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/false);
       }
     }
   }
