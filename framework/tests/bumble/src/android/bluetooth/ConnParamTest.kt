@@ -36,10 +36,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import pandora.HostProto.AdvertiseRequest
@@ -88,7 +88,7 @@ class ConnParamTest {
         checkAggressiveConnectionWillBeUsed()
 
         val gattCallback = mock<BluetoothGattCallback>()
-        val connectionIntervalCaptor = ArgumentCaptor.forClass(Int::class.java)
+        val connectionIntervalCaptor = argumentCaptor<Int>()
 
         val gatt = connectGattAndWaitConnection(gattCallback, false)
 
@@ -125,7 +125,7 @@ class ConnParamTest {
 
         // Connect GATT
         val gattCallback = mock<BluetoothGattCallback>()
-        val connectionIntervalCaptor = ArgumentCaptor.forClass(Int::class.java)
+        val connectionIntervalCaptor = argumentCaptor<Int>()
         val gatt = connectGattAndWaitConnection(gattCallback, false)
 
         // Wait for the connection parameter update event

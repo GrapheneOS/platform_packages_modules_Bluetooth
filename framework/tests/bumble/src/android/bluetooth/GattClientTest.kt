@@ -43,9 +43,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.AdditionalMatchers
-import org.mockito.ArgumentCaptor
 import org.mockito.InOrder
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
@@ -683,12 +683,14 @@ class GattClientTest {
             val gatt = remoteLeDevice.connectGatt(context, /* autoConnect= */ false, callback)
             assertThat(gatt).isNotNull()
 
-            val statusCaptor = ArgumentCaptor.forClass(Int::class.java)
-            val stateCaptor = ArgumentCaptor.forClass(Int::class.java)
+            val statusCaptor = argumentCaptor<Int>()
+            val stateCaptor = argumentCaptor<Int>()
             verify(callback, timeout(1000))
                 .onConnectionStateChange(eq(gatt!!), statusCaptor.capture(), stateCaptor.capture())
 
-            if (statusCaptor.value == GATT_SUCCESS && stateCaptor.value == STATE_CONNECTED) {
+            if (
+                statusCaptor.firstValue == GATT_SUCCESS && stateCaptor.firstValue == STATE_CONNECTED
+            ) {
                 return gatt
             }
 
@@ -824,14 +826,14 @@ class GattClientTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(gattCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.getValue()
+            val session = sessionCaptor.firstValue
             assertThat(session).isNotNull()
             Log.i(TAG, "Offload session: $session")
             assertThat(session.sessionId)
@@ -1043,14 +1045,14 @@ class GattClientTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(gattCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.getValue()
+            val session = sessionCaptor.firstValue
             val sessionId = session.sessionId
             assertThat(session).isNotNull()
             Log.i(TAG, "Offload session: $session")
@@ -1092,14 +1094,14 @@ class GattClientTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(gattCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.getValue()
+            val session = sessionCaptor.firstValue
             assertThat(session).isNotNull()
             sessionId = session.sessionId
 
@@ -1192,14 +1194,14 @@ class GattClientTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(gattCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.getValue()
+            val session = sessionCaptor.firstValue
             assertThat(session).isNotNull()
             val sessionId = session.sessionId
             Log.i(TAG, "Offload session: $session")
@@ -1220,7 +1222,7 @@ class GattClientTest {
             createLeBondAndWaitBonding(remoteLeDevice)
         }
         val gattCallback = mock<BluetoothGattCallback>()
-        val rssiCaptor = ArgumentCaptor.forClass(Int::class.java)
+        val rssiCaptor = argumentCaptor<Int>()
 
         val gatt = connectGattAndWaitConnection(gattCallback, autoConnect)
 
@@ -1229,7 +1231,7 @@ class GattClientTest {
             verify(gattCallback, timeout(1000))
                 .onReadRemoteRssi(eq(gatt), rssiCaptor.capture(), eq(GATT_SUCCESS))
 
-            val rssi = rssiCaptor.value
+            val rssi = rssiCaptor.firstValue
             assertThat(rssi).isAtLeast(-127)
             assertThat(rssi).isAtMost(20)
         } finally {

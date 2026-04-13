@@ -32,10 +32,10 @@ import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import pandora.HostProto.AdvertiseRequest
@@ -158,12 +158,12 @@ class GattServerConnectWithoutScanTest {
             manager.openGattServer(context, mockGattServerCallback, BluetoothDevice.TRANSPORT_AUTO)
         assertThat(gattServer).isNotNull()
 
-        val serviceCaptor = ArgumentCaptor.forClass(BluetoothGattService::class.java)
+        val serviceCaptor = argumentCaptor<BluetoothGattService>()
         gattServer.addService(createGattService())
         verify(mockGattServerCallback, timeout(1000))
             .onServiceAdded(eq(GATT_SUCCESS), serviceCaptor.capture())
 
-        val service = serviceCaptor.value
+        val service = serviceCaptor.firstValue
         assertThat(service).isNotNull()
         assertThat(service.characteristics).isNotNull()
         assertThat(service.characteristics).isNotEmpty()
@@ -189,14 +189,14 @@ class GattServerConnectWithoutScanTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(mockGattServerCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.value
+            val session = sessionCaptor.firstValue
             assertThat(session).isNotNull()
             Log.i(TAG, "Offload session: $session")
             assertThat(session.sessionId)
@@ -222,12 +222,12 @@ class GattServerConnectWithoutScanTest {
             manager.openGattServer(context, mockGattServerCallback, BluetoothDevice.TRANSPORT_AUTO)
         assertThat(gattServer).isNotNull()
 
-        val serviceCaptor = ArgumentCaptor.forClass(BluetoothGattService::class.java)
+        val serviceCaptor = argumentCaptor<BluetoothGattService>()
         gattServer.addService(createGattService())
         verify(mockGattServerCallback, timeout(1000))
             .onServiceAdded(eq(GATT_SUCCESS), serviceCaptor.capture())
 
-        val service = serviceCaptor.value
+        val service = serviceCaptor.firstValue
         assertThat(service).isNotNull()
         assertThat(service.characteristics).isNotNull()
         assertThat(service.characteristics).isNotEmpty()
@@ -253,14 +253,14 @@ class GattServerConnectWithoutScanTest {
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
 
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(mockGattServerCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            val session = sessionCaptor.value
+            val session = sessionCaptor.firstValue
             assertThat(session).isNotNull()
             Log.i(TAG, "Offload session: $session")
             assertThat(session.sessionId)
@@ -290,12 +290,12 @@ class GattServerConnectWithoutScanTest {
             manager.openGattServer(context, mockGattServerCallback, BluetoothDevice.TRANSPORT_AUTO)
         assertThat(gattServer).isNotNull()
 
-        val serviceCaptor = ArgumentCaptor.forClass(BluetoothGattService::class.java)
+        val serviceCaptor = argumentCaptor<BluetoothGattService>()
         gattServer.addService(createGattService())
         verify(mockGattServerCallback, timeout(1000))
             .onServiceAdded(eq(GATT_SUCCESS), serviceCaptor.capture())
 
-        val service = serviceCaptor.value
+        val service = serviceCaptor.firstValue
         assertThat(service).isNotNull()
         assertThat(service.characteristics).isNotNull()
         assertThat(service.characteristics).isNotEmpty()
@@ -321,14 +321,14 @@ class GattServerConnectWithoutScanTest {
                     TEST_HUB_ID,
                 )
             assertThat(status).isEqualTo(GattOffloadSession.STATUS_SUCCESS)
-            val sessionCaptor = ArgumentCaptor.forClass(GattOffloadSession::class.java)
+            val sessionCaptor = argumentCaptor<GattOffloadSession>()
             verify(mockGattServerCallback, timeout(10000))
                 .onCharacteristicsOffloaded(
                     any(),
                     sessionCaptor.capture(),
                     eq(GattOffloadSession.STATUS_SUCCESS),
                 )
-            sessionCaptor.value.use { session ->
+            sessionCaptor.firstValue.use { session ->
                 assertThat(session).isNotNull()
                 sessionId = session.sessionId
                 Log.i(TAG, "Offload session: $session")

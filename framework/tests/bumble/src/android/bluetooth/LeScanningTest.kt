@@ -42,7 +42,6 @@ import java.util.concurrent.TimeUnit
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.after
 import org.mockito.Mockito.any
 import org.mockito.Mockito.anyInt
@@ -50,6 +49,7 @@ import org.mockito.Mockito.eq
 import org.mockito.Mockito.never
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import pandora.HostProto
 import pandora.HostProto.AdvertiseRequest
@@ -171,18 +171,19 @@ class LeScanningTest {
 
         leScanner.startScan(listOf(scanFilter), scanSettings, pendingIntent)
 
-        val intent = ArgumentCaptor.forClass(Intent::class.java)
+        val intent = argumentCaptor<Intent>()
         verify(mockReceiver, timeout(TIMEOUT_SCANNING_MS)).onReceive(any(), intent.capture())
 
         leScanner.stopScan(pendingIntent)
         context.unregisterReceiver(mockReceiver)
 
-        assertThat(intent.value.action).isEqualTo(ACTION_DYNAMIC_RECEIVER_SCAN_RESULT)
-        assertThat(intent.value.getIntExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, -1))
+        val value = intent.firstValue
+        assertThat(value.action).isEqualTo(ACTION_DYNAMIC_RECEIVER_SCAN_RESULT)
+        assertThat(value.getIntExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, -1))
             .isEqualTo(CALLBACK_TYPE_ALL_MATCHES)
 
         val results =
-            intent.value.getParcelableArrayListExtra(
+            value.getParcelableArrayListExtra(
                 BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT,
                 ScanResult::class.java,
             )

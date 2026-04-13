@@ -65,7 +65,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.InOrder
 import org.mockito.Mock
 import org.mockito.Mockito.any
@@ -76,6 +75,7 @@ import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.hamcrest.MockitoHamcrest.argThat
 import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import pandora.HIDGrpc
@@ -371,10 +371,10 @@ class HidDeviceTest {
     }
 
     private fun verifyProfileServiceConnected(profile: Int): BluetoothProfile {
-        val proxyCaptor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val proxyCaptor = argumentCaptor<BluetoothProfile>()
         verify(profileServiceListener, timeout(INTENT_TIMEOUT.toMillis()))
             .onServiceConnected(eq(profile), proxyCaptor.capture())
-        return proxyCaptor.value
+        return proxyCaptor.firstValue
     }
 
     companion object {

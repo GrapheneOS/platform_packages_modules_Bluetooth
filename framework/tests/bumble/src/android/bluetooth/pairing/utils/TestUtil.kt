@@ -28,9 +28,9 @@ import java.security.SecureRandom
 import java.time.Duration
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
-import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 
 class TestUtil
@@ -94,10 +94,10 @@ private constructor(
         }
 
         adapter.getProfileProxy(context, profileServiceListener, profile)
-        val proxyCaptor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val proxyCaptor = argumentCaptor<BluetoothProfile>()
         verify(profileServiceListener, timeout(BOND_INTENT_TIMEOUT.toMillis()))
             .onServiceConnected(eq(profile), proxyCaptor.capture())
-        return proxyCaptor.value
+        return proxyCaptor.firstValue
     }
 
     companion object {

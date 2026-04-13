@@ -68,7 +68,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.InOrder
 import org.mockito.Mock
 import org.mockito.Mockito.any
@@ -79,12 +78,15 @@ import org.mockito.Mockito.verify
 import org.mockito.hamcrest.MockitoHamcrest
 import org.mockito.hamcrest.MockitoHamcrest.argThat
 import org.mockito.junit.MockitoJUnit
+import org.mockito.kotlin.argumentCaptor
 import pandora.HFPGrpc
 import pandora.HfpProto
 import pandora.HostProto
 import pandora.HostProto.AdvertiseRequest
 import pandora.HostProto.OwnAddressType
 import pandora.SecurityProto
+
+private const val TAG = "HfpTest"
 
 @RunWith(TestParameterInjector::class)
 class HfpTest {
@@ -544,14 +546,13 @@ class HfpTest {
 
     private fun connectToProfile(profile: Int): BluetoothProfile {
         adapter.getProfileProxy(context, serviceListener, profile)
-        val proxyCaptor = ArgumentCaptor.forClass(BluetoothProfile::class.java)
+        val proxyCaptor = argumentCaptor<BluetoothProfile>()
         verify(serviceListener, timeout(INTENT_TIMEOUT.toMillis()))
             .onServiceConnected(eq(profile), proxyCaptor.capture())
-        return proxyCaptor.value
+        return proxyCaptor.firstValue
     }
 
     companion object {
-        private const val TAG = "HfpTest"
         private val INTENT_TIMEOUT = Duration.ofSeconds(10)
     }
 }
