@@ -29,17 +29,11 @@
 #include "bta/include/bta_le_audio_api.h"
 #include "test/common/mock_functions.h"
 
-/* Empty class to satisfy compiler */
-namespace bluetooth {
-namespace audio {
-
-class HalVersionManager {
-  static inline std::unique_ptr<HalVersionManager> instance_ptr =
-          std::make_unique<HalVersionManager>();
+namespace bluetooth::audio {
+class HalVersionManager {  // Empty class to satisfy compiler
+  static std::unique_ptr<HalVersionManager> instance_ptr;
 };
-
-}  // namespace audio
-}  // namespace bluetooth
+}  // namespace bluetooth::audio
 
 void LeAudioClient::AddFromStorage(
         const RawAddress& /* addr */, bool /* autoconnect */,

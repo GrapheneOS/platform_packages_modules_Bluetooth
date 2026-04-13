@@ -25,6 +25,7 @@
 
 #include <list>
 #include <map>
+#include <mutex>
 #include <string>
 
 #include "osi/include/alarm.h"

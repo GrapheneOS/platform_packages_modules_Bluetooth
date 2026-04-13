@@ -20,6 +20,7 @@
 #include <bluetooth/types/string_helpers.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
 #include <atomic>
 #include <iterator>
 #include <memory>
@@ -225,8 +226,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
   }
 
   size_t GetNumberOfAdvertisingInstancesInUse() const {
-    return std::count_if(advertising_sets_.begin(), advertising_sets_.end(),
-                         [](const auto& set) { return set.second.in_use; });
+    return std::ranges::count_if(advertising_sets_,
+                                 [](const auto& set) { return set.second.in_use; });
   }
 
   int get_advertiser_reg_id(AdvertiserId advertiser_id) { return id_map_[advertiser_id]; }

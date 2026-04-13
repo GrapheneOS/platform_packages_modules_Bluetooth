@@ -16,6 +16,7 @@
 
 #include <fuzzer/FuzzedDataProvider.h>
 
+#include <functional>
 #include <string>
 
 #include "btcore/include/module.h"
@@ -129,21 +130,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
               interop_match_name(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
                       mFuzzedDataProvider.ConsumeRandomLengthString(kMaxStringLength)
-                              .c_str() /* name */
-              );
+                              .c_str() /* name */);
             },
             [&]() {
               interop_match_manufacturer(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* manufacturer */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* manufacturer */);
             },
             [&]() {
               interop_match_vendor_product_ids(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
                       mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* vendor_id */,
-                      mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* product_id */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int16_t>() /* product_id */);
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);
@@ -152,15 +150,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
                       fuzzAddress,
                       mFuzzedDataProvider.ConsumeIntegralInRange<int32_t>(
-                              1, RawAddress::kLength - 1) /* length */
-              );
+                              1, RawAddress::kLength - 1) /* length */);
             },
             [&]() { interop_database_clear(); },
             [&]() {
               interop_database_match_version(
                       mFuzzedDataProvider.PickValueInArray(kInteropFeature) /* feature */,
-                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* version */
-              );
+                      mFuzzedDataProvider.ConsumeIntegral<int32_t>() /* version */);
             },
             [&]() {
               generateString(mFuzzedDataProvider, addressString);

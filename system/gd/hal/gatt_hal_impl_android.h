@@ -18,6 +18,8 @@
 
 #include <android/binder_auto_utils.h>
 
+#include <memory>
+
 #include "hal/gatt_hal.h"
 
 namespace aidl::android::hardware::bluetooth::gatt {
