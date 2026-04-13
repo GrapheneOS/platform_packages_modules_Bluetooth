@@ -288,7 +288,7 @@ public final class BluetoothServerSocket implements Closeable {
      * BluetoothSocket} received from {@link #accept()}.
      */
     public void close() throws IOException {
-        Log.d(TAG, "BluetoothServerSocket:close() called. mChannel=" + mChannel);
+        Log.v(TAG, "BluetoothServerSocket:close() called. mChannel=" + mChannel);
         mSocket.close();
     }
 

@@ -762,11 +762,10 @@ public final class BluetoothSocket implements Closeable {
 
                 Log.d(TAG, methodName + "(), Create LocalSocket");
                 mSocket = new LocalSocket(fd);
-                Log.d(TAG, methodName + "(), new LocalSocket.getInputStream()");
                 mSocketIS = mSocket.getInputStream();
                 mSocketOS = mSocket.getOutputStream();
             }
-            Log.d(TAG, methodName + "(), readInt mSocketIS: " + mSocketIS);
+            Log.v(TAG, methodName + "(), readInt mSocketIS: " + mSocketIS);
             int channel = readInt(mSocketIS);
             synchronized (this) {
                 if (mSocketState == SocketState.INIT) {
@@ -1125,7 +1124,7 @@ public final class BluetoothSocket implements Closeable {
                 throw new IOException("Bluetooth is off");
             }
 
-            if (DBG) Log.d(TAG, "requestMaximumTxDataLength");
+            if (VDBG) Log.d(TAG, "requestMaximumTxDataLength");
             IBluetoothSocketManager socketManager = bluetoothProxy.getSocketManager();
             if (socketManager == null) throw new IOException("bt get socket manager failed");
             socketManager.requestMaximumTxDataLength(
