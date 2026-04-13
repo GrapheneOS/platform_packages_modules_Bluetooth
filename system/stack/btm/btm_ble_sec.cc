@@ -1148,8 +1148,11 @@ static void btm_ble_get_auth_req(const BtmDevice* p_device, tBTM_LE_AUTH_REQ* p_
         *p_auth_req &= ~BTM_LE_AUTH_REQ_MITM;
       }
 
-      // Request Secure Connections only if the remote device claim support earlier
-      if (p_device->SupportsSecureConnections()) {
+      // Request Secure Connections only if the remote device is paired using SC
+      bool add_sc_only = com_android_bluetooth_flags_use_pairing_algo_for_sc()
+                                 ? (p_device->sec_rec.ble_pairing_algorithm == PairingAlgorithm::SC)
+                                 : p_device->SupportsSecureConnections();
+      if (add_sc_only) {
         *p_auth_req |= BTM_LE_AUTH_REQ_SC_ONLY;
       } else {
         *p_auth_req &= ~BTM_LE_AUTH_REQ_SC_ONLY;
