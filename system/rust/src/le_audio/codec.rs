@@ -18,6 +18,7 @@
 
 pub mod interface;
 pub mod manager;
+pub mod stream_handler;
 pub mod traits;
 
 pub use traits::{AudioCodec, AudioDecoder, AudioEncoder};
