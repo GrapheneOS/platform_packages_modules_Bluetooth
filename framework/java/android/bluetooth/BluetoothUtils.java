@@ -341,7 +341,7 @@ public final class BluetoothUtils {
     public static void executeFromBinder(@NonNull Executor executor, @NonNull Runnable callback) {
         final long identity = Binder.clearCallingIdentity();
         try {
-            executor.execute(() -> callback.run());
+            executor.execute(callback);
         } finally {
             Binder.restoreCallingIdentity(identity);
         }
