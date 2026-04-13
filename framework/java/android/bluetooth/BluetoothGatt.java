@@ -281,6 +281,10 @@ public final class BluetoothGatt implements BluetoothProfile {
                 }
             }
             if (status != GATT_SUCCESS) {
+                synchronized (mStateLock) {
+                    mConnState = CONN_STATE_IDLE;
+                }
+
                 runOrQueueCallback(
                         () -> {
                             final BluetoothGattCallback callback = mCallback;
@@ -289,10 +293,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                                         BluetoothGatt.this, GATT_FAILURE, STATE_DISCONNECTED);
                             }
                         });
-
-                synchronized (mStateLock) {
-                    mConnState = CONN_STATE_IDLE;
-                }
                 return;
             }
             try {
@@ -386,15 +386,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                 unregisterApp();
             }
 
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onConnectionStateChange(
-                                    BluetoothGatt.this, status, profileState);
-                        }
-                    });
-
             synchronized (mStateLock) {
                 if (connected) {
                     mConnState = CONN_STATE_CONNECTED;
@@ -406,6 +397,15 @@ public final class BluetoothGatt implements BluetoothProfile {
             synchronized (mDeviceBusyLock) {
                 mDeviceBusy = false;
             }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onConnectionStateChange(
+                                    BluetoothGatt.this, status, profileState);
+                        }
+                    });
         }
 
         /**
