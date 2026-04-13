@@ -823,7 +823,8 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       break;
 
     case L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG:
-      log::debug("Calling pL2CA_Error_Cb(),cid {}, result 0x{:04x}", local_cid, p_ci->l2cap_result);
+      log::debug("Calling pL2CA_Error_Cb(),cid {}, result {}",
+        local_cid, l2cap_result_code_text(p_ci->l2cap_result));
       (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, static_cast<uint16_t>(p_ci->l2cap_result));
       bluetooth::metrics::Counter(
               bluetooth::metrics::CounterKey::L2CAP_CREDIT_BASED_CONNECT_RSP_NEG);
@@ -832,8 +833,8 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       break;
 
     case L2CEVT_L2CAP_CONNECT_RSP_NEG: /* Peer rejected connection */
-      log::warn("L2CAP connection rejected, lcid=0x{:x}, reason=0x{:x}", p_ccb->local_cid,
-                p_ci->l2cap_result);
+      log::warn("L2CAP connection rejected, lcid=0x{:x}, reason={}", p_ccb->local_cid,
+                l2cap_result_code_text(p_ci->l2cap_result));
       l2cu_release_ccb(p_ccb);
       if (p_lcb->transport == BT_TRANSPORT_LE) {
         (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, static_cast<uint16_t>(p_ci->l2cap_result));
@@ -1002,8 +1003,8 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
                              p_ccb);
         } else {
           /* If pending, stay in same state and start extended timer */
-          log::debug("Sending connection result {} and status {}", p_ci->l2cap_result,
-                     p_ci->l2cap_status);
+          log::debug("Sending connection result {} and status {}",
+            l2cap_result_code_text(p_ci->l2cap_result), p_ci->l2cap_status);
           l2cu_send_peer_connect_rsp(p_ccb, p_ci->l2cap_result, p_ci->l2cap_status);
           alarm_set_on_mloop(p_ccb->l2c_ccb_timer, L2CAP_CHNL_CONNECT_EXT_TIMEOUT_MS,
                              l2c_ccb_timer_timeout, p_ccb);
