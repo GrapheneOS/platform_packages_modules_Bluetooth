@@ -1132,6 +1132,13 @@ public class HeadsetClientStateMachine extends StateMachine {
 
                             switch (action.first) {
                                 case QUERY_CURRENT_CALLS -> queryCallsDone();
+                                case TERMINATE_CALL -> {
+                                    debug("Terminate call result: " + event.valueInt);
+                                    if (event.valueInt == AT_OK) {
+                                        // Refresh the call list to update the internal state
+                                        sendMessage(QUERY_CURRENT_CALLS);
+                                    }
+                                }
                                 case VOICE_RECOGNITION_START -> {
                                     if (resultStatus == AT_OK) {
                                         int oldState = mVoiceRecognitionActive;
@@ -1510,6 +1517,20 @@ public class HeadsetClientStateMachine extends StateMachine {
         return null;
     }
 
+    private HfpClientCall getCallByUuid(UUID uuid) {
+        if (uuid == null) {
+            return null;
+        }
+
+        for (HfpClientCall c : mCalls.values()) {
+            if (uuid.equals(c.getUUID())) {
+                return c;
+            }
+        }
+
+        return null;
+    }
+
     @VisibleForTesting
     int callsInState(int state) {
         int i = 0;
@@ -1844,26 +1865,57 @@ public class HeadsetClientStateMachine extends StateMachine {
     private void requestTerminateCall(UUID uuid) {
         debug("terminateCall(uuid=" + uuid + ")");
 
-        int action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
-        HfpClientCall c =
-                getCall(
-                        HfpClientCall.CALL_STATE_DIALING,
-                        HfpClientCall.CALL_STATE_ALERTING,
-                        HfpClientCall.CALL_STATE_ACTIVE);
-        if (c == null) {
-            // If the call being terminated is currently held, switch the action to CHLD_0
-            c = getCall(HfpClientCall.CALL_STATE_HELD);
-            action = HeadsetClientHalConstants.CALL_ACTION_CHLD_0;
+        int action;
+        int index = 0;
+
+        HfpClientCall call = getCallByUuid(uuid);
+
+        // Check if the Audio Gateway supports Enhanced Call Control (from BRSF)
+        boolean eccSupported = (mPeerFeatures & HeadsetClientHalConstants.PEER_FEAT_ECC) != 0;
+
+        // Check if the AG explicitly reported '1x' support (from AT+CHLD=?)
+        boolean chld1xSupported = (mChldFeatures & HeadsetClientHalConstants.CHLD_FEAT_REL_X) != 0;
+
+        if (Flags.hfpClientTerminateSpecificCall()
+                && call != null
+                && eccSupported
+                && chld1xSupported) {
+            // Use AT+CHLD=1x to terminate a specific call by index
+            action = HeadsetClientHalConstants.CALL_ACTION_CHLD_1X;
+            index = call.getId();
+        } else {
+            // Fallback to original behavior: AT+CHUP for active, AT+CHLD=0 for held
+            action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
+            HfpClientCall c =
+                    getCall(
+                            HfpClientCall.CALL_STATE_DIALING,
+                            HfpClientCall.CALL_STATE_ALERTING,
+                            HfpClientCall.CALL_STATE_ACTIVE);
+            if (c == null) {
+                // If the call being terminated is currently held, switch the action to CHLD_0
+                c = getCall(HfpClientCall.CALL_STATE_HELD);
+                action = HeadsetClientHalConstants.CALL_ACTION_CHLD_0;
+            }
+
+            if (c == null) {
+                warn("terminateCall: No call to terminate");
+                return;
+            }
+            call = c;
         }
 
-        if (c == null) {
-            return;
-        }
+        debug(
+                "terminateCall: action="
+                        + actionToString(action)
+                        + ", index="
+                        + index
+                        + ", call="
+                        + call);
 
-        debug("terminateCall(uuid=" + uuid + "): using call=" + c);
-
-        if (mNativeInterface.handleCallAction(mDevice, action, 0)) {
+        if (mNativeInterface.handleCallAction(mDevice, action, index)) {
             addQueuedAction(TERMINATE_CALL, action);
+        } else {
+            error("Couldn't terminate call, action: " + action);
         }
     }
 
