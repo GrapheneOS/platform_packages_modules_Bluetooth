@@ -778,11 +778,11 @@ TEST_F(AclManagerTest, acl_packet_dropped_after_timeout) {
   while (sent_packets < total_packets) {
     test_hci_layer_->IncomingAclData(handle);
     test_hci_layer_->IncomingAclData(handle);
+    sync_client_handler();
     client_handler_->Post(common::BindOnce(fake_timerfd_advance, interval_ms));
     sync_client_handler();
     sent_packets += 2;
   }
-  sync_client_handler();
 
   // Create connection for handle
   AddressWithType remote_with_type(remote, AddressType::PUBLIC_DEVICE_ADDRESS);
