@@ -1191,10 +1191,7 @@ public class AdapterService extends Service {
                     TAG,
                     "clearDiscoveryData: " + mDiscoveredDevices.size() + " devices discovered");
             mDiscoveringPackages.clear();
-
-            if (Flags.sendDiscoveredDevToNewPkgs()) {
-                mDiscoveredDevices.clear();
-            }
+            mDiscoveredDevices.clear();
         }
     }
 
@@ -2875,15 +2872,13 @@ public class AdapterService extends Service {
                 sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle());
 
                 // Now start sending all the discovered devices to the new discovering package.
-                if (Flags.sendDiscoveredDevToNewPkgs()) {
-                    for (BluetoothDevice device : mDiscoveredDevices) {
-                        DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
-                        if (deviceProp == null) {
-                            continue;
-                        }
-                        Intent discoveryResIntent = prepareDiscoveryResultIntent(deviceProp);
-                        sendDiscoveryResult(callingPackage, pkgInfo, device, discoveryResIntent);
+                for (BluetoothDevice device : mDiscoveredDevices) {
+                    DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
+                    if (deviceProp == null) {
+                        continue;
                     }
+                    Intent discoveryResIntent = prepareDiscoveryResultIntent(deviceProp);
+                    sendDiscoveryResult(callingPackage, pkgInfo, device, discoveryResIntent);
                 }
                 return true;
             }
@@ -5477,10 +5472,8 @@ public class AdapterService extends Service {
                 sendDiscoveryResult(pkgEntry.getKey(), pkgEntry.getValue(), device, intent);
             }
 
-            if (Flags.sendDiscoveredDevToNewPkgs()) {
-                // Cache the new discovered device to the discovered device list.
-                mDiscoveredDevices.add(device);
-            }
+            // Cache the new discovered device to the discovered device list.
+            mDiscoveredDevices.add(device);
         }
     }
 

@@ -2,17 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "send_discovered_dev_to_new_pkgs"
-    namespace: "bluetooth"
-    description: "Send already discovered device to new packages starting discovery"
-    bug: "450710779"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-
-flag {
     name: "broadcast_uuids_from_main_looper"
     namespace: "bluetooth"
     description: "Broadcast service discovery results from main looper"
