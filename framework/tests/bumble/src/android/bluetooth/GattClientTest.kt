@@ -35,7 +35,6 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import kotlin.concurrent.thread
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assume
 import org.junit.Assume.assumeTrue
@@ -59,6 +58,8 @@ import pandora.GattProto
 import pandora.HostProto
 import pandora.HostProto.AdvertiseRequest
 import pandora.HostProto.AdvertiseResponse
+
+private const val TAG = "GattClientTest"
 
 @RunWith(TestParameterInjector::class)
 @ExperimentalCoroutinesApi
@@ -158,8 +159,7 @@ class GattClientTest {
                 .setOpportunisticEnabled(false)
                 .build()
 
-        val gatt =
-            connectGattAndWaitConnectionWithGattSettings(gattCallback, autoConnect, gattSettings)
+        val gatt = connectGattAndWaitConnectionWithGattSettings(gattCallback, gattSettings)
 
         verify(gattCallback, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
@@ -181,7 +181,7 @@ class GattClientTest {
             createLeBondAndWaitBonding(remoteLeDevice)
         }
 
-        val gattCallback_1 = mock<BluetoothGattCallback>()
+        val gattCallback1 = mock<BluetoothGattCallback>()
         // first gatt connection settings with autoMtu as false
         val gattSettingsWithAutoMtuOff =
             BluetoothGattConnectionSettings.Builder()
@@ -192,7 +192,7 @@ class GattClientTest {
                 .build()
 
         // Second gatt connection settings with autoMtu as true
-        val gattCallback_2 = mock<BluetoothGattCallback>()
+        val gattCallback2 = mock<BluetoothGattCallback>()
         // second settings with autoMtu as True
         val gattSettingsWithAutoMtuOn =
             BluetoothGattConnectionSettings.Builder()
@@ -203,105 +203,92 @@ class GattClientTest {
                 .build()
 
         // Trigger gatt connection with gatt connection setting with autoMtu as FALSE
-        val gatt_1 =
-            connectGattAndWaitConnectionWithGattSettings(
-                gattCallback_1,
-                autoConnect,
-                gattSettingsWithAutoMtuOff,
-            )
+        val gatt1 =
+            connectGattAndWaitConnectionWithGattSettings(gattCallback1, gattSettingsWithAutoMtuOff)
 
         // First Gatt connection should only generate connection state without any
         // MTU update
-        verify(gattCallback_1, timeout(1000))
+        verify(gattCallback1, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
         // No MTU update callback
-        verify(gattCallback_1, never()).onMtuChanged(eq(gatt_1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback1, never()).onMtuChanged(eq(gatt1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
-        clearInvocations(gattCallback_1)
-        clearInvocations(gattCallback_2)
+        clearInvocations(gattCallback1)
+        clearInvocations(gattCallback2)
         // Trigger gatt connection with gatt connection with setting of autoMtu as TRUE
-        val gatt_2: BluetoothGatt
-        gatt_2 =
-            connectGattAndWaitConnectionWithGattSettings(
-                gattCallback_2,
-                autoConnect,
-                gattSettingsWithAutoMtuOn,
-            )
+        val gatt2 =
+            connectGattAndWaitConnectionWithGattSettings(gattCallback2, gattSettingsWithAutoMtuOn)
 
         // Second Gatt connection should only generate connection state for second GATT client
         // and MTU update only for GATT client 2
-        verify(gattCallback_2, timeout(1000))
+        verify(gattCallback2, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
         // Ensure both clients gets the MTU update
-        verify(gattCallback_1, timeout(5000).atLeast(1))
-            .onMtuChanged(eq(gatt_1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
-        verify(gattCallback_2, timeout(5000).atLeast(1))
-            .onMtuChanged(eq(gatt_2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback1, timeout(5000).atLeast(1))
+            .onMtuChanged(eq(gatt1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback2, timeout(5000).atLeast(1))
+            .onMtuChanged(eq(gatt2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
         // Now create GATT client 3 with autoMtu as FALSE
-        val gattCallback_3 = mock<BluetoothGattCallback>()
-        val gatt_3 =
-            connectGattAndWaitConnectionWithGattSettings(
-                gattCallback_3,
-                autoConnect,
-                gattSettingsWithAutoMtuOff,
-            )
+        val gattCallback3 = mock<BluetoothGattCallback>()
+        val gatt3 =
+            connectGattAndWaitConnectionWithGattSettings(gattCallback3, gattSettingsWithAutoMtuOff)
 
-        clearInvocations(gattCallback_1)
-        clearInvocations(gattCallback_2)
+        clearInvocations(gattCallback1)
+        clearInvocations(gattCallback2)
 
         // Third Gatt connection should only generate connection state for third GATT client
         // and MTU update only for 3rd client
-        verify(gattCallback_3, timeout(1000))
+        verify(gattCallback3, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
         // Ensure first 2 client won't receive any MTU update callbacks
-        verify(gattCallback_1, never()).onMtuChanged(eq(gatt_1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback1, never()).onMtuChanged(eq(gatt1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
-        verify(gattCallback_2, never()).onMtuChanged(eq(gatt_2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback2, never()).onMtuChanged(eq(gatt2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
         // Only 3rd client supposed to be notified of MTU update
-        verify(gattCallback_3, timeout(5000).atLeast(1))
-            .onMtuChanged(eq(gatt_3), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback3, timeout(5000).atLeast(1))
+            .onMtuChanged(eq(gatt3), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
         // disconnect and connect back the gatt client 2 with MTU on
         // connecting back should generate the MTU callback on gatt client 2 only
-        clearInvocations(gattCallback_1)
-        clearInvocations(gattCallback_2)
-        clearInvocations(gattCallback_3)
+        clearInvocations(gattCallback1)
+        clearInvocations(gattCallback2)
+        clearInvocations(gattCallback3)
 
         Log.i(TAG, "calling gat client 2 disconnect")
         // Trigger gatt connection with gatt connection with setting of autoMtu as TRUE
-        gatt_2.disconnect()
-        verify(gattCallback_2, timeout(1000))
-            .onConnectionStateChange(eq(gatt_2), any<Int>(), eq(STATE_DISCONNECTED))
+        gatt2.disconnect()
+        verify(gattCallback2, timeout(1000))
+            .onConnectionStateChange(eq(gatt2), any<Int>(), eq(STATE_DISCONNECTED))
         // reuse the same obj to trigger connect
-        gatt_2.connect()
+        gatt2.connect()
 
         // Second Gatt connection should only generate connection state for second GATT client
         // and MTU update for both the GATT clients
-        verify(gattCallback_2, timeout(1000))
+        verify(gattCallback2, timeout(1000))
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
         // Ensure first  client_1 & client_3 won't receive any MTU update callbacks
-        verify(gattCallback_1, never()).onMtuChanged(eq(gatt_1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
-        verify(gattCallback_3, never()).onMtuChanged(eq(gatt_3), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback1, never()).onMtuChanged(eq(gatt1), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback3, never()).onMtuChanged(eq(gatt3), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
         // Ensure only client_2 receive MTU update with default ANDROID_MTU value
-        verify(gattCallback_2, timeout(5000).atLeast(1))
-            .onMtuChanged(eq(gatt_2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
+        verify(gattCallback2, timeout(5000).atLeast(1))
+            .onMtuChanged(eq(gatt2), eq(ANDROID_MTU), eq(GATT_SUCCESS))
 
         // clear all invocations so that disconnect util expect
         // right number callbacks on disconnects
-        clearInvocations(gattCallback_1)
-        clearInvocations(gattCallback_2)
-        clearInvocations(gattCallback_3)
+        clearInvocations(gattCallback1)
+        clearInvocations(gattCallback2)
+        clearInvocations(gattCallback3)
 
         // disconnect both GATT clients
-        disconnectAndWaitDisconnection(gatt_1, gattCallback_1)
-        disconnectAndWaitDisconnection(gatt_2, gattCallback_2)
-        disconnectAndWaitDisconnection(gatt_3, gattCallback_3)
+        disconnectAndWaitDisconnection(gatt1, gattCallback1)
+        disconnectAndWaitDisconnection(gatt2, gattCallback2)
+        disconnectAndWaitDisconnection(gatt3, gattCallback3)
     }
 
     @Test
@@ -699,43 +686,34 @@ class GattClientTest {
         callback: BluetoothGattCallback,
         autoConnect: Boolean,
     ): BluetoothGatt {
-        val status = GATT_SUCCESS
-        val state = STATE_CONNECTED
-
         advertiseWithBumble()
 
         val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
         assertThat(gatt).isNotNull()
-        verify(callback, timeout(1000)).onConnectionStateChange(eq(gatt), eq(status), eq(state))
+        verify(callback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
 
         return gatt!!
     }
 
     private fun connectGattAndWaitConnectionWithGattSettings(
         callback: BluetoothGattCallback,
-        autoConnect: Boolean,
-        gattConnectionSettings: BluetoothGattConnectionSettings,
+        settings: BluetoothGattConnectionSettings,
     ): BluetoothGatt {
-        val status = GATT_SUCCESS
-        val state = STATE_CONNECTED
-
         advertiseWithBumble()
 
-        val gatt: BluetoothGatt? =
-            remoteLeDevice.connectGatt(gattConnectionSettings, context.mainExecutor, callback)
-        verify(callback, timeout(1000)).onConnectionStateChange(eq(gatt), eq(status), eq(state))
+        val gatt = remoteLeDevice.connectGatt(settings, context.mainExecutor, callback)
+        verify(callback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
 
         return gatt!!
     }
 
     /** Tries to connect GATT, it could fail and return null. */
-    private fun tryConnectGatt(
-        callback: BluetoothGattCallback,
-        autoConnect: Boolean,
-    ): BluetoothGatt? {
+    private fun tryConnectGatt(callback: BluetoothGattCallback): BluetoothGatt? {
         advertiseWithBumble()
 
-        val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
+        val gatt = remoteLeDevice.connectGatt(context, /* autoConnect= */ false, callback)
         assertThat(gatt).isNotNull()
 
         val statusCaptor = ArgumentCaptor.forClass(Int::class.java)
@@ -838,7 +816,7 @@ class GattClientTest {
         try {
             repeat(repeatTimes) {
                 var gattCallback = mock<BluetoothGattCallback>()
-                var gatt = tryConnectGatt(gattCallback, false)
+                var gatt = tryConnectGatt(gattCallback)
                 // If it fails, close an existing gatt instance and try again.
                 if (gatt == null) {
                     failed = true
@@ -873,7 +851,6 @@ class GattClientTest {
         registerGattService()
 
         val gattCallback = mock<BluetoothGattCallback>()
-
         val gatt = connectGattAndWaitConnection(gattCallback)
 
         try {
@@ -972,7 +949,7 @@ class GattClientTest {
                 )
             val session = sessionCaptor.getValue()
             assertThat(session).isNotNull()
-            Log.i(TAG, "Offload session: ${session}")
+            Log.i(TAG, "Offload session: $session")
             assertThat(session.sessionId)
                 .isNotEqualTo(GattOffloadSession.OFFLOAD_SESSION_ID_UNKNOWN)
             assertThat(session.gattService).isEqualTo(firstService)
@@ -1192,7 +1169,7 @@ class GattClientTest {
             val session = sessionCaptor.getValue()
             val sessionId = session.sessionId
             assertThat(session).isNotNull()
-            Log.i(TAG, "Offload session: ${session}")
+            Log.i(TAG, "Offload session: $session")
             assertThat(sessionId).isNotEqualTo(GattOffloadSession.OFFLOAD_SESSION_ID_UNKNOWN)
 
             session.close()
@@ -1243,7 +1220,7 @@ class GattClientTest {
             sessionId = session.sessionId
 
             session.use { currentSession ->
-                Log.i(TAG, "Current offload session: ${currentSession}")
+                Log.i(TAG, "Current offload session: $currentSession")
                 assertThat(currentSession.sessionId)
                     .isNotEqualTo(GattOffloadSession.OFFLOAD_SESSION_ID_UNKNOWN)
             } // session.close() is automatically called here
@@ -1341,7 +1318,7 @@ class GattClientTest {
             val session = sessionCaptor.getValue()
             assertThat(session).isNotNull()
             val sessionId = session.sessionId
-            Log.i(TAG, "Offload session: ${session}")
+            Log.i(TAG, "Offload session: $session")
             assertThat(sessionId).isNotEqualTo(GattOffloadSession.OFFLOAD_SESSION_ID_UNKNOWN)
 
             // Register the notification characteristic
@@ -1393,7 +1370,6 @@ class GattClientTest {
     }
 
     companion object {
-        private const val TAG = "GattClientTest"
         private const val ANDROID_MTU = 517
         private const val MTU_REQUESTED = 23
         private const val ANOTHER_MTU_REQUESTED = 42
