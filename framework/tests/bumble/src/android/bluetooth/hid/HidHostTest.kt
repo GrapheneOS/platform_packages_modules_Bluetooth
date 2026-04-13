@@ -660,7 +660,6 @@ class HidHostTest {
      */
     @SuppressLint("MissingPermission")
     @Test
-    @Throws(Exception::class)
     fun hidSendDataTest() {
         val hidDataEventObserver: Iterator<ReportDataEvent> =
             hidBlockingStub

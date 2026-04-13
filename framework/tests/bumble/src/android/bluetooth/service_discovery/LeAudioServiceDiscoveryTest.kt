@@ -269,7 +269,6 @@ class LeAudioServiceDiscoveryTest {
      */
     @Test
     @VirtualOnly
-    @Throws(Exception::class)
     fun testServiceDiscoveryWithRandomAddr() {
         // Register Battery and Le Audio services on Bumble
         bumble

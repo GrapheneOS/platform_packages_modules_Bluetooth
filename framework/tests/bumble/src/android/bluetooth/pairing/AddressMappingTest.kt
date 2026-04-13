@@ -102,7 +102,6 @@ class AddressMappingTest {
      * <p>Expectation: Pairing is successful after address rotation
      */
     @Test
-    @Throws(Exception::class)
     fun testLePairing_whenRpaRotates() {
         val device = testStep_discoverAndPair()
         val firstDevAddr = device.address
@@ -119,7 +118,6 @@ class AddressMappingTest {
         assertThat(firstDevIdAddr).isEqualTo(secondDevice.identityAddress)
     }
 
-    @Throws(Exception::class)
     private fun testStep_discoverAndPair(): BluetoothDevice {
         // Make Bumble non-discoverable over BR/EDR
         bumble

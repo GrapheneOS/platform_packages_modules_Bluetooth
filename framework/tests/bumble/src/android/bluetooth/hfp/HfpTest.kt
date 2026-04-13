@@ -247,7 +247,6 @@ class HfpTest {
      * </ul>
      */
     @Test
-    @Throws(Exception::class)
     fun connectAndDisconnectAudioFromAg() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
@@ -290,7 +289,6 @@ class HfpTest {
      * </ul>
      */
     @Test
-    @Throws(Exception::class)
     fun disconnectScoWhileConnectingBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
@@ -313,7 +311,6 @@ class HfpTest {
     }
 
     @Test
-    @Throws(Exception::class)
     fun disconnectScoWhileConnectingFirstBumbleThenConnectScoToSecondBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
@@ -344,7 +341,6 @@ class HfpTest {
     }
 
     @Test
-    @Throws(Exception::class)
     fun switchScoFromFirstBumbleToSecondBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 

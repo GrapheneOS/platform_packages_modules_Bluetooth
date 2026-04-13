@@ -110,7 +110,6 @@ class HidHeadTrackerTest {
     private lateinit var a2dpService: BluetoothA2dp
 
     @Before
-    @Throws(Exception::class)
     fun setUp() {
         hidBlockingStub = bumble.hidBlocking()
 
@@ -137,7 +136,6 @@ class HidHeadTrackerTest {
     }
 
     @After
-    @Throws(Exception::class)
     fun tearDown() {
         Log.d(TAG, "start tearDown")
         if (bumbleDevice.bondState == BluetoothDevice.BOND_BONDED) {
@@ -168,7 +166,6 @@ class HidHeadTrackerTest {
      */
     @SuppressLint("MissingPermission")
     @Test
-    @Throws(Exception::class)
     fun connectWithoutHidServiceTest() {
         pairAndConnect()
 
@@ -241,7 +238,6 @@ class HidHeadTrackerTest {
      */
     @SuppressLint("MissingPermission")
     @Test
-    @Throws(Exception::class)
     fun connectWithHidServiceTest() {
         hidBlockingStub.registerService(
             ServiceRequest.newBuilder().setServiceType(HidServiceType.SERVICE_TYPE_HID).build()
@@ -268,7 +264,6 @@ class HidHeadTrackerTest {
         )
     }
 
-    @Throws(Exception::class)
     private fun pairAndConnect() {
         // Register Head tracker services on Bumble
         val characteristicVersion =

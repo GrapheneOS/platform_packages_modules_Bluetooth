@@ -144,7 +144,6 @@ class PairingWithDiscoveryTest {
         }
 
     @Before
-    @Throws(Exception::class)
     fun setUp() {
         doAnswer(intentHandler).whenever(receiver).onReceive(any(), any())
 
@@ -165,7 +164,6 @@ class PairingWithDiscoveryTest {
     }
 
     @After
-    @Throws(Exception::class)
     fun tearDown() {
         for (device in adapter.bondedDevices) {
             removeBond(device)
@@ -196,7 +194,6 @@ class PairingWithDiscoveryTest {
      * reflects the address type with which Bumble was advertising.
      */
     @Test
-    @Throws(Exception::class)
     fun testAddressType_AtDeviceDiscovery_typePublic() {
         registerIntentActions(BluetoothDevice.ACTION_FOUND)
         deviceFound = CompletableFuture()
@@ -259,7 +256,6 @@ class PairingWithDiscoveryTest {
      * reflects the address type with which Bumble was advertising.
      */
     @Test
-    @Throws(Exception::class)
     fun testAddressType_AtDeviceDiscovery_typeRandom() {
         val future = CompletableFuture<ScanResult>()
         // LE Scan setting
@@ -340,7 +336,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.retain_address_type")
-    @Throws(Exception::class)
     fun testAddressType_AtConnectionFromRemote_typePublic() {
         registerIntentActions(
             BluetoothDevice.ACTION_ACL_CONNECTED,
@@ -402,7 +397,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.retain_address_type")
-    @Throws(Exception::class)
     fun testAddressType_AtConnectionFromRemote_typeRandom() {
         registerIntentActions(
             BluetoothDevice.ACTION_ACL_CONNECTED,
@@ -489,7 +483,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.retain_address_type")
-    @Throws(Exception::class)
     fun testAddressType_onBluetoothOnOff_typePublic() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -532,7 +525,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.retain_address_type")
-    @Throws(Exception::class)
     fun testAddressType_onBluetoothOnOff_typeRandom() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -629,7 +621,6 @@ class PairingWithDiscoveryTest {
      * Bumble devices were successfully discovered during the scan.
      */
     @Test
-    @Throws(Exception::class)
     fun testSecondBumbleDevice_onScan() {
         registerIntentActions(BluetoothDevice.ACTION_FOUND)
 
@@ -699,7 +690,6 @@ class PairingWithDiscoveryTest {
      *    attempt.
      */
     @Test
-    @Throws(Exception::class)
     fun testCtkd_FailureScenario() {
         registerIntentActions(
             BluetoothDevice.ACTION_BOND_STATE_CHANGED,
@@ -835,7 +825,6 @@ class PairingWithDiscoveryTest {
      * Expectation: Identity address should retain on BT restart
      */
     @Test
-    @Throws(Exception::class)
     fun testIdentityAddressRetentionOnRestart() {
         // Advertise from Bumble using RPA
         testStep_startAdvertiseUsingRpa_onBumble()
@@ -866,7 +855,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.pairing_transport_selection")
-    @Throws(Exception::class)
     fun testBondLe_AutoTransport() {
         registerIntentActions(
             BluetoothDevice.ACTION_BOND_STATE_CHANGED,
@@ -964,7 +952,6 @@ class PairingWithDiscoveryTest {
      */
     @Test
     @RequiresFlagsEnabled("com.android.bluetooth.flags.pairing_transport_selection")
-    @Throws(Exception::class)
     fun testBondBrEdr_AutoTransport() {
         registerIntentActions(
             BluetoothDevice.ACTION_BOND_STATE_CHANGED,
@@ -1039,7 +1026,6 @@ class PairingWithDiscoveryTest {
      * 2. Android receives discovery finished intent
      * 3. Checks whether Bumble device was found
      */
-    @Throws(Exception::class)
     private fun testStepStartDiscovery() {
         registerIntentActions(BluetoothDevice.ACTION_FOUND)
         bumbleDevice = null
@@ -1131,7 +1117,6 @@ class PairingWithDiscoveryTest {
         )
     }
 
-    @Throws(Exception::class)
     private fun testStep_startAdvertiseUsingRpa_onBumble() {
         // Make Bumble non-discoverable over BR/EDR
         bumble

@@ -74,7 +74,6 @@ class PairingDualModeTest {
     private lateinit var currentDevice: PandoraDevice
 
     @Before
-    @Throws(Exception::class)
     fun setUp() {
         util =
             TestUtil.Builder(context)
@@ -108,7 +107,6 @@ class PairingDualModeTest {
     }
 
     @After
-    @Throws(Exception::class)
     fun tearDown() {
         Log.i(TAG, "Tearing Down")
         for (device in adapter.bondedDevices) {
@@ -295,7 +293,6 @@ class PairingDualModeTest {
      * device over BR/EDR. After restart link is encryption.
      */
     @Test
-    @Throws(Exception::class)
     fun testReconnection_OverTransportBrEdr() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -375,7 +372,6 @@ class PairingDualModeTest {
      * Bluetooth restart.
      */
     @Test
-    @Throws(Exception::class)
     fun testProperties_IntactAfterRestart() {
         testStep_BondBrEdr(null)
         // Retrieve all the properties from remote device
@@ -424,7 +420,6 @@ class PairingDualModeTest {
      * Expectation: After immediate disconnection Bumble should still be bonded
      */
     @Test
-    @Throws(Exception::class)
     fun testBondState_OnImmediateDisconnectionFromRef() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -535,7 +530,6 @@ class PairingDualModeTest {
         "com.android.bluetooth.flags.enable_get_bond_status",
     )
     @Test
-    @Throws(Exception::class)
     fun testGetBondStatus() {
         testStep_BondBrEdr(null)
         val bondStatus = bumbleDevice.getBondStatus(BluetoothDevice.TRANSPORT_BREDR)
@@ -562,7 +556,6 @@ class PairingDualModeTest {
         "com.android.bluetooth.flags.enable_get_bond_status",
     )
     @Test
-    @Throws(Exception::class)
     fun testLe_GetBondStatus() {
         testStep_BondLe(null, remoteLeDevice, OwnAddressType.RANDOM)
         val bondStatus = remoteLeDevice.getBondStatus(BluetoothDevice.TRANSPORT_LE)

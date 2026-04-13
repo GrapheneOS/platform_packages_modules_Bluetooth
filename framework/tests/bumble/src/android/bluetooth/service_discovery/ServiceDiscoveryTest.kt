@@ -72,7 +72,6 @@ class ServiceDiscoveryTest {
     private lateinit var bumbleDevice: BluetoothDevice
 
     @Before
-    @Throws(Exception::class)
     fun setUp() {
         inOrder = inOrder(receiver)
         bumbleDevice = bumble.remoteDevice
@@ -88,7 +87,6 @@ class ServiceDiscoveryTest {
     }
 
     @After
-    @Throws(Exception::class)
     fun tearDown() {
         Log.d(TAG, "start tearDown")
         context.unregisterReceiver(receiver)

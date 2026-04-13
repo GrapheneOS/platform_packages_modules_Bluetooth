@@ -86,7 +86,6 @@ class PendingIntentScanReceiver : BroadcastReceiver() {
          *
          * @return A future that will complete when the next scan result is received.
          */
-        @Throws(IllegalStateException::class)
         fun nextScanResult(): CompletableFuture<List<ScanResult>> {
             if (nextScanResultFuture != null) {
                 throw IllegalStateException("scan result future already set")

@@ -130,7 +130,6 @@ class OppSendFileTest {
     }
 
     @Test
-    @Throws(Exception::class)
     @RequiresFlagsEnabled("com.android.bluetooth.flags.opp_check_content_uri_permissions")
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun sendViaBluetoothShare(
@@ -155,7 +154,6 @@ class OppSendFileTest {
             .setData(uri)
 
     @Test
-    @Throws(Exception::class)
     @RequiresFlagsEnabled("com.android.bluetooth.flags.opp_check_content_uri_permissions")
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun sendMultipleViaBluetoothShare(
@@ -176,7 +174,6 @@ class OppSendFileTest {
         }
 
     @Test
-    @Throws(Exception::class)
     @RequiresFlagsEnabled("com.android.bluetooth.flags.opp_check_content_uri_permissions")
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun sendMultipleViaBluetoothShare_oneAlwaysAllowed(

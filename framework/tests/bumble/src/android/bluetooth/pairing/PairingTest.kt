@@ -111,7 +111,6 @@ class PairingTest {
     private lateinit var currentDevice: PandoraDevice
 
     @Before
-    @Throws(Exception::class)
     fun setUp() {
         util =
             TestUtil.Builder(context)
@@ -162,7 +161,6 @@ class PairingTest {
     }
 
     @After
-    @Throws(Exception::class)
     fun tearDown() {
         for (device in adapter.bondedDevices) {
             util.removeBond(null, device)
@@ -805,7 +803,6 @@ class PairingTest {
      * Expectation: Bumble is not bonded
      */
     @Test
-    @Throws(Exception::class)
     fun testRemoveBondBredr_WhenDisconnected() {
         // Disable all profiles other than A2DP as profile connections take too long
         assertThat(
@@ -860,7 +857,6 @@ class PairingTest {
      * Expectation: LE connection should be created and LE Pairing should succeed.
      */
     @Test
-    @Throws(Exception::class)
     fun testCreateLeSocket_BondLe() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -948,7 +944,6 @@ class PairingTest {
      * Expectation: Pairing should not be autonomously rejected
      */
     @Test
-    @Throws(Exception::class)
     fun testTemporaryPaired_bondLoss_remoteInitiate() {
         val intentReceiver =
             IntentReceiver.Builder(context, BluetoothDevice.ACTION_ACL_DISCONNECTED).build()
@@ -1009,7 +1004,6 @@ class PairingTest {
      * Expectation: Pairing should not be autonomously rejected
      */
     @Test
-    @Throws(Exception::class)
     fun testTemporaryPaired_bondLoss_DutInitiate() {
         val intentReceiver =
             IntentReceiver.Builder(context, BluetoothDevice.ACTION_ACL_DISCONNECTED).build()
@@ -1071,7 +1065,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return true
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenClassicDisconnection() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -1171,7 +1164,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return true
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenLEDisconnection() {
         val intentReceiver =
             IntentReceiver.Builder(
@@ -1259,7 +1251,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return true
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenBredrBondFromDUT() {
         testStep_BondBredr(null)
         assertThat(adapter.bondedDevices).contains(bumbleDevice)
@@ -1280,7 +1271,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return true
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenLeBondFromDUT() {
         testStep_BondLe(null, bumbleDevice, OwnAddressType.PUBLIC)
         assertThat(adapter.bondedDevices).contains(bumbleDevice)
@@ -1301,7 +1291,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return false
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenBredrBondFromRemote() {
         testStep_BondBredrFromRemote(null)
         assertThat(adapter.bondedDevices).contains(bumbleDevice)
@@ -1322,7 +1311,6 @@ class PairingTest {
      * Expectation: BluetoothDevice.isBondingInitiatedLocally() should return false
      */
     @Test
-    @Throws(Exception::class)
     fun test_isBondingInitiatedLocally_whenLeBondFromRemote() {
         testStep_BondLeFromRemote(null)
         assertThat(adapter.bondedDevices).contains(bumbleDevice)
@@ -1643,7 +1631,6 @@ class PairingTest {
      * Test A2DP disconnect after bonding.
      * TODO: Should we make this a generic function for all profiles?
      */
-    @Throws(Exception::class)
     private fun testStep_A2DPDisconnect(parentIntentReceiver: IntentReceiver?) {
         val intentReceiver =
             IntentReceiver.update(
