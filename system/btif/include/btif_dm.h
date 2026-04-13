@@ -94,7 +94,8 @@ std::optional<tBTM_LE_AUTH_REQ> btif_dm_le_oob_auth_req(const RawAddress& bd_add
 void btif_dm_load_local_oob(void);
 void btif_dm_proc_loc_oob(tBT_TRANSPORT transport, bool is_valid, const Octet16& c,
                           const Octet16& r);
-bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r);
+bool btif_dm_proc_rmt_oob(const RawAddress& bd_addr, Octet16* p_c, Octet16* p_r,
+                          PairingAlgorithm pairing_algorithm);
 void btif_dm_generate_local_oob_data(tBT_TRANSPORT transport);
 
 void btif_check_device_in_inquiry_db(const RawAddress& address);

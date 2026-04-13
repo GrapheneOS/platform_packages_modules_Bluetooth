@@ -133,7 +133,8 @@ bool btif_dm_get_smp_config(tBTE_APPL_CFG* /* p_cfg */) {
   return true;
 }
 
-bool btif_dm_proc_rmt_oob(const RawAddress& /* bd_addr */, Octet16* /* p_c */, Octet16* /* p_r */) {
+bool btif_dm_proc_rmt_oob(const RawAddress& /* bd_addr */, Octet16* /* p_c */, Octet16* /* p_r */,
+                          PairingAlgorithm /* pairing_algorithm */) {
   inc_func_call_count(__func__);
   return false;
 }

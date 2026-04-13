@@ -321,6 +321,7 @@ typedef struct {
   RawAddress bd_addr;  /* peer address */
   DEV_CLASS dev_class; /* peer CoD */
   BD_NAME bd_name;     /* peer device name */
+  PairingAlgorithm pairing_algorithm;
 } tBTM_SP_RMT_OOB;
 
 typedef union {

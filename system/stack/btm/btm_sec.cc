@@ -2855,6 +2855,7 @@ void btm_rem_oob_req(const RawAddress& bd_addr) {
     evt_data.bd_addr = bd_addr;
     evt_data.bd_addr = p_device->bd_addr;
     evt_data.dev_class = p_device->dev_class;
+    evt_data.pairing_algorithm = p_device->sec_rec.pairing_algorithm;
     bd_name_copy(evt_data.bd_name, p_device->sec_bd_name);
 
     BtmSecurity::Get().change_pairing_state(BTM_PAIR_STATE_WAIT_LOCAL_OOB_RSP);
