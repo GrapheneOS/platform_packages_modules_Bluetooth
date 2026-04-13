@@ -39,6 +39,7 @@
 #include "stack/include/ble_hci_link_interface.h"
 #include "stack/include/btm_ble_addr.h"
 #include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_log_history.h"
 
 namespace bluetooth {
 namespace hci {
@@ -76,6 +77,10 @@ constexpr uint8_t kLeCsisScanActive = 0x40;   // 0b01000000
 // Error codes for toggling MSFT-based scanning
 constexpr uint8_t MSFT_FILTER_ENABLE_SUCCESS = 0x00;
 constexpr uint8_t MSFT_FILTER_ENABLE_CMD_DISALLOWED = 0x0c;
+
+// BTM log tag
+// TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are migrated.
+constexpr char kBtmLogTag[] = "SCAN";
 
 // system properties
 const std::string kLeRxPathLossCompProperty = "bluetooth.hardware.radio.le_rx_path_loss_comp_db";
@@ -605,6 +610,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
 
         // Mark CSIS scan or discovery as active
         set_scan_activity(callerType);
+        log_btm_inquiry_and_observe(callerType, true);
         break;
       case ScanCallerType::JAVA:
         if (!is_scan_active() ||
@@ -636,6 +642,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     switch (callerType) {
       case ScanCallerType::DISCOVERY:
       case ScanCallerType::CSIS:
+        log_btm_inquiry_and_observe(callerType, false);
         // Mark discovery or CSIS scan as inactive
         reset_scan_activity(callerType);
         if (!is_scan_active()) {
@@ -761,6 +768,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
         // Only start scan if we need to
         if (update_start_scan(callerType)) {
+          log_btm_scan(callerType, start);
           if (should_use_msft_filtering()) {
             msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/true);
           } else {
@@ -774,6 +782,7 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       }
     } else {
       if (!com_android_bluetooth_flags_migrate_btm_scan_to_gd() || update_stop_scan(callerType)) {
+        log_btm_scan(callerType, start);
         if (address_manager_registered_) {
           le_address_manager_->Unregister(this);
           address_manager_registered_ = false;
@@ -1952,6 +1961,73 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
     }
     log::debug("MSFT: Restarting LE scan");
     start_scan();
+  }
+
+  // TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are
+  // migrated.
+  void log_btm_scan(ScanCallerType callerType, bool start) {
+    // No need to log if we're doing Java scan
+    if (callerType == ScanCallerType::JAVA) {
+      return;
+    }
+    if (start) {
+      btm_cb.neighbor.le_legacy_scan = {
+              .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+              .results = 0,
+      };
+      BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le legacy scan started",
+                     "Duplicates:disable");
+    } else {
+      const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                          btm_cb.neighbor.le_legacy_scan.start_time_ms;
+      BTM_LogHistory(
+              kBtmLogTag, RawAddress::kEmpty, "Le legacy scan stopped",
+              std::format("duration_s:{:6.3f} results:{:<3}", (double)duration_timestamp / 1000.0,
+                          btm_cb.neighbor.le_legacy_scan.results));
+    }
+  }
+
+  // TODO(b/459944050): Delete BTM logs when scan multiplexing feature is done and logs are
+  // migrated.
+  void log_btm_inquiry_and_observe(ScanCallerType callerType, bool start) {
+    switch (callerType) {
+      case ScanCallerType::DISCOVERY:
+        if (start) {
+          btm_cb.neighbor.le_inquiry = {
+                  .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+                  .results = 0,
+          };
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le inquiry started");
+        } else {
+          const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                              btm_cb.neighbor.le_inquiry.start_time_ms;
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le inquiry stopped",
+                         std::format("duration_s:{:6.3f} results:{:<3}",
+                                     (double)duration_timestamp / 1000.0,
+                                     btm_cb.neighbor.le_inquiry.results));
+        }
+        break;
+      case ScanCallerType::CSIS:
+        if (start) {
+          btm_cb.neighbor.le_observe = {
+                  .start_time_ms = timestamper_in_milliseconds.GetTimestamp(),
+                  .results = 0,
+          };
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe started",
+                         "low latency scanning enabled");
+        } else {
+          const uint64_t duration_timestamp = timestamper_in_milliseconds.GetTimestamp() -
+                                              btm_cb.neighbor.le_observe.start_time_ms;
+          BTM_LogHistory(kBtmLogTag, RawAddress::kEmpty, "Le observe stopped",
+                         std::format("duration_s:{:6.3f} results:{:<3}",
+                                     (double)duration_timestamp / 1000.0,
+                                     btm_cb.neighbor.le_observe.results));
+        }
+        break;
+      case ScanCallerType::JAVA:
+        // No need to log if we're doing Java scan
+        break;
+    }
   }
 
   os::Handler* handler_;
