@@ -129,12 +129,11 @@ protected:
     const testing::TestInfo* const test_info =
             testing::UnitTest::GetInstance()->current_test_info();
 
-    log::debug("Setup for test {} in test suite {}.", test_info->name(),
-               test_info->test_suite_name());
     test_name_ = test_info->name();
     std::replace(test_name_.begin(), test_name_.end(), '/', '_');
 
     temp_dir_ = std::filesystem::temp_directory_path() / test_name_;
+    std::filesystem::create_directories(temp_dir_);
 
     temp_snoop_log_ = temp_dir_ / "btsnoop_hci.log";
     temp_snoop_log_last_ = temp_dir_ / "btsnoop_hci.log.last";
@@ -166,10 +165,7 @@ protected:
     DeleteSnoopLogFiles();
     fake_timerfd_reset();
 
-    const testing::TestInfo* const test_info =
-            testing::UnitTest::GetInstance()->current_test_info();
-    log::debug("TearDown for test {} in test suite {}.", test_info->name(),
-               test_info->test_suite_name());
+    std::filesystem::remove_all(temp_dir_);
   }
 
   static uint32_t GetL2capHeaderSize() { return SnoopLogger::L2CAP_HEADER_SIZE; }
