@@ -3837,6 +3837,9 @@ public class BluetoothMapContentObserver {
                     Log.v(TAG, "Deleted message with Uri = " + msgUri);
                 }
             }
+            if (Flags.mapFixMemoryLeakInContentObserver() && !msgInfo.resend) {
+                mPushMsgList.remove(handle);
+            }
         }
     }
 
@@ -4074,6 +4077,9 @@ public class BluetoothMapContentObserver {
                         continue;
                     }
                     Util.moveMessageToFolder(mContext, msgInfo.uri, false);
+                    if (Flags.mapFixMemoryLeakInContentObserver()) {
+                        mPushMsgList.remove(id);
+                    }
                 } while (c.moveToNext());
             }
         } catch (SQLiteException e) {
@@ -4134,6 +4140,14 @@ public class BluetoothMapContentObserver {
         if (mContext.getSystemService(UserManager.class).isUserUnlocked()) {
             failPendingMessages();
             removeDeletedMessages();
+        }
+
+        if (Flags.mapFixMemoryLeakInContentObserver()) {
+            setMsgListSms(new HashMap<Long, Msg>(), false);
+            setMsgListMms(new HashMap<Long, Msg>(), false);
+            setMsgListMsg(new HashMap<Long, Msg>(), false);
+            setContactList(new HashMap<String, BluetoothMapConvoContactElement>(), false);
+            mPushMsgList.clear();
         }
     }
 
