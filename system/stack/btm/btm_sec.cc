@@ -4480,8 +4480,7 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
   }
 
   if (p_device->sec_rec.is_bonded(BT_TRANSPORT_BR_EDR) &&
-      !p_device->sec_rec.is_device_encrypted() &&
-      com_android_bluetooth_flags_detect_bondloss_legacy_bredr_pairing()) {
+      !p_device->sec_rec.is_device_encrypted()) {
     log::warn(
             "Remote device is already bonded but it is initiating legacy pairing, marking bond "
             "as lost");

@@ -77,16 +77,6 @@ flag {
 }
 
 flag {
-    name: "detect_bondloss_legacy_bredr_pairing"
-    namespace: "bluetooth"
-    description: "Detect bond loss during legacy BR/EDR pairing"
-    bug: "455785260"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "provide_pairing_algo"
     namespace: "bluetooth"
     description: "Add pairing algorithm in pairing request"
