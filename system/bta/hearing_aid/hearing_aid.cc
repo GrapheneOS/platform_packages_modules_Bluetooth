@@ -132,6 +132,8 @@ constexpr tCONN_ID INVALID_CONN_ID = 0;
 
 namespace {
 
+extern const tBTA_GATTC_CBACK hearing_aid_callbacks;
+
 // clang-format off
 constinit Uuid HEARING_AID_UUID("FDF0");
 constinit Uuid READ_ONLY_PROPERTIES_UUID("6333651e-c481-4a3e-9169-7c902aad37bb");
@@ -142,7 +144,6 @@ constinit Uuid LE_PSM_UUID("2d410339-82b6-42aa-b34e-e2e01df8cc1a");
 // clang-format on
 
 static void read_rssi_callback(tBTM_STATUS status, int8_t rssi, RawAddress address);
-static void hearingaid_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data);
 static void encryption_callback(RawAddress, tBT_TRANSPORT, void*, tBTM_STATUS);
 
 inline BT_HDR* malloc_l2cap_buf(uint16_t len) {
@@ -334,7 +335,7 @@ public:
               default_data_interval_ms, overwrite_min_ce_len, overwrite_max_ce_len);
 
     BTA_GATTC_AppRegister(
-            "asha", hearingaid_gattc_callback,
+            "asha", &hearing_aid_callbacks,
             base::BindOnce(
                     [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
                       if (status != GATT_SUCCESS) {
@@ -597,8 +598,7 @@ public:
     }
 
     if (get_security_client_interface().BTM_SecIsLeSecurityPending(address)) {
-      /* if security collision happened, wait for encryption done
-       * (BTA_GATTC_ENC_CMPL_CB_EVT) */
+      /* if security collision happened, wait for encryption done (p_enc_cmpl_cb) */
       return;
     }
 
@@ -620,68 +620,63 @@ public:
     OnEncryptionComplete(address, true);
   }
 
-  void OnConnectionUpdateComplete(tCONN_ID conn_id, tBTA_GATTC* p_data) {
+  void OnConnectionUpdateComplete(tCONN_ID conn_id, uint16_t interval, tGATT_STATUS status) {
     HearingDevice* hearingDevice = hearingDevices.FindByConnId(conn_id);
     if (!hearingDevice) {
       log::error("unknown device: conn_id=0x{:x}", conn_id);
       return;
     }
 
-    if (p_data) {
-      if (p_data->conn_update.status == 0) {
-        bool same_conn_interval =
-                (hearingDevice->requested_connection_interval == p_data->conn_update.interval);
+    if (status == 0) {
+      bool same_conn_interval = (hearingDevice->requested_connection_interval == interval);
 
-        switch (hearingDevice->connection_update_status) {
-          case COMPLETED:
-            if (!same_conn_interval) {
-              log::warn(
-                      "Unexpected change. Redo. connection interval={}, "
-                      "expected={}, conn_id={}, connection_update_status={}",
-                      p_data->conn_update.interval, hearingDevice->requested_connection_interval,
-                      conn_id, hearingDevice->connection_update_status);
-              // Redo this connection interval change.
-              hearingDevice->connection_update_status = AWAITING;
-            }
-            break;
-          case STARTED:
-            if (same_conn_interval) {
-              log::info("Connection update completed: conn_id={} bd_addr={}", conn_id,
-                        hearingDevice->address);
-              hearingDevice->connection_update_status = COMPLETED;
-            } else {
-              log::warn(
-                      "Ignored. Different connection interval={}, expected={}, "
-                      "conn_id={}, connection_update_status={}",
-                      p_data->conn_update.interval, hearingDevice->requested_connection_interval,
-                      conn_id, hearingDevice->connection_update_status);
-              // Wait for the right Connection Update Completion.
-              return;
-            }
-            break;
-          case AWAITING:
-          case NONE:
-            break;
-        }
-
-        // Inform this side and other side device (if any) of Connection
-        // Updates.
-        std::vector<uint8_t> conn_update({CONTROL_POINT_OP_STATE_CHANGE, STATE_CHANGE_CONN_UPDATE,
-                                          (uint8_t)p_data->conn_update.interval});
-        send_state_change_to_other_side(hearingDevice, conn_update);
-        send_state_change(hearingDevice, conn_update);
-      } else {
-        log::info("error status=0x{:x}, conn_id={} bd_addr={}, connection_update_status={}",
-                  static_cast<uint8_t>(p_data->conn_update.status), conn_id, hearingDevice->address,
-                  hearingDevice->connection_update_status);
-        if (hearingDevice->connection_update_status == STARTED) {
-          // Redo this connection interval change.
-          log::error("Redo Connection Interval change");
-          hearingDevice->connection_update_status = AWAITING;
-        }
+      switch (hearingDevice->connection_update_status) {
+        case COMPLETED:
+          if (!same_conn_interval) {
+            log::warn(
+                    "Unexpected change. Redo. connection interval={}, "
+                    "expected={}, conn_id={}, connection_update_status={}",
+                    interval, hearingDevice->requested_connection_interval, conn_id,
+                    hearingDevice->connection_update_status);
+            // Redo this connection interval change.
+            hearingDevice->connection_update_status = AWAITING;
+          }
+          break;
+        case STARTED:
+          if (same_conn_interval) {
+            log::info("Connection update completed: conn_id={} bd_addr={}", conn_id,
+                      hearingDevice->address);
+            hearingDevice->connection_update_status = COMPLETED;
+          } else {
+            log::warn(
+                    "Ignored. Different connection interval={}, expected={}, "
+                    "conn_id={}, connection_update_status={}",
+                    interval, hearingDevice->requested_connection_interval, conn_id,
+                    hearingDevice->connection_update_status);
+            // Wait for the right Connection Update Completion.
+            return;
+          }
+          break;
+        case AWAITING:
+        case NONE:
+          break;
       }
+
+      // Inform this side and other side device (if any) of Connection
+      // Updates.
+      std::vector<uint8_t> conn_update(
+              {CONTROL_POINT_OP_STATE_CHANGE, STATE_CHANGE_CONN_UPDATE, (uint8_t)interval});
+      send_state_change_to_other_side(hearingDevice, conn_update);
+      send_state_change(hearingDevice, conn_update);
     } else {
-      hearingDevice->connection_update_status = NONE;
+      log::info("error status=0x{:x}, conn_id={} bd_addr={}, connection_update_status={}",
+                static_cast<uint8_t>(status), conn_id, hearingDevice->address,
+                hearingDevice->connection_update_status);
+      if (hearingDevice->connection_update_status == STARTED) {
+        // Redo this connection interval change.
+        log::error("Redo Connection Interval change");
+        hearingDevice->connection_update_status = AWAITING;
+      }
     }
 
     if (!hearingDevice->accepting_audio && hearingDevice->connection_update_status == COMPLETED &&
@@ -911,7 +906,7 @@ public:
     }
   }
 
-  void OnNotificationEvent(tCONN_ID conn_id, uint16_t handle, uint16_t len, uint8_t* value) {
+  void OnNotificationEvent(tCONN_ID conn_id, uint16_t handle, uint16_t len, const uint8_t* value) {
     HearingDevice* device = hearingDevices.FindByConnId(conn_id);
     if (!device) {
       log::error("unknown device: conn_id=0x{:x}", conn_id);
@@ -1948,7 +1943,7 @@ public:
                 hearingDevice->connection_update_status, hearingDevice->address);
 
       if (hearingDevice->connection_update_status == STARTED) {
-        OnConnectionUpdateComplete(hearingDevice->conn_id, NULL);
+        OnConnectionUpdateComplete(hearingDevice->conn_id, 0, GATT_ERROR);
       }
     }
     hearingDevice->connection_update_status = NONE;
@@ -2125,92 +2120,6 @@ static void read_rssi_callback(tBTM_STATUS status, int8_t rssi, RawAddress addre
   }
 }
 
-static void hearingaid_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  if (p_data == nullptr) {
-    return;
-  }
-
-  switch (event) {
-    case BTA_GATTC_OPEN_EVT: {
-      if (!instance) {
-        return;
-      }
-      tBTA_GATTC_OPEN& o = p_data->open;
-      instance->OnGattConnected(o.status, o.conn_id, o.client_if, o.remote_bda, o.transport, o.mtu);
-      break;
-    }
-
-    case BTA_GATTC_CLOSE_EVT: {
-      if (!instance) {
-        return;
-      }
-      tBTA_GATTC_CLOSE& c = p_data->close;
-      instance->OnGattDisconnected(c.conn_id, c.client_if, c.remote_bda);
-    } break;
-
-    case BTA_GATTC_SEARCH_CMPL_EVT:
-      if (!instance) {
-        return;
-      }
-      instance->OnServiceSearchComplete(p_data->search_cmpl.conn_id, p_data->search_cmpl.status);
-      break;
-
-    case BTA_GATTC_NOTIF_EVT:
-      if (!instance) {
-        return;
-      }
-      if (!p_data->notify.is_notify || p_data->notify.len > GATT_MAX_ATTR_LEN) {
-        log::error("rejected BTA_GATTC_NOTIF_EVT. is_notify={}, len={}", p_data->notify.is_notify,
-                   p_data->notify.len);
-        break;
-      }
-      instance->OnNotificationEvent(p_data->notify.conn_id, p_data->notify.handle,
-                                    p_data->notify.len, p_data->notify.value);
-      break;
-
-    case BTA_GATTC_ENC_CMPL_CB_EVT:
-      if (!instance) {
-        return;
-      }
-      instance->OnEncryptionComplete(p_data->enc_cmpl.remote_bda,
-                                     get_security_client_interface().BTM_IsEncrypted(
-                                             p_data->enc_cmpl.remote_bda, BT_TRANSPORT_LE));
-      break;
-
-    case BTA_GATTC_CONN_UPDATE_EVT:
-      if (!instance) {
-        return;
-      }
-      instance->OnConnectionUpdateComplete(p_data->conn_update.conn_id, p_data);
-      break;
-
-    case BTA_GATTC_SRVC_CHG_EVT:
-      if (!instance) {
-        return;
-      }
-      instance->OnServiceChangeEvent(p_data->service_changed.remote_bda);
-      break;
-
-    case BTA_GATTC_SRVC_DISC_DONE_EVT:
-      if (!instance) {
-        return;
-      }
-      instance->OnServiceDiscDoneEvent(p_data->service_discovery_done.remote_bda);
-      break;
-    case BTA_GATTC_PHY_UPDATE_EVT: {
-      if (!instance) {
-        return;
-      }
-      tBTA_GATTC_PHY_UPDATE& p = p_data->phy_update;
-      instance->OnPhyUpdateEvent(p.conn_id, p.tx_phy, p.rx_phy, p.status);
-      break;
-    }
-
-    default:
-      break;
-  }
-}
-
 static void encryption_callback(RawAddress address, tBT_TRANSPORT, void*, tBTM_STATUS status) {
   if (instance) {
     instance->OnEncryptionComplete(address, status == tBTM_STATUS::BTM_SUCCESS ? true : false);
@@ -2237,6 +2146,76 @@ public:
 };
 
 HearingAidAudioReceiverImpl audioReceiverImpl;
+
+const tBTA_GATTC_CBACK hearing_aid_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON /*reason*/) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, client_if, remote_bda);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnServiceSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnServiceDiscDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/) {
+                  if (instance) {
+                    if (!is_notify || len > GATT_MAX_ATTR_LEN) {
+                      log::error("rejected is_notify={}, len={}", is_notify, len);
+                    } else {
+                      instance->OnNotificationEvent(conn_id, handle, len, value);
+                    }
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnEncryptionComplete(remote_bda,
+                                                   get_security_client_interface().BTM_IsEncrypted(
+                                                           remote_bda, BT_TRANSPORT_LE));
+                  }
+                },
+        .p_phy_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
+                   tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnPhyUpdateEvent(conn_id, tx_phys, rx_phys, status);
+                  }
+                },
+        .p_conn_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t interval,
+                   uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnConnectionUpdateComplete(conn_id, interval, status);
+                  }
+                },
+};
 
 }  // namespace
 

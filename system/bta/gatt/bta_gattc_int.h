@@ -111,7 +111,6 @@ typedef struct {
   uint16_t s_handle;
   uint16_t e_handle;
 
-  tBTA_GATTC_EVT cmpl_evt;
   GATT_READ_OP_CB read_cb;
   void* read_cb_data;
 } tBTA_GATTC_API_READ;
@@ -232,7 +231,7 @@ typedef struct {
 } tBTA_GATTC_NOTIF_REG;
 
 typedef struct {
-  tBTA_GATTC_CBACK* p_cback;
+  tBTA_GATTC_CBACK cback;
   bool in_use;
   tGATT_IF client_if; /* client interface with BTE stack for this application */
   uint8_t num_clcb;   /* number of associated CLCB */
@@ -334,7 +333,8 @@ bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GA
 /* function processed outside SM */
 void bta_gattc_disable();
 void bta_gattc_register(const bluetooth::Uuid& app_uuid, const std::string& name,
-                        tBTA_GATTC_CBACK* p_data, BtaAppRegisterCallback cb, bool eatt_support);
+                        const tBTA_GATTC_CBACK* p_data, BtaAppRegisterCallback cb,
+                        bool eatt_support);
 void bta_gattc_conn_cback(tGATT_IF gattc_if, const RawAddress& bda, tCONN_ID conn_id,
                           bool connected, tGATT_DISCONN_REASON reason, tBT_TRANSPORT transport);
 void bta_gattc_deregister_cmpl(tBTA_GATTC_RCB* p_clreg);

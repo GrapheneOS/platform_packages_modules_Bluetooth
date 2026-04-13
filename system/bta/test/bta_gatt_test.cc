@@ -87,15 +87,9 @@ static void bta_gatt_configure_mtu_complete_callback(uint16_t conn_id, tGATT_STA
 
 namespace param {
 struct {
-  tBTA_GATTC_EVT event;
-  tBTA_GATTC* p_data;
+  bool event_is_p_exec_cb;
 } bta_gattc_event_complete_callback;
 }  // namespace param
-
-static void bta_gattc_event_complete_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  param::bta_gattc_event_complete_callback.event = event;
-  param::bta_gattc_event_complete_callback.p_data = p_data;
-}
 
 class BtaGattTest : public ::testing::Test {
 protected:
@@ -110,7 +104,14 @@ protected:
   void TearDown() override {}
 
   tBTA_GATTC_RCB app_control_block = {
-          .p_cback = bta_gattc_event_complete_callback,
+          .cback =
+                  {
+                          .p_exec_cb =
+                                  [](tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/) {
+                                    param::bta_gattc_event_complete_callback.event_is_p_exec_cb =
+                                            true;
+                                  },
+                  },
   };
 
   tGATT_CL_COMPLETE gatt_cl_complete = {
@@ -258,7 +259,7 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {
   };
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
-  ASSERT_EQ(BTA_GATTC_EXEC_EVT, param::bta_gattc_event_complete_callback.event);
+  ASSERT_EQ(true, param::bta_gattc_event_complete_callback.event_is_p_exec_cb);
   ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
 }
 

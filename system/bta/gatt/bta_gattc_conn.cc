@@ -51,30 +51,16 @@ using namespace bluetooth;
 static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS status,
                                       const RawAddress& remote_bda, tCONN_ID conn_id,
                                       tBT_TRANSPORT transport, uint16_t mtu) {
-  tBTA_GATTC cb_data;
+  if (p_clreg->cback.p_open_cb) {
+    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->client_if, remote_bda, transport, mtu);
+  }
 
-  if (p_clreg->p_cback) {
-    memset(&cb_data, 0, sizeof(tBTA_GATTC));
-
-    cb_data.open.status = status;
-    cb_data.open.client_if = p_clreg->client_if;
-    cb_data.open.conn_id = conn_id;
-    cb_data.open.mtu = mtu;
-    cb_data.open.transport = transport;
-    cb_data.open.remote_bda = remote_bda;
-
-    (*p_clreg->p_cback)(BTA_GATTC_OPEN_EVT, &cb_data);
-
-    if (com_android_bluetooth_flags_gatt_conn_settings()) {
-      if (GATT_DEF_BLE_MTU_SIZE != cb_data.open.mtu && cb_data.open.mtu) {
-        tBTA_GATTC mtu_cb_data;
-        mtu_cb_data.cfg_mtu.conn_id = conn_id;
-        mtu_cb_data.cfg_mtu.status = status;
-        mtu_cb_data.cfg_mtu.mtu = mtu;
-
-        (*p_clreg->p_cback)(BTA_GATTC_CFG_MTU_EVT, &mtu_cb_data);
-        bta_gattc_cl_set_reported_mtu(p_clreg->client_if, mtu);
+  if (com_android_bluetooth_flags_gatt_conn_settings()) {
+    if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
+      if (p_clreg->cback.p_cfg_mtu_cb) {
+        p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
       }
+      bta_gattc_cl_set_reported_mtu(p_clreg->client_if, mtu);
     }
   }
 }
@@ -365,19 +351,10 @@ void BTA_GATTC_Close(tCONN_ID conn_id) {
 
 /** close a GATTC connection */
 void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
-  tBTA_GATTC_CBACK* p_cback = p_clcb->p_rcb->p_cback;
   tBTA_GATTC_RCB* p_clreg = p_clcb->p_rcb;
-  tBTA_GATTC cb_data = {
-          .close =
-                  {
-                          .conn_id = p_clcb->bta_conn_id,
-                          .status = GATT_SUCCESS,
-                          .client_if = p_clcb->p_rcb->client_if,
-                          .remote_bda = p_clcb->bda,
-                          .transport = p_clcb->transport,
-                          .reason = GATT_CONN_OK,
-                  },
-  };
+  tCONN_ID conn_id = p_clcb->bta_conn_id;
+  tGATT_STATUS status = GATT_SUCCESS;
+  tGATT_DISCONN_REASON reason = GATT_CONN_OK;
 
   if (com_android_bluetooth_flags_le_subrate_manager()) {
     if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->client_if)) {
@@ -407,26 +384,24 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
     bta_gattc_server_disconnected(p_clcb->p_srcb);
   }
 
+  auto bda = p_clcb->bda;
+  auto transport = p_clcb->transport;
   bta_gattc_clcb_dealloc(p_clcb);
 
   if (p_data->hdr.event == BTA_GATTC_API_CLOSE_EVT) {
-    cb_data.close.status = GATT_Disconnect(static_cast<tCONN_ID>(p_data->hdr.layer_specific));
-    cb_data.close.reason = GATT_CONN_TERMINATE_LOCAL_HOST;
-    log::debug("Local close event client_if:{} conn_id:{} reason:{}", cb_data.close.client_if,
-               cb_data.close.conn_id,
-               gatt_disconnection_reason_text(
-                       static_cast<tGATT_DISCONN_REASON>(cb_data.close.reason)));
+    status = GATT_Disconnect(static_cast<tCONN_ID>(p_data->hdr.layer_specific));
+    reason = GATT_CONN_TERMINATE_LOCAL_HOST;
+    log::debug("Local close event client_if:{} conn_id:{} reason:{}", p_clreg->client_if, conn_id,
+               gatt_disconnection_reason_text(reason));
   } else if (p_data->hdr.event == BTA_GATTC_INT_DISCONN_EVT) {
-    cb_data.close.status = static_cast<tGATT_STATUS>(p_data->int_conn.reason);
-    cb_data.close.reason = p_data->int_conn.reason;
-    log::debug("Peer close disconnect event client_if:{} conn_id:{} reason:{}",
-               cb_data.close.client_if, cb_data.close.conn_id,
-               gatt_disconnection_reason_text(
-                       static_cast<tGATT_DISCONN_REASON>(cb_data.close.reason)));
+    status = static_cast<tGATT_STATUS>(p_data->int_conn.reason);
+    reason = static_cast<tGATT_DISCONN_REASON>(p_data->int_conn.reason);
+    log::debug("Peer close disconnect event client_if:{} conn_id:{} reason:{}", p_clreg->client_if,
+               conn_id, gatt_disconnection_reason_text(reason));
   }
 
-  if (p_cback) {
-    (*p_cback)(BTA_GATTC_CLOSE_EVT, &cb_data);
+  if (p_clreg->cback.p_close_cb) {
+    p_clreg->cback.p_close_cb(conn_id, status, p_clreg->client_if, bda, transport, reason);
   }
 }
 

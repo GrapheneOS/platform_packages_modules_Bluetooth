@@ -655,45 +655,20 @@ protected:
 
   void GetConnectedEvent(const RawAddress& address, uint16_t conn_id,
                          tGATT_STATUS status = GATT_SUCCESS) {
-    tBTA_GATTC_OPEN event_data = {
-            .status = status,
-            .conn_id = conn_id,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .transport = BT_TRANSPORT_LE,
-            .mtu = 240,
-    };
-
-    gatt_callback(BTA_GATTC_OPEN_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
   }
 
   void GetDisconnectedEvent(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_CLOSE event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .reason = GATT_CONN_TERMINATE_PEER_USER,
-    };
-
-    gatt_callback(BTA_GATTC_CLOSE_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE,
+                              GATT_CONN_TERMINATE_PEER_USER);
   }
 
   void GetSearchCompleteEvent(uint16_t conn_id) {
-    tBTA_GATTC_SEARCH_CMPL event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-    };
-
-    gatt_callback(BTA_GATTC_SEARCH_CMPL_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
   void GetEncryptionCompleteEvt(const RawAddress& bda) {
-    tBTA_GATTC cb_data{};
-
-    cb_data.enc_cmpl.client_if = gatt_if;
-    cb_data.enc_cmpl.remote_bda = bda;
-    gatt_callback(BTA_GATTC_ENC_CMPL_CB_EVT, &cb_data);
+    gatt_callback->p_enc_cmpl_cb(gatt_if, bda);
   }
 
   void SetEncryptionResult(const RawAddress& address, bool success) {
@@ -755,7 +730,7 @@ protected:
   NiceMock<gatt::MockBtaGattQueue> gatt_queue;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
 
-  tBTA_GATTC_CBACK* gatt_callback;
+  const tBTA_GATTC_CBACK* gatt_callback;
   const uint8_t gatt_if = 0xff;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
   bluetooth::groups::DeviceGroupsCallbacks* group_callbacks_ = nullptr;
@@ -1269,16 +1244,7 @@ protected:
   }
 
   void GetNotificationEvent(uint16_t handle, const std::vector<uint8_t>& value) {
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = true,
-    };
-
-    std::copy(value.begin(), value.end(), event_data.value);
-    gatt_callback(BTA_GATTC_NOTIF_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
   }
 };
 
@@ -1559,16 +1525,7 @@ protected:
   }
 
   void GetNotificationEvent(uint16_t handle, const std::vector<uint8_t>& value) {
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = true,
-    };
-
-    std::copy(value.begin(), value.end(), event_data.value);
-    gatt_callback(BTA_GATTC_NOTIF_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
   }
 
   void TearDown(void) override {
@@ -2101,16 +2058,7 @@ protected:
 
   void GetNotificationEvent(uint16_t conn_id, const RawAddress& test_address, uint16_t handle,
                             const std::vector<uint8_t>& value) {
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = true,
-    };
-
-    std::copy(value.begin(), value.end(), event_data.value);
-    gatt_callback(BTA_GATTC_NOTIF_EVT, reinterpret_cast<tBTA_GATTC*>(&event_data));
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
   }
 };
 

@@ -132,6 +132,11 @@ typedef struct {
   uint16_t scan_win;
 } tBTA_HH_SCPP_UPDATE;
 
+typedef struct {
+  tGATT_IF client_if;
+  RawAddress remote_bda;
+} tBTA_HH_ENC_CMPL_CB;
+
 /* union of all event data types */
 typedef union {
   BT_HDR_RIGID hdr;
@@ -145,7 +150,7 @@ typedef union {
   tBTA_HH_LE_CLOSE le_close;
   tBTA_GATTC_OPEN le_open;
   tBTA_HH_SCPP_UPDATE le_scpp_update;
-  tBTA_GATTC_ENC_CMPL_CB le_enc_cmpl;
+  tBTA_HH_ENC_CMPL_CB le_enc_cmpl;
 } tBTA_HH_DATA;
 
 typedef struct {

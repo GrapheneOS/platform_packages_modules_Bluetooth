@@ -565,48 +565,21 @@ protected:
   }
 
   void InjectEncryptionEvent(const RawAddress& test_address, uint16_t conn_id) {
-    tBTA_GATTC_ENC_CMPL_CB event_data = {
-            .client_if = static_cast<tGATT_IF>(conn_id),
-            .remote_bda = test_address,
-    };
-
-    gatt_callback(BTA_GATTC_ENC_CMPL_CB_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_enc_cmpl_cb(static_cast<tGATT_IF>(conn_id), test_address);
   }
 
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
-    tBTA_GATTC_OPEN event_data = {
-            .status = status,
-            .conn_id = conn_id,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .transport = BT_TRANSPORT_LE,
-            .mtu = 240,
-    };
-
-    gatt_callback(BTA_GATTC_OPEN_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
   }
 
   void InjectDisconnectedEvent(const RawAddress& address, uint16_t conn_id,
                                tGATT_DISCONN_REASON reason = GATT_CONN_TERMINATE_PEER_USER) {
-    tBTA_GATTC_CLOSE event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .reason = reason,
-    };
-
-    gatt_callback(BTA_GATTC_CLOSE_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE, reason);
   }
 
   void GetSearchCompleteEvent(uint16_t conn_id) {
-    tBTA_GATTC_SEARCH_CMPL event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-    };
-
-    gatt_callback(BTA_GATTC_SEARCH_CMPL_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
   void TestReadCharacteristic(const RawAddress& address, uint16_t conn_id,
@@ -656,19 +629,6 @@ protected:
     GetSearchCompleteEvent(1);
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
-
-  void GetDisconnectedEvent(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_CLOSE event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .reason = GATT_CONN_TERMINATE_PEER_USER,
-    };
-
-    gatt_callback(BTA_GATTC_CLOSE_EVT, (tBTA_GATTC*)&event_data);
-  }
-
   void SetSampleCapIncludedDatabaseCsis(uint16_t conn_id, uint8_t rank, uint8_t sirk_msb = 1) {
     set_sample_cap_included_database(conn_id, true, false, rank, sirk_msb);
   }
@@ -696,7 +656,7 @@ protected:
   gatt::MockBtaGattQueue gatt_queue;
   MockCsisLockCallback csis_lock_cb;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
-  tBTA_GATTC_CBACK* gatt_callback;
+  const tBTA_GATTC_CBACK* gatt_callback;
   const uint8_t gatt_if = 0xff;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
 
@@ -924,17 +884,9 @@ protected:
     CsisClientTest::TearDown();
   }
 
-  void GetNotificationEvent(uint16_t handle, std::vector<uint8_t>& value) {
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = true,
-    };
-
-    std::copy(value.begin(), value.end(), event_data.value);
-    gatt_callback(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&event_data);
+  void SimulateNotification(uint16_t conn_id, const RawAddress& test_address, uint16_t handle,
+                            const std::vector<uint8_t>& value) {
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
   }
 };
 

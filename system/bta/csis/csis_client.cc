@@ -98,6 +98,8 @@ CsisClientImpl* instance;
 std::mutex instance_mutex;
 DeviceGroupsCallbacks* device_group_callbacks;
 
+extern const tBTA_GATTC_CBACK csis_callbacks;
+
 /**
  * -----------------------------------------------------------------------------
  * Coordinated Set Service - Client role
@@ -138,12 +140,7 @@ public:
   CsisClientImpl(bluetooth::csis::CsisClientCallbacks* callbacks, OnceClosure initCb)
       : gatt_if_(0), callbacks_(callbacks) {
     BTA_GATTC_AppRegister(
-            "csis",
-            [](tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-              if (instance && p_data) {
-                instance->GattcCallback(event, p_data);
-              }
-            },
+            "csis", &csis_callbacks,
             base::BindOnce(
                     [](OnceClosure initCb, uint8_t client_id, uint8_t status) {
                       if (status != GATT_SUCCESS) {
@@ -2044,93 +2041,41 @@ private:
     return true;
   }
 
-  /* These are all generic GATT event handlers calling HAS specific code. */
-  void GattcCallback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    log::info("event = 0x{:02x}", event);
+public:
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] tGATT_IF client_if,
+                       const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t /*mtu*/) {
+    log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", remote_bda, conn_id,
+              bt_transport_text(transport), gatt_status_text(status), status);
 
-    /* This is in case Csis CleanUp is already done
-     * while GATT is still up and could send events
-     */
-    if (!instance) {
+    if (transport != BT_TRANSPORT_LE) {
+      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(transport));
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
-    switch (event) {
-      case BTA_GATTC_OPEN_EVT:
-        OnGattConnected(p_data->open);
-        break;
-
-      case BTA_GATTC_CLOSE_EVT:
-        OnGattDisconnected(p_data->close);
-        break;
-
-      case BTA_GATTC_SEARCH_CMPL_EVT:
-        OnGattServiceSearchComplete(p_data->search_cmpl);
-        break;
-
-      case BTA_GATTC_NOTIF_EVT:
-        OnGattNotification(p_data->notify);
-        break;
-
-      case BTA_GATTC_ENC_CMPL_CB_EVT: {
-        tBTM_STATUS encryption_status;
-        if (get_security_client_interface().BTM_IsEncrypted(p_data->enc_cmpl.remote_bda,
-                                                                BT_TRANSPORT_LE)) {
-          encryption_status = tBTM_STATUS::BTM_SUCCESS;
-        } else {
-          encryption_status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
-        }
-        OnLeEncryptionComplete(p_data->enc_cmpl.remote_bda, encryption_status);
-      } break;
-
-      case BTA_GATTC_SRVC_CHG_EVT:
-        OnGattServiceChangeEvent(p_data->service_changed.remote_bda);
-        break;
-
-      case BTA_GATTC_SRVC_DISC_DONE_EVT:
-        OnGattServiceDiscoveryDoneEvent(p_data->service_discovery_done.remote_bda);
-        break;
-
-      default:
-        break;
-    }
-  }
-
-  void OnGattConnected(const tBTA_GATTC_OPEN& evt) {
-    log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", evt.remote_bda,
-              evt.conn_id, bt_transport_text(evt.transport), gatt_status_text(evt.status),
-              evt.status);
-
-    if (evt.transport != BT_TRANSPORT_LE) {
-      log::warn("Only LE connection is allowed (transport {})", bt_transport_text(evt.transport));
-      BTA_GATTC_Close(evt.conn_id);
-      return;
-    }
-
-    auto device = FindDeviceByAddress(evt.remote_bda);
+    auto device = FindDeviceByAddress(remote_bda);
     if (device == nullptr) {
-      log::debug("Skipping unknown device, address= {}", evt.remote_bda);
-      BTA_GATTC_Close(evt.conn_id);
+      log::debug("Skipping unknown device, address= {}", remote_bda);
+      BTA_GATTC_Close(conn_id);
       return;
     }
 
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Failed to connect to server device {}", evt.remote_bda);
+    if (status != GATT_SUCCESS) {
+      log::error("Failed to connect to server device {}", remote_bda);
       if (device->connecting_actively) {
-        callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
+        callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
       }
       DoDisconnectCleanUp(device);
-      StartOpportunisticConnect(evt.remote_bda);
+      StartOpportunisticConnect(remote_bda);
       return;
     }
 
     device->connecting_actively = false;
-    device->conn_id = evt.conn_id;
-    BtaGattQueue::Clean(evt.conn_id);
+    device->conn_id = conn_id;
+    BtaGattQueue::Clean(conn_id);
     /* Verify bond */
     if (get_security_client_interface().BTM_SecIsLeSecurityPending(device->addr)) {
-      /* if security collision happened, wait for encryption done
-       * (BTA_GATTC_ENC_CMPL_CB_EVT) */
+      /* if security collision happened, wait for encryption done (p_enc_cmpl_cb) */
       return;
     }
 
@@ -2152,20 +2097,22 @@ private:
     }
   }
 
-  void OnGattDisconnected(const tBTA_GATTC_CLOSE& evt) {
-    auto device = FindDeviceByAddress(evt.remote_bda);
+  void OnGattDisconnected(tCONN_ID conn_id, [[maybe_unused]] tGATT_STATUS status,
+                          [[maybe_unused]] tGATT_IF client_if, const RawAddress& remote_bda,
+                          tGATT_DISCONN_REASON reason) {
+    auto device = FindDeviceByAddress(remote_bda);
     if (device == nullptr) {
-      log::warn("Skipping unknown device disconnect, conn_id= 0x{:04x}", evt.conn_id);
+      log::warn("Skipping unknown device disconnect, conn_id= 0x{:04x}", conn_id);
       return;
     }
 
     log::debug("device={}", device->addr);
 
-    callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
+    callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
 
     // Unlock others only if device was locked by us but has disconnected
     // unexpectedly.
-    if ((evt.reason == GATT_CONN_TIMEOUT) || (evt.reason == GATT_CONN_TERMINATE_PEER_USER)) {
+    if ((reason == GATT_CONN_TIMEOUT) || (reason == GATT_CONN_TERMINATE_PEER_USER)) {
       device->ForEachCsisInstance([&](const std::shared_ptr<CsisInstance>& csis_inst) {
         auto csis_group = FindCsisGroup(csis_inst->GetGroupId());
         if (csis_group == nullptr) {
@@ -2181,11 +2128,11 @@ private:
     DoDisconnectCleanUp(device);
   }
 
-  void OnGattServiceSearchComplete(const tBTA_GATTC_SEARCH_CMPL& evt) {
-    auto device = FindDeviceByConnId(evt.conn_id);
+  void OnGattServiceSearchComplete(tCONN_ID conn_id, tGATT_STATUS status) {
+    auto device = FindDeviceByConnId(conn_id);
 
     if (device == nullptr) {
-      log::warn("Skipping unknown device, conn_id= 0x{:4x}", evt.conn_id);
+      log::warn("Skipping unknown device, conn_id= 0x{:4x}", conn_id);
       return;
     }
 
@@ -2198,7 +2145,7 @@ private:
     /* Ignore if our service data is valid (discovery initiated by someone
      * else?) */
     if (!device->is_gatt_service_valid) {
-      if (evt.status != GATT_SUCCESS) {
+      if (status != GATT_SUCCESS) {
         log::error("Service discovery failed");
         BTA_GATTC_Close(device->conn_id);
         DoDisconnectCleanUp(device);
@@ -2264,19 +2211,20 @@ private:
       /* This might be set already if there is no optional attributes to read
        * or write.
        */
-      if (evt.status == GATT_SUCCESS) {
+      if (status == GATT_SUCCESS) {
         NotifyCsisDeviceValidAndStoreIfNeeded(device);
       }
     }
   }
 
-  void OnGattNotification(const tBTA_GATTC_NOTIFY& evt) {
+  void OnGattNotification(tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                          uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/) {
     /* Reject invalid lengths and indications as they are not supported */
-    if (!evt.is_notify || evt.len > GATT_MAX_ATTR_LEN) {
-      log::error(": rejected BTA_GATTC_NOTIF_EVT. is_notify = {}, len= {}", evt.is_notify, evt.len);
+    if (!is_notify || len > GATT_MAX_ATTR_LEN) {
+      log::error(": rejected is_notify = {}, len= {}", is_notify, len);
     }
 
-    OnCsisNotification(evt.conn_id, evt.handle, evt.len, evt.value);
+    OnCsisNotification(conn_id, handle, len, value);
   }
 
   void OnLeEncryptionComplete(const RawAddress& address, tBTM_STATUS status) {
@@ -2547,6 +2495,61 @@ public:
 
 class DeviceGroupsCallbacksImpl;
 DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
+
+const tBTA_GATTC_CBACK csis_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnGattServiceSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnGattServiceDiscoveryDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                  if (instance) {
+                    instance->OnGattNotification(conn_id, remote_bda, handle, len, value, is_notify,
+                                                 cid);
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnGattServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    tBTM_STATUS encryption_status = get_security_client_interface().BTM_IsEncrypted(
+                                                            remote_bda, BT_TRANSPORT_LE)
+                                                            ? tBTM_STATUS::BTM_SUCCESS
+                                                            : tBTM_STATUS::BTM_FAILED_ON_SECURITY;
+                    instance->OnLeEncryptionComplete(remote_bda, encryption_status);
+                  }
+                },
+};
 
 }  // namespace
 

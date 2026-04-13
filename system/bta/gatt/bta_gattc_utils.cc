@@ -429,15 +429,9 @@ void bta_gattc_send_mtu_response(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA*
     cb(p_clcb->bta_conn_id, GATT_SUCCESS, my_cb_data);
   }
 
-  tBTA_GATTC cb_data;
   p_clcb->status = GATT_SUCCESS;
-  cb_data.cfg_mtu.conn_id = p_clcb->bta_conn_id;
-  cb_data.cfg_mtu.status = GATT_SUCCESS;
-
-  cb_data.cfg_mtu.mtu = current_mtu;
-
-  if (p_clcb->p_rcb) {
-    (*p_clcb->p_rcb->p_cback)(BTA_GATTC_CFG_MTU_EVT, &cb_data);
+  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, GATT_SUCCESS, current_mtu);
   }
 }
 

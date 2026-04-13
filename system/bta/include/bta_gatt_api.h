@@ -56,106 +56,10 @@ typedef struct {
   uint8_t inst_id;      /* instance ID */
 } __attribute__((packed)) tBTA_GATT_ID;
 
-/* Client callback function events */
-typedef enum : uint8_t {
-  BTA_GATTC_OPEN_EVT = 2,                         /* GATTC open request status  event */
-  BTA_GATTC_CLOSE_EVT = 5,                        /* GATTC  close request status event */
-  BTA_GATTC_SEARCH_CMPL_EVT = 6,                  /* GATT discovery complete event */
-  BTA_GATTC_SRVC_DISC_DONE_EVT = 8,               /* GATT service discovery done event */
-  BTA_GATTC_NOTIF_EVT = 10,                       /* GATT attribute notification event */
-  BTA_GATTC_EXEC_EVT = 12,                        /* execute write complete event */
-  BTA_GATTC_SRVC_CHG_EVT = 15,                    /* service change event */
-  BTA_GATTC_ENC_CMPL_CB_EVT = 17,                 /* encryption complete callback event */
-  BTA_GATTC_CFG_MTU_EVT = 18,                     /* configure MTU complete event */
-  BTA_GATTC_CONGEST_EVT = 24,                     /* Congestion event */
-  BTA_GATTC_PHY_UPDATE_EVT = 25,                  /* PHY change event */
-  BTA_GATTC_CONN_UPDATE_EVT = 26,                 /* Connection parameters update event */
-  BTA_GATTC_SUBRATE_CHG_EVT = 27,                 /* Subrate Change event */
-  BTA_GATTC_CHARACTERISTICS_UNOFFLOADED_EVT = 28, /* Characteristics unoffloaded event */
-} tBTA_GATTC_EVT;
-
-inline std::string gatt_client_event_text(const tBTA_GATTC_EVT& event) {
-  switch (event) {
-    CASE_RETURN_TEXT(BTA_GATTC_OPEN_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_CLOSE_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_SEARCH_CMPL_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_SRVC_DISC_DONE_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_NOTIF_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_EXEC_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_SRVC_CHG_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_ENC_CMPL_CB_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_CFG_MTU_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_CONGEST_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_PHY_UPDATE_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_CONN_UPDATE_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_SUBRATE_CHG_EVT);
-    CASE_RETURN_TEXT(BTA_GATTC_CHARACTERISTICS_UNOFFLOADED_EVT);
-    default:
-      return std::format("UNKNOWN[{}]", static_cast<uint8_t>(event));
-  }
-}
-
-typedef struct {
-  uint16_t unit;  /* as UUIUD defined by SIG */
-  uint16_t descr; /* as UUID as defined by SIG */
-  tGATT_FORMAT format;
-  int8_t exp;
-  uint8_t name_spc; /* The name space of the description */
-} tBTA_GATT_CHAR_PRES;
-
-/* Characteristic Aggregate Format attribute value
- */
-#define BTA_GATT_AGGR_HANDLE_NUM_MAX 10
-typedef struct {
-  uint8_t num_handle;
-  uint16_t handle_list[BTA_GATT_AGGR_HANDLE_NUM_MAX];
-} tBTA_GATT_CHAR_AGGRE;
-
-typedef struct {
-  uint16_t len;
-  uint8_t* p_value;
-} tBTA_GATT_UNFMT;
-
 typedef struct {
   uint8_t num_attr;
   uint16_t handles[GATT_MAX_READ_MULTI_HANDLES];
 } tBTA_GATTC_MULTI;
-
-/* callback data structure */
-typedef struct {
-  tGATT_STATUS status;
-  tGATT_IF client_if;
-} tBTA_GATTC_REG;
-
-typedef struct {
-  tCONN_ID conn_id;
-  tGATT_STATUS status;
-  uint16_t handle;
-  uint16_t len;
-  uint8_t value[GATT_MAX_ATTR_LEN];
-} tBTA_GATTC_READ;
-
-typedef struct {
-  tCONN_ID conn_id;
-  tGATT_STATUS status;
-  uint16_t handle;
-} tBTA_GATTC_WRITE;
-
-typedef struct {
-  tCONN_ID conn_id;
-  tGATT_STATUS status;
-} tBTA_GATTC_EXEC_CMPL;
-
-typedef struct {
-  tCONN_ID conn_id;
-  tGATT_STATUS status;
-} tBTA_GATTC_SEARCH_CMPL;
-
-typedef struct {
-  tCONN_ID conn_id;
-  tGATT_STATUS status;
-  uint16_t mtu;
-} tBTA_GATTC_CFG_MTU;
 
 typedef struct {
   tGATT_STATUS status;
@@ -168,15 +72,6 @@ typedef struct {
 
 typedef struct {
   tCONN_ID conn_id;
-  tGATT_STATUS status;
-  tGATT_IF client_if;
-  RawAddress remote_bda;
-  tBT_TRANSPORT transport;
-  tGATT_DISCONN_REASON reason;
-} tBTA_GATTC_CLOSE;
-
-typedef struct {
-  tCONN_ID conn_id;
   RawAddress bda;
   uint16_t handle;
   uint16_t len;
@@ -185,93 +80,35 @@ typedef struct {
   uint16_t cid;
 } tBTA_GATTC_NOTIFY;
 
-typedef struct {
-  tCONN_ID conn_id;
-  bool congested; /* congestion indicator */
-} tBTA_GATTC_CONGEST;
-
-typedef struct {
-  tGATT_STATUS status;
-  tGATT_IF client_if;
-  tCONN_ID conn_id;
-  RawAddress remote_bda;
-} tBTA_GATTC_OPEN_CLOSE;
-
-typedef struct {
-  tGATT_IF client_if;
-  RawAddress remote_bda;
-} tBTA_GATTC_ENC_CMPL_CB;
-
-typedef struct {
-  tGATT_IF server_if;
-  tCONN_ID conn_id;
-  uint8_t tx_phy;
-  uint8_t rx_phy;
-  tGATT_STATUS status;
-} tBTA_GATTC_PHY_UPDATE;
-
-typedef struct {
-  tGATT_IF server_if;
-  tCONN_ID conn_id;
-  uint16_t interval;
-  uint16_t latency;
-  uint16_t timeout;
-  tGATT_STATUS status;
-} tBTA_GATTC_CONN_UPDATE;
-
-typedef struct {
-  RawAddress remote_bda;
-  tCONN_ID conn_id;
-} tBTA_GATTC_SERVICE_CHANGED;
-
-typedef struct {
-  RawAddress remote_bda;
-} tBTA_GATTC_SERVICE_DISCOVERY_DONE;
-
-typedef struct {
-  tGATT_IF server_if;
-  tCONN_ID conn_id;
-  uint16_t subrate_factor;
-  uint16_t latency;
-  uint16_t cont_num;
-  uint16_t timeout;
-  tGATT_SUBRATE_MODE subrate_mode;
-  tGATT_STATUS status;
-} tBTA_GATTC_SUBRATE_CHG;
-
-typedef struct {
-  tCONN_ID conn_id;
-  uint32_t session_id;
-  tGATT_STATUS status;
-} tBTA_GATTC_CHARACTERISTICS_UNOFFLOADED;
-
-typedef union {
-  tGATT_STATUS status;
-
-  tBTA_GATTC_SEARCH_CMPL search_cmpl; /* discovery complete */
-  tBTA_GATTC_REG reg_oper;            /* registration data */
-  tBTA_GATTC_OPEN open;
-  tBTA_GATTC_CLOSE close;
-  tBTA_GATTC_READ read;           /* read attribute/descriptor data */
-  tBTA_GATTC_WRITE write;         /* write complete data */
-  tBTA_GATTC_EXEC_CMPL exec_cmpl; /*  execute complete */
-  tBTA_GATTC_NOTIFY notify;       /* notification/indication event data */
-  tBTA_GATTC_ENC_CMPL_CB enc_cmpl;
-  tBTA_GATTC_CFG_MTU cfg_mtu; /* configure MTU operation */
-  tBTA_GATTC_CONGEST congest;
-  tBTA_GATTC_PHY_UPDATE phy_update;
-  tBTA_GATTC_CONN_UPDATE conn_update;
-  tBTA_GATTC_SERVICE_CHANGED service_changed;
-  tBTA_GATTC_SERVICE_DISCOVERY_DONE service_discovery_done;
-  tBTA_GATTC_SUBRATE_CHG subrate_chg;
-  tBTA_GATTC_CHARACTERISTICS_UNOFFLOADED characteristics_unoffloaded;
-} tBTA_GATTC;
-
 /* GATTC enable callback function */
 typedef void(tBTA_GATTC_ENB_CBACK)(tGATT_STATUS status);
 
 /* Client callback function */
-typedef void(tBTA_GATTC_CBACK)(tBTA_GATTC_EVT event, tBTA_GATTC* p_data);
+struct tBTA_GATTC_CBACK {
+  void (*p_open_cb)(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu){nullptr};
+  void (*p_close_cb)(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                     const RawAddress& remote_bda, tBT_TRANSPORT transport,
+                     tGATT_DISCONN_REASON reason){nullptr};
+  void (*p_search_cmpl_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
+  void (*p_srvc_disc_done_cb)(const RawAddress& remote_bda){nullptr};
+  void (*p_notif_cb)(tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                     const uint8_t* value, bool is_notify, uint16_t cid){nullptr};
+  void (*p_exec_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
+  void (*p_srvc_chg_cb)(const RawAddress& remote_bda, tCONN_ID conn_id){nullptr};
+  void (*p_enc_cmpl_cb)(tGATT_IF client_if, const RawAddress& remote_bda){nullptr};
+  void (*p_cfg_mtu_cb)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu){nullptr};
+  void (*p_congest_cb)(tCONN_ID conn_id, bool congested){nullptr};
+  void (*p_phy_update_cb)(tGATT_IF server_if, tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
+                          tGATT_STATUS status){nullptr};
+  void (*p_conn_update_cb)(tGATT_IF server_if, tCONN_ID conn_id, uint16_t interval,
+                           uint16_t latency, uint16_t timeout, tGATT_STATUS status){nullptr};
+  void (*p_subrate_chg_cb)(tGATT_IF server_if, tCONN_ID conn_id, uint16_t subrate_factor,
+                           uint16_t latency, uint16_t cont_num, uint16_t timeout,
+                           tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status){nullptr};
+  void (*p_characteristics_unoffloaded_cb)(tCONN_ID conn_id, uint32_t session_id,
+                                           tGATT_STATUS status){nullptr};
+};
 
 #define BTA_GATTS_INVALID_APP 0xff
 
@@ -305,7 +142,7 @@ using BtaAppRegisterCallback = base::OnceCallback<void(uint8_t /* app_id */, uin
  *module.
  * p_client_cb - pointer to the application callback function.
  **/
-void BTA_GATTC_AppRegister(const std::string& name, tBTA_GATTC_CBACK* p_client_cb,
+void BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
                            BtaAppRegisterCallback cb, bool eatt_support);
 
 /*******************************************************************************
@@ -852,10 +689,5 @@ void BTA_GATTS_InitBonded(void);
 
 /* Initialize power management callbacks for GATT */
 extern void BTA_GATT_Init_gatt_pm_callbacks();
-
-namespace std {
-template <>
-struct formatter<tBTA_GATTC_EVT> : enum_formatter<tBTA_GATTC_EVT> {};
-}  // namespace std
 
 #endif /* BTA_GATT_API_H */

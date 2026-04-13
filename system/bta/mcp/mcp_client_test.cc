@@ -88,10 +88,11 @@ public:
 
     BtaAppRegisterCallback app_register_callback;
     EXPECT_CALL(gatt_client_interface_, AppRegister(_, NotNull(), _, _))
-            .WillOnce(Invoke([&](auto, tBTA_GATTC_CBACK* cb, BtaAppRegisterCallback app_cb, auto) {
-              gatt_callback_ = cb;
-              app_register_callback = std::move(app_cb);
-            }));
+            .WillOnce(Invoke(
+                    [&](auto, const tBTA_GATTC_CBACK* cb, BtaAppRegisterCallback app_cb, auto) {
+                      gatt_callback_ = cb;
+                      app_register_callback = std::move(app_cb);
+                    }));
 
     McpClient::Initialize(mock_callbacks_.get(), base::Bind([]() {}));
     std::move(app_register_callback).Run(kTestAppId, GATT_SUCCESS);
@@ -111,21 +112,10 @@ public:
   }
 
   void SimulateGattConnect(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_OPEN open_data;
-    open_data.status = GATT_SUCCESS;
-    open_data.conn_id = conn_id;
-    open_data.remote_bda = address;
-    open_data.transport = BT_TRANSPORT_LE;
-    tBTA_GATTC p_data = {.open = open_data};
-    (*gatt_callback_)(BTA_GATTC_OPEN_EVT, &p_data);
+    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE, 0);
   }
 
   void SimulateSearchCompleteAndDiscover(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_SEARCH_CMPL search_cmpl_data;
-    search_cmpl_data.conn_id = conn_id;
-    search_cmpl_data.status = GATT_SUCCESS;
-    tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
-
     fake_services_ = BuildServices({});
     EXPECT_CALL(gatt_client_interface_, GetServices(conn_id)).WillOnce(Return(&fake_services_));
 
@@ -154,7 +144,7 @@ public:
     EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(conn_id, kSeekingSpeedHandle, _, _));
     EXPECT_CALL(*mock_callbacks_, OnDiscovered(address));
 
-    (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+    gatt_callback_->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
   void AddCharacteristicToBuilder(gatt::DatabaseBuilder& builder, uint16_t handle, const Uuid& uuid,
@@ -230,7 +220,7 @@ protected:
   const uint16_t kSeekingSpeedHandle = 0x002A;
 
   std::list<gatt::Service> fake_services_;
-  tBTA_GATTC_CBACK* gatt_callback_ = nullptr;
+  const tBTA_GATTC_CBACK* gatt_callback_ = nullptr;
 
   std::unique_ptr<MockMcpClientCallbacks> mock_callbacks_;
   McpClient* mcp_client_ = nullptr;
@@ -283,15 +273,8 @@ TEST_F(McpClientTest, media_state_notification) {
   std::vector<uint8_t> media_state_value = {0x01};  // Playing
   EXPECT_CALL(*mock_callbacks_, OnMediaStateChanged(kTestAddress, 0, MediaState::PLAYING));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kMediaStateHandle;
-  notify_data.len = (uint8_t)media_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(media_state_value.begin(), media_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle, media_state_value.size(),
+                             media_state_value.data(), true, 0);
 }
 
 TEST_F(McpClientTest, media_control_point_indication) {
@@ -310,15 +293,8 @@ TEST_F(McpClientTest, media_control_point_indication) {
   EXPECT_CALL(*mock_callbacks_, OnMediaControlResult(kTestAddress, 0, opcode, result_code));
   EXPECT_CALL(gatt_client_interface_, SendIndConfirm(kTestConnId, _));
 
-  tBTA_GATTC_NOTIFY indication_data;
-  indication_data.conn_id = kTestConnId;
-  indication_data.bda = kTestAddress;
-  indication_data.handle = kMcpHandle;
-  indication_data.len = (uint8_t)indication_value.size();
-  indication_data.is_notify = false;  // This is an indication
-  std::copy(indication_value.begin(), indication_value.end(), indication_data.value);
-  tBTA_GATTC p_data = {.notify = indication_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMcpHandle, indication_value.size(),
+                             indication_value.data(), false, 0);
 }
 
 TEST_F(McpClientTest, playing_order_command) {
@@ -349,15 +325,8 @@ TEST_F(McpClientTest, playing_order_notification) {
   EXPECT_CALL(*mock_callbacks_,
               OnPlayingOrderChanged(kTestAddress, 0, PlayingOrder::SHUFFLE_REPEAT));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kPlayingOrderHandle;
-  notify_data.len = (uint8_t)value.size();
-  notify_data.is_notify = true;
-  std::copy(value.begin(), value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kPlayingOrderHandle, value.size(),
+                             value.data(), true, 0);
 }
 
 TEST_F(McpClientTest, validation_failed_missing_mandatory_characteristic) {
@@ -372,26 +341,16 @@ TEST_F(McpClientTest, validation_failed_missing_mandatory_characteristic) {
     mcp_client_->Connect(kTestAddress);
     SimulateGattConnect(kTestAddress, kTestConnId);
 
-    tBTA_GATTC_SEARCH_CMPL search_cmpl_data;
-    search_cmpl_data.conn_id = kTestConnId;
-    search_cmpl_data.status = GATT_SUCCESS;
-    tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
-
     fake_services_ = BuildServices({missing_handle});
     EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
 
     EXPECT_CALL(gatt_client_interface_, Close(kTestConnId));
     EXPECT_CALL(*mock_callbacks_, OnDiscovered(_)).Times(0);
 
-    (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+    gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 
-    tBTA_GATTC_CLOSE close_data;
-    close_data.conn_id = kTestConnId;
-    close_data.remote_bda = kTestAddress;
-    close_data.status = GATT_SUCCESS;
-    close_data.reason = GATT_CONN_TERMINATE_LOCAL_HOST;
-    tBTA_GATTC p_data_close = {.close = close_data};
-    (*gatt_callback_)(BTA_GATTC_CLOSE_EVT, &p_data_close);
+    gatt_callback_->p_close_cb(kTestConnId, GATT_SUCCESS, kTestAppId, kTestAddress, BT_TRANSPORT_LE,
+                               GATT_CONN_TERMINATE_LOCAL_HOST);
 
     Mock::VerifyAndClearExpectations(&btm_interface);
     Mock::VerifyAndClearExpectations(&gatt_client_interface_);
@@ -406,11 +365,6 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
           .WillRepeatedly(Return(true));
   mcp_client_->Connect(kTestAddress);
   SimulateGattConnect(kTestAddress, kTestConnId);
-
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_data;
-  search_cmpl_data.conn_id = kTestConnId;
-  search_cmpl_data.status = GATT_SUCCESS;
-  tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
 
   fake_services_ = BuildServices(
           {kMcpHandle, kOpcodesSupportedHandle, kPlaybackSpeedHandle, kSeekingSpeedHandle});
@@ -440,7 +394,7 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
 
   EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
 
-  (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 }
 
 TEST_F(McpClientTest, discover_fallback_to_gmcs) {
@@ -450,8 +404,6 @@ TEST_F(McpClientTest, discover_fallback_to_gmcs) {
   SimulateGattConnect(kTestAddress, kTestConnId);
 
   // 1. Simulate Search Complete with ONLY MCS (no GMCS)
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_data = {.conn_id = kTestConnId, .status = GATT_SUCCESS};
-  tBTA_GATTC p_data_1 = {.search_cmpl = search_cmpl_data};
 
   // Mock GetServices to return only MCS initially
   std::list<gatt::Service> mcs_only_services;
@@ -467,7 +419,7 @@ TEST_F(McpClientTest, discover_fallback_to_gmcs) {
   // Expect a NEW search request for GMCS
   EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
 
-  (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_1);
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 
   // 2. Simulate Second Search Complete with GMCS
   // Use BuildServices from fixture which creates GMCS
@@ -482,7 +434,7 @@ TEST_F(McpClientTest, discover_fallback_to_gmcs) {
   EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(AnyNumber());
 
-  (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_1);
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 }
 
 TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
@@ -533,9 +485,7 @@ TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, _, _, _)).Times(AnyNumber());
   EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
 
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_data = {.conn_id = kTestConnId, .status = GATT_SUCCESS};
-  tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
-  (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 
   // Test Operations
   std::vector<uint8_t> expected_value = {kMcpOpcodePlay};
@@ -555,24 +505,16 @@ TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
   std::vector<uint8_t> media_state_value = {0x01};  // Playing
   EXPECT_CALL(*mock_callbacks_, OnMediaStateChanged(kTestAddress, 0, MediaState::PLAYING));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kMediaStateHandle;
-  notify_data.len = (uint8_t)media_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(media_state_value.begin(), media_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle, media_state_value.size(),
+                             media_state_value.data(), true, 0);
 
   // Notification on Service 1
   EXPECT_CALL(*mock_callbacks_,
               OnMediaStateChanged(kTestAddress, 1, MediaState::PAUSED));  // Paused
 
-  notify_data.handle = kMediaStateHandle + offset;
-  notify_data.value[0] = 0x02;
-  p_data.notify = notify_data;
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  uint8_t paused_value[] = {0x02};
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle + offset, 1, paused_value,
+                             true, 0);
 }
 
 TEST_F(McpClientTest, playback_speed_command) {
@@ -602,15 +544,8 @@ TEST_F(McpClientTest, playback_speed_notification) {
   std::vector<uint8_t> value = {20};
   EXPECT_CALL(*mock_callbacks_, OnPlaybackSpeedChanged(kTestAddress, 0, 20));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kPlaybackSpeedHandle;
-  notify_data.len = (uint8_t)value.size();
-  notify_data.is_notify = true;
-  std::copy(value.begin(), value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kPlaybackSpeedHandle, value.size(),
+                             value.data(), true, 0);
 }
 
 TEST_F(McpClientTest, seeking_speed_notification) {
@@ -625,15 +560,8 @@ TEST_F(McpClientTest, seeking_speed_notification) {
   std::vector<uint8_t> value = {5};
   EXPECT_CALL(*mock_callbacks_, OnSeekingSpeedChanged(kTestAddress, 0, 5));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kSeekingSpeedHandle;
-  notify_data.len = (uint8_t)value.size();
-  notify_data.is_notify = true;
-  std::copy(value.begin(), value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kSeekingSpeedHandle, value.size(),
+                             value.data(), true, 0);
 }
 
 TEST_F(McpClientTest, connect_cached_services_before_encryption) {
@@ -649,11 +577,6 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
 
   SimulateGattConnect(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_SEARCH_CMPL search_cmpl_data;
-  search_cmpl_data.conn_id = kTestConnId;
-  search_cmpl_data.status = GATT_SUCCESS;
-  tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
-
   fake_services_ = BuildServices({});
   EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
 
@@ -661,7 +584,7 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
   EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(0);
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(0);
 
-  (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 
   Mock::VerifyAndClearExpectations(&gatt_client_interface_);
   Mock::VerifyAndClearExpectations(&gatt_queue_mock_);
@@ -701,10 +624,7 @@ TEST_F(McpClientTest, connect_cached_services_before_encryption) {
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kPlaybackSpeedHandle, _, _));
   EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(kTestConnId, kSeekingSpeedHandle, _, _));
 
-  tBTA_GATTC_ENC_CMPL_CB enc_cmpl_data;
-  enc_cmpl_data.remote_bda = kTestAddress;
-  tBTA_GATTC p_data_enc_cmpl = {.enc_cmpl = enc_cmpl_data};
-  (*gatt_callback_)(BTA_GATTC_ENC_CMPL_CB_EVT, &p_data_enc_cmpl);
+  gatt_callback_->p_enc_cmpl_cb(kTestAppId, kTestAddress);
 }
 
 TEST_F(McpClientTest, add_from_storage) {
@@ -733,13 +653,8 @@ TEST_F(McpClientTest, reconnect_after_disconnect) {
   // Expect re-connect (opportunistic)
   EXPECT_CALL(gatt_client_interface_, Open(kTestAppId, kTestAddress, BTM_BLE_OPPORTUNISTIC));
 
-  tBTA_GATTC_CLOSE close_data;
-  close_data.conn_id = kTestConnId;
-  close_data.remote_bda = kTestAddress;
-  close_data.status = GATT_SUCCESS;
-  close_data.reason = GATT_CONN_TERMINATE_PEER_USER;
-  tBTA_GATTC p_data_close = {.close = close_data};
-  (*gatt_callback_)(BTA_GATTC_CLOSE_EVT, &p_data_close);
+  gatt_callback_->p_close_cb(kTestConnId, GATT_SUCCESS, kTestAppId, kTestAddress, BT_TRANSPORT_LE,
+                             GATT_CONN_TERMINATE_PEER_USER);
 }
 
 TEST_F(McpClientTest, reconnect_after_connection_failure) {
@@ -755,11 +670,5 @@ TEST_F(McpClientTest, reconnect_after_connection_failure) {
   // Expect re-connect (opportunistic)
   EXPECT_CALL(gatt_client_interface_, Open(kTestAppId, kTestAddress, BTM_BLE_OPPORTUNISTIC));
 
-  tBTA_GATTC_OPEN open_data;
-  open_data.status = GATT_ERROR;
-  open_data.conn_id = kTestConnId;
-  open_data.remote_bda = kTestAddress;
-  open_data.transport = BT_TRANSPORT_LE;
-  tBTA_GATTC p_data = {.open = open_data};
-  (*gatt_callback_)(BTA_GATTC_OPEN_EVT, &p_data);
+  gatt_callback_->p_open_cb(kTestConnId, GATT_ERROR, kTestAppId, kTestAddress, BT_TRANSPORT_LE, 0);
 }

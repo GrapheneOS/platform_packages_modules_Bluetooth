@@ -83,10 +83,11 @@ public:
 
     BtaAppRegisterCallback app_register_callback;
     EXPECT_CALL(gatt_client_interface_, AppRegister(_, NotNull(), _, _))
-            .WillOnce(Invoke([&](auto, tBTA_GATTC_CBACK* cb, BtaAppRegisterCallback app_cb, auto) {
-              gatt_callback_ = cb;
-              app_register_callback = std::move(app_cb);
-            }));
+            .WillOnce(Invoke(
+                    [&](auto, const tBTA_GATTC_CBACK* cb, BtaAppRegisterCallback app_cb, auto) {
+                      gatt_callback_ = cb;
+                      app_register_callback = std::move(app_cb);
+                    }));
 
     CcpClient::Initialize(mock_callbacks_.get(), base::Bind([]() {}));
     std::move(app_register_callback).Run(kTestAppId, GATT_SUCCESS);
@@ -106,35 +107,16 @@ public:
   }
 
   void SimulateGattConnect(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_OPEN open_data;
-    open_data.status = GATT_SUCCESS;
-    open_data.conn_id = conn_id;
-    open_data.remote_bda = address;
-    open_data.transport = BT_TRANSPORT_LE;
-    open_data.mtu = 247;
-
-    tBTA_GATTC p_data = {.open = open_data};
-    (*gatt_callback_)(BTA_GATTC_OPEN_EVT, &p_data);
+    gatt_callback_->p_open_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE, 247);
   }
 
   void SimulateGattDisconnect(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_CLOSE close_data;
-    close_data.status = GATT_SUCCESS;
-    close_data.conn_id = conn_id;
-    close_data.remote_bda = address;
-    close_data.reason = GATT_CONN_TERMINATE_PEER_USER;
-
-    tBTA_GATTC p_data = {.close = close_data};
-    (*gatt_callback_)(BTA_GATTC_CLOSE_EVT, &p_data);
+    gatt_callback_->p_close_cb(conn_id, GATT_SUCCESS, kTestAppId, address, BT_TRANSPORT_LE,
+                               GATT_CONN_TERMINATE_PEER_USER);
   }
 
   void SimulateSearchCompleteAndDiscover(const RawAddress& address, uint16_t conn_id) {
     // 1. Service Search Completes
-    tBTA_GATTC_SEARCH_CMPL search_cmpl_data;
-    search_cmpl_data.conn_id = conn_id;
-    search_cmpl_data.status = GATT_SUCCESS;
-    tBTA_GATTC p_data_search_cmpl = {.search_cmpl = search_cmpl_data};
-
     // 2. Build a fake GATT database with the correct Generic TBS UUID
     gatt::DatabaseBuilder builder;
     builder.AddService(0x0010, 0x0040, kGenericTelephonyBearerServiceUuid, true);
@@ -186,7 +168,7 @@ public:
 
     EXPECT_CALL(*mock_callbacks_, OnDiscovered(address));
 
-    (*gatt_callback_)(BTA_GATTC_SEARCH_CMPL_EVT, &p_data_search_cmpl);
+    gatt_callback_->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
 protected:
@@ -206,7 +188,7 @@ protected:
   const uint16_t kBearerListCurrentCallsHandle = 0x0026;
 
   std::list<gatt::Service> fake_services_;
-  tBTA_GATTC_CBACK* gatt_callback_ = nullptr;
+  const tBTA_GATTC_CBACK* gatt_callback_ = nullptr;
 
   std::unique_ptr<NiceMock<MockCcpClientCallbacks>> mock_callbacks_;
   CcpClient* ccp_client_ = nullptr;
@@ -289,15 +271,8 @@ TEST_F(CcpClientTest, notification_ccp_operation_result) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallControlResult(kTestAddress, opcode, call_index, result));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCcpHandle;
-  notify_data.len = (uint8_t)indication_value.size();
-  notify_data.is_notify = false;  // This is an indication
-  std::copy(indication_value.begin(), indication_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCcpHandle, indication_value.size(),
+                             indication_value.data(), false, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_state_multiple_calls) {
@@ -322,15 +297,8 @@ TEST_F(CcpClientTest, notification_call_state_multiple_calls) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCallStateHandle;
-  notify_data.len = (uint8_t)call_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(call_state_value.begin(), call_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
+                             call_state_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_state_empty) {
@@ -345,15 +313,8 @@ TEST_F(CcpClientTest, notification_call_state_empty) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCallStateHandle;
-  notify_data.len = (uint8_t)call_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(call_state_value.begin(), call_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
+                             call_state_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_state_invalid_state) {
@@ -377,15 +338,8 @@ TEST_F(CcpClientTest, notification_call_state_invalid_state) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCallStateHandle;
-  notify_data.len = (uint8_t)call_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(call_state_value.begin(), call_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
+                             call_state_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_state_invalid_flags) {
@@ -406,15 +360,8 @@ TEST_F(CcpClientTest, notification_call_state_invalid_flags) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCallStateHandle;
-  notify_data.len = (uint8_t)call_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(call_state_value.begin(), call_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
+                             call_state_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_state_malformed_data) {
@@ -438,15 +385,8 @@ TEST_F(CcpClientTest, notification_call_state_malformed_data) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kCallStateHandle;
-  notify_data.len = (uint8_t)call_state_value.size();
-  notify_data.is_notify = true;
-  std::copy(call_state_value.begin(), call_state_value.end(), notify_data.value);
-  tBTA_GATTC p_data = {.notify = notify_data};
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, &p_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallStateHandle, call_state_value.size(),
+                             call_state_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_bearer_list_current_calls_empty) {
@@ -461,14 +401,8 @@ TEST_F(CcpClientTest, notification_bearer_list_current_calls_empty) {
 
   EXPECT_CALL(*mock_callbacks_, OnCallState(kTestAddress, expected_calls));
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kBearerListCurrentCallsHandle;
-  notify_data.len = (uint8_t)empty_list_value.size();
-  notify_data.is_notify = true;
-  std::copy(empty_list_value.begin(), empty_list_value.end(), notify_data.value);
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerListCurrentCallsHandle,
+                             empty_list_value.size(), empty_list_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_bearer_provider_name) {
@@ -480,15 +414,8 @@ TEST_F(CcpClientTest, notification_bearer_provider_name) {
 
   std::string provider_name = "Test";
   std::vector<uint8_t> provider_name_value(provider_name.begin(), provider_name.end());
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-  notify_data.handle = kBearerProviderNameHandle;
-  notify_data.len = (uint8_t)provider_name_value.size();
-  notify_data.is_notify = true;
-  std::copy(provider_name_value.begin(), provider_name_value.end(), notify_data.value);
-  EXPECT_CALL(*mock_callbacks_, OnBearerProviderName(kTestAddress, provider_name));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerProviderNameHandle,
+                             provider_name_value.size(), provider_name_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_status_flags) {
@@ -498,17 +425,10 @@ TEST_F(CcpClientTest, notification_status_flags) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::vector<uint8_t> status_flags_value = {0x03};
-  notify_data.handle = kStatusFlagsHandle;
-  notify_data.len = (uint8_t)status_flags_value.size();
-  notify_data.is_notify = true;
-  std::copy(status_flags_value.begin(), status_flags_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnStatusFlags(kTestAddress, 0x03));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kStatusFlagsHandle,
+                             status_flags_value.size(), status_flags_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_bearer_technology) {
@@ -518,17 +438,10 @@ TEST_F(CcpClientTest, notification_bearer_technology) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::vector<uint8_t> tech_value = {0x01};
-  notify_data.handle = kBearerTechnologyHandle;
-  notify_data.len = (uint8_t)tech_value.size();
-  notify_data.is_notify = true;
-  std::copy(tech_value.begin(), tech_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnBearerTechnology(kTestAddress, 0x01));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerTechnologyHandle, tech_value.size(),
+                             tech_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_bearer_signal_strength) {
@@ -538,17 +451,10 @@ TEST_F(CcpClientTest, notification_bearer_signal_strength) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::vector<uint8_t> strength_value = {100};
-  notify_data.handle = kBearerSignalStrengthHandle;
-  notify_data.len = (uint8_t)strength_value.size();
-  notify_data.is_notify = true;
-  std::copy(strength_value.begin(), strength_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnBearerSignalStrength(kTestAddress, 100));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kBearerSignalStrengthHandle,
+                             strength_value.size(), strength_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_termination_reason) {
@@ -558,18 +464,11 @@ TEST_F(CcpClientTest, notification_termination_reason) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::vector<uint8_t> reason_value = {1, 0x02};
-  notify_data.handle = kTerminationReasonHandle;
-  notify_data.len = (uint8_t)reason_value.size();
-  notify_data.is_notify = true;
-  std::copy(reason_value.begin(), reason_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_,
               OnTerminationReason(kTestAddress, 1, TerminationReasonCode::REMOTE_ENDED_CALL));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kTerminationReasonHandle,
+                             reason_value.size(), reason_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_incoming_call) {
@@ -579,20 +478,13 @@ TEST_F(CcpClientTest, notification_incoming_call) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::string uri = "TestUri";
   std::vector<uint8_t> incoming_value;
   incoming_value.push_back(2);
   incoming_value.insert(incoming_value.end(), uri.begin(), uri.end());
-  notify_data.handle = kIncomingCallHandle;
-  notify_data.len = (uint8_t)incoming_value.size();
-  notify_data.is_notify = true;
-  std::copy(incoming_value.begin(), incoming_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnIncomingCall(kTestAddress, 2, uri));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kIncomingCallHandle, incoming_value.size(),
+                             incoming_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_incoming_call_target) {
@@ -602,20 +494,13 @@ TEST_F(CcpClientTest, notification_incoming_call_target) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::string target_uri = "TestUri";
   std::vector<uint8_t> target_value;
   target_value.push_back(4);
   target_value.insert(target_value.end(), target_uri.begin(), target_uri.end());
-  notify_data.handle = kIncomingCallTargetBearerUriHandle;
-  notify_data.len = (uint8_t)target_value.size();
-  notify_data.is_notify = true;
-  std::copy(target_value.begin(), target_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnIncomingCallTarget(kTestAddress, 4, target_uri));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kIncomingCallTargetBearerUriHandle,
+                             target_value.size(), target_value.data(), true, 0);
 }
 
 TEST_F(CcpClientTest, notification_call_friendly_name) {
@@ -625,18 +510,11 @@ TEST_F(CcpClientTest, notification_call_friendly_name) {
   SimulateGattConnect(kTestAddress, kTestConnId);
   SimulateSearchCompleteAndDiscover(kTestAddress, kTestConnId);
 
-  tBTA_GATTC_NOTIFY notify_data;
-  notify_data.conn_id = kTestConnId;
-  notify_data.bda = kTestAddress;
-
   std::string name = "Test";
   std::vector<uint8_t> name_value;
   name_value.push_back(3);
   name_value.insert(name_value.end(), name.begin(), name.end());
-  notify_data.handle = kCallFriendlyNameHandle;
-  notify_data.len = (uint8_t)name_value.size();
-  notify_data.is_notify = true;
-  std::copy(name_value.begin(), name_value.end(), notify_data.value);
   EXPECT_CALL(*mock_callbacks_, OnCallFriendlyName(kTestAddress, 3, name));
-  (*gatt_callback_)(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&notify_data);
+  gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kCallFriendlyNameHandle, name_value.size(),
+                             name_value.data(), true, 0);
 }

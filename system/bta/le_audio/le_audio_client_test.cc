@@ -536,60 +536,42 @@ protected:
   }
 
   void InjectServiceChangedEvent(const RawAddress& address, uint16_t conn_id) {
-    tBTA_GATTC_SERVICE_CHANGED event_data = {.remote_bda = address, .conn_id = conn_id};
-
-    do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_SERVICE_CHANGED event_data) {
-              gatt_callback(BTA_GATTC_SRVC_CHG_EVT, (tBTA_GATTC*)&event_data);
-            },
-            base::Unretained(this->gatt_callback), event_data));
+    do_in_main_thread(
+            base::BindOnce([](const tBTA_GATTC_CBACK* gatt_callback, const RawAddress& address,
+                              uint16_t conn_id) { gatt_callback->p_srvc_chg_cb(address, conn_id); },
+                           base::Unretained(this->gatt_callback), address, conn_id));
   }
 
   void InjectServiceDiscoveryDone(const RawAddress& address) {
-    tBTA_GATTC_SERVICE_DISCOVERY_DONE event_data = {.remote_bda = address};
-
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_SERVICE_DISCOVERY_DONE event_data) {
-              gatt_callback(BTA_GATTC_SRVC_DISC_DONE_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, const RawAddress& address) {
+              gatt_callback->p_srvc_disc_done_cb(address);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), address));
   }
 
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
-    tBTA_GATTC_OPEN event_data = {
-            .status = status,
-            .conn_id = conn_id,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .transport = BT_TRANSPORT_LE,
-            .mtu = 240,
-    };
-
     if (status == GATT_SUCCESS) {
       ASSERT_NE(peer_devices.count(conn_id), 0u);
       peer_devices.at(conn_id)->connected = true;
     }
 
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_OPEN event_data) {
-              gatt_callback(BTA_GATTC_OPEN_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, tGATT_STATUS status,
+               uint8_t gatt_if, const RawAddress& address) {
+              gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), conn_id, status, gatt_if, address));
   }
 
   void InjectEncryptionChangedEvent(const RawAddress& address) {
-    tBTA_GATTC_ENC_CMPL_CB event_data = {
-            .client_if = gatt_if,
-            .remote_bda = address,
-    };
-
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_ENC_CMPL_CB event_data) {
-              gatt_callback(BTA_GATTC_ENC_CMPL_CB_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint8_t gatt_if, const RawAddress& address) {
+              gatt_callback->p_enc_cmpl_cb(gatt_if, address);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), gatt_if, address));
   }
 
   void TriggerDisconnectionFromApp(const RawAddress& address) {
@@ -603,70 +585,47 @@ protected:
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
     ASSERT_NE(peer_devices.count(conn_id), 0u);
 
-    tBTA_GATTC_CLOSE event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-            .client_if = gatt_if,
-            .remote_bda = peer_devices.at(conn_id)->addr,
-            .reason = reason,
-    };
-
     peer_devices.at(conn_id)->connected = false;
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_CLOSE event_data) {
-              gatt_callback(BTA_GATTC_CLOSE_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, uint8_t gatt_if,
+               const RawAddress& address, tGATT_DISCONN_REASON reason) {
+              gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE,
+                                        reason);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), conn_id, gatt_if, peer_devices.at(conn_id)->addr,
+            reason));
   }
 
   void InjectPhyChangedEvent(uint16_t conn_id, uint8_t tx_phy, uint8_t rx_phy,
                              tGATT_STATUS status) {
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
-    tBTA_GATTC_PHY_UPDATE event_data = {
-            .conn_id = conn_id,
-            .tx_phy = tx_phy,
-            .rx_phy = rx_phy,
-            .status = status,
-    };
-
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_PHY_UPDATE event_data) {
-              gatt_callback(BTA_GATTC_PHY_UPDATE_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, uint8_t tx_phy,
+               uint8_t rx_phy, tGATT_STATUS status) {
+              gatt_callback->p_phy_update_cb(0, conn_id, tx_phy, rx_phy, status);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), conn_id, tx_phy, rx_phy, status));
   }
 
   void InjectSearchCompleteEvent(uint16_t conn_id) {
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
-    tBTA_GATTC_SEARCH_CMPL event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-    };
-
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_SEARCH_CMPL event_data) {
-              gatt_callback(BTA_GATTC_SEARCH_CMPL_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id) {
+              gatt_callback->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), conn_id));
   }
 
   void InjectNotificationEvent(const RawAddress& test_address, uint16_t conn_id, uint16_t handle,
                                std::vector<uint8_t> value) {
     ASSERT_NE(conn_id, GATT_INVALID_CONN_ID);
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = true,
-    };
-
-    std::copy(value.begin(), value.end(), event_data.value);
     do_in_main_thread(base::BindOnce(
-            [](tBTA_GATTC_CBACK* gatt_callback, tBTA_GATTC_NOTIFY event_data) {
-              gatt_callback(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&event_data);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id,
+               const RawAddress& test_address, uint16_t handle, std::vector<uint8_t> value) {
+              gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(),
+                                        true, 0);
             },
-            base::Unretained(this->gatt_callback), event_data));
+            base::Unretained(this->gatt_callback), conn_id, test_address, handle, value));
   }
 
   void InjectContextTypes(const RawAddress& test_address, uint16_t conn_id, uint16_t handle,
@@ -3133,7 +3092,7 @@ protected:
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
   NiceMock<gatt::MockBtaGattInterface> mock_gatt_interface_;
   NiceMock<gatt::MockBtaGattQueue> mock_gatt_queue_;
-  tBTA_GATTC_CBACK* gatt_callback = nullptr;
+  const tBTA_GATTC_CBACK* gatt_callback = nullptr;
   const uint8_t gatt_if = 0xfe;
   uint16_t global_conn_id = 1;
   bluetooth::le_audio::LeAudioGroupStateMachine::Callbacks* state_machine_callbacks_ = nullptr;

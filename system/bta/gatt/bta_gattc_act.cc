@@ -155,8 +155,9 @@ void bta_gattc_disable() {
 }
 
 /** Register a GATT client application with BTA */
-void bta_gattc_register(const Uuid& app_uuid, const std::string& name, tBTA_GATTC_CBACK* p_cback,
-                        BtaAppRegisterCallback cb, bool eatt_support) {
+void bta_gattc_register(const Uuid& app_uuid, const std::string& name,
+                        const tBTA_GATTC_CBACK* p_cback, BtaAppRegisterCallback cb,
+                        bool eatt_support) {
   tGATT_STATUS status = GATT_NO_RESOURCES;
   uint8_t client_if = 0;
   log::debug("state: {}, uuid={}", bta_gattc_cb.state, app_uuid.ToString());
@@ -174,7 +175,7 @@ void bta_gattc_register(const Uuid& app_uuid, const std::string& name, tBTA_GATT
   } else {
     auto p_rcb = std::make_unique<tBTA_GATTC_RCB>();
     p_rcb->in_use = true;
-    p_rcb->p_cback = p_cback;
+    p_rcb->cback = *p_cback;
     p_rcb->app_uuid = app_uuid;
     p_rcb->client_if = client_if;
     bta_gattc_cb.cl_rcb_map.emplace(client_if, std::move(p_rcb));
@@ -250,17 +251,11 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
 static void bta_gattc_process_enc_cmpl(tGATT_IF client_if, const RawAddress& bda) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
 
-  if (!p_clreg || !p_clreg->p_cback) {
+  if (!p_clreg || !p_clreg->cback.p_enc_cmpl_cb) {
     return;
   }
 
-  tBTA_GATTC cb_data;
-  memset(&cb_data, 0, sizeof(tBTA_GATTC));
-
-  cb_data.enc_cmpl.client_if = client_if;
-  cb_data.enc_cmpl.remote_bda = bda;
-
-  (*p_clreg->p_cback)(BTA_GATTC_ENC_CMPL_CB_EVT, &cb_data);
+  p_clreg->cback.p_enc_cmpl_cb(client_if, bda);
 }
 
 /** when a SRCB finished discovery, tell all related clcb */
@@ -544,11 +539,8 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_da
   /* Make sure that if there is any queued gatt command. If it is, let's execute it. */
   bta_gattc_continue(p_clcb);
 
-  if (p_clcb->p_rcb->p_cback) {
-    tBTA_GATTC bta_gattc = {
-            .service_discovery_done.remote_bda = p_clcb->p_srcb->server_bda,
-    };
-    (*p_clcb->p_rcb->p_cback)(BTA_GATTC_SRVC_DISC_DONE_EVT, &bta_gattc);
+  if (p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
+    p_clcb->p_rcb->cback.p_srvc_disc_done_cb(p_clcb->p_srcb->server_bda);
   }
 }
 
@@ -742,22 +734,17 @@ static void bta_gattc_write_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CM
 
 /** execute write complete */
 static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
-  tBTA_GATTC cb_data;
-
   osi_free_and_reset((void**)&p_clcb->p_q_cmd);
   p_clcb->status = GATT_SUCCESS;
 
   /* execute complete, callback */
-  cb_data.exec_cmpl.conn_id = p_clcb->bta_conn_id;
-  cb_data.exec_cmpl.status = p_data->status;
-
-  (*p_clcb->p_rcb->p_cback)(BTA_GATTC_EXEC_EVT, &cb_data);
+  if (p_clcb->p_rcb->cback.p_exec_cb) {
+    p_clcb->p_rcb->cback.p_exec_cb(p_clcb->bta_conn_id, p_data->status);
+  }
 }
 
 /** configure MTU operation complete */
 static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
-  tBTA_GATTC cb_data;
-
   p_clcb->status = p_data->status;
   if (p_clcb->p_q_cmd) {
     GATT_CONFIGURE_MTU_OP_CB cb = p_clcb->p_q_cmd->api_mtu.mtu_cb;
@@ -779,11 +766,9 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
     p_clcb->p_srcb->mtu = p_data->p_cmpl->mtu;
   }
   /* configure MTU complete, callback */
-  cb_data.cfg_mtu.conn_id = p_clcb->bta_conn_id;
-  cb_data.cfg_mtu.status = p_data->status;
-  cb_data.cfg_mtu.mtu = p_clcb->p_srcb->mtu;
-
-  (*p_clcb->p_rcb->p_cback)(BTA_GATTC_CFG_MTU_EVT, &cb_data);
+  if (p_clcb->p_rcb->cback.p_cfg_mtu_cb) {
+    p_clcb->p_rcb->cback.p_cfg_mtu_cb(p_clcb->bta_conn_id, p_data->status, p_clcb->p_srcb->mtu);
+  }
 }
 
 /** operation completed */
@@ -912,7 +897,6 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
 /** start a search in the local server cache */
 void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   tGATT_STATUS status = GATT_INTERNAL_ERROR;
-  tBTA_GATTC cb_data;
   log::verbose("conn_id=0x{:x} {}", p_clcb->bta_conn_id, p_clcb->p_srcb->server_bda);
   if (p_clcb->p_srcb && !p_clcb->p_srcb->gatt_database.IsEmpty()) {
     status = GATT_SUCCESS;
@@ -932,11 +916,10 @@ void bta_gattc_search(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
     return;
   }
 
-  cb_data.search_cmpl.status = status;
-  cb_data.search_cmpl.conn_id = p_clcb->bta_conn_id;
-
   /* end of search or no server cache available */
-  (*p_clcb->p_rcb->p_cback)(BTA_GATTC_SEARCH_CMPL_EVT, &cb_data);
+  if (p_clcb->p_rcb->cback.p_search_cmpl_cb) {
+    p_clcb->p_rcb->cback.p_search_cmpl_cb(p_clcb->bta_conn_id, status);
+  }
 }
 
 /** enqueue a command into control block, usually because discovery operation is
@@ -1106,12 +1089,8 @@ static bool bta_gattc_process_srvc_chg_ind(tCONN_ID conn_id, tBTA_GATTC_RCB* p_c
   }
 
   /* notify application or service change */
-  if (p_clrcb->p_cback) {
-    tBTA_GATTC bta_gattc = {.service_changed = {
-                                    .remote_bda = p_srcb->server_bda,
-                                    .conn_id = conn_id,
-                            }};
-    (*p_clrcb->p_cback)(BTA_GATTC_SRVC_CHG_EVT, &bta_gattc);
+  if (p_clrcb->cback.p_srvc_chg_cb) {
+    p_clrcb->cback.p_srvc_chg_cb(p_srcb->server_bda, conn_id);
   }
 
   return true;
@@ -1131,10 +1110,10 @@ static void bta_gattc_proc_other_indication(tBTA_GATTC_CLCB* p_clcb, uint8_t op,
   memcpy(p_notify->value, p_data->att_value.value, p_data->att_value.len);
   p_notify->conn_id = p_clcb->bta_conn_id;
 
-  if (p_clcb->p_rcb->p_cback) {
-    tBTA_GATTC bta_gattc;
-    bta_gattc.notify = *p_notify;
-    (*p_clcb->p_rcb->p_cback)(BTA_GATTC_NOTIF_EVT, &bta_gattc);
+  if (p_clcb->p_rcb->cback.p_notif_cb) {
+    p_clcb->p_rcb->cback.p_notif_cb(p_clcb->bta_conn_id, p_clcb->bda, p_data->att_value.handle,
+                                    p_data->att_value.len, p_data->att_value.value,
+                                    (op == GATTC_OPTYPE_INDICATION) ? false : true, p_data->cid);
   }
 }
 
@@ -1265,51 +1244,35 @@ void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS sta
 /** congestion callback for BTA GATT client */
 static void bta_gattc_cong_cback(tCONN_ID conn_id, bool congested) {
   tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-  if (!p_clcb || !p_clcb->p_rcb->p_cback) {
+  if (!p_clcb || !p_clcb->p_rcb->cback.p_congest_cb) {
     return;
   }
 
-  tBTA_GATTC cb_data;
-  cb_data.congest.conn_id = conn_id;
-  cb_data.congest.congested = congested;
-
-  (*p_clcb->p_rcb->p_cback)(BTA_GATTC_CONGEST_EVT, &cb_data);
+  p_clcb->p_rcb->cback.p_congest_cb(conn_id, congested);
 }
 
 static void bta_gattc_phy_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint8_t tx_phy,
                                        uint8_t rx_phy, tGATT_STATUS status) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
 
-  if (!p_clreg || !p_clreg->p_cback) {
+  if (!p_clreg || !p_clreg->cback.p_phy_update_cb) {
     log::error("client_if={} not found", gatt_if);
     return;
   }
 
-  tBTA_GATTC cb_data;
-  cb_data.phy_update.conn_id = conn_id;
-  cb_data.phy_update.server_if = gatt_if;
-  cb_data.phy_update.tx_phy = tx_phy;
-  cb_data.phy_update.rx_phy = rx_phy;
-  cb_data.phy_update.status = status;
-  (*p_clreg->p_cback)(BTA_GATTC_PHY_UPDATE_EVT, &cb_data);
+  p_clreg->cback.p_phy_update_cb(gatt_if, conn_id, tx_phy, rx_phy, status);
 }
 
 static void bta_gattc_conn_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t interval,
                                         uint16_t latency, uint16_t timeout, tGATT_STATUS status) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
 
-  if (!p_clreg || !p_clreg->p_cback) {
+  if (!p_clreg || !p_clreg->cback.p_conn_update_cb) {
     log::error("client_if={} not found", gatt_if);
     return;
   }
 
-  tBTA_GATTC cb_data;
-  cb_data.conn_update.conn_id = conn_id;
-  cb_data.conn_update.interval = interval;
-  cb_data.conn_update.latency = latency;
-  cb_data.conn_update.timeout = timeout;
-  cb_data.conn_update.status = status;
-  (*p_clreg->p_cback)(BTA_GATTC_CONN_UPDATE_EVT, &cb_data);
+  p_clreg->cback.p_conn_update_cb(gatt_if, conn_id, interval, latency, timeout, status);
 }
 
 static void bta_gattc_subrate_chg_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t subrate_factor,
@@ -1317,36 +1280,25 @@ static void bta_gattc_subrate_chg_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint
                                         tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
 
-  if (!p_clreg || !p_clreg->p_cback) {
+  if (!p_clreg || !p_clreg->cback.p_subrate_chg_cb) {
     log::error("client_if={} not found", gatt_if);
     return;
   }
 
-  tBTA_GATTC cb_data;
-  cb_data.subrate_chg.conn_id = conn_id;
-  cb_data.subrate_chg.subrate_factor = subrate_factor;
-  cb_data.subrate_chg.latency = latency;
-  cb_data.subrate_chg.cont_num = cont_num;
-  cb_data.subrate_chg.timeout = timeout;
-  cb_data.subrate_chg.subrate_mode = subrate_mode;
-  cb_data.subrate_chg.status = status;
-  (*p_clreg->p_cback)(BTA_GATTC_SUBRATE_CHG_EVT, &cb_data);
+  p_clreg->cback.p_subrate_chg_cb(gatt_if, conn_id, subrate_factor, latency, cont_num, timeout,
+                                  subrate_mode, status);
 }
 
 static void bta_gattc_characteristics_unoffloaded_cback(tGATT_IF gatt_if, tCONN_ID conn_id,
                                                         uint32_t session_id, tGATT_STATUS status) {
   tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
 
-  if (!p_clreg || !p_clreg->p_cback) {
+  if (!p_clreg || !p_clreg->cback.p_characteristics_unoffloaded_cb) {
     log::error("client_if: {} not found", gatt_if);
     return;
   }
 
-  tBTA_GATTC cb_data;
-  cb_data.characteristics_unoffloaded.conn_id = conn_id;
-  cb_data.characteristics_unoffloaded.session_id = session_id;
-  cb_data.characteristics_unoffloaded.status = status;
-  (*p_clreg->p_cback)(BTA_GATTC_CHARACTERISTICS_UNOFFLOADED_EVT, &cb_data);
+  p_clreg->cback.p_characteristics_unoffloaded_cb(conn_id, session_id, status);
 }
 
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
@@ -1360,11 +1312,7 @@ static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {
   bta_gattc_sm_execute(p_clcb, BTA_GATTC_INT_DISCOVER_EVT, NULL);
 
   /* notify application for service change */
-  if (p_clcb->p_rcb && p_clcb->p_rcb->p_cback) {
-    tBTA_GATTC bta_gattc = {.service_changed = {
-                                    .remote_bda = p_clcb->p_srcb->server_bda,
-                                    .conn_id = conn_id,
-                            }};
-    (*p_clcb->p_rcb->p_cback)(BTA_GATTC_SRVC_CHG_EVT, &bta_gattc);
+  if (p_clcb->p_rcb && p_clcb->p_rcb->cback.p_srvc_chg_cb) {
+    p_clcb->p_rcb->cback.p_srvc_chg_cb(p_clcb->p_srcb->server_bda, conn_id);
   }
 }

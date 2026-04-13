@@ -106,8 +106,8 @@ public:
   virtual bool DisableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) = 0;
   virtual void StopStream(LeAudioDeviceGroup* group) = 0;
   virtual void ProcessGattCtpNotification(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
-                                          uint8_t* value, uint16_t len) = 0;
-  virtual void ProcessGattNotifEvent(uint8_t* value, uint16_t len, struct types::ase* ase,
+                                          const uint8_t* value, uint16_t len) = 0;
+  virtual void ProcessGattNotifEvent(const uint8_t* value, uint16_t len, struct types::ase* ase,
                                      LeAudioDevice* leAudioDevice, LeAudioDeviceGroup* group) = 0;
 
   virtual void ProcessHciNotifOnCigCreate(LeAudioDeviceGroup* group, uint8_t status, uint8_t cig_id,

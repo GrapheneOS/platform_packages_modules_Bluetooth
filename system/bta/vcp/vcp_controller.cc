@@ -85,6 +85,8 @@ VolumeControllerImpl* instance;
 std::mutex instance_mutex;
 DeviceGroupsCallbacks* device_group_callbacks;
 
+extern const tBTA_GATTC_CBACK vcp_callbacks;
+
 /**
  * Overview:
  *
@@ -119,7 +121,7 @@ public:
                        base::OnceClosure initCb)
       : gatt_if_(0), callbacks_(callbacks), latest_operation_id_(0) {
     BTA_GATTC_AppRegister(
-            "volume_control", gattc_callback_static,
+            "volume_control", &vcp_callbacks,
             base::BindOnce(
                     [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
                       if (status != GATT_SUCCESS) {
@@ -1657,72 +1659,6 @@ private:
             nullptr);
   }
 
-  void gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    bluetooth::log::info("event = {}", static_cast<int>(event));
-
-    if (p_data == nullptr) {
-      return;
-    }
-
-    switch (event) {
-      case BTA_GATTC_OPEN_EVT: {
-        tBTA_GATTC_OPEN& o = p_data->open;
-        OnGattConnected(o.status, o.conn_id, o.client_if, o.remote_bda, o.transport, o.mtu);
-      } break;
-
-      case BTA_GATTC_CLOSE_EVT: {
-        tBTA_GATTC_CLOSE& c = p_data->close;
-        OnGattDisconnected(c.conn_id, c.client_if, c.remote_bda, c.reason);
-      } break;
-
-      case BTA_GATTC_SEARCH_CMPL_EVT:
-        OnServiceSearchComplete(p_data->search_cmpl.conn_id, p_data->search_cmpl.status);
-        break;
-
-      case BTA_GATTC_NOTIF_EVT: {
-        tBTA_GATTC_NOTIFY& n = p_data->notify;
-        if (!n.is_notify || n.len > GATT_MAX_ATTR_LEN) {
-          bluetooth::log::error("rejected BTA_GATTC_NOTIF_EVT. is_notify={}, len={}", n.is_notify,
-                                static_cast<int>(n.len));
-          break;
-        }
-        OnNotificationEvent(n.conn_id, n.handle, n.len, n.value);
-      } break;
-
-      case BTA_GATTC_ENC_CMPL_CB_EVT: {
-        tBTM_STATUS encryption_status;
-        if (get_security_client_interface().BTM_IsEncrypted(p_data->enc_cmpl.remote_bda,
-                                                                BT_TRANSPORT_LE)) {
-          encryption_status = tBTM_STATUS::BTM_SUCCESS;
-        } else {
-          encryption_status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
-        }
-        OnEncryptionComplete(p_data->enc_cmpl.remote_bda, encryption_status);
-      } break;
-
-      case BTA_GATTC_SRVC_CHG_EVT:
-        OnServiceChangeEvent(p_data->service_changed.remote_bda);
-        break;
-
-      case BTA_GATTC_CFG_MTU_EVT:
-        OnMtuChanged(p_data->cfg_mtu.conn_id, p_data->cfg_mtu.mtu);
-        break;
-
-      case BTA_GATTC_SRVC_DISC_DONE_EVT:
-        OnServiceDiscDoneEvent(p_data->service_discovery_done.remote_bda);
-        break;
-
-      default:
-        break;
-    }
-  }
-
-  static void gattc_callback_static(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    if (instance) {
-      instance->gattc_callback(event, p_data);
-    }
-  }
-
   static void chrc_read_callback_static(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
                                         uint16_t len, uint8_t* value, void* data) {
     if (instance) {
@@ -1797,6 +1733,75 @@ public:
 
 class DeviceGroupsCallbacksImpl;
 DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
+
+const tBTA_GATTC_CBACK vcp_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, client_if, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnServiceSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnServiceDiscDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t /*cid*/) {
+                  if (instance) {
+                    if (!is_notify || len > GATT_MAX_ATTR_LEN) {
+                      bluetooth::log::error("rejected p_notif_cb is_notify={}, len={}", is_notify,
+                                            static_cast<int>(len));
+                      return;
+                    }
+                    instance->OnNotificationEvent(conn_id, handle, len,
+                                                  const_cast<uint8_t*>(value));
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    tBTM_STATUS encryption_status;
+                    if (get_security_client_interface().BTM_IsEncrypted(remote_bda,
+                                                                        BT_TRANSPORT_LE)) {
+                      encryption_status = tBTM_STATUS::BTM_SUCCESS;
+                    } else {
+                      encryption_status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
+                    }
+                    instance->OnEncryptionComplete(remote_bda, encryption_status);
+                  }
+                },
+        .p_cfg_mtu_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnMtuChanged(conn_id, mtu);
+                  }
+                },
+};
 
 }  // namespace
 

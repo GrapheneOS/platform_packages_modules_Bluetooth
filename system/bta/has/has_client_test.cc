@@ -804,17 +804,8 @@ protected:
 
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
-    tBTA_GATTC_OPEN event_data = {
-            .status = status,
-            .conn_id = conn_id,
-            .client_if = gatt_if,
-            .remote_bda = address,
-            .transport = BT_TRANSPORT_LE,
-            .mtu = 240,
-    };
-
     connected_devices[conn_id] = address;
-    gatt_callback(BTA_GATTC_OPEN_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
   }
 
   void InjectDisconnectedEvent(uint16_t conn_id,
@@ -824,49 +815,24 @@ protected:
       ASSERT_NE(connected_devices.count(conn_id), 0u);
     }
 
-    tBTA_GATTC_CLOSE event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-            .client_if = gatt_if,
-            .remote_bda = connected_devices[conn_id],
-            .reason = reason,
-    };
-
+    RawAddress address = connected_devices[conn_id];
     connected_devices.erase(conn_id);
-    gatt_callback(BTA_GATTC_CLOSE_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE, reason);
   }
 
   void InjectSearchCompleteEvent(uint16_t conn_id) {
-    tBTA_GATTC_SEARCH_CMPL event_data = {
-            .conn_id = conn_id,
-            .status = GATT_SUCCESS,
-    };
-
-    gatt_callback(BTA_GATTC_SEARCH_CMPL_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_search_cmpl_cb(conn_id, GATT_SUCCESS);
   }
 
   void InjectNotificationEvent(const RawAddress& test_address, uint16_t conn_id, uint16_t handle,
                                std::vector<uint8_t> value, bool indicate = false) {
-    tBTA_GATTC_NOTIFY event_data = {
-            .conn_id = conn_id,
-            .bda = test_address,
-            .handle = handle,
-            .len = (uint8_t)value.size(),
-            .is_notify = !indicate,
-    };
-
     ASSERT_TRUE(value.size() < GATT_MAX_ATTR_LEN);
-    std::copy(value.begin(), value.end(), event_data.value);
-    gatt_callback(BTA_GATTC_NOTIF_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), !indicate,
+                              0);
   }
 
   void InjectEncryptionEvent(const RawAddress& test_address) {
-    tBTA_GATTC_ENC_CMPL_CB event_data = {
-            .client_if = static_cast<tGATT_IF>(GetTestConnId(test_address)),
-            .remote_bda = test_address,
-    };
-
-    gatt_callback(BTA_GATTC_ENC_CMPL_CB_EVT, (tBTA_GATTC*)&event_data);
+    gatt_callback->p_enc_cmpl_cb(static_cast<tGATT_IF>(GetTestConnId(test_address)), test_address);
   }
 
   void SetEncryptionResult(const RawAddress& address, bool success) {
@@ -1144,7 +1110,7 @@ protected:
   NiceMock<gatt::MockBtaGattQueue> gatt_queue;
   NiceMock<MockCsisClient> mock_csis_client_module_;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
-  tBTA_GATTC_CBACK* gatt_callback;
+  const tBTA_GATTC_CBACK* gatt_callback;
   const uint8_t gatt_if = 0xfe;
   std::map<uint8_t, RawAddress> connected_devices;
   std::map<uint16_t, std::list<gatt::Service>> services_map;

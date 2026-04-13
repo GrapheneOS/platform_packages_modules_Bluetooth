@@ -90,7 +90,9 @@ static void post_disc_evt(tBTA_DM_DISC_EVT event, std::unique_ptr<tBTA_DM_MSG> m
 }
 
 static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status);
-static void bta_dm_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data);
+static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                                 const RawAddress& remote_bda, tBT_TRANSPORT transport,
+                                 uint16_t mtu);
 static void bta_dm_execute_queued_discovery_request();
 static void bta_dm_close_gatt_conn(uint16_t conn_id);
 
@@ -101,7 +103,7 @@ struct gatt_interface_t {
   void (*BTA_GATTC_Refresh)(const RawAddress& remote_bda);
   void (*BTA_GATTC_GetGattDb)(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                               btgatt_db_element_t** db, int* count);
-  void (*BTA_GATTC_AppRegister)(const std::string& name, tBTA_GATTC_CBACK* p_client_cb,
+  void (*BTA_GATTC_AppRegister)(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
                                 BtaAppRegisterCallback cb, bool eatt_support);
   void (*BTA_GATTC_Close)(tCONN_ID conn_id);
   void (*BTA_GATTC_ServiceSearchRequest)(tCONN_ID conn_id);
@@ -120,7 +122,7 @@ struct gatt_interface_t {
                   BTA_GATTC_GetGattDb(conn_id, start_handle, end_handle, db, count);
                 },
         .BTA_GATTC_AppRegister =
-                [](const std::string& name, tBTA_GATTC_CBACK* p_client_cb,
+                [](const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
                    BtaAppRegisterCallback cb, bool eatt_support) {
                   BTA_GATTC_AppRegister(name, p_client_cb, std::move(cb), eatt_support);
                 },
@@ -439,6 +441,33 @@ void bta_dm_disc_override_gatt_performer_for_testing(
 #define BTA_DM_GATT_CLOSE_DELAY_TOUT 1000
 #endif
 
+static const tBTA_GATTC_CBACK bta_dm_disc_gattc_callbacks = {
+        .p_open_cb = bta_dm_proc_open_evt,
+        .p_close_cb =
+                [](tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  log::info("p_close_cb reason = {}", reason);
+
+                  if (remote_bda == bta_dm_discovery_cb.peer_bdaddr) {
+                    bta_dm_discovery_cb.conn_id = GATT_INVALID_CONN_ID;
+                  }
+
+                  if (bta_dm_discovery_get_state() == BTA_DM_DISCOVER_ACTIVE) {
+                    /* in case of disconnect before search is completed */
+                    if (remote_bda == bta_dm_discovery_cb.peer_bdaddr) {
+                      bta_dm_gatt_disc_complete(GATT_INVALID_CONN_ID, (tGATT_STATUS)GATT_ERROR);
+                    }
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (bta_dm_discovery_get_state() == BTA_DM_DISCOVER_ACTIVE) {
+                    bta_dm_gatt_disc_complete(conn_id, status);
+                  }
+                },
+};
+
 /*******************************************************************************
  *
  * Function         bta_dm_disc_gattc_register
@@ -455,7 +484,7 @@ void bta_dm_disc_gattc_register(void) {
     return;
   }
   get_gatt_interface().BTA_GATTC_AppRegister(
-          "bta_dm_disc_gatt", bta_dm_gattc_callback,
+          "bta_dm_disc_gatt", &bta_dm_disc_gattc_callbacks,
           base::Bind([](uint8_t client_id, uint8_t status) {
             if (static_cast<tGATT_STATUS>(status) == GATT_SUCCESS) {
               log::info("Registered device discovery search gatt client tGATT_IF:{}", client_id);
@@ -596,81 +625,21 @@ static void bta_dm_start_gatt_discovery(const RawAddress& bd_addr) {
                                       BTM_BLE_DIRECT_CONNECTION, 0, false);
 }
 
-/*******************************************************************************
- *
- * Function         bta_dm_proc_open_evt
- *
- * Description      process BTA_GATTC_OPEN_EVT in DM.
- *
- * Parameters:
- *
- ******************************************************************************/
-static void bta_dm_proc_open_evt(tBTA_GATTC_OPEN* p_data) {
+/* process p_open_cb in DM */
+static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                                 const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                                 uint16_t /*mtu*/) {
   log::verbose("DM Search state= {} bta_dm_discovery_cb.peer_dbaddr:{} connected_bda={}",
-               bta_dm_discovery_get_state(), bta_dm_discovery_cb.peer_bdaddr, p_data->remote_bda);
+               bta_dm_discovery_get_state(), bta_dm_discovery_cb.peer_bdaddr, remote_bda);
 
-  log::debug("BTA_GATTC_OPEN_EVT conn_id = {} client_if={} status = {}", p_data->conn_id,
-             p_data->client_if, p_data->status);
+  log::debug("conn_id = {} client_if={} status = {}", conn_id, client_if, status);
 
-  bta_dm_discovery_cb.conn_id = p_data->conn_id;
+  bta_dm_discovery_cb.conn_id = conn_id;
 
-  if (p_data->status == GATT_SUCCESS) {
-    get_gatt_interface().BTA_GATTC_ServiceSearchRequest(p_data->conn_id);
+  if (status == GATT_SUCCESS) {
+    get_gatt_interface().BTA_GATTC_ServiceSearchRequest(conn_id);
   } else {
-    bta_dm_gatt_disc_complete(GATT_INVALID_CONN_ID, p_data->status);
-  }
-}
-
-/*******************************************************************************
- *
- * Function         bta_dm_gattc_callback
- *
- * Description      This is GATT client callback function used in DM.
- *
- * Parameters:
- *
- ******************************************************************************/
-static void bta_dm_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  log::verbose("bta_dm_gattc_callback event = {}", event);
-
-  switch (event) {
-    case BTA_GATTC_OPEN_EVT:
-      bta_dm_proc_open_evt(&p_data->open);
-      break;
-
-    case BTA_GATTC_SEARCH_CMPL_EVT:
-      if (bta_dm_discovery_get_state() == BTA_DM_DISCOVER_ACTIVE) {
-        bta_dm_gatt_disc_complete(p_data->search_cmpl.conn_id, p_data->search_cmpl.status);
-      }
-      break;
-
-    case BTA_GATTC_CLOSE_EVT:
-      log::info("BTA_GATTC_CLOSE_EVT reason = {}", p_data->close.reason);
-
-      if (p_data->close.remote_bda == bta_dm_discovery_cb.peer_bdaddr) {
-        bta_dm_discovery_cb.conn_id = GATT_INVALID_CONN_ID;
-      }
-
-      if (bta_dm_discovery_get_state() == BTA_DM_DISCOVER_ACTIVE) {
-        /* in case of disconnect before search is completed */
-        if (p_data->close.remote_bda == bta_dm_discovery_cb.peer_bdaddr) {
-          bta_dm_gatt_disc_complete(GATT_INVALID_CONN_ID, (tGATT_STATUS)GATT_ERROR);
-        }
-      }
-      break;
-
-    case BTA_GATTC_CFG_MTU_EVT:
-    case BTA_GATTC_CONGEST_EVT:
-    case BTA_GATTC_CONN_UPDATE_EVT:
-    case BTA_GATTC_ENC_CMPL_CB_EVT:
-    case BTA_GATTC_EXEC_EVT:
-    case BTA_GATTC_NOTIF_EVT:
-    case BTA_GATTC_PHY_UPDATE_EVT:
-    case BTA_GATTC_SRVC_CHG_EVT:
-    case BTA_GATTC_SRVC_DISC_DONE_EVT:
-    case BTA_GATTC_SUBRATE_CHG_EVT:
-    case BTA_GATTC_CHARACTERISTICS_UNOFFLOADED_EVT:
-      break;
+    bta_dm_gatt_disc_complete(GATT_INVALID_CONN_ID, status);
   }
 }
 

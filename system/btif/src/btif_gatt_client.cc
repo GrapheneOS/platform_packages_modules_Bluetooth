@@ -140,136 +140,199 @@ int to_java_transport(tBT_TRANSPORT transport) {
 
 uint8_t rssi_request_client_if;
 
-static void btif_gattc_upstreams_evt(uint16_t event, char* p_param) {
-  log::debug("Event {} [{}]", gatt_client_event_text(static_cast<tBTA_GATTC_EVT>(event)), event);
+static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  do_in_jni_thread(base::BindOnce(
+                          [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                             RawAddress remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                            auto callbacks = bt_gatt_callbacks;
+                            log::debug("p_open_cb connId={}, device={}, transport={}", conn_id,
+                                       remote_bda, transport);
+                            HAL_CBACK(callbacks, client->open_cb, static_cast<int>(conn_id), status,
+                                      client_if, to_java_transport(transport), remote_bda);
 
-  auto callbacks = bt_gatt_callbacks;
-  tBTA_GATTC* p_data = (tBTA_GATTC*)p_param;
-  switch (event) {
-    case BTA_GATTC_EXEC_EVT: {
-      HAL_CBACK(callbacks, client->execute_write_cb, static_cast<int>(p_data->exec_cmpl.conn_id),
-                p_data->exec_cmpl.status);
-      break;
-    }
+                            if (!com_android_bluetooth_flags_gatt_conn_settings()) {
+                              if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
+                                HAL_CBACK(callbacks, client->configure_mtu_cb,
+                                          static_cast<int>(conn_id), status, mtu);
+                              }
+                            }
+                          },
+                          conn_id, status, client_if, remote_bda, transport, mtu));
+                },
 
-    case BTA_GATTC_SEARCH_CMPL_EVT: {
-      int conn_id = p_data->search_cmpl.conn_id;
-      tGATT_STATUS status = p_data->search_cmpl.status;
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport,
+                   tGATT_DISCONN_REASON reason) {
+                  do_in_jni_thread(base::BindOnce(
+                          [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                             RawAddress remote_bda, tBT_TRANSPORT transport,
+                             [[maybe_unused]] tGATT_DISCONN_REASON reason) {
+                            auto callbacks = bt_gatt_callbacks;
+                            log::debug("p_close_cb connId={}, device={}, transport={}", conn_id,
+                                       remote_bda, transport);
+                            HAL_CBACK(callbacks, client->close_cb, static_cast<int>(conn_id),
+                                      status, client_if, to_java_transport(transport), remote_bda);
+                          },
+                          conn_id, status, client_if, remote_bda, transport, reason));
+                },
 
-      log::debug("BTA_GATTC_SEARCH_CMPL_EVT GATT db ready conn_id={}, status={}", conn_id, status);
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  btgatt_db_element_t* db = NULL;
+                  int count = 0;
+                  BTA_GATTC_GetGattDb(conn_id, 0x0000, 0xFFFF, &db, &count);
 
-      btgatt_db_element_t* db = NULL;
-      int count = 0;
-      BTA_GATTC_GetGattDb(static_cast<tCONN_ID>(conn_id), 0x0000, 0xFFFF, &db, &count);
+                  do_in_jni_thread(base::BindOnce(
+                          [](tCONN_ID conn_id, tGATT_STATUS status, btgatt_db_element_t* db, int count) {
+                            log::debug("p_search_cmpl_cb GATT db ready conn_id={}, status={}",
+                                       conn_id, status);
 
-      auto callbacks = bt_gatt_callbacks;
-      HAL_CBACK(callbacks, client->get_gatt_db_cb, conn_id, db, count);
-      osi_free(db);
-      break;
-    }
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->get_gatt_db_cb, static_cast<int>(conn_id),
+                                      db, count);
+                            osi_free(db);
+                          },
+                          conn_id, status, db, count));
+                },
 
-    case BTA_GATTC_NOTIF_EVT: {
-      btgatt_notify_params_t data;
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  log::debug("Ignoring srvc_disc_done_cb for {}", remote_bda);
+                },
 
-      data.bda = p_data->notify.bda;
-      memcpy(data.value, p_data->notify.value, p_data->notify.len);
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                  std::vector<uint8_t> val_vec(value, value + len);
+                  do_in_jni_thread(base::BindOnce(
+                          [](tCONN_ID conn_id, RawAddress remote_bda, uint16_t handle,
+                             bool is_notify, uint16_t cid, std::vector<uint8_t> val_vec) {
+                            btgatt_notify_params_t data;
+                            data.bda = remote_bda;
+                            memcpy(data.value, val_vec.data(), val_vec.size());
+                            data.handle = handle;
+                            data.is_notify = is_notify;
+                            data.len = val_vec.size();
 
-      data.handle = p_data->notify.handle;
-      data.is_notify = p_data->notify.is_notify;
-      data.len = p_data->notify.len;
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->notify_cb, static_cast<int>(conn_id),
+                                      data);
 
-      HAL_CBACK(callbacks, client->notify_cb, static_cast<int>(p_data->notify.conn_id), data);
+                            if (!is_notify) {
+                              do_in_main_thread(BindOnce(&BTA_GATTC_SendIndConfirm, conn_id, cid));
+                            }
+                          },
+                          conn_id, remote_bda, handle, is_notify, cid, std::move(val_vec)));
+                },
 
-      if (!p_data->notify.is_notify) {
-        do_in_main_thread(
-                BindOnce(&BTA_GATTC_SendIndConfirm, p_data->notify.conn_id, p_data->notify.cid));
-      }
+        .p_exec_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, tGATT_STATUS status) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->execute_write_cb,
+                                      static_cast<int>(conn_id), status);
+                          },
+                          conn_id, status));
+                },
 
-      break;
-    }
+        .p_srvc_chg_cb =
+                [](const RawAddress& /*remote_bda*/, tCONN_ID conn_id) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->service_changed_cb,
+                                      static_cast<int>(conn_id));
+                          },
+                          conn_id));
+                },
 
-    case BTA_GATTC_OPEN_EVT: {
-      log::debug("BTA_GATTC_OPEN_EVT connId={}, device={}, transport={}", p_data->open.conn_id,
-                 p_data->open.remote_bda, p_data->open.transport);
-      HAL_CBACK(callbacks, client->open_cb, static_cast<int>(p_data->open.conn_id),
-                p_data->open.status, p_data->open.client_if,
-                to_java_transport(p_data->open.transport), p_data->open.remote_bda);
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  log::debug("Ignoring enc_cmpl_cb for {}", remote_bda);
+                },
 
-      if (!com_android_bluetooth_flags_gatt_conn_settings()) {
-        if (GATT_DEF_BLE_MTU_SIZE != p_data->open.mtu && p_data->open.mtu) {
-          HAL_CBACK(callbacks, client->configure_mtu_cb, static_cast<int>(p_data->open.conn_id),
-                    p_data->open.status, p_data->open.mtu);
-        }
-      }
-      break;
-    }
+        .p_cfg_mtu_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->configure_mtu_cb,
+                                      static_cast<int>(conn_id), status, mtu);
+                          },
+                          conn_id, status, mtu));
+                },
 
-    case BTA_GATTC_CLOSE_EVT: {
-      log::debug("BTA_GATTC_CLOSE_EVT connId={}, device={}, transport={}", p_data->close.conn_id,
-                 p_data->close.remote_bda, p_data->close.transport);
-      HAL_CBACK(callbacks, client->close_cb, static_cast<int>(p_data->close.conn_id),
-                p_data->close.status, p_data->close.client_if,
-                to_java_transport(p_data->close.transport), p_data->close.remote_bda);
-      break;
-    }
+        .p_congest_cb =
+                [](tCONN_ID conn_id, bool congested) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, bool congested) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->congestion_cb, static_cast<int>(conn_id),
+                                      congested);
+                          },
+                          conn_id, congested));
+                },
 
-    case BTA_GATTC_SRVC_DISC_DONE_EVT:
-      log::debug("Ignoring event ({})", event);
-      break;
+        .p_phy_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
+                   tGATT_STATUS status) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
+                             tGATT_STATUS status) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->phy_updated_cb, static_cast<int>(conn_id),
+                                      tx_phy, rx_phy, status);
+                          },
+                          conn_id, tx_phy, rx_phy, status));
+                },
 
-    case BTA_GATTC_CFG_MTU_EVT: {
-      HAL_CBACK(callbacks, client->configure_mtu_cb, static_cast<int>(p_data->cfg_mtu.conn_id),
-                p_data->cfg_mtu.status, p_data->cfg_mtu.mtu);
-      break;
-    }
+        .p_conn_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t interval, uint16_t latency,
+                   uint16_t timeout, tGATT_STATUS status) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, uint16_t interval, uint16_t latency,
+                             uint16_t timeout, tGATT_STATUS status) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->conn_updated_cb, static_cast<int>(conn_id),
+                                      interval, latency, timeout, status);
+                          },
+                          conn_id, interval, latency, timeout, status));
+                },
 
-    case BTA_GATTC_CONGEST_EVT:
-      HAL_CBACK(callbacks, client->congestion_cb, static_cast<int>(p_data->congest.conn_id),
-                p_data->congest.congested);
-      break;
+        .p_subrate_chg_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t subrate_factor,
+                   uint16_t latency, uint16_t cont_num, uint16_t timeout,
+                   tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, uint16_t subrate_factor, uint16_t latency,
+                             uint16_t cont_num, uint16_t timeout, tGATT_SUBRATE_MODE subrate_mode,
+                             tGATT_STATUS status) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->subrate_chg_cb, static_cast<int>(conn_id),
+                                      subrate_factor, latency, cont_num, timeout, subrate_mode,
+                                      status);
+                          },
+                          conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
+                          status));
+                },
 
-    case BTA_GATTC_PHY_UPDATE_EVT:
-      HAL_CBACK(callbacks, client->phy_updated_cb, static_cast<int>(p_data->phy_update.conn_id),
-                p_data->phy_update.tx_phy, p_data->phy_update.rx_phy, p_data->phy_update.status);
-      break;
-
-    case BTA_GATTC_CONN_UPDATE_EVT:
-      HAL_CBACK(callbacks, client->conn_updated_cb, static_cast<int>(p_data->conn_update.conn_id),
-                p_data->conn_update.interval, p_data->conn_update.latency,
-                p_data->conn_update.timeout, p_data->conn_update.status);
-      break;
-
-    case BTA_GATTC_SRVC_CHG_EVT:
-      HAL_CBACK(callbacks, client->service_changed_cb,
-                static_cast<int>(p_data->service_changed.conn_id));
-      break;
-
-    case BTA_GATTC_SUBRATE_CHG_EVT:
-      HAL_CBACK(callbacks, client->subrate_chg_cb, static_cast<int>(p_data->subrate_chg.conn_id),
-                p_data->subrate_chg.subrate_factor, p_data->subrate_chg.latency,
-                p_data->subrate_chg.cont_num, p_data->subrate_chg.timeout,
-                p_data->subrate_chg.subrate_mode, p_data->subrate_chg.status);
-      break;
-
-    case BTA_GATTC_CHARACTERISTICS_UNOFFLOADED_EVT:
-      HAL_CBACK(callbacks, client->characteristics_unoffloaded_cb,
-                static_cast<int>(p_data->characteristics_unoffloaded.conn_id),
-                static_cast<int>(p_data->characteristics_unoffloaded.session_id),
-                p_data->characteristics_unoffloaded.status);
-      break;
-
-    default:
-      log::error("Unhandled event ({})!", event);
-      break;
-  }
-}
-
-static void bta_gattc_cback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  log::debug("gatt client callback event:{} [{}]", gatt_client_event_text(event), event);
-  BtStatus status = btif_transfer_context(btif_gattc_upstreams_evt, (uint16_t)event, (char*)p_data,
-                                          sizeof(tBTA_GATTC), NULL);
-  ASSERTC(status, "Context transfer failed!", status);
-}
+        .p_characteristics_unoffloaded_cb =
+                [](tCONN_ID conn_id, uint32_t session_id, tGATT_STATUS status) {
+                  do_in_jni_thread(BindOnce(
+                          [](tCONN_ID conn_id, uint32_t session_id, tGATT_STATUS status) {
+                            auto callbacks = bt_gatt_callbacks;
+                            HAL_CBACK(callbacks, client->characteristics_unoffloaded_cb,
+                                      static_cast<int>(conn_id), static_cast<int>(session_id),
+                                      status);
+                          },
+                          conn_id, session_id, status));
+                },
+};
 
 void btm_read_rssi_cb(tBTM_STATUS status, int8_t rssi, RawAddress address) {
   if (status != tBTM_STATUS::BTM_SUCCESS) {
@@ -289,7 +352,7 @@ static BtStatus btif_gattc_register_app(const Uuid& uuid, std::string name, bool
   return do_in_main_thread(BindOnce(
           [](const Uuid& uuid, const std::string& name, bool eatt_support) {
             BTA_GATTC_AppRegister(
-                    name, bta_gattc_cback,
+                    name, &btif_gattc_callbacks,
                     base::Bind(
                             [](const Uuid& uuid, uint8_t client_id, uint8_t status) {
                               do_in_jni_thread(BindOnce(

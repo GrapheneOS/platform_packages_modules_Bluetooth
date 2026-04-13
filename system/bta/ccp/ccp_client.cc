@@ -47,6 +47,8 @@ class CcpClientImpl;
 extern std::unique_ptr<CcpClientImpl> instance;
 std::mutex instance_mutex;
 
+extern const tBTA_GATTC_CBACK ccp_callbacks;
+
 static constexpr std::size_t kCallEntrySize = 3;
 static constexpr uint8_t kMaxCallState = 0x06;
 static constexpr uint8_t kCallFlagsRfuMask = 0xF8;    // 11111000
@@ -66,26 +68,20 @@ static constexpr std::size_t kMinCallListItemPayloadSize = 3;
 class CcpClientImpl : public CcpClient {
 public:
   CcpClientImpl(CcpClientCallbacks* callbacks, base::Closure initCb) : callbacks_(callbacks) {
-    BTA_GATTC_AppRegister(
-            "ccp_client",
-            [](tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-              if (instance && p_data) {
-                instance->GattcCallback(event, p_data);
-              }
-            },
-            base::Bind(
-                    [](base::Closure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error("Failed to register CCP client app");
-                        return;
-                      }
-                      if (instance) {
-                        instance->gatt_if_ = client_id;
-                      }
-                      initCb.Run();
-                    },
-                    initCb),
-            true);
+    BTA_GATTC_AppRegister("ccp_client", &ccp_callbacks,
+                          base::Bind(
+                                  [](base::Closure initCb, uint8_t client_id, uint8_t status) {
+                                    if (status != GATT_SUCCESS) {
+                                      log::error("Failed to register CCP client app");
+                                      return;
+                                    }
+                                    if (instance) {
+                                      instance->gatt_if_ = client_id;
+                                    }
+                                    initCb.Run();
+                                  },
+                                  initCb),
+                          true);
   }
 
   ~CcpClientImpl() override = default;
@@ -170,38 +166,6 @@ public:
     dprintf(fd, "%s", stream.str().c_str());
   }
 
-  void GattcCallback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    log::verbose("event: {}", gatt_client_event_text(event));
-
-    switch (event) {
-      case BTA_GATTC_OPEN_EVT:
-        OnGattConnected(p_data->open);
-        break;
-      case BTA_GATTC_CLOSE_EVT:
-        OnGattDisconnected(p_data->close);
-        break;
-      case BTA_GATTC_SEARCH_CMPL_EVT:
-        OnSearchComplete(p_data->search_cmpl);
-        break;
-      case BTA_GATTC_NOTIF_EVT:
-        OnNotification(p_data->notify);
-        break;
-      case BTA_GATTC_ENC_CMPL_CB_EVT:
-        OnEncryptionComplete(p_data->enc_cmpl.remote_bda,
-                             get_security_client_interface().BTM_IsEncrypted(
-                                     p_data->enc_cmpl.remote_bda, BT_TRANSPORT_LE));
-        break;
-      case BTA_GATTC_SRVC_CHG_EVT:
-        OnServiceChangeEvent(p_data->service_changed.remote_bda);
-        break;
-      case BTA_GATTC_SRVC_DISC_DONE_EVT:
-        OnServiceDiscoveryDoneEvent(p_data->service_discovery_done.remote_bda);
-        break;
-      default:
-        break;
-    }
-  }
-
   static void OnGattReadStatic(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                                uint8_t* value, void* data) {
     if (instance) {
@@ -209,29 +173,31 @@ public:
     }
   }
 
-private:
+public:
   static constexpr uint16_t kInvalidGattHandle = 0x0000;
 
-  void OnGattConnected(const tBTA_GATTC_OPEN& evt) {
-    log::info("Connected to {}, conn_id {}", evt.remote_bda, evt.conn_id);
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF /*client_if*/,
+                       const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                       uint16_t /*mtu*/) {
+    log::info("Connected to {}, conn_id {}", remote_bda, conn_id);
 
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Connect failed for {}: {}", evt.remote_bda, gatt_status_text(evt.status));
-      callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
+    if (status != GATT_SUCCESS) {
+      log::error("Connect failed for {}: {}", remote_bda, gatt_status_text(status));
+      callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
       return;
     }
 
-    auto device = FindDevice(evt.remote_bda);
+    auto device = FindDevice(remote_bda);
     if (device) {
-      log::warn("Device {} already tracked, updating conn_id {}", evt.remote_bda, evt.conn_id);
-      device->conn_id = evt.conn_id;
+      log::warn("Device {} already tracked, updating conn_id {}", remote_bda, conn_id);
+      device->conn_id = conn_id;
     } else {
-      log::info("Adding new CcpDevice for {}", evt.remote_bda);
-      device = std::make_shared<CcpDevice>(evt.remote_bda);
-      device->conn_id = evt.conn_id;
+      log::info("Adding new CcpDevice for {}", remote_bda);
+      device = std::make_shared<CcpDevice>(remote_bda);
+      device->conn_id = conn_id;
       devices_.emplace_back(device);
     }
-    callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::CONNECTED);
+    callbacks_->OnConnectionState(remote_bda, ConnectionState::CONNECTED);
 
     if (get_security_client_interface().BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
       OnEncryptionComplete(device->addr, true);
@@ -248,17 +214,18 @@ private:
     }
   }
 
-  void OnGattDisconnected(const tBTA_GATTC_CLOSE& evt) {
-    log::info("Disconnected from {}", evt.remote_bda);
-    auto device = FindDevice(evt.remote_bda);
+  void OnGattDisconnected(tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+                          const RawAddress& remote_bda, tGATT_DISCONN_REASON /*reason*/) {
+    log::info("Disconnected from {}", remote_bda);
+    auto device = FindDevice(remote_bda);
     if (!device) {
-      log::warn("Disconnected from untracked device {}", evt.remote_bda);
+      log::warn("Disconnected from untracked device {}", remote_bda);
       return;
     }
 
     DoDisconnectCleanup(device);
     devices_.remove(device);
-    callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
+    callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
   }
 
   void OnEncryptionComplete(const RawAddress& bda, bool success) {
@@ -308,15 +275,14 @@ private:
     }
   }
 
-  void OnSearchComplete(const tBTA_GATTC_SEARCH_CMPL& evt) {
-    auto device = FindDevice(evt.conn_id);
+  void OnSearchComplete(tCONN_ID conn_id, tGATT_STATUS status) {
+    auto device = FindDevice(conn_id);
     if (!device) {
       return;
     }
 
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Service search failed for device {}: {}", device->addr,
-                 gatt_status_text(evt.status));
+    if (status != GATT_SUCCESS) {
+      log::error("Service search failed for device {}: {}", device->addr, gatt_status_text(status));
       BTA_GATTC_Close(device->conn_id);
       return;
     }
@@ -388,6 +354,7 @@ private:
     }
   }
 
+private:
   void DeregisterNotifications(const std::shared_ptr<CcpDevice>& device) {
     if (device->bearer_provider_name_handle != kInvalidGattHandle) {
       BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
@@ -492,15 +459,16 @@ private:
     }
   }
 
-  void ParseCcpIndication(const std::shared_ptr<CcpDevice>& device, const tBTA_GATTC_NOTIFY& evt) {
-    if (evt.handle == device->call_control_point_handle) {
-      if (evt.len < 3) {
-        log::error("Invalid CCP indication length: {}", evt.len);
+  void ParseCcpIndication(const std::shared_ptr<CcpDevice>& device, uint16_t handle, uint16_t len,
+                          const uint8_t* value) {
+    if (handle == device->call_control_point_handle) {
+      if (len < 3) {
+        log::error("Invalid CCP indication length: {}", len);
         return;
       }
-      uint8_t request_opcode = evt.value[0];
-      uint8_t call_index = evt.value[1];
-      auto result_code = static_cast<CallControlResultCode>(evt.value[2]);
+      uint8_t request_opcode = value[0];
+      uint8_t call_index = value[1];
+      auto result_code = static_cast<CallControlResultCode>(value[2]);
       callbacks_->OnCallControlResult(device->addr, request_opcode, call_index, result_code);
     }
   }
@@ -686,42 +654,44 @@ private:
     callbacks_->OnBearerUriSchemesSupportedChanged(device->addr, schemes);
   }
 
-  void OnNotification(const tBTA_GATTC_NOTIFY& evt) {
-    auto device = FindDevice(evt.conn_id);
+public:
+  void OnNotification(tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                      uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid) {
+    auto device = FindDevice(conn_id);
     if (!device) {
       return;
     }
 
-    if (!evt.is_notify) {
-      BTA_GATTC_SendIndConfirm(device->conn_id, evt.cid);
-      ParseCcpIndication(device, evt);
+    if (!is_notify) {
+      BTA_GATTC_SendIndConfirm(device->conn_id, cid);
+      ParseCcpIndication(device, handle, len, value);
       return;
     }
 
-    if (evt.handle == device->call_state_handle) {
-      ParseCallState(device, evt.value, evt.len);
-    } else if (evt.handle == device->status_flags_handle) {
-      ParseStatusFlags(device, evt.value, evt.len);
-    } else if (evt.handle == device->bearer_provider_name_handle) {
-      ParseBearerProviderName(device, evt.value, evt.len);
-    } else if (evt.handle == device->bearer_technology_handle) {
-      ParseBearerTechnology(device, evt.value, evt.len);
-    } else if (evt.handle == device->bearer_signal_strength_handle) {
-      ParseBearerSignalStrength(device, evt.value, evt.len);
-    } else if (evt.handle == device->bearer_list_current_calls_handle) {
-      ParseBearerListCurrentCalls(device, evt.value, evt.len);
-    } else if (evt.handle == device->termination_reason_handle) {
-      ParseTerminationReason(device, evt.value, evt.len);
-    } else if (evt.handle == device->incoming_call_handle) {
-      ParseIncomingCall(device, evt.value, evt.len);
-    } else if (evt.handle == device->incoming_call_target_bearer_uri_handle) {
-      ParseIncomingCallTarget(device, evt.value, evt.len);
-    } else if (evt.handle == device->call_friendly_name_handle) {
-      ParseCallFriendlyName(device, evt.value, evt.len);
-    } else if (evt.handle == device->bearer_uri_schemes_supported_list_handle) {
-      ParseBearerUriSchemesSupported(device, evt.value, evt.len);
+    if (handle == device->call_state_handle) {
+      ParseCallState(device, value, len);
+    } else if (handle == device->status_flags_handle) {
+      ParseStatusFlags(device, value, len);
+    } else if (handle == device->bearer_provider_name_handle) {
+      ParseBearerProviderName(device, value, len);
+    } else if (handle == device->bearer_technology_handle) {
+      ParseBearerTechnology(device, value, len);
+    } else if (handle == device->bearer_signal_strength_handle) {
+      ParseBearerSignalStrength(device, value, len);
+    } else if (handle == device->bearer_list_current_calls_handle) {
+      ParseBearerListCurrentCalls(device, value, len);
+    } else if (handle == device->termination_reason_handle) {
+      ParseTerminationReason(device, value, len);
+    } else if (handle == device->incoming_call_handle) {
+      ParseIncomingCall(device, value, len);
+    } else if (handle == device->incoming_call_target_bearer_uri_handle) {
+      ParseIncomingCallTarget(device, value, len);
+    } else if (handle == device->call_friendly_name_handle) {
+      ParseCallFriendlyName(device, value, len);
+    } else if (handle == device->bearer_uri_schemes_supported_list_handle) {
+      ParseBearerUriSchemesSupported(device, value, len);
     } else {
-      log::warn("Unhandled notification on handle 0x{:04x}", evt.handle);
+      log::warn("Unhandled notification on handle 0x{:04x}", handle);
     }
   }
 
@@ -826,6 +796,59 @@ private:
   CcpClientCallbacks* callbacks_;
   tGATT_IF gatt_if_ = 0;
   std::list<std::shared_ptr<CcpDevice>> devices_;
+};
+
+const tBTA_GATTC_CBACK ccp_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnServiceDiscoveryDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                  if (instance) {
+                    instance->OnNotification(conn_id, remote_bda, handle, len, value, is_notify,
+                                             cid);
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnEncryptionComplete(remote_bda,
+                                                   get_security_client_interface().BTM_IsEncrypted(
+                                                           remote_bda, BT_TRANSPORT_LE));
+                  }
+                },
 };
 
 std::unique_ptr<CcpClientImpl> instance = nullptr;

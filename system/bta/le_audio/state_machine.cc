@@ -546,7 +546,7 @@ public:
   }
 
   void ProcessGattCtpNotification(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
-                                  uint8_t* value, uint16_t len) {
+                                  const uint8_t* value, uint16_t len) {
     auto ntf = std::make_unique<struct bluetooth::le_audio::client_parser::ascs::ctp_ntf>();
 
     bool valid_notification = ParseAseCtpNotification(*ntf, len, value);
@@ -618,7 +618,7 @@ public:
     ase->data_path_state = state;
   }
 
-  void ProcessGattNotifEvent(uint8_t* value, uint16_t len, struct ase* ase,
+  void ProcessGattNotifEvent(const uint8_t* value, uint16_t len, struct ase* ase,
                              LeAudioDevice* leAudioDevice, LeAudioDeviceGroup* group) override {
     struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr arh;
 
@@ -2312,7 +2312,8 @@ private:
 
   void AseStateMachineProcessCodecConfigured(
           struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr& /*arh*/, struct ase* ase,
-          uint8_t* data, uint16_t len, LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+          const uint8_t* data, uint16_t len, LeAudioDeviceGroup* group,
+          LeAudioDevice* leAudioDevice) {
     if (!group) {
       log::error("leAudioDevice doesn't belong to any group");
 
@@ -3398,7 +3399,8 @@ private:
 
   void AseStateMachineProcessStreaming(
           struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr& /*arh*/, struct ase* ase,
-          uint8_t* data, uint16_t len, LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+          const uint8_t* data, uint16_t len, LeAudioDeviceGroup* group,
+          LeAudioDevice* leAudioDevice) {
     if (!group) {
       log::error("leAudioDevice doesn't belong to any group");
 

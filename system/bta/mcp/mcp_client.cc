@@ -45,6 +45,8 @@ extern std::unique_ptr<McpClientImpl> instance;
 constexpr int kGmcsServiceId = 0;
 std::mutex instance_mutex;
 
+extern const tBTA_GATTC_CBACK mcp_callbacks;
+
 /**
  * Overview:
  * This is the Media Control Profile client class. It handles GATT operations and
@@ -59,26 +61,20 @@ std::mutex instance_mutex;
 class McpClientImpl : public McpClient {
 public:
   McpClientImpl(McpClientCallbacks* callbacks, base::OnceClosure initCb) : callbacks_(callbacks) {
-    BTA_GATTC_AppRegister(
-            "mcp_client",
-            [](tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-              if (instance && p_data) {
-                instance->GattcCallback(event, p_data);
-              }
-            },
-            base::BindOnce(
-                    [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
-                      if (status != GATT_SUCCESS) {
-                        log::error("Failed to register MCP client app");
-                        return;
-                      }
-                      if (instance) {
-                        instance->gatt_if_ = client_id;
-                      }
-                      std::move(initCb).Run();
-                    },
-                    std::move(initCb)),
-            true);
+    BTA_GATTC_AppRegister("mcp_client", &mcp_callbacks,
+                          base::BindOnce(
+                                  [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
+                                    if (status != GATT_SUCCESS) {
+                                      log::error("Failed to register MCP client app");
+                                      return;
+                                    }
+                                    if (instance) {
+                                      instance->gatt_if_ = client_id;
+                                    }
+                                    std::move(initCb).Run();
+                                  },
+                                  std::move(initCb)),
+                          true);
   }
 
   ~McpClientImpl() override = default;
@@ -235,37 +231,6 @@ public:
   }
 
   // GATT event handlers
-  void GattcCallback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-    log::verbose("event: {}", gatt_client_event_text(event));
-
-    switch (event) {
-      case BTA_GATTC_OPEN_EVT:
-        OnGattConnected(p_data->open);
-        break;
-      case BTA_GATTC_CLOSE_EVT:
-        OnGattDisconnected(p_data->close);
-        break;
-      case BTA_GATTC_SEARCH_CMPL_EVT:
-        OnSearchComplete(p_data->search_cmpl);
-        break;
-      case BTA_GATTC_NOTIF_EVT:
-        OnNotification(p_data->notify);
-        break;
-      case BTA_GATTC_ENC_CMPL_CB_EVT:
-        OnEncryptionComplete(p_data->enc_cmpl.remote_bda,
-                             get_security_client_interface().BTM_IsEncrypted(
-                                     p_data->enc_cmpl.remote_bda, BT_TRANSPORT_LE));
-        break;
-      case BTA_GATTC_SRVC_CHG_EVT:
-        OnServiceChangeEvent(p_data->service_changed.remote_bda);
-        break;
-      case BTA_GATTC_SRVC_DISC_DONE_EVT:
-        OnServiceDiscoveryDoneEvent(p_data->service_discovery_done.remote_bda);
-        break;
-      default:
-        break;
-    }
-  }
 
   void OnCharacteristicRead(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                             uint8_t* value, void* /*data*/) {
@@ -314,36 +279,29 @@ public:
     }
   }
 
-private:
-  void StartOpportunisticConnect(const RawAddress& address) {
-    if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
-      return;
-    }
-    log::info("{}", address);
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_OPPORTUNISTIC);
-  }
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] tGATT_IF client_if,
+                       const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport,
+                       [[maybe_unused]] uint16_t mtu) {
+    log::info("Connected to {}, conn_id {}", remote_bda, conn_id);
 
-  void OnGattConnected(const tBTA_GATTC_OPEN& evt) {
-    log::info("Connected to {}, conn_id {}", evt.remote_bda, evt.conn_id);
-
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Connect failed for {}: {}", evt.remote_bda, gatt_status_text(evt.status));
-      callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
-      StartOpportunisticConnect(evt.remote_bda);
+    if (status != GATT_SUCCESS) {
+      log::error("Connect failed for {}: {}", remote_bda, gatt_status_text(status));
+      callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
+      StartOpportunisticConnect(remote_bda);
       return;
     }
 
-    auto device = FindDevice(evt.remote_bda);
+    auto device = FindDevice(remote_bda);
     if (device) {
-      log::warn("Device {} already tracked, updating conn_id {}", evt.remote_bda, evt.conn_id);
-      device->conn_id = evt.conn_id;
+      log::warn("Device {} already tracked, updating conn_id {}", remote_bda, conn_id);
+      device->conn_id = conn_id;
     } else {
-      log::info("Adding new McpDevice for {}", evt.remote_bda);
-      device = std::make_shared<McpDevice>(evt.remote_bda);
-      device->conn_id = evt.conn_id;
+      log::info("Adding new McpDevice for {}", remote_bda);
+      device = std::make_shared<McpDevice>(remote_bda);
+      device->conn_id = conn_id;
       devices_.emplace_back(device);
     }
-    callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::CONNECTED);
+    callbacks_->OnConnectionState(remote_bda, ConnectionState::CONNECTED);
 
     if (get_security_client_interface().BTM_IsEncrypted(device->addr, BT_TRANSPORT_LE)) {
       OnEncryptionComplete(device->addr, true);
@@ -358,18 +316,20 @@ private:
     }
   }
 
-  void OnGattDisconnected(const tBTA_GATTC_CLOSE& evt) {
-    log::info("Disconnected from {}", evt.remote_bda);
-    auto device = FindDevice(evt.remote_bda);
+  void OnGattDisconnected([[maybe_unused]] tCONN_ID conn_id, [[maybe_unused]] tGATT_STATUS status,
+                          [[maybe_unused]] tGATT_IF client_if, const RawAddress& remote_bda,
+                          [[maybe_unused]] tGATT_DISCONN_REASON reason) {
+    log::info("Disconnected from {}", remote_bda);
+    auto device = FindDevice(remote_bda);
     if (!device) {
-      log::warn("Disconnected from untracked device {}", evt.remote_bda);
+      log::warn("Disconnected from untracked device {}", remote_bda);
       return;
     }
 
     DoDisconnectCleanup(device);
     devices_.remove(device);
-    callbacks_->OnConnectionState(evt.remote_bda, ConnectionState::DISCONNECTED);
-    StartOpportunisticConnect(evt.remote_bda);
+    callbacks_->OnConnectionState(remote_bda, ConnectionState::DISCONNECTED);
+    StartOpportunisticConnect(remote_bda);
   }
 
   void OnEncryptionComplete(const RawAddress& bda, bool success) {
@@ -424,15 +384,14 @@ private:
     }
   }
 
-  void OnSearchComplete(const tBTA_GATTC_SEARCH_CMPL& evt) {
-    auto device = FindDevice(evt.conn_id);
+  void OnSearchComplete(tCONN_ID conn_id, tGATT_STATUS status) {
+    auto device = FindDevice(conn_id);
     if (!device) {
       return;
     }
 
-    if (evt.status != GATT_SUCCESS) {
-      log::error("Service search failed for device {}: {}", device->addr,
-                 gatt_status_text(evt.status));
+    if (status != GATT_SUCCESS) {
+      log::error("Service search failed for device {}: {}", device->addr, gatt_status_text(status));
       BTA_GATTC_Close(device->conn_id);
       return;
     }
@@ -554,13 +513,22 @@ private:
     }
   }
 
+private:
+  void StartOpportunisticConnect(const RawAddress& address) {
+    if (!com_android_bluetooth_flags_leaudio_peripheral_mcp_link_abstraction_layer()) {
+      return;
+    }
+    log::info("{}", address);
+    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_OPPORTUNISTIC);
+  }
+
   void ParseMcpIndication(const std::shared_ptr<McpDevice>& device, const Mcs& service,
-                          const tBTA_GATTC_NOTIFY& evt) {
-    if (evt.handle == service.media_control_point_handle) {
-      if (evt.len >= kMcpNotificationLen) {
-        uint8_t opcode = evt.value[kMcpNotificationOpcodeIndex];
+                          uint16_t handle, uint16_t len, const uint8_t* value) {
+    if (handle == service.media_control_point_handle) {
+      if (len >= kMcpNotificationLen) {
+        uint8_t opcode = value[kMcpNotificationOpcodeIndex];
         MediaControlResultCode result =
-                static_cast<MediaControlResultCode>(evt.value[kMcpNotificationResultIndex]);
+                static_cast<MediaControlResultCode>(value[kMcpNotificationResultIndex]);
         callbacks_->OnMediaControlResult(device->addr, service.id, opcode, result);
       }
     }
@@ -670,43 +638,46 @@ private:
     callbacks_->OnOpcodesSupportedChanged(device->addr, service.id, opcodes);
   }
 
-  void OnNotification(const tBTA_GATTC_NOTIFY& evt) {
-    auto device = FindDevice(evt.conn_id);
+public:
+  void OnNotification(tCONN_ID conn_id, [[maybe_unused]] const RawAddress& remote_bda,
+                      uint16_t handle, uint16_t len, const uint8_t* value, bool is_notify,
+                      uint16_t cid) {
+    auto device = FindDevice(conn_id);
     if (!device) {
       return;
     }
 
-    auto service = device->GetServiceByHandle(evt.handle);
+    auto service = device->GetServiceByHandle(handle);
     if (!service) {
       return;
     }
 
-    if (!evt.is_notify) {  // Indication
-      BTA_GATTC_SendIndConfirm(device->conn_id, evt.cid);
-      ParseMcpIndication(device, *service, evt);
+    if (!is_notify) {  // Indication
+      BTA_GATTC_SendIndConfirm(conn_id, cid);
+      ParseMcpIndication(device, *service, handle, len, value);
       return;
     }
 
-    if (evt.handle == service->media_player_name_handle) {
-      ParseMediaPlayerNameNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->track_changed_handle) {
+    if (handle == service->media_player_name_handle) {
+      ParseMediaPlayerNameNotification(device, *service, value, len);
+    } else if (handle == service->track_changed_handle) {
       ParseTrackChangedNotification(device, *service);
-    } else if (evt.handle == service->track_title_handle) {
-      ParseTrackTitleNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->track_duration_handle) {
-      ParseTrackDurationNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->track_position_handle) {
-      ParseTrackPositionNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->playback_speed_handle) {
-      ParsePlaybackSpeedNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->seeking_speed_handle) {
-      ParseSeekingSpeedNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->playing_order_handle) {
-      ParsePlayingOrderNotification(device, *service, evt.value, evt.len);
-    } else if (evt.handle == service->media_state_handle) {
-      ParseMediaStateNotification(device, *service, evt.value, evt.len);
+    } else if (handle == service->track_title_handle) {
+      ParseTrackTitleNotification(device, *service, value, len);
+    } else if (handle == service->track_duration_handle) {
+      ParseTrackDurationNotification(device, *service, value, len);
+    } else if (handle == service->track_position_handle) {
+      ParseTrackPositionNotification(device, *service, value, len);
+    } else if (handle == service->playback_speed_handle) {
+      ParsePlaybackSpeedNotification(device, *service, value, len);
+    } else if (handle == service->seeking_speed_handle) {
+      ParseSeekingSpeedNotification(device, *service, value, len);
+    } else if (handle == service->playing_order_handle) {
+      ParsePlayingOrderNotification(device, *service, value, len);
+    } else if (handle == service->media_state_handle) {
+      ParseMediaStateNotification(device, *service, value, len);
     } else {
-      log::warn("Unhandled notification on handle 0x{:04x}", evt.handle);
+      log::warn("Unhandled notification on handle 0x{:04x}", handle);
     }
   }
 
@@ -885,6 +856,59 @@ private:
   McpClientCallbacks* callbacks_;
   tGATT_IF gatt_if_ = 0;
   std::list<std::shared_ptr<McpDevice>> devices_;
+};
+
+const tBTA_GATTC_CBACK mcp_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnServiceDiscoveryDoneEvent(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
+                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                  if (instance) {
+                    instance->OnNotification(conn_id, remote_bda, handle, len, value, is_notify,
+                                             cid);
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnEncryptionComplete(remote_bda,
+                                                   get_security_client_interface().BTM_IsEncrypted(
+                                                           remote_bda, BT_TRANSPORT_LE));
+                  }
+                },
 };
 
 std::unique_ptr<McpClientImpl> instance = nullptr;

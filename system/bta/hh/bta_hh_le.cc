@@ -88,7 +88,7 @@ static const uint16_t bta_hh_uuid_to_rtp_type[BTA_LE_HID_RTP_UUID_MAX][2] = {
         {GATT_UUID_HID_BT_MOUSE_INPUT, BTA_HH_RPTT_INPUT},
         {GATT_UUID_BATTERY_LEVEL, BTA_HH_RPTT_INPUT}};
 
-static void bta_hh_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data);
+extern const tBTA_GATTC_CBACK bta_hh_le_callbacks;
 static void bta_hh_le_add_dev_bg_conn(tBTA_HH_DEV_CB* p_cb);
 static void bta_hh_process_cache_rpt(tBTA_HH_DEV_CB* p_cb, tBTA_HH_RPT_CACHE_ENTRY* p_rpt_cache,
                                      uint8_t num_rpt);
@@ -202,7 +202,7 @@ void bta_hh_le_enable(void) {
     bta_hh_cb.le_cb_index[xx] = BTA_HH_IDX_INVALID;
   }
 
-  BTA_GATTC_AppRegister("hid", bta_hh_gattc_callback,
+  BTA_GATTC_AppRegister("hid", &bta_hh_le_callbacks,
                         base::Bind([](tGATT_IF client_id, uint8_t r_status) {
                           tBTA_HH bta_hh;
                           bta_hh.status = BTHH_ERR;
@@ -1151,7 +1151,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
     return;
   }
 
-  log::verbose("BTA_GATTC_OPEN_EVT bda={} status={}", p_data->remote_bda, p_data->status);
+  log::verbose("bda={} status={}", p_data->remote_bda, p_data->status);
 
   if (p_data->status == GATT_SUCCESS) {
     p_cb->hid_handle = bta_hh_le_get_le_dev_hdl(p_cb->index);
@@ -1193,15 +1193,17 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
  *                  BTA HH internal event.
  *
  ******************************************************************************/
-static void bta_hh_le_close(const tBTA_GATTC_CLOSE& gattc_data) {
+static void bta_hh_le_close(tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+                            const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                            tGATT_DISCONN_REASON reason) {
   AclLinkSpec link_spec = {
-          .addrt = {.type = BLE_ADDR_PUBLIC, .bda = gattc_data.remote_bda},
+          .addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
           .transport = BT_TRANSPORT_LE,
   };
 
   tBTA_HH_DEV_CB* p_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
   if (p_cb == nullptr) {
-    log::warn("unknown device:{}", gattc_data.remote_bda);
+    log::warn("unknown device:{}", remote_bda);
     return;
   }
 
@@ -1210,7 +1212,7 @@ static void bta_hh_le_close(const tBTA_GATTC_CLOSE& gattc_data) {
 
   if (p_cb->hid_srvc.state == BTA_HH_SERVICE_CHANGED) {
     /* Service change would have already prompted a local disconnection */
-    log::warn("Disconnected after service changed indication:{}", gattc_data.remote_bda);
+    log::warn("Disconnected after service changed indication:{}", remote_bda);
     return;
   }
 
@@ -1227,8 +1229,8 @@ static void bta_hh_le_close(const tBTA_GATTC_CLOSE& gattc_data) {
                                             .layer_specific =
                                                     static_cast<uint16_t>(p_cb->hid_handle),
                                     },
-                            .conn_id = gattc_data.conn_id,
-                            .reason = gattc_data.reason,
+                            .conn_id = conn_id,
+                            .reason = reason,
                     },
     };
     bta_hh_sm_execute(p_cb, BTA_HH_GATT_CLOSE_EVT, &data);
@@ -1558,22 +1560,22 @@ void bta_hh_le_srvc_init(tBTA_HH_DEV_CB* p_dev_cb, uint16_t handle) {
  * Parameters:
  *
  ******************************************************************************/
-static void bta_hh_le_srvc_search_cmpl(tBTA_GATTC_SEARCH_CMPL* p_data) {
-  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(p_data->conn_id);
+static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
+  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(conn_id);
 
   /* service search exception or no HID service is supported on remote */
   if (p_dev_cb == NULL) {
     return;
   }
 
-  if (p_data->status != GATT_SUCCESS) {
-    log::error("Service discovery failed {}", p_data->status);
+  if (status != GATT_SUCCESS) {
+    log::error("Service discovery failed {}", status);
     p_dev_cb->status = BTHH_ERR_SDP;
     bta_hh_le_api_disc_act(p_dev_cb);
     return;
   }
 
-  const std::list<gatt::Service>* services = BTA_GATTC_GetServices(p_data->conn_id);
+  const std::list<gatt::Service>* services = BTA_GATTC_GetServices(conn_id);
   const gatt::Service* hogp_service = nullptr;
   const gatt::Service* gap_service = nullptr;
   const gatt::Service* scp_service = nullptr;
@@ -1658,21 +1660,22 @@ static void bta_hh_le_srvc_search_cmpl(tBTA_GATTC_SEARCH_CMPL* p_data) {
  * Parameters:
  *
  ******************************************************************************/
-static void bta_hh_le_input_rpt_notify(tBTA_GATTC_NOTIFY* p_data) {
-  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(p_data->conn_id);
+static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*remote_bda*/,
+                                       uint16_t handle, uint16_t len, const uint8_t* value,
+                                       bool /*is_notify*/, uint16_t /*cid*/) {
+  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(conn_id);
   uint8_t* p_buf;
   tBTA_HH_LE_RPT* p_rpt;
 
   if (p_dev_cb == NULL) {
-    log::error("Unknown device, conn_id: 0x{:04x}", p_data->conn_id);
+    log::error("Unknown device, conn_id: 0x{:04x}", conn_id);
     return;
   }
 
-  const gatt::Characteristic* p_char =
-          BTA_GATTC_GetCharacteristic(p_dev_cb->conn_id, p_data->handle);
+  const gatt::Characteristic* p_char = BTA_GATTC_GetCharacteristic(p_dev_cb->conn_id, handle);
   if (p_char == NULL) {
     log::error("Unknown Characteristic, conn_id:0x{:04x}, handle:0x{:04x}", p_dev_cb->conn_id,
-               p_data->handle);
+               handle);
     return;
   }
 
@@ -1689,19 +1692,20 @@ static void bta_hh_le_input_rpt_notify(tBTA_GATTC_NOTIFY* p_data) {
   log::verbose("report ID: {}", p_rpt->rpt_id);
 
   /* need to append report ID to the head of data */
+  uint16_t data_len = len;
   if (p_rpt->rpt_id != 0) {
-    p_buf = (uint8_t*)osi_malloc(p_data->len + 1);
+    p_buf = (uint8_t*)osi_malloc(data_len + 1);
 
     p_buf[0] = p_rpt->rpt_id;
-    memcpy(&p_buf[1], p_data->value, p_data->len);
-    ++p_data->len;
+    memcpy(&p_buf[1], value, data_len);
+    ++data_len;
   } else {
-    p_buf = p_data->value;
+    p_buf = const_cast<uint8_t*>(value);
   }
 
-  bta_hh_co_data((uint8_t)p_dev_cb->hid_handle, p_buf, p_data->len);
+  bta_hh_co_data((uint8_t)p_dev_cb->hid_handle, p_buf, data_len);
 
-  if (p_buf != p_data->value) {
+  if (p_buf != value) {
     osi_free(p_buf);
   }
 }
@@ -2194,7 +2198,10 @@ void bta_hh_le_remove_dev_bg_conn(tBTA_HH_DEV_CB* p_dev_cb) {
   bta_hh_le_deregister_input_notif(p_dev_cb);
 }
 
-static void bta_hh_le_service_changed(AclLinkSpec link_spec) {
+static void bta_hh_le_service_changed(const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+  AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
+                           .transport = BT_TRANSPORT_LE};
+
   tBTA_HH_DEV_CB* p_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
   if (p_cb == nullptr) {
     log::warn("Received close event with unknown device:{}", link_spec);
@@ -2226,7 +2233,9 @@ static void bta_hh_le_service_changed(AclLinkSpec link_spec) {
   bta_hh_sm_execute(p_cb, BTA_HH_GATT_CLOSE_EVT, &data);
 }
 
-static void bta_hh_le_service_discovery_done(AclLinkSpec link_spec) {
+static void bta_hh_le_service_discovery_done(const RawAddress& remote_bda) {
+  AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
+                           .transport = BT_TRANSPORT_LE};
   tBTA_HH_DEV_CB* p_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
   if (p_cb == nullptr) {
     log::warn("unknown device:{}", link_spec);
@@ -2260,59 +2269,44 @@ static void bta_hh_le_service_discovery_done(AclLinkSpec link_spec) {
  * Parameters:
  *
  ******************************************************************************/
-static void bta_hh_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  tBTA_HH_DEV_CB* p_dev_cb;
-  AclLinkSpec link_spec = {.addrt.type = BLE_ADDR_PUBLIC, .transport = BT_TRANSPORT_LE};
-
-  log::verbose("event:{}", gatt_client_event_text(event));
-  if (p_data == NULL) {
-    return;
-  }
-
-  switch (event) {
-    case BTA_GATTC_OPEN_EVT: /* 2 */
-      link_spec.addrt.bda = p_data->open.remote_bda;
-      link_spec.transport = p_data->open.transport;
-      p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
-      if (p_dev_cb) {
-        bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_OPEN_EVT, (tBTA_HH_DATA*)&p_data->open);
-      }
-      break;
-
-    case BTA_GATTC_CLOSE_EVT: /* 5 */
-      bta_hh_le_close(p_data->close);
-      break;
-
-    case BTA_GATTC_SEARCH_CMPL_EVT: /* 6 */
-      bta_hh_le_srvc_search_cmpl(&p_data->search_cmpl);
-      break;
-
-    case BTA_GATTC_NOTIF_EVT: /* 10 */
-      bta_hh_le_input_rpt_notify(&p_data->notify);
-      break;
-
-    case BTA_GATTC_SRVC_CHG_EVT:
-      link_spec.addrt.bda = p_data->service_changed.remote_bda;
-      bta_hh_le_service_changed(link_spec);
-      break;
-
-    case BTA_GATTC_SRVC_DISC_DONE_EVT:
-      link_spec.addrt.bda = p_data->service_discovery_done.remote_bda;
-      bta_hh_le_service_discovery_done(link_spec);
-      break;
-
-    case BTA_GATTC_ENC_CMPL_CB_EVT: /* 17 */
-      link_spec.addrt.bda = p_data->enc_cmpl.remote_bda;
-      p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
-      if (p_dev_cb) {
-        bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_ENC_CMPL_EVT, (tBTA_HH_DATA*)&p_data->enc_cmpl);
-      }
-      break;
-
-    default:
-      break;
-  }
-}
+const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
+                                           .transport = transport};
+                  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
+                  if (p_dev_cb) {
+                    tBTA_GATTC_OPEN open = {
+                            .status = status,
+                            .conn_id = conn_id,
+                            .client_if = client_if,
+                            .remote_bda = remote_bda,
+                            .transport = transport,
+                            .mtu = mtu,
+                    };
+                    bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_OPEN_EVT, (tBTA_HH_DATA*)&open);
+                  }
+                },
+        .p_close_cb = bta_hh_le_close,
+        .p_search_cmpl_cb = bta_hh_le_srvc_search_cmpl,
+        .p_srvc_disc_done_cb = bta_hh_le_service_discovery_done,
+        .p_notif_cb = bta_hh_le_input_rpt_notify,
+        .p_srvc_chg_cb = bta_hh_le_service_changed,
+        .p_enc_cmpl_cb =
+                [](tGATT_IF client_if, const RawAddress& remote_bda) {
+                  AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
+                                           .transport = BT_TRANSPORT_LE};
+                  tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
+                  if (p_dev_cb) {
+                    tBTA_HH_ENC_CMPL_CB enc_cmpl = {
+                            .client_if = client_if,
+                            .remote_bda = remote_bda,
+                    };
+                    bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_ENC_CMPL_EVT, (tBTA_HH_DATA*)&enc_cmpl);
+                  }
+                },
+};
 
 /*******************************************************************************
  *

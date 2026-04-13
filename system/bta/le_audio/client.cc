@@ -227,7 +227,7 @@ struct formatter<AudioState> : ostream_formatter {};
 }  // namespace std
 
 namespace {
-void le_audio_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data);
+extern const tBTA_GATTC_CBACK le_audio_gattc_callbacks;
 
 static void le_audio_health_status_callback(const RawAddress& addr, int group_id,
                                             LeAudioHealthBasedAction action);
@@ -320,7 +320,7 @@ public:
     leAudioHealthStatus_->RegisterCallback(base::BindRepeating(le_audio_health_status_callback));
 
     BTA_GATTC_AppRegister(
-            "le_audio", le_audio_gattc_callback,
+            "le_audio", &le_audio_gattc_callbacks,
             base::BindOnce(
                     [](base::OnceClosure initCb, uint8_t client_id, uint8_t status) {
                       if (status != GATT_SUCCESS) {
@@ -2369,14 +2369,14 @@ public:
     }
   }
 
-  void handleInitialCtpCccRead(LeAudioDevice* leAudioDevice, uint16_t len, uint8_t* value) {
+  void handleInitialCtpCccRead(LeAudioDevice* leAudioDevice, uint16_t len, const uint8_t* value) {
     if (len != 2) {
       log::error("Could not read CCC for {}, disconnecting", leAudioDevice->address_);
       instance->Disconnect(leAudioDevice->address_);
       return;
     }
 
-    uint16_t val = *(uint16_t*)value;
+    uint16_t val = *(const uint16_t*)value;
     if (val == 0) {
       log::warn("{} forgot CCC values. Re-subscribing", leAudioDevice->address_);
       RegisterKnownNotifications(leAudioDevice, false, true);
@@ -2390,7 +2390,7 @@ public:
   /* This is a generic read/notify/indicate handler for gatt. Here messages
    * are dispatched to correct elements e.g. ASEs, PACs, audio locations etc.
    */
-  void LeAudioCharValueHandle(tCONN_ID conn_id, uint16_t hdl, uint16_t len, uint8_t* value,
+  void LeAudioCharValueHandle(tCONN_ID conn_id, uint16_t hdl, uint16_t len, const uint8_t* value,
                               bool notify = false) {
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByConnId(conn_id);
     struct ase* ase;
@@ -2832,8 +2832,7 @@ public:
       leAudioDevice->UpdateDeviceAllowlistFlag();
     }
     if (get_security_client_interface().BTM_SecIsLeSecurityPending(address)) {
-      /* if security collision happened, wait for encryption done
-       * (BTA_GATTC_ENC_CMPL_CB_EVT) */
+      /* if security collision happened, wait for encryption done p_enc_cmpl_cb */
       return;
     }
 
@@ -7099,77 +7098,93 @@ static void le_audio_health_status_callback(const RawAddress& addr, int group_id
   }
 }
 
-/* This is a generic callback method for gatt client which handles every client
- * application events.
- */
-void le_audio_gattc_callback(tBTA_GATTC_EVT event, tBTA_GATTC* p_data) {
-  if (!p_data || !instance) {
-    return;
-  }
-
-  log::info("event = {}", gatt_client_event_text(event));
-
-  switch (event) {
-    case BTA_GATTC_NOTIF_EVT:
-      instance->LeAudioCharValueHandle(p_data->notify.conn_id, p_data->notify.handle,
-                                       p_data->notify.len,
-                                       static_cast<uint8_t*>(p_data->notify.value), true);
-
-      if (!p_data->notify.is_notify) {
-        BTA_GATTC_SendIndConfirm(p_data->notify.conn_id, p_data->notify.handle);
-      }
-
-      break;
-
-    case BTA_GATTC_OPEN_EVT:
-      instance->OnGattConnected(p_data->open.status, p_data->open.conn_id, p_data->open.client_if,
-                                p_data->open.remote_bda, p_data->open.transport, p_data->open.mtu);
-      break;
-
-    case BTA_GATTC_ENC_CMPL_CB_EVT: {
-      tBTM_STATUS encryption_status;
-      if (get_security_client_interface().BTM_IsEncrypted(p_data->enc_cmpl.remote_bda,
-                                                              BT_TRANSPORT_LE)) {
-        encryption_status = tBTM_STATUS::BTM_SUCCESS;
-      } else {
-        encryption_status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
-      }
-      instance->OnEncryptionComplete(p_data->enc_cmpl.remote_bda, encryption_status);
-    } break;
-
-    case BTA_GATTC_CLOSE_EVT:
-      instance->OnGattDisconnected(p_data->close.conn_id, p_data->close.client_if,
-                                   p_data->close.remote_bda, p_data->close.reason);
-      break;
-
-    case BTA_GATTC_SEARCH_CMPL_EVT:
-      instance->OnServiceSearchComplete(p_data->search_cmpl.conn_id, p_data->search_cmpl.status);
-      break;
-
-    case BTA_GATTC_SRVC_DISC_DONE_EVT:
-      instance->OnGattServiceDiscoveryDone(p_data->service_discovery_done.remote_bda);
-      break;
-
-    case BTA_GATTC_SRVC_CHG_EVT:
-      instance->OnServiceChangeEvent(p_data->service_changed.remote_bda);
-      break;
-    case BTA_GATTC_CFG_MTU_EVT:
-      instance->OnMtuChanged(p_data->cfg_mtu.conn_id, p_data->cfg_mtu.mtu);
-      break;
-    case BTA_GATTC_PHY_UPDATE_EVT:
-      instance->OnPhyUpdate(p_data->phy_update.conn_id, p_data->phy_update.tx_phy,
-                            p_data->phy_update.rx_phy, p_data->phy_update.status);
-      break;
-    case BTA_GATTC_CONN_UPDATE_EVT:
-      instance->OnConnParameterUpdate(p_data->conn_update.conn_id, p_data->conn_update.status);
-      break;
-    case BTA_GATTC_SUBRATE_CHG_EVT:
-      instance->OnSubrateChanged(p_data->subrate_chg.conn_id, p_data->subrate_chg.status);
-      break;
-    default:
-      break;
-  }
-}
+const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
+        .p_open_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
+                                              mtu);
+                  }
+                },
+        .p_close_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                   const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
+                   tGATT_DISCONN_REASON reason) {
+                  if (instance) {
+                    instance->OnGattDisconnected(conn_id, client_if, remote_bda, reason);
+                  }
+                },
+        .p_search_cmpl_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnServiceSearchComplete(conn_id, status);
+                  }
+                },
+        .p_srvc_disc_done_cb =
+                [](const RawAddress& remote_bda) {
+                  if (instance) {
+                    instance->OnGattServiceDiscoveryDone(remote_bda);
+                  }
+                },
+        .p_notif_cb =
+                [](tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
+                   uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid) {
+                  if (instance) {
+                    instance->LeAudioCharValueHandle(conn_id, handle, len, value, true);
+                    if (!is_notify) {
+                      BTA_GATTC_SendIndConfirm(conn_id, cid);
+                    }
+                  }
+                },
+        .p_srvc_chg_cb =
+                [](const RawAddress& remote_bda, tCONN_ID /*conn_id*/) {
+                  if (instance) {
+                    instance->OnServiceChangeEvent(remote_bda);
+                  }
+                },
+        .p_enc_cmpl_cb =
+                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                  if (instance) {
+                    tBTM_STATUS encryption_status;
+                    if (get_security_client_interface().BTM_IsEncrypted(remote_bda,
+                                                                        BT_TRANSPORT_LE)) {
+                      encryption_status = tBTM_STATUS::BTM_SUCCESS;
+                    } else {
+                      encryption_status = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
+                    }
+                    instance->OnEncryptionComplete(remote_bda, encryption_status);
+                  }
+                },
+        .p_cfg_mtu_cb =
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, uint16_t mtu) {
+                  if (instance) {
+                    instance->OnMtuChanged(conn_id, mtu);
+                  }
+                },
+        .p_phy_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
+                   tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnPhyUpdate(conn_id, tx_phys, rx_phys, status);
+                  }
+                },
+        .p_conn_update_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t /*interval*/,
+                   uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnConnParameterUpdate(conn_id, status);
+                  }
+                },
+        .p_subrate_chg_cb =
+                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t /*subrate_factor*/,
+                   uint16_t /*latency*/, uint16_t /*cont_num*/, uint16_t /*timeout*/,
+                   tGATT_SUBRATE_MODE /*subrate_mode*/, tGATT_STATUS status) {
+                  if (instance) {
+                    instance->OnSubrateChanged(conn_id, status);
+                  }
+                },
+};
 
 class LeAudioStateMachineHciCallbacksImpl : public CigCallbacks {
 public:
