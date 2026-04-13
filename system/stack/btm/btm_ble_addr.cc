@@ -151,16 +151,6 @@ static bool btm_ble_match_random_bda(void* data, void* context) {
  * matched to.
  */
 BtmDevice* btm_ble_resolve_random_addr(const RawAddress& random_bda) {
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
-      return nullptr;
-    }
-
-    list_node_t* n = list_foreach(BtmSecurity::Get().sec_dev_rec_, btm_ble_match_random_bda,
-                                  (void*)&random_bda);
-    return (n == nullptr) ? (nullptr) : (static_cast<BtmDevice*>(list_node(n)));
-  }
-
   if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }
@@ -168,7 +158,6 @@ BtmDevice* btm_ble_resolve_random_addr(const RawAddress& random_bda) {
   return BtmSecurity::Get().for_each_dev_rec(btm_ble_match_random_bda, (void*)&random_bda);
 }
 
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
 static bool match_identity_addr(BtmDevice* p_device, const RawAddress& bd_addr, uint8_t addr_type) {
   if (p_device->ble.identity_address_with_type.bda != bd_addr) {
     return false;
@@ -188,29 +177,7 @@ static bool match_identity_addr(BtmDevice* p_device, const RawAddress& bd_addr, 
  *  address mapping between pseudo address and real connection address
  ******************************************************************************/
 /** Find the security record whose LE identity address is matching */
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-static BtmDevice* btm_find_dev_by_identity_addr_(const RawAddress& bd_addr, uint8_t addr_type) {
-  if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
-    return nullptr;
-  }
-
-  list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-  for (list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_); node != end;
-       node = list_next(node)) {
-    BtmDevice* p_device = static_cast<BtmDevice*>(list_node(node));
-    if (match_identity_addr(p_device, bd_addr, addr_type)) {
-      return p_device;
-    }
-  }
-
-  return nullptr;
-}
-
 static BtmDevice* btm_find_dev_by_identity_addr(const RawAddress& bd_addr, uint8_t addr_type) {
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    return btm_find_dev_by_identity_addr_(bd_addr, addr_type);
-  }
-
   if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }

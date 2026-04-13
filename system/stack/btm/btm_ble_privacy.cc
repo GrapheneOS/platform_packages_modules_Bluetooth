@@ -284,11 +284,7 @@ void btm_ble_clear_resolving_list_complete(bluetooth::hci::CommandCompleteView v
 
     log::verbose("resolving_list_avail_size={}", btm_cb.ble_ctr_cb.resolving_list_avail_size);
 
-    if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-      list_foreach(BtmSecurity::Get().sec_dev_rec_, clear_resolving_list_bit, NULL);
-    } else {
-      BtmSecurity::Get().for_each_dev_rec(clear_resolving_list_bit, NULL);
-    }
+    BtmSecurity::Get().for_each_dev_rec(clear_resolving_list_bit, NULL);
   }
 }
 
@@ -695,16 +691,6 @@ static bool is_peer_identity_key_valid(const BtmDevice& device) {
 
 static Octet16 get_local_irk() { return BtmSecurity::Get().devcb_.id_keys.irk; }
 
-static bool count_resolving_list_entries(void* data, void* context) {
-  uint16_t* count = (uint16_t*)context;
-
-  BtmDevice* p_device = static_cast<BtmDevice*>(data);
-  if (p_device->ble.in_controller_list & BTM_RESOLVING_LIST_BIT) {
-    *count = *count + 1;
-  }
-  return true;
-}
-
 void btm_ble_resolving_list_load_dev(BtmDevice& device) {
   if (btm_cb.ble_ctr_cb.privacy_mode < BTM_PRIVACY_1_2) {
     log::debug("Privacy 1.2 is not enabled");
@@ -749,15 +735,11 @@ void btm_ble_resolving_list_load_dev(BtmDevice& device) {
   }
 
   uint16_t count = 1; /* we use 1 entry for local controller */
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_foreach(BtmSecurity::Get().sec_dev_rec_, count_resolving_list_entries, &count);
-  } else {
-    count += std::count_if(BtmSecurity::Get().device_records_.begin(),
-                           BtmSecurity::Get().device_records_.end(), [](const BtmDevice& dev) {
-                             return dev.IsInitialized() &&
-                                    dev.ble.in_controller_list & BTM_RESOLVING_LIST_BIT;
-                           });
-  }
+  count += std::count_if(BtmSecurity::Get().device_records_.begin(),
+                         BtmSecurity::Get().device_records_.end(), [](const BtmDevice& dev) {
+                           return dev.IsInitialized() &&
+                                  dev.ble.in_controller_list & BTM_RESOLVING_LIST_BIT;
+                         });
 
   if (count + 1 > resolving_list_size) {
     log::warn("Le Address Resolution list is full! size:{}", count);

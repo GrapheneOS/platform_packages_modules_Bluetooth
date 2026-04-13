@@ -190,40 +190,24 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_allocate_dev_rec__all) {
   const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
 
   // Fill up the records
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
-      ASSERT_EQ(i, list_length(::BtmSecurity::Get().sec_dev_rec_));
-      p_devices[i] = btm_sec_allocate_dev_rec(bd_addr);
-      ASSERT_NE(nullptr, p_devices[i]);
-    }
-  } else {
-    for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
-      p_devices[i] = btm_sec_allocate_dev_rec(bd_addr);
-    }
+  for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
+    p_devices[i] = btm_sec_allocate_dev_rec(bd_addr);
   }
 
   // Second pass up the records
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
-      ASSERT_EQ(kBtmSecMaxDeviceRecords, list_length(::BtmSecurity::Get().sec_dev_rec_));
-      p_devices[i] = btm_sec_allocate_dev_rec(bd_addr);
-      ASSERT_NE(nullptr, p_devices[i]);
-    }
-  } else {
-    for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
-      /**
-       * Since we are now using BtmSecurity::Get().device_records_ as static array, so
-       * there will be no deletion/creation of records, and hence the addresses will be the same.
-       * So, need to store the timestamp, before the second allocation of record (or clean and
-       * re-allocate in this case) and then see whether the timestamp has changed.
-       */
-      auto timestamp = p_devices[i]->timestamp;
+  for (size_t i = 0; i < kBtmSecMaxDeviceRecords; i++) {
+    /**
+     * Since we are now using BtmSecurity::Get().device_records_ as static array, so
+     * there will be no deletion/creation of records, and hence the addresses will be the same.
+     * So, need to store the timestamp, before the second allocation of record (or clean and
+     * re-allocate in this case) and then see whether the timestamp has changed.
+     */
+    auto timestamp = p_devices[i]->timestamp;
 
-      BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
-      ASSERT_NE(nullptr, p_device);               // must be a valid entry
-      ASSERT_NE(timestamp, p_device->timestamp);  // should be a new record
-      p_devices[i] = p_device;
-    }
+    BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+    ASSERT_NE(nullptr, p_device);               // must be a valid entry
+    ASSERT_NE(timestamp, p_device->timestamp);  // should be a new record
+    p_devices[i] = p_device;
   }
 
   // NOTE: The memory allocated for each record is automatically

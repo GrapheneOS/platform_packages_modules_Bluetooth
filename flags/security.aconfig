@@ -42,16 +42,6 @@ flag {
 }
 
 flag {
-    name: "use_array_instead_list_in_sec_dev_rec"
-    namespace: "bluetooth"
-    description: "Use array instead of list in security device record"
-    bug: "444620685"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "prevent_jw_auto_accept"
     namespace: "bluetooth"
     description: "LE Just Works pairing must not be auto-approved even if the local IO capabilities are limited"

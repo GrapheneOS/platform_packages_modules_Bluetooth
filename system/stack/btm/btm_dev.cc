@@ -65,14 +65,9 @@ static void wipe_secrets_and_remove(BtmDevice* p_device) {
   }
   p_device->sec_rec.link_key.fill(0);
   memset(&p_device->sec_rec.ble_keys, 0, sizeof(tBTM_SEC_BLE_KEYS));
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_remove(BtmSecurity::Get().sec_dev_rec_, p_device);
-  } else {
-    // As p_device is a pointer to element of BtmSecurity::Get().device_records_, we don't
-    // need to process the complete array to find and remove. This is safe.
-    if (p_device != nullptr) {
-      *p_device = {};
-    }
+
+  if (p_device != nullptr) {
+    *p_device = {};
   }
 }
 
@@ -412,25 +407,12 @@ static BtmDevice* btm_find_dev_by_handle_(uint16_t handle) {
     return nullptr;
   }
 
-  if (com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    // Get the security device record with matching handle, and return directly.
-    if (!BtmSecurity::Get().IsSecCBInitialized()) {
-      return nullptr;
-    }
-
-    return BtmSecurity::Get().for_each_dev_rec(is_handle_equal, &handle);
-  }
-
-  if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
+  // Get the security device record with matching handle, and return directly.
+  if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }
 
-  list_node_t* n = list_foreach(BtmSecurity::Get().sec_dev_rec_, is_handle_equal, &handle);
-  if (n) {
-    return static_cast<BtmDevice*>(list_node(n));
-  }
-
-  return nullptr;
+  return BtmSecurity::Get().for_each_dev_rec(is_handle_equal, &handle);
 }
 
 const BtmDevice* btm_find_dev_by_handle(uint16_t handle) { return btm_find_dev_by_handle_(handle); }
@@ -477,36 +459,7 @@ static bool is_rpa_unresolvable(void* data, void* context) {
  * Returns          Pointer to the record or NULL
  *
  ******************************************************************************/
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-static BtmDevice* find_dev_from_list(const RawAddress& bd_addr) {
-  if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
-    return nullptr;
-  }
-
-  // Find by matching identity address or pseudo address.
-  list_node_t* n = list_foreach(BtmSecurity::Get().sec_dev_rec_,
-                                is_not_same_identity_or_pseudo_address, (void*)&bd_addr);
-  if (n != nullptr) {
-    return static_cast<BtmDevice*>(list_node(n));
-  }
-
-  // If not found by matching identity address or pseudo address, find by RPA
-  n = list_foreach(BtmSecurity::Get().sec_dev_rec_, is_rpa_unresolvable, (void*)&bd_addr);
-  if (n != nullptr) {
-    BtmDevice* p_device = static_cast<BtmDevice*>(list_node(n));
-    log::warn("Found via address resolution bd_addr:{}, pseudo_addr:{}, identity_addr:{}", bd_addr,
-              p_device->ble.pseudo_addr, p_device->bd_addr);
-    return p_device;
-  }
-
-  return nullptr;
-}
-
 static BtmDevice* find_dev(const RawAddress& bd_addr) {
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    return find_dev_from_list(bd_addr);  // finds device from sec_dev_rec list
-  }
-
   if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }
@@ -555,25 +508,11 @@ static bool has_lenc_and_address_is_equal(void* data, void* context) {
  *
  ******************************************************************************/
 static BtmDevice* find_dev_with_lenc(const RawAddress& bd_addr) {
-  if (com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    if (!BtmSecurity::Get().IsSecCBInitialized()) {
-      return nullptr;
-    }
-
-    return BtmSecurity::Get().for_each_dev_rec(has_lenc_and_address_is_equal, (void*)&bd_addr);
-  }
-
-  if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
+  if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }
 
-  list_node_t* n = list_foreach(BtmSecurity::Get().sec_dev_rec_, has_lenc_and_address_is_equal,
-                                (void*)&bd_addr);
-  if (n) {
-    return static_cast<BtmDevice*>(list_node(n));
-  }
-
-  return NULL;
+  return BtmSecurity::Get().for_each_dev_rec(has_lenc_and_address_is_equal, (void*)&bd_addr);
 }
 
 const BtmDevice* btm_find_dev_with_lenc(const RawAddress& bd_addr) {
@@ -597,72 +536,54 @@ BtmDevice* btm_get_dev_with_lenc(const RawAddress& bd_addr) {
  * Returns          none
  *
  ******************************************************************************/
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-static void consolidate_dev(BtmDevice* p_target, BtmDevice* p_device) {
-  BtmDevice temp_dev = *p_target;
-
-  if (p_device->bd_addr != p_target->bd_addr) {
-    /* an RPA device entry is a duplicate of the target record */
-    if (btm_ble_addr_resolvable(p_device->bd_addr, p_target)) {
-      if (p_target->ble.pseudo_addr == p_device->bd_addr) {
-        log::warn("Having a duplicate RPA device entry for {}", p_device->bd_addr);
-        p_target->ble.SetAddressType(p_device->ble.AddressType());
-        p_target->device_type |= p_device->device_type;
-
-        /* remove the combined record */
-        wipe_secrets_and_remove(p_device);
-      }
-    }
-    return;
-  }
-
-  log::info("Consolidating records for {}", p_device->bd_addr);
-
-  *p_target = *p_device;
-  p_target->ble = temp_dev.ble;
-  p_target->sec_rec.ble_keys = temp_dev.sec_rec.ble_keys;
-  p_target->ble_hci_handle = temp_dev.ble_hci_handle;
-  p_target->sec_rec.enc_key_size = temp_dev.sec_rec.enc_key_size;
-  p_target->sec_rec.le_enc_key_size = temp_dev.sec_rec.le_enc_key_size;
-  p_target->ppcp = temp_dev.ppcp;
-
-  if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
-    p_target->has_app_pref_conn_params = temp_dev.has_app_pref_conn_params;
-    p_target->app_pref_conn_params = temp_dev.app_pref_conn_params;
-  }
-
-  p_target->device_type |= temp_dev.device_type;
-  p_target->sec_rec.sec_flags |= temp_dev.sec_rec.sec_flags;
-
-  p_target->sec_rec.bredr_sc_enc_reason = temp_dev.sec_rec.bredr_sc_enc_reason;
-  p_target->sec_rec.bond_type = temp_dev.sec_rec.bond_type;
-
-  /* remove the combined record */
-  wipe_secrets_and_remove(p_device);
-  // p_device gets freed in list_remove, we should not  access it further
-}
-
 void btm_consolidate_dev(BtmDevice* p_target) {
-  if (com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    for (BtmDevice& device : BtmSecurity::Get().device_records_) {
-      if (device.IsInitialized() && (p_target != &device)) {
-        consolidate_dev(p_target, &device);
+  for (BtmDevice& device : BtmSecurity::Get().device_records_) {
+    if (!device.IsInitialized() || (p_target == &device)) {
+      continue;
+    }
+
+    BtmDevice* p_device = &device;
+    BtmDevice temp_dev = *p_target;
+
+    if (p_device->bd_addr != p_target->bd_addr) {
+      /* an RPA device entry is a duplicate of the target record */
+      if (btm_ble_addr_resolvable(p_device->bd_addr, p_target)) {
+        if (p_target->ble.pseudo_addr == p_device->bd_addr) {
+          log::warn("Having a duplicate RPA device entry for {}", p_device->bd_addr);
+          p_target->ble.SetAddressType(p_device->ble.AddressType());
+          p_target->device_type |= p_device->device_type;
+
+          /* remove the combined record */
+          wipe_secrets_and_remove(p_device);
+        }
       }
+      continue;
     }
 
-    return;
-  }
+    log::info("Consolidating records for {}", p_device->bd_addr);
 
-  list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-  list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_);
-  while (node != end) {
-    BtmDevice* p_device = static_cast<BtmDevice*>(list_node(node));
+    *p_target = *p_device;
+    p_target->ble = temp_dev.ble;
+    p_target->sec_rec.ble_keys = temp_dev.sec_rec.ble_keys;
+    p_target->ble_hci_handle = temp_dev.ble_hci_handle;
+    p_target->sec_rec.enc_key_size = temp_dev.sec_rec.enc_key_size;
+    p_target->sec_rec.le_enc_key_size = temp_dev.sec_rec.le_enc_key_size;
+    p_target->ppcp = temp_dev.ppcp;
 
-    // we do list_remove in some cases, must grab next before removing
-    node = list_next(node);
-    if (p_target != p_device) {
-      consolidate_dev(p_target, p_device);
+    if (com_android_bluetooth_flags_fix_ppcp_behavior()) {
+      p_target->has_app_pref_conn_params = temp_dev.has_app_pref_conn_params;
+      p_target->app_pref_conn_params = temp_dev.app_pref_conn_params;
     }
+
+    p_target->device_type |= temp_dev.device_type;
+    p_target->sec_rec.sec_flags |= temp_dev.sec_rec.sec_flags;
+
+    p_target->sec_rec.bredr_sc_enc_reason = temp_dev.sec_rec.bredr_sc_enc_reason;
+    p_target->sec_rec.bond_type = temp_dev.sec_rec.bond_type;
+
+    /* remove the combined record */
+    wipe_secrets_and_remove(p_device);
+    // p_device gets freed in list_remove, we should not  access it further
   }
 }
 
@@ -670,19 +591,38 @@ static BTM_CONSOLIDATION_CB* btm_consolidate_cb = nullptr;
 
 void BTM_SetConsolidationCallback(BTM_CONSOLIDATION_CB* cb) { btm_consolidate_cb = cb; }
 
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-static void consolidate_existing_dev(BtmDevice* p_target, BtmDevice* p_device,
-                                     const RawAddress& bd_addr) {
-  if (p_target == p_device) {
+/* combine security records of established LE connections after Classic pairing
+ * succeeded. */
+void btm_dev_consolidate_existing_connections(const RawAddress& bd_addr) {
+  BtmDevice* p_target = btm_get_dev(bd_addr);
+  if (!p_target) {
+    log::error("No security record for just bonded device!?!?");
     return;
   }
 
-  /* an RPA device entry is a duplicate of the target record */
-  if (btm_ble_addr_resolvable(p_device->bd_addr, p_target)) {
+  if (p_target->ble_hci_handle != HCI_INVALID_HANDLE) {
+    log::info("Not consolidating - already have LE connection");
+    return;
+  }
+
+  log::info("{}", bd_addr);
+
+  for (BtmDevice& device : BtmSecurity::Get().device_records_) {
+    if (!device.IsInitialized() || (p_target == &device)) {
+      continue;
+    }
+
+    BtmDevice* p_device = &device;
+
+    /* an RPA device entry is a duplicate of the target record */
+    if (!btm_ble_addr_resolvable(p_device->bd_addr, p_target)) {
+      continue;
+    }
+
     if (p_device->ble_hci_handle == HCI_INVALID_HANDLE) {
       log::info("already disconnected - erasing entry {}", p_device->bd_addr);
       wipe_secrets_and_remove(p_device);
-      return;
+      continue;
     }
 
     log::info(
@@ -708,42 +648,6 @@ static void consolidate_existing_dev(BtmDevice* p_target, BtmDevice* p_device,
     if (stack::l2cap::get_interface().L2CA_GetBleConnRole(ble_conn_addr) == HCI_ROLE_CENTRAL) {
       log::info("Will encrypt existing connection");
       btm_set_encryption(bd_addr, BT_TRANSPORT_LE, nullptr, nullptr, BTM_BLE_SEC_ENCRYPT);
-    }
-  }
-}
-
-/* combine security records of established LE connections after Classic pairing
- * succeeded. */
-void btm_dev_consolidate_existing_connections(const RawAddress& bd_addr) {
-  BtmDevice* p_target = btm_get_dev(bd_addr);
-  if (!p_target) {
-    log::error("No security record for just bonded device!?!?");
-    return;
-  }
-
-  if (p_target->ble_hci_handle != HCI_INVALID_HANDLE) {
-    log::info("Not consolidating - already have LE connection");
-    return;
-  }
-
-  log::info("{}", bd_addr);
-
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-    list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_);
-    while (node != end) {
-      BtmDevice* p_device = static_cast<BtmDevice*>(list_node(node));
-
-      // we do list_remove in some cases, must grab next before removing
-      node = list_next(node);
-      consolidate_existing_dev(p_target, p_device, bd_addr);
-    }
-    return;
-  }
-
-  for (BtmDevice& device : BtmSecurity::Get().device_records_) {
-    if (device.IsInitialized()) {
-      consolidate_existing_dev(p_target, &device, bd_addr);
     }
   }
 }
@@ -803,17 +707,9 @@ static BtmDevice* btm_find_oldest_dev_rec(void) {
     }
   };
 
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-    for (list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_); node != end;
-         node = list_next(node)) {
-      process_record(static_cast<BtmDevice*>(list_node(node)));
-    }
-  } else {
-    for (BtmDevice& device : BtmSecurity::Get().device_records_) {
-      if (device.IsInitialized()) {
-        process_record(&device);
-      }
+  for (BtmDevice& device : BtmSecurity::Get().device_records_) {
+    if (device.IsInitialized()) {
+      process_record(&device);
     }
   }
 
@@ -853,37 +749,22 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
   }
   BtmDevice* p_device = nullptr;
 
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
-      log::warn("Unable to allocate device record with destructed device record list");
-      return nullptr;
-    }
+  if (!BtmSecurity::Get().IsSecCBInitialized()) {
+    log::warn("Security CB is not initialized");
+    return nullptr;
+  }
 
-    if (list_length(BtmSecurity::Get().sec_dev_rec_) > BTM_SEC_MAX_DEVICE_RECORDS) {
-      p_device = btm_find_oldest_dev_rec();
-      wipe_secrets_and_remove(p_device);
+  for (BtmDevice& device : BtmSecurity::Get().device_records_) {
+    if (!device.IsInitialized()) {
+      p_device = &device;
+      break;
     }
+  }
 
-    p_device = static_cast<BtmDevice*>(osi_calloc(sizeof(BtmDevice)));
-    list_append(BtmSecurity::Get().sec_dev_rec_, p_device);
-  } else {
-    if (!BtmSecurity::Get().IsSecCBInitialized()) {
-      log::warn("Security CB is not initialized");
-      return nullptr;
-    }
-
-    for (BtmDevice& device : BtmSecurity::Get().device_records_) {
-      if (!device.IsInitialized()) {
-        p_device = &device;
-        break;
-      }
-    }
-
-    if (p_device == nullptr) {
-      // The array is completely allocated, need to clean the oldest one.
-      p_device = btm_find_oldest_dev_rec();
-      wipe_secrets_and_remove(p_device);
-    }
+  if (p_device == nullptr) {
+    // The array is completely allocated, need to clean the oldest one.
+    p_device = btm_find_oldest_dev_rec();
+    wipe_secrets_and_remove(p_device);
   }
 
   // Initialize defaults
@@ -936,19 +817,6 @@ bool btm_set_bond_type_dev(const RawAddress& bd_addr, tBTM_BOND_TYPE bond_type) 
  ******************************************************************************/
 std::vector<BtmDevice*> btm_get_sec_dev_rec() {
   std::vector<BtmDevice*> result{};
-
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    if (BtmSecurity::Get().sec_dev_rec_ != nullptr) {
-      list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-      for (list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_); node != end;
-           node = list_next(node)) {
-        BtmDevice* p_device = static_cast<BtmDevice*>(list_node(node));
-        result.push_back(p_device);
-      }
-    }
-
-    return result;
-  }
 
   for (BtmDevice& device : BtmSecurity::Get().device_records_) {
     if (device.IsInitialized()) {
@@ -1038,31 +906,7 @@ const tBLE_BD_ADDR BTM_Sec_GetAddressWithType(const RawAddress& bd_addr) {
 }
 
 #define DUMPSYS_TAG "shim::record"
-// TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-static void DumpsysRecord_(int fd) {
-  LOG_DUMPSYS_TITLE(fd, DUMPSYS_TAG);
-
-  if (BtmSecurity::Get().sec_dev_rec_ == nullptr) {
-    LOG_DUMPSYS(fd, "Record is empty - no devices");
-    return;
-  }
-
-  unsigned cnt = 0;
-  list_node_t* end = list_end(BtmSecurity::Get().sec_dev_rec_);
-  for (list_node_t* node = list_begin(BtmSecurity::Get().sec_dev_rec_); node != end;
-       node = list_next(node)) {
-    BtmDevice* p_device = static_cast<BtmDevice*>(list_node(node));
-    // TODO: handle in BtmDevice.ToString
-    LOG_DUMPSYS(fd, "%03u %s", ++cnt, p_device->ToString().c_str());
-  }
-}
-
 void DumpsysRecord(int fd) {
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    DumpsysRecord_(fd);
-    return;
-  }
-
   if (!BtmSecurity::Get().IsSecCBInitialized()) {
     LOG_DUMPSYS(fd, "Record is empty - no devices");
     return;

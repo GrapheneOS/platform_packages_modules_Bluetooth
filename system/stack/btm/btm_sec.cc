@@ -204,15 +204,6 @@ static bool is_sec_state_equal(void* data, void* context) {
  *
  ******************************************************************************/
 static BtmDevice* btm_sec_find_dev_by_sec_state(tSECURITY_STATE state) {
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_node_t* n = list_foreach(BtmSecurity::Get().sec_dev_rec_, is_sec_state_equal, &state);
-    if (n) {
-      return static_cast<BtmDevice*>(list_node(n));
-    }
-
-    return nullptr;
-  }
-
   return BtmSecurity::Get().for_each_dev_rec(is_sec_state_equal, &state);
 }
 

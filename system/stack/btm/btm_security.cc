@@ -55,27 +55,13 @@ void BtmSecurity::Init(uint8_t initial_security_mode) {
   log::debug("BtmSecurity initialized with mode: {}",
              security_mode_text(static_cast<tSECURITY_MODE>(initial_security_mode)));
   link_spec_.addrt.bda = RawAddress::kAny;
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    sec_dev_rec_ = list_new([](void* ptr) {
-      // Invoke destructor for all record objects and reset to default
-      // initialized value so memory may be properly freed
-      *((BtmDevice*)ptr) = {};
-      osi_free(ptr);
-    });
-    return;
-  }
 }
 
 void BtmSecurity::Free() {
   service_access_q_.clear();
   enc_request_q_.clear();
 
-  if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-    list_free(sec_dev_rec_);
-    sec_dev_rec_ = nullptr;
-  } else {
-    device_records_ = {};
-  }
+  device_records_ = {};
 
   alarm_free(sec_collision_timer_);
   sec_collision_timer_ = nullptr;
@@ -333,13 +319,10 @@ uint8_t BtmSecurity::RemoveServiceByPsm(uint16_t psm) {
   return num_freed;
 }
 
-// TODO: b/444620685 - Remove this function once the flag is fully rolled out, and replace all the
-// instances with actual functionality as the callbacks are invoked only from single place so do
-// that inline.
+// TODO: b/502092381 - See if we need to remove this, and replace all the instances with actual
+// functionality as the callbacks are invoked only from single place so do that inline.
 // This is similar to list_foreach, but for array.
 BtmDevice* BtmSecurity::for_each_dev_rec(sec_dev_rec_iter_cb cb, void* context) {
-  log::assert_that(com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec(),
-                   "assert failed: flag use_array_instead_list_in_sec_dev_rec is disabled.");
   log::assert_that(cb != NULL, "assert failed: callback is null.");
 
   for (BtmDevice& device : device_records_) {

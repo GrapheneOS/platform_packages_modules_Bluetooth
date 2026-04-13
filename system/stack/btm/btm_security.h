@@ -83,8 +83,6 @@ public:
   alarm_t* pairing_timer_{nullptr};                       /* Timer for pairing process    */
   alarm_t* lk_req_timer_{nullptr}; /* To wait for CTKD to complete when Link Key is requested */
 
-  // TODO(b/444620685): Remove when use_array_instead_list_in_sec_dev_rec is shipped.
-  list_t* sec_dev_rec_{nullptr}; /* list of BtmDevice */
   std::array<BtmDevice, BTM_SEC_MAX_DEVICE_RECORDS + 1> device_records_ = {};
   tBTM_SEC_SERV_REC* p_out_serv_{nullptr};
 

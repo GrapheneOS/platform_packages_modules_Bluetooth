@@ -47,22 +47,14 @@ protected:
   virtual ~GattApiTest() = default;
 
   void SetUp() override {
-    if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-      BtmSecurity::Get().sec_dev_rec_ = list_new(osi_free);
-    } else {
-      ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);  // Initialize the CB
-    }
+    ::BtmSecurity::Get().Init(BTM_SEC_MODE_SC);  // Initialize the CB
 
     gatt_cb.srv_chg_clt_q = fixed_queue_new(QUEUE_SIZE_MAX);
     logging::SetMinLogLevel(-2);
   }
 
   void TearDown() override {
-    if (!com_android_bluetooth_flags_use_array_instead_list_in_sec_dev_rec()) {
-      list_free(BtmSecurity::Get().sec_dev_rec_);
-    } else {
-      ::BtmSecurity::Get().Free();  // Free the CB
-    }
+    ::BtmSecurity::Get().Free();  // Free the CB
   }
 };
 
