@@ -41,6 +41,7 @@ import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.SignedLongLong;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapContract.ConversationColumns;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
 import com.android.bluetooth.map.BluetoothMapbMessageMime.MimePart;
@@ -1637,7 +1638,8 @@ public class BluetoothMapContent {
     }
 
     /* Where filter functions */
-    private static String setWhereFilterFolderTypeSms(String folder) {
+    @VisibleForTesting
+    static String setWhereFilterFolderTypeSms(String folder) {
         String where = "";
         if (BluetoothMapContract.FOLDER_NAME_INBOX.equalsIgnoreCase(folder)) {
             where = Sms.TYPE + " = 1 AND " + Sms.THREAD_ID + " <> -1";
@@ -1665,12 +1667,31 @@ public class BluetoothMapContent {
                             + " <> -1 )";
         } else if (BluetoothMapContract.FOLDER_NAME_DELETED.equalsIgnoreCase(folder)) {
             where = Sms.THREAD_ID + " = -1";
+        } else if (Flags.mapHandleParentFolders()) {
+            // Some head units erroneously request messages from a parent URI instead of the
+            // inbox. Default to retrieving messages from inbox for compatibility.
+            if ("telecom".equalsIgnoreCase(folder)
+                    || "msg".equalsIgnoreCase(folder)
+                    || "root".equalsIgnoreCase(folder)) {
+                Log.w(
+                        TAG,
+                        "Unrecognized parent folder requested: "
+                                + folder
+                                + ". Defaulting to inbox.");
+                where = Sms.TYPE + " = 1 AND " + Sms.THREAD_ID + " <> -1";
+            } else {
+                Log.w(
+                        TAG,
+                        "Unrecognized folder requested: " + folder + ". Returning empty listing.");
+                where = "1=0";
+            }
         }
 
         return where;
     }
 
-    private static String setWhereFilterFolderTypeMms(String folder) {
+    @VisibleForTesting
+    static String setWhereFilterFolderTypeMms(String folder) {
         String where = "";
         if (BluetoothMapContract.FOLDER_NAME_INBOX.equalsIgnoreCase(folder)) {
             where = Mms.MESSAGE_BOX + " = 1 AND " + Mms.THREAD_ID + " <> -1";
@@ -1689,6 +1710,24 @@ public class BluetoothMapContent {
                             + " <> -1 )";
         } else if (BluetoothMapContract.FOLDER_NAME_DELETED.equalsIgnoreCase(folder)) {
             where = Mms.THREAD_ID + " = -1";
+        } else if (Flags.mapHandleParentFolders()) {
+            // Some head units erroneously request messages from a parent URI instead of the
+            // inbox. Default to retrieving messages from inbox for compatibility.
+            if ("telecom".equalsIgnoreCase(folder)
+                    || "msg".equalsIgnoreCase(folder)
+                    || "root".equalsIgnoreCase(folder)) {
+                Log.w(
+                        TAG,
+                        "Unrecognized parent folder requested: "
+                                + folder
+                                + ". Defaulting to inbox.");
+                where = Mms.MESSAGE_BOX + " = 1 AND " + Mms.THREAD_ID + " <> -1";
+            } else {
+                Log.w(
+                        TAG,
+                        "Unrecognized folder requested: " + folder + ". Returning empty listing.");
+                where = "1=0";
+            }
         }
 
         return where;
@@ -1925,7 +1964,8 @@ public class BluetoothMapContent {
         return where;
     }
 
-    private static String setWhereFilter(
+    @VisibleForTesting
+    static String setWhereFilter(
             BluetoothMapFolderElement folderElement, FilterInfo fi, BluetoothMapAppParams ap) {
         StringBuilder where = new StringBuilder(setWhereFilterFolderType(folderElement, fi));
 
@@ -1933,23 +1973,26 @@ public class BluetoothMapContent {
         /* if message handle filter is available, the other filters should be ignored */
         if (!msgHandleWhere.isEmpty()) {
             where.append(msgHandleWhere);
-            return where.toString();
+        } else {
+            where.append(setWhereFilterReadStatus(ap, fi));
+            where.append(setWhereFilterPriority(ap, fi));
+            where.append(setWhereFilterPeriod(ap, fi));
+            if (fi.mMsgType == FilterInfo.TYPE_EMAIL) {
+                where.append(setWhereFilterOriginatorEmail(ap));
+                where.append(setWhereFilterRecipientEmail(ap));
+            }
+            if (fi.mMsgType == FilterInfo.TYPE_IM) {
+                where.append(setWhereFilterOriginatorIM(ap));
+                // TODO: set 'where' filer recipient?
+            }
+            where.append(setWhereFilterThreadId(ap, fi));
         }
 
-        where.append(setWhereFilterReadStatus(ap, fi));
-        where.append(setWhereFilterPriority(ap, fi));
-        where.append(setWhereFilterPeriod(ap, fi));
-        if (fi.mMsgType == FilterInfo.TYPE_EMAIL) {
-            where.append(setWhereFilterOriginatorEmail(ap));
-            where.append(setWhereFilterRecipientEmail(ap));
+        String whereStr = where.toString().trim();
+        if (whereStr.startsWith("AND ")) {
+            whereStr = whereStr.substring(4);
         }
-        if (fi.mMsgType == FilterInfo.TYPE_IM) {
-            where.append(setWhereFilterOriginatorIM(ap));
-            // TODO: set 'where' filer recipient?
-        }
-        where.append(setWhereFilterThreadId(ap, fi));
-
-        return where.toString();
+        return whereStr;
     }
 
     /* Used only for SMS/MMS */

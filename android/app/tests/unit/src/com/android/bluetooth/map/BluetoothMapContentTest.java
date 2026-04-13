@@ -32,6 +32,8 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.BaseColumns;
 import android.provider.ContactsContract;
 import android.provider.Telephony;
@@ -46,6 +48,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.SignedLongLong;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.map.BluetoothMapContent.FilterInfo;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
 import com.android.tests.bluetooth.MockitoRule;
@@ -70,6 +73,7 @@ import java.util.HashMap;
 @RunWith(AndroidJUnit4.class)
 public class BluetoothMapContentTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock private AdapterService mAdapterService;
     @Mock private BluetoothMapService mMapService;
@@ -2120,5 +2124,56 @@ public class BluetoothMapContentTest {
         assertThat(part.mContentDisposition).isEqualTo(disposition);
         assertThat(part.mCharsetName).isEqualTo("utf-8");
         assertThat(part.mFileName).isEqualTo(filename);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_HANDLE_PARENT_FOLDERS)
+    public void testSetWhereFilterFolderTypeSms_parentFoldersWithFlagEnabled() {
+        String inboxWhere = Telephony.Sms.TYPE + " = 1 AND " + Telephony.Sms.THREAD_ID + " <> -1";
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeSms("telecom"))
+                .isEqualTo(inboxWhere);
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeSms("msg")).isEqualTo(inboxWhere);
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeSms("root")).isEqualTo(inboxWhere);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_HANDLE_PARENT_FOLDERS)
+    public void testSetWhereFilterFolderTypeMms_parentFoldersWithFlagEnabled() {
+        String inboxWhere =
+                Telephony.Mms.MESSAGE_BOX + " = 1 AND " + Telephony.Mms.THREAD_ID + " <> -1";
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeMms("telecom"))
+                .isEqualTo(inboxWhere);
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeMms("msg")).isEqualTo(inboxWhere);
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeMms("root")).isEqualTo(inboxWhere);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_MAP_HANDLE_PARENT_FOLDERS)
+    public void testSetWhereFilterFolderTypeSms_unknownFolderWithFlagEnabled() {
+        assertThat(BluetoothMapContent.setWhereFilterFolderTypeSms("unknown_folder"))
+                .isEqualTo("1=0");
+    }
+
+    @Test
+    public void testSetWhereFilter_hardenSqlWithEmptyFolderWhere() {
+        BluetoothMapFolderElement folderElement = new BluetoothMapFolderElement("unknown", null);
+        FilterInfo fi = new FilterInfo();
+        fi.mMsgType = FilterInfo.TYPE_SMS;
+
+        // This will result in an empty string for the folder where clause when flag is off
+        // Or "1=0" when the flag is on.
+        // We will mock the return to just verify the appending logic
+        doReturn(1).when(mParams).getFilterReadStatus(); // Unread messages only
+        doReturn(BluetoothMapAppParams.INVALID_VALUE_PARAMETER).when(mParams).getFilterPriority();
+        doReturn((long) BluetoothMapAppParams.INVALID_VALUE_PARAMETER)
+                .when(mParams)
+                .getFilterPeriodBegin();
+        doReturn((long) BluetoothMapAppParams.INVALID_VALUE_PARAMETER)
+                .when(mParams)
+                .getFilterPeriodEnd();
+
+        String where = BluetoothMapContent.setWhereFilter(folderElement, fi, mParams);
+        // The where clause shouldn't start with "AND "
+        assertThat(where.startsWith("AND ")).isFalse();
     }
 }
