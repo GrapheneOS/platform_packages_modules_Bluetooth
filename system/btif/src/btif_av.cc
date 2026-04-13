@@ -2047,6 +2047,7 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_CONNECTION_SUCCESS);
         peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateOpened);
       } else {
+        DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(peer_.PeerAddress(), IOT_CONF_KEY_A2DP_CONN_FAIL_COUNT);
         if (btif_rc_is_connected_peer(peer_.PeerAddress())) {
           // Disconnect the AVRCP connection, in case the A2DP connection
           // failed for any reason.
@@ -2055,8 +2056,6 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
           if (peer_handle != BTRC_HANDLE_NONE) {
             BTA_AvCloseRc(peer_handle);
           }
-          DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(peer_.PeerAddress(),
-                                             IOT_CONF_KEY_A2DP_CONN_FAIL_COUNT);
         }
         // Report the connection state to the application
         btif_report_connection_state(peer_.PeerAddress(), BTAV_CONNECTION_STATE_DISCONNECTED,
