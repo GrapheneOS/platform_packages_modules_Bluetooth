@@ -535,80 +535,6 @@ class GattClientTest {
         }
     }
 
-    private fun registerGattService() {
-        val characteristicParams =
-            GattProto.GattCharacteristicParams.newBuilder()
-                .setProperties(
-                    BluetoothGattCharacteristic.PROPERTY_READ or
-                        BluetoothGattCharacteristic.PROPERTY_WRITE
-                )
-                .setUuid(TEST_CHARACTERISTIC_UUID.toString())
-                .build()
-
-        val characteristicParams2 =
-            GattProto.GattCharacteristicParams.newBuilder()
-                .setProperties(
-                    BluetoothGattCharacteristic.PROPERTY_READ or
-                        BluetoothGattCharacteristic.PROPERTY_WRITE
-                )
-                .setUuid(TEST_CHARACTERISTIC_UUID2.toString())
-                .build()
-
-        val serviceParams =
-            GattProto.GattServiceParams.newBuilder()
-                .addCharacteristics(characteristicParams)
-                .addCharacteristics(characteristicParams2)
-                .setUuid(TEST_SERVICE_UUID.toString())
-                .build()
-
-        val request =
-            GattProto.RegisterServiceRequest.newBuilder().setService(serviceParams).build()
-
-        bumble.gattBlocking().registerService(request)
-    }
-
-    private fun registerNotificationIndicationGattService(isIndicate: Boolean) {
-        val characteristicParams =
-            GattProto.GattCharacteristicParams.newBuilder()
-                .setProperties(
-                    if (isIndicate) BluetoothGattCharacteristic.PROPERTY_INDICATE
-                    else BluetoothGattCharacteristic.PROPERTY_NOTIFY
-                )
-                .setUuid(TEST_CHARACTERISTIC_UUID.toString())
-                .build()
-
-        val serviceParams =
-            GattProto.GattServiceParams.newBuilder()
-                .addCharacteristics(characteristicParams)
-                .setUuid(TEST_SERVICE_UUID.toString())
-                .build()
-
-        val request =
-            GattProto.RegisterServiceRequest.newBuilder().setService(serviceParams).build()
-
-        bumble.gattBlocking().registerService(request)
-    }
-
-    private fun triggerCharacteristicNotification(instanceId: Int) {
-        val req =
-            GattProto.NotifyOnCharacteristicRequest.newBuilder()
-                .setHandle(instanceId)
-                .setValue(ByteString.copyFromUtf8(NOTIFICATION_VALUE))
-                .build()
-        val resp = bumble.gattBlocking().notifyOnCharacteristic(req)
-        assertThat(resp.status).isEqualTo(GattProto.AttStatusCode.SUCCESS)
-    }
-
-    private fun triggerCharacteristicIndication(instanceId: Int) {
-        val req =
-            GattProto.IndicateOnCharacteristicRequest.newBuilder()
-                .setHandle(instanceId)
-                .setValue(ByteString.copyFromUtf8(NOTIFICATION_VALUE))
-                .build()
-        val resp = bumble.gattBlocking().indicateOnCharacteristic(req)
-        assertThat(resp.status).isEqualTo(GattProto.AttStatusCode.SUCCESS)
-    }
-
     @Test
     fun multipleGattClientsSeparateInteractions() {
         advertiseWithBumble()
@@ -663,69 +589,6 @@ class GattClientTest {
             .onConnectionStateChange(any(), any<Int>(), eq(STATE_CONNECTED))
 
         gattA.close()
-    }
-
-    private fun advertiseWithBumble() {
-        val request =
-            AdvertiseRequest.newBuilder()
-                .setLegacy(true)
-                .setConnectable(true)
-                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
-                .build()
-
-        val responseObserver = StreamObserverSpliterator<AdvertiseRequest, AdvertiseResponse>()
-
-        bumble.host().advertise(request, responseObserver)
-    }
-
-    private fun connectGattAndWaitConnection(callback: BluetoothGattCallback): BluetoothGatt {
-        return connectGattAndWaitConnection(callback, autoConnect = false)
-    }
-
-    private fun connectGattAndWaitConnection(
-        callback: BluetoothGattCallback,
-        autoConnect: Boolean,
-    ): BluetoothGatt {
-        advertiseWithBumble()
-
-        val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
-        assertThat(gatt).isNotNull()
-        verify(callback, timeout(1000))
-            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
-
-        return gatt!!
-    }
-
-    private fun connectGattAndWaitConnectionWithGattSettings(
-        callback: BluetoothGattCallback,
-        settings: BluetoothGattConnectionSettings,
-    ): BluetoothGatt {
-        advertiseWithBumble()
-
-        val gatt = remoteLeDevice.connectGatt(settings, context.mainExecutor, callback)
-        verify(callback, timeout(1000))
-            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
-
-        return gatt!!
-    }
-
-    /** Tries to connect GATT, it could fail and return null. */
-    private fun tryConnectGatt(callback: BluetoothGattCallback): BluetoothGatt? {
-        advertiseWithBumble()
-
-        val gatt = remoteLeDevice.connectGatt(context, /* autoConnect= */ false, callback)
-        assertThat(gatt).isNotNull()
-
-        val statusCaptor = ArgumentCaptor.forClass(Int::class.java)
-        val stateCaptor = ArgumentCaptor.forClass(Int::class.java)
-        verify(callback, timeout(1000))
-            .onConnectionStateChange(eq(gatt!!), statusCaptor.capture(), stateCaptor.capture())
-
-        if (statusCaptor.value == GATT_SUCCESS && stateCaptor.value == STATE_CONNECTED) {
-            return gatt
-        }
-        gatt.close()
-        return null
     }
 
     @Test
@@ -813,6 +676,26 @@ class GattClientTest {
         var failed = false
         val repeatTimes = 100
 
+        /** Tries to connect GATT, it could fail and return null. */
+        fun tryConnectGatt(callback: BluetoothGattCallback): BluetoothGatt? {
+            advertiseWithBumble()
+
+            val gatt = remoteLeDevice.connectGatt(context, /* autoConnect= */ false, callback)
+            assertThat(gatt).isNotNull()
+
+            val statusCaptor = ArgumentCaptor.forClass(Int::class.java)
+            val stateCaptor = ArgumentCaptor.forClass(Int::class.java)
+            verify(callback, timeout(1000))
+                .onConnectionStateChange(eq(gatt!!), statusCaptor.capture(), stateCaptor.capture())
+
+            if (statusCaptor.value == GATT_SUCCESS && stateCaptor.value == STATE_CONNECTED) {
+                return gatt
+            }
+
+            gatt.close()
+            return null
+        }
+
         try {
             repeat(repeatTimes) {
                 var gattCallback = mock<BluetoothGattCallback>()
@@ -842,6 +725,7 @@ class GattClientTest {
                 it.close()
             }
         }
+
         // We should fail because we reached the limit.
         assertThat(failed).isTrue()
     }
@@ -1353,6 +1237,19 @@ class GattClientTest {
         }
     }
 
+    private fun advertiseWithBumble() {
+        val request =
+            AdvertiseRequest.newBuilder()
+                .setLegacy(true)
+                .setConnectable(true)
+                .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                .build()
+
+        val responseObserver = StreamObserverSpliterator<AdvertiseRequest, AdvertiseResponse>()
+
+        bumble.host().advertise(request, responseObserver)
+    }
+
     private fun disconnectAndWaitDisconnection(
         gatt: BluetoothGatt,
         callback: BluetoothGattCallback,
@@ -1367,6 +1264,111 @@ class GattClientTest {
     private fun createLeBondAndWaitBonding(device: BluetoothDevice) {
         advertiseWithBumble()
         host.createBondAndVerify(device)
+    }
+
+    private fun connectGattAndWaitConnection(
+        callback: BluetoothGattCallback,
+        autoConnect: Boolean,
+    ): BluetoothGatt {
+        advertiseWithBumble()
+
+        val gatt = remoteLeDevice.connectGatt(context, autoConnect, callback)
+        assertThat(gatt).isNotNull()
+        verify(callback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        return gatt!!
+    }
+
+    private fun connectGattAndWaitConnectionWithGattSettings(
+        callback: BluetoothGattCallback,
+        settings: BluetoothGattConnectionSettings,
+    ): BluetoothGatt {
+        advertiseWithBumble()
+
+        val gatt = remoteLeDevice.connectGatt(settings, context.mainExecutor, callback)
+        verify(callback, timeout(1000))
+            .onConnectionStateChange(eq(gatt), eq(GATT_SUCCESS), eq(STATE_CONNECTED))
+
+        return gatt!!
+    }
+
+    private fun connectGattAndWaitConnection(callback: BluetoothGattCallback): BluetoothGatt {
+        return connectGattAndWaitConnection(callback, autoConnect = false)
+    }
+
+    private fun registerGattService() {
+        val characteristicParams =
+            GattProto.GattCharacteristicParams.newBuilder()
+                .setProperties(
+                    BluetoothGattCharacteristic.PROPERTY_READ or
+                        BluetoothGattCharacteristic.PROPERTY_WRITE
+                )
+                .setUuid(TEST_CHARACTERISTIC_UUID.toString())
+                .build()
+
+        val characteristicParams2 =
+            GattProto.GattCharacteristicParams.newBuilder()
+                .setProperties(
+                    BluetoothGattCharacteristic.PROPERTY_READ or
+                        BluetoothGattCharacteristic.PROPERTY_WRITE
+                )
+                .setUuid(TEST_CHARACTERISTIC_UUID2.toString())
+                .build()
+
+        val serviceParams =
+            GattProto.GattServiceParams.newBuilder()
+                .addCharacteristics(characteristicParams)
+                .addCharacteristics(characteristicParams2)
+                .setUuid(TEST_SERVICE_UUID.toString())
+                .build()
+
+        val request =
+            GattProto.RegisterServiceRequest.newBuilder().setService(serviceParams).build()
+
+        bumble.gattBlocking().registerService(request)
+    }
+
+    private fun registerNotificationIndicationGattService(isIndicate: Boolean) {
+        val characteristicParams =
+            GattProto.GattCharacteristicParams.newBuilder()
+                .setProperties(
+                    if (isIndicate) BluetoothGattCharacteristic.PROPERTY_INDICATE
+                    else BluetoothGattCharacteristic.PROPERTY_NOTIFY
+                )
+                .setUuid(TEST_CHARACTERISTIC_UUID.toString())
+                .build()
+
+        val serviceParams =
+            GattProto.GattServiceParams.newBuilder()
+                .addCharacteristics(characteristicParams)
+                .setUuid(TEST_SERVICE_UUID.toString())
+                .build()
+
+        val request =
+            GattProto.RegisterServiceRequest.newBuilder().setService(serviceParams).build()
+
+        bumble.gattBlocking().registerService(request)
+    }
+
+    private fun triggerCharacteristicIndication(instanceId: Int) {
+        val req =
+            GattProto.IndicateOnCharacteristicRequest.newBuilder()
+                .setHandle(instanceId)
+                .setValue(ByteString.copyFromUtf8(NOTIFICATION_VALUE))
+                .build()
+        val resp = bumble.gattBlocking().indicateOnCharacteristic(req)
+        assertThat(resp.status).isEqualTo(GattProto.AttStatusCode.SUCCESS)
+    }
+
+    private fun triggerCharacteristicNotification(instanceId: Int) {
+        val req =
+            GattProto.NotifyOnCharacteristicRequest.newBuilder()
+                .setHandle(instanceId)
+                .setValue(ByteString.copyFromUtf8(NOTIFICATION_VALUE))
+                .build()
+        val resp = bumble.gattBlocking().notifyOnCharacteristic(req)
+        assertThat(resp.status).isEqualTo(GattProto.AttStatusCode.SUCCESS)
     }
 
     companion object {
