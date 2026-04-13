@@ -478,7 +478,11 @@ void bta_av_ssm_execute(tBTA_AV_SCB* p_scb, uint16_t event, tBTA_AV_DATA* p_data
               p_scb->PeerAddress(), p_scb->hndl, std::format_ptr(p_scb), event,
               bta_av_evt_code(event), previous_state, bta_av_sst_code(previous_state), p_scb->state,
               bta_av_sst_code(p_scb->state));
-
+  } else if (event_handler1 == nullptr && event_handler2 == nullptr &&
+             (event == BTA_AV_AP_START_EVT || event == BTA_AV_AP_STOP_EVT)) {
+    log::warn("peer {} p_scb={:#x}({}) unhandled AV event=0x{:x}({}) state={}({})",
+              p_scb->PeerAddress(), p_scb->hndl, std::format_ptr(p_scb), event,
+              bta_av_evt_code(event), p_scb->state, bta_av_sst_code(p_scb->state));
   } else if (event != BTA_AV_SRC_DATA_READY_EVT && event != BTA_AV_STR_WRITE_CFM_EVT) {
     log::debug("peer {} p_scb={:#x}({}) AV event=0x{:x}({}) state={}({})", p_scb->PeerAddress(),
                p_scb->hndl, std::format_ptr(p_scb), event, bta_av_evt_code(event), p_scb->state,
