@@ -17199,7 +17199,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameTmapPrio_SetInGame) {
             .source = types::LeAudioContextType::CONVERSATIONAL | types::LeAudioContextType::GAME};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
-    LeAudioClient::Get()->SetInGame(true);
+    LeAudioClient::Get()->SetInGame(true, false);
     std::vector<struct playback_track_metadata> tracks = {{
             {AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, 0},
     }};
@@ -17217,7 +17217,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameTmapPrio_SetInGame) {
     TestAudioDataTransfer(group_id, cis_count_out, cis_count_in, 1920, 40);
     SyncOnMainLoop();
   }
-  LeAudioClient::Get()->SetInGame(false);
+  LeAudioClient::Get()->SetInGame(false, false);
 }
 
 TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio_SetInGame) {
@@ -17323,7 +17323,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio_SetInGame) {
             .source = types::LeAudioContextType::CONVERSATIONAL | types::LeAudioContextType::GAME};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
-    LeAudioClient::Get()->SetInGame(true);
+    LeAudioClient::Get()->SetInGame(true, false);
     std::vector<struct playback_track_metadata> tracks = {{
             {AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_CONTENT_TYPE_SPEECH, 0},
     }};
@@ -17345,7 +17345,7 @@ TEST_F(UnicastTestGmap, TestConversationalPlusGameGmapPrio_SetInGame) {
     TestAudioDataTransfer(group_id, cis_count_out, cis_count_in, 1920, 40);
     SyncOnMainLoop();
   }
-  LeAudioClient::Get()->SetInGame(false);
+  LeAudioClient::Get()->SetInGame(false, false);
 }
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio_SetInGame) {
@@ -17423,7 +17423,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio_SetInGame) {
             .source = types::AudioContexts()};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
-    LeAudioClient::Get()->SetInGame(true);
+    LeAudioClient::Get()->SetInGame(true, false);
 
     std::vector<struct playback_track_metadata> tracks = {
             {{AUDIO_USAGE_GAME, AUDIO_CONTENT_TYPE_UNKNOWN, 0}}};
@@ -17476,7 +17476,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalTmapPrio_SetInGame) {
     SyncOnMainLoop();
   }
 
-  LeAudioClient::Get()->SetInGame(false);
+  LeAudioClient::Get()->SetInGame(false, false);
 }
 
 TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
@@ -17554,7 +17554,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
             .source = types::AudioContexts()};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
-    LeAudioClient::Get()->SetInGame(true);
+    LeAudioClient::Get()->SetInGame(true, false);
 
     std::vector<struct playback_track_metadata> tracks = {
             {{AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_UNKNOWN, 0}}};
@@ -17605,7 +17605,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
     TestAudioDataTransfer(group_id, cis_count_out, cis_count_in, 1920, 40);
     SyncOnMainLoop();
   }
-  LeAudioClient::Get()->SetInGame(false);
+  LeAudioClient::Get()->SetInGame(false, false);
 }
 // End SetInGame tests
 

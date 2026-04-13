@@ -1599,9 +1599,9 @@ public:
     audio_dev_active_tracker_.Reset();
   }
 
-  void SetInGame(bool in_game) override {
-    log::debug("in_game: {}", in_game);
-    audioContextTypeManager_->SetInGame(in_game);
+  void SetInGame(bool in_game, bool is_background) override {
+    log::debug("in_game: {}, is_background: {}", in_game, is_background);
+    audioContextTypeManager_->SetInGame(in_game, is_background);
   }
 
   void StartAudioSession(LeAudioDeviceGroup* group) {
@@ -4641,7 +4641,7 @@ public:
     stream << "  GATT App ID: " << +gatt_if_ << "\n";
     stream << "  TBS state: " << (in_call_ ? " In call" : "No calls") << "\n";
     stream << "  Game mode: " << (audioContextTypeManager_->IsInGame() ? "Enabled" : "Disabled")
-           << "\n";
+           << (audioContextTypeManager_->IsGameInBackground() ? " (background)" : "") << "\n";
     stream << "  Reconnection mode: Targeted Announcements\n";
     stream << "  Current scenario: " << bluetooth::common::ToString(configuration_context_type_)
            << " (" << loghex(static_cast<uint16_t>(configuration_context_type_)) << ")\n";

@@ -356,7 +356,7 @@ class LeAudioClientInterfaceImpl : public LeAudioClientInterface, public LeAudio
                                group_id));
   }
 
-  void SetInGame(bool in_game) {
+  void SetInGame(bool in_game, bool is_background) {
     if (!initialized || !LeAudioClient::IsLeAudioClientRunning()) {
       log::verbose(
               "call ignored, due to already started cleanup procedure or service "
@@ -364,8 +364,8 @@ class LeAudioClientInterfaceImpl : public LeAudioClientInterface, public LeAudio
       return;
     }
 
-    do_in_main_thread(
-            BindOnce(&LeAudioClient::SetInGame, Unretained(LeAudioClient::Get()), in_game));
+    do_in_main_thread(BindOnce(&LeAudioClient::SetInGame, Unretained(LeAudioClient::Get()), in_game,
+                               is_background));
   }
 
 private:

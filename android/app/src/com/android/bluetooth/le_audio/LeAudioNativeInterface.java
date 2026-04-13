@@ -417,9 +417,9 @@ public class LeAudioNativeInterface {
      * @param inGame A boolean value indicating whether the game is playing ({@code true}) or not
      *     ({@code false}).
      */
-    void setInGame(boolean inGame) {
-        Log.d(TAG, "setInGame inGame=" + inGame);
-        setInGameNative(inGame);
+    void setInGame(boolean inGame, boolean isBackground) {
+        Log.d(TAG, "setInGame inGame=" + inGame + ", isBackground=" + isBackground);
+        setInGameNative(inGame, isBackground);
     }
 
     // Native methods that call into the JNI interface
@@ -463,5 +463,5 @@ public class LeAudioNativeInterface {
 
     private native void groupConfirmActiveNative(int groupId);
 
-    private native void setInGameNative(boolean inGame);
+    private native void setInGameNative(boolean inGame, boolean isBackground);
 }

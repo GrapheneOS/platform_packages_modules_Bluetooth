@@ -171,10 +171,12 @@ public:
   bool IsInCall(void) { return in_call_; }
   bool IsInVoip(void) { return in_voip_; }
   bool IsInGame(void) { return in_game_; }
+  bool IsGameInBackground(void) override { return in_game_background_; }
 
-  void SetInGame(bool in_game) {
-    log::info("{}", in_game);
+  void SetInGame(bool in_game, bool is_background) override {
+    log::info("in_game: {}, is_background: {}", in_game, is_background);
     in_game_ = in_game;
+    in_game_background_ = is_background;
     printCurrentState("SetInGame");
   }
 
@@ -264,10 +266,12 @@ public:
     }
 
     log::info(
-            "IsInCall: {}, IsInVoip: {}, IsInGame: {}, local_encoding_contexts_types_.source: {}, "
+            "IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
+            "local_encoding_contexts_types_.source: {}, "
             "local_encoding_contexts_types_.sink: {}, "
             "local_decoding_context_types_: {}, remote_directions: {}",
-            IsInCall(), IsInVoip(), IsInGame(), ToString(local_encoding_contexts_types_.source),
+            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_),
             ToString(remote_directions));
 
@@ -303,10 +307,13 @@ public:
     BidirectionalPair<AudioContexts> additional_local_contexts_based_on_states = {AudioContexts(),
                                                                                   AudioContexts()};
     if (IsInGame()) {
-      if (copy_local_encoding_ctxs.source.none() && copy_local_decoding_ctxs.none()) {
+      if (in_game_background_ && group->IsIsoParameterUpdateSupported()) {
         log::info(
-                "Adding game Mode to remote Sink as Audio Hal doesn't specify metadata during the "
-                "game mode");
+                "Game is in background and iso parameter update supported, skip adding Game Mode");
+      } else if (copy_local_encoding_ctxs.source.none() && copy_local_decoding_ctxs.none()) {
+        log::info(
+                "Adding game Mode to remote Sink as Audio Hal doesn't specify metadata during "
+                "the game mode");
         copy_local_encoding_ctxs.source.set(LeAudioContextType::GAME);
         additional_local_contexts_based_on_states.source.set(LeAudioContextType::GAME);
       } else {
@@ -430,10 +437,12 @@ public:
     std::stringstream stream;
 
     stream << std::format(
-            "AudioContextTypeManager:\n IsInCall: {}, IsInVoip: {}, IsInGame: {}\n "
+            "AudioContextTypeManager:\n IsInCall: {}, IsInVoip: {}, IsInGame: {}, "
+            "IsGameInBackground: {}\n "
             "local_encoding_contexts_types_.source: {}\n local_encoding_contexts_types_.sink: {}\n "
             "local_decoding_context_types_(sink): {}\n",
-            IsInCall(), IsInVoip(), IsInGame(), ToString(local_encoding_contexts_types_.source),
+            IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
+            ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));
     dprintf(fd, "%s\n", stream.str().c_str());
   }
@@ -454,8 +463,8 @@ private:
               LeAudioContextType::SOUNDEFFECTS,
       };
 
-      log::debug("gmap_available: {}, in_game_: {}, in_voip_: {}", gmap_available, in_game_,
-                 in_voip_);
+      log::debug("gmap_available: {}, in_game_: {}, (background: {}), in_voip_: {}", gmap_available,
+                 in_game_, in_game_background_, in_voip_);
 
       // Prioritize GMAP if available
       if (gmap_available || (in_game_ && in_voip_)) {
@@ -488,11 +497,11 @@ private:
   }
   void printCurrentState(std::string prefix) {
     log::info(
-            "{}: IsInCall: {}, IsInVoip: {}, IsInGame: {}, "
+            "{}: IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
             "local_encoding_contexts_types_.source: {}, "
             "local_encoding_contexts_types_.sink: {}, "
             "local_decoding_context_types_(sink): {}",
-            prefix, IsInCall(), IsInVoip(), IsInGame(),
+            prefix, IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
             ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));
   }
@@ -520,6 +529,7 @@ private:
   bool in_call_ = false;
   bool in_voip_ = false;
   bool in_game_ = false;
+  bool in_game_background_ = false;
 };
 }  // namespace
 

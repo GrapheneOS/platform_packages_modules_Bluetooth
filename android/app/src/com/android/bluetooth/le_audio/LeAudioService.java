@@ -6107,21 +6107,51 @@ public class LeAudioService extends ConnectableProfile {
         };
     }
 
+    private boolean isAnyGameInForeground() {
+        for (GameTracker g : mGameTrackingList) {
+            if (!g.isBackgroundMonitorActive()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void processGameImportanceChange(int uid, int importance) {
         GameTracker gameTracker = getGameTracker(uid);
-        boolean isInGameOnEntry = !mGameTrackingList.isEmpty();
+
+        // Capture state before update
+        boolean wasInGame = !mGameTrackingList.isEmpty();
+        boolean wasBackground = wasInGame && !isAnyGameInForeground();
 
         Log.d(
                 TAG,
-                ("processGameImportanceChange, uid: "
+                "processGameImportanceChange, uid: "
                         + uid
-                        + " game "
-                        + (gameTracker != null ? " known" : " unknown")
-                        + ", isInGameOnEntry: "
-                        + isInGameOnEntry
-                        + " importance: "
-                        + getImportanceString(importance)));
+                        + (gameTracker != null ? " (known)" : " (unknown)")
+                        + ", wasInGame: "
+                        + wasInGame
+                        + ", wasBackground: "
+                        + wasBackground
+                        + ", importance: "
+                        + getImportanceString(importance));
 
+        updateGameTrackingList(uid, gameTracker, importance);
+
+        // Capture state after update
+        boolean isInGame = !mGameTrackingList.isEmpty();
+        boolean isBackground = isInGame && !isAnyGameInForeground();
+
+        if (wasInGame != isInGame || wasBackground != isBackground) {
+            Log.i(
+                    TAG,
+                    Util.formatSimple(
+                            "Game mode changed: [InGame: %b -> %b], [Background: %b -> %b]",
+                            wasInGame, isInGame, wasBackground, isBackground));
+            mNativeInterface.setInGame(isInGame, isBackground);
+        }
+    }
+
+    private void updateGameTrackingList(int uid, GameTracker gameTracker, int importance) {
         boolean gameBecomeActive =
                 (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
                         || importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE);
@@ -6129,7 +6159,6 @@ public class LeAudioService extends ConnectableProfile {
                 (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED);
         boolean gameIsGone = (importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE);
 
-        // Update game tracking list based on received importance
         if (gameBecomeActive) {
             if (gameTracker == null) {
                 mGameTrackingList.add(new GameTracker(uid));
@@ -6145,13 +6174,6 @@ public class LeAudioService extends ConnectableProfile {
                 gameTracker.stopBackgroundMonitor();
                 mGameTrackingList.remove(gameTracker);
             }
-        }
-
-        // Change the game state
-        boolean inInGameOnExit = !mGameTrackingList.isEmpty();
-        if (isInGameOnEntry != inInGameOnExit) {
-            Log.i(TAG, "Game mode changing from " + isInGameOnEntry + " to " + inInGameOnExit);
-            mNativeInterface.setInGame(inInGameOnExit);
         }
     }
 

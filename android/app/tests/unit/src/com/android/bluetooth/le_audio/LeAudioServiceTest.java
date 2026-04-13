@@ -3725,7 +3725,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         // Initial state: no games running
         assertThat(mService.mGameTrackingList).isEmpty();
-        verify(mNativeInterface, never()).setInGame(anyBoolean());
+        verify(mNativeInterface, never()).setInGame(anyBoolean(), anyBoolean());
 
         // 1. Game app comes to foreground
         listenerCaptor
@@ -3735,7 +3735,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is enabled
-        verify(mNativeInterface).setInGame(true);
+        verify(mNativeInterface).setInGame(true, false);
         assertThat(mService.mGameTrackingList).hasSize(1);
         assertThat(mService.mGameTrackingList.get(0).getUid()).isEqualTo(testUid);
 
@@ -3746,7 +3746,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is still enabled, and background monitor is active
-        verify(mNativeInterface, times(1)).setInGame(true); // no change
+        verify(mNativeInterface, times(1)).setInGame(true, false);
+        verify(mNativeInterface, times(1)).setInGame(true, true);
         assertThat(mService.mGameTrackingList).hasSize(1);
         assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isTrue();
 
@@ -3757,7 +3758,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is disabled
-        verify(mNativeInterface).setInGame(false);
+        verify(mNativeInterface).setInGame(false, false);
         assertThat(mService.mGameTrackingList).isEmpty();
     }
 
@@ -3803,7 +3804,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is enabled
-        verify(mNativeInterface, times(1)).setInGame(true);
+        verify(mNativeInterface, times(1)).setInGame(true, false);
         assertThat(mService.mGameTrackingList).hasSize(1);
 
         // 2. Second game app comes to foreground
@@ -3814,7 +3815,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify setInGame(true) is not called again
-        verify(mNativeInterface, times(1)).setInGame(true);
+        verify(mNativeInterface, times(1)).setInGame(true, false);
         assertThat(mService.mGameTrackingList).hasSize(2);
 
         // 3. First game app goes away
@@ -3824,7 +3825,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is still enabled
-        verify(mNativeInterface, never()).setInGame(false);
+        verify(mNativeInterface, never()).setInGame(false, false);
         assertThat(mService.mGameTrackingList).hasSize(1);
 
         // 4. Second game app goes to background (cached)
@@ -3834,7 +3835,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is still enabled and background monitor is active
-        verify(mNativeInterface, never()).setInGame(false);
+        verify(mNativeInterface, never()).setInGame(false, false);
+        verify(mNativeInterface).setInGame(true, true);
         assertThat(mService.mGameTrackingList).hasSize(1);
         assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isTrue();
 
@@ -3847,6 +3849,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         // Verify background monitor is stopped
         assertThat(mService.mGameTrackingList.get(0).isBackgroundMonitorActive()).isFalse();
+        verify(mNativeInterface, times(2)).setInGame(true, false);
 
         // 6. Second game app finally goes away
         listenerCaptor
@@ -3855,7 +3858,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mLooper.dispatchAll();
 
         // Verify game mode is disabled
-        verify(mNativeInterface).setInGame(false);
+        verify(mNativeInterface).setInGame(false, false);
         assertThat(mService.mGameTrackingList).isEmpty();
     }
 
