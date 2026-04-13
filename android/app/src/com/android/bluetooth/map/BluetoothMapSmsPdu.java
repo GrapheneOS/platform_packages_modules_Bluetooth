@@ -29,7 +29,7 @@ import com.android.bluetooth.util.GsmAlphabet;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -739,7 +739,7 @@ public class BluetoothMapSmsPdu {
                                     pdu.getData(),
                                     pdu.getUserDataMsgOffset(),
                                     pdu.getUserDataMsgSize(),
-                                    "utf-16");
+                                    StandardCharsets.UTF_16);
                     Log.i(TAG, "Decoded as 16BIT: " + messageBody);
                 }
                 case SmsConstants.ENCODING_KSC5601 -> {
@@ -748,12 +748,12 @@ public class BluetoothMapSmsPdu {
                                     pdu.getData(),
                                     pdu.getUserDataMsgOffset(),
                                     pdu.getUserDataMsgSize(),
-                                    "KSC5601");
+                                    Charset.forName("KSC5601"));
                     Log.i(TAG, "Decoded as KSC5601: " + messageBody);
                 }
                 default -> {} // Nothing to do
             }
-        } catch (UnsupportedEncodingException e) {
+        } catch (IllegalArgumentException e) {
             Log.e(TAG, "Unsupported encoding type???", e); // This should never happen.
             return null;
         }

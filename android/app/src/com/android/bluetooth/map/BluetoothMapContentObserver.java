@@ -2531,7 +2531,7 @@ public class BluetoothMapContentObserver {
                     long folderId = -1;
                     BluetoothMapFolderElement inboxFolder =
                             mCurrentFolder.getFolderByName(BluetoothMapContract.FOLDER_NAME_INBOX);
-                    if (msg != null && msg.oldFolderId != -1) {
+                    if (msg.oldFolderId != -1) {
                         folderId = msg.oldFolderId;
                     } else {
                         if (inboxFolder != null) {
