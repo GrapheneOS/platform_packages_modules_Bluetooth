@@ -1567,6 +1567,24 @@ pub struct LeAudioCodecConfiguration {
     pub data_interval: Duration,
 }
 
+/// Codec Location.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive)]
+pub enum CodecLocation {
+    /// Host (Software)
+    Host = 0,
+    /// ADSP (Hardware Offload)
+    Adsp = 1,
+    /// Controller (Hardware Offload)
+    Controller = 2,
+}
+
+// SAFETY: CodecLocation is a simple enum that matches the C++ definition.
+unsafe impl cxx::ExternType for CodecLocation {
+    type Id = cxx::type_id!("bluetooth::le_audio::types::CodecLocation");
+    type Kind = cxx::kind::Trivial;
+}
+
 /// Dynamic Spatial Audio (DSA) mode.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, Default)]

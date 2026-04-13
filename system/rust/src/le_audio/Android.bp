@@ -23,6 +23,7 @@ filegroup {
     srcs: [
         "audio_hal_client/ffi.rs",
         "codec/interface/ffi.rs",
+        "codec/manager/ffi.rs",
         "iso_manager/ffi.rs",
         "periodic_advertising_sync/ffi.rs",
     ],
@@ -56,6 +57,7 @@ cc_library_static {
     srcs: [
         "audio_hal_client/audio_hal_client_shim.cc",
         "codec/interface/codec_interface_shim.cc",
+        "codec/manager/codec_manager_shim.cc",
         "iso_manager/iso_manager_shim.cc",
         "periodic_advertising_sync/periodic_advertising_sync_shim.cc",
     ],
