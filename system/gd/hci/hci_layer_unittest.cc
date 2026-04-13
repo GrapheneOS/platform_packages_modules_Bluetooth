@@ -94,12 +94,13 @@ protected:
   }
 
   void TearDown() override {
-    client_handler_->Synchronize(std::chrono::milliseconds(20));
-    hci_.reset();
-    hal_.reset();
+    client_handler_->Synchronize(20ms);
 
     client_handler_->Clear();
     client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+
+    hci_.reset();
+    hal_.reset();
 
     delete client_handler_;
     delete thread_;
