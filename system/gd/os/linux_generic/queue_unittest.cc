@@ -65,12 +65,6 @@ protected:
   Handler* enqueue_handler_;
   Thread* dequeue_thread_;
   Handler* dequeue_handler_;
-
-  void sync_enqueue_handler() {
-    log::assert_that(enqueue_thread_ != nullptr, "assert failed: enqueue_thread_ != nullptr");
-    log::assert_that(enqueue_thread_->GetReactor()->WaitForIdle(2s),
-                     "assert failed: enqueue_thread_->GetReactor()->WaitForIdle(2s)");
-  }
 };
 
 class TestEnqueueEnd {
@@ -78,7 +72,10 @@ public:
   explicit TestEnqueueEnd(Queue<std::string>* queue, Handler* handler)
       : handler_(handler), queue_(queue) {}
 
-  ~TestEnqueueEnd() {}
+  ~TestEnqueueEnd() {
+    log::assert_that(handler_->thread().GetReactor()->WaitForIdle(2s),
+                     "assert failed: handler_->thread().GetReactor()->WaitForIdle(2s)");
+  }
 
   void RegisterEnqueue(std::unordered_map<int, std::promise<int>>* promise_map) {
     promise_map_ = promise_map;
@@ -142,7 +139,10 @@ public:
   explicit TestDequeueEnd(Queue<std::string>* queue, Handler* handler, int capacity)
       : handler_(handler), queue_(queue), capacity_(capacity) {}
 
-  ~TestDequeueEnd() {}
+  ~TestDequeueEnd() {
+    log::assert_that(handler_->thread().GetReactor()->WaitForIdle(2s),
+                     "assert failed: handler_->thread().GetReactor()->WaitForIdle(2s)");
+  }
 
   void RegisterDequeue(std::unordered_map<int, std::promise<int>>* promise_map) {
     promise_map_ = promise_map;
@@ -351,7 +351,6 @@ TEST_F(QueueTest, register_enqueue_with_half_empty_queue) {
   test_enqueue_end.RegisterEnqueue(&enqueue_promise_map);
   enqueue_future.wait();
   EXPECT_EQ(enqueue_future.get(), 0);
-  sync_enqueue_handler();
 }
 
 // Enqueue end level : 1
