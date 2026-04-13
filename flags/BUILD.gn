@@ -28,6 +28,7 @@ aconfig("bluetooth_flags_c_lib") {
     "le_advertising.aconfig",
     "le_scanning.aconfig",
     "leaudio.aconfig",
+    "map.aconfig",
     "mapclient.aconfig",
     "media_audio.aconfig",
     "metric.aconfig",

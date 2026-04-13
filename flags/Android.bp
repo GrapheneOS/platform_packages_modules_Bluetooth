@@ -38,6 +38,7 @@ aconfig_declarations {
         "le_advertising.aconfig",
         "le_scanning.aconfig",
         "leaudio.aconfig",
+        "map.aconfig",
         "mapclient.aconfig",
         "media_audio.aconfig",
         "metric.aconfig",
