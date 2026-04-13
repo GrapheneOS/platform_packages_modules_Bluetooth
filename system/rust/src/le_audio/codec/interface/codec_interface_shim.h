@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "bta/le_audio/codec_interface.h"
 #include "bta/le_audio/le_audio_types.h"
 
 namespace bluetooth::le_audio {
@@ -52,6 +53,9 @@ public:
   uint8_t GetNumOfBytesPerSample();
 
   rust::Slice<const int16_t> GetOutputBuffer();
+
+private:
+  std::unique_ptr<CodecInterface> codec_interface_;
 };
 
 std::unique_ptr<CodecInterfaceShim> GetCodecInterfaceShim(

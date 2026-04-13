@@ -55,6 +55,7 @@ cc_library_static {
     ],
     srcs: [
         "audio_hal_client/audio_hal_client_shim.cc",
+        "codec/interface/codec_interface_shim.cc",
         "iso_manager/iso_manager_shim.cc",
         "periodic_advertising_sync/periodic_advertising_sync_shim.cc",
     ],
