@@ -16,6 +16,7 @@
 
 //! Codec module for LE Audio.
 
+pub mod interface;
 pub mod traits;
 
 pub use traits::{AudioCodec, AudioDecoder, AudioEncoder};
