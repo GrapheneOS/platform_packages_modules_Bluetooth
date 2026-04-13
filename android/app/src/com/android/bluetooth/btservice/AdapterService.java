@@ -1212,9 +1212,6 @@ public class AdapterService extends Service {
      */
     boolean isDiscovering() {
         boolean isNativeDiscovering = mAdapterProperties.isNativeDiscovering();
-        if (!Flags.ignoreRedundantDiscoveryIfSameState()) {
-            return isNativeDiscovering;
-        }
 
         synchronized (mDiscoveringPackages) {
             return isNativeDiscovering || !mDiscoveringPackages.isEmpty();
@@ -2865,7 +2862,7 @@ public class AdapterService extends Service {
                     new DiscoveringPackageInfo(permission, hasDisavowedLocation);
             DiscoveringPackageInfo oldPkgInfo = mDiscoveringPackages.put(callingPackage, pkgInfo);
 
-            if (Flags.ignoreRedundantDiscoveryIfSameState() && discovering) {
+            if (discovering) {
                 // If discovery is already running, broadcast the ACTION_DISCOVERY_STARTED intent.
                 Log.d(TAG, "startDiscovery: discovery is already running");
                 if (oldPkgInfo != null) {
@@ -2902,22 +2899,20 @@ public class AdapterService extends Service {
             return false;
         }
 
-        if (Flags.ignoreRedundantDiscoveryIfSameState()) {
-            synchronized (mDiscoveringPackages) {
-                // If there are no discovering packages, we can't cancel discovery.
-                if (mDiscoveringPackages.isEmpty()) {
-                    return false;
-                }
+        synchronized (mDiscoveringPackages) {
+            // If there are no discovering packages, we can't cancel discovery.
+            if (mDiscoveringPackages.isEmpty()) {
+                return false;
+            }
 
-                // Remove the package from the list of discovering packages, if it was there.
-                if (mDiscoveringPackages.remove(callingPackage) == null) {
-                    return false;
-                }
+            // Remove the package from the list of discovering packages, if it was there.
+            if (mDiscoveringPackages.remove(callingPackage) == null) {
+                return false;
+            }
 
-                // If there are still discovering packages, we can't cancel discovery.
-                if (!mDiscoveringPackages.isEmpty()) {
-                    return true;
-                }
+            // If there are still discovering packages, we can't cancel discovery.
+            if (!mDiscoveringPackages.isEmpty()) {
+                return true;
             }
         }
 
