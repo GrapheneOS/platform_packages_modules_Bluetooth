@@ -175,47 +175,37 @@ void stack_enable(ProfileStartCallback startProfiles, const std::string local_na
   log::assert_that(!is_running, "assert failed: !is_running");
   log::assert_that(stack_is_initialized, "assert failed: stack_is_initialized");
 
-  std::promise<void> enable_promise;
-  std::future<void> enable_future = enable_promise.get_future();
+  get_btm_client_interface().lifecycle.btm_init();
+  module_start_up(get_local_module(BTIF_CONFIG_MODULE));
 
-  do_in_main_thread(base::BindOnce(
-          [](ProfileStartCallback startProfiles, const std::string local_name,
-             std::promise<void> enable_promise) {
-            get_btm_client_interface().lifecycle.btm_init();
-            module_start_up(get_local_module(BTIF_CONFIG_MODULE));
+  l2c_init();
+  sdp_init();
+  gatt_init();
+  SMP_Init(get_security_client_interface().BTM_GetSecurityMode());
+  get_btm_client_interface().lifecycle.btm_ble_init();
 
-            l2c_init();
-            sdp_init();
-            gatt_init();
-            SMP_Init(get_security_client_interface().BTM_GetSecurityMode());
-            get_btm_client_interface().lifecycle.btm_ble_init();
+  RFCOMM_Init();
+  GAP_Init();
+  AIS_Init();
 
-            RFCOMM_Init();
-            GAP_Init();
-            AIS_Init();
+  startProfiles();
 
-            startProfiles();
+  bta_sys_init();
+  BTA_GATT_Init_gatt_pm_callbacks();
+  gatt_set_debug_conn_state_cb(btif_debug_conn_state);
 
-            bta_sys_init();
-            BTA_GATT_Init_gatt_pm_callbacks();
-            gatt_set_debug_conn_state_cb(btif_debug_conn_state);
+  btif_init_ok();
+  BTA_dm_init();
+  bta_dm_enable(btif_dm_sec_evt, btif_dm_acl_evt);
 
-            btif_init_ok();
-            BTA_dm_init();
-            bta_dm_enable(btif_dm_sec_evt, btif_dm_acl_evt);
+  btm_acl_device_down();
+  get_btm_client_interface().lifecycle.BTM_reset_complete();
 
-            btm_acl_device_down();
-            get_btm_client_interface().lifecycle.BTM_reset_complete();
+  BTA_dm_on_hw_on(local_name);
 
-            BTA_dm_on_hw_on(local_name, std::move(enable_promise));
+  bluetooth::ras::GetRasServer()->Initialize();
+  bluetooth::ras::GetRasClient()->Initialize();
 
-            bluetooth::ras::GetRasServer()->Initialize();
-            bluetooth::ras::GetRasClient()->Initialize();
-          },
-          startProfiles, local_name, std::move(enable_promise)));
-
-  log::info("waiting for bringup on main_thread to finish...");
-  enable_future.wait();
   is_running = true;
   log::info("finished");
   do_in_jni_thread(base::BindOnce(event_signal_stack_up, nullptr));

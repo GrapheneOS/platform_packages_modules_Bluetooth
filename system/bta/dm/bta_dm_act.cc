@@ -206,7 +206,7 @@ void BTA_dm_on_hw_off() {
   bta_dm_search_stop();
 }
 
-void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise) {
+void BTA_dm_on_hw_on(const std::string local_name) {
   uint8_t key_mask = 0;
   tBTA_BLE_LOCAL_ID_KEYS id_key;
 
@@ -261,6 +261,18 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
     bta_dm_acl_cb.p_acl_cback(BTA_DM_LPP_OFFLOAD_FEATURES_READ, NULL);
   }
 
+  // Synchronize with the controller before continuing
+  std::promise<void> enable_promise;
+  std::future<void> enable_future = enable_promise.get_future();
+
+  bta_dm_le_rand(get_main_thread()->BindOnce(
+          [](const std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
+            BTIF_dm_enable(std::move(local_name));
+            bta_dm_disc_gattc_register();
+            enable_promise.set_value();
+          },
+          std::move(local_name), std::move(enable_promise)));
+
   bta_sys_rm_register(bta_dm_rm_cback);
 
   // If sniff is offload, no need to handle it in the stack
@@ -274,16 +286,7 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
     bta_dm_init_pm();
   }
 
-  bta_dm_disc_gattc_register();
-
-  // Synchronize with the controller before continuing.
-  // In test this can be imeediate, so keep it at end of this function.
-  bta_dm_le_rand(get_main_thread()->BindOnce(
-          [](const std::string local_name, std::promise<void> enable_promise, uint64_t /*value*/) {
-            BTIF_dm_enable(std::move(local_name));
-            enable_promise.set_value();
-          },
-          std::move(local_name), std::move(enable_promise)));
+  enable_future.wait();
 }
 
 /** Disables the BT device manager */

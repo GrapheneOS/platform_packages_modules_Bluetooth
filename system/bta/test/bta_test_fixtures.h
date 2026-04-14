@@ -121,10 +121,7 @@ class BtaWithHwOnTest : public BtaWithContextTest {
 protected:
   void SetUp() override {
     BtaWithContextTest::SetUp();
-    std::promise<void> enable_promise;
-    std::future<void> enable_future = enable_promise.get_future();
-    do_in_main_thread(base::BindOnce(&BTA_dm_on_hw_on, "test_name", std::move(enable_promise)));
-    enable_future.wait();
+    BTA_dm_on_hw_on("test_name");
   }
 
   void TearDown() override {
