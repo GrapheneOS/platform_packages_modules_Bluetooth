@@ -413,8 +413,7 @@ public class BluetoothInCallService extends InCallService {
                     && conferenceCall.getState() == Call.STATE_ACTIVE) {
                 Log.i(TAG, "hangupCall conference call");
                 call = conferenceCall;
-            } else if (Flags.nonConferenceCallHangup()
-                    && !mCallInfo.isNullCall(conferenceCall)
+            } else if (!mCallInfo.isNullCall(conferenceCall)
                     && conferenceCall.getState() == Call.STATE_HOLDING) {
                 Log.i(TAG, "hangupCall active non conference call");
                 /* Find active call other than conference */

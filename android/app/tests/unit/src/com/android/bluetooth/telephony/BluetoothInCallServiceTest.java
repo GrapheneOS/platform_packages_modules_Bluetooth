@@ -960,7 +960,6 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_NON_CONFERENCE_CALL_HANGUP)
     public void endActiveCallWhenConferenceCallInHoldState() {
         doReturn("").when(mTelephonyManager).getNetworkCountryIso();
 
