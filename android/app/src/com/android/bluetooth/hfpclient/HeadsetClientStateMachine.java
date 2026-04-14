@@ -604,12 +604,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             debug("Handle state=" + halConnectionStateToString(state));
             switch (state) {
                 case HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED -> {
-                    int policy = mService.getConnectionPolicy(mDevice);
-                    int bondState = mAdapterService.getBondState(mDevice);
-                    if (policy == CONNECTION_POLICY_FORBIDDEN
-                            || (CONNECTION_POLICY_UNKNOWN == policy
-                                    && bondState != BluetoothDevice.BOND_BONDED)) {
-                        warn("Reject connection, policy=" + policy + ", bondState=" + bondState);
+                    if (!mService.okToConnect(mDevice)) {
                         mNativeInterface.disconnect(mDevice);
                         return;
                     }

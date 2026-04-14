@@ -136,7 +136,7 @@ public class HeadsetClientStateMachineTest {
         doReturn(mAudioManager).when(mHeadsetClientService).getAudioManager();
         doReturn(mMockHfpResources).when(mHeadsetClientService).getResources();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
-        doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetClientService).getConnectionPolicy(any());
+        doReturn(true).when(mHeadsetClientService).okToConnect(any());
 
         setForceSetAudioPolicyProperty(null /* Unset, use provided default */);
 
@@ -181,57 +181,6 @@ public class HeadsetClientStateMachineTest {
         mHeadsetClientStateMachine.doQuit();
         mTestLooper.dispatchAll();
         verifyNoMoreInteractions(mHeadsetService);
-    }
-
-    /** Test that an incoming connection with low priority is rejected */
-    @Test
-    public void testIncomingPriorityReject() {
-        doReturn(CONNECTION_POLICY_FORBIDDEN)
-                .when(mHeadsetClientService)
-                .getConnectionPolicy(mDevice);
-
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-
-        // Inject an event for when incoming connection is requested
-        StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        connStCh.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(connStCh);
-        mTestLooper.dispatchAll();
-
-        // Verify we stay in disconnected
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-    }
-
-    /** Test that an incoming connection with high priority is accepted */
-    @Test
-    public void testIncomingPriorityAccept() {
-        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
-
-        // Inject an event for when incoming connection is requested
-        StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
-        connStCh.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(connStCh);
-        mTestLooper.dispatchAll();
-
-        // Verify that one connection state broadcast is executed
-        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
-
-        // Send a message to trigger SLC connection
-        StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
-        slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
-        slcEvent.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
-        slcEvent.device = mDevice;
-        mHeadsetClientStateMachine.onStackEvent(slcEvent);
-        mTestLooper.dispatchAll();
-
-        setUpAndroidAt(false);
-
-        // Verify that one connection state broadcast is executed
-        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
-
-        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
     }
 
     private void sendAndroidSlcResponse(String response) {
@@ -1363,11 +1312,47 @@ public class HeadsetClientStateMachineTest {
         verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
     }
 
+    /**
+     * Test that an incoming connection request for a device that's allowed to connect is
+     * accepted
+     */
     @Test
-    public void testStackEvent_toConnectingState_disallowConnection_onDisconnectedState() {
-        doReturn(CONNECTION_POLICY_FORBIDDEN)
-                .when(mHeadsetClientService)
-                .getConnectionPolicy(mDevice);
+    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedOkToConnect_accepted() {
+        assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(STATE_DISCONNECTED);
+
+        // Inject an event for when incoming connection is requested
+        StackEvent connStCh = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        connStCh.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
+        connStCh.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(connStCh);
+        mTestLooper.dispatchAll();
+
+        // Verify that one connection state broadcast is executed
+        verifyStateChange(STATE_DISCONNECTED, STATE_CONNECTING);
+
+        // Send a message to trigger SLC connection
+        StackEvent slcEvent = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
+        slcEvent.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_SLC_CONNECTED;
+        slcEvent.valueInt2 = HeadsetClientHalConstants.PEER_FEAT_ECS;
+        slcEvent.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(slcEvent);
+        mTestLooper.dispatchAll();
+
+        setUpAndroidAt(false);
+
+        // Verify that one connection state broadcast is executed
+        verifyStateChange(STATE_CONNECTING, STATE_CONNECTED);
+
+        verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
+    }
+
+    /**
+     * Test that an incoming connection request for a device that's *not* allowed to connect is
+     * rejected
+     */
+    @Test
+    public void testOnConnectionStateChanged_toConnectedWhileDisconnectedNotOkToConnect_rejected() {
+        doReturn(false).when(mHeadsetClientService).okToConnect(mDevice);
 
         StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CONNECTION_STATE_CHANGED);
         event.valueInt = HeadsetClientHalConstants.CONNECTION_STATE_CONNECTED;
