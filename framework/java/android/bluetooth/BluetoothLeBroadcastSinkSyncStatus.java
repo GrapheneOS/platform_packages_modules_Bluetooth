@@ -16,39 +16,39 @@
 
 package android.bluetooth;
 
-import static java.util.Objects.requireNonNull;
-
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
+import android.annotation.SystemApi;
+import static java.util.Objects.requireNonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
-
 import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Represents the state of a Bluetooth LE Broadcast Sink for a specific broadcast source.
+ * Represents the sync status of a Bluetooth LE Broadcast Sink for a specific broadcast source.
  *
- * <p>This object provides brief information about a broadcast's current state. It includes the
- * sink's current PA and BIG sync states, as well as BIS sync states to show which BIS are currently
- * active.
+ * <p>This object provides brief information about a broadcast's current sync status. It includes
+ * the sink's current PA and BIG sync states, as well as BIS sync states to show which BIS are
+ * currently active.
  */
 @Hide
 @FlaggedApi(Flags.FLAG_LEAUDIO_BROADCAST_SINK_FEATURE)
-public final class BluetoothLeBroadcastSinkState {
+public final class BluetoothLeBroadcastSinkSyncStatus {
 
     private final InnerParcel mParcel;
 
     /**
-     * Constructor for a {@link BluetoothLeBroadcastSinkState}.
+     * Constructor for a {@link BluetoothLeBroadcastSinkSyncStatus}.
      *
      * @param broadcastId The broadcast ID of the source.
      * @param paSyncState The PA sync state for the broadcast source.
@@ -56,20 +56,21 @@ public final class BluetoothLeBroadcastSinkState {
      * @param bisSyncStates A list of bitfields representing the synchronization state of each BIS.
      */
     @Hide
-    public BluetoothLeBroadcastSinkState(
+    public BluetoothLeBroadcastSinkSyncStatus(
             int broadcastId,
             @PaSyncState int paSyncState,
             @BigSyncState int bigSyncState,
-            @NonNull List<Long> bisSyncStates) {
+            @NonNull long[] bisSyncStates) {
         mParcel = new InnerParcel(broadcastId, paSyncState, bigSyncState, bisSyncStates);
     }
 
     /**
-     * Private constructor to create a {@link BluetoothLeBroadcastSinkState} from an InnerParcel.
+     * Private constructor to create a {@link BluetoothLeBroadcastSinkSyncStatus} from an
+     * InnerParcel.
      *
-     * @param parcel The InnerParcel containing the state data.
+     * @param parcel The InnerParcel containing the sync status data.
      */
-    private BluetoothLeBroadcastSinkState(InnerParcel parcel) {
+    private BluetoothLeBroadcastSinkSyncStatus(InnerParcel parcel) {
         mParcel = parcel;
     }
 
@@ -85,18 +86,18 @@ public final class BluetoothLeBroadcastSinkState {
     }
 
     /**
-     * Create a {@link BluetoothLeBroadcastSinkState} from an InnerParcel.
+     * Create a {@link BluetoothLeBroadcastSinkSyncStatus} from an InnerParcel.
      *
-     * @param parcel The InnerParcel to create the state from.
-     * @return the {@link BluetoothLeBroadcastSinkState} associated with this parcel, or null if the
-     *     parcel is null.
+     * @param parcel The InnerParcel to create the sync status from.
+     * @return the {@link BluetoothLeBroadcastSinkSyncStatus} associated with this parcel, or null
+     *     if the parcel is null.
      */
     @RequiresNoPermission
-    static @Nullable BluetoothLeBroadcastSinkState fromParcel(InnerParcel parcel) {
+    static @Nullable BluetoothLeBroadcastSinkSyncStatus fromParcel(InnerParcel parcel) {
         if (parcel == null) {
             return null;
         }
-        return new BluetoothLeBroadcastSinkState(parcel);
+        return new BluetoothLeBroadcastSinkSyncStatus(parcel);
     }
 
     /** The overall PA state of the Broadcast Sink for a given source. */
@@ -191,15 +192,15 @@ public final class BluetoothLeBroadcastSinkState {
      */
     @Hide
     @RequiresNoPermission
-    public @NonNull List<Long> getBisSyncStates() {
-        return mParcel.mBisSyncStates;
+    public @NonNull long[] getBisSyncStates() {
+        return mParcel.mBisSyncStates.clone();
     }
 
     @Override
     public boolean equals(@Nullable Object o) {
         if (this == o) return true;
-        if (!(o instanceof BluetoothLeBroadcastSinkState)) return false;
-        BluetoothLeBroadcastSinkState that = (BluetoothLeBroadcastSinkState) o;
+        if (!(o instanceof BluetoothLeBroadcastSinkSyncStatus)) return false;
+        BluetoothLeBroadcastSinkSyncStatus that = (BluetoothLeBroadcastSinkSyncStatus) o;
         return Objects.equals(mParcel, that.mParcel);
     }
 
@@ -209,13 +210,13 @@ public final class BluetoothLeBroadcastSinkState {
     }
 
     /**
-     * Returns a string representation of this BluetoothLeBroadcastSinkState object.
+     * Returns a string representation of this BluetoothLeBroadcastSinkSyncStatus object.
      *
      * @return a string representation of this object
      */
     @Override
     public String toString() {
-        return "BluetoothLeBroadcastSinkState{"
+        return "BluetoothLeBroadcastSinkSyncStatus{"
                 + "mBroadcastId="
                 + getBroadcastId()
                 + ", mPaSyncState="
@@ -223,7 +224,7 @@ public final class BluetoothLeBroadcastSinkState {
                 + ", mBigSyncState="
                 + getBigSyncState()
                 + ", mBisSyncStates="
-                + getBisSyncStates()
+                + Arrays.toString(getBisSyncStates())
                 + '}';
     }
 
@@ -231,13 +232,13 @@ public final class BluetoothLeBroadcastSinkState {
         private final int mBroadcastId;
         private final @PaSyncState int mPaSyncState;
         private final @BigSyncState int mBigSyncState;
-        private final List<Long> mBisSyncStates;
+        private final long[] mBisSyncStates;
 
         InnerParcel(
                 int broadcastId,
                 @PaSyncState int paSyncState,
                 @BigSyncState int bigSyncState,
-                @NonNull List<Long> bisSyncStates) {
+                @NonNull long[] bisSyncStates) {
             mBroadcastId = broadcastId;
             mPaSyncState = paSyncState;
             mBigSyncState = bigSyncState;
@@ -252,20 +253,20 @@ public final class BluetoothLeBroadcastSinkState {
             return mBroadcastId == that.mBroadcastId
                     && mPaSyncState == that.mPaSyncState
                     && mBigSyncState == that.mBigSyncState
-                    && Objects.equals(mBisSyncStates, that.mBisSyncStates);
+                    && Arrays.equals(mBisSyncStates, that.mBisSyncStates);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mBroadcastId, mPaSyncState, mBigSyncState, mBisSyncStates);
+            return Objects.hash(
+                    mBroadcastId, mPaSyncState, mBigSyncState, Arrays.hashCode(mBisSyncStates));
         }
 
         private InnerParcel(Parcel in) {
             mBroadcastId = in.readInt();
             mPaSyncState = in.readInt();
             mBigSyncState = in.readInt();
-            mBisSyncStates =
-                    requireNonNull(in.readArrayList(Long.class.getClassLoader(), Long.class));
+            mBisSyncStates = requireNonNull(in.createLongArray());
         }
 
         @Override
@@ -274,12 +275,11 @@ public final class BluetoothLeBroadcastSinkState {
         }
 
         @Override
-        @SuppressWarnings("AndroidFrameworkEfficientParcelable") // No Creator match List<Long>
         public void writeToParcel(@NonNull Parcel out, int flags) {
             out.writeInt(mBroadcastId);
             out.writeInt(mPaSyncState);
             out.writeInt(mBigSyncState);
-            out.writeList(mBisSyncStates);
+            out.writeLongArray(mBisSyncStates);
         }
 
         /** {@link Parcelable.Creator} interface implementation. */
