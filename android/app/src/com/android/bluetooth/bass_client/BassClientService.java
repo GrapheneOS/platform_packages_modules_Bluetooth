@@ -534,19 +534,7 @@ public class BassClientService extends ConnectableProfile {
         public void onFoundOrLost(boolean onFound, ScanResult scanResult) {}
 
         @Override
-        public void onScanManagerErrorCallback(int errorCode) {
-            Log.d(TAG, "onScanManagerErrorCallback: errorCode = " + errorCode);
-            synchronized (this) {
-                if (!mIsScanning) {
-                    return;
-                }
-            }
-            mIsScanning = false;
-            mIsScannerInitializing = false;
-            mIsBackgroundScan = false;
-            mIsForegroundScan = false;
-            informConnectedDeviceAboutScanOffloadStop();
-        }
+        public void onScanManagerErrorCallback(int errorCode) {}
     }
 
     @VisibleForTesting public final TimeoutHandler mTimeoutHandler = new TimeoutHandler();
