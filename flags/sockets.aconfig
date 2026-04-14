@@ -127,3 +127,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "ignore_zero_byte_writes_to_l2cap"
+    namespace: "bluetooth"
+    description: "Ignore zero byte writes to L2CAP"
+    bug: "502653378"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
