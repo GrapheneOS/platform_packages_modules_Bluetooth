@@ -83,7 +83,6 @@
 #include "metrics_collector.h"
 #include "osi/include/alarm.h"
 #include "osi/include/osi.h"
-#include "osi/include/properties.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/bt_types.h"
@@ -595,7 +594,8 @@ public:
 
     /* Group should tie in time to get requested status */
     uint64_t timeoutMs = kAudioSuspentKeepIsoAliveTimeoutMs;
-    timeoutMs = osi_property_get_int32(kAudioSuspentKeepIsoAliveTimeoutMsProp, timeoutMs);
+    timeoutMs = bluetooth::os::GetSystemPropertyUint32(kAudioSuspentKeepIsoAliveTimeoutMsProp,
+                                                       (uint32_t)timeoutMs);
 
     auto group = aseGroups_.FindById(active_group_id_);
 

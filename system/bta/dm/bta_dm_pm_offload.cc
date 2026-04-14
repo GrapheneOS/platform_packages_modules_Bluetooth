@@ -24,6 +24,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/string_helpers.h>
 
 #include <cstdint>
@@ -40,7 +41,6 @@
 #include "hci/hci_packets.h"
 #include "main/shim/dumpsys.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_client_interface.h"
 
 using namespace bluetooth;
@@ -156,8 +156,8 @@ std::shared_ptr<SniffOffload> BtaDmPmOffload::sniff_offload_instance_;
 // Function to initialize the power management offload.
 void bta_dm_init_pm_offload() {
   // Compose the Sniff Offload
-  uint16_t sniff_offload_update_delay_value =
-          osi_property_get_int32(kPropertySniffOffloadUpdateDelay, kSniffOffloadUpdateDelayValueMs);
+  uint16_t sniff_offload_update_delay_value = bluetooth::os::GetSystemPropertyUint32(
+          kPropertySniffOffloadUpdateDelay, kSniffOffloadUpdateDelayValueMs);
   std::shared_ptr<sniff_offload::SniffOffload> sniff_offload_instance =
           sniff_offload::GetSniffOffloadInstance(
                   &(sniff_offload::getSniffConfigReader()),
@@ -181,11 +181,11 @@ void BtaDmPmOffload::Initialize() {
   }
 
   // Start Sniff Offload
-  uint16_t subrating_max_latency =
-          osi_property_get_int32(kPropertySniffSubratingMaxLatency, kDefaultSubratingMaxLatency);
-  uint16_t subrating_min_remote_timeout = osi_property_get_int32(
+  uint16_t subrating_max_latency = bluetooth::os::GetSystemPropertyUint32(
+          kPropertySniffSubratingMaxLatency, kDefaultSubratingMaxLatency);
+  uint16_t subrating_min_remote_timeout = bluetooth::os::GetSystemPropertyUint32(
           kPropertySniffSubratingMinRemoteTimeout, kDefaultSubratingMinRemoteTimeout);
-  uint16_t subrating_min_local_timeout = osi_property_get_int32(
+  uint16_t subrating_min_local_timeout = bluetooth::os::GetSystemPropertyUint32(
           kPropertySniffSubratingMinLocalTimeout, kDefaultSubratingMinLocalTimeout);
   sniff_offload_instance_->Start(subrating_max_latency, subrating_min_remote_timeout,
                                  subrating_min_local_timeout, true, true, shared_from_this());

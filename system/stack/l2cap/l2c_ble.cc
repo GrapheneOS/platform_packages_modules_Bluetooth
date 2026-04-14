@@ -25,6 +25,7 @@
 #define LOG_TAG "l2c_ble"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 
 #ifdef __ANDROID__
@@ -42,7 +43,6 @@
 #include "internal_include/bt_target.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_sec_int_types.h"
 #include "stack/connection_manager/connection_manager.h"
@@ -396,8 +396,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (p_lcb->IsLinkRoleCentral()) {
         stack::l2cap::get_interface().L2CA_AdjustConnectionIntervals(
                 &min_interval, &max_interval,
-                osi_property_get_int32("bluetooth.core.le.min_connection_interval",
-                                       BTM_BLE_CONN_INT_MIN_LIMIT));
+                bluetooth::os::GetSystemPropertyUint32("bluetooth.core.le.min_connection_interval",
+                                                       BTM_BLE_CONN_INT_MIN_LIMIT));
 
         if (min_interval < BTM_BLE_CONN_INT_MIN || min_interval > BTM_BLE_CONN_INT_MAX ||
             max_interval < BTM_BLE_CONN_INT_MIN || max_interval > BTM_BLE_CONN_INT_MAX ||
@@ -1501,8 +1501,8 @@ void L2CA_AdjustConnectionIntervals(uint16_t* /* min_interval */, uint16_t* max_
   phone_min_interval =
           android::sysprop::BluetoothProperties::getGapLeConnMinLimit().value_or(floor_interval);
 #else
-  phone_min_interval = (uint16_t)osi_property_get_int32("bluetooth.core.gap.le.conn.min.limit",
-                                                        (int32_t)floor_interval);
+  phone_min_interval = (uint16_t)bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.core.gap.le.conn.min.limit", (uint32_t)floor_interval);
 #endif
 
   if (GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount()) {

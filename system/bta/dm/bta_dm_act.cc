@@ -59,7 +59,6 @@
 #include "main/shim/btm_api.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/acl/acl.h"
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/include/acl_api.h"
@@ -244,7 +243,8 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
   btm_sec_on_hw_on();
 
   get_btm_client_interface().link_policy.BTM_WritePageTimeout(
-          osi_property_get_int32(PROPERTY_PAGE_TIMEOUT, p_bta_dm_cfg->page_timeout));
+          bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_TIMEOUT,
+                                                 p_bta_dm_cfg->page_timeout));
 
   if (android::sysprop::bluetooth::Ble::vnd_included()) {
     get_btm_client_interface().ble.BTM_BleReadControllerFeatures(

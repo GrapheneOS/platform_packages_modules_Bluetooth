@@ -48,7 +48,6 @@
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "packet/bit_inserter.h"
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_device_record.h"
@@ -291,9 +290,10 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
     scan_mode |= HCI_INQUIRY_SCAN_ENABLED;
   }
 
-  const uint16_t window = osi_property_get_int32(PROPERTY_INQ_SCAN_WINDOW, BTM_DEFAULT_DISC_WINDOW);
-  const uint16_t interval =
-          osi_property_get_int32(PROPERTY_INQ_SCAN_INTERVAL, BTM_DEFAULT_DISC_INTERVAL);
+  const uint16_t window =
+          bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_WINDOW, BTM_DEFAULT_DISC_WINDOW);
+  const uint16_t interval = bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_INTERVAL,
+                                                                   BTM_DEFAULT_DISC_INTERVAL);
 
   /* Send down the inquiry scan window and period if changed */
   if ((window != btm_cb.btm_inq_vars.inq_scan_window) ||
@@ -336,7 +336,8 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
 void BTM_EnableInterlacedInquiryScan() {
   log::verbose("");
 
-  uint16_t inq_scan_type = osi_property_get_int32(PROPERTY_INQ_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+  uint16_t inq_scan_type =
+          bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       inq_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -358,7 +359,7 @@ void BTM_EnableInterlacedPageScan() {
   log::verbose("");
 
   uint16_t page_scan_type =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+          bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       page_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -443,10 +444,10 @@ tBTM_STATUS BTM_SetConnectability(uint16_t page_mode) {
     scan_mode |= HCI_PAGE_SCAN_ENABLED;
   }
 
-  const uint16_t window =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_WINDOW, BTM_DEFAULT_CONN_WINDOW);
-  const uint16_t interval =
-          osi_property_get_int32(PROPERTY_PAGE_SCAN_INTERVAL, BTM_DEFAULT_CONN_INTERVAL);
+  const uint16_t window = bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_WINDOW,
+                                                                 BTM_DEFAULT_CONN_WINDOW);
+  const uint16_t interval = bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_INTERVAL,
+                                                                   BTM_DEFAULT_CONN_INTERVAL);
 
   log::verbose("mode={} [NonConn-0, Conn-1], page scan interval=({} * 0.625)ms", page_mode,
                interval);
@@ -691,8 +692,8 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
                                            ? ""
                                            : "ERROR Already in progress"));
 
-  const uint8_t inq_length =
-          osi_property_get_int32(PROPERTY_INQ_LENGTH, BTIF_DM_DEFAULT_INQ_MAX_DURATION);
+  const uint8_t inq_length = bluetooth::os::GetSystemPropertyUint32(
+          PROPERTY_INQ_LENGTH, BTIF_DM_DEFAULT_INQ_MAX_DURATION);
 
   /* Save the inquiry parameters to be used upon the completion of
    * setting/clearing the inquiry filter */

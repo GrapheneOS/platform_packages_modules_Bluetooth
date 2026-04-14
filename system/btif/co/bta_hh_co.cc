@@ -19,6 +19,7 @@
 #include "bta_hh_co.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
@@ -50,7 +51,6 @@
 #include "osi/include/compat.h"
 #include "osi/include/fixed_queue.h"
 #include "osi/include/osi.h"
-#include "osi/include/properties.h"
 #include "storage/config_keys.h"
 
 #define BTA_HH_NV_LOAD_MAX 16
@@ -245,7 +245,7 @@ static void uhid_on_open(btif_hh_uhid_t* p_uhid) {
   // On some platforms delay is required, because even though UHID has indicated
   // ready, the input events might still not be processed, and therefore lost.
   // If it's not required, immediately set UHID as ready.
-  int ready_delay_ms = osi_property_get_int32(kPropertyWaitMsAfterUhidOpen, 0);
+  int ready_delay_ms = bluetooth::os::GetSystemPropertyUint32(kPropertyWaitMsAfterUhidOpen, 0);
   if (ready_delay_ms == 0) {
     uhid_set_ready(p_uhid);
     return;

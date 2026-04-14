@@ -47,7 +47,6 @@
 #include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "main/shim/le_scanning_manager.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_ble_int.h"
 #include "stack/btm/btm_ble_int_types.h"
 #include "stack/btm/btm_dev.h"
@@ -313,10 +312,10 @@ void BTM_BleTargetAnnouncementObserve(bool enable, tBTM_INQ_RESULTS_CB* p_result
 }
 
 static std::pair<uint16_t /* interval */, uint16_t /* window */> get_low_latency_scan_params() {
-  uint16_t scan_interval =
-          osi_property_get_int32(kPropertyInquiryScanInterval, BTM_BLE_LOW_LATENCY_SCAN_INT);
-  uint16_t scan_window =
-          osi_property_get_int32(kPropertyInquiryScanWindow, BTM_BLE_LOW_LATENCY_SCAN_WIN);
+  uint16_t scan_interval = bluetooth::os::GetSystemPropertyUint32(kPropertyInquiryScanInterval,
+                                                                  BTM_BLE_LOW_LATENCY_SCAN_INT);
+  uint16_t scan_window = bluetooth::os::GetSystemPropertyUint32(kPropertyInquiryScanWindow,
+                                                                BTM_BLE_LOW_LATENCY_SCAN_WIN);
 
   return std::make_pair(scan_interval, scan_window);
 }

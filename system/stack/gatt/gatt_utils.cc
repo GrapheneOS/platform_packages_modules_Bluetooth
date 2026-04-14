@@ -24,6 +24,7 @@
 #define LOG_TAG "gatt_utils"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
 #include <com_android_bluetooth_flags.h>
@@ -36,7 +37,6 @@
 #include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_sec.h"
 #include "stack/btm/btm_sec_utils.h"
 #include "stack/connection_manager/connection_manager.h"
@@ -106,10 +106,11 @@ uint16_t gatt_get_local_mtu(void) {
 
 static uint16_t gatt_get_max_phy_channel() {
   static const uint16_t MAX_PHY_CHANNEL =
-          std::min(std::max(osi_property_get_int32(
+          std::min(std::max(bluetooth::os::GetSystemPropertyUint32(
                                     "bluetooth.core.le.max_number_of_concurrent_connections", 0),
-                            GATT_MAX_PHY_CHANNEL_FLOOR),
-                   GATT_MAX_PHY_CHANNEL);
+                            uint32_t(GATT_MAX_PHY_CHANNEL_FLOOR)),
+                   uint32_t(GATT_MAX_PHY_CHANNEL));
+
   return MAX_PHY_CHANNEL;
 }
 

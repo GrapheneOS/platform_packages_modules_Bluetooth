@@ -26,6 +26,7 @@
 #include <base/functional/callback.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
 #include <frameworks/proto_logging/stats/enums/bluetooth/enums.pb.h>
 
@@ -67,7 +68,6 @@ static void l2c_csm_send_connect_rsp(tL2C_CCB* p_ccb) {
 }
 
 #if (L2CAP_CONFORMANCE_TESTING == TRUE)
-#include "osi/include/properties.h"
 
 /* FCS Flag configuration for L2CAP/FOC/BV-04 and L2CAP/FOC/BV-05
  * Upper tester implementation for above two testcases where
@@ -87,7 +87,7 @@ static uint8_t pts_get_fcs_option(void) {
   uint8_t* fcs_test_options = nullptr;
   uint8_t iter_cnt = 0;
 
-  uint8_t test_id = osi_property_get_int32("bluetooth.pts.l2cap.foc.bv.test", 0);
+  uint8_t test_id = bluetooth::os::GetSystemPropertyUint32("bluetooth.pts.l2cap.foc.bv.test", 0);
   if (pts_foc_bv_test_id_property != test_id) {
     pts_foc_bv_test_id_property = test_id;
     fcs_opt_iter = 0;

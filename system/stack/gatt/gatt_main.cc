@@ -31,7 +31,6 @@
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
-#include "osi/include/properties.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/connection_manager/connection_manager.h"
 #include "stack/eatt/eatt.h"
@@ -618,9 +617,11 @@ void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda) {
 /** This function is called to send a service changed indication to the
  * specified bd address */
 void gatt_send_srv_chg_ind(const RawAddress& peer_bda, uint16_t start_handle) {
-  static const uint16_t sGATT_DEFAULT_START_HANDLE = (uint16_t)osi_property_get_int32(
-          "bluetooth.gatt.default_start_handle_for_srvc_change.value", GATT_GATT_START_HANDLE);
-  static const uint16_t sGATT_LAST_HANDLE = (uint16_t)osi_property_get_int32(
+  static const uint16_t sGATT_DEFAULT_START_HANDLE =
+          (uint16_t)bluetooth::os::GetSystemPropertyUint32(
+                  "bluetooth.gatt.default_start_handle_for_srvc_change.value",
+                  GATT_GATT_START_HANDLE);
+  static const uint16_t sGATT_LAST_HANDLE = (uint16_t)bluetooth::os::GetSystemPropertyUint32(
           "bluetooth.gatt.last_handle_for_srvc_change.value", 0xFFFF);
 
   log::verbose("");

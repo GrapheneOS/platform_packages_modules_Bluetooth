@@ -20,6 +20,7 @@
 #include <base/location.h>
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/bluetooth_event.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/string_helpers.h>
@@ -61,7 +62,6 @@
 #include "os/wakelock_manager.h"
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/acl/acl.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"
@@ -1359,7 +1359,7 @@ void shim::Acl::OnConnectRequest(hci::Address address, hci::ClassOfDevice cod) {
   if (com_android_bluetooth_flags_adapter_suspend_mgmt()) {
     if (pimpl_->system_suspend_) {
       pimpl_->wakeup_wakelock_.acquire(
-              (uint64_t)osi_property_get_int32(kWakelockTimeoutMsSysprop, 0));
+              (uint64_t)bluetooth::os::GetSystemPropertyUint32(kWakelockTimeoutMsSysprop, 0));
     }
   }
 
@@ -1389,7 +1389,7 @@ void shim::Acl::OnLeConnectSuccess(hci::AddressWithType address_with_type,
   if (com_android_bluetooth_flags_adapter_suspend_mgmt()) {
     if (pimpl_->system_suspend_) {
       pimpl_->wakeup_wakelock_.acquire(
-              (uint64_t)osi_property_get_int32(kWakelockTimeoutMsSysprop, 0));
+              (uint64_t)bluetooth::os::GetSystemPropertyUint32(kWakelockTimeoutMsSysprop, 0));
     }
   }
 

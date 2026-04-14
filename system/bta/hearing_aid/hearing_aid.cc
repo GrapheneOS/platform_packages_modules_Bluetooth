@@ -22,6 +22,7 @@
 #include <base/functional/callback.h>
 #include <base/strings/string_number_conversions.h>  // HexEncode
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
@@ -319,8 +320,8 @@ public:
         current_volume(VOLUME_UNKNOWN),
         callbacks(callbacks),
         codec_in_use(0) {
-    default_data_interval_ms = (uint16_t)osi_property_get_int32(
-            "persist.bluetooth.hearingaid.interval", (int32_t)HA_INTERVAL_20_MS);
+    default_data_interval_ms = (uint16_t)bluetooth::os::GetSystemPropertyUint32(
+            "persist.bluetooth.hearingaid.interval", (uint32_t)HA_INTERVAL_20_MS);
 
     if ((default_data_interval_ms != HA_INTERVAL_10_MS) &&
         (default_data_interval_ms != HA_INTERVAL_20_MS)) {

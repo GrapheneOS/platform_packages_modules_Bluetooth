@@ -35,6 +35,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/metrics/os_metrics.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/hci_role.h>
 #include <com_android_bluetooth_flags.h>
@@ -56,7 +57,6 @@
 #include "main/shim/helpers.h"
 #include "os/parameter_provider.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/acl/acl.h"
 #include "stack/acl/peer_packet_types.h"
 #include "stack/btm/btm_ble_int.h"
@@ -180,7 +180,7 @@ void NotifyAclRoleSwitchComplete(const RawAddress& bda, tHCI_ROLE new_role,
 void NotifyAclFeaturesReadComplete(tACL_CONN& acl, uint8_t max_page_number) {
   btm_process_remote_ext_features(&acl, max_page_number);
   btm_set_link_policy(&acl, kLinkPolicyDefault);
-  int32_t flush_timeout = osi_property_get_int32(PROPERTY_AUTO_FLUSH_TIMEOUT, 0);
+  int32_t flush_timeout = bluetooth::os::GetSystemPropertyUint32(PROPERTY_AUTO_FLUSH_TIMEOUT, 0);
   if (bluetooth::shim::GetController()->SupportsNonFlushablePb() && flush_timeout != 0) {
     acl_write_automatic_flush_timeout(acl.link_spec.addrt.bda,
                                       static_cast<uint16_t>(flush_timeout));
@@ -1170,7 +1170,7 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
      * switch */
     if (new_role == HCI_ROLE_CENTRAL) {
       uint16_t link_supervision_timeout =
-              osi_property_get_int32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
+              bluetooth::os::GetSystemPropertyUint32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
       BTM_SetLinkSuperTout(bd_addr, link_supervision_timeout);
     }
   } else {
@@ -1891,7 +1891,7 @@ void on_acl_br_edr_connected(const RawAddress& bda, uint16_t handle, uint8_t enc
   btm_sec_connected(bda, handle, HCI_SUCCESS, enc_mode, locally_initiated, role);
   l2c_link_hci_conn_comp(HCI_SUCCESS, handle, bda);
   uint16_t link_supervision_timeout =
-          osi_property_get_int32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
+          bluetooth::os::GetSystemPropertyUint32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
   BTM_SetLinkSuperTout(bda, link_supervision_timeout);
 
   tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);

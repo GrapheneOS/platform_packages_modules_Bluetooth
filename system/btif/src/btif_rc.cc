@@ -28,6 +28,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 #include <hardware/bluetooth.h>
 #include <hardware/bt_rc.h>
@@ -50,7 +51,6 @@
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/list.h"
-#include "osi/include/properties.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
@@ -961,8 +961,8 @@ static void register_for_event_notification(btif_rc_supported_event_t* p_event,
   // interval is only valid for AVRC_EVT_PLAY_POS_CHANGED
   uint32_t interval_in_seconds = 0;
   if (p_event->event_id == AVRC_EVT_PLAY_POS_CHANGED) {
-    interval_in_seconds = osi_property_get_int32(PLAY_POS_UPDATE_INTERVAL_PROPERTY,
-                                                 DEFAULT_PLAY_POS_UPDATE_INTERVAL_SEC);
+    interval_in_seconds = bluetooth::os::GetSystemPropertyUint32(
+            PLAY_POS_UPDATE_INTERVAL_PROPERTY, DEFAULT_PLAY_POS_UPDATE_INTERVAL_SEC);
   }
   BtStatus status = register_notification_cmd(p_event->event_id, interval_in_seconds, p_dev);
   if (!status) {

@@ -51,7 +51,6 @@
 #include "le_audio_utils.h"
 #include "osi/include/alarm.h"
 #include "osi/include/osi.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_iso_api.h"
 #include "stack/include/btm_iso_api_types.h"
@@ -1767,7 +1766,8 @@ private:
 
     /* Group should tie in time to get requested status */
     uint64_t timeoutMs = kStateTransitionTimeoutMs;
-    timeoutMs = osi_property_get_int32(kStateTransitionTimeoutMsProp, timeoutMs);
+    timeoutMs = bluetooth::os::GetSystemPropertyUint32(kStateTransitionTimeoutMsProp,
+                                                       (uint32_t)timeoutMs);
 
     cancel_watchdog_if_needed(group->group_id_);
 
