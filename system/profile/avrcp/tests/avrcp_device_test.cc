@@ -771,9 +771,10 @@ TEST_F(AvrcpDeviceTest, getTotalNumberOfItemsNowPlayingTest) {
   std::vector<SongInfo> now_playing_list = {
           {"test_id1", {}}, {"test_id2", {}}, {"test_id3", {}}, {"test_id4", {}}, {"test_id5", {}},
   };
+  test_device->HandleNowPlayingNotificationResponse(0, true, "", now_playing_list);
 
-  auto expected_response =
-          GetTotalNumberOfItemsResponseBuilder::MakeBuilder(Status::NO_AVAILABLE_PLAYERS, 0, 0);
+  auto expected_response = GetTotalNumberOfItemsResponseBuilder::MakeBuilder(
+          Status::NO_ERROR, 0, now_playing_list.size());
   EXPECT_CALL(response_cb, Call(1, true, matchPacket(std::move(expected_response)))).Times(1);
 
   SendBrowseMessage(1, TestBrowsePacket::Make(get_total_number_of_items_request_now_playing));

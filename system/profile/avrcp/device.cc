@@ -1255,12 +1255,6 @@ void Device::HandleGetTotalNumberOfItems(uint8_t label,
                                                   weak_ptr_factory_.GetWeakPtr(), label));
       break;
     case Scope::NOW_PLAYING: {
-      if (curr_addressed_player_id_ == -1) {
-        auto response = GetTotalNumberOfItemsResponseBuilder::MakeBuilder(
-                Status::NO_AVAILABLE_PLAYERS, 0x0000, 0);
-        send_message(label, true, std::move(response));
-        break;
-      }
       auto builder = GetTotalNumberOfItemsResponseBuilder::MakeBuilder(Status::NO_ERROR, 0x0000,
                                                                        now_playing_ids_.size());
       send_message(label, true, std::move(builder));
