@@ -629,6 +629,7 @@ public class ScanController {
         var app = mScannerMap.getByUuid(uuid);
         if (app == null) {
             Log.e(TAG, header + "App not found");
+            unregisterScanner(scannerId);
             return;
         }
         callbackToApp(app.getCallback(), (cb) -> cb.onScannerRegistered(status));
