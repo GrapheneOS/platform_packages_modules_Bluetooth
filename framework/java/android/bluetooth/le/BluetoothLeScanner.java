@@ -338,8 +338,8 @@ public final class BluetoothLeScanner {
                     return postCallbackErrorOrReturn(
                             callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
                 }
-                new CallbackWrapper(scan, filters, settings, workSource, callback)
-                        .registerAndStartScan();
+                new CallbackWrapper(filters, settings, workSource, callback)
+                        .registerAndStartScan(scan);
             }
             return ScanCallback.NO_ERROR;
         }
@@ -355,10 +355,6 @@ public final class BluetoothLeScanner {
     @RequiresBluetoothScanPermission
     @RequiresPermission(BLUETOOTH_SCAN)
     public void stopScan(ScanCallback callback) {
-        if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
-            Log.w(TAG, "stopScan(callback): BLE is not available");
-            return;
-        }
         CallbackWrapper wrapper;
         synchronized (mScanClients) {
             wrapper = mScanClients.remove(callback);
@@ -367,7 +363,12 @@ public final class BluetoothLeScanner {
             Log.d(TAG, "could not find callback wrapper");
             return;
         }
-        wrapper.stopLeScan();
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
+            Log.w(TAG, "stopScan(callback): BLE is not available");
+            return;
+        }
+        wrapper.stopLeScan(scan);
     }
 
     /**
@@ -382,16 +383,12 @@ public final class BluetoothLeScanner {
     @RequiresBluetoothScanPermission
     @RequiresPermission(BLUETOOTH_SCAN)
     public void stopScan(PendingIntent callbackIntent) {
-        if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
             Log.w(TAG, "stopScan(callbackIntent): BLE is not available");
             return;
         }
         try {
-            IBluetoothScan scan = mAdapter.getBluetoothScan();
-            if (scan == null) {
-                Log.w(TAG, "stopScan called after bluetooth has been turned off");
-                return;
-            }
             scan.stopScanForIntent(callbackIntent, mSource);
         } catch (RemoteException e) {
             logRemoteException(TAG, e);
@@ -410,10 +407,6 @@ public final class BluetoothLeScanner {
     @RequiresBluetoothScanPermission
     @RequiresPermission(BLUETOOTH_SCAN)
     public void flushPendingScanResults(ScanCallback callback) {
-        if (!BluetoothLeUtils.checkAdapterStateOn(mAdapter)) {
-            Log.w(TAG, "flushPendingScanResults(): BLE is not available");
-            return;
-        }
         if (callback == null) {
             throw new IllegalArgumentException("callback cannot be null!");
         }
@@ -424,7 +417,12 @@ public final class BluetoothLeScanner {
         if (wrapper == null) {
             return;
         }
-        wrapper.flushPendingBatchResults();
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
+            Log.w(TAG, "flushPendingScanResults(): BLE is not available");
+            return;
+        }
+        wrapper.flushPendingBatchResults(scan);
     }
 
     /**
@@ -455,7 +453,6 @@ public final class BluetoothLeScanner {
 
     /** Bluetooth Scan interface callbacks */
     private final class CallbackWrapper extends IScannerCallback.Stub {
-        @NonNull private final IBluetoothScan mScan;
         @NonNull private final List<ScanFilter> mFilters;
         @NonNull private final ScanSettings mSettings;
         @Nullable private final WorkSource mWorkSource;
@@ -464,12 +461,10 @@ public final class BluetoothLeScanner {
         private boolean mIsRegistered;
 
         CallbackWrapper(
-                @NonNull IBluetoothScan bluetoothScan,
                 @NonNull List<ScanFilter> filters,
                 @NonNull ScanSettings settings,
                 @Nullable WorkSource workSource,
                 @NonNull ScanCallback scanCallback) {
-            mScan = bluetoothScan;
             mFilters = filters;
             mSettings = settings;
             mWorkSource = workSource;
@@ -484,10 +479,10 @@ public final class BluetoothLeScanner {
         @SuppressLint("IncorrectRequiresPermissionPropagation")
         @RequiresPermission(BLUETOOTH_SCAN)
         @GuardedBy("mScanClients")
-        void registerAndStartScan() {
+        void registerAndStartScan(IBluetoothScan scan) {
             try {
                 mScanClients.put(mCallback, this);
-                mScan.registerAndStartScan(this, mSettings, mFilters, mWorkSource, mSource);
+                scan.registerAndStartScan(this, mSettings, mFilters, mWorkSource, mSource);
             } catch (RemoteException e) {
                 mScanClients.remove(mCallback);
                 logRemoteException(TAG, e);
@@ -496,15 +491,15 @@ public final class BluetoothLeScanner {
         }
 
         @RequiresPermission(BLUETOOTH_SCAN)
-        void stopLeScan() {
+        void stopLeScan(IBluetoothScan scan) {
             synchronized (this) {
                 if (!mIsRegistered) {
                     Log.e(TAG, "stopLeScan(): Error state, mIsRegistered=false");
                     return;
                 }
                 try {
-                    mScan.stopScan(this, mSource);
-                    mScan.unregisterScanner(this, mSource);
+                    scan.stopScan(this, mSource);
+                    scan.unregisterScanner(this, mSource);
                 } catch (RemoteException e) {
                     logRemoteException(TAG, e);
                 }
@@ -513,14 +508,14 @@ public final class BluetoothLeScanner {
         }
 
         @RequiresPermission(BLUETOOTH_SCAN)
-        void flushPendingBatchResults() {
+        void flushPendingBatchResults(IBluetoothScan scan) {
             synchronized (this) {
                 if (!mIsRegistered) {
                     Log.e(TAG, "flushPendingBatchResults(): Error state, mIsRegistered=false");
                     return;
                 }
                 try {
-                    mScan.flushPendingBatchResults(this, mSource);
+                    scan.flushPendingBatchResults(this, mSource);
                 } catch (RemoteException e) {
                     logRemoteException(TAG, e);
                 }
