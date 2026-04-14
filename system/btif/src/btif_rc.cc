@@ -537,7 +537,7 @@ static void handle_rc_connect(tBTA_AV_RC_OPEN* p_rc_open) {
  ***************************************************************************/
 static void handle_rc_disconnect(tBTA_AV_RC_CLOSE* p_rc_close) {
   log::info("handle_rc_disconnect(handle={}, addr={})", p_rc_close->rc_handle,
-               p_rc_close->peer_addr);
+            p_rc_close->peer_addr);
 
   btif_rc_device_cb_t* p_dev = btif_rc_get_device_by_handle(p_rc_close->rc_handle);
   if (p_dev == nullptr) {
@@ -1093,10 +1093,11 @@ static void handle_get_capability_response(tBTA_AV_META_MSG* pmeta_msg, tAVRC_GE
           (p_rsp->param.event_id[xx] == AVRC_EVT_TRACK_CHANGE) ||
           (p_rsp->param.event_id[xx] == AVRC_EVT_PLAY_POS_CHANGED) ||
           (p_rsp->param.event_id[xx] == AVRC_EVT_APP_SETTING_CHANGE) ||
-          (p_rsp->param.event_id[xx] == AVRC_EVT_NOW_PLAYING_CHANGE) ||
-          (p_rsp->param.event_id[xx] == AVRC_EVT_ADDR_PLAYER_CHANGE) ||
-          (p_rsp->param.event_id[xx] == AVRC_EVT_UIDS_CHANGE) ||
-          (p_rsp->param.event_id[xx] == AVRC_EVT_AVAL_PLAYERS_CHANGE)) {
+          (avrcp_controller_browsing_enabled() &&
+           ((p_rsp->param.event_id[xx] == AVRC_EVT_NOW_PLAYING_CHANGE) ||
+            (p_rsp->param.event_id[xx] == AVRC_EVT_ADDR_PLAYER_CHANGE) ||
+            (p_rsp->param.event_id[xx] == AVRC_EVT_UIDS_CHANGE) ||
+            (p_rsp->param.event_id[xx] == AVRC_EVT_AVAL_PLAYERS_CHANGE)))) {
         p_event = (btif_rc_supported_event_t*)osi_malloc(sizeof(btif_rc_supported_event_t));
         p_event->event_id = p_rsp->param.event_id[xx];
         p_event->status = eNOT_REGISTERED;
