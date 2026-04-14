@@ -130,39 +130,32 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void multipartyCallOnAddedNotDisconnected_isInConference() {
+    public void onAssociated_isAssociatedGoesFromFalseToTrue() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
+        assertThat(mBluetoothConnection.isAssociated()).isFalse();
+        mBluetoothConnection.onAssociated();
+        assertThat(mBluetoothConnection.isAssociated()).isTrue();
+    }
+
+    @Test
+    public void inConference_notAMultipartyCall_isNotInConference() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
+        assertThat(mBluetoothConnection.inConference()).isFalse();
+    }
+
+
+    @Test
+    public void inConference_multipartyCallNotDisconnected_isInConference() {
         doReturn(true).when(mCall).isMultiparty();
         mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-
-        mBluetoothConnection.onAdded();
-
         assertThat(mBluetoothConnection.inConference()).isTrue();
     }
 
     @Test
-    public void singlePartyCallOnAddedNotDisconnected_notInConference() {
-        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-        mBluetoothConnection.onAdded();
-
-        assertThat(mBluetoothConnection.inConference()).isFalse();
-    }
-
-    @Test
-    public void multipartyCallNotAddedNotDisconnected_notInConference() {
+    public void inConference_multipartyCallIsDisconnected_isNotInConference() {
         doReturn(true).when(mCall).isMultiparty();
         mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-
-        assertThat(mBluetoothConnection.inConference()).isFalse();
-    }
-
-    @Test
-    public void multipartyCallOnAddedDisconnected_notInConference() {
-        doReturn(true).when(mCall).isMultiparty();
-        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-
-        mBluetoothConnection.onAdded();
         mBluetoothConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
-
         assertThat(mBluetoothConnection.inConference()).isFalse();
     }
 

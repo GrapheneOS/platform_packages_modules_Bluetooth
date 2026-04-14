@@ -47,6 +47,7 @@ import android.telecom.TelecomManager;
 
 import androidx.test.filters.MediumTest;
 
+import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
@@ -76,6 +77,8 @@ public class HfpClientConnectionServiceTest {
     private static final String TEST_NUMBER = "000-111-2222";
     private static final String TEST_NUMBER_2 = "111-222-3333";
 
+    private TestLooper mTestLooper;
+
     private final BluetoothDevice mDevice = getRealDevice("01:23:45:67:89:AB");
     private final BluetoothDevice mDevice2 = getRealDevice("01:23:45:67:89:AC");
 
@@ -83,6 +86,8 @@ public class HfpClientConnectionServiceTest {
 
     @Before
     public void setUp() {
+        mTestLooper = new TestLooper();
+
         // Add HFP HF service so Service Interface can find our mock
         ExtendedMockito.doReturn(mAdapterService)
                 .when(() -> AdapterService.deprecatedGetAdapterService());
@@ -830,5 +835,209 @@ public class HfpClientConnectionServiceTest {
         mHfpClientConnectionService.onConference(connection1, connection2);
 
         // No assertions needed, the test passes if no exception is thrown.
+    }
+
+    @Test
+    public void testOnConnectionAdded_validConnection_notifiesDevice() throws Exception {
+        createService();
+
+        // Add device
+        setupDeviceConnection(mDevice);
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+
+        // Add call that's a member of a conference
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ true,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
+        HfpClientConnectionService.onCallChanged(mDevice, call);
+
+        // Get Connection for the call
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+        BluetoothConnection connection =
+                ((BluetoothConnection) mHfpClientConnectionService.onCreateUnknownConnection(
+                        getPhoneAccountHandle(mDevice), connectionRequest));
+
+        // Because connection isn't added, there shouldn't be a conference, or a parent
+        assertThat(connection.isAssociated()).isFalse();
+        assertThat(connection.getConference()).isNull();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+
+        // Add it
+        mHfpClientConnectionService.onConnectionAdded(connection);
+
+        // Advance time and dispatch messages. The moveTimeForward is needed because the connection
+        // added callback from Telecom doesn't actually match with when the connection is added and
+        // otherwise usable in Telecom (their bug). We post a message to the service Looper to
+        // give the connection the time to settle that it needs. Remove this if Telecom ever fixes
+        // their bug
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        assertThat(connection.isAssociated()).isTrue();
+
+        // There should be a conference now with our one call, awaiting addition from Telecom
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(1);
+        assertThat(connection.getConference()).isNotNull();
+    }
+
+    @Test
+    public void testOnConnectionAdded_deviceAlreadyDisconnected_dropped() throws Exception {
+        createService();
+
+        // Add device
+        setupDeviceConnection(mDevice);
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+
+        // Add call that's a member of a conference
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ true,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
+        HfpClientConnectionService.onCallAdded(mDevice, call);
+        assertThat(callingDevice.getCalls().size()).isEqualTo(1);
+
+        // Get Connection for the call
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+        BluetoothConnection connection =
+                ((BluetoothConnection) mHfpClientConnectionService.onCreateUnknownConnection(
+                        getPhoneAccountHandle(mDevice), connectionRequest));
+
+        // Because connection isn't added, there shouldn't be a conference, or a parent
+        assertThat(connection.isAssociated()).isFalse();
+        assertThat(connection.getConference()).isNull();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+
+        // Disconnect the device
+        HfpClientConnectionService.onConnectionStateChanged(
+                mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+
+        // Now add the connection
+        mHfpClientConnectionService.onConnectionAdded(connection);
+
+        // Advance time and dispatch messages. The moveTimeForward is needed because the connection
+        // added callback from Telecom doesn't actually match with when the connection is added and
+        // otherwise usable in Telecom (their bug). We post a message to the service Looper to
+        // give the connection the time to settle that it needs. Remove this if Telecom ever fixes
+        // their bug
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        // It shouldn't have gotten added, there should be no conference
+        assertThat(connection.isAssociated()).isFalse();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+    }
+
+    @Test
+    public void testOnCreateConferenceComplete_validConference_notifiesDevice() throws Exception {
+        createService();
+
+        // Add device
+        setupDeviceConnection(mDevice);
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+
+        // Add call that's a member of a conference
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ true,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
+        HfpClientConnectionService.onCallChanged(mDevice, call);
+
+        // Get Connection for the call
+        Bundle extras = new Bundle();
+        extras.putParcelable(
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
+        ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
+        doReturn(extras).when(connectionRequest).getExtras();
+        BluetoothConnection connection =
+                ((BluetoothConnection) mHfpClientConnectionService.onCreateUnknownConnection(
+                        getPhoneAccountHandle(mDevice), connectionRequest));
+
+        // Because connection isn't added, there shouldn't be a conference, or a parent
+        assertThat(connection.isAssociated()).isFalse();
+        assertThat(connection.getConference()).isNull();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+
+        // Add the connection
+        mHfpClientConnectionService.onConnectionAdded(connection);
+
+        // Advance time and dispatch messages. The moveTimeForward is needed because the connection
+        // added callback from Telecom doesn't actually match with when the connection is added and
+        // otherwise usable in Telecom (their bug). We post a message to the service Looper to
+        // give the connection the time to settle that it needs. Remove this if Telecom ever fixes
+        // their bug
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        assertThat(connection.isAssociated()).isTrue();
+
+        // There should be a conference now with our one call, awaiting addition from Telecom
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(1);
+        assertThat(connection.getConference()).isNotNull();
+
+        BluetoothConference conference =
+                (BluetoothConference) mHfpClientConnectionService.getAllConferences().toArray()[0];
+        assertThat(conference.isAssociated()).isFalse();
+
+        mHfpClientConnectionService.onCreateConferenceComplete(conference);
+
+        assertThat(conference.isAssociated()).isTrue();
+        assertThat(connection.getConference()).isEqualTo(conference);
+    }
+
+    @Test
+    public void testOnCreateConferenceComplete_deviceAlreadyDisconnected_eventDropped()
+            throws Exception {
+        testOnConnectionAdded_validConnection_notifiesDevice();
+
+        BluetoothConference conference =
+                (BluetoothConference) mHfpClientConnectionService.getAllConferences().toArray()[0];
+        assertThat(conference.isAssociated()).isFalse();
+
+        // Disconnect the device
+        HfpClientConnectionService.onConnectionStateChanged(
+                mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
+
+        // Now add the conference
+        mHfpClientConnectionService.onCreateConferenceComplete(conference);
+
+        // It shouldn't have gotten added and the conference lis should be empty
+        assertThat(conference.isAssociated()).isFalse();
+        assertThat(mHfpClientConnectionService.getAllConferences().size()).isEqualTo(0);
     }
 }

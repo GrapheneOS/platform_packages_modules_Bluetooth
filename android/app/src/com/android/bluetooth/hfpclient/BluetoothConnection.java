@@ -44,7 +44,7 @@ class BluetoothConnection extends Connection {
     private boolean mClosed;
     private boolean mClosing = false;
     private boolean mLocalDisconnect;
-    private boolean mAdded;
+    private boolean mAssociated;
 
     // Constructor to be used when there's an existing call (such as that created on the AG or
     // when connection happens and we see calls for the first time).
@@ -64,8 +64,12 @@ class BluetoothConnection extends Connection {
         return mCurrentCall.getUuid();
     }
 
-    void onAdded() {
-        mAdded = true;
+    void onAssociated() {
+        mAssociated = true;
+    }
+
+    boolean isAssociated() {
+        return mAssociated;
     }
 
     HfpClientCall getCall() {
@@ -73,8 +77,7 @@ class BluetoothConnection extends Connection {
     }
 
     boolean inConference() {
-        return mAdded
-                && mCurrentCall != null
+        return mCurrentCall != null
                 && mCurrentCall.isMultiparty()
                 && getState() != Connection.STATE_DISCONNECTED;
     }

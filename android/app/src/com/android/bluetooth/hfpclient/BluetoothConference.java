@@ -26,6 +26,7 @@ class BluetoothConference extends Conference {
     private static final String TAG = BluetoothConference.class.getSimpleName();
 
     private final BluetoothDevice mDevice;
+    private boolean mAssociated = false;
     private final HeadsetClientServiceInterface mServiceInterface;
 
     BluetoothConference(
@@ -41,6 +42,18 @@ class BluetoothConference extends Conference {
                         | Connection.CAPABILITY_HOLD
                         | (manage ? Connection.CAPABILITY_MANAGE_CONFERENCE : 0));
         setActive();
+    }
+
+    public BluetoothDevice getDevice() {
+        return mDevice;
+    }
+
+    void onAssociated() {
+        mAssociated = true;
+    }
+
+    boolean isAssociated() {
+        return mAssociated;
     }
 
     @Override

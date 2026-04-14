@@ -19,12 +19,15 @@ package com.android.bluetooth.hfpclient;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 
+import android.annotation.NonNull;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
 import android.net.Uri;
+import android.os.Handler;
 import android.os.ParcelUuid;
+import android.telecom.Conference;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.ConnectionService;
@@ -46,8 +49,10 @@ public class HfpClientConnectionService extends ConnectionService {
     private static final String TAG = HfpClientConnectionService.class.getSimpleName();
 
     public static final String URI_SCHEME = "bt_calling";
+    private static final int TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS = 150;
 
     private TelecomManager mTelecomManager;
+    private Handler mHandler = new Handler();
 
     private final HeadsetClientServiceInterface mServiceInterface =
             new HeadsetClientServiceInterface();
@@ -397,6 +402,64 @@ public class HfpClientConnectionService extends ConnectionService {
         Log.d(TAG, "onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
 
         callingDevice.onConference(conn1, conn2);
+    }
+
+    /** Called when a connection is added. */
+    // NOTE: We would strongly prefer to use onCreateConnectionComplete (or really, not have to do
+    // this at all), but onCreateConnectionComplete doesn't support unknown connections. Telecom
+    // historically has had lifecycle and event race conditions with Connections, which can cause
+    // events and state changes on Connections and Conferences to be dropped or ignored if done at
+    // the wrong time. Telecom's documentation even indicates this. While they're solving many of
+    // the issues, they still have introduced callback functions to try to give ConnectionServices
+    // a signal to know the Connection is safe to use. These issues are particularly true for
+    // conference management, as adding a child too early causes that association to be forever
+    // missed. onCreateConnectionComplete is the *preferred* signal from Telecom that TelecomService
+    // recognizes a Connection/Call. onConnectionAdded on the other hand happens slightly before the
+    // Connection is completely safe. But, it supports unknown Connections. We post with a short
+    // delay in the device registry to get around this.
+    public void onConnectionAdded(@NonNull Connection connection) {
+        // TODO: remove this if Telecom can provide a onCreateConnectionComplete() callback for
+        // unknown calls.
+        // Note: the 150ms time is arbitrary.
+        mHandler.postDelayed(
+                () -> {
+                    BluetoothConnection btConnection = (BluetoothConnection) connection;
+                    BluetoothDevice device = btConnection.getDevice();
+                    BluetoothCallingDevice callingDevice = getCallingDevice(device);
+                    if (callingDevice == null) {
+                        Log.w(
+                                TAG,
+                                ("onConnectionAdded(connection=" + btConnection + "): ")
+                                        + "Device doesn't exist");
+                        return;
+                    }
+
+                    Log.i(TAG, "onConnectionAdded(connection= " + btConnection + ")");
+
+                    callingDevice.onConnectionAssociated(btConnection);
+                },
+                TELECOM_CONNECTION_ASSOCIATION_SETTLE_TIME_MS);
+    }
+
+    /** Called when a Conference is is created and fully associated with TelecomService. */
+    // NOTE: There is an onConferenceAdded(), like the above function for Connections. But, it has
+    // the same woes as onConnectionAdded() as far as being an indicator of safety goes. Conferences
+    // don't have types like calls, so we actually _can_ use the preferred Telecom function here.
+    public void onCreateConferenceComplete(@NonNull Conference conference) {
+        BluetoothConference btConference = (BluetoothConference) conference;
+        BluetoothDevice device = btConference.getDevice();
+        BluetoothCallingDevice callingDevice = getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateConferenceComplete(conference= " + btConference + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.i(TAG, "onCreateConferenceComplete(conference= " + btConference + ")");
+
+        callingDevice.onConferenceAssociated(btConference);
     }
 
     // -------------------------------------------------------------------------------------------//

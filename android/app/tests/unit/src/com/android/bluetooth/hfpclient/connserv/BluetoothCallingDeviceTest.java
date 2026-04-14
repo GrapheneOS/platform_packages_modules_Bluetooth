@@ -35,6 +35,7 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.net.Uri;
 import android.os.ParcelUuid;
+import android.telecom.Conference;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -256,10 +257,21 @@ public class BluetoothCallingDeviceTest {
         BluetoothConnection connection2 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
+        mBluetoothCallingDevice.onConnectionAssociated(connection1);
+        mBluetoothCallingDevice.onConnectionAssociated(connection2);
+
         mBluetoothCallingDevice.onConference(connection1, connection2);
+
+        call1.setMultiparty(true);
+        mBluetoothCallingDevice.onCallChanged(call1);
+        call2.setMultiparty(true);
+        mBluetoothCallingDevice.onCallChanged(call2);
 
         BluetoothConference conference = mBluetoothCallingDevice.getConference();
         assertThat(conference).isNotNull();
+
+        mBluetoothCallingDevice.onConferenceAssociated(conference);
+
         assertThat(conference.getConnections()).contains(connection1);
         assertThat(conference.getConnections()).contains(connection2);
     }
@@ -275,22 +287,29 @@ public class BluetoothCallingDeviceTest {
         BluetoothConnection connection2 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
-        mBluetoothCallingDevice.onConference(connection1, connection2);
+        mBluetoothCallingDevice.onConnectionAssociated(connection1);
+        mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
-        BluetoothConference conference = mBluetoothCallingDevice.getConference();
-        assertThat(conference).isNotNull();
-        assertThat(conference.getConnections()).contains(connection1);
-        assertThat(conference.getConnections()).contains(connection2);
+        mBluetoothCallingDevice.onConference(connection1, connection2);
 
         call1.setMultiparty(true);
         mBluetoothCallingDevice.onCallChanged(call1);
         call2.setMultiparty(true);
         mBluetoothCallingDevice.onCallChanged(call2);
 
+        BluetoothConference conference = mBluetoothCallingDevice.getConference();
+        assertThat(conference).isNotNull();
+        mBluetoothCallingDevice.onConferenceAssociated(conference);
+
+        assertThat(conference.getConnections()).contains(connection1);
+        assertThat(conference.getConnections()).contains(connection2);
+
         HfpClientCall call3 = createCall(2, HfpClientCall.State.HELD, TEST_NUMBER_3, false);
         mBluetoothCallingDevice.onCallAdded(call3);
         BluetoothConnection connection3 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call3.getUuid());
+
+        mBluetoothCallingDevice.onConnectionAssociated(connection3);
 
         mBluetoothCallingDevice.onConference(connection2, connection3);
 
@@ -338,10 +357,11 @@ public class BluetoothCallingDeviceTest {
         BluetoothConnection connection2 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
-        mBluetoothCallingDevice.onCallChanged(call1);
-        mBluetoothCallingDevice.onCallChanged(call2);
+        mBluetoothCallingDevice.onConnectionAssociated(connection1);
+        mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         BluetoothConference conference = mBluetoothCallingDevice.getConference();
+        mBluetoothCallingDevice.onConferenceAssociated(conference);
 
         assertThat(conference).isNotNull();
         assertThat(conference.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
@@ -438,12 +458,19 @@ public class BluetoothCallingDeviceTest {
 
         HfpClientCall call = createCall(0, HfpClientCall.State.ACTIVE, TEST_NUMBER, false);
         mBluetoothCallingDevice.onCallAdded(call);
-        mBluetoothCallingDevice.onCreateUnknownConnection(call.getUuid());
+        BluetoothConnection connection =
+                mBluetoothCallingDevice.onCreateUnknownConnection(call.getUuid());
+        mBluetoothCallingDevice.onConnectionAssociated(connection);
 
         verifyCallsAndConferences(List.of(call));
 
         call.setMultiparty(true);
         mBluetoothCallingDevice.onCallChanged(call);
+
+        ArgumentCaptor<Conference> captor = ArgumentCaptor.forClass(Conference.class);
+        verify(mConnServ).addConference(captor.capture());
+        BluetoothConference conference = (BluetoothConference) captor.getValue();
+        assertThat(conference).isNotNull();
 
         verifyCallsAndConferences(List.of(call));
     }
@@ -631,7 +658,7 @@ public class BluetoothCallingDeviceTest {
             BluetoothConnection connection = mBluetoothCallingDevice.getCalls().get(call.getUuid());
             assertThat(connection).isNotNull();
             assertThat(connection.getCall()).isEqualTo(call);
-            if (connection.inConference()) {
+            if (connection.isAssociated() && connection.inConference()) {
                 conferenceMembers.add(connection);
             }
         }
@@ -640,6 +667,9 @@ public class BluetoothCallingDeviceTest {
         if (!conferenceMembers.isEmpty()) {
             BluetoothConference conference = mBluetoothCallingDevice.getConference();
             assertThat(conference).isNotNull();
+            if (!conference.isAssociated()) {
+                return;
+            }
             for (BluetoothConnection member : conferenceMembers) {
                 assertThat(conference.getConnections()).contains(member);
             }
