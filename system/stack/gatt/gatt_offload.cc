@@ -498,7 +498,7 @@ static void on_gatt_offload_unregister_service_complete(uint16_t session_id) {
       continue;
     }
     if (p_reg->in_use && p_reg->app_cb.p_characteristics_unoffloaded_cb) {
-      (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(gatt_if, conn_id, session_id,
+      (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(conn_id, session_id,
                                                         tGATT_STATUS::GATT_SUCCESS);
     }
   }
@@ -522,7 +522,7 @@ static void on_gatt_offload_clear_services_complete(uint16_t acl_connection_hand
         continue;
       }
       if (p_reg->in_use && p_reg->app_cb.p_characteristics_unoffloaded_cb) {
-        (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(gatt_if, conn_id, session_id,
+        (*p_reg->app_cb.p_characteristics_unoffloaded_cb)(conn_id, session_id,
                                                           tGATT_STATUS::GATT_SUCCESS);
       }
     }

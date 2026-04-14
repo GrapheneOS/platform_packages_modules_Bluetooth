@@ -34,6 +34,7 @@
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/btm_status.h"
 #include "stack/include/gatt_api.h"
+#include "stack/include/main_thread.h"
 
 using namespace bluetooth;
 
@@ -216,7 +217,7 @@ void gatt_notify_enc_cmpl(const RawAddress& bd_addr) {
 
   for (auto& [i, p_rcb] : gatt_cb.cl_rcb_map) {
     if (p_rcb->app_cb.p_enc_cmpl_cb) {
-      (*p_rcb->app_cb.p_enc_cmpl_cb)(p_rcb->gatt_if, bd_addr);
+      do_in_main_thread(base::BindOnce(p_rcb->app_cb.p_enc_cmpl_cb, p_rcb->gatt_if, bd_addr));
     }
   }
 

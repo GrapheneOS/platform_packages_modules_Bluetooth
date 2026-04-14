@@ -75,8 +75,8 @@ typedef void(tGATT_SUBRATE_CHG_CB)(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t 
                                    tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status);
 /* Define a callback function when characteristics unoffload event is received
  */
-typedef void(tGATT_CHARACTERISTICS_UNOFFLOADED_CB)(tGATT_IF gatt_if, tCONN_ID conn_id,
-                                                   uint32_t session_id, tGATT_STATUS status);
+typedef void(tGATT_CHARACTERISTICS_UNOFFLOADED_CB)(tCONN_ID conn_id, uint32_t session_id,
+                                                   tGATT_STATUS status);
 /* Define a callback function when offloaded service change indication is requested */
 typedef void(tGATT_OFFLOADED_SERVICE_CHG_CB)(tCONN_ID conn_id);
 

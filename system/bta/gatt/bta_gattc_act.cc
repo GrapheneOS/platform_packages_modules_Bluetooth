@@ -58,33 +58,7 @@ using namespace bluetooth;
 
 static void bta_gattc_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                                  tGATT_CL_COMPLETE* p_data);
-static void bta_gattc_enc_cmpl_cback(tGATT_IF gattc_if, const RawAddress& bda);
-static void bta_gattc_cong_cback(tCONN_ID conn_id, bool congested);
-static void bta_gattc_phy_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint8_t tx_phy,
-                                       uint8_t rx_phy, tGATT_STATUS status);
-static void bta_gattc_conn_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t interval,
-                                        uint16_t latency, uint16_t timeout, tGATT_STATUS status);
-static void bta_gattc_subrate_chg_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t subrate_factor,
-                                        uint16_t latency, uint16_t cont_num, uint16_t timeout,
-                                        tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status);
-static void bta_gattc_characteristics_unoffloaded_cback(tGATT_IF gatt_if, tCONN_ID conn_id,
-                                                        uint32_t session_id, tGATT_STATUS status);
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id);
-
-static stack::tGATT_CBACK bta_gattc_cl_cback = {
-        .p_conn_cb = bta_gattc_conn_cback,
-        .p_cmpl_cb = bta_gattc_cmpl_cback,
-        .p_disc_res_cb = bta_gattc_disc_res_cback,
-        .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
-        .p_req_cb = nullptr,
-        .p_enc_cmpl_cb = bta_gattc_enc_cmpl_cback,
-        .p_congestion_cb = bta_gattc_cong_cback,
-        .p_phy_update_cb = bta_gattc_phy_update_cback,
-        .p_conn_update_cb = bta_gattc_conn_update_cback,
-        .p_subrate_chg_cb = bta_gattc_subrate_chg_cback,
-        .p_characteristics_unoffloaded_cb = bta_gattc_characteristics_unoffloaded_cback,
-        .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
-};
 
 /* opcode(tGATTC_OPTYPE) order has to be comply with internal event order */
 static uint16_t bta_gattc_opcode_to_int_evt[] = {
@@ -168,7 +142,22 @@ void bta_gattc_register(const Uuid& app_uuid, const std::string& name,
     bta_gattc_enable();
   }
 
-  client_if = stack::appRegister(app_uuid, name, &bta_gattc_cl_cback, eatt_support);
+  stack::tGATT_CBACK local_gattc_cback = {
+          .p_conn_cb = bta_gattc_conn_cback,
+          .p_cmpl_cb = bta_gattc_cmpl_cback,
+          .p_disc_res_cb = bta_gattc_disc_res_cback,
+          .p_disc_cmpl_cb = bta_gattc_disc_cmpl_cback,
+          .p_req_cb = nullptr,
+          .p_enc_cmpl_cb = p_cback->p_enc_cmpl_cb,
+          .p_congestion_cb = p_cback->p_congest_cb,
+          .p_phy_update_cb = p_cback->p_phy_update_cb,
+          .p_conn_update_cb = p_cback->p_conn_update_cb,
+          .p_subrate_chg_cb = p_cback->p_subrate_chg_cb,
+          .p_characteristics_unoffloaded_cb = p_cback->p_characteristics_unoffloaded_cb,
+          .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
+  };
+
+  client_if = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
   if (client_if == 0) {
     log::error("Register with GATT stack failed");
     status = GATT_ERROR;
@@ -245,17 +234,6 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
   if (bta_gattc_num_reg_app() == 0 && bta_gattc_cb.state == BTA_GATTC_STATE_DISABLING) {
     bta_gattc_cb.state = BTA_GATTC_STATE_DISABLED;
   }
-}
-
-/** process encryption complete message */
-static void bta_gattc_process_enc_cmpl(tGATT_IF client_if, const RawAddress& bda) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
-
-  if (!p_clreg || !p_clreg->cback.p_enc_cmpl_cb) {
-    return;
-  }
-
-  p_clreg->cback.p_enc_cmpl_cb(client_if, bda);
 }
 
 /** when a SRCB finished discovery, tell all related clcb */
@@ -935,19 +913,6 @@ void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */
   }
 }
 
-/** encryption complete callback function to GATT client stack */
-static void bta_gattc_enc_cmpl_cback(tGATT_IF gattc_if, const RawAddress& bda) {
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_cif(gattc_if, bda, BT_TRANSPORT_LE);
-
-  if (p_clcb == NULL) {
-    return;
-  }
-
-  log::verbose("cif:{}", gattc_if);
-
-  do_in_main_thread(base::BindOnce(&bta_gattc_process_enc_cmpl, gattc_if, bda));
-}
-
 /** process refresh API to delete cache and start a new discovery if currently
  * connected */
 void bta_gattc_process_api_refresh(tGATT_IF client_if, const RawAddress& remote_bda) {
@@ -1239,66 +1204,6 @@ void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS sta
   }
 
   bta_sys_sendmsg(p_buf);
-}
-
-/** congestion callback for BTA GATT client */
-static void bta_gattc_cong_cback(tCONN_ID conn_id, bool congested) {
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_conn_id(conn_id);
-  if (!p_clcb || !p_clcb->p_rcb->cback.p_congest_cb) {
-    return;
-  }
-
-  p_clcb->p_rcb->cback.p_congest_cb(conn_id, congested);
-}
-
-static void bta_gattc_phy_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint8_t tx_phy,
-                                       uint8_t rx_phy, tGATT_STATUS status) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
-
-  if (!p_clreg || !p_clreg->cback.p_phy_update_cb) {
-    log::error("client_if={} not found", gatt_if);
-    return;
-  }
-
-  p_clreg->cback.p_phy_update_cb(gatt_if, conn_id, tx_phy, rx_phy, status);
-}
-
-static void bta_gattc_conn_update_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t interval,
-                                        uint16_t latency, uint16_t timeout, tGATT_STATUS status) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
-
-  if (!p_clreg || !p_clreg->cback.p_conn_update_cb) {
-    log::error("client_if={} not found", gatt_if);
-    return;
-  }
-
-  p_clreg->cback.p_conn_update_cb(gatt_if, conn_id, interval, latency, timeout, status);
-}
-
-static void bta_gattc_subrate_chg_cback(tGATT_IF gatt_if, tCONN_ID conn_id, uint16_t subrate_factor,
-                                        uint16_t latency, uint16_t cont_num, uint16_t timeout,
-                                        tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
-
-  if (!p_clreg || !p_clreg->cback.p_subrate_chg_cb) {
-    log::error("client_if={} not found", gatt_if);
-    return;
-  }
-
-  p_clreg->cback.p_subrate_chg_cb(gatt_if, conn_id, subrate_factor, latency, cont_num, timeout,
-                                  subrate_mode, status);
-}
-
-static void bta_gattc_characteristics_unoffloaded_cback(tGATT_IF gatt_if, tCONN_ID conn_id,
-                                                        uint32_t session_id, tGATT_STATUS status) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(gatt_if);
-
-  if (!p_clreg || !p_clreg->cback.p_characteristics_unoffloaded_cb) {
-    log::error("client_if: {} not found", gatt_if);
-    return;
-  }
-
-  p_clreg->cback.p_characteristics_unoffloaded_cb(conn_id, session_id, status);
 }
 
 static void bta_gattc_offloaded_service_chg_cback(tCONN_ID conn_id) {

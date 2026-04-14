@@ -271,8 +271,7 @@ static void btapp_gatts_subrate_chg_cback(tGATT_IF /*server_if*/, tCONN_ID conn_
           conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode, status));
 }
 
-static void btapp_gatts_characteristics_unoffloaded_cback(tGATT_IF /*server_if*/, tCONN_ID conn_id,
-                                                          uint32_t session_id,
+static void btapp_gatts_characteristics_unoffloaded_cback(tCONN_ID conn_id, uint32_t session_id,
                                                           tGATT_STATUS status) {
   do_in_jni_thread(BindOnce(
           [](tCONN_ID conn_id, uint32_t session_id, tGATT_STATUS status) {

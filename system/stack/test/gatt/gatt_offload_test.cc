@@ -1159,14 +1159,14 @@ TEST_F(GattOffloadHalCallbackTest, error_report_err_protocol_violation) {
   SyncOnMainLoop();
 }
 
-MockFunction<void(tGATT_IF, tCONN_ID, uint32_t, tGATT_STATUS)> mock_characteristics_unoffloaded;
+MockFunction<void(tCONN_ID, uint32_t, tGATT_STATUS)> mock_characteristics_unoffloaded;
 
 // Define the C-style Trampoline Function
 // This function has the exact signature required by the typedef.
-static void characteristics_unoffloaded_trampoline(tGATT_IF gatt_if, tCONN_ID conn_id,
-                                                   uint32_t session_id, tGATT_STATUS status) {
+static void characteristics_unoffloaded_trampoline(tCONN_ID conn_id, uint32_t session_id,
+                                                   tGATT_STATUS status) {
   // Call the mock object inside the trampoline
-  mock_characteristics_unoffloaded.Call(gatt_if, conn_id, session_id, status);
+  mock_characteristics_unoffloaded.Call(conn_id, session_id, status);
 }
 
 TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync_with_callback) {
@@ -1217,7 +1217,7 @@ TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync_with_callback) {
 
   // Trigger error report and expect callback
   EXPECT_CALL(mock_characteristics_unoffloaded,
-              Call(gatt_if, conn_id, session_id, GATT_DATABASE_OUT_OF_SYNC));
+              Call(conn_id, session_id, GATT_DATABASE_OUT_OF_SYNC));
 
   gatt_hal_callback_->errorReport(acl_handle, 0,
                                   bluetooth::hal::GattError::GATT_ERROR_DATABASE_OUT_OF_SYNC);
