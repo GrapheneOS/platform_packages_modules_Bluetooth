@@ -115,7 +115,7 @@ void ProfilesFilter::SetupProfilesFilter(bool pbap_filtered, bool map_filtered) 
   }
   setup_done_flag = true;
 
-  log::debug("SetupProfilesFilter: pbap={}, map={}", pbap_filtered, map_filtered);
+  log::info("SetupProfilesFilter: pbap={}, map={}", pbap_filtered, map_filtered);
 
   for (int i = 0; i < FILTER_PROFILE_MAX; i++) {
     profiles[i].type = (profile_type_t)i;
@@ -189,8 +189,8 @@ void ProfilesFilter::ProfileL2capOpen(profile_type_t profile, uint16_t lcid, uin
   if (profiles[profile].l2cap_opened == true) {
     log::debug("l2cap for {} was already opened. Override it", profile);
   }
-  log::debug("lcid:={}, rcid={}, psm={}, flow_ext={}, filter profile={}", lcid, rcid, psm, flow_ext,
-             ProfilesFilter::ProfileToString(profile));
+  log::info("lcid:={}, rcid={}, psm={}, flow_ext={}, filter profile={}", lcid, rcid, psm, flow_ext,
+            ProfilesFilter::ProfileToString(profile));
   profiles[profile].lcid = lcid;
   profiles[profile].rcid = rcid;
   profiles[profile].psm = psm;
@@ -210,10 +210,10 @@ void ProfilesFilter::ProfileL2capClose(profile_type_t profile) {
 void ProfilesFilter::ProfileRfcommOpen(profile_type_t profile, uint16_t lcid, uint8_t dlci,
                                        uint16_t uuid, bool flow_ext) {
   if (profiles[profile].rfcomm_opened == true) {
-    log::debug("rfcomm for {} was already opened. Override it", profile);
+    log::verbose("rfcomm for {} was already opened. Override it", profile);
   }
-  log::debug("lcid:={}, dlci={}, uuid={}, flow_ext={}, filter profile={}", lcid, dlci, uuid,
-             flow_ext, ProfilesFilter::ProfileToString(profile));
+  log::info("lcid:={}, dlci={}, uuid={}, flow_ext={}, filter profile={}", lcid, dlci, uuid,
+            flow_ext, ProfilesFilter::ProfileToString(profile));
   profiles[profile].rfcomm_uuid = uuid;
   profiles[profile].scn = (dlci >> 1);
   profiles[profile].flow_ext_rfcomm = flow_ext;
@@ -238,7 +238,7 @@ bool ProfilesFilter::IsRfcommChannel(bool local, uint16_t cid) {
 void ProfilesFilter::PrintProfilesConfig() {
   for (int i = 0; i < FILTER_PROFILE_MAX; i++) {
     if (profiles[i].enabled) {
-      log::debug(
+      log::verbose(
               "\ntype: {}\nenabled: {}, l2cap_opened: {}, rfcomm_opened: {}\nflow_ext_l2cap: {}, "
               "flow_ext_rfcomm: {}\nlcid: {}, rcid: {}, rfcomm_uuid: {}, psm: {}\nscn: {}\n",
               ProfilesFilter::ProfileToString(profiles[i].type), profiles[i].enabled,
@@ -664,8 +664,8 @@ uint32_t SnoopLogger::PayloadStrip(profile_type_t current_profile, uint8_t* pack
                                    uint32_t hdr_len, uint32_t pl_len) {
   uint32_t len = 0;
   std::string profile_filter_mode = "";
-  log::debug("current_profile={}, hdr len={}, total len={}",
-             ProfilesFilter::ProfileToString(current_profile), hdr_len, pl_len);
+  log::info("current_profile={}, hdr len={}, total len={}",
+            ProfilesFilter::ProfileToString(current_profile), hdr_len, pl_len);
   std::lock_guard<std::mutex> lock(snoop_log_filters_mutex);
   switch (current_profile) {
     case FILTER_PROFILE_PBAP:
@@ -857,8 +857,8 @@ void SnoopLogger::AcceptlistL2capChannel(uint16_t conn_handle, uint16_t local_ci
     return;
   }
 
-  log::debug("Acceptlisting l2cap channel: conn_handle={}, local cid={}, remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Acceptlisting l2cap channel: conn_handle={}, local cid={}, remote cid={}", conn_handle,
+            local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   // This will create the entry if there is no associated filter with the
@@ -872,7 +872,7 @@ void SnoopLogger::AcceptlistRfcommDlci(uint16_t conn_handle, uint16_t local_cid,
     return;
   }
 
-  log::debug("Acceptlisting rfcomm channel: local cid={}, dlci={}", local_cid, dlci);
+  log::info("Acceptlisting rfcomm channel: local cid={}, dlci={}", local_cid, dlci);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].AddRfcommDlci(dlci);
@@ -885,8 +885,8 @@ void SnoopLogger::AddRfcommL2capChannel(uint16_t conn_handle, uint16_t local_cid
     return;
   }
 
-  log::debug("Rfcomm data going over l2cap channel: conn_handle={} local cid={} remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Rfcomm data going over l2cap channel: conn_handle={} local cid={} remote cid={}",
+            conn_handle, local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].SetRfcommCid(local_cid, remote_cid);
@@ -900,8 +900,8 @@ void SnoopLogger::ClearL2capAcceptlist(uint16_t conn_handle, uint16_t local_cid,
     return;
   }
 
-  log::debug("Clearing acceptlist from l2cap channel. conn_handle={} local cid={} remote cid={}",
-             conn_handle, local_cid, remote_cid);
+  log::info("Clearing acceptlist from l2cap channel. conn_handle={} local cid={} remote cid={}",
+            conn_handle, local_cid, remote_cid);
   std::lock_guard<std::mutex> lock(filter_tracker_list_mutex);
 
   filter_tracker_list[conn_handle].RemoveL2capCid(local_cid, remote_cid);
@@ -1209,13 +1209,13 @@ void SnoopLogger::DumpSnoozLogToFile() {
   std::vector<std::string> data = btsnooz_buffer_.Pull();
 
   if (btsnoop_mode_ != kBtSnoopLogModeDisabled) {
-    log::debug("btsnoop log is enabled, skip dumping btsnooz log");
+    log::verbose("btsnoop log is enabled, skip dumping btsnooz log");
     return;
   }
 
   std::string snooz_log_path =
           SnoopLoggerFile::AssembleFileName(snooz_dir_path_, true, false, false);
-  log::debug("Dumping btsnooz log data to {}", snooz_log_path);
+  log::info("Dumping btsnooz log data to {}", snooz_log_path);
   std::string last_file_path =
           SnoopLoggerFile::AssembleFileName(snooz_dir_path_, true, false, true);
 
@@ -1259,7 +1259,7 @@ void SnoopLogger::DumpSnoozLogToFile() {
 
 SnoopLogger::~SnoopLogger() {
   std::lock_guard<std::recursive_mutex> lock(file_mutex_);
-  log::debug("Closing btsnoop log data");
+  log::info("Closing btsnoop log data");
 
   btsnoop_file_.reset();
   btsnoop_socket_.reset();
@@ -1275,7 +1275,7 @@ SnoopLogger::~SnoopLogger() {
   // delete any existing snooz logs
   SnoopLoggerFile::DeleteBtsnoozFiles(snooz_dir_path_);
 
-  log::verbose("SnoopLogger module stoped !!");
+  log::info("SnoopLogger module stoped !!");
 }
 
 size_t SnoopLogger::GetMaxPacketsPerFile() {

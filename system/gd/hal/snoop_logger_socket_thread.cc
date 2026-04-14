@@ -45,7 +45,7 @@ SnoopLoggerSocketThread::SnoopLoggerSocketThread(int host, int port) {
 SnoopLoggerSocketThread::~SnoopLoggerSocketThread() { Stop(); }
 
 std::future<bool> SnoopLoggerSocketThread::Start() {
-  log::debug("");
+  log::info("");
   std::promise<bool> thread_started;
   if (listen_thread_) {
     thread_started.set_value(true);
@@ -59,7 +59,7 @@ std::future<bool> SnoopLoggerSocketThread::Start() {
 }
 
 void SnoopLoggerSocketThread::Stop() {
-  log::debug("");
+  log::info("");
 
   stop_thread_ = true;
   socket_->NotifySocketListener();
@@ -80,7 +80,7 @@ bool SnoopLoggerSocketThread::ThreadIsRunning() const { return listen_thread_run
 SnoopLoggerSocket* SnoopLoggerSocketThread::GetSocket() const { return socket_.get(); }
 
 void SnoopLoggerSocketThread::Run(std::promise<bool> thread_started) {
-  log::debug("");
+  log::info("");
 
   if (socket_->InitializeCommunications() != 0) {
     thread_started.set_value(false);

@@ -147,7 +147,7 @@ void SnoopLoggerFile::OpenNextSnoopLogFile() {
 
 SnoopLoggerFile::~SnoopLoggerFile() {
   std::lock_guard<std::mutex> lock(file_mutex_);
-  log::debug("Closing btsnoop log data at {}", snoop_log_path_.string());
+  log::info("Closing btsnoop log data at {}", snoop_log_path_.string());
   CloseCurrentSnoopLogFile();
 }
 void SnoopLoggerFile::Write(const PacketHeaderType& header, const std::vector<uint8_t>& packet,
