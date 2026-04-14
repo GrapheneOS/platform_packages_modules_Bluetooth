@@ -94,7 +94,7 @@ public final class BluetoothLeScanner {
     private final BluetoothAdapter mAdapter;
     private final AttributionSource mSource;
     private final Handler mHandler;
-    private final Map<ScanCallback, BleScanCallbackWrapper> mLeScanClients;
+    private final Map<ScanCallback, CallbackWrapper> mLeScanClients;
 
     /** Use {@link BluetoothAdapter#getBluetoothLeScanner()} instead. */
     @Hide
@@ -336,7 +336,7 @@ public final class BluetoothLeScanner {
                     return postCallbackErrorOrReturn(
                             callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
                 }
-                new BleScanCallbackWrapper(scan, filters, settings, workSource, callback)
+                new CallbackWrapper(scan, filters, settings, workSource, callback)
                         .registerAndStartScan();
             }
             return ScanCallback.NO_ERROR;
@@ -358,7 +358,7 @@ public final class BluetoothLeScanner {
             return;
         }
         synchronized (mLeScanClients) {
-            BleScanCallbackWrapper wrapper = mLeScanClients.remove(callback);
+            CallbackWrapper wrapper = mLeScanClients.remove(callback);
             if (wrapper == null) {
                 Log.d(TAG, "could not find callback wrapper");
                 return;
@@ -415,7 +415,7 @@ public final class BluetoothLeScanner {
             throw new IllegalArgumentException("callback cannot be null!");
         }
         synchronized (mLeScanClients) {
-            BleScanCallbackWrapper wrapper = mLeScanClients.get(callback);
+            CallbackWrapper wrapper = mLeScanClients.get(callback);
             if (wrapper == null) {
                 return;
             }
@@ -448,7 +448,7 @@ public final class BluetoothLeScanner {
     }
 
     /** Bluetooth Scan interface callbacks */
-    private final class BleScanCallbackWrapper extends IScannerCallback.Stub {
+    private final class CallbackWrapper extends IScannerCallback.Stub {
         @NonNull private final IBluetoothScan mScan;
         @NonNull private final List<ScanFilter> mFilters;
         @NonNull private final ScanSettings mSettings;
@@ -457,7 +457,7 @@ public final class BluetoothLeScanner {
 
         private boolean mIsRegistered;
 
-        BleScanCallbackWrapper(
+        CallbackWrapper(
                 @NonNull IBluetoothScan bluetoothScan,
                 @NonNull List<ScanFilter> filters,
                 @NonNull ScanSettings settings,
