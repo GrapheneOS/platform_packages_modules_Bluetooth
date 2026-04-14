@@ -22,24 +22,6 @@
 
 class PropertiesTest : public ::testing::Test {};
 
-TEST_F(PropertiesTest, test_default_value) {
-  char value[PROPERTY_VALUE_MAX] = {0};
-  osi_property_get("very.useful.test", value, "very_useful_value");
-  ASSERT_STREQ(value, "very_useful_value");
-}
-
-TEST_F(PropertiesTest, test_successfull_set_and_get_value) {
-#ifdef __ANDROID__
-  char value[PROPERTY_VALUE_MAX] = "nothing_interesting";
-  int ret = osi_property_set("very.useful.set.test", value);
-  ASSERT_EQ(0, ret);
-
-  char received[PROPERTY_VALUE_MAX];
-  osi_property_get("very.useful.set.test", received, NULL);
-  ASSERT_STREQ(received, "nothing_interesting");
-#endif
-}
-
 TEST_F(PropertiesTest, test_default_value_int32) {
   int32_t value = 42;
   int32_t rvalue = osi_property_get_int32("very.useful.test", value);

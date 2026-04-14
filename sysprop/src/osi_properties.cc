@@ -33,22 +33,6 @@
 #endif  // GENERIC_PROPERTY_VALUE_MAX != PROPERTY_VALUE_MAX
 #endif  // __ANDROID__
 
-int osi_property_get(const char* key, char* value, const char* default_value) {
-  std::optional<std::string> result = bluetooth::os::GetSystemProperty(key);
-  if (result) {
-    memcpy(value, result->data(), result->size());
-    value[result->size()] = '\0';
-    return result->size();
-  } else if (default_value) {
-    int len = std::min(strlen(default_value), (size_t)(PROPERTY_VALUE_MAX - 1));
-    memcpy(value, default_value, len);
-    value[len] = '\0';
-    return len;
-  } else {
-    return 0;
-  }
-}
-
 int osi_property_set(const char* key, const char* value) {
   bool success = bluetooth::os::SetSystemProperty(key, value);
   return success ? 0 : -1;

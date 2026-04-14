@@ -24,6 +24,7 @@
 
 #include <base/test/bind_test_util.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -195,9 +196,7 @@ public:
 #endif
 
     if (current_value.empty()) {
-      char osi_buf[PROPERTY_VALUE_MAX] = {};
-      osi_property_get(key, osi_buf, "");
-      current_value = osi_buf;
+      current_value = bluetooth::os::GetSystemProperty(key).value_or("");
     }
 
     if (property_backup_.find(key) == property_backup_.end()) {
