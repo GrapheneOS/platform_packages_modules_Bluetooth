@@ -495,12 +495,12 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun registerAndStartScan() {
         scanController.registerAndStartScan(
-            mock<IScannerCallback>(),
-            mock<WorkSource>(),
             source,
-            false,
-            createSettings(),
+            mock<IScannerCallback>(),
             listOf(ScanFilter.Builder().build()),
+            createSettings(),
+            mock<WorkSource>(),
+            false,
         )
         assertThat(scanController.scannerMap.getAppScanStatsByUid(source.uid)).isNotNull()
         verify(scanManager).registerScanner(any())

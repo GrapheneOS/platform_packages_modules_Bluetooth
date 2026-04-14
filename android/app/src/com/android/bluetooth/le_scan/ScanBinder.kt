@@ -67,14 +67,36 @@ class ScanBinder(
         isAvailable = false
     }
 
-    override fun registerAndStartScan(
-        callback: IScannerCallback,
-        settings: ScanSettings,
-        filters: List<ScanFilter>,
-        workSource: WorkSource?,
+    override fun startScan(
         source: AttributionSource,
+        callback: IScannerCallback,
+        filters: List<ScanFilter>,
+        settings: ScanSettings,
+    ) = startScanInternal(source, callback, filters, settings)
+
+    override fun startScanFromWorkSource(
+        source: AttributionSource,
+        callback: IScannerCallback,
+        filters: List<ScanFilter>,
+        settings: ScanSettings,
+        workSource: WorkSource?,
     ): Int {
-        val method = "registerAndStartScan"
+        if (workSource != null) { // TODO update to non-null worksource
+            adapterService.enforceCallingOrSelfPermission(UPDATE_DEVICE_STATS, null)
+        }
+
+        return startScanInternal(source, callback, filters, settings, workSource)
+    }
+
+    @RequiresPermission(allOf = [BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN], conditional = true)
+    private fun startScanInternal(
+        source: AttributionSource,
+        callback: IScannerCallback,
+        filters: List<ScanFilter>,
+        settings: ScanSettings,
+        workSource: WorkSource? = null,
+    ): Int {
+        val method = "startScanInternal"
 
         if (
             Flags.checkScanHardwareResourcesAvailabilityInBinder() &&
@@ -112,12 +134,12 @@ class ScanBinder(
 
         getController(source, method)?.post {
             registerAndStartScan(
-                callback,
-                workSource,
                 source,
-                hasPrivilegedPermission,
-                settings,
+                callback,
                 filters,
+                settings,
+                workSource,
+                hasPrivilegedPermission,
             )
         } ?: return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
 

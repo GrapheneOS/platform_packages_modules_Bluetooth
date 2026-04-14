@@ -134,10 +134,10 @@ class ScanBinderTest {
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScanFromWorkSource(source, scannerCallback, filters, settings, workSource)
 
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, workSource, true)
         // The callback should not be invoked directly by the binder in the success path
         verify(scannerCallback, never()).onScannerRegistered(any<Int>())
     }
@@ -149,10 +149,10 @@ class ScanBinderTest {
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScanFromWorkSource(source, scannerCallback, filters, settings, workSource)
 
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, workSource, true)
     }
 
     @Test
@@ -162,7 +162,7 @@ class ScanBinderTest {
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
         val workSource = mock<WorkSource>()
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScanFromWorkSource(source, scannerCallback, filters, settings, workSource)
 
         // Ensure we fast-fail and invoke the callback without calling registerAndStartScan
         verify(scannerCallback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
@@ -177,10 +177,10 @@ class ScanBinderTest {
         val workSource: WorkSource? = null
         binder.cleanup()
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScanFromWorkSource(source, scannerCallback, filters, settings, workSource)
 
         verify(scanController, never())
-            .registerAndStartScan(any(), any(), any(), eq(true), any(), any())
+            .registerAndStartScan(any(), any(), any(), any(), any(), eq(true))
         verify(scannerCallback).onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
     }
 
@@ -188,11 +188,10 @@ class ScanBinderTest {
     fun registerAndStartScan_withDefaultSettings_doesNotEnforcePrivilegedPermission() {
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
         verify(adapterService, never()).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
     }
 
@@ -206,10 +205,10 @@ class ScanBinderTest {
         val filters = listOf<ScanFilter>()
         val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
     }
 
     @Test
@@ -220,9 +219,8 @@ class ScanBinderTest {
             .checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED)
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(scannerCallback).onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR)
         verify(adapterService, never())
             .enforceCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED), any())
@@ -235,12 +233,11 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY).build()
         val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
     }
 
     @Test
@@ -251,12 +248,11 @@ class ScanBinderTest {
                 .setScanResultType(ScanSettings.SCAN_RESULT_TYPE_FULL)
                 .build()
         val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(adapterService, never()).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
     }
 
     @Test
@@ -267,12 +263,11 @@ class ScanBinderTest {
                 .setScanResultType(ScanSettings.SCAN_RESULT_TYPE_ABBREVIATED)
                 .build()
         val filters = listOf<ScanFilter>()
-        val workSource: WorkSource? = null
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, workSource, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(adapterService).enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, workSource, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
     }
 
     @Test
@@ -281,14 +276,14 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
 
-        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        binder.startScan(source, scannerCallback, listOf(), settings)
         verify(scanController)
             .registerAndStartScan(
-                eq(scannerCallback),
-                anyOrNull(),
                 eq(source),
+                eq(scannerCallback),
                 any(),
                 eq(settings),
+                anyOrNull(),
                 any(),
             )
     }
@@ -300,7 +295,7 @@ class ScanBinderTest {
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
 
-        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        binder.startScan(source, scannerCallback, listOf(), settings)
         verify(scannerCallback)
             .onScannerRegistered(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
         verify(scanController, never())
@@ -314,7 +309,7 @@ class ScanBinderTest {
         // Empty filter list + FIRST_MATCH should be rejected
         val filters = listOf(ScanFilter.Builder().build())
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
         verify(scanController, never())
             .registerAndStartScan(any(), any(), any(), any(), any(), any())
@@ -328,7 +323,7 @@ class ScanBinderTest {
                 .setReportDelay(1000) // Non-zero delay requires offload support
                 .build()
 
-        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        binder.startScan(source, scannerCallback, listOf(), settings)
         verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
     }
 
@@ -340,7 +335,7 @@ class ScanBinderTest {
                 .setReportDelay(1000) // Non-zero delay requires offload support
                 .build()
 
-        binder.registerAndStartScan(scannerCallback, settings, listOf(), null, source)
+        binder.startScan(source, scannerCallback, listOf(), settings)
         verify(scannerCallback).onScannerRegistered(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
     }
 
@@ -355,9 +350,9 @@ class ScanBinderTest {
         val filter = ScanFilter.Builder().setTransportBlockFilter(transportBlockFilter).build()
         val filters = listOf(filter)
 
-        binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
+        binder.startScan(source, scannerCallback, filters, settings)
         verify(scanController)
-            .registerAndStartScan(scannerCallback, null, source, true, settings, filters)
+            .registerAndStartScan(source, scannerCallback, filters, settings, null, true)
     }
 
     @Test
@@ -372,7 +367,7 @@ class ScanBinderTest {
         val filters = listOf(filter)
 
         assertThrows(IllegalArgumentException::class.java) {
-            binder.registerAndStartScan(scannerCallback, settings, filters, null, source)
+            binder.startScan(source, scannerCallback, filters, settings)
         }
     }
 

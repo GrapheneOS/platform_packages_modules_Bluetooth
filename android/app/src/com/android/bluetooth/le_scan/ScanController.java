@@ -945,12 +945,12 @@ public class ScanController {
     }
 
     void registerAndStartScan(
-            @NonNull IScannerCallback callback,
-            @Nullable WorkSource workSource,
             @NonNull AttributionSource source,
-            boolean hasPrivilegedPermission,
+            @NonNull IScannerCallback callback,
+            @NonNull List<ScanFilter> filters,
             @NonNull ScanSettings settings,
-            @NonNull List<ScanFilter> filters) {
+            @Nullable WorkSource workSource,
+            boolean hasPrivilegedPermission) {
         enforceScanThread();
         var appScanStats = mScannerMap.getAppScanStatsByUid(source.getUid());
         if (appScanStats != null

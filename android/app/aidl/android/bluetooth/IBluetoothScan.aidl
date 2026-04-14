@@ -30,8 +30,11 @@ import android.bluetooth.le.IPeriodicAdvertisingCallback;
 /** Binder method for BLE scan interaction */
 @JavaPassthrough(annotation="@android.annotation.Hide")
 interface IBluetoothScan {
+    @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN}, conditional=true)")
+    int startScan(in AttributionSource attributionSource, in IScannerCallback callback, in List<ScanFilter> filters, in ScanSettings settings);
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(allOf={android.Manifest.permission.BLUETOOTH_PRIVILEGED,android.Manifest.permission.BLUETOOTH_SCAN,android.Manifest.permission.UPDATE_DEVICE_STATS}, conditional=true)")
-    int registerAndStartScan(in IScannerCallback callback, in ScanSettings settings, in List<ScanFilter> filters, in WorkSource workSource, in AttributionSource attributionSource);
+    int startScanFromWorkSource(in AttributionSource attributionSource, in IScannerCallback callback, in List<ScanFilter> filters, in ScanSettings settings, in WorkSource workSource);
+
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_SCAN)")
     void unregisterScanner(in IScannerCallback callback, in AttributionSource attributionSource);
 
