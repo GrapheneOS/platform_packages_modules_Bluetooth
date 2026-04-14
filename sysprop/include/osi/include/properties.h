@@ -37,8 +37,3 @@ int osi_property_set(const char* key, const char* value);
 // returns the value of |key| truncated and coerced into an
 // int32_t. If the property is not set, then the |default_value| is used.
 int32_t osi_property_get_int32(const char* key, int32_t default_value);
-
-// Helper function that returns the value of |key| coerced into a vector of
-// uint32_t. If the property is not set, then the |default_value| is used.
-std::vector<uint32_t> osi_property_get_uintlist(const char* key,
-                                                std::vector<uint32_t> default_value);

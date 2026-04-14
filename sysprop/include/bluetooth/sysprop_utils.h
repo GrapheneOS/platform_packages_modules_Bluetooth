@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace bluetooth::os {
 
@@ -40,6 +41,12 @@ uint32_t GetSystemPropertyUint32Base(const std::string& property, uint32_t defau
 // |default_value| if the property does not exist or if the platform
 // does not support system property
 bool GetSystemPropertyBool(const std::string& property, bool default_value);
+
+// Get |property| keyed property as vector of uint32_t from supported platform, return
+// |default_value| if the property does not exist or if the platform
+// does not support system property
+std::vector<uint32_t> GetSystemPropertyUintList(const std::string& property,
+                                                const std::vector<uint32_t>& default_value);
 
 // Set |property| keyed system property to |value|, return true if the set was successful and false
 // if the set failed Replace existing value if property already exists

@@ -25,6 +25,7 @@
 
 #include <base/functional/bind.h>
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
@@ -753,10 +754,14 @@ tBTM_PM_PWR_MD bta_dm_pm_get_sniff_entry(size_t index) {
   }
 
   std::vector<uint32_t> invalid_list(BTA_DM_PM_NUM_ENTRIES, 0);
-  std::vector<uint32_t> max = osi_property_get_uintlist(kPropertySniffMaxIntervals, invalid_list);
-  std::vector<uint32_t> min = osi_property_get_uintlist(kPropertySniffMinIntervals, invalid_list);
-  std::vector<uint32_t> attempt = osi_property_get_uintlist(kPropertySniffAttempts, invalid_list);
-  std::vector<uint32_t> timeout = osi_property_get_uintlist(kPropertySniffTimeouts, invalid_list);
+  std::vector<uint32_t> max =
+          bluetooth::os::GetSystemPropertyUintList(kPropertySniffMaxIntervals, invalid_list);
+  std::vector<uint32_t> min =
+          bluetooth::os::GetSystemPropertyUintList(kPropertySniffMinIntervals, invalid_list);
+  std::vector<uint32_t> attempt =
+          bluetooth::os::GetSystemPropertyUintList(kPropertySniffAttempts, invalid_list);
+  std::vector<uint32_t> timeout =
+          bluetooth::os::GetSystemPropertyUintList(kPropertySniffTimeouts, invalid_list);
 
   // If any of the sysprops are malformed or don't exist, use default table
   // value
