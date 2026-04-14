@@ -24,6 +24,7 @@ import static android.bluetooth.BluetoothUtils.logRemoteException;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
+import static java.util.Objects.requireNonNullElseGet;
 
 import android.annotation.Hide;
 import android.annotation.NonNull;
@@ -175,7 +176,7 @@ public final class BluetoothLeScanner {
             conditional = true)
     public void startScan(
             List<ScanFilter> filters, ScanSettings settings, final ScanCallback callback) {
-        doStartScan(filters, settings, /* workSource */ null, callback, /* callbackIntent= */ null);
+        doStartScan(filters, settings, /* workSource */ null, callback);
     }
 
     /**
@@ -224,12 +225,28 @@ public final class BluetoothLeScanner {
             @Nullable List<ScanFilter> filters,
             @Nullable ScanSettings settings,
             @NonNull PendingIntent callbackIntent) {
-        return doStartScan(
-                filters,
-                settings != null ? settings : new ScanSettings.Builder().build(),
-                /* workSource */ null,
-                /* callback */ null,
-                callbackIntent);
+        if (callbackIntent == null) {
+            throw new IllegalArgumentException("callback is null");
+        }
+        IBluetoothScan scan = mAdapter.getBluetoothScan();
+        if (scan == null) {
+            Log.w(TAG, "startScan(): Scanner is not available");
+            return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+        }
+        if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
+                && !isHardwareResourcesAvailableForScan(settings)) {
+            return ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES;
+        }
+
+        settings = requireNonNullElseGet(settings, () -> new ScanSettings.Builder().build());
+        filters = requireNonNullElse(filters, Collections.emptyList());
+
+        try {
+            return scan.startScanPendingIntent(mSource, callbackIntent, filters, settings);
+        } catch (RemoteException e) {
+            logRemoteException(TAG, e);
+            return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+        }
     }
 
     /**
@@ -301,19 +318,18 @@ public final class BluetoothLeScanner {
             ScanSettings settings,
             final WorkSource workSource,
             final ScanCallback callback) {
-        doStartScan(filters, settings, workSource, callback, /* callbackIntent= */ null);
+        doStartScan(filters, settings, workSource, callback);
     }
 
     @RequiresPermission(
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN},
             conditional = true)
-    private int doStartScan(
+    private void doStartScan(
             @Nullable List<ScanFilter> filters,
             ScanSettings settings,
             @Nullable final WorkSource workSource,
-            @Nullable final ScanCallback callback,
-            @Nullable final PendingIntent callbackIntent) {
-        if (callback == null && callbackIntent == null) {
+            @Nullable final ScanCallback callback) {
+        if (callback == null) {
             throw new IllegalArgumentException("callback is null");
         }
         if (settings == null) {
@@ -322,31 +338,23 @@ public final class BluetoothLeScanner {
         IBluetoothScan scan = mAdapter.getBluetoothScan();
         if (scan == null) {
             Log.w(TAG, "doStartScan(): Scanner is not available");
-            return postCallbackErrorOrReturn(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
+            postCallbackError(callback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
+            return;
         }
         if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
                 && !isHardwareResourcesAvailableForScan(settings)) {
-            return postCallbackErrorOrReturn(
-                    callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
+            postCallbackError(callback, ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES);
+            return;
         }
-        // If no filters are provided, initialize an empty list to simplify downstream logic
+
         filters = requireNonNullElse(filters, Collections.emptyList());
 
-        if (callback != null) {
-            synchronized (mScanClients) {
-                if (mScanClients.containsKey(callback)) {
-                    return postCallbackErrorOrReturn(
-                            callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
-                }
-                new CallbackWrapper(filters, settings, workSource, callback)
-                        .registerAndStartScan(scan);
+        synchronized (mScanClients) {
+            if (mScanClients.containsKey(callback)) {
+                postCallbackError(callback, ScanCallback.SCAN_FAILED_ALREADY_STARTED);
+                return;
             }
-            return ScanCallback.NO_ERROR;
-        }
-        try {
-            return scan.registerPiAndStartScan(callbackIntent, settings, filters, mSource);
-        } catch (RemoteException e) {
-            return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+            new CallbackWrapper(filters, settings, workSource, callback).registerAndStartScan(scan);
         }
     }
 
@@ -619,15 +627,6 @@ public final class BluetoothLeScanner {
                 }
             }
             postCallbackError(mCallback, errorCode);
-        }
-    }
-
-    private int postCallbackErrorOrReturn(final ScanCallback callback, final int errorCode) {
-        if (callback == null) {
-            return errorCode;
-        } else {
-            postCallbackError(callback, errorCode);
-            return ScanCallback.NO_ERROR;
         }
     }
 

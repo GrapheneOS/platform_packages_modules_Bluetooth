@@ -128,13 +128,13 @@ class ScanBinder(
         getController(source, "unregisterScanner")?.post { unregisterScanner(callback) }
     }
 
-    override fun registerPiAndStartScan(
-        intent: PendingIntent,
-        settings: ScanSettings,
-        filters: List<ScanFilter>,
+    override fun startScanPendingIntent(
         source: AttributionSource,
+        intent: PendingIntent,
+        filters: List<ScanFilter>,
+        settings: ScanSettings,
     ): Int {
-        val method = "registerPiAndStartScan"
+        val method = "startScanPendingIntent"
 
         if (!isHardwareResourcesAvailableForScan(source, settings)) {
             return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
@@ -162,7 +162,7 @@ class ScanBinder(
         enforcePrivilegedPermissionIfNeeded(settings, filters)
 
         getController(source, method)?.post {
-            registerPiAndStartScan(intent, settings, filters, source)
+            startScanPendingIntent(source, intent, filters, settings)
         }
 
         return ScanCallback.NO_ERROR

@@ -1100,13 +1100,13 @@ public class ScanController {
         mScanManager.startScan(client);
     }
 
-    void registerPiAndStartScan(
+    void startScanPendingIntent(
+            @NonNull AttributionSource source,
             @NonNull PendingIntent pendingIntent,
-            @NonNull ScanSettings settings,
             @NonNull List<ScanFilter> filters,
-            @NonNull AttributionSource source) {
+            @NonNull ScanSettings settings) {
         enforceScanThread();
-        var header = "registerPiAndStartScan(): ";
+        var header = "startScanPendingIntent(): ";
         settings = BatchScanUtil.enforceReportDelayFloor(settings);
         var callingPackage = source.getPackageName();
         Log.d(TAG, header + "source=" + source);

@@ -390,13 +390,13 @@ class ScanBinderTest {
     }
 
     @Test
-    fun registerPiAndStartScan() {
+    fun startScanPendingIntent() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings = ScanSettings.Builder().build()
         val filters = listOf<ScanFilter>()
 
-        binder.registerPiAndStartScan(intent, settings, filters, source)
-        verify(scanController).registerPiAndStartScan(intent, settings, filters, source)
+        binder.startScanPendingIntent(source, intent, filters, settings)
+        verify(scanController).startScanPendingIntent(source, intent, filters, settings)
     }
 
     @Test
@@ -406,9 +406,9 @@ class ScanBinderTest {
         val settings =
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
 
-        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
+        val result = binder.startScanPendingIntent(source, intent, listOf(), settings)
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
-        verify(scanController).registerPiAndStartScan(eq(intent), eq(settings), any(), eq(source))
+        verify(scanController).startScanPendingIntent(eq(source), eq(intent), any(), eq(settings))
     }
 
     @Test
@@ -419,9 +419,9 @@ class ScanBinderTest {
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_FIRST_MATCH).build()
         doReturn(0).whenever(scanController).numHwTrackFiltersAvailable()
 
-        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
+        val result = binder.startScanPendingIntent(source, intent, listOf(), settings)
         assertThat(result).isEqualTo(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
-        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+        verify(scanController, never()).startScanPendingIntent(any(), any(), any(), any())
     }
 
     @Test
@@ -431,9 +431,9 @@ class ScanBinderTest {
             ScanSettings.Builder().setCallbackType(ScanSettings.CALLBACK_TYPE_MATCH_LOST).build()
         val filters = listOf(ScanFilter.Builder().build())
 
-        val result = binder.registerPiAndStartScan(intent, settings, filters, source)
+        val result = binder.startScanPendingIntent(source, intent, filters, settings)
         assertThat(result).isEqualTo(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
-        verify(scanController, never()).registerPiAndStartScan(any(), any(), any(), any())
+        verify(scanController, never()).startScanPendingIntent(any(), any(), any(), any())
     }
 
     @Test
@@ -442,7 +442,7 @@ class ScanBinderTest {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings = ScanSettings.Builder().setReportDelay(500).build()
 
-        val result = binder.registerPiAndStartScan(intent, settings, listOf(), source)
+        val result = binder.startScanPendingIntent(source, intent, listOf(), settings)
         assertThat(result).isEqualTo(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
     }
 
