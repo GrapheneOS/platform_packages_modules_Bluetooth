@@ -122,10 +122,6 @@ class ScanBinder(
         enforceTransportBlockFilterSupported(filters)
         enforcePrivilegedPermissionIfNeeded(settings, filters)
 
-        if (workSource != null) {
-            adapterService.enforceCallingOrSelfPermission(UPDATE_DEVICE_STATS, null)
-        }
-
         if (Flags.earlyRejectUnauthorizedScans() && !hasDisavowedLocationOrHasPermission(source)) {
             val app = adapterService.appNameOrUnknown(source.uid)
             Log.w(TAG, "$app requested to scan but does not have location permission")
