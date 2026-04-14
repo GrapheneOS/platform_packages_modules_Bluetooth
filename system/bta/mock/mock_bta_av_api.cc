@@ -149,7 +149,7 @@ void BTA_AvSetLatency(tBTA_AV_HNDL handle, bool is_low_latency) {
   inc_func_call_count(__func__);
   test::mock::bta_av_api::BTA_AvSetLatency(handle, is_low_latency);
 }
-void BTA_AvSetPeerSep(const RawAddress& bdaddr, uint8_t sep) {
+void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep) {
   inc_func_call_count(__func__);
   test::mock::bta_av_api::BTA_AvSetPeerSep(bdaddr, sep);
 }

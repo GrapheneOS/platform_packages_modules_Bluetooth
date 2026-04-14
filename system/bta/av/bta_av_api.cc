@@ -632,7 +632,7 @@ void BTA_AvSetLatency(tBTA_AV_HNDL handle, bool is_low_latency) {
  * Returns          void
  *
  ******************************************************************************/
-void BTA_AvSetPeerSep(const RawAddress& bdaddr, uint8_t sep) {
+void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep) {
   tBTA_AV_API_PEER_SEP* p_buf = (tBTA_AV_API_PEER_SEP*)osi_malloc(sizeof(tBTA_AV_API_PEER_SEP));
 
   p_buf->hdr.event = BTA_AV_API_PEER_SEP_EVT;

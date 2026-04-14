@@ -195,7 +195,7 @@ bool btif_av_is_connected(const A2dpType local_a2dp_type);
  *
  * @return the stream endpoint type: either AVDT_TSEP_SRC or AVDT_TSEP_SNK
  */
-uint8_t btif_av_get_peer_sep(const A2dpType local_a2dp_type);
+tAVDT_TSEP btif_av_get_peer_sep(const A2dpType local_a2dp_type);
 
 /**
  * Clear the remote suspended flag for the active peer.

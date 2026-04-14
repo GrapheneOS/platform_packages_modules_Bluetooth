@@ -202,7 +202,7 @@ public:
    */
   void ProcessSetConfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                         const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                        const uint8_t* p_protect_info, uint8_t t_local_sep, uint8_t avdt_handle);
+                        const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep, uint8_t avdt_handle);
 
   /**
    * Process AVDTP Open when the stream connection is opened.
@@ -279,7 +279,7 @@ public:
    * @param t_local_sep update the active peer for the profile type.
    * @return true on success, otherwise false
    */
-  bool SetActivePeer(const RawAddress& peer_address, const uint8_t t_local_sep);
+  bool SetActivePeer(const RawAddress& peer_address, const tAVDT_TSEP t_local_sep);
 
   /**
    * Save the reconfig codec
@@ -445,7 +445,7 @@ private:
    * saved.
    */
   void SaveNewCodecConfig(BtaAvCoPeer* p_peer, const uint8_t* new_codec_config, uint8_t num_protect,
-                          const uint8_t* p_protect_info, const uint8_t t_local_sep);
+                          const uint8_t* p_protect_info, const tAVDT_TSEP t_local_sep);
 
   /**
    * Set the Over-The-Air preferred codec configuration.
@@ -466,7 +466,7 @@ private:
    */
   tA2DP_STATUS SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ota_codec_config,
                                  uint8_t num_protect, const uint8_t* p_protect_info,
-                                 const uint8_t t_local_sep);
+                                 const tAVDT_TSEP t_local_sep);
 
   /**
    * Update all selectable Source codecs with the corresponding codec
@@ -556,7 +556,7 @@ private:
    * @param t_local_sep local sep type
    * @return state of the profile.
    */
-  BtaAvCoState* getStateFromLocalProfile(const uint8_t t_local_sep);
+  BtaAvCoState* getStateFromLocalProfile(const tAVDT_TSEP t_local_sep);
 
   bool ContentProtectEnabled() const { return content_protect_enabled_; }
 

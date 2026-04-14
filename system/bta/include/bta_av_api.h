@@ -32,6 +32,7 @@
 #include <string>
 
 #include "bta/include/bta_api.h"
+#include "stack/include/avdt_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 
@@ -233,7 +234,7 @@ typedef struct {
   tBTA_AV_HNDL hndl; /* Handle associated with the stream. */
   uint8_t app_id;    /* ID associated with call to BTA_AvRegister() */
   tBTA_AV_STATUS status;
-  uint8_t peer_sep; /* peer sep type */
+  tAVDT_TSEP peer_sep; /* peer sep type */
 } tBTA_AV_REGISTER;
 
 /* data associated with BTA_AV_OPEN_EVT */
@@ -248,7 +249,7 @@ typedef struct {
   tBTA_AV_STATUS status;
   bool starting;
   tBTA_AV_EDR edr; /* 0, if peer device does not support EDR */
-  uint8_t sep;     /*  sep type of peer device */
+  tAVDT_TSEP sep;  /*  sep type of peer device */
 } tBTA_AV_OPEN;
 
 /* data associated with BTA_AV_CLOSE_EVT */
@@ -802,6 +803,6 @@ void bta_debug_av_dump(int fd);
  * @param peer_address the peer address
  * @param sep the peer sep
  */
-void BTA_AvSetPeerSep(const RawAddress& bdaddr, uint8_t sep);
+void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep);
 
 #endif /* BTA_AV_API_H */

@@ -451,7 +451,7 @@ tA2DP_STATUS BtaAvCo::ProcessSinkGetConfig(tBTA_AV_HNDL bta_av_handle,
 
 void BtaAvCo::ProcessSetConfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                                const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                               const uint8_t* p_protect_info, uint8_t t_local_sep,
+                               const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                uint8_t avdt_handle) {
   tA2DP_STATUS status = A2DP_SUCCESS;
   uint8_t category = A2DP_SUCCESS;
@@ -691,7 +691,7 @@ void BtaAvCo::UpdateMtu(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_addre
   p_peer->mtu = mtu;
 }
 
-bool BtaAvCo::SetActivePeer(const RawAddress& peer_address, const uint8_t t_local_sep) {
+bool BtaAvCo::SetActivePeer(const RawAddress& peer_address, const tAVDT_TSEP t_local_sep) {
   log::info("peer_address={}", peer_address);
 
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
@@ -719,7 +719,7 @@ bool BtaAvCo::SetActivePeer(const RawAddress& peer_address, const uint8_t t_loca
   return true;
 }
 
-BtaAvCoState* BtaAvCo::getStateFromLocalProfile(const uint8_t t_local_sep) {
+BtaAvCoState* BtaAvCo::getStateFromLocalProfile(const tAVDT_TSEP t_local_sep) {
   if (t_local_sep == AVDT_TSEP_SRC) {
     return &bta_av_source_state_;
   } else if (t_local_sep == AVDT_TSEP_SNK) {
@@ -1320,7 +1320,7 @@ bool BtaAvCo::UpdateSelectableSinkCodec(const A2dpCodecConfig& codec_config, Bta
 
 void BtaAvCo::SaveNewCodecConfig(BtaAvCoPeer* p_peer, const uint8_t* new_codec_config,
                                  uint8_t num_protect, const uint8_t* p_protect_info,
-                                 const uint8_t t_local_sep) {
+                                 const tAVDT_TSEP t_local_sep) {
   log::debug("peer {}", p_peer->addr);
   log::debug("codec: {}", A2DP_CodecInfoString(new_codec_config));
 
@@ -1355,7 +1355,7 @@ BtaAvCoState* BtaAvCo::getStateFromPeer(const BtaAvCoPeer* p_peer) {
 
 tA2DP_STATUS BtaAvCo::SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ota_codec_config,
                                         uint8_t num_protect, const uint8_t* p_protect_info,
-                                        const uint8_t t_local_sep) {
+                                        const tAVDT_TSEP t_local_sep) {
   uint8_t result_codec_config[AVDT_CODEC_SIZE];
   bool restart_input = false;
   bool restart_output = false;
@@ -1532,7 +1532,7 @@ tA2DP_STATUS bta_av_co_audio_getconfig(tBTA_AV_HNDL bta_av_handle, const RawAddr
 
 void bta_av_co_audio_setconfig(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                                const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                               const uint8_t* p_protect_info, uint8_t t_local_sep,
+                               const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                uint8_t avdt_handle) {
   bta_av_co_cb.ProcessSetConfig(bta_av_handle, peer_address, p_codec_info, seid, num_protect,
                                 p_protect_info, t_local_sep, avdt_handle);

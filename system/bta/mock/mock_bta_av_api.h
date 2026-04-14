@@ -259,9 +259,9 @@ extern struct BTA_AvSetLatency BTA_AvSetLatency;
 // Params: const RawAddress& bdaddr, uint8_t sep
 // Return: void
 struct BTA_AvSetPeerSep {
-  std::function<void(const RawAddress& bdaddr, uint8_t sep)> body{
-          [](const RawAddress& /* bdaddr */, uint8_t /* sep */) {}};
-  void operator()(const RawAddress& bdaddr, uint8_t sep) { body(bdaddr, sep); }
+  std::function<void(const RawAddress& bdaddr, tAVDT_TSEP sep)> body{
+          [](const RawAddress& /* bdaddr */, tAVDT_TSEP /* sep */) {}};
+  void operator()(const RawAddress& bdaddr, tAVDT_TSEP sep) { body(bdaddr, sep); }
 };
 extern struct BTA_AvSetPeerSep BTA_AvSetPeerSep;
 

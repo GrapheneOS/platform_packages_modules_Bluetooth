@@ -886,9 +886,11 @@ static uint8_t avdt_msg_prs_discover_rsp(tAVDT_MSG* p_msg, uint8_t* p, uint16_t 
   /* parse out sep info */
   for (i = 0; i < p_msg->discover_rsp.num_seps; i++) {
     /* parse discover rsp info */
-    AVDT_MSG_PRS_DISC(
-            p, p_msg->discover_rsp.p_sep_info[i].seid, p_msg->discover_rsp.p_sep_info[i].in_use,
-            p_msg->discover_rsp.p_sep_info[i].media_type, p_msg->discover_rsp.p_sep_info[i].tsep);
+    uint8_t tsep_val;
+    AVDT_MSG_PRS_DISC(p, p_msg->discover_rsp.p_sep_info[i].seid,
+                      p_msg->discover_rsp.p_sep_info[i].in_use,
+                      p_msg->discover_rsp.p_sep_info[i].media_type, tsep_val);
+    p_msg->discover_rsp.p_sep_info[i].tsep = avdt_tsep_from_int(tsep_val);
 
     /* verify that seid is valid */
     if ((p_msg->discover_rsp.p_sep_info[i].seid < AVDT_SEID_MIN) ||

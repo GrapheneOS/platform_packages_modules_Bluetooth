@@ -195,7 +195,7 @@ static const uint16_t bta_av_stream_evt_fail[] = {
  *
  * Returns          void
  **********************************************/
-static uint8_t bta_av_get_scb_handle(tBTA_AV_SCB* p_scb, uint8_t local_sep) {
+static uint8_t bta_av_get_scb_handle(tBTA_AV_SCB* p_scb, tAVDT_TSEP local_sep) {
   for (int i = 0; i < BTAV_A2DP_CODEC_INDEX_MAX; i++) {
     if ((p_scb->seps[i].tsep == local_sep) &&
         A2DP_CodecTypeEquals(p_scb->seps[i].codec_info, p_scb->cfg.codec_info)) {
@@ -215,7 +215,7 @@ static uint8_t bta_av_get_scb_handle(tBTA_AV_SCB* p_scb, uint8_t local_sep) {
  *
  * Returns          void
  **********************************************/
-static uint8_t bta_av_get_scb_sep_type(tBTA_AV_SCB* p_scb, uint8_t tavdt_handle) {
+static tAVDT_TSEP bta_av_get_scb_sep_type(tBTA_AV_SCB* p_scb, uint8_t tavdt_handle) {
   for (int i = 0; i < BTAV_A2DP_CODEC_INDEX_MAX; i++) {
     if (p_scb->seps[i].av_handle == tavdt_handle) {
       return p_scb->seps[i].tsep;
@@ -323,7 +323,7 @@ static bool bta_av_next_getcap(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   int i;
   bool sent_cmd = false;
   uint16_t uuid_int = p_scb->uuid_int;
-  uint8_t sep_requested = 0;
+  tAVDT_TSEP sep_requested = AVDT_TSEP_SRC;
 
   if (uuid_int == UUID_SERVCLASS_AUDIO_SOURCE) {
     sep_requested = AVDT_TSEP_SNK;
@@ -926,7 +926,7 @@ void bta_av_config_ind(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   tAVDT_SEP_INFO* p_info;
   const AvdtpSepConfig* p_evt_cfg = &p_data->str_msg.cfg;
   uint8_t psc_mask = (p_evt_cfg->psc_mask | p_scb->cfg.psc_mask);
-  uint8_t local_sep; /* sep type of local handle on which connection was received */
+  tAVDT_TSEP local_sep; /* sep type of local handle on which connection was received */
   tBTA_AV_STR_MSG* p_msg = reinterpret_cast<tBTA_AV_STR_MSG*>(p_data);
 
   local_sep = bta_av_get_scb_sep_type(p_scb, p_msg->handle);
@@ -1073,7 +1073,7 @@ void bta_av_security_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
  ******************************************************************************/
 void bta_av_setconfig_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t avdt_handle = p_data->ci_setconfig.avdt_handle;
-  uint8_t local_sep;
+  tAVDT_TSEP local_sep;
 
   /* we like this codec_type. find the sep_idx */
   local_sep = bta_av_get_scb_sep_type(p_scb, avdt_handle);

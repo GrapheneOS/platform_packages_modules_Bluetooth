@@ -173,7 +173,7 @@ typedef tA2DP_STATUS (*tBTA_AV_CO_GETCFG)(tBTA_AV_HNDL bta_av_handle, const RawA
                                           uint8_t* p_protect_info);
 typedef void (*tBTA_AV_CO_SETCFG)(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_addr,
                                   const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                                  const uint8_t* p_protect_info, uint8_t t_local_sep,
+                                  const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep,
                                   uint8_t avdt_handle);
 typedef void (*tBTA_AV_CO_OPEN)(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_addr,
                                 uint16_t mtu);
@@ -397,7 +397,7 @@ typedef struct {
 /* type for SEP control block */
 typedef struct {
   uint8_t av_handle;                              /* AVDTP handle */
-  uint8_t tsep;                                   /* SEP type of local SEP */
+  tAVDT_TSEP tsep;                                /* SEP type of local SEP */
   uint8_t codec_info[AVDT_CODEC_SIZE];            /* Codec info */
   tBTA_AV_SINK_DATA_CBACK* p_app_sink_data_cback; /* Sink application callback for media packets */
 } tBTA_AV_SEP;
@@ -419,7 +419,7 @@ typedef uint8_t tBTA_AV_ROLE;
 typedef struct {
   BT_HDR_RIGID hdr;
   RawAddress addr;
-  uint8_t sep;
+  tAVDT_TSEP sep;
 } tBTA_AV_API_PEER_SEP;
 
 /* union of all event datatypes */

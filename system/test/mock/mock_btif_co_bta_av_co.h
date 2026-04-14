@@ -157,14 +157,14 @@ extern struct bta_av_co_audio_open bta_av_co_audio_open;
 struct bta_av_co_audio_setconfig {
   std::function<void(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                      const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                     const uint8_t* p_protect_info, uint8_t t_local_sep, uint8_t avdt_handle)>
+                     const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep, uint8_t avdt_handle)>
           body{[](tBTA_AV_HNDL /* bta_av_handle */, const RawAddress& /* peer_address */,
                   const uint8_t* /* p_codec_info */, uint8_t /* seid */, uint8_t /* num_protect */,
-                  const uint8_t* /* p_protect_info */, uint8_t /* t_local_sep */,
+                  const uint8_t* /* p_protect_info */, tAVDT_TSEP /* t_local_sep */,
                   uint8_t /* avdt_handle */) {}};
   void operator()(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
                   const uint8_t* p_codec_info, uint8_t seid, uint8_t num_protect,
-                  const uint8_t* p_protect_info, uint8_t t_local_sep, uint8_t avdt_handle) {
+                  const uint8_t* p_protect_info, tAVDT_TSEP t_local_sep, uint8_t avdt_handle) {
     body(bta_av_handle, peer_address, p_codec_info, seid, num_protect, p_protect_info, t_local_sep,
          avdt_handle);
   }

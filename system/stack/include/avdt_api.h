@@ -100,20 +100,54 @@ std::string DumpAvdtCodecInfo(const uint8_t* data);
 #define MAX_2MBPS_AVDTP_MTU 663   // 2DH5 MTU=679, -12 for AVDTP, -4 for L2CAP
 #define MAX_3MBPS_AVDTP_MTU 1005  // 3DH5 MTU=1021, -12 for AVDTP, -4 for L2CAP
 
-/* SEP Type.  This indicates the stream endpoint type. */
-#define AVDT_TSEP_SRC 0     /* Source SEP */
-#define AVDT_TSEP_SNK 1     /* Sink SEP */
-#define AVDT_TSEP_INVALID 3 /* Invalid SEP */
-inline const std::string peer_stream_endpoint_text(int type) {
-  switch (type) {
+// SEP Type.  This indicates the stream endpoint type.
+enum tAVDT_TSEP : uint8_t {
+  AVDT_TSEP_SRC = 0,      // Source SEP
+  AVDT_TSEP_SNK = 1,      // Sink SEP
+  AVDT_TSEP_INVALID = 3,  // Invalid SEP
+};
+
+inline uint8_t avdt_tsep_to_int(const tAVDT_TSEP sep) {
+  switch (sep) {
     case AVDT_TSEP_SRC:
-      return std::string("Source");
+      return 0;
     case AVDT_TSEP_SNK:
-      return std::string("Sink");
+      return 1;
     default:
-      return std::string("Invalid");
+      break;
+  }
+  return AVDT_TSEP_INVALID;
+}
+
+inline tAVDT_TSEP avdt_tsep_from_int(const uint8_t sep) {
+  switch (sep) {
+    case 0:
+      return AVDT_TSEP_SRC;
+    case 1:
+      return AVDT_TSEP_SNK;
+    default:
+      break;
+  }
+  return AVDT_TSEP_INVALID;
+}
+
+inline std::string avdt_tsep_to_string(const tAVDT_TSEP& sep) {
+  switch (sep) {
+    case AVDT_TSEP_SRC:
+      return std::string("source");
+    case AVDT_TSEP_SNK:
+      return std::string("sink");
+    case AVDT_TSEP_INVALID:
+      return std::string("invalid");
+    default:
+      return std::format("UNKNOWN[{}]", static_cast<uint8_t>(sep));
   }
 }
+
+namespace std {
+template <>
+struct formatter<tAVDT_TSEP> : string_formatter<tAVDT_TSEP, &avdt_tsep_to_string> {};
+}  // namespace std
 
 /* API function return value result codes. */
 enum class tAVDT_ROLE : uint8_t {
@@ -336,7 +370,7 @@ typedef struct {
   bool in_use;        /* true if stream is currently in use */
   uint8_t seid;       /* Stream endpoint identifier */
   uint8_t media_type; /* Media type: AVDT_MEDIA_TYPE_* */
-  uint8_t tsep;       /* SEP type */
+  tAVDT_TSEP tsep{AVDT_TSEP_SRC}; /* SEP type */
 } tAVDT_SEP_INFO;
 
 /**
@@ -498,7 +532,7 @@ public:
         p_sink_data_cback(nullptr),
         p_report_cback(nullptr),
         mtu(0),
-        tsep(0),
+        tsep(AVDT_TSEP_SRC),
         media_type(0),
         nsc_mask(0) {}
 
@@ -509,7 +543,7 @@ public:
     p_sink_data_cback = nullptr;
     p_report_cback = nullptr;
     mtu = 0;
-    tsep = 0;
+    tsep = AVDT_TSEP_SRC;
     media_type = 0;
     nsc_mask = 0;
   }
@@ -520,7 +554,7 @@ public:
   tAVDT_SINK_DATA_CBACK* p_sink_data_cback;  // Sink data callback function
   tAVDT_REPORT_CBACK* p_report_cback;        // Report callback function
   uint16_t mtu;                              // The L2CAP MTU of the transport channel
-  uint8_t tsep;                              // SEP type
+  tAVDT_TSEP tsep;                           // SEP type
   uint8_t media_type;                        // Media type: AVDT_MEDIA_TYPE_*
   uint16_t nsc_mask;                         // Nonsupported protocol command messages
 };

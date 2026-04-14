@@ -253,7 +253,7 @@ public:
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
-  BtifAvPeer(const RawAddress& peer_address, uint8_t peer_sep, tBTA_AV_HNDL bta_handle,
+  BtifAvPeer(const RawAddress& peer_address, tAVDT_TSEP peer_sep, tBTA_AV_HNDL bta_handle,
              uint8_t peer_id);
   ~BtifAvPeer();
 
@@ -284,8 +284,8 @@ public:
   const RawAddress& PeerAddress() const { return peer_address_; }
   bool IsSource() const { return peer_sep_ == AVDT_TSEP_SRC; }
   bool IsSink() const { return peer_sep_ == AVDT_TSEP_SNK; }
-  uint8_t PeerSep() const { return peer_sep_; }
-  void SetSep(uint8_t sep_type) { peer_sep_ = sep_type; }
+  tAVDT_TSEP PeerSep() const { return peer_sep_; }
+  void SetSep(tAVDT_TSEP sep_type) { peer_sep_ = sep_type; }
   /**
    * Get the local device's Service Class UUID
    *
@@ -375,7 +375,7 @@ public:
 
 private:
   const RawAddress peer_address_;
-  uint8_t peer_sep_;  // SEP type of peer device
+  tAVDT_TSEP peer_sep_;  // SEP type of peer device
   tBTA_AV_HNDL bta_handle_;
   const uint8_t peer_id_;
   BtifAvStateMachine state_machine_;
@@ -771,7 +771,7 @@ static BtifAvSink btif_av_sink;
 
 static void btif_av_source_dispatch_sm_event(const RawAddress& peer_address, tBTA_AV_EVT event);
 static void btif_av_sink_dispatch_sm_event(const RawAddress& peer_address, tBTA_AV_EVT event);
-static void btif_av_handle_event(uint8_t peer_sep, const RawAddress& peer_address,
+static void btif_av_handle_event(tAVDT_TSEP peer_sep, const RawAddress& peer_address,
                                  tBTA_AV_HNDL bta_handle, const BtifAvEvent& btif_av_event);
 static void btif_debug_av_peer_dump(int fd, const BtifAvPeer& peer);
 static void btif_report_connection_state(const RawAddress& peer_address,
@@ -1001,7 +1001,7 @@ void BtifAvEvent::DeepFree() {
   data_length_ = 0;
 }
 
-BtifAvPeer::BtifAvPeer(const RawAddress& peer_address, uint8_t peer_sep, tBTA_AV_HNDL bta_handle,
+BtifAvPeer::BtifAvPeer(const RawAddress& peer_address, tAVDT_TSEP peer_sep, tBTA_AV_HNDL bta_handle,
                        uint8_t peer_id)
     : peer_address_(peer_address),
       peer_sep_(peer_sep),
@@ -3015,7 +3015,7 @@ static void btif_av_query_mandatory_codec_priority(const RawAddress& peer_addres
   }
 }
 
-static BtifAvPeer* btif_av_handle_both_peer(uint8_t peer_sep, const RawAddress& peer_address,
+static BtifAvPeer* btif_av_handle_both_peer(tAVDT_TSEP peer_sep, const RawAddress& peer_address,
                                             tBTA_AV_HNDL bta_handle) {
   BtifAvPeer* peer = nullptr;
 
@@ -3093,7 +3093,7 @@ static BtifAvPeer* btif_av_handle_both_peer(uint8_t peer_sep, const RawAddress& 
  * kBtaHandleUnknown
  * @param btif_av_event the corresponding event
  */
-static void btif_av_handle_event(uint8_t peer_sep, const RawAddress& peer_address,
+static void btif_av_handle_event(tAVDT_TSEP peer_sep, const RawAddress& peer_address,
                                  tBTA_AV_HNDL bta_handle, const BtifAvEvent& btif_av_event) {
   log::info("peer={} handle=0x{:x} event={}", peer_address, bta_handle, btif_av_event.Event());
 
@@ -3121,7 +3121,7 @@ static void btif_av_handle_event(uint8_t peer_sep, const RawAddress& peer_addres
     log::error(
             "Cannot find or create {} peer for peer={}  "
             "bta_handle=0x{:x} : event dropped: {}",
-            peer_stream_endpoint_text(peer_sep), peer_address, bta_handle, btif_av_event.Event());
+            peer_sep, peer_address, bta_handle, btif_av_event.Event());
     return;
   }
 
@@ -3136,14 +3136,14 @@ static void btif_av_handle_event(uint8_t peer_sep, const RawAddress& peer_addres
  * is A2DP Source, or AVDT_TSEP_SNK if the peer is A2DP Sink.
  * @param btif_av_event the corresponding event
  */
-static void btif_av_handle_bta_av_event(uint8_t peer_sep, const BtifAvEvent& btif_av_event) {
+static void btif_av_handle_bta_av_event(tAVDT_TSEP peer_sep, const BtifAvEvent& btif_av_event) {
   RawAddress peer_address = RawAddress::kEmpty;
   tBTA_AV_HNDL bta_handle = kBtaHandleUnknown;
   tBTA_AV_EVT event = btif_av_event.Event();
   tBTA_AV* p_data = reinterpret_cast<tBTA_AV*>(btif_av_event.Data());
   std::string msg;
 
-  log::debug("peer_sep={} event={}", peer_stream_endpoint_text(peer_sep), event);
+  log::debug("peer_sep={} event={}", peer_sep, event);
 
   switch (event) {
     case BTA_AV_ENABLE_EVT: {
@@ -3494,9 +3494,9 @@ static void set_source_silence_peer_int(const RawAddress& peer_address, bool sil
 }
 
 // Set the active peer
-static void set_active_peer_int(uint8_t peer_sep, const RawAddress& peer_address,
+static void set_active_peer_int(tAVDT_TSEP peer_sep, const RawAddress& peer_address,
                                 std::promise<void> peer_ready_promise) {
-  log::info("peer_sep={} peer={}", peer_sep == AVDT_TSEP_SRC ? "Source" : "Sink", peer_address);
+  log::info("peer_sep={} peer={}", peer_sep, peer_address);
 
   BtifAvPeer* peer = nullptr;
   if (peer_sep == AVDT_TSEP_SNK) {
@@ -3888,16 +3888,15 @@ bool btif_av_is_connected(const A2dpType local_a2dp_type) {
   return peer->IsConnected();
 }
 
-uint8_t btif_av_get_peer_sep(const A2dpType local_a2dp_type) {
+tAVDT_TSEP btif_av_get_peer_sep(const A2dpType local_a2dp_type) {
   BtifAvPeer* peer = btif_av_find_active_peer(local_a2dp_type);
   if (peer == nullptr) {
     log::warn("No active peer found");
     return AVDT_TSEP_INVALID;
   }
 
-  uint8_t peer_sep = peer->PeerSep();
-  log::debug("active_peer={} sep={}", peer->PeerAddress(),
-             peer_sep == AVDT_TSEP_SRC ? "Source" : "Sink");
+  tAVDT_TSEP peer_sep = peer->PeerSep();
+  log::debug("active_peer={} sep={}", peer->PeerAddress(), peer_sep);
   return peer_sep;
 }
 

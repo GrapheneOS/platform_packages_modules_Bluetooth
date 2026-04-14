@@ -91,10 +91,10 @@ extern struct btif_av_get_audio_delay btif_av_get_audio_delay;
 // Params: const A2dpType local_a2dp_type.
 // Return: uint8_t
 struct btif_av_get_peer_sep {
-  static uint8_t return_value;
-  std::function<uint8_t(const A2dpType local_a2dp_type)> body{
+  static tAVDT_TSEP return_value;
+  std::function<tAVDT_TSEP(const A2dpType local_a2dp_type)> body{
           [](const A2dpType /* local_a2dp_type */) { return return_value; }};
-  uint8_t operator()(const A2dpType local_a2dp_type) { return body(local_a2dp_type); }
+  tAVDT_TSEP operator()(const A2dpType local_a2dp_type) { return body(local_a2dp_type); }
 };
 extern struct btif_av_get_peer_sep btif_av_get_peer_sep;
 
