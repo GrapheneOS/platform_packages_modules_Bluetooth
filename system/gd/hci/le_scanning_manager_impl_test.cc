@@ -557,7 +557,7 @@ TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_stop_java_scan) {
   sync_client_handler();
 }
 
-// Test for 'update_stop_scan' when we hava discovery stop request while only discovery is ongoing
+// Test for 'update_stop_scan' when we have a discovery stop request while only discovery is ongoing
 TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_stop_discovery) {
   set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
   // Start discovery
@@ -576,6 +576,74 @@ TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_stop_discovery) {
   test_hci_layer_->IncomingEvent(
           LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
   sync_client_handler();
+}
+
+TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_java_ongoing_start_java_scan) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Set Java scan parameters and enable Java scan
+  le_scanning_manager->SetScanParameters(TEST_JAVA_SCAN_TYPE, TEST_JAVA_SCANNER_ID,
+                                         TEST_JAVA_SCAN_INTERVAL_1M, TEST_JAVA_SCAN_WINDOW_1M,
+                                         TEST_JAVA_SCANNER_ID, TEST_JAVA_SCAN_INTERVAL_CODED,
+                                         TEST_JAVA_SCAN_WINDOW_CODED, TEST_JAVA_SCAN_PHY);
+  le_scanning_manager->Scan(true);
+  sync_client_handler();
+
+  // Check if scan parameters were set successfully to requested Java scan parameters
+  auto parameter_command = test_hci_layer_->GetCommand();
+  auto parameter_command_view =
+          LeSetExtendedScanParametersView::Create(LeScanningCommandView::Create(parameter_command));
+  ASSERT_TRUE(parameter_command_view.IsValid());
+  ASSERT_EQ(parameter_command_view.GetScanningPhys(), TEST_JAVA_SCAN_PHY);
+  auto scan_parameters = parameter_command_view.GetParameters();
+  ASSERT_EQ(scan_parameters.size(), static_cast<size_t>(2));
+
+  ASSERT_EQ(scan_parameters[0].le_scan_type_, TEST_JAVA_SCAN_TYPE);
+  ASSERT_EQ(scan_parameters[0].le_scan_interval_, TEST_JAVA_SCAN_INTERVAL_1M);
+  ASSERT_EQ(scan_parameters[0].le_scan_window_, TEST_JAVA_SCAN_WINDOW_1M);
+
+  ASSERT_EQ(scan_parameters[1].le_scan_type_, TEST_JAVA_SCAN_TYPE);
+  ASSERT_EQ(scan_parameters[1].le_scan_interval_, TEST_JAVA_SCAN_INTERVAL_CODED);
+  ASSERT_EQ(scan_parameters[1].le_scan_window_, TEST_JAVA_SCAN_WINDOW_CODED);
+
+  // Capture the scan enable command
+  auto enable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, enable_command.GetOpCode());
+
+  // 2. Second scan: Set new Java scan parameters and start new scan while previous Java scan is
+  // ongoing
+  le_scanning_manager->SetScanParameters(
+          bluetooth::hci::LeScanType::PASSIVE, TEST_JAVA_SCANNER_ID,
+          LeScanningManagerImpl::kLeScanIntervalLowLatency,
+          LeScanningManagerImpl::kLeScanWindowLowLatency, TEST_JAVA_SCANNER_ID,
+          LeScanningManagerImpl::kLeScanIntervalLowLatency,
+          LeScanningManagerImpl::kLeScanWindowLowLatency, TEST_JAVA_SCAN_PHY);
+  le_scanning_manager->Scan(true);
+  sync_client_handler();
+
+  // Capture the scan disable command, since when we start a new scan with new parameters we need to
+  // stop the ongoing scan
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, disable_command.GetOpCode());
+
+  // Check if scan parameters were set successfully to requested Java scan parameters
+  auto new_parameter_command = test_hci_layer_->GetCommand();
+  auto new_parameter_command_view = LeSetExtendedScanParametersView::Create(
+          LeScanningCommandView::Create(new_parameter_command));
+  ASSERT_TRUE(new_parameter_command_view.IsValid());
+  ASSERT_EQ(new_parameter_command_view.GetScanningPhys(), TEST_JAVA_SCAN_PHY);
+  auto new_scan_parameters = new_parameter_command_view.GetParameters();
+  ASSERT_EQ(new_scan_parameters.size(), static_cast<size_t>(2));
+
+  ASSERT_EQ(new_scan_parameters[0].le_scan_type_, bluetooth::hci::LeScanType::PASSIVE);
+  ASSERT_EQ(new_scan_parameters[0].le_scan_interval_,
+            LeScanningManagerImpl::kLeScanIntervalLowLatency);
+  ASSERT_EQ(new_scan_parameters[0].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
+
+  ASSERT_EQ(new_scan_parameters[1].le_scan_type_, bluetooth::hci::LeScanType::PASSIVE);
+  ASSERT_EQ(new_scan_parameters[1].le_scan_interval_,
+            LeScanningManagerImpl::kLeScanIntervalLowLatency);
+  ASSERT_EQ(new_scan_parameters[1].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
 }
 
 TEST_F(LeScanningManagerAndroidHciTest, startup_teardown) {}
@@ -1104,11 +1172,11 @@ TEST_F(LeScanningManagerTest, periodic_advertising_sync_established_test) {
   uint8_t advertising_sid = 0x05;
   SecondaryPhyType phy = SecondaryPhyType::LE_1M;
   uint16_t interval = 0x00A0;
-  Address advertisier_address({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
+  Address advertiser_address({0x11, 0x22, 0x33, 0x44, 0x55, 0x66});
   ClockAccuracy clock_accuracy = ClockAccuracy::PPM_100;
   int reg_id = 1;
   AddressWithType address_with_type =
-          AddressWithType(advertisier_address, AddressType::PUBLIC_DEVICE_ADDRESS);
+          AddressWithType(advertiser_address, AddressType::PUBLIC_DEVICE_ADDRESS);
 
   // Start the sync process first
   uint16_t skip = 0;
@@ -1124,7 +1192,7 @@ TEST_F(LeScanningManagerTest, periodic_advertising_sync_established_test) {
 
   test_hci_layer_->IncomingLeMetaEvent(LePeriodicAdvertisingSyncEstablishedBuilder::Create(
           status, sync_handle, advertising_sid, AddressType::PUBLIC_DEVICE_ADDRESS,
-          advertisier_address, phy, interval, clock_accuracy));
+          advertiser_address, phy, interval, clock_accuracy));
   sync_client_handler();
 }
 
