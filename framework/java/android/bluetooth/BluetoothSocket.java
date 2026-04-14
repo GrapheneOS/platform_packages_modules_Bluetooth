@@ -987,6 +987,12 @@ public final class BluetoothSocket implements Closeable {
         //      Rfcomm uses dynamic allocation, and should not have any bindings
         //      to the actual message length.
         if ((mType == TYPE_L2CAP) || (mType == TYPE_LE)) {
+            if (Flags.ignoreZeroByteWritesToL2cap() && length == 0) {
+                Log.w(TAG, "write(): Ignoring write with zero length");
+                // As L2CAP sockets are of SOCK_SEQPACKET type, we should not send packets of zero
+                // length, which end up treated as EOF by the other side.
+                return 0;
+            }
             if (length <= mMaxTxPacketSize) {
                 mSocketOS.write(b, offset, length);
             } else {
