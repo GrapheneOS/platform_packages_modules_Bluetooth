@@ -61,7 +61,7 @@ void LogMetricsAdapterStateChanged(uint32_t state) {
   adapter_state = (int64_t)ToAdapterState(state);
   boot_time = bluetooth::common::time_get_os_boottime_us();
 
-  log::debug("AdapterStateChanged: {}, {}, {}", boot_id, boot_time, adapter_state);
+  log::verbose("AdapterStateChanged: {}, {}, {}", boot_id, boot_time, adapter_state);
 
   ::metrics::structured::events::bluetooth::BluetoothAdapterStateChanged()
           .SetBootId(boot_id)
@@ -87,8 +87,8 @@ void LogMetricsBondCreateAttempt(RawAddress addr, uint32_t device_type) {
   boot_time = bluetooth::common::time_get_os_boottime_us();
   connection_type = ToPairingDeviceType(addr, device_type);
 
-  log::debug("PairingStateChanged: {}, {}, {}, {}, {}", boot_id, (int)boot_time, addr,
-             (int)connection_type, (int)PairingState::PAIR_STARTING);
+  log::verbose("PairingStateChanged: {}, {}, {}, {}, {}", boot_id, (int)boot_time, addr,
+               (int)connection_type, (int)PairingState::PAIR_STARTING);
 
   ::metrics::structured::events::bluetooth::BluetoothPairingStateChanged()
           .SetBootId(boot_id)
@@ -126,8 +126,8 @@ void LogMetricsBondStateChanged(RawAddress addr, uint32_t device_type, uint32_t 
     return;
   }
 
-  log::debug("PairingStateChanged: {}, {}, {}, {}, {}", boot_id, (int)boot_time, addr,
-             (int)connection_type, (int)pairing_state);
+  log::verbose("PairingStateChanged: {}, {}, {}, {}, {}", boot_id, (int)boot_time, addr,
+               (int)connection_type, (int)pairing_state);
 
   ::metrics::structured::events::bluetooth::BluetoothPairingStateChanged()
           .SetBootId(boot_id)
@@ -157,9 +157,9 @@ void LogMetricsDeviceInfoReport(RawAddress addr, uint32_t device_type, uint32_t 
   major_class = (class_of_device & DEVICE_MAJOR_CLASS_MASK) >> DEVICE_MAJOR_CLASS_BIT_OFFSET;
   category = (appearance & DEVICE_CATEGORY_MASK) >> DEVICE_CATEGORY_BIT_OFFSET;
 
-  log::debug("DeviceInfoReport {} {} {} {} {} {} {} {} {} {}", boot_id, (int)boot_time, addr,
-             (int)device_type, (int)major_class, (int)category, (int)vendor_id, (int)vendor_id_src,
-             (int)product_id, (int)version);
+  log::verbose("DeviceInfoReport {} {} {} {} {} {} {} {} {} {}", boot_id, (int)boot_time, addr,
+               (int)device_type, (int)major_class, (int)category, (int)vendor_id,
+               (int)vendor_id_src, (int)product_id, (int)version);
 
   if (!IsDeviceInfoInAllowlist(vendor_id_src, vendor_id, product_id)) {
     vendor_id_src = 0;
@@ -201,8 +201,8 @@ void LogMetricsProfileConnectionStateChanged(RawAddress addr, uint32_t profile, 
     return;
   }
 
-  log::debug("ProfileConnectionStateChanged: {}, {}, {}, {}, {}, {}", boot_id, (int)boot_time,
-             addr, (int)event.type, (int)event.profile, (int)event.state);
+  log::verbose("ProfileConnectionStateChanged: {}, {}, {}, {}, {}, {}", boot_id, (int)boot_time,
+               addr, (int)event.type, (int)event.profile, (int)event.state);
 
   ::metrics::structured::events::bluetooth::BluetoothProfileConnectionStateChanged()
           .SetBootId(boot_id)
@@ -241,9 +241,9 @@ void LogMetricsAclConnectionStateChanged(RawAddress addr, uint32_t transport, ui
     return;
   }
 
-  log::debug("AclConnectionStateChanged: {}, {}, {}, {}, {}, {}, {}, {}", boot_id,
-             (int)event.start_time, addr, (int)transport, (int)event.direction,
-             (int)event.initiator, (int)event.state, (int)event.start_status);
+  log::verbose("AclConnectionStateChanged: {}, {}, {}, {}, {}, {}, {}, {}", boot_id,
+               (int)event.start_time, addr, (int)transport, (int)event.direction,
+               (int)event.initiator, (int)event.state, (int)event.start_status);
 
   ::metrics::structured::events::bluetooth::BluetoothAclConnectionStateChanged()
           .SetBootId(boot_id)
@@ -257,9 +257,9 @@ void LogMetricsAclConnectionStateChanged(RawAddress addr, uint32_t transport, ui
           .SetAclConnectionState(event.start_status)
           .Record();
 
-  log::debug("AclConnectionStateChanged: {}, {}, {}, {}, {}, {}, {}, {}", boot_id, (int)boot_time,
-             addr, (int)transport, (int)event.direction, (int)event.initiator, (int)event.state,
-             (int)event.status);
+  log::verbose("AclConnectionStateChanged: {}, {}, {}, {}, {}, {}, {}, {}", boot_id, (int)boot_time,
+               addr, (int)transport, (int)event.direction, (int)event.initiator, (int)event.state,
+               (int)event.status);
 
   ::metrics::structured::events::bluetooth::BluetoothAclConnectionStateChanged()
           .SetBootId(boot_id)
@@ -290,8 +290,8 @@ void LogMetricsChipsetInfoReport() {
     return;
   }
 
-  log::debug("ChipsetInfoReport: 0x{:x} 0x{:x} {} {}", info->vid, info->pid, info->transport,
-             info->chipset_string);
+  log::verbose("ChipsetInfoReport: 0x{:x} 0x{:x} {} {}", info->vid, info->pid, info->transport,
+               info->chipset_string);
 
   if (IsChipsetInfoInAllowList(info->vid, info->pid, info->transport, info->chipset_string.c_str(),
                                &chipset_string_hval)) {
