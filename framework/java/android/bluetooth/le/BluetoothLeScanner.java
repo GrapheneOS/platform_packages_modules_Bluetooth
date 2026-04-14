@@ -532,9 +532,7 @@ public final class BluetoothLeScanner {
                     mIsRegistered = true;
                 } else {
                     // If scanning too frequently, don't report anything to the app.
-                    if (status == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
-                        Log.e(TAG, header + "Failed. App is scanning too frequently");
-                    } else {
+                    if (status != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
                         postCallbackError(
                                 mCallback,
                                 ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED);

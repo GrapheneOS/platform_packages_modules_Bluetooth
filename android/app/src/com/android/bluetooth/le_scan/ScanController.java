@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.le_scan;
 
+import static android.bluetooth.le.ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY;
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES;
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH;
 import static android.bluetooth.le.ScanSettings.CALLBACK_TYPE_FIRST_MATCH;
@@ -629,9 +630,7 @@ public class ScanController {
             Log.e(TAG, header + "App not found");
             return;
         }
-        if (app.getCallback() != null) {
-            callbackToApp(() -> app.getCallback().onScannerRegistered(status));
-        }
+        callbackToApp(app.getCallback(), (cb) -> cb.onScannerRegistered(status));
         if (status != ScanCallback.NO_ERROR) {
             unregisterScanner(scannerId);
             return;
@@ -744,7 +743,7 @@ public class ScanController {
             }
 
             if (app.getCallback() != null) {
-                callbackToApp(() -> app.getCallback().onBatchScanResults(permittedResults));
+                callbackToApp(app.getCallback(), (cb) -> cb.onBatchScanResults(permittedResults));
                 mScanManager.batchScanResultDelivered();
             } else {
                 // PendingIntent based
@@ -852,7 +851,7 @@ public class ScanController {
                 if ((advertiserState == ADVT_STATE_ONFOUND)
                         && ((settings.getCallbackType() & CALLBACK_TYPE_FIRST_MATCH) != 0)) {
                     if (app.getCallback() != null) {
-                        callbackToApp(() -> app.getCallback().onFoundOrLost(true, result));
+                        callbackToApp(app.getCallback(), (cb) -> cb.onFoundOrLost(true, result));
                     } else {
                         sendResultByPendingIntent(
                                 app.getPendingIntent(), result, CALLBACK_TYPE_FIRST_MATCH, client);
@@ -860,7 +859,7 @@ public class ScanController {
                 } else if ((advertiserState == ADVT_STATE_ONLOST)
                         && ((settings.getCallbackType() & CALLBACK_TYPE_MATCH_LOST) != 0)) {
                     if (app.getCallback() != null) {
-                        callbackToApp(() -> app.getCallback().onFoundOrLost(false, result));
+                        callbackToApp(app.getCallback(), (cb) -> cb.onFoundOrLost(false, result));
                     } else {
                         sendResultByPendingIntent(
                                 app.getPendingIntent(), result, CALLBACK_TYPE_MATCH_LOST, client);
@@ -887,7 +886,7 @@ public class ScanController {
             return;
         }
         if (app.getCallback() != null) {
-            callbackToApp(() -> app.getCallback().onScanManagerErrorCallback(errorCode));
+            callbackToApp(app.getCallback(), (cb) -> cb.onScanManagerErrorCallback(errorCode));
         } else {
             try {
                 sendErrorByPendingIntent(app.getPendingIntent(), errorCode);
@@ -958,11 +957,8 @@ public class ScanController {
                 && appScanStats.isScanningTooFrequently()
                 && !hasPrivilegedPermission) {
             Log.e(TAG, "registerAndStartScan(): " + appScanStats + " is scanning too frequently");
-            try {
-                callback.onScannerRegistered(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY);
-            } catch (RemoteException e) {
-                Log.e(TAG, "registerAndStartScan(): Exception: " + e);
-            }
+            callbackToApp(
+                    callback, (cb) -> cb.onScannerRegistered(SCAN_FAILED_SCANNING_TOO_FREQUENTLY));
             return;
         }
         registerAndStartScan(
