@@ -101,9 +101,9 @@ void Alarm::on_fire() {
   lock.unlock();
 
   if (bytes_read == -1) {
-    log::debug("No data to read.");
+    log::warn("No data to read.");
     if (errno == EAGAIN || errno == EWOULDBLOCK) {
-      log::debug("Alarm is already canceled or rescheduled.");
+      log::warn("Alarm is already canceled or rescheduled.");
       return;
     }
   }
