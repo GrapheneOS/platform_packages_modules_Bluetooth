@@ -73,37 +73,28 @@ class ScanBinder(
         filters: List<ScanFilter>,
         workSource: WorkSource?,
         source: AttributionSource,
-    ) {
+    ): Int {
         val method = "registerAndStartScan"
 
         if (
             Flags.checkScanHardwareResourcesAvailabilityInBinder() &&
                 !isHardwareResourcesAvailableForScan(source, settings)
         ) {
-            callback.onScannerRegistered(SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES)
-            return
+            return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
         }
 
-        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
-            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
-            return
-        }
-
-        if (!isSettingsConfigAllowedForScan(settings)) {
-            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
-            return
-        }
-
-        if (!isSettingsConfigAllowedForBatchScan(settings)) {
-            callback.onScannerRegistered(SCAN_FAILED_FEATURE_UNSUPPORTED)
-            return
+        if (
+            !isSettingsAndFilterComboAllowed(settings, filters) ||
+                !isSettingsConfigAllowedForScan(settings) ||
+                !isSettingsConfigAllowedForBatchScan(settings)
+        ) {
+            return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
         val hasPrivilegedPermission = adapterService.checkCallerHasPrivilegedPermission()
         if (!isBluetoothOn() && !hasPrivilegedPermission) {
             Log.e(TAG, "$method(): Only privileged app can scan when Bluetooth is not ON")
-            callback.onScannerRegistered(SCAN_FAILED_INTERNAL_ERROR)
-            return
+            return SCAN_FAILED_INTERNAL_ERROR
         }
 
         enforceTransportBlockFilterSupported(filters)
@@ -116,8 +107,7 @@ class ScanBinder(
         if (Flags.earlyRejectUnauthorizedScans() && !hasDisavowedLocationOrHasPermission(source)) {
             val app = adapterService.appNameOrUnknown(source.uid)
             Log.w(TAG, "$app requested to scan but does not have location permission")
-            callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
-            return
+            return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
         }
 
         getController(source, method)?.post {
@@ -129,7 +119,9 @@ class ScanBinder(
                 settings,
                 filters,
             )
-        } ?: run { callback.onScannerRegistered(SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) }
+        } ?: return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
+
+        return ScanCallback.NO_ERROR
     }
 
     override fun unregisterScanner(callback: IScannerCallback, source: AttributionSource) {

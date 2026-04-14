@@ -480,12 +480,19 @@ public final class BluetoothLeScanner {
         @RequiresPermission(BLUETOOTH_SCAN)
         @GuardedBy("mScanClients")
         void registerAndStartScan(IBluetoothScan scan) {
+            int registrationError;
+
             try {
                 mScanClients.put(mCallback, this);
-                scan.registerAndStartScan(this, mSettings, mFilters, mWorkSource, mSource);
+                registrationError =
+                        scan.registerAndStartScan(this, mSettings, mFilters, mWorkSource, mSource);
             } catch (RemoteException e) {
-                mScanClients.remove(mCallback);
                 logRemoteException(TAG, e);
+                registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
+            }
+
+            if (registrationError != ScanCallback.NO_ERROR) {
+                mScanClients.remove(mCallback);
                 postCallbackError(mCallback, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
             }
         }
