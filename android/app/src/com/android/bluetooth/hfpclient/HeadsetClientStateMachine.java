@@ -256,7 +256,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mAdapterService = requireNonNull(adapterService);
         mService = requireNonNull(headsetClientService);
         mNativeInterface = nativeInterface;
-        mAudioManager = mService.getAudioManager();
+        mAudioManager = adapterService.getSystemService(AudioManager.class);
         mHeadset = headset;
 
         if (Flags.callAudioServer()) {

@@ -28,6 +28,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
+import static com.android.bluetooth.TestUtils.mockGetSystemService;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ACTIVE;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_DIALING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
@@ -165,8 +166,8 @@ public class HeadsetClientStateMachineTest {
         doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
                 .when(mAudioManager)
                 .requestAudioFocus(any());
+        mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
 
-        doReturn(mAudioManager).when(mHeadsetClientService).getAudioManager();
         doReturn(mMockHfpResources).when(mHeadsetClientService).getResources();
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(true).when(mHeadsetClientService).okToConnect(any());
