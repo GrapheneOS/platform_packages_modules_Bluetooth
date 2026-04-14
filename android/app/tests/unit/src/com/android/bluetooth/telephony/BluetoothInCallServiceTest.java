@@ -1029,7 +1029,6 @@ public class BluetoothInCallServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_MERGE_CALL_WITH_HELD_CONFERENCE)
     public void mergeActiveCallWithConferenceCall() {
         List<BluetoothCall> calls = new ArrayList<>();
         // Call 1 active call is added

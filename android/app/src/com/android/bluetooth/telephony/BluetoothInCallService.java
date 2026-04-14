@@ -1176,12 +1176,10 @@ public class BluetoothInCallService extends InCallService {
                     activeCall.mergeConference();
                     return true;
                 } else {
-                    if (Flags.mergeCallWithHeldConference()) {
-                        // Find the conferenceable active call if there is conference call
-                        if (!mCallInfo.isNullCall(getBluetoothCallById(activeCall.getParentId()))) {
-                            Log.i(TAG, "Find active call other than conference call to merge");
-                            activeCall = getNonConferenceActiveCall();
-                        }
+                    // Find the conferenceable active call if there is conference call
+                    if (!mCallInfo.isNullCall(getBluetoothCallById(activeCall.getParentId()))) {
+                        Log.i(TAG, "Find active call other than conference call to merge");
+                        activeCall = getNonConferenceActiveCall();
                     }
                     List<BluetoothCall> conferenceable =
                             getBluetoothCallsByIds(activeCall.getConferenceableCalls());
