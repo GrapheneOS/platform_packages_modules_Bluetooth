@@ -87,9 +87,8 @@ public:
   // returns false. Otherwise, it returns true.
   static std::optional<RawAddress> FromString(const std::string& from);
 
-  // Copies |from| raw Bluetooth address octets to the local object.
-  // Returns the number of copied octets - should be always RawAddress::kLength
-  static RawAddress FromOctets(const uint8_t* from);
+  // Copies |from| big-endian raw Bluetooth address octets to the local object.
+  static RawAddress FromBigEndianOctets(const uint8_t* from);
 
   static bool IsValidAddress(const std::string& address);
 

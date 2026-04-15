@@ -30,7 +30,8 @@ namespace android {
 RawAddress addressFromJByteArray(JNIEnv* env, jbyteArray object) {
   jbyte* address_bytes = env->GetByteArrayElements(object, nullptr);
   log::assert_that(address_bytes != nullptr, "null byte address");
-  RawAddress address = RawAddress::FromOctets(reinterpret_cast<const uint8_t*>(address_bytes));
+  RawAddress address =
+          RawAddress::FromBigEndianOctets(reinterpret_cast<const uint8_t*>(address_bytes));
   env->ReleaseByteArrayElements(object, address_bytes, 0);
   return address;
 }

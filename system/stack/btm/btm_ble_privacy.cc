@@ -466,7 +466,7 @@ void btm_ble_read_resolving_list_entry_complete(bluetooth::hci::CommandCompleteV
           return;
         }
       }
-      rra = RawAddress::FromOctets(addr);
+      rra = RawAddress::FromBigEndianOctets(addr);
       if (payload.size() > 8) {
         log::info("peer_addr:{}", rra);
       }
