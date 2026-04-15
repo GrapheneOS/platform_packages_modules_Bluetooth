@@ -39,7 +39,6 @@ object TestUtil {
      *
      * @return true if this device has Bluetooth feature
      */
-    @JvmStatic
     fun Context.hasBluetooth() = packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
 
     /**
@@ -58,7 +57,6 @@ object TestUtil {
      * @param context current device context
      * @return true if this Android device is an automotive device, false otherwise
      */
-    @JvmStatic
     fun Context.isAutomotive() = packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
 
     /**
@@ -67,7 +65,7 @@ object TestUtil {
      * @param context current device context
      * @return true if this Android device is a watch device, false otherwise
      */
-    @JvmStatic fun Context.isWatch() = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+    fun Context.isWatch() = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
 
     /**
      * Check if this is a TV device
@@ -76,7 +74,6 @@ object TestUtil {
      * @return true if this Android device is a TV device, false otherwise
      */
     @Suppress("DEPRECATION") // Checking deprecated PackageManager.FEATURE_TELEVISION
-    @JvmStatic
     fun Context.isTv() =
         packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
