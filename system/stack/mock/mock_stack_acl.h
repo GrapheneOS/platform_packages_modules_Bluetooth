@@ -41,14 +41,6 @@ namespace test {
 namespace mock {
 namespace stack_acl {
 
-// Name: BTM_BLE_IS_RESOLVE_BDA
-// Params: const RawAddress& x
-// Returns: bool
-struct BTM_BLE_IS_RESOLVE_BDA {
-  std::function<bool(const RawAddress& x)> body{[](const RawAddress& /* x */) { return false; }};
-  bool operator()(const RawAddress& x) { return body(x); }
-};
-extern struct BTM_BLE_IS_RESOLVE_BDA BTM_BLE_IS_RESOLVE_BDA;
 // Name: BTM_IsAclConnectionUp
 // Params: const RawAddress& remote_bda, tBT_TRANSPORT transport
 // Returns: bool

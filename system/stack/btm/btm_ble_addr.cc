@@ -96,7 +96,7 @@ static bool rpa_matches_irk(const RawAddress& rpa, const Octet16& irk) {
  *  Returns true is resolvable; false otherwise.
  */
 bool btm_ble_addr_resolvable(const RawAddress& rpa, BtmDevice* p_device) {
-  if (p_device->ble.AddressType() == BLE_ADDR_PUBLIC || !BTM_BLE_IS_RESOLVE_BDA(rpa)) {
+  if (p_device->ble.AddressType() == BLE_ADDR_PUBLIC || !rpa.IsRpa()) {
     return false;
   }
 
@@ -295,7 +295,7 @@ void btm_ble_refresh_peer_resolvable_private_addr(const RawAddress& pseudo_bda,
 bool maybe_resolve_address(RawAddress* bda, tBLE_ADDR_TYPE* bda_type) {
   bool is_in_security_db = false;
   tBLE_ADDR_TYPE peer_addr_type = *bda_type;
-  bool addr_is_rpa = (peer_addr_type == BLE_ADDR_RANDOM && BTM_BLE_IS_RESOLVE_BDA(*bda));
+  bool addr_is_rpa = (peer_addr_type == BLE_ADDR_RANDOM && bda->IsRpa());
 
   /* We must translate whatever address we received into the "pseudo" address.
    * i.e. if we bonded with device that was using RPA for first connection,

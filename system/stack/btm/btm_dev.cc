@@ -862,7 +862,7 @@ bool BTM_Sec_AddressKnown(const RawAddress& address) {
   }
 
   // Public address, Random Static, or Random Non-Resolvable Address known
-  if (p_device->ble.AddressType() == BLE_ADDR_PUBLIC || !BTM_BLE_IS_RESOLVE_BDA(address)) {
+  if (p_device->ble.AddressType() == BLE_ADDR_PUBLIC || !address.IsRpa()) {
     return true;
   }
 

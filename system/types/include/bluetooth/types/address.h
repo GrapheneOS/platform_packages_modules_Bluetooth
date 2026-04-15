@@ -66,6 +66,9 @@ public:
 
   bool IsEmpty() const { return *this == kEmpty; }
 
+  // Returns true if the address is a resolvable private address.
+  bool IsRpa() const { return (address[0] & 0xc0) == 0x40; }
+
   // Return a string representation in the form of
   // hexadecimal string separated by colon (:), e.g.,
   // "12:34:56:ab:cd:ef"

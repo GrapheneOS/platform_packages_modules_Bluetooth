@@ -172,6 +172,12 @@ TEST(RawAddress, ToStringTest) {
   ASSERT_STREQ(ret2.c_str(), redacted_loggable_str.c_str());
 }
 
+TEST(RawAddressUnittest, IsRpa) {
+  EXPECT_TRUE(RawAddress("42:34:56:78:9a:bc").IsRpa());
+  EXPECT_FALSE(RawAddress("12:34:56:78:9a:bc").IsRpa());
+  EXPECT_FALSE(RawAddress("C2:34:56:78:9a:bc").IsRpa());
+}
+
 TEST(RawAddressUnittest, ToUint64) {
   RawAddress addr("12:34:56:78:9a:bc");
   // Big-endian: MSB is index 0 (0x12)

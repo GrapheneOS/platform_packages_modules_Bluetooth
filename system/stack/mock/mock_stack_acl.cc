@@ -45,7 +45,6 @@ namespace mock {
 namespace stack_acl {
 
 // Function state capture and return values, if needed
-struct BTM_BLE_IS_RESOLVE_BDA BTM_BLE_IS_RESOLVE_BDA;
 struct BTM_IsAclConnectionUp BTM_IsAclConnectionUp;
 struct BTM_IsBleConnection BTM_IsBleConnection;
 struct BTM_ReadRemoteConnectionAddr BTM_ReadRemoteConnectionAddr;
@@ -109,10 +108,6 @@ struct BTM_unblock_role_switch_and_sniff_mode_for BTM_unblock_role_switch_and_sn
 }  // namespace test
 
 // Mocked functions, if any
-bool BTM_BLE_IS_RESOLVE_BDA(const RawAddress& x) {
-  inc_func_call_count(__func__);
-  return test::mock::stack_acl::BTM_BLE_IS_RESOLVE_BDA(x);
-}
 bool BTM_IsAclConnectionUp(const RawAddress& remote_bda, tBT_TRANSPORT transport) {
   inc_func_call_count(__func__);
   return test::mock::stack_acl::BTM_IsAclConnectionUp(remote_bda, transport);

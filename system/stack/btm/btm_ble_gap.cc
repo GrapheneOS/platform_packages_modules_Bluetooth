@@ -1175,7 +1175,7 @@ void btm_ble_process_adv_addr(RawAddress& bda, tBLE_ADDR_TYPE* addr_type) {
 
   log::verbose("bda={}", bda);
   /* always do RRA resolution on host */
-  if (!match && BTM_BLE_IS_RESOLVE_BDA(bda)) {
+  if (!match && bda.IsRpa()) {
     BtmDevice* match_dev = btm_ble_resolve_random_addr(bda);
     if (match_dev) {
       match_dev->ble.active_addr_type = BTM_BLE_ADDR_RRA;

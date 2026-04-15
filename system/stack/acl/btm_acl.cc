@@ -1632,10 +1632,6 @@ void btm_acl_notif_conn_collision(const RawAddress& bda) {
   do_in_main_thread(base::BindOnce(bta_sys_notify_collision, bda));
 }
 
-bool BTM_BLE_IS_RESOLVE_BDA(const RawAddress& x) {
-  return ((x.address)[0] & BLE_RESOLVE_ADDR_MASK) == BLE_RESOLVE_ADDR_MSB;
-}
-
 bool acl_refresh_remote_address(const RawAddress& identity_address,
                                 tBLE_ADDR_TYPE identity_address_type, const RawAddress& bda,
                                 tBLE_RAND_ADDR_TYPE rra_type, const RawAddress& rpa) {

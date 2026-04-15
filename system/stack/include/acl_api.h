@@ -144,11 +144,6 @@ uint16_t BTM_GetNumAclLinks(void);
 
 void btm_set_packet_types_from_address(const RawAddress& bda, uint16_t pkt_types);
 
-#define BLE_RESOLVE_ADDR_MASK 0xc0
-#define BLE_RESOLVE_ADDR_MSB 0x40
-
-bool BTM_BLE_IS_RESOLVE_BDA(const RawAddress& x);
-
 bool acl_refresh_remote_address(const RawAddress& identity_address,
                                 tBLE_ADDR_TYPE identity_address_type, const RawAddress& remote_bda,
                                 tBLE_RAND_ADDR_TYPE rra_type, const RawAddress& rpa);
