@@ -2135,8 +2135,9 @@ void bta_hf_client_send_at_bia(tBTA_HF_CLIENT_CB* client_cb) {
 
   at_len = snprintf(buf, sizeof(buf), "AT+BIA=");
 
-  const int32_t position =
-          osi_property_get_int32("bluetooth.headset_client.disable_indicator.position", -1);
+  auto value = bluetooth::os::GetSystemPropertyUint32(
+          "bluetooth.headset_client.disable_indicator.position", UINT32_MAX);
+  const int32_t position = value > INT32_MAX ? -1 : int32_t(value);
 
   for (i = 0; i < BTA_HF_CLIENT_AT_INDICATOR_COUNT; i++) {
     int sup = client_cb->at_cb.indicator_lookup[i] == -1 ? 0 : 1;

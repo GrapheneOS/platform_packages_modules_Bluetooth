@@ -329,8 +329,11 @@ public:
       default_data_interval_ms = HA_INTERVAL_20_MS;
     }
 
-    overwrite_min_ce_len = (int16_t)osi_property_get_int32(PERSIST_MIN_CE_LEN_NAME.c_str(), -1);
-    overwrite_max_ce_len = (int16_t)osi_property_get_int32(PERSIST_MAX_CE_LEN_NAME.c_str(), -1);
+    auto value = bluetooth::os::GetSystemPropertyUint32(PERSIST_MIN_CE_LEN_NAME, UINT32_MAX);
+    overwrite_min_ce_len = value > INT16_MAX ? -1 : int16_t(value);
+
+    value = bluetooth::os::GetSystemPropertyUint32(PERSIST_MAX_CE_LEN_NAME, UINT32_MAX);
+    overwrite_max_ce_len = value > INT16_MAX ? -1 : int16_t(value);
 
     log::info("default_data_interval_ms={} overwrite_min_ce_len={} overwrite_max_ce_len={}",
               default_data_interval_ms, overwrite_min_ce_len, overwrite_max_ce_len);
