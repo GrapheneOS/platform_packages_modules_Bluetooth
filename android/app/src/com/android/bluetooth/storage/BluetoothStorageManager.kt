@@ -446,8 +446,7 @@ constructor(
                 return@blockingUpdateData storage
             }
 
-            val oldPolicy = previousValue.toConnectionPolicy()
-            logEvent(device, "${getProfileName(profile)} policy changed: $oldPolicy -> $policy")
+            logEvent(device, "Policy for ${getProfileName(profile)}: $previousValue -> $newValue")
 
             val policiesBuilder = deviceBuilder.profileConnectionPolicies.toBuilder()
             val newPolicies = accessor.setter(policiesBuilder, newValue).build()
