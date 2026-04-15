@@ -188,6 +188,7 @@ constructor(
     private fun UserStorage.databaseDump(separator: String) = buildString {
         appendWithSeparator(
             separator,
+            "is_tethering_on: $isTetheringOn",
             "active_a2dp_devices: ${activeA2DpDevicesList.map { it.anonymizeAddress() }}",
             "active_hfp_devices: ${activeHfpDevicesList.map { it.anonymizeAddress() }}",
         )
