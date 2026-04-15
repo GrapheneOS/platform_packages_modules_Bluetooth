@@ -46,43 +46,6 @@ object TestUtil {
     }
 
     /**
-     * Adopt shell UID's permission via [android.app.UiAutomation]
-     *
-     * @param permissions permissions to adopt
-     */
-    @JvmStatic
-    fun adoptPermissionAsShellUid(vararg permissions: String?) =
-        InstrumentationRegistry.getInstrumentation()
-            .uiAutomation
-            .adoptShellPermissionIdentity(*permissions)
-
-    /** Drop all permissions adopted as shell UID */
-    @JvmStatic
-    fun dropPermissionAsShellUid() =
-        InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
-
-    /** @return permissions adopted from Shell on this process */
-    @JvmStatic
-    fun getAdoptedShellPermissions(): Set<String> =
-        InstrumentationRegistry.getInstrumentation().uiAutomation.getAdoptedShellPermissions()
-
-    /**
-     * Utility method to call hidden ScanRecord.parseFromBytes method.
-     *
-     * @param bytes Raw bytes from BLE payload
-     * @return parsed [ScanRecord], null if parsing failed
-     */
-    @JvmStatic
-    fun parseScanRecord(bytes: ByteArray): ScanRecord? =
-        try {
-            val method =
-                ScanRecord::class.java.getDeclaredMethod("parseFromBytes", ByteArray::class.java)
-            method.invoke(null, bytes) as ScanRecord
-        } catch (e: Exception) {
-            null
-        }
-
-    /**
      * Check if BLE is supported by this platform
      *
      * @param context current device context
@@ -124,6 +87,43 @@ object TestUtil {
         return pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
             pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
+
+    /**
+     * Adopt shell UID's permission via [android.app.UiAutomation]
+     *
+     * @param permissions permissions to adopt
+     */
+    @JvmStatic
+    fun adoptPermissionAsShellUid(vararg permissions: String?) =
+        InstrumentationRegistry.getInstrumentation()
+            .uiAutomation
+            .adoptShellPermissionIdentity(*permissions)
+
+    /** Drop all permissions adopted as shell UID */
+    @JvmStatic
+    fun dropPermissionAsShellUid() =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.dropShellPermissionIdentity()
+
+    /** @return permissions adopted from Shell on this process */
+    @JvmStatic
+    fun getAdoptedShellPermissions(): Set<String> =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.getAdoptedShellPermissions()
+
+    /**
+     * Utility method to call hidden ScanRecord.parseFromBytes method.
+     *
+     * @param bytes Raw bytes from BLE payload
+     * @return parsed [ScanRecord], null if parsing failed
+     */
+    @JvmStatic
+    fun parseScanRecord(bytes: ByteArray): ScanRecord? =
+        try {
+            val method =
+                ScanRecord::class.java.getDeclaredMethod("parseFromBytes", ByteArray::class.java)
+            method.invoke(null, bytes) as ScanRecord
+        } catch (e: Exception) {
+            null
+        }
 
     /** Boilerplate class for profile listener */
     class BluetoothCtsServiceConnector(
