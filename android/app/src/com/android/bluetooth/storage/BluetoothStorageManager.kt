@@ -70,6 +70,11 @@ private fun String.cleanProtoDump(): String {
         .joinToString("\n")
 }
 
+private fun StringBuilder.appendWithSeparator(sep: String, vararg items: String): StringBuilder {
+    appendLine(items.joinToString(sep))
+    return this
+}
+
 private fun String.anonymizeAddress() = this.replace(PATTERN_TO_OBFUSCATE, "XX:XX:XX:XX:$1")
 
 // The new storage manager for Bluetooth user data.
@@ -173,82 +178,93 @@ constructor(
     /** Dump metadata changes for debugging purposes while keeping the address anonymized. */
     fun dump(sb: StringBuilder) {
         eventLog.dump(sb)
-
-        val storage = currentStorage
         sb.appendLine("\nBluetoothStorageManager.Database:")
+        sb.appendLine(currentStorage.databaseDump("\n").indent("  "))
+    }
 
-        val databaseDump = StringBuilder()
-        databaseDump.appendLine(
-            "active_a2dp_devices: ${storage.activeA2DpDevicesList.map { it.anonymizeAddress() }}"
-        )
-        databaseDump.appendLine(
-            "active_hfp_devices: ${storage.activeHfpDevicesList.map { it.anonymizeAddress() }}"
+    private fun UserStorage.databaseDump(separator: String) = buildString {
+        appendWithSeparator(
+            separator,
+            "active_a2dp_devices: ${activeA2DpDevicesList.map { it.anonymizeAddress() }}",
+            "active_hfp_devices: ${activeHfpDevicesList.map { it.anonymizeAddress() }}",
         )
 
         val cachedAddresses = synchronized(memoryOnlyCache) { memoryOnlyCache.keys.toSet() }
-        for ((address, device) in storage.devicesMap.toSortedMap()) {
+        for ((address, device) in devicesMap.toSortedMap()) {
             val locationTag =
                 when {
-                    cachedAddresses.contains(address) -> "[Memory Cache]"
-                    else -> "[Disk]"
+                    cachedAddresses.contains(address) -> "[In memory cache only]"
+                    else -> "[Persist on Disk]"
                 }
-            databaseDump.appendLine("\nDevice: ${address.anonymizeAddress()} $locationTag {")
-            databaseDump.appendLine(dumpDevice(device).indent("  "))
-            databaseDump.appendLine("}")
-        }
-        sb.appendLine(databaseDump.toString().indent("  "))
-    }
-
-    private fun dumpDevice(device: Device): String = buildString {
-        appendLine("connection_counter: ${device.connectionCounter}")
-
-        if (device.hasProfileConnectionPolicies()) {
-            appendLine("Profile Connection Policies:")
-            appendLine(
-                device.profileConnectionPolicies
-                    .toString()
-                    .cleanProtoDump()
-                    .replace("a2_dp", "a2dp") // Fix proto parsing of letter after a digit
-                    .indent("  ")
+            appendWithSeparator(
+                separator,
+                "Device: ${address.anonymizeAddress()} $locationTag {",
+                dumpDevice(device, separator).indent("  "),
+                "}",
             )
         }
-        if (device.hasPermissions()) {
-            appendLine("Permissions:")
-            appendLine(device.permissions.toString().cleanProtoDump().indent("  "))
-        }
-        if (device.hasA2DpSettings()) {
-            appendLine("A2DP Settings:")
-            appendLine(device.a2DpSettings.toString().cleanProtoDump().indent("  "))
-        }
-        if (device.hasAvrcpSettings()) {
-            appendLine("AVRCP Settings:")
-            appendLine(device.avrcpSettings.toString().cleanProtoDump().indent("  "))
-        }
-        if (device.hasHfpClientSettings()) {
-            appendLine("HFP Client Settings:")
-            appendLine(device.hfpClientSettings.toString().cleanProtoDump().indent("  "))
-        }
-        if (device.hasLeAudioSettings()) {
-            appendLine("LE Audio Settings:")
-            appendLine(device.leAudioSettings.toString().cleanProtoDump().indent("  "))
-        }
-        if (device.hasMicrophonePreferredForCalls()) {
-            appendLine("microphone_preferred_for_calls: ${device.microphonePreferredForCalls}")
-        }
-        if (device.keyMissingCount > 0) {
-            appendLine("key_missing_count: ${device.keyMissingCount}")
-        }
-
-        if (device.customMetadataMap.isNotEmpty()) {
-            appendLine("Custom Metadata:")
-            val table =
-                device.customMetadataMap.entries.toTable(
-                    Column("Key", 4) { it.key },
-                    Column("Value") { it.value.toStringUtf8() },
-                )
-            appendLine(table.indent("  "))
-        }
     }
+
+    private fun dumpDevice(device: Device, separator: String) =
+        buildList {
+                add("connection_counter: ${device.connectionCounter}")
+
+                fun addField(title: String, protoString: String) {
+                    if (separator == "\n") {
+                        add("$title:\n${protoString.indent("  ")}")
+                    } else {
+                        add("$title: ${protoString.replace("\n", " ").trim()}")
+                    }
+                }
+
+                if (device.hasProfileConnectionPolicies()) {
+                    val policies =
+                        device.profileConnectionPolicies
+                            .toString()
+                            .cleanProtoDump()
+                            .replace("a2_dp", "a2dp") // Fix proto parsing of letter after a digit
+
+                    addField("Profile Connection Policies", policies)
+                }
+
+                if (device.hasPermissions()) {
+                    addField("Permissions", device.permissions.toString().cleanProtoDump())
+                }
+                if (device.hasA2DpSettings()) {
+                    addField("A2DP Settings", device.a2DpSettings.toString().cleanProtoDump())
+                }
+                if (device.hasAvrcpSettings()) {
+                    addField("AVRCP Settings", device.avrcpSettings.toString().cleanProtoDump())
+                }
+                if (device.hasHfpClientSettings()) {
+                    addField("HFP Settings", device.hfpClientSettings.toString().cleanProtoDump())
+                }
+                if (device.hasLeAudioSettings()) {
+                    addField("LEAudio Settings", device.leAudioSettings.toString().cleanProtoDump())
+                }
+
+                if (device.hasMicrophonePreferredForCalls()) {
+                    add("microphone_preferred_for_calls: ${device.microphonePreferredForCalls}")
+                }
+                if (device.keyMissingCount > 0) {
+                    add("key_missing_count: ${device.keyMissingCount}")
+                }
+
+                // Only append Custom Metadata if we are using newlines
+                if (device.customMetadataMap.isNotEmpty()) {
+                    if (separator != "\n") {
+                        add("Custom Metadata: #${device.customMetadataMap.size}")
+                    } else {
+                        val table =
+                            device.customMetadataMap.entries.toTable(
+                                Column("Key", 4) { it.key },
+                                Column("Value") { it.value.toStringUtf8() },
+                            )
+                        add("Custom Metadata:\n${table.indent("  ")}")
+                    }
+                }
+            }
+            .joinToString(separator)
 
     fun onBondStateChanged(device: BluetoothDevice, fromState: Int, toState: Int) {
         if (toState == BOND_NONE) {
