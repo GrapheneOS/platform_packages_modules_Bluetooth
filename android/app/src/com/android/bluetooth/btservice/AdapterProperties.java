@@ -409,7 +409,6 @@ public class AdapterProperties {
         String address = device.getAddress();
         String identityAddress = mService.getBrEdrAddress(device);
         int deviceType = mRemoteDevices.getDeviceProperties(device).getDeviceType();
-        debugLog("cleanupPrevBondRecordsFor: " + device + ", device type: " + deviceType);
         if (identityAddress == null) {
             return;
         }
