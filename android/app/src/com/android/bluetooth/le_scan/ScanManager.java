@@ -70,7 +70,6 @@ import androidx.annotation.Nullable;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -776,7 +775,7 @@ public class ScanManager {
         if (!isAppForeground(client) || isBatchClient(client)) {
             return false;
         }
-        if (Flags.upgradeLeScanOnlyScreenOn() && !mScreenOn) {
+        if (!mScreenOn) {
             return false;
         }
 

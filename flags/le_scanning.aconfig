@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "upgrade_le_scan_only_screen_on"
-    namespace: "bluetooth"
-    description: "Allow to upgrade LE scan only when screen is on"
-    bug: "438277701"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "treat_empty_filters_as_unfiltered"
     namespace: "bluetooth"
     description: "Treat scans with all-fields-empty filters as unfiltered"
