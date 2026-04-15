@@ -216,6 +216,7 @@ public class TbsGatt {
                         UUID_CALL_CONTROL_POINT_OPTIONAL_OPCODES,
                         BluetoothGattCharacteristic.PROPERTY_READ,
                         BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED);
+        mCallControlPointOptionalOpcodesCharacteristic.setValue(new byte[] {0, 0});
         mTerminationReasonCharacteristic =
                 new GattCharacteristic(
                         UUID_TERMINATION_REASON, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0);
@@ -813,11 +814,8 @@ public class TbsGatt {
             valueInt |= CALL_CONTROL_POINT_OPTIONAL_OPCODE_JOIN;
         }
 
-        byte[] value = new byte[2];
-        value[0] = (byte) (valueInt & 0xff);
-        value[1] = (byte) ((valueInt >> 8) & 0xff);
-
-        mCallControlPointOptionalOpcodesCharacteristic.setValue(value);
+        mCallControlPointOptionalOpcodesCharacteristic.setValue(
+                valueInt, BluetoothGattCharacteristic.FORMAT_UINT16, 0);
     }
 
     public boolean setTerminationReason(int callIndex, int terminationReason) {
@@ -1073,8 +1071,8 @@ public class TbsGatt {
             // No read is available on this characteristic
 
         } else if (charUuid.equals(UUID_CALL_CONTROL_POINT_OPTIONAL_OPCODES)) {
-            ByteBuffer bb = ByteBuffer.allocate(1).order(ByteOrder.LITTLE_ENDIAN);
-            bb.put((byte) 0x00);
+            ByteBuffer bb = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN);
+            bb.putShort((short) 0x0000);
             buffer = bb.array();
 
         } else if (charUuid.equals(UUID_TERMINATION_REASON)) {
