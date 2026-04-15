@@ -42,21 +42,31 @@ import kotlinx.coroutines.withTimeout
 
 private const val TAG = "ServerBinder"
 
+private val SYSTEM_CALLER_ERROR_MSG =
+    """
+    Missing attribution tag for system component.
+    Because the package name is "android", an attribution tag is required to identify the caller.
+
+    To resolve this issue, please do the following:
+        1. Create a tagged Context:
+            val contextWithTag = context.createAttributionContext("<YOUR_TAG>")
+        2. Retrieve the BluetoothAdapter using that tagged Context:
+            contextWithTag.getSystemService(BluetoothManager::class.java).adapter
+    """
+        .trimIndent()
+
 private fun getCallerIdentity(source: AttributionSource): String =
     if (!Flags.rejectEnableFromUnknownRequester()) {
-        requireNotNull(source.packageName) { "Unknown package caller. Identify yourself" }
+        requireNotNull(source.packageName) { "packageName is null in $source" }
     } else {
-        val pkg = requireNotNull(source.packageName) { "Unknown package caller. Identify yourself" }
+        val pkg = requireNotNull(source.packageName) { "packageName is null in $source" }
         val tag = source.attributionTag
-
-        // When called from android system, we must set an attribution tag to allow tracking.
-        //      Ex: context.createAttributionContext(SERVICE_NAME)
 
         if (
             "android" == pkg &&
                 android.bluetooth.platform.flags.Flags.strictConfigurationInSystemServer()
         ) {
-            "$pkg/" + requireNotNull(tag) { "System generic caller must set the Attribution tag" }
+            "$pkg/" + requireNotNull(tag) { SYSTEM_CALLER_ERROR_MSG }
         } else {
             tag?.let { "$pkg/$it" } ?: pkg
         }
