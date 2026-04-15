@@ -55,12 +55,12 @@ private val SYSTEM_CALLER_ERROR_MSG =
     """
         .trimIndent()
 
-private fun getCallerIdentity(source: AttributionSource): String =
+private fun AttributionSource.getCallerIdentity(): String =
     if (!Flags.rejectEnableFromUnknownRequester()) {
-        requireNotNull(source.packageName) { "packageName is null in $source" }
+        requireNotNull(packageName) { "packageName is null in $this" }
     } else {
-        val pkg = requireNotNull(source.packageName) { "packageName is null in $source" }
-        val tag = source.attributionTag
+        val pkg = requireNotNull(packageName) { "packageName is null in $this" }
+        val tag = attributionTag
 
         if (
             "android" == pkg &&
@@ -93,12 +93,12 @@ class ServerBinder(
         }
     }
 
-    override fun registerAdapter(callback: IBluetoothManagerCallback): IBinder? {
-        return runOnServerThread { api.registerAdapter(callback) }
+    override fun registerAdapter(callback: IBluetoothManagerCallback) = runOnServerThread {
+        api.registerAdapter(callback)
     }
 
-    override fun unregisterAdapter(callback: IBluetoothManagerCallback) {
-        runOnServerThread { api.unregisterAdapter(callback) }
+    override fun unregisterAdapter(callback: IBluetoothManagerCallback) = runOnServerThread {
+        api.unregisterAdapter(callback)
     }
 
     override fun getState() = api.getState() // This method is designed to work concurrently
@@ -142,7 +142,7 @@ class ServerBinder(
     override fun enable(source: AttributionSource): Boolean {
         return try {
             checker.enableAllowed(source, foregroundRequired = true)
-            val callerIdentity = getCallerIdentity(source)
+            val callerIdentity = source.getCallerIdentity()
             runOnServerThread {
                 api.enable(ENABLE_DISABLE_REASON_APPLICATION_REQUEST, callerIdentity)
             }
@@ -155,7 +155,7 @@ class ServerBinder(
     override fun enableBle(source: AttributionSource, token: IBinder): Boolean {
         return try {
             checker.enableAllowed(source, foregroundRequired = false)
-            val callerIdentity = getCallerIdentity(source)
+            val callerIdentity = source.getCallerIdentity()
             runOnServerThread { api.enableBle(callerIdentity, token) }
         } catch (e: PermissionChecker.BluetoothPermissionException) {
             Log.e(TAG, "Not allowed for enableBle: ", e)
@@ -169,7 +169,7 @@ class ServerBinder(
             if (!source.isCallingFromNfc()) {
                 throw SecurityException("Only NFC is allowed to call enableNoAutoConnect")
             }
-            val callerIdentity = getCallerIdentity(source)
+            val callerIdentity = source.getCallerIdentity()
             runOnServerThread { api.enableNoAutoConnect(callerIdentity) }
         } catch (e: PermissionChecker.BluetoothPermissionException) {
             Log.e(TAG, "Not allowed for enableNoAutoConnect: ", e)
@@ -183,7 +183,7 @@ class ServerBinder(
         }
         return try {
             checker.disableAllowed(source, foregroundRequired = true)
-            val callerIdentity = getCallerIdentity(source)
+            val callerIdentity = source.getCallerIdentity()
             runOnServerThread { api.disable(callerIdentity, persist) }
         } catch (e: PermissionChecker.BluetoothPermissionException) {
             Log.e(TAG, "Not allowed for disable: ", e)
@@ -194,7 +194,7 @@ class ServerBinder(
     override fun disableBle(source: AttributionSource, token: IBinder): Boolean {
         return try {
             checker.disableAllowed(source, foregroundRequired = false)
-            val callerIdentity = getCallerIdentity(source)
+            val callerIdentity = source.getCallerIdentity()
             runOnServerThread { api.disableBle(callerIdentity, token) }
         } catch (e: PermissionChecker.BluetoothPermissionException) {
             Log.e(TAG, "Not allowed for disableBle: ", e)
@@ -270,10 +270,9 @@ class ServerBinder(
         out: ParcelFileDescriptor,
         err: ParcelFileDescriptor,
         args: Array<String>,
-    ): Int {
-        return ShellCommand(this, api::waitForState)
+    ) =
+        ShellCommand(this, api::waitForState)
             .exec(this, `in`.fileDescriptor, out.fileDescriptor, err.fileDescriptor, args)
-    }
 
     override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<String?>?) {
         checker.enforceDump()
