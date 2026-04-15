@@ -269,13 +269,14 @@ public final class BluetoothLeScanner {
             Log.w(TAG, "startScan(): Scanner is not available");
             return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
         }
+
+        settings = requireNonNullElseGet(settings, () -> new ScanSettings.Builder().build());
+        filters = requireNonNullElse(filters, Collections.emptyList());
+
         if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
                 && !isHardwareResourcesAvailableForScan(settings)) {
             return ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES;
         }
-
-        settings = requireNonNullElseGet(settings, () -> new ScanSettings.Builder().build());
-        filters = requireNonNullElse(filters, Collections.emptyList());
 
         try {
             return scan.startScanPendingIntent(mSource, callbackIntent, filters, settings);
