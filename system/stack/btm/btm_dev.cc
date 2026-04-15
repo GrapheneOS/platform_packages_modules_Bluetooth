@@ -63,8 +63,6 @@ static void wipe_secrets_and_remove(BtmDevice* p_device) {
   if (!is_main_thread()) {
     log::error("From non-main thread");
   }
-  p_device->sec_rec.link_key.fill(0);
-  memset(&p_device->sec_rec.ble_keys, 0, sizeof(tBTM_SEC_BLE_KEYS));
 
   if (p_device != nullptr) {
     *p_device = {};
