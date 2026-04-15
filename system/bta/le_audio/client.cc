@@ -137,6 +137,7 @@ using bluetooth::le_audio::GroupNodeStatus;
 using bluetooth::le_audio::GroupStatus;
 using bluetooth::le_audio::GroupStreamStatus;
 using bluetooth::le_audio::IsoUpdatePolicy;
+using bluetooth::le_audio::kUpdatePacketSequenceNumberUninitialized;
 using bluetooth::le_audio::LeAudioCodecConfiguration;
 using bluetooth::le_audio::LeAudioDevice;
 using bluetooth::le_audio::LeAudioDeviceGroup;
@@ -1378,6 +1379,8 @@ public:
     log::debug(" group_id: {}, previous context_type {}, IsTeardownCisRequired={}",
                group->group_id_, ToString(previous_context_type), teardown_required);
     if (group->IsIsoParameterUpdateSupported() && !teardown_required) {
+      group->SetTargetUpdatePacketSequenceNumber(
+            kUpdatePacketSequenceNumberUninitialized);
       groupStateMachine_->SuspendStream(group);
     } else {
       groupStateMachine_->StopStream(group);
@@ -4195,6 +4198,11 @@ public:
     uint16_t left_cis_handle = 0;
     uint16_t right_cis_handle = 0;
 
+    if (!sw_enc_left || !sw_enc_right) {
+      log::error("Stereo encoder is null (left missing: {}, right missing: {}), skipping.",
+                 sw_enc_left == nullptr, sw_enc_right == nullptr);
+      return;
+    }
     uint16_t number_of_required_samples_per_channel = sw_enc_left->GetNumOfSamplesPerChannel();
     uint8_t bytes_per_sample = sw_enc_left->GetNumOfBytesPerSample();
     if (data.size() <
@@ -4256,6 +4264,10 @@ public:
     uint16_t num_channels = stream_params.num_of_channels;
     uint16_t cis_handle = stream_params.stream_config.stream_map.front().stream_handle;
 
+    if (!sw_enc_left || !sw_enc_right) {
+      log::error("Encoder is null, skipping.");
+      return;
+    }
     uint16_t number_of_required_samples_per_channel = sw_enc_left->GetNumOfSamplesPerChannel();
     uint8_t bytes_per_sample = sw_enc_left->GetNumOfBytesPerSample();
     if ((int)data.size() <
@@ -4301,9 +4313,34 @@ public:
     return stream_conf;
   }
 
+  bool ShouldInterceptAudioForIpu(LeAudioDeviceGroup* group) {
+    if (audio_sender_state_ != AudioState::ISO_PARAMETER_UPDATE_TRANSITION) {
+      return false;
+    }
+
+    bool target_reached =
+            IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(*group);
+
+    if (target_reached && group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
+      log::info("Target update packet sequence number reached. Updating config.");
+      group->SetTargetUpdatePacketSequenceNumber(
+              kUpdatePacketSequenceNumberUninitialized);
+      groupStateMachine_->UpdateStreamConfiguration(group);
+      startSendingAudioWrapper(group);
+      return false;
+    } else {
+      log::debug("OnAudioDataReady: IPU transition - sending dummy");
+      for (auto const& info : group->stream_conf.stream_params.sink.stream_config.stream_map) {
+        IsoManager::GetInstance()->SendIsoData(info.stream_handle, nullptr, 0);
+      }
+      return true;
+    }
+  }
+
   void OnAudioDataReady(const std::vector<uint8_t>& data) {
     if ((active_group_id_ == bluetooth::groups::kGroupUnknown) ||
-        (audio_sender_state_ != AudioState::STARTED)) {
+        (audio_sender_state_ != AudioState::STARTED &&
+         audio_sender_state_ != AudioState::ISO_PARAMETER_UPDATE_TRANSITION)) {
       return;
     }
 
@@ -4312,6 +4349,8 @@ public:
       log::error("There is no streaming group available");
       return;
     }
+
+    if (ShouldInterceptAudioForIpu(group)) return;
 
     auto stream_conf = group->stream_conf;
     if ((stream_conf.stream_params.sink.num_of_devices > 2) ||
@@ -4572,17 +4611,35 @@ public:
       return;
     }
 
-    log::verbose("Sink stream config (#{}):\n",
+    log::verbose("Sink stream config (#{}):",
                  static_cast<int>(stream_conf->stream_params.sink.stream_config.stream_map.size()));
+    log::verbose("Sink bits_per_sample: {}, sampling_frequency_hz: {}",
+                 stream_conf->stream_params.sink.stream_config.bits_per_sample,
+                 stream_conf->stream_params.sink.stream_config.sampling_frequency_hz);
+    log::verbose("Sink frame_duration_us: {}, octets_per_codec_frame: {}",
+                 stream_conf->stream_params.sink.stream_config.frame_duration_us,
+                 stream_conf->stream_params.sink.stream_config.octets_per_codec_frame);
+    log::verbose("Sink codec_frames_blocks_per_sdu: {}, upsn: {}",
+                 stream_conf->stream_params.sink.stream_config.codec_frames_blocks_per_sdu,
+                 stream_conf->stream_params.sink.stream_config.update_packet_sequence_number);
     for (auto info : stream_conf->stream_params.sink.stream_config.stream_map) {
-      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
+      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}", info.stream_handle,
                    info.audio_channel_allocation);
     }
     log::verbose(
-            "Source stream config (#{}):\n",
+            "Source stream config (#{}):",
             static_cast<int>(stream_conf->stream_params.source.stream_config.stream_map.size()));
+    log::verbose("Source bits_per_sample: {}, sampling_frequency_hz: {}",
+                 stream_conf->stream_params.source.stream_config.bits_per_sample,
+                 stream_conf->stream_params.source.stream_config.sampling_frequency_hz);
+    log::verbose("Source frame_duration_us: {}, octets_per_codec_frame: {}",
+                 stream_conf->stream_params.source.stream_config.frame_duration_us,
+                 stream_conf->stream_params.source.stream_config.octets_per_codec_frame);
+    log::verbose("Source codec_frames_blocks_per_sdu: {}, upsn: {}",
+                 stream_conf->stream_params.source.stream_config.codec_frames_blocks_per_sdu,
+                 stream_conf->stream_params.source.stream_config.update_packet_sequence_number);
     for (auto info : stream_conf->stream_params.source.stream_config.stream_map) {
-      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
+      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}", info.stream_handle,
                    info.audio_channel_allocation);
     }
 
@@ -4592,7 +4649,9 @@ public:
               configuration_context_type_, bluetooth::le_audio::types::kLeAudioDirectionSink);
 
       if (sw_enc_left || sw_enc_right) {
-        log::warn("The encoder instance should have been already released.");
+        log::warn("The encoder instance already exists. Resetting for new config.");
+        sw_enc_left.reset();
+        sw_enc_right.reset();
       }
       sw_enc_left = bluetooth::le_audio::CodecInterface::CreateInstance(stream_conf->codec_id);
       auto codec_status =
@@ -6930,17 +6989,19 @@ public:
          */
       case GroupStreamStatus::IDLE: {
         if (is_active_group_operation) {
-          if (sw_enc_left) {
-            sw_enc_left.reset();
-          }
-          if (sw_enc_right) {
-            sw_enc_right.reset();
-          }
-          if (sw_dec_left) {
-            sw_dec_left.reset();
-          }
-          if (sw_dec_right) {
-            sw_dec_right.reset();
+          if (group && IsoUpdatePolicy::IsTeardownCisRequired(*group)) {
+            if (sw_enc_left) {
+              sw_enc_left.reset();
+            }
+            if (sw_enc_right) {
+              sw_enc_right.reset();
+            }
+            if (sw_dec_left) {
+              sw_dec_left.reset();
+            }
+            if (sw_dec_right) {
+              sw_dec_right.reset();
+            }
           }
           CleanCachedMicrophoneData();
         }
@@ -7109,6 +7170,7 @@ public:
             "is_active_group_operation {}. Update config to HAL",
             group_id, bluetooth::common::ToString(audio_sender_state_),
             bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
+    group->SetTargetUpdatePacketSequenceNumber(update_packet_sequence_number);
     CodecManager::GetInstance()->UpdateActiveAudioConfig(
             group->stream_conf.stream_params,
             [weak_ptr = weak_factory_.GetWeakPtr()](

@@ -120,6 +120,13 @@ void IsoManager::SendIsoData(uint16_t conn_handle, const uint8_t* data, uint16_t
   pimpl_->SendIsoData(conn_handle, data, data_len);
 }
 
+uint16_t IsoManager::GetTxNextSeqNb(uint16_t conn_handle) {
+  if (!pimpl_) {
+    return 0;
+  }
+  return pimpl_->GetTxNextSeqNb(conn_handle);
+}
+
 void IsoManager::CreateBig(iso_manager::IsoClientHandle client_handle, uint8_t big_handle,
                            struct iso_manager::big_create_params big_params) {
   if (!pimpl_) {

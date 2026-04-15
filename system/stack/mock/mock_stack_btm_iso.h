@@ -57,6 +57,7 @@ public:
                struct bluetooth::hci::iso_manager::iso_data_path_params path_params));
   MOCK_METHOD((void), RemoveIsoDataPath, (uint16_t conn_handle, uint8_t data_path_dir));
   MOCK_METHOD((void), SendIsoData, (uint16_t conn_handle, const uint8_t* data, uint16_t data_len));
+  MOCK_METHOD((uint16_t), GetTxNextSeqNb, (uint16_t conn_handle));
   MOCK_METHOD((void), ReadIsoLinkQuality, (uint16_t conn_handle));
   MOCK_METHOD((void), CreateBig,
               (bluetooth::hci::iso_manager::IsoClientHandle client_handle, uint8_t big_handle,

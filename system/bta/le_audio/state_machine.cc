@@ -609,6 +609,24 @@ public:
     state_machine_callbacks_->StatusReportCb(group->group_id_, status);
   }
 
+  void UpdateStreamConfiguration(LeAudioDeviceGroup* group) override {
+    if (group == nullptr) {
+      log::error("{}: group is null", __func__);
+      return;
+    }
+    log::info("{}: group_id {}", __func__, group->group_id_);
+    group->ClearSinksFromConfiguration();
+    group->ClearSourcesFromConfiguration();
+
+    for (auto* device = group->GetFirstActiveDevice(); device;
+         device = group->GetNextActiveDevice(device)) {
+      log::info("{}: Updating device {}", __func__, device->address_);
+      for (auto* ase = device->GetFirstActiveAse(); ase; ase = device->GetNextActiveAse(ase)) {
+        AddCisToStreamConfiguration(group, device, ase);
+      }
+    }
+  }
+
   void notifyLeAudioHealth(LeAudioDeviceGroup* group,
                            bluetooth::le_audio::LeAudioHealthGroupStatType stat) {
     auto leAudioHealthStatus = bluetooth::le_audio::LeAudioHealthStatus::Get();
@@ -1518,6 +1536,8 @@ public:
                 ErrorCodeText((ErrorCode)event->status));
       group->cig.SetState(CigState::RECOVERING);
       group->SetNotifyStreamingWhenCisUpdateCompleted(false);
+      group->SetTargetUpdatePacketSequenceNumber(
+              bluetooth::le_audio::kUpdatePacketSequenceNumberUninitialized);
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
               group->group_id_, StateMachineInvalidStatus::FAILED_TO_UPDATE_CONFIG);
       return;
@@ -1541,13 +1561,17 @@ public:
       case CisUpdateState::CIS_CONFIG_INITIATED: {
         config_id_manager->SetCisConfigIdState(group, event->config_id,
                                                ConfigIdState::PENDING_UPDATE, event->cis_conn_hdl);
+        group->AddPendingUpdatePacketSequenceNumber(event->update_packet_sequence_number);
         if (config_id_manager->GetConfigIdState(event->config_id) !=
             ConfigIdState::PENDING_UPDATE) {
           log::info("waiting for more cis update events");
           return;
         }
+        uint16_t max_update_packet_sequence_number =
+                group->GetMaxPendingUpdatePacketSequenceNumber();
         state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-                group->group_id_, event->update_packet_sequence_number);
+                group->group_id_, max_update_packet_sequence_number);
+        group->ClearPendingUpdatePacketSequenceNumbers();
         PrepareAndSendQoSToTheGroup(group);
         break;
       }

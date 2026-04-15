@@ -35,6 +35,11 @@ public:
    * e.g., due to sampling rate or streaming direction changes.
    */
   static bool IsSuspensionRequired(const LeAudioDeviceGroup& group);
+
+  /**
+   * Check if the target update packet sequence number has been reached.
+   */
+  static bool IsTargetUpdatePacketSequenceNumberReached(const LeAudioDeviceGroup& group);
 };
 
 }  // namespace bluetooth::le_audio

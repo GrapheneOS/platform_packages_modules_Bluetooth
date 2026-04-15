@@ -202,6 +202,7 @@ constexpr uint16_t kLeAudioCodecFrameLen120 = 120;
 
 constexpr uint8_t kInvalidCisId = 0xFF;
 constexpr uint16_t kInvalidCisConnHandle = 0xFFFF;
+constexpr uint16_t kUpdatePacketSequenceNumberUninitialized = 0xFFFF;
 
 namespace codec_spec_caps {
 uint16_t constexpr SamplingFreqConfig2Capability(uint8_t conf) {

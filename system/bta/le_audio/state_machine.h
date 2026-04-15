@@ -114,6 +114,7 @@ public:
   virtual bool EnableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) = 0;
   virtual bool DisableStreamingDirection(LeAudioDeviceGroup* group, uint8_t remote_direction) = 0;
   virtual void StopStream(LeAudioDeviceGroup* group) = 0;
+  virtual void UpdateStreamConfiguration(LeAudioDeviceGroup* group) = 0;
   virtual void ProcessGattCtpNotification(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
                                           const uint8_t* value, uint16_t len) = 0;
   virtual void ProcessGattNotifEvent(const uint8_t* value, uint16_t len, struct types::ase* ase,
