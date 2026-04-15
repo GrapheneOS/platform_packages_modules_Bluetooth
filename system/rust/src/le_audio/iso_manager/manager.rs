@@ -2311,7 +2311,7 @@ mod test {
             manager: Weak::new(),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
-            disconnect_reason: std::sync::Mutex::new(None),
+            disconnect_reason: Mutex::new(None),
         });
         let (sender, mut receiver) = broadcast::channel(1);
         registry.cis.insert(

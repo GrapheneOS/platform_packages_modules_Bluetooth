@@ -1216,7 +1216,7 @@ mod test {
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(SUBSCRIBER_EVENT_BUFFER);
         iso_registry.lock().unwrap().bis.insert(
             bis_conn_handle,
-            BisState { data_subscribers: vec![subscriber_sender], inner: std::sync::Weak::new() },
+            BisState { data_subscribers: vec![subscriber_sender], inner: Weak::new() },
         );
 
         let data = vec![0xAA, 0xBB, 0xCC, 0xDD];
