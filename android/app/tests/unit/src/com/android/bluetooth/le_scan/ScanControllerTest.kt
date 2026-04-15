@@ -144,7 +144,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             BluetoothProfile.STATE_CONNECTED,
         )
         verify(scanManager)
-            .handleProfileConnectionStateChanged(
+            .profileConnectionStateChanged(
                 BluetoothProfile.A2DP,
                 BluetoothProfile.STATE_CONNECTING,
                 BluetoothProfile.STATE_CONNECTED,

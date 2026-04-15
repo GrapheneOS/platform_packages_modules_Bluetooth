@@ -267,7 +267,7 @@ public class ScanController {
     /** Notify Scan manager of bluetooth profile connection state changes */
     public void notifyProfileConnectionStateChange(int profile, int fromState, int toState) {
         enforceScanThread();
-        mScanManager.handleProfileConnectionStateChanged(profile, fromState, toState);
+        mScanManager.profileConnectionStateChanged(profile, fromState, toState);
     }
 
     public IBinder getBinder() {
@@ -286,9 +286,9 @@ public class ScanController {
         AppScanStats.setScreenState(screenOn);
         mScanRadioStats.setScreenState(screenOn);
         if (screenOn) {
-            mScanManager.handleScreenOn();
+            mScanManager.screenOn();
         } else {
-            mScanManager.handleScreenOff();
+            mScanManager.screenOff();
         }
     }
 
@@ -560,7 +560,7 @@ public class ScanController {
                 }
             } catch (RemoteException | PendingIntent.CanceledException e) {
                 Log.e(TAG, "onScanResult(): Exception: " + e);
-                handleDeadScanClient(client);
+                onDeadScanClient(client);
             }
         }
         if (!scanTypeMismatch.isEmpty()) {
@@ -593,7 +593,7 @@ public class ScanController {
         } catch (PendingIntent.CanceledException e) {
             final long token = Binder.clearCallingIdentity();
             try {
-                handleDeadScanClient(client);
+                onDeadScanClient(client);
             } finally {
                 Binder.restoreCallingIdentity(token);
             }
@@ -642,7 +642,7 @@ public class ScanController {
         // Otherwise, if PendingIntent based, start the scan directly.
         if (app.getCallback() != null) {
             var message = "Unregister " + scannerId + " for " + app;
-            Runnable onDeathAction = () -> doOnScanThread(() -> handleDeadScanClient(scannerId));
+            Runnable onDeathAction = () -> doOnScanThread(() -> onDeadScanClient(scannerId));
             app.linkToDeath(new ActionOnDeathRecipient(TAG, message, onDeathAction));
             if (app.isInternal()) {
                 startScanInternal(app);
@@ -686,17 +686,17 @@ public class ScanController {
         return false;
     }
 
-    private void handleDeadScanClient(int scannerId) {
+    private void onDeadScanClient(int scannerId) {
         var client = ScanUtil.findById(mScanManager.getRegularScanQueue(), scannerId);
         if (client == null) {
             client = ScanUtil.findById(mScanManager.getBatchScanQueue(), scannerId);
         }
         if (client != null) {
-            handleDeadScanClient(client);
+            onDeadScanClient(client);
         }
     }
 
-    private void handleDeadScanClient(ScanClient client) {
+    private void onDeadScanClient(ScanClient client) {
         if (client.getAppDied()) {
             Log.w(TAG, "Already dead " + client);
             return;
@@ -754,7 +754,7 @@ public class ScanController {
                             app.getPendingIntent(), permittedResults, CALLBACK_TYPE_ALL_MATCHES);
                 } catch (PendingIntent.CanceledException e) {
                     Log.e(TAG, header + "Error sending result via PendingIntent: " + e);
-                    handleDeadScanClient(client);
+                    onDeadScanClient(client);
                 }
             }
         } else {
@@ -811,7 +811,7 @@ public class ScanController {
             }
         } catch (RemoteException | PendingIntent.CanceledException e) {
             Log.e(TAG, "sendBatchScanResults(): Exception: " + e);
-            handleDeadScanClient(client);
+            onDeadScanClient(client);
         }
         mScanManager.batchScanResultDelivered();
     }
@@ -894,7 +894,7 @@ public class ScanController {
                 sendErrorByPendingIntent(app.getPendingIntent(), errorCode);
             } catch (PendingIntent.CanceledException e) {
                 Log.e(TAG, header + "Error sending error code via PendingIntent: " + e);
-                handleDeadScanClient(scannerId);
+                onDeadScanClient(scannerId);
             }
         }
     }

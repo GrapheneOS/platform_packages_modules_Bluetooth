@@ -1060,13 +1060,13 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so delayed screen off throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(throttledScanMode)
         }
     }
@@ -1096,12 +1096,12 @@ class ScanManagerTest() {
             startScan(client)
             // Turn off screen, this schedules screen off throttle job with delay
             setScreenOn(false)
-            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isTrue()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenOffTask)).isTrue()
             // Scan mode is not throttled yet
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Turn on screen, this cancel any pending delayed screen off throttle job
             setScreenOn(true)
-            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenStateOffTask)).isFalse()
+            assertThat(scanManager.mHandler.hasCallbacks(scanManager.mScreenOffTask)).isFalse()
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
     }
@@ -2621,7 +2621,7 @@ class ScanManagerTest() {
             .scanDowngradeDuration
         assertThat(scanManager.mIsConnecting).isFalse()
 
-        scanManager.handleProfileConnectionStateChanged(
+        scanManager.profileConnectionStateChanged(
             BluetoothProfile.A2DP,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
@@ -2638,17 +2638,17 @@ class ScanManagerTest() {
             .scanDowngradeDuration
         assertThat(scanManager.mIsConnecting).isFalse()
 
-        scanManager.handleProfileConnectionStateChanged(
+        scanManager.profileConnectionStateChanged(
             BluetoothProfile.HEADSET,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
         )
-        scanManager.handleProfileConnectionStateChanged(
+        scanManager.profileConnectionStateChanged(
             BluetoothProfile.A2DP,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
         )
-        scanManager.handleProfileConnectionStateChanged(
+        scanManager.profileConnectionStateChanged(
             BluetoothProfile.HID_HOST,
             BluetoothProfile.STATE_DISCONNECTED,
             BluetoothProfile.STATE_CONNECTING,
@@ -3077,9 +3077,9 @@ class ScanManagerTest() {
         AppScanStats.setScreenState(isScreenOn)
         scanRadioStats.setScreenState(isScreenOn)
         if (isScreenOn) {
-            scanManager.handleScreenOn()
+            scanManager.screenOn()
         } else {
-            scanManager.handleScreenOff()
+            scanManager.screenOff()
         }
     }
 
@@ -3093,7 +3093,7 @@ class ScanManagerTest() {
     }
 
     private fun setLocationOn(isLocationOn: Boolean) = executeOnScanThread {
-        if (isLocationOn) scanManager.handleResumeScans() else scanManager.handleSuspendScans()
+        if (isLocationOn) scanManager.resumeScans() else scanManager.suspendScans()
     }
 
     private fun setAppImportance(isForeground: Boolean, uid: Int) {
@@ -3101,18 +3101,18 @@ class ScanManagerTest() {
             if (isForeground) ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
             else ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE + 1
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.handleImportanceChange(uidImportance) }
+        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
     }
 
     private fun setAppImportance(importance: Int, uid: Int) {
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.handleImportanceChange(uidImportance) }
+        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
     }
 
     private fun setAppBackgroundAndAdvanceTime(uid: Int) {
         val importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE + 1
         val uidImportance = ScanManager.UidImportance(uid, importance)
-        executeOnScanThread { scanManager.handleImportanceChange(uidImportance) }
+        executeOnScanThread { scanManager.onImportanceChange(uidImportance) }
         // Advance time to trigger delayed background throttling
         if (scanManager.mScanThrottler.isScanAllowanceThrottlingEnabled()) {
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
@@ -3121,8 +3121,7 @@ class ScanManagerTest() {
     }
 
     private fun setConnectingState(isConnecting: Boolean) = executeOnScanThread {
-        if (isConnecting) scanManager.handleConnectingState()
-        else scanManager.handleClearConnectingState()
+        if (isConnecting) scanManager.connectingState() else scanManager.clearConnectingState()
     }
 
     private fun executeOnScanThread(r: Runnable) {

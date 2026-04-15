@@ -137,7 +137,7 @@ public class ScanManager {
     @VisibleForTesting
     final Map<Integer, Runnable> mBackgroundUidThrottleRunnables = new HashMap<>();
 
-    @VisibleForTesting final Runnable mScreenStateOffTask = this::handleScreenStateOff;
+    @VisibleForTesting final Runnable mScreenOffTask = this::onScreenOff;
 
     private Runnable mClearConnectingStateRunnable;
 
@@ -409,7 +409,7 @@ public class ScanManager {
         }
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()
                 && mScanThrottler.recordInflightAllowanceUsage(client.getAppUid())) {
-            handleScanAllowanceConsumed(Collections.singleton(client.getAppUid()));
+            scanAllowanceConsumed(Collections.singleton(client.getAppUid()));
         }
 
         // Begin scan operations.
@@ -448,10 +448,10 @@ public class ScanManager {
             client = ScanUtil.findById(mSuspendedScanClients, scannerId);
         }
         if (client == null) {
-            Log.d(TAG, "handleStopScan(): No client found for scannerId=" + scannerId);
+            Log.d(TAG, "stopScan(): No client found for scannerId=" + scannerId);
             return;
         }
-        handleStopScan(client);
+        stopScan(client);
     }
 
     void flushBatchScanResults(ScanClient client) {
@@ -511,15 +511,15 @@ public class ScanManager {
                 () -> {
                     if (!mIsAvailable) return;
                     mScanTimeoutRunnables.remove(client);
-                    handleRegularScanTimeout(client);
+                    regularScanTimeout(client);
                 };
         mScanTimeoutRunnables.put(client, timeoutRunnable);
         mHandler.postDelayed(timeoutRunnable, mAdapterService.getScanTimeout().toMillis());
         Log.d(TAG, "Apply scan timeout (" + mAdapterService.getScanTimeout() + ") to " + client);
     }
 
-    private void handleStopScan(ScanClient client) {
-        var header = "handleStopScan(): ";
+    private void stopScan(ScanClient client) {
+        var header = "stopScan(): ";
         Log.d(TAG, header + "For " + client);
         final var appDied = client.getAppDied();
         final var scannerId = client.getScannerId();
@@ -529,7 +529,7 @@ public class ScanManager {
         }
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
             if (mScanThrottler.recordInflightAllowanceUsage(client.getAppUid())) {
-                handleScanAllowanceConsumed(Collections.singleton(client.getAppUid()));
+                scanAllowanceConsumed(Collections.singleton(client.getAppUid()));
             }
             mScanThrottler.removeRecordUsageRunnable(client);
         } else {
@@ -582,40 +582,39 @@ public class ScanManager {
                 && client.getSettings().getReportDelayMillis() == 0;
     }
 
-    void handleScreenOff() {
+    void screenOff() {
         // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
         // throttling, which prevents frequent scan mode change when user quickly turn on/off
         // the screen. This prevents unnecessary power consumption caused by rapid change of
         // bluetooth radio.
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            mHandler.postDelayed(
-                    mScreenStateOffTask, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
+            mHandler.postDelayed(mScreenOffTask, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
         } else {
-            handleScreenStateOff();
+            onScreenOff();
         }
     }
 
-    void handleScreenStateOff() {
+    private void onScreenOff() {
         if (!mScreenOn) {
             return;
         }
         mScreenOn = false;
-        Log.d(TAG, "handleScreenStateOff()");
+        Log.d(TAG, "onScreenOff()");
         recordAllowanceUsageAndUpdateScanClients();
         mBatchScanThrottler.onScreenOn(false);
-        handleSuspendScans();
+        suspendScans();
         updateRegularScanClientsScreenOff();
         updateRegularScanToBatchScanClients();
     }
 
     @VisibleForTesting
-    void handleConnectingState() {
+    void connectingState() {
         if (mAdapterService.getScanDowngradeDuration().equals(Duration.ZERO)) {
             return;
         }
         boolean updatedScanParams = false;
         mIsConnecting = true;
-        Log.d(TAG, "handleConnectingState()");
+        Log.d(TAG, "connectingState()");
         recordAllowanceUsageAndUpdateScanClients();
         for (ScanClient client : mRegularScanClients) {
             if (mScanThrottler.downgradeScanModeFromMaxDuty(client)) {
@@ -633,7 +632,7 @@ public class ScanManager {
         mClearConnectingStateRunnable =
                 () -> {
                     if (!mIsAvailable) return;
-                    handleClearConnectingState();
+                    clearConnectingState();
                 };
         mHandler.postDelayed(
                 mClearConnectingStateRunnable,
@@ -641,12 +640,12 @@ public class ScanManager {
     }
 
     @VisibleForTesting
-    void handleClearConnectingState() {
+    void clearConnectingState() {
         if (!mIsConnecting) {
-            Log.e(TAG, "handleClearConnectingState(): Not connecting state");
+            Log.e(TAG, "clearConnectingState(): Not connecting state");
             return;
         }
-        Log.d(TAG, "handleClearConnectingState()");
+        Log.d(TAG, "clearConnectingState()");
         boolean updatedScanParams = false;
         recordAllowanceUsageAndUpdateScanClients();
         for (ScanClient client : mRegularScanClients) {
@@ -666,7 +665,7 @@ public class ScanManager {
     }
 
     @VisibleForTesting
-    void handleSuspendScans() {
+    void suspendScans() {
         var isLocationEnabled = mLocationManager.isLocationEnabled();
         for (ScanClient client : mRegularScanClients) {
             var screenRequirementUnmet = requiresScreenOn(client) && !mScreenOn;
@@ -674,7 +673,7 @@ public class ScanManager {
             if (screenRequirementUnmet || locationRequirementUnmet) {
                 client.getAppScanStats().recordScanSuspend(client.getScannerId());
                 Log.d(TAG, "Suspending scan for " + client);
-                handleStopScan(client);
+                stopScan(client);
                 mSuspendedScanClients.add(client);
             }
         }
@@ -685,7 +684,7 @@ public class ScanManager {
         for (ScanClient client : mRegularScanClients) {
             if (!isExemptFromAutoBatchScanUpdate(client)) {
                 Log.d(TAG, "Updating regular scan to batch scan for " + client);
-                handleStopScan(client);
+                stopScan(client);
                 setAutoBatchScanClient(client);
                 startScan(client);
                 updatedScanParams = true;
@@ -701,7 +700,7 @@ public class ScanManager {
         for (ScanClient client : mBatchClients) {
             if (!isExemptFromAutoBatchScanUpdate(client)) {
                 Log.d(TAG, "Updating batch scan to regular scan for " + client);
-                handleStopScan(client);
+                stopScan(client);
                 clearAutoBatchScanClient(client);
                 startScan(client);
                 updatedScanParams = true;
@@ -788,7 +787,7 @@ public class ScanManager {
                     () -> {
                         if (!mIsAvailable) return;
                         mRevertScanModeUpgradeRunnables.remove(client);
-                        handleRevertScanModeUpgrade(client);
+                        revertScanModeUpgrade(client);
                     };
             mRevertScanModeUpgradeRunnables.put(client, revertRunnable);
             mHandler.postDelayed(
@@ -800,7 +799,7 @@ public class ScanManager {
         return false;
     }
 
-    private void handleRevertScanModeUpgrade(ScanClient client) {
+    private void revertScanModeUpgrade(ScanClient client) {
         final var scanModeApp = client.getScanModeApp();
         if (priorityForScanMode(client.getSettings().getScanMode())
                 <= priorityForScanMode(scanModeApp)) {
@@ -811,8 +810,7 @@ public class ScanManager {
                         ? mScanThrottler.throttleScanMode(client, scanModeApp, mScreenOn)
                         : client.updateScanMode(scanModeApp);
         if (isUpdated) {
-            var header = "handleRevertScanModeUpgrade(): ";
-            Log.d(TAG, header + "for " + client + " to=" + scanModeToString(scanModeApp));
+            Log.d(TAG, "revertScanModeUpgrade(" + client + ") to=" + scanModeToString(scanModeApp));
             configureRegularScanParams();
         }
     }
@@ -824,7 +822,7 @@ public class ScanManager {
     }
 
     @VisibleForTesting
-    void handleImportanceChange(UidImportance imp) {
+    void onImportanceChange(UidImportance imp) {
         if (imp == null) {
             return;
         }
@@ -854,12 +852,12 @@ public class ScanManager {
             }
 
             if (isForeground) {
-                handleImportanceChange(uid, importance);
+                importanceChange(uid, importance);
             } else {
                 final Runnable backgroundUidThrottleRunnable =
                         () -> {
                             mBackgroundUidThrottleRunnables.remove(uid);
-                            handleImportanceChange(uid, importance);
+                            importanceChange(uid, importance);
                         };
                 mBackgroundUidThrottleRunnables.put(uid, backgroundUidThrottleRunnable);
                 mHandler.postDelayed(
@@ -868,15 +866,15 @@ public class ScanManager {
             }
             return;
         }
-        handleImportanceChange(uid, importance);
+        importanceChange(uid, importance);
     }
 
-    void handleImportanceChange(int uid, int importance) {
+    void importanceChange(int uid, int importance) {
         final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
 
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()
                 && mScanThrottler.recordInflightAllowanceUsage(uid)) {
-            handleScanAllowanceConsumed(Collections.singleton(uid));
+            scanAllowanceConsumed(Collections.singleton(uid));
         }
 
         Set<ScanClient> uidScanClients =
@@ -908,27 +906,27 @@ public class ScanManager {
         }
     }
 
-    void handleScreenOn() {
+    void screenOn() {
         // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
         // throttling
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
             // cancel any pending delayed screen off throttle job
-            mHandler.removeCallbacks(mScreenStateOffTask);
+            mHandler.removeCallbacks(mScreenOffTask);
         }
         if (mScreenOn) {
             return;
         }
         mScreenOn = true;
-        Log.d(TAG, "handleScreenOn()");
+        Log.d(TAG, "screenOn()");
         recordAllowanceUsageAndUpdateScanClients();
         mBatchScanThrottler.onScreenOn(true);
         updateBatchScanToRegularScanClients();
-        handleResumeScans();
+        resumeScans();
         updateRegularScanClientsScreenOn();
     }
 
     @VisibleForTesting
-    void handleResumeScans() {
+    void resumeScans() {
         Iterator<ScanClient> iterator = mSuspendedScanClients.iterator();
         while (iterator.hasNext()) {
             ScanClient client = iterator.next();
@@ -956,13 +954,12 @@ public class ScanManager {
 
     private void recordAllowanceUsageAndUpdateScanClients() {
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            handleScanAllowanceConsumed(mScanThrottler.recordInflightAllowanceUsage());
+            scanAllowanceConsumed(mScanThrottler.recordInflightAllowanceUsage());
         }
     }
 
-    void handleProfileConnectionStateChanged(int profile, int fromState, int toState) {
-        final boolean updatedConnectingState =
-                updateCountersAndCheckForConnectingState(toState, fromState);
+    void profileConnectionStateChanged(int profile, int fromState, int toState) {
+        var updatedConnectingState = updateCountersAndCheckForConnectingState(toState, fromState);
         Log.d(
                 TAG,
                 "PROFILE_CONNECTION_STATE_CHANGE:"
@@ -972,20 +969,16 @@ public class ScanManager {
                         + (" updatedConnectingState = " + updatedConnectingState));
         if (updatedConnectingState) {
             if (!mIsConnecting) {
-                handleConnectingState();
+                connectingState();
             }
         } else {
             if (mIsConnecting) {
-                handleClearConnectingState();
+                clearConnectingState();
             }
         }
     }
 
-    public void onScanAllowanceConsumed(int uid) {
-        handleScanAllowanceConsumed(Collections.singleton(uid));
-    }
-
-    private void handleScanAllowanceConsumed(Set<Integer> uids) {
+    public void scanAllowanceConsumed(Set<Integer> uids) {
         boolean changed = false;
         for (ScanClient client : getUidScanClients(mRegularScanClients, uids)) {
             changed |=
@@ -1003,11 +996,7 @@ public class ScanManager {
         }
     }
 
-    public void onScanAllowanceRefilled(int uid) {
-        handleScanAllowanceRefilled(Collections.singleton(uid));
-    }
-
-    private void handleScanAllowanceRefilled(Set<Integer> uids) {
+    public void scanAllowanceRefilled(Set<Integer> uids) {
         boolean changed = false;
         for (ScanClient client : getUidScanClients(mRegularScanClients, uids)) {
             changed |= mScanThrottler.throttleScanMode(client, client.getScanModeApp(), mScreenOn);
@@ -1233,7 +1222,7 @@ public class ScanManager {
     }
 
     // Set the batch alarm to be triggered within a short window after batch interval. This
-    // allows system to optimize wake up time while still allows a degree of precise control.
+    // allows system to optimize wakeup time while still allows a degree of precise control.
     private void setBatchAlarm(ScanClient client) {
         var header = "setBatchAlarm(" + client + "): ";
         Log.d(TAG, header + "Canceling pending batch scan alarm");
@@ -1292,12 +1281,12 @@ public class ScanManager {
         }
     }
 
-    private void handleRegularScanTimeout(ScanClient client) {
+    private void regularScanTimeout(ScanClient client) {
         if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
             // skip scan timeout when allowance based throttling is enabled
             return;
         }
-        var header = "handleRegularScanTimeout(" + client + "): ";
+        var header = "regularScanTimeout(" + client + "): ";
         var isScanningTooLong = client.getAppScanStats().isScanningTooLong();
         if (!isExemptFromScanTimeout(client) && isScanningTooLong) {
             Log.d(TAG, header + "Scan time was too long");
@@ -1320,8 +1309,8 @@ public class ScanManager {
         // The scan should continue for background scans
         configureRegularScanParams();
         if (numRegularScanClients() == 0) {
-            mNativeInterface.scan(false, "handleRegularScanTimeout");
-            mScanRadioStats.recordScanRadioStop("handleRegularScanTimeout");
+            mNativeInterface.scan(false, "regularScanTimeout");
+            mScanRadioStats.recordScanRadioStop("regularScanTimeout");
         }
     }
 
@@ -1531,9 +1520,7 @@ public class ScanManager {
         return switch (settings.getNumOfMatches()) {
             case ScanSettings.MATCH_NUM_ONE_ADVERTISEMENT -> 1;
             case ScanSettings.MATCH_NUM_FEW_ADVERTISEMENT -> 2;
-            case ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT -> {
-                yield maxTotalTrackableAdvertisements / 4;
-            }
+            case ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT -> maxTotalTrackableAdvertisements / 4;
             default -> {
                 Log.d(TAG, "Invalid setting for getNumOfMatches() " + settings.getNumOfMatches());
                 yield 1;
@@ -1669,17 +1656,13 @@ public class ScanManager {
             getUidImportanceListener();
 
     private ActivityManager.OnUidImportanceListener getUidImportanceListener() {
-        return new ActivityManager.OnUidImportanceListener() {
-            @Override
-            public void onUidImportance(final int uid, final int importance) {
+        return (uid, importance) ->
                 mScanController.doOnScanThread(
                         () -> {
                             if (mScanController.getScannerMap().getAppScanStatsByUid(uid) != null) {
-                                handleImportanceChange(new UidImportance(uid, importance));
+                                onImportanceChange(new UidImportance(uid, importance));
                             }
                         });
-            }
-        };
     }
 
     private final BroadcastReceiver mLocationReceiver =
@@ -1691,8 +1674,8 @@ public class ScanManager {
                         final var locationEnabled = mLocationManager.isLocationEnabled();
                         mScanController.doOnScanThread(
                                 locationEnabled
-                                        ? ScanManager.this::handleResumeScans
-                                        : ScanManager.this::handleSuspendScans);
+                                        ? ScanManager.this::resumeScans
+                                        : ScanManager.this::suspendScans);
                     }
                 }
             };

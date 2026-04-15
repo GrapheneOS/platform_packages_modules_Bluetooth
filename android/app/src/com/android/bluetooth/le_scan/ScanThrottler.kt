@@ -267,7 +267,7 @@ class ScanThrottler(
         // Schedule the refill
         postDelayedTask(client.appUid, refillRunnables, delay) {
             refillAllowance(client, ledger)
-            scanManager.onScanAllowanceRefilled(client.appUid)
+            scanManager.scanAllowanceRefilled(setOf(client.appUid))
         }
         Log.d(
             TAG,
@@ -288,7 +288,7 @@ class ScanThrottler(
         recordUsageRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         postDelayedTask(client, recordUsageRunnables, remainingTime) {
             recordUsage(client, ledger, allowance) // Lock in the time spent
-            scanManager.onScanAllowanceConsumed(client.appUid)
+            scanManager.scanAllowanceConsumed(setOf(client.appUid))
             scheduleAllowanceRefill(
                 client,
                 ledger,
