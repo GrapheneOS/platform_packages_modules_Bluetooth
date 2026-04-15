@@ -178,3 +178,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_self_reconnection_loop"
+    namespace: "bluetooth"
+    description: "Block self triggered reconnections in phone policy"
+    bug: "502869888"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
