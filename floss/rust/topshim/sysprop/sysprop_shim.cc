@@ -17,7 +17,6 @@
 #include "topshim/sysprop/sysprop_shim.h"
 
 #include <bluetooth/sysprop_utils.h>
-#include <osi/include/properties.h>
 
 #include <string>
 
@@ -29,7 +28,12 @@ namespace rust {
 
 int32_t get_system_property_int32(const ::rust::String& property_name, int32_t default_value) {
   std::string name{property_name};
-  return ::osi_property_get_int32(name.c_str(), default_value);
+  std::optional<std::string> result = bluetooth::os::GetSystemProperty(name);
+  if (result) {
+    return stoi(*result, nullptr);
+  } else {
+    return default_value;
+  }
 }
 
 bool get_system_property_bool(const ::rust::String& property_name, bool default_value) {

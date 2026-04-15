@@ -32,7 +32,6 @@ cc_library_static {
     name: "libbluetooth_sysprop",
     host_supported: true,
     srcs: [
-        "src/osi_properties.cc",
         "src/system_properties_common.cc",
     ],
     target: {
@@ -61,7 +60,6 @@ cc_library_static {
     name: "libbluetooth_sysprop_mock",
     host_supported: true,
     srcs: [
-        "src/osi_properties.cc",
         "src/system_properties_common.cc",
         "src/system_properties_host.cc",
     ],

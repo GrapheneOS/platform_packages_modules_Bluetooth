@@ -24,7 +24,6 @@ sysprop("libcom.android.sysprop.bluetooth") {
 
 static_library("libsysprop") {
   sources = [
-    "src/osi_properties.cc",
     "src/system_properties_common.cc",
     "src/system_properties_linux.cc",
   ]
