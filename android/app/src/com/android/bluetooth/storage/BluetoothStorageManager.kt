@@ -172,7 +172,10 @@ constructor(
         if (currentConnectionCounter > COMPACTION_THRESHOLD) {
             recompactConnectionCounter()
         }
-        Log.v(TAG, "User storage ready")
+        @Suppress("GuardedLogInvocation") // Large enough debug operation that we want to guard
+        if (Log.isLoggable("bluetooth", Log.VERBOSE) || Log.isLoggable(TAG, Log.VERBOSE)) {
+            Log.v(TAG, "Storage loaded : {\n${userStorage.databaseDump(" ").indent("╰ ")}\n}")
+        }
     }
 
     /** Dump metadata changes for debugging purposes while keeping the address anonymized. */
