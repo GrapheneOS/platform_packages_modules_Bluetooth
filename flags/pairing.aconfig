@@ -234,6 +234,16 @@ flag {
 }
 
 flag {
+    name: "check_bond_before_repairing"
+    namespace: "bluetooth"
+    description: "Check bond before initiating repairing"
+    bug: "502800592"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "use_pairing_algo_for_sc"
     namespace: "bluetooth"
     description: "Use LE SC pairing algorithm when adding SC auth requirement"
