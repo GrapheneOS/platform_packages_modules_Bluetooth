@@ -27,10 +27,6 @@
 
 #define BUILD_SANITY_PROPERTY_VALUE_MAX 92
 
-// Write value of property associated with key |key| to |value|.
-// Returns 0 on success, < 0 on failure
-int osi_property_set(const char* key, const char* value);
-
 // Adapter function for property_get_int32 in
 // libcutils/include/cutils/properties.h
 //

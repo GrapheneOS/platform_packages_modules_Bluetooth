@@ -104,7 +104,6 @@ cc_test {
         "test/fixed_queue_test.cc",
         "test/future_test.cc",
         "test/list_test.cc",
-        "test/properties_test.cc",
         "test/reactor_test.cc",
         "test/thread_test.cc",
         "test/wakelock_test.cc", // test internal sources only used inside the libosi

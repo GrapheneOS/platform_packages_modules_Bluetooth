@@ -208,7 +208,7 @@ public:
 #else
     android::base::SetProperty(key, value);
 #endif
-    osi_property_set(key, value);
+    bluetooth::os::SetSystemProperty(key, value);
   }
 
   void RecoverSystemPropertyFromTest() {
@@ -218,7 +218,7 @@ public:
 #else
       android::base::SetProperty(key, val);
 #endif
-      osi_property_set(key.c_str(), val.c_str());
+      bluetooth::os::SetSystemProperty(key, val);
     }
     property_backup_.clear();
   }

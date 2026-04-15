@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <bluetooth/types/uuid.h>
 #include <gmock/gmock.h>
@@ -676,8 +677,8 @@ protected:
     bluetooth::hci::testing::mock_hci_layer_ =
             std::make_unique<bluetooth::hci::testing::MockHciLayer>();
 
-    osi_property_set(bluetooth::bqr::kpPropertyEventMask, std::to_string(0x1ffff).c_str());
-    osi_property_set(bluetooth::bqr::kpPropertyMinReportIntervalMs, "1000");
+    bluetooth::os::SetSystemProperty(bluetooth::bqr::kpPropertyEventMask, std::to_string(0x1ffff));
+    bluetooth::os::SetSystemProperty(bluetooth::bqr::kpPropertyMinReportIntervalMs, "1000");
 
     std::promise<void> configuration_promise;
     auto configuration_done = configuration_promise.get_future();

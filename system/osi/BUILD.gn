@@ -62,7 +62,6 @@ if (use.test) {
       "test/future_test.cc",
       "test/internal/semaphore_test.cc",
       "test/list_test.cc",
-      "test/properties_test.cc",
       "test/reactor_test.cc",
       "test/thread_test.cc",
     ]

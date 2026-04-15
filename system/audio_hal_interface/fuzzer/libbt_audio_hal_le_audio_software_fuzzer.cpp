@@ -15,10 +15,10 @@
  *
  */
 
+#include <bluetooth/sysprop_utils.h>
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include "audio_hal_interface/le_audio_software.h"
-#include "osi/include/properties.h"
 
 using ::bluetooth::audio::le_audio::LeAudioClientInterface;
 
@@ -46,8 +46,8 @@ static void source_init_delayed(void) {}
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider fdp(data, size);
-  osi_property_set("persist.bluetooth.a2dp_offload.disabled",
-                   fdp.PickValueInArray({"true", "false"}));
+  bluetooth::os::SetSystemProperty("persist.bluetooth.a2dp_offload.disabled",
+                                   fdp.PickValueInArray({"true", "false"}));
   std::string name = fdp.ConsumeRandomLengthString(kRandomStringLength);
   bluetooth::common::MessageLoopThread messageLoopThread(name);
   messageLoopThread.StartUp();

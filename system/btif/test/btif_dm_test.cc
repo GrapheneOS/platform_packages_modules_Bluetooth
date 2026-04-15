@@ -16,6 +16,7 @@
 
 #include "btif/include/btif_dm.h"
 
+#include <bluetooth/sysprop_utils.h>
 #include <bluetooth/types/ble_address_with_type.h>
 #include <com_android_bluetooth_flags.h>
 #include <flag_macros.h>
@@ -222,7 +223,7 @@ char const kClassOfDeviceText[] = "1,2,3";
 DEV_CLASS kClassOfDevice = {1, 2, 3};
 
 TEST_F(BtifDmWithStackTest, btif_dm_get_local_class_of_device__with_property) {
-  osi_property_set("bluetooth.device.class_of_device", kClassOfDeviceText);
+  bluetooth::os::SetSystemProperty("bluetooth.device.class_of_device", kClassOfDeviceText);
 
   DEV_CLASS dev_class = btif_dm_get_local_class_of_device();
   if (dev_class != kClassOfDevice) {
