@@ -38,6 +38,12 @@ internal class LeAudioPeripheralNativeCallback(
         service.post { it.onConnectionStateChanged(device, state) }
     }
 
+    fun onDeviceRemoved(address: ByteArray) {
+        val device = adapterService.getDeviceFromByte(address)
+        Log.d(TAG, "onDeviceRemoved: device=$device")
+        service.post { it.onDeviceRemoved(device) }
+    }
+
     fun onStreamStartRequest(address: ByteArray, requests: List<StreamStartRequestInfo>) {
         val device = adapterService.getDeviceFromByte(address)
         Log.v(TAG, "onStreamEnableRequest: device=$device, requests=$requests")
@@ -72,6 +78,18 @@ internal class LeAudioPeripheralNativeCallback(
         Log.v(TAG, "onStreamStopped")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onStreamStopped(device, streamId) }
+    }
+
+    fun onRestoreAvailableAudioContexts(
+        address: ByteArray,
+        sinkContextType: Int,
+        sourceContextType: Int,
+    ) {
+        Log.d(TAG, "onRestoreAvailableAudioContexts")
+        val device = adapterService.getDeviceFromByte(address)
+        service.post {
+            it.onRestoreAvailableAudioContexts(device, sinkContextType, sourceContextType)
+        }
     }
 
     private fun connectionStateToString(state: Int): String =

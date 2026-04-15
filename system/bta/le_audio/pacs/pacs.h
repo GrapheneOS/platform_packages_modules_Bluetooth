@@ -25,7 +25,6 @@
 #include "stack/include/gatt_api.h"
 
 namespace bluetooth::le_audio {
-
 /**
  * @brief Published Audio Capabilities (PAC) Service.
  *
@@ -42,6 +41,8 @@ namespace bluetooth::le_audio {
  */
 class Pacs {
 public:
+  static constexpr uint16_t kInvalidContextType = 0xFFFF;
+
   /**
    * @brief Represents a single Published Audio Capability (PAC) record.
    */
@@ -177,8 +178,9 @@ public:
    *
    * @param pseudo_addr The address of the device to notify.
    * @param contexts The new available audio contexts for sink and source.
+   * @return Whether the new value was notified to the peer device
    */
-  virtual void UpdateAvailableAudioContexts(
+  virtual bool UpdateAvailableAudioContexts(
           const RawAddress& pseudo_addr,
           const le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>& contexts);
   /**

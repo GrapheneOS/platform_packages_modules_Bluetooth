@@ -87,6 +87,25 @@ struct btif_storage_set_leaudio_supported_context_types
 struct btif_storage_set_pce_profile_version btif_storage_set_pce_profile_version;
 struct btif_storage_update_csis_info btif_storage_update_csis_info;
 
+struct btif_storage_set_leaudio_peripheral_sink_available_context_types
+        btif_storage_set_leaudio_peripheral_sink_available_context_types;
+struct btif_storage_set_leaudio_peripheral_sink_available_context_types_notified
+        btif_storage_set_leaudio_peripheral_sink_available_context_types_notified;
+struct btif_storage_set_leaudio_peripheral_source_available_context_types
+        btif_storage_set_leaudio_peripheral_source_available_context_types;
+struct btif_storage_set_leaudio_peripheral_source_available_context_types_notified
+        btif_storage_set_leaudio_peripheral_source_available_context_types_notified;
+struct btif_storage_get_leaudio_peripheral_sink_available_context_types
+        btif_storage_get_leaudio_peripheral_sink_available_context_types;
+struct btif_storage_get_leaudio_peripheral_sink_available_context_types_notified
+        btif_storage_get_leaudio_peripheral_sink_available_context_types_notified;
+struct btif_storage_get_leaudio_peripheral_source_available_context_types
+        btif_storage_get_leaudio_peripheral_source_available_context_types;
+struct btif_storage_get_leaudio_peripheral_source_available_context_types_notified
+        btif_storage_get_leaudio_peripheral_source_available_context_types_notified;
+struct btif_storage_erase_all_leaudio_peripheral_available_context_types
+        btif_storage_erase_all_leaudio_peripheral_available_context_types;
+
 }  // namespace btif_profile_storage
 }  // namespace mock
 }  // namespace test
@@ -108,6 +127,13 @@ bt_status_t btif_storage_load_hidd::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_remove_hid_info::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_remove_hidd::return_value = BT_STATUS_SUCCESS;
 bt_status_t btif_storage_set_hidd::return_value = BT_STATUS_SUCCESS;
+
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types::return_value = false;
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types_notified::return_value =
+        false;
+bool btif_storage_get_leaudio_peripheral_source_available_context_types::return_value = false;
+bool btif_storage_get_leaudio_peripheral_source_available_context_types_notified::return_value =
+        false;
 
 }  // namespace btif_profile_storage
 }  // namespace mock
@@ -314,5 +340,64 @@ void btif_storage_update_csis_info(const RawAddress& addr) {
   inc_func_call_count(__func__);
   test::mock::btif_profile_storage::btif_storage_update_csis_info(addr);
 }
+
+void btif_storage_set_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t context_type) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::
+          btif_storage_set_leaudio_peripheral_sink_available_context_types(addr, context_type);
+}
+void btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::
+          btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(addr,
+                                                                                    context_type);
+}
+void btif_storage_set_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t context_type) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::
+          btif_storage_set_leaudio_peripheral_source_available_context_types(addr, context_type);
+}
+void btif_storage_set_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::
+          btif_storage_set_leaudio_peripheral_source_available_context_types_notified(addr,
+                                                                                      context_type);
+}
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t& out_value) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_sink_available_context_types(addr, out_value);
+}
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_sink_available_context_types_notified(addr,
+                                                                                    out_value);
+}
+bool btif_storage_get_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t& out_value) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_source_available_context_types(addr, out_value);
+}
+bool btif_storage_get_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_source_available_context_types_notified(addr,
+                                                                                      out_value);
+}
+void btif_storage_erase_all_leaudio_peripheral_available_context_types(const RawAddress& addr) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::
+          btif_storage_erase_all_leaudio_peripheral_available_context_types(addr);
+}
+
 // Mocked functions complete
 // END mockcify generation

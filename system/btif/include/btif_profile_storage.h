@@ -225,3 +225,119 @@ void btif_storage_set_pce_profile_version(const RawAddress& remote_bd_addr,
  ******************************************************************************/
 
 bool btif_storage_is_pce_version_102(const RawAddress& remote_bd_addr);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_set_leaudio_peripheral_sink_available_context_types
+ *
+ * Description     Stores the available sink audio contexts for a peripheral
+ *                 device.
+ *
+ * Returns         void
+ *
+ ******************************************************************************/
+void btif_storage_set_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t context_type);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_set_leaudio_peripheral_sink_available_context_types_notified
+ *
+ * Description     Stores the last notified available sink audio contexts for a
+ *                 peripheral device.
+ *
+ * Returns         void
+ *
+ ******************************************************************************/
+void btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_set_leaudio_peripheral_source_available_context_types
+ *
+ * Description     Stores the available source audio contexts for a peripheral
+ *                 device.
+ *
+ * Returns         void
+ *
+ ******************************************************************************/
+void btif_storage_set_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t context_type);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_set_leaudio_peripheral_source_available_context_types_notified
+ *
+ * Description     Stores the last notified available source audio contexts for a
+ *                 peripheral device.
+ *
+ * Returns         void
+ *
+ ******************************************************************************/
+void btif_storage_set_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_get_leaudio_peripheral_sink_available_context_types
+ *
+ * Description     Retrieves the stored available sink audio contexts for a
+ *                 peripheral device.
+ *
+ * Returns         true if found, false otherwise
+ *
+ ******************************************************************************/
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t& out_value);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_get_leaudio_peripheral_sink_available_context_types_notified
+ *
+ * Description     Retrieves the stored last notified available sink audio
+ *                 contexts for a peripheral device.
+ *
+ * Returns         true if found, false otherwise
+ *
+ ******************************************************************************/
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_get_leaudio_peripheral_source_available_context_types
+ *
+ * Description     Retrieves the stored available source audio contexts for a
+ *                 peripheral device.
+ *
+ * Returns         true if found, false otherwise
+ *
+ ******************************************************************************/
+bool btif_storage_get_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t& out_value);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_get_leaudio_peripheral_source_available_context_types_notified
+ *
+ * Description     Retrieves the stored last notified available source audio
+ *                 contexts for a peripheral device.
+ *
+ * Returns         true if found, false otherwise
+ *
+ ******************************************************************************/
+bool btif_storage_get_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value);
+
+/*******************************************************************************
+ *
+ * Function        btif_storage_erase_all_leaudio_peripheral_available_context_types
+ *
+ * Description     Erases all stored available audio context data for a
+ *                 peripheral device.
+ *
+ * Returns         void
+ *
+ ******************************************************************************/
+void btif_storage_erase_all_leaudio_peripheral_available_context_types(const RawAddress& addr);

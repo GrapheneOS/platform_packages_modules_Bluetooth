@@ -20,6 +20,7 @@
 #include <base/functional/callback.h>
 #include <base/memory/weak_ptr.h>
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <map>
 
@@ -68,7 +69,9 @@ struct Pacs::service_impl {
 
   struct PacsDevice {
     // Used to avoid notifying the same value multiple times
-    BidirectionalPair<AudioContexts> last_notified_audio_contexts;
+    BidirectionalPair<AudioContexts> last_notified_audio_contexts = {
+            .sink = AudioContexts(kInvalidContextType),
+            .source = AudioContexts(kInvalidContextType)};
     BidirectionalPair<AudioLocations> last_notified_audio_locations;
   };
   // Tracks the PAC service data for each individual remote device
@@ -644,19 +647,25 @@ struct Pacs::service_impl {
                                           value);
   }
 
-  void UpdateAvailableAudioContexts(const RawAddress& pseudo_addr,
+  bool UpdateAvailableAudioContexts(const RawAddress& pseudo_addr,
                                     const BidirectionalPair<AudioContexts>& available_contexts) {
     auto conn_id = device_tracker_.FindConnectionId(pseudo_addr);
     if (conn_id == GATT_INVALID_CONN_ID) {
       log::warn("Device {} not connected", pseudo_addr);
-      return;
+      return false;
     }
-
-    log::info("Address: {}, conn_id: {}", pseudo_addr, conn_id);
 
     if (available_audio_context_handle_ == kGattInvalidHandle) {
       log::error("No Available Audio Contexts characteristic registered");
-      return;
+      return false;
+    }
+
+    if (com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      if (available_contexts.sink == AudioContexts(kInvalidContextType) ||
+          available_contexts.source == AudioContexts(kInvalidContextType)) {
+        log::error("Invalid Available Audio Contexts value (0xFFFF) for device {}", pseudo_addr);
+        return false;
+      }
     }
 
     log::assert_that(char_metadata_by_value_handle_.count(available_audio_context_handle_),
@@ -669,14 +678,17 @@ struct Pacs::service_impl {
     auto ccc_value = pac_device->GetDescriptorValueAsU16(char_meta.cccd_handle);
     if (ccc_value == GATT_CLT_CONFIG_NONE) {
       log::verbose("Notification to {} skipped as device is not subscribed ", pseudo_addr);
-      return;
+      return false;
     }
 
     // Proceed only if remote device is not yet aware of this value
     if (pac_device->data.last_notified_audio_contexts == available_contexts) {
       log::debug("No context availability change for device: {}", pseudo_addr);
-      return;
+      return false;
     }
+
+    log::verbose("Address: {}, conn_id: {}, sink_ctx: {} notification", pseudo_addr, conn_id,
+                 available_contexts.sink.value());
 
     // Update the last notified contexts for this device
     pac_device->data.last_notified_audio_contexts = available_contexts;
@@ -688,6 +700,7 @@ struct Pacs::service_impl {
     } else {
       BTA_GATTS_HandleValueNotification(conn_id, available_audio_context_handle_, contextsValue);
     }
+    return true;
   }
 
   void UpdateAudioChannelLocations(
@@ -830,9 +843,9 @@ void Pacs::RegisterGattService(const Pacs::ServiceDescriptor& service, Pacs::Cal
   service_impl_->RegisterGattService(service, callbacks);
 }
 
-void Pacs::UpdateAvailableAudioContexts(const RawAddress& pseudo_addr,
+bool Pacs::UpdateAvailableAudioContexts(const RawAddress& pseudo_addr,
                                         const BidirectionalPair<AudioContexts>& contexts) {
-  service_impl_->UpdateAvailableAudioContexts(pseudo_addr, contexts);
+  return service_impl_->UpdateAvailableAudioContexts(pseudo_addr, contexts);
 }
 
 void Pacs::UpdateAudioChannelLocations(const BidirectionalPair<AudioLocations>& audio_locations) {

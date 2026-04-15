@@ -1173,3 +1173,104 @@ bool btif_storage_is_pce_version_102(const RawAddress& remote_bd_addr) {
 
   return entry_found;
 }
+
+void btif_storage_set_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t context_type) {
+  if (btif_config_set_bin(addr.ToString(),
+                          BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE,
+                          (const uint8_t*)&context_type, sizeof(context_type))) {
+  } else {
+    log::warn("Failed to store sink available context types for {}", addr);
+  }
+}
+
+void btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type) {
+  if (btif_config_set_bin(addr.ToString(),
+                          BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE_NOTIFIED,
+                          (const uint8_t*)&context_type, sizeof(context_type))) {
+  } else {
+    log::warn("Failed to store sink available context types notified for {}", addr);
+  }
+}
+
+void btif_storage_set_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t context_type) {
+  if (btif_config_set_bin(addr.ToString(),
+                          BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE,
+                          (const uint8_t*)&context_type, sizeof(context_type))) {
+  } else {
+    log::warn("Failed to store source available context types for {}", addr);
+  }
+}
+
+void btif_storage_set_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t context_type) {
+  if (btif_config_set_bin(
+              addr.ToString(),
+              BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE_NOTIFIED,
+              (const uint8_t*)&context_type, sizeof(context_type))) {
+  } else {
+    log::warn("Failed to store source available context types notified for {}", addr);
+  }
+}
+
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types(const RawAddress& addr,
+                                                                      uint16_t& out_value) {
+  size_t value_size = sizeof(out_value);
+  if (!btif_config_get_bin(addr.ToString(),
+                           BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE,
+                           (uint8_t*)&out_value, &value_size)) {
+    log::verbose("Failed to read cached sink available context for {}", addr);
+    return false;
+  }
+  return true;
+}
+
+bool btif_storage_get_leaudio_peripheral_sink_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value) {
+  size_t value_size = sizeof(out_value);
+  if (!btif_config_get_bin(addr.ToString(),
+                           BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE_NOTIFIED,
+                           (uint8_t*)&out_value, &value_size)) {
+    log::verbose("Failed to read cached sink available notified context for {}", addr);
+    return false;
+  }
+  return true;
+}
+
+bool btif_storage_get_leaudio_peripheral_source_available_context_types(const RawAddress& addr,
+                                                                        uint16_t& out_value) {
+  size_t value_size = sizeof(out_value);
+  if (!btif_config_get_bin(addr.ToString(),
+                           BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE,
+                           (uint8_t*)&out_value, &value_size)) {
+    log::verbose("Failed to read cached source available context for {}", addr);
+    return false;
+  }
+  return true;
+}
+
+bool btif_storage_get_leaudio_peripheral_source_available_context_types_notified(
+        const RawAddress& addr, uint16_t& out_value) {
+  size_t value_size = sizeof(out_value);
+  if (!btif_config_get_bin(
+              addr.ToString(),
+              BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE_NOTIFIED,
+              (uint8_t*)&out_value, &value_size)) {
+    log::verbose("Failed to read cached source available notified context for {}", addr);
+    return false;
+  }
+  return true;
+}
+
+void btif_storage_erase_all_leaudio_peripheral_available_context_types(const RawAddress& addr) {
+  btif_config_remove(addr.ToString(),
+                     BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE);
+  btif_config_remove(addr.ToString(),
+                     BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SINK_AVAILABLE_CONTEXT_TYPE_NOTIFIED);
+  btif_config_remove(addr.ToString(),
+                     BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE);
+  btif_config_remove(addr.ToString(),
+                     BTIF_STORAGE_KEY_LEAUDIO_PERIPHERAL_SOURCE_AVAILABLE_CONTEXT_TYPE_NOTIFIED);
+}

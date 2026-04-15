@@ -55,6 +55,11 @@ public:
                                     weak_factory_.GetWeakPtr(), addr, state));
   }
 
+  void OnDeviceRemoved(const RawAddress& address) override {
+    do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnDeviceRemoved,
+                                    weak_factory_.GetWeakPtr(), address));
+  }
+
   void OnStreamStartRequest(const RawAddress& address,
                             const std::vector<le_audio::AseEnableRequest>& requests) override {
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamStartRequest,
@@ -73,6 +78,14 @@ public:
     do_in_jni_thread(base::BindOnce(&LeAudioServerInterfaceImpl::PostOnStreamMetadataUpdated,
                                     weak_factory_.GetWeakPtr(), address, stream_id,
                                     audio_context_type));
+  }
+
+  void OnRestoreAvailableAudioContexts(const RawAddress& address, uint32_t sink_audio_context_type,
+                                       uint32_t source_audio_context_type) override {
+    do_in_jni_thread(
+            base::BindOnce(&LeAudioServerInterfaceImpl::PostOnRestoreAvailableAudioContexts,
+                           weak_factory_.GetWeakPtr(), address, sink_audio_context_type,
+                           source_audio_context_type));
   }
 
   void OnSinkStreamReady(const RawAddress& address) override {
@@ -144,6 +157,16 @@ public:
                                      stream_id));
   }
 
+  void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) override {
+    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::SetAvailableAudioContexts,
+                                     peer_address, context_type));
+  }
+
+  void RemoveDevice(const RawAddress& peer_address) override {
+    do_in_main_thread(
+            base::BindOnce(&bluetooth::le_audio::LeAudioServer::RemoveDevice, peer_address));
+  }
+
   void DebugDump(int fd) { bluetooth::le_audio::LeAudioServer::DebugDump(fd); }
 
 private:
@@ -152,6 +175,8 @@ private:
   void PostOnConnectionStateChanged(const RawAddress& addr, GattConnectionState state) {
     callbacks_->OnConnectionStateChanged(addr, state);
   }
+
+  void PostOnDeviceRemoved(const RawAddress& addr) { callbacks_->OnDeviceRemoved(addr); }
 
   void PostOnStreamStartRequest(const RawAddress& address,
                                 const std::vector<le_audio::AseEnableRequest>& requests) {
@@ -166,6 +191,13 @@ private:
   void PostOnStreamMetadataUpdated(const RawAddress& address, uint8_t stream_id,
                                    uint32_t audio_context_type) {
     callbacks_->OnStreamMetadataUpdated(address, stream_id, audio_context_type);
+  }
+
+  void PostOnRestoreAvailableAudioContexts(const RawAddress& address,
+                                           uint32_t sink_audio_context_type,
+                                           uint32_t source_audio_context_type) {
+    callbacks_->OnRestoreAvailableAudioContexts(address, sink_audio_context_type,
+                                                source_audio_context_type);
   }
 
   void PostOnSinkStreamReady(const RawAddress& address) { callbacks_->OnSinkStreamReady(address); }

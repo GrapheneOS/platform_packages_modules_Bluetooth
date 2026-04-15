@@ -35,6 +35,8 @@
 #include "main/shim/le_advertising_manager.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
+#include "test/mock/mock_btif_config.h"
+#include "test/mock/mock_btif_profile_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
 using testing::_;
@@ -126,16 +128,23 @@ namespace {
 // TEST CODE
 using namespace bluetooth;
 
+static MockBtmClientInterface* btm_client_interface_mock_ptr = nullptr;
+
 class MockLeAudioServerCallbacks : public le_audio::LeAudioServerCallbacks {
 public:
   MOCK_METHOD(void, OnInitialized, (), (override));
   MOCK_METHOD(void, OnConnectionStateChanged,
               (const RawAddress& address, le_audio::GattConnectionState state), (override));
+  MOCK_METHOD(void, OnDeviceRemoved, (const RawAddress& address), (override));
   MOCK_METHOD(void, OnStreamStartRequest,
               (const RawAddress& address, const std::vector<le_audio::AseEnableRequest>& requests),
               (override));
   MOCK_METHOD(void, OnStreamStarted,
               (const RawAddress& address, uint8_t stream_id, uint32_t audio_context_type),
+              (override));
+  MOCK_METHOD(void, OnRestoreAvailableAudioContexts,
+              (const RawAddress& address, uint32_t sink_audio_context_type,
+               uint32_t source_audio_context_type),
               (override));
   MOCK_METHOD(void, OnStreamMetadataUpdated,
               (const RawAddress& address, uint8_t stream_id, uint32_t audio_context_type),
@@ -169,7 +178,12 @@ protected:
     shim::mock_ble_advertiser_interface_ = new shim::MockBleAdvertiserInterface();
     hci::testing::mock_controller_ =
             std::make_unique<testing::NiceMock<hci::testing::MockController>>();
-    set_mock_btm_client_interface(&mock_btm_interface_);
+    btm_client_interface_mock_ptr = &mock_btm_interface_;
+    set_mock_btm_client_interface(btm_client_interface_mock_ptr);
+    get_btm_client_interface().link_policy.BTM_GetRole =
+            [](const RawAddress& addr, tBT_TRANSPORT transport, tHCI_ROLE* role) {
+              return btm_client_interface_mock_ptr->BTM_GetRole(addr, transport, role);
+            };
     gatt::SetMockBtaGattServerInterface(&mock_gatt_server_if_);
 
     // New mock setup
@@ -224,7 +238,8 @@ protected:
     ON_CALL(*hci::testing::mock_controller_, SupportsBleConnectedIsochronousStreamPeripheral)
             .WillByDefault(Return(true));
 
-    EXPECT_CALL(*mock_pacs_, RegisterGattService(_, _));
+    EXPECT_CALL(*mock_pacs_, RegisterGattService(_, _))
+            .WillOnce(testing::SaveArg<1>(&pacs_callbacks_));
     EXPECT_CALL(*mock_audio_provider_factory_, GetPlaybackSessionAudioProvider());
     EXPECT_CALL(*mock_audio_provider_factory_, GetRecordingSessionAudioProvider());
     EXPECT_CALL(*mock_ase_manager_, Initialize(_, _))
@@ -252,6 +267,7 @@ protected:
     mock_audio_out_ = nullptr;
     hci::testing::mock_controller_.reset();
     reset_mock_btm_client_interface();
+    btm_client_interface_mock_ptr = nullptr;
     gatt::SetMockBtaGattServerInterface(nullptr);
   }
 
@@ -263,6 +279,7 @@ protected:
   std::shared_ptr<le_audio::MockAscs> mock_ascs_;
   std::shared_ptr<le_audio::MockAseManager> mock_ase_manager_;
   le_audio::AseManager::Callbacks* ase_manager_callbacks_ = nullptr;
+  le_audio::Pacs::Callbacks* pacs_callbacks_ = nullptr;
   le_audio::Ascs::ServiceDescriptor asc_svc_descriptor_;
   MockPeripheralAudioSessionFactory* mock_audio_factory_;
   MockPeripheralAudioProviderFactory* mock_audio_provider_factory_;
@@ -398,7 +415,7 @@ TEST_F(LeAudioServerTest, StreamStartSequence_ForSink) {
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   uint8_t stream_id = 1;
-  uint32_t audio_context_type = 123;
+  uint32_t audio_context_type = static_cast<uint32_t>(le_audio::types::LeAudioContextType::MEDIA);
 
   // Setup for OnDecodingIsoChannelParametersUpdated
   tBLE_BD_ADDR addr_with_type = {};
@@ -438,7 +455,7 @@ TEST_F(LeAudioServerTest, StreamStartSequence_ForSource) {
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   uint8_t stream_id = 1;
-  uint32_t audio_context_type = 123;
+  uint32_t audio_context_type = static_cast<uint32_t>(le_audio::types::LeAudioContextType::MEDIA);
 
   ON_CALL(*mock_ase_manager_, IsSourceAse(stream_id)).WillByDefault(Return(true));
 
@@ -488,7 +505,8 @@ TEST_F(LeAudioServerTest, OnAseMetadataUpdated) {
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   uint8_t stream_id = 1;
-  uint32_t audio_context_type = 456;
+  uint32_t audio_context_type =
+          static_cast<uint32_t>(le_audio::types::LeAudioContextType::CONVERSATIONAL);
 
   EXPECT_CALL(mock_callbacks_, OnStreamMetadataUpdated(addr, stream_id, audio_context_type));
 
@@ -631,4 +649,130 @@ TEST_F(LeAudioServerTest, OnAllAsesInIdleStopsBothSessions_ForCall) {
   ase_manager_callbacks_->OnAllSinkAsesInIdle(addr);
   ase_manager_callbacks_->OnAllSourceAsesInIdle(addr);
 }
+
+TEST_F(LeAudioServerTest, OnGetAvailableAudioContexts) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  auto contexts = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>({
+          .sink = le_audio::types::AudioContexts(0x0004),
+          .source = le_audio::types::AudioContexts(0x0004),
+  });
+
+  EXPECT_CALL(*mock_config_manager_, GetAvailableAudioContexts(addr)).WillOnce(Return(contexts));
+
+  auto result = pacs_callbacks_->OnGetAvailableAudioContexts(addr);
+  EXPECT_EQ(result, contexts);
+}
+
+TEST_F(LeAudioServerTest, SetAvailableAudioContexts) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint16_t context_type = 0x0004;  // MEDIA
+  auto contexts = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>({
+          .sink = le_audio::types::AudioContexts(context_type),
+          .source = le_audio::types::AudioContexts(context_type),
+  });
+
+  bool storage_sink_set = false;
+  bool storage_source_set = false;
+  test::mock::btif_profile_storage::btif_storage_set_leaudio_peripheral_sink_available_context_types
+          .body = [&](const RawAddress& a, uint16_t c) {
+    if (a == addr && c == context_type) {
+      storage_sink_set = true;
+    }
+  };
+  test::mock::btif_profile_storage::
+          btif_storage_set_leaudio_peripheral_source_available_context_types.body =
+          [&](const RawAddress& a, uint16_t c) {
+            if (a == addr && c == context_type) {
+              storage_source_set = true;
+            }
+          };
+
+  EXPECT_CALL(*mock_config_manager_, SetAvailableAudioContexts(addr, contexts));
+  EXPECT_CALL(*mock_pacs_, UpdateAvailableAudioContexts(addr, contexts)).WillOnce(Return(true));
+
+  le_audio::LeAudioServer::SetAvailableAudioContexts(addr, context_type);
+  EXPECT_TRUE(storage_sink_set);
+  EXPECT_TRUE(storage_source_set);
+}
+
+TEST_F(LeAudioServerTest, RemoveDevice) {
+  Initialize();
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+
+  bool storage_erased = false;
+  test::mock::btif_profile_storage::
+          btif_storage_erase_all_leaudio_peripheral_available_context_types.body =
+          [&](const RawAddress& a) {
+            if (a == addr) {
+              storage_erased = true;
+            }
+          };
+
+  EXPECT_CALL(*mock_config_manager_, EraseAvailableAudioContexts(addr));
+  EXPECT_CALL(mock_callbacks_, OnDeviceRemoved(addr));
+
+  le_audio::LeAudioServer::RemoveDevice(addr);
+  EXPECT_TRUE(storage_erased);
+}
+
+TEST_F(LeAudioServerTest, RestoreAvailableAudioContexts) {
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+  uint16_t sink_context = 0x0001;  // CONVERSATIONAL
+  uint16_t source_context = 0x0001;
+  auto contexts = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>({
+          .sink = le_audio::types::AudioContexts(sink_context),
+          .source = le_audio::types::AudioContexts(source_context),
+  });
+
+  // Setup storage to return values
+  test::mock::btif_profile_storage::btif_storage_get_leaudio_peripheral_sink_available_context_types
+          .body = [&](const RawAddress& a, uint16_t& out) {
+    if (a == addr) {
+      out = sink_context;
+      return true;
+    }
+    return false;
+  };
+  test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_source_available_context_types.body =
+          [&](const RawAddress& a, uint16_t& out) {
+            if (a == addr) {
+              out = source_context;
+              return true;
+            }
+            return false;
+          };
+  // Notified values same as current to avoid PACS update
+  test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_sink_available_context_types_notified.body =
+          [&](const RawAddress& a, uint16_t& out) {
+            if (a == addr) {
+              out = sink_context;
+              return true;
+            }
+            return false;
+          };
+  test::mock::btif_profile_storage::
+          btif_storage_get_leaudio_peripheral_source_available_context_types_notified.body =
+          [&](const RawAddress& a, uint16_t& out) {
+            if (a == addr) {
+              out = source_context;
+              return true;
+            }
+            return false;
+          };
+
+  // Mock bonded client
+  test::mock::btif_config::btif_config_get_paired_devices.body = [&]() {
+    return std::vector<RawAddress>{addr};
+  };
+
+  EXPECT_CALL(*mock_config_manager_, SetAvailableAudioContexts(addr, contexts));
+  EXPECT_CALL(mock_callbacks_, OnRestoreAvailableAudioContexts(addr, sink_context, source_context));
+
+  Initialize();
+}
+
 }  // namespace

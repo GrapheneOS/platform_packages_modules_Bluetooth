@@ -94,10 +94,23 @@ LeAudioCodecConfiguration LeAudioServerConfigManager::GetAudioSessionConfig() {
 }
 
 le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>
-LeAudioServerConfigManager::GetAvailableAudioContexts(const RawAddress& /*address*/) {
-  // TODO(b/480940695): Implement a more sophisticated policy to manage per peer device values
+LeAudioServerConfigManager::GetAvailableAudioContexts(const RawAddress& address) {
+  auto it = available_contexts_map_.find(address);
+  if (it != available_contexts_map_.end()) {
+    return it->second;
+  }
   return le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>(
           le_audio::types::kLeAudioContextAllTypes, le_audio::types::kLeAudioContextAllTypes);
+}
+
+void LeAudioServerConfigManager::SetAvailableAudioContexts(
+        const RawAddress& address,
+        const le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>& contexts) {
+  available_contexts_map_[address] = contexts;
+}
+
+void LeAudioServerConfigManager::EraseAvailableAudioContexts(const RawAddress& address) {
+  available_contexts_map_.erase(address);
 }
 
 std::map<uint8_t, std::variant<ascs::DataPathConfiguration,

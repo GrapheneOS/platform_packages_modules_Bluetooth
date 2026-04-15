@@ -339,6 +339,13 @@ struct CoreInterfaceImpl : bluetooth::core::CoreInterface {
         btif_has_client_get_interface()->RemoveDevice(bd_addr);
       }
     }
+
+    if (com_android_bluetooth_flags_leaudio_peripheral_feature() &&
+        com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      if (bluetooth::le_audio::LeAudioServer::IsRunning()) {
+        btif_le_audio_server_get_interface()->RemoveDevice(bd_addr);
+      }
+    }
   }
 
   void onLinkDown(const RawAddress& bd_addr, tBT_TRANSPORT transport) override {

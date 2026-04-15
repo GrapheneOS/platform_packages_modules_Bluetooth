@@ -71,7 +71,7 @@ constructor(
                 ?: LeAudioPeripheralNativeInterface(
                     LeAudioPeripheralNativeCallback(adapterService, this)
                 )
-        policyManager = PeripheralPolicyManager(this, nativeInterface, handler)
+        policyManager = PeripheralPolicyManager(this, nativeInterface, handler, adapterService)
         audioProxy = AudioProxy(this, handler, adapterService, policyManager)
         policyManager.setAudioProxy(audioProxy)
         audioProxy.init()
@@ -186,6 +186,10 @@ constructor(
         }
     }
 
+    fun onDeviceRemoved(device: BluetoothDevice) {
+        policyManager.handleDeviceRemoved(device)
+    }
+
     fun updateActiveSinkDevice(newDevice: BluetoothDevice?, previousDevice: BluetoothDevice?) {
         audioProxy.updateActiveAudioDevice(newDevice, previousDevice, StreamDirection.SINK)
     }
@@ -217,6 +221,40 @@ constructor(
     fun onStreamStopped(device: BluetoothDevice, streamId: Int) {
         policyManager.onStreamStopped(device, streamId)
         audioProxy.onStreamStopped(device, streamId)
+    }
+
+    /**
+     * Callback invoked when available audio contexts change for a bonded device.
+     *
+     * @param device the remote device
+     * @param sinkContextType the available sink audio context type bitmask
+     * @param sourceContextType the available source audio context type bitmask
+     */
+    fun onRestoreAvailableAudioContexts(
+        device: BluetoothDevice,
+        sinkContextType: Int,
+        sourceContextType: Int,
+    ) {
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+
+        if (sinkContextType != sourceContextType) {
+            Log.w(
+                TAG,
+                "Inconsistent Sink and Source allowed audio contexts: $sinkContextType vs $sourceContextType",
+            )
+        }
+
+        Log.v(
+            TAG,
+            "onRestoreAvailableAudioContexts, device: $device, sink_context: $sinkContextType, source_context: $sourceContextType",
+        )
+
+        policyManager.initStreamTypesEnabled(
+            device,
+            PeripheralPolicyManager.contextToStreamType(sinkContextType),
+        )
     }
 
     fun setAudioProxyForTesting(proxy: AudioProxy) {

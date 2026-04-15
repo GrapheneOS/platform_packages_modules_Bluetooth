@@ -74,6 +74,13 @@ public:
   virtual void OnConnectionStateChanged(const RawAddress& address, GattConnectionState state) = 0;
 
   /**
+   * Callback invoked when device is removed
+   *
+   * @param address remote device address
+   */
+  virtual void OnDeviceRemoved(const RawAddress& address) = 0;
+
+  /**
    * Callback to forward a peer device's request to start one or more audio
    * streams. The upper layer must respond by calling
    * LeAudioServerInterface::ConfirmStreamStartRequest.
@@ -98,6 +105,18 @@ public:
    */
   virtual void OnStreamMetadataUpdated(const RawAddress& address, uint8_t stream_id,
                                        uint32_t audio_context_type) = 0;
+
+  /**
+   * Callback invoked when available audio contexts are being restored for a
+   * bonded device.
+   *
+   * @param address remote device address
+   * @param sink_audio_context_type available sink audio context
+   * @param source_audio_context_type available source audio context
+   */
+  virtual void OnRestoreAvailableAudioContexts(const RawAddress& address,
+                                               uint32_t sink_audio_context_type,
+                                               uint32_t source_audio_context_type) = 0;
 
   /**
    * Callback to notify that the underlying transport for a sink audio stream
@@ -138,6 +157,12 @@ public:
 
   /* Release the stream */
   virtual void StopStream(const RawAddress& peer_address, uint8_t ase_id) = 0;
+
+  /* Set available audio contexts */
+  virtual void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) = 0;
+
+  /* Called when LeAudio is unbonded. */
+  virtual void RemoveDevice(const RawAddress& address) = 0;
 };
 
 } /* namespace bluetooth::le_audio */

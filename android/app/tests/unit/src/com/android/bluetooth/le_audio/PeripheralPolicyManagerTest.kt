@@ -18,6 +18,10 @@ package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_CONVERSATIONAL
+import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_GAME
+import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_MEDIA
+import android.bluetooth.BluetoothLeAudioPeripheral
 import android.os.Handler
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
@@ -38,10 +42,8 @@ import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
-
-private const val CONTEXT_TYPE_CONVERSATIONAL = 0x0002
-private const val CONTEXT_TYPE_MEDIA = 0x0004
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
 @SmallTest
@@ -64,7 +66,12 @@ class PeripheralPolicyManagerTest {
     fun setUp() {
         testLooper = TestLooper()
         policyManager =
-            PeripheralPolicyManager(service, nativeInterface, Handler(testLooper.looper))
+            PeripheralPolicyManager(
+                service,
+                nativeInterface,
+                Handler(testLooper.looper),
+                adapterService,
+            )
 
         // Mock the side effect of service calls to update the policy manager's state
         doAnswer { invocation ->
@@ -95,8 +102,158 @@ class PeripheralPolicyManagerTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testInitStreamTypesEnabled() {
+        policyManager.initStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+        )
+        Assert.assertEquals(
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            policyManager.getEnabledStreamTypes(testDevice1),
+        )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testHandleDeviceDisconnected_nonBonded_removesAllowedStreamTypes() {
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(testDevice1)
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            true,
+        )
+
+        policyManager.handleDeviceDisconnected(testDevice1)
+
+        Assert.assertEquals(
+            policyManager.getEnabledStreamTypes(testDevice1),
+            BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING,
+        )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testHandleDeviceDisconnected_bonded_doesNotRemoveAllowedStreamTypes() {
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(testDevice1)
+        policyManager.initStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+        )
+
+        policyManager.handleDeviceDisconnected(testDevice1)
+
+        Assert.assertEquals(
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            policyManager.getEnabledStreamTypes(testDevice1),
+        )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testHandleDeviceRemoved_removesAllowedStreamTypes() {
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            true,
+        )
+
+        policyManager.handleDeviceRemoved(testDevice1)
+
+        Assert.assertEquals(
+            policyManager.getEnabledStreamTypes(testDevice1),
+            BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING,
+        )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testContextToStreamType() {
+        Assert.assertEquals(
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            PeripheralPolicyManager.contextToStreamType(CONTEXT_TYPE_MEDIA),
+        )
+        Assert.assertEquals(
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_CALL,
+            PeripheralPolicyManager.contextToStreamType(
+                CONTEXT_TYPE_MEDIA or CONTEXT_TYPE_CONVERSATIONAL
+            ),
+        )
+    }
+
+    @Test
     fun testCreation() {
         Assert.assertNotNull(policyManager)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testSetStreamTypesEnabled_updatesNative() {
+        // Disable all stream types
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING,
+            false,
+        )
+
+        // Verify native receives 0 context mask
+        verify(nativeInterface).setAvailableAudioContexts(testDevice1, 0)
+
+        // Enable just GAME
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_GAME,
+            true,
+        )
+
+        // Verify native receives just the GAME context type bit
+        verify(nativeInterface).setAvailableAudioContexts(testDevice1, CONTEXT_TYPE_GAME)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testStreamRequest_whenTypeDisabled_isRejected() {
+        // Disable MEDIA stream type
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            false,
+        )
+
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SINK,
+                    audioContextType = CONTEXT_TYPE_MEDIA,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 16000,
+                )
+            )
+
+        // Pre-condition: No active device
+        Assert.assertNull(policyManager.activeSinkDevice)
+
+        // Action: Request a stream
+        policyManager.onStreamEnableRequest(testDevice1, requests)
+        testLooper.dispatchAll()
+
+        // Verification: It should be rejected
+        verify(nativeInterface).confirmStreamStartRequest(testDevice1, false)
+        Assert.assertNull(policyManager.activeSinkDevice)
     }
 
     @Test

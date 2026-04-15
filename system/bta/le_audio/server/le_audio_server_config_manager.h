@@ -48,6 +48,16 @@ public:
                               params);
   virtual le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>
   GetAvailableAudioContexts(const RawAddress& address);
+
+  virtual void SetAvailableAudioContexts(
+          const RawAddress& address,
+          const le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>& contexts);
+
+  virtual void EraseAvailableAudioContexts(const RawAddress& address);
+
+private:
+  std::map<RawAddress, le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>>
+          available_contexts_map_;
 };
 
 }  // namespace le_audio

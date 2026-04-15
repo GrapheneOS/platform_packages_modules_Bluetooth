@@ -52,6 +52,12 @@ void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks*,
 }
 
 void LeAudioServer::Cleanup(void) { inc_func_call_count(__func__); }
+
+bool LeAudioServer::IsRunning() {
+  inc_func_call_count(__func__);
+  return true;
+}
+
 LeAudioServer* LeAudioServer::Get(void) {
   inc_func_call_count(__func__);
   return nullptr;
@@ -61,6 +67,11 @@ void LeAudioServer::ConfirmStreamStartRequest(const RawAddress&, bool) {
   inc_func_call_count(__func__);
 }
 void LeAudioServer::StopStream(const RawAddress&, uint8_t) { inc_func_call_count(__func__); }
+void LeAudioServer::SetAvailableAudioContexts(const RawAddress&, uint16_t) {
+  inc_func_call_count(__func__);
+}
+
+void LeAudioServer::RemoveDevice(const RawAddress&) { inc_func_call_count(__func__); }
 
 struct AseManager::AseManager::manager_impl {};
 
@@ -68,6 +79,15 @@ le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>
 LeAudioServerConfigManager::GetAvailableAudioContexts(const RawAddress&) {
   inc_func_call_count(__func__);
   return le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>();
+}
+
+void LeAudioServerConfigManager::SetAvailableAudioContexts(
+        const RawAddress&, const types::BidirectionalPair<types::AudioContexts>&) {
+  inc_func_call_count(__func__);
+}
+
+void LeAudioServerConfigManager::EraseAvailableAudioContexts(const RawAddress&) {
+  inc_func_call_count(__func__);
 }
 
 LeAudioServerConfigManager::LeAudioServerConfigManager() {}

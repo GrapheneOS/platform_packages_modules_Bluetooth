@@ -36,7 +36,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -199,5 +201,27 @@ class LeAudioPeripheralServiceTest {
         assertThat(service.getConnectionState(device1)).isEqualTo(BluetoothProfile.STATE_CONNECTED)
         assertThat(service.getConnectionState(device2))
             .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testOnDeviceRemoved_delegatesToPolicyManager() {
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        service.onDeviceRemoved(device1)
+
+        verify(mockPolicyManager).handleDeviceRemoved(device1)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testOnRestoreAvailableAudioContexts_delegatesToPolicyManager() {
+        service.setPolicyManagerForTesting(mockPolicyManager)
+        val sinkContext = 0x0004 // MEDIA
+        val sourceContext = 0x0004
+
+        service.onRestoreAvailableAudioContexts(device1, sinkContext, sourceContext)
+
+        verify(mockPolicyManager).initStreamTypesEnabled(eq(device1), any())
     }
 }

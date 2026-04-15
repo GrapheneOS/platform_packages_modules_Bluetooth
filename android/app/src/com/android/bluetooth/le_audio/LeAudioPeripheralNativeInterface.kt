@@ -37,6 +37,10 @@ internal constructor(internal val nativeCallback: LeAudioPeripheralNativeCallbac
         stopStreamNative(device.getByteAddress(), streamId)
     }
 
+    fun setAvailableAudioContexts(device: android.bluetooth.BluetoothDevice, contextType: Int) {
+        setAvailableAudioContextsNative(device.getByteAddress(), contextType)
+    }
+
     // Native methods that call into the JNI interface
     private external fun initNative()
 
@@ -45,4 +49,6 @@ internal constructor(internal val nativeCallback: LeAudioPeripheralNativeCallbac
     private external fun confirmStreamStartRequestNative(address: ByteArray, allowed: Boolean)
 
     private external fun stopStreamNative(address: ByteArray, streamId: Int)
+
+    private external fun setAvailableAudioContextsNative(address: ByteArray, contextType: Int)
 }

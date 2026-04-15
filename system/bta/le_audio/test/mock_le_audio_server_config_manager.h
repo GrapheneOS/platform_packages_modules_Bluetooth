@@ -38,7 +38,12 @@ public:
                                              ascs::AseStateQosConfiguration>>)),
               (override));
   MOCK_METHOD(le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>,
-                      GetAvailableAudioContexts, (const RawAddress&), (override));
+              GetAvailableAudioContexts, (const RawAddress&), (override));
+  MOCK_METHOD(void, SetAvailableAudioContexts,
+              (const RawAddress&,
+               const le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>&),
+              (override));
+  MOCK_METHOD(void, EraseAvailableAudioContexts, (const RawAddress&), (override));
 };
 
 }  // namespace bluetooth::le_audio

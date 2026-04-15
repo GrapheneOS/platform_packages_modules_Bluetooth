@@ -20,6 +20,9 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudioPeripheral
 import android.os.Handler
 import android.util.Log
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manages LE Audio peripheral policy, device connections, and stream states.
@@ -35,26 +38,68 @@ class PeripheralPolicyManager(
     private val service: LeAudioPeripheralService,
     private val nativeInterface: LeAudioPeripheralNativeInterface,
     private val handler: Handler,
+    private val adapterService: AdapterService,
 ) {
     @Volatile var activeSinkDevice: BluetoothDevice? = null
     @Volatile var activeSourceDevice: BluetoothDevice? = null
-    val peerStreams: MutableMap<BluetoothDevice, MutableMap<Int, LeAudioStream>> = mutableMapOf()
-    private val allowedStreamTypes: MutableMap<BluetoothDevice, Int> = mutableMapOf()
+    val peerStreams: MutableMap<BluetoothDevice, MutableMap<Int, LeAudioStream>> =
+        ConcurrentHashMap()
+    private val allowedStreamTypes: MutableMap<BluetoothDevice, Int> = ConcurrentHashMap()
     private var audioProxy: AudioProxy? = null
 
+    // Default to all supported stream types enabled
+    private val DEFAULT_ALLOWED_STREAM_TYPES =
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            0
+        } else {
+            BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_VOICE_ASSISTANT or
+                BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING
+        }
+
+    /**
+     * Initializes the allowed stream types for a device. This is used when restoring the state from
+     * persistent storage for bonded devices.
+     *
+     * @param device the remote device
+     * @param streamTypes the bitmask of allowed stream types
+     */
+    fun initStreamTypesEnabled(device: BluetoothDevice, streamTypes: Int) {
+        Log.d(TAG, "initStreamTypesEnabled to $streamTypes for device $device")
+        allowedStreamTypes[device] = streamTypes
+    }
+
     fun setStreamTypesEnabled(device: BluetoothDevice, streamTypes: Int, enabled: Boolean) {
-        val currentStreamTypes = allowedStreamTypes.getOrDefault(device, 0)
         val newStreamTypes =
-            if (enabled) {
-                currentStreamTypes or streamTypes
-            } else {
-                currentStreamTypes and streamTypes.inv()
+            allowedStreamTypes.compute(device) { _, current ->
+                val currentTypes = current ?: DEFAULT_ALLOWED_STREAM_TYPES
+                if (enabled) {
+                    currentTypes or streamTypes
+                } else {
+                    currentTypes and streamTypes.inv()
+                }
+            }!!
+
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+
+        var newContextTypes = 0
+        if (newStreamTypes != 0) {
+            STREAM_TYPE_CONTEXT_MAP.forEach { (streamType, contextTypes) ->
+                if ((newStreamTypes and streamType) != 0) {
+                    contextTypes.forEach { newContextTypes = newContextTypes or it }
+                }
             }
-        allowedStreamTypes[device] = newStreamTypes
+        }
+
+        nativeInterface.setAvailableAudioContexts(device, newContextTypes)
     }
 
     fun getEnabledStreamTypes(device: BluetoothDevice): Int {
-        return allowedStreamTypes.getOrDefault(device, 0)
+        return allowedStreamTypes.getOrDefault(device, DEFAULT_ALLOWED_STREAM_TYPES)
     }
 
     fun setAudioProxy(proxy: AudioProxy) {
@@ -69,10 +114,18 @@ class PeripheralPolicyManager(
     }
 
     fun handleDeviceConnected(device: BluetoothDevice) {
-        peerStreams[device] = mutableMapOf()
+        peerStreams.computeIfAbsent(device) { ConcurrentHashMap() }
     }
 
     fun handleDeviceDisconnected(device: BluetoothDevice) {
+        val sessions = peerStreams.remove(device)
+        val bondState = adapterService.getBondState(device)
+        Log.d(
+            TAG,
+            "Device $device disconnected, bondState: $bondState, " +
+                "cleaning up ${sessions?.size ?: 0} sessions.",
+        )
+
         if (device == activeSinkDevice) {
             val previous = activeSinkDevice
             activeSinkDevice = null
@@ -84,9 +137,28 @@ class PeripheralPolicyManager(
             service.updateActiveSourceDevice(null, previous)
         }
 
-        val sessions = peerStreams.remove(device)
-        Log.d(TAG, "Device $device disconnected, cleaning up ${sessions?.size ?: 0} sessions.")
         audioProxy?.handleDeviceDisconnected(device)
+
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+
+        // Clear data for the disconnecting, non bonded device
+        if (bondState == BluetoothDevice.BOND_NONE) {
+            Log.d(TAG, "handleDeviceDisconnected, removing stream type")
+            allowedStreamTypes.remove(device)
+        }
+    }
+
+    /**
+     * Handles peer device removal. If a device is unbonded and disconnected, its persistent data
+     * (allowed stream types) will be cleared.
+     *
+     * @param device the remote device
+     */
+    fun handleDeviceRemoved(device: BluetoothDevice) {
+        Log.v(TAG, "handleDeviceRemoved: $device")
+        allowedStreamTypes.remove(device)
     }
 
     /**
@@ -124,10 +196,12 @@ class PeripheralPolicyManager(
             "onStreamEnableRequest: Stream type allowed. Processing ${requests.size} requests.",
         )
         // Create stream objects on-demand
-        requests.forEach {
-            val sessions = peerStreams.getOrPut(device) { mutableMapOf() }
+        requests.forEach { request ->
+            val sessions = peerStreams.computeIfAbsent(device) { ConcurrentHashMap() }
             val stream =
-                sessions.getOrPut(it.streamId) { LeAudioStream(device, it.streamId, it.direction) }
+                sessions.computeIfAbsent(request.streamId) {
+                    LeAudioStream(device, request.streamId, request.direction)
+                }
             stream.processEvent(StreamEvent.EnableRequested)
         }
 
@@ -300,7 +374,8 @@ class PeripheralPolicyManager(
 
     private fun isStreamTypeAllowed(device: BluetoothDevice, audioContextType: Int): Boolean {
         val allowedTypes = getEnabledStreamTypes(device)
-        if (allowedTypes == 0) {
+
+        if (!Flags.leaudioPeripheralApiImplImprovement() && allowedTypes == 0) {
             return true
         }
 
@@ -359,6 +434,22 @@ class PeripheralPolicyManager(
                     listOf(CONTEXT_TYPE_VOICE_ASSISTANTS),
                 BluetoothLeAudioPeripheral.STREAM_TYPE_RECORDING to listOf(CONTEXT_TYPE_LIVE),
             )
+
+        /**
+         * Maps an audio context type bitmask to a stream type bitmask.
+         *
+         * @param contextType the audio context type bitmask
+         * @return the corresponding stream type bitmask
+         */
+        fun contextToStreamType(contextType: Int): Int {
+            var streamTypes = 0
+            STREAM_TYPE_CONTEXT_MAP.forEach { (streamType, contextTypeList) ->
+                if (contextTypeList.any { (contextType and it) != 0 }) {
+                    streamTypes = streamTypes or streamType
+                }
+            }
+            return streamTypes
+        }
     }
 }
 

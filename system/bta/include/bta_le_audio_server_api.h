@@ -41,6 +41,7 @@ struct LeAudioServerDependencies {
   std::function<std::shared_ptr<LeAudioServerConfigManager>()> config_manager_factory;
   std::function<std::shared_ptr<Pacs>()> pacs_factory;
   std::function<std::shared_ptr<Ascs>()> ascs_factory;
+
   std::function<std::shared_ptr<AseManager>(std::shared_ptr<Ascs>)> ase_manager_factory;
   std::function<audio::le_audio::IPeripheralAudioSessionFactory*()>
           peripheral_audio_session_factory;
@@ -57,9 +58,12 @@ public:
   static void Initialize(le_audio::LeAudioServerCallbacks* callbacks,
                          std::unique_ptr<LeAudioServerDependencies> dependencies);
   static void Cleanup(void);
+  static bool IsRunning();
   static LeAudioServer* Get(void);
   static void DebugDump(int fd);
   static void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed);
   static void StopStream(const RawAddress& peer_address, uint8_t stream_id);
+  static void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type);
+  static void RemoveDevice(const RawAddress& address);
 };
 }  // namespace bluetooth::le_audio

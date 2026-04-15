@@ -19,6 +19,7 @@
 #include <bind_helpers.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <cstdint>
 #include <memory>
@@ -35,6 +36,8 @@
 #include "bta/le_audio/pacs/pacs.h"
 #include "bta_gatt_api.h"
 #include "bta_le_audio_server_api.h"
+#include "btif/include/btif_config.h"
+#include "btif/include/btif_profile_storage.h"
 #include "hardware/bt_le_audio_server.h"
 #include "hci/controller.h"
 #include "le_audio_server_config_manager.h"
@@ -103,6 +106,9 @@ public:
     ase_manager_->Initialize(config_manager_->GetAscsDescriptor(), this);
 
     event_tracker_ = LeAudioEventTracker::GetLeAudioSinkInstance();
+
+    LoadBondedClients();
+
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "Calling callback OnInitialized");
     callbacks_->OnInitialized();
@@ -250,10 +256,76 @@ public:
       return;
     }
 
+    if (com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      if (get_security_client_interface().BTM_IsBonded(address, BT_TRANSPORT_LE)) {
+        RestoreTrustedClientAvailableAudioContexts(address);
+      } else {
+        log::error("Unexpected, not trusted device: {}", address);
+      }
+    }
+
     callbacks_->OnConnectionStateChanged(address, GattConnectionState::CONNECTED);
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "[{}] Calling callback OnConnectionStateChanged, state: CONNECTED",
                             address);
+  }
+
+  void LoadBondedClients() {
+    log::verbose("");
+    for (auto const& addr : btif_config_get_paired_devices()) {
+      RestoreTrustedClientAvailableAudioContexts(addr);
+    }
+  }
+
+  void RestoreTrustedClientAvailableAudioContexts(const RawAddress& address) {
+    uint16_t sink_contexts_value = 0x0000;
+    uint16_t sink_contexts_value_notified = 0x0000;
+    uint16_t source_contexts_value = 0x0000;
+    uint16_t source_contexts_value_notified = 0x0000;
+
+    bool has_sink = btif_storage_get_leaudio_peripheral_sink_available_context_types(
+            address, sink_contexts_value);
+    bool has_source = btif_storage_get_leaudio_peripheral_source_available_context_types(
+            address, source_contexts_value);
+
+    if (!has_sink && !has_source) {
+      log::verbose("Skip device {} - missing available audio context value storage.", address);
+      return;
+    }
+    if (!btif_storage_get_leaudio_peripheral_sink_available_context_types_notified(
+                address, sink_contexts_value_notified)) {
+      log::warn("Failed loading sink_contexts_value_notified");
+    }
+    if (!btif_storage_get_leaudio_peripheral_source_available_context_types_notified(
+                address, source_contexts_value_notified)) {
+      log::warn("Failed loading source_context_value_notified");
+    }
+
+    const auto contexts_set = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>{
+            .sink = le_audio::types::AudioContexts(sink_contexts_value),
+            .source = le_audio::types::AudioContexts(source_contexts_value),
+    };
+    const auto contexts_notified =
+            le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>{
+                    .sink = le_audio::types::AudioContexts(sink_contexts_value_notified),
+                    .source = le_audio::types::AudioContexts(source_contexts_value_notified),
+            };
+
+    if (contexts_set != contexts_notified) {
+      if (pacs_->UpdateAvailableAudioContexts(address, contexts_set)) {
+        log::verbose("Store the notified available context of {} for: {}",
+                     contexts_set.sink.to_string(), address);
+        // Store the last notified available audio contexts
+        btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(
+                address, contexts_set.sink.value());
+        btif_storage_set_leaudio_peripheral_source_available_context_types_notified(
+                address, contexts_set.source.value());
+      }
+    }
+
+    config_manager_->SetAvailableAudioContexts(address, contexts_set);
+    callbacks_->OnRestoreAvailableAudioContexts(address, contexts_set.sink.value(),
+                                                contexts_set.source.value());
   }
 
   void OnClientDisconnected(const RawAddress& address) override {
@@ -678,6 +750,51 @@ public:
     ase_manager_->ReleaseAse(peer_address, ase_id);
   }
 
+  void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) {
+    auto contexts = le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>{
+            .sink = le_audio::types::AudioContexts(context_type),
+            .source = le_audio::types::AudioContexts(context_type),
+    };
+    SetAvailableAudioContexts(peer_address, contexts);
+  }
+
+  void SetAvailableAudioContexts(
+          const RawAddress& peer_address,
+          const le_audio::types::BidirectionalPair<le_audio::types::AudioContexts>& contexts) {
+    config_manager_->SetAvailableAudioContexts(peer_address, contexts);
+
+    // Store the last set available audio contexts
+    log::verbose("Store the set available context of {} for: {}", contexts.sink.to_string(),
+                 peer_address);
+    btif_storage_set_leaudio_peripheral_sink_available_context_types(peer_address,
+                                                                     contexts.sink.value());
+    btif_storage_set_leaudio_peripheral_source_available_context_types(peer_address,
+                                                                       contexts.source.value());
+
+    auto was_notified = pacs_->UpdateAvailableAudioContexts(peer_address, contexts);
+    if (was_notified) {
+      log::debug("Store the notified available context of {} for: {}", contexts.sink.to_string(),
+                 peer_address);
+      // Store the last notified available audio contexts
+      btif_storage_set_leaudio_peripheral_sink_available_context_types_notified(
+              peer_address, contexts.sink.value());
+      btif_storage_set_leaudio_peripheral_source_available_context_types_notified(
+              peer_address, contexts.source.value());
+    }
+  }
+
+  void RemoveDevice(const RawAddress& peer_address) {
+    log::verbose("device: {}", peer_address);
+
+    // Erase the currently set available context entry in the config manager
+    config_manager_->EraseAvailableAudioContexts(peer_address);
+    callbacks_->OnDeviceRemoved(peer_address);
+
+    // Erase persistent storage for the available audio contexts
+    log::debug("Erase the notified available context for: {}", peer_address);
+    btif_storage_erase_all_leaudio_peripheral_available_context_types(peer_address);
+  }
+
 private:
   le_audio::LeAudioServerCallbacks* callbacks_;
 
@@ -697,6 +814,8 @@ private:
 };
 
 }  // namespace
+
+bool LeAudioServer::IsRunning() { return instance != nullptr; }
 
 LeAudioServer* LeAudioServer::Get() {
   log::assert_that(instance != nullptr, "assert failed: instance != nullptr");
@@ -724,6 +843,7 @@ void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks* callbacks,
   auto session_factory = dependencies->peripheral_audio_session_factory();
   auto provider_factory = dependencies->peripheral_audio_provider_factory();
 
+  // TODO: Pass the releasing methods as well: pacs_disposer
   instance = new LeAudioServerImpl(callbacks, config_provider, pacs, ascs, ase_manager,
                                    get_main_thread(), session_factory, provider_factory);
   instance->Initialize();
@@ -738,6 +858,19 @@ void LeAudioServer::ConfirmStreamStartRequest(const RawAddress& peer_address, bo
 void LeAudioServer::StopStream(const RawAddress& peer_address, uint8_t ase_id) {
   if (instance) {
     instance->StopStream(peer_address, ase_id);
+  }
+}
+
+void LeAudioServer::SetAvailableAudioContexts(const RawAddress& peer_address,
+                                              uint16_t context_type) {
+  if (instance) {
+    instance->SetAvailableAudioContexts(peer_address, context_type);
+  }
+}
+
+void LeAudioServer::RemoveDevice(const RawAddress& peer_address) {
+  if (instance) {
+    instance->RemoveDevice(peer_address);
   }
 }
 
