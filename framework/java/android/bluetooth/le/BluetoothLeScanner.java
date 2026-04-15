@@ -107,6 +107,15 @@ public final class BluetoothLeScanner {
         mHandler = new Handler(Looper.getMainLooper());
     }
 
+    /** Cleans up scan clients. Should be called when bluetooth is down. */
+    @Hide
+    @RequiresNoPermission
+    public void cleanup() {
+        synchronized (mScanClients) {
+            mScanClients.clear();
+        }
+    }
+
     /**
      * Start Bluetooth LE scan with default parameters and no filters. The scan results will be
      * delivered through {@code callback}. For unfiltered scans, scanning is stopped on screen off
@@ -482,32 +491,6 @@ public final class BluetoothLeScanner {
         }
     }
 
-    /**
-     * Start truncated scan.
-     *
-     * @removed this is not used anywhere
-     */
-    @Hide
-    @Deprecated
-    @SystemApi
-    @RequiresBluetoothScanPermission
-    @RequiresPermission(BLUETOOTH_SCAN)
-    public void startTruncatedScan(
-            List<TruncatedFilter> truncatedFilters,
-            ScanSettings settings,
-            final ScanCallback callback) {
-        Log.wtf(TAG, "startTruncatedScan is deprecated and not supported; Will be removed soon");
-    }
-
-    /** Cleans up scan clients. Should be called when bluetooth is down. */
-    @Hide
-    @RequiresNoPermission
-    public void cleanup() {
-        synchronized (mScanClients) {
-            mScanClients.clear();
-        }
-    }
-
     /** Scan interface callbacks */
     private final class CallbackWrapper extends IScannerCallback.Stub {
         @NonNull private final ScanCallback mCallback;
@@ -603,5 +586,19 @@ public final class BluetoothLeScanner {
                     && mAdapter.isHardwareTrackingFiltersAvailable());
         }
         return true;
+    }
+
+    /**
+     * Start truncated scan.
+     *
+     * @removed this is not used anywhere
+     */
+    @Hide
+    @Deprecated
+    @SystemApi
+    @RequiresBluetoothScanPermission
+    @RequiresPermission(BLUETOOTH_SCAN)
+    public void startTruncatedScan(List<TruncatedFilter> a, ScanSettings b, final ScanCallback c) {
+        Log.wtf(TAG, "startTruncatedScan is deprecated and not supported; Will be removed soon");
     }
 }
