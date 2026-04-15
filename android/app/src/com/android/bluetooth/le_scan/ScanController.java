@@ -633,7 +633,9 @@ public class ScanController {
             return;
         }
         if (status != ScanCallback.NO_ERROR) {
-            callbackToApp(app.getCallback(), (cb) -> cb.onError(status));
+            callbackToApp(
+                    app.getCallback(),
+                    (cb) -> cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED));
             unregisterScanner(scannerId);
             return;
         }
