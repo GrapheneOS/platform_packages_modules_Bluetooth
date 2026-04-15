@@ -37,12 +37,15 @@ import org.mockito.Mockito.doNothing
 import org.mockito.Mockito.inOrder
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 /** Test cases for [PeriodicScanManager]. */
@@ -245,6 +248,50 @@ class PeriodicScanManagerTest {
         periodicScanManager.transferSetInfo(device, 1, 2, callback)
         periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
         verify(callback).onSyncTransferred(eq(device), eq(0))
+    }
+
+    @Test
+    fun onSyncTransferredCallback_removesPendingTransfer() {
+        periodicScanManager.transferSetInfo(device, 0, 1, callback)
+
+        // Trigger the callback twice
+        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+
+        // Verify the callback was only notified once, indicating removal after the first trigger
+        verify(callback, times(1)).onSyncTransferred(eq(device), eq(0))
+    }
+
+    @Test
+    fun transferSetInfo_sameAddress_multipleUpdates_singleCallbackToLatest() {
+        val callbacks = Array(6) { mock<IPeriodicAdvertisingCallback>() }
+        val binders = Array(6) { mock<IBinder>() }
+
+        for (i in callbacks.indices) {
+            doReturn(binders[i]).whenever(callbacks[i]).asBinder()
+            doNothing().whenever(binders[i]).linkToDeath(any(), eq(0))
+        }
+
+        // Register multiple transfers for the same device address
+        for (cb in callbacks) {
+            periodicScanManager.transferSetInfo(device, 0, 1, cb)
+        }
+
+        clearInvocations(*callbacks)
+
+        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+
+        // Verify that only the most recently registered callback was notified
+        for (i in 0 until callbacks.size - 1) {
+            verify(callbacks[i], never()).onSyncTransferred(any(), any())
+        }
+        verify(callbacks.last()).onSyncTransferred(eq(device), eq(0))
+
+        // Trigger again and ensure no more interactions occur
+        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        for (cb in callbacks) {
+            verifyNoMoreInteractions(cb)
+        }
     }
 
     private fun registerSyncAndGetHandle(useScanResult: Boolean = false): Int {
