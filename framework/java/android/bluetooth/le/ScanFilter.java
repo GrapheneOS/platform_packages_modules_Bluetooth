@@ -315,6 +315,8 @@ public final class ScanFilter implements Parcelable {
                         }
                         builder.setAdvertisingDataTypeWithData(
                                 advertisingDataType, advertisingData, advertisingDataMask);
+                    } else if (advertisingDataType >= 0) {
+                        builder.setAdvertisingDataType(advertisingDataType);
                     }
 
                     if (in.readInt() == 1) {
@@ -658,12 +660,24 @@ public final class ScanFilter implements Parcelable {
 
         // Advertising data type match
         if (mAdvertisingDataType > 0) {
-            byte[] advertisingData = scanRecord.getAdvertisingDataMap().get(mAdvertisingDataType);
-            if (advertisingData == null
-                    || !matchesPartialData(
-                            mAdvertisingData, mAdvertisingDataMask, advertisingData)) {
+            // If packet doesn't contain this type, it means no match
+            if (!scanRecord.getAdvertisingDataMap().containsKey(mAdvertisingDataType)) {
                 return false;
             }
+
+            // If and only if we provided a specific data to match, check it
+            if (mAdvertisingData != null) {
+                byte[] advertisingData =
+                        scanRecord.getAdvertisingDataMap().get(mAdvertisingDataType);
+                if (advertisingData == null
+                        || !matchesPartialData(
+                                mAdvertisingData, mAdvertisingDataMask, advertisingData)) {
+                    return false;
+                }
+            }
+            // If we didn't provide a specific data to match, it means we are only interested in
+            // advertising data type match only. Therefore, regardless of the actual data, we have a
+            // match.
         }
 
         // Transport Discovery data match
