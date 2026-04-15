@@ -165,17 +165,6 @@ public class BluetoothOppService extends ProfileService
     private static final String INVISIBLE =
             BluetoothShare.VISIBILITY + "=" + BluetoothShare.VISIBILITY_HIDDEN;
 
-    private static final String WHERE_INBOUND_SUCCESS =
-            BluetoothShare.DIRECTION
-                    + "="
-                    + BluetoothShare.DIRECTION_INBOUND
-                    + " AND "
-                    + BluetoothShare.STATUS
-                    + "="
-                    + BluetoothShare.STATUS_SUCCESS
-                    + " AND "
-                    + INVISIBLE;
-
     private static final String WHERE_CONFIRM_PENDING_INBOUND =
             BluetoothShare.DIRECTION
                     + "="
@@ -1141,14 +1130,14 @@ public class BluetoothOppService extends ProfileService
                                     null);
             Log.v(TAG, "Deleted shares, number = " + delNum);
 
-            // Keep the latest inbound and successful shares.
+            // Keep the latest shares.
             Cursor cursor =
                     BluetoothMethodProxy.getInstance()
                             .contentResolverQuery(
                                     contentResolver,
                                     BluetoothShare.CONTENT_URI,
                                     new String[] {BluetoothShare._ID},
-                                    WHERE_INBOUND_SUCCESS,
+                                    null,
                                     null,
                                     BluetoothShare._ID); // sort by id
             if (cursor == null) {
@@ -1168,7 +1157,7 @@ public class BluetoothOppService extends ProfileService
                                             BluetoothShare.CONTENT_URI,
                                             BluetoothShare._ID + " < " + id,
                                             null);
-                    Log.v(TAG, "Deleted old inbound success share: " + delNum);
+                    Log.v(TAG, "Deleted old share: " + delNum);
                 }
             }
             cursor.close();
