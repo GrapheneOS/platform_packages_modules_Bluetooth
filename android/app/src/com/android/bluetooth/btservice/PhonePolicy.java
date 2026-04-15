@@ -974,6 +974,14 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
             Log.w(TAG, log + "uuids is null");
             return;
         }
+
+        if (com.android.bluetooth.beta.flags.Flags.lifecyclePreventProcessingPolicyBeforeReady()) {
+            if (mAdapterService.getState() != State.ON) {
+                Log.w(TAG, log + "Adapter is not ON, won't process init profile priorities");
+                return;
+            }
+        }
+
         int bondState = mAdapterService.getBondState(device);
         if (bondState != BluetoothDevice.BOND_NONE) {
             Log.d(TAG, log + "Services discovered. bondState=" + bondStateToString(bondState));
