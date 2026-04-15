@@ -21,6 +21,8 @@ import static android.Manifest.permission.BLUETOOTH_SCAN;
 import static android.Manifest.permission.UPDATE_DEVICE_STATS;
 import static android.bluetooth.BluetoothUtils.executeFromBinder;
 import static android.bluetooth.BluetoothUtils.logRemoteException;
+import static android.bluetooth.le.ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED;
+import static android.bluetooth.le.ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
@@ -511,9 +513,8 @@ public final class BluetoothLeScanner {
                     });
         }
 
-        @Hide
         @Override
-        public synchronized void onScanResult(final ScanResult scanResult) {
+        public void onScanResult(final ScanResult scanResult) {
             Attributable.setAttributionSource(scanResult, mSource);
             if (VDBG) {
                 Log.d(TAG, "onScanResult(): " + scanResult.toString());
@@ -530,7 +531,7 @@ public final class BluetoothLeScanner {
         }
 
         @Override
-        public synchronized void onBatchScanResults(final List<ScanResult> results) {
+        public void onBatchScanResults(final List<ScanResult> results) {
             Attributable.setAttributionSource(results, mSource);
             executeIfRegistered(() -> mCallback.onBatchScanResults(results));
         }
@@ -550,13 +551,11 @@ public final class BluetoothLeScanner {
         }
 
         @Override
-        public synchronized void onError(int error) {
+        public void onError(@ScanCallback.ScanFailed int error) {
             executeIfRegistered(
                     () -> {
-                        if (error == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
-                                || error
-                                        == ScanCallback
-                                                .SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
+                        if (error == SCAN_FAILED_SCANNING_TOO_FREQUENTLY
+                                || error == SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
                             Log.e(TAG, "onError(): Unregistering the app");
                             mScanClients.remove(mCallback);
                         } else if (VDBG) {
@@ -564,7 +563,7 @@ public final class BluetoothLeScanner {
                         }
 
                         // If scanning too frequently, don't report anything to the app.
-                        if (error != ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+                        if (error != SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
                             mCallback.onScanFailed(error);
                         }
                     });
