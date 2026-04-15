@@ -36,12 +36,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.Mockito.any
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnitRunner
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
@@ -424,5 +424,89 @@ class PeripheralPolicyManagerTest {
         Assert.assertNull(policyManager.activeSourceDevice)
         verify(service).updateActiveSinkDevice(null, testDevice1)
         verify(service).updateActiveSourceDevice(null, testDevice1)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testActiveStreamReporting_notifiesOnStartAndStop() {
+        // Setup a stream request
+        val requests =
+            listOf(
+                StreamStartRequestInfo(
+                    streamId = 1,
+                    direction = StreamDirection.SINK,
+                    audioContextType = CONTEXT_TYPE_MEDIA,
+                    codecId = CodecId(0, 0, 0),
+                    sampleRate = 48000,
+                )
+            )
+        policyManager.onStreamEnableRequest(testDevice1, requests)
+
+        // Start the stream
+        policyManager.onStreamStarted(testDevice1, 1, CONTEXT_TYPE_MEDIA)
+
+        // Verify notification
+        verify(service)
+            .notifyStreamTypesChanged(testDevice1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
+
+        // Stop the stream
+        policyManager.onStreamStopped(testDevice1, 1)
+
+        // Verify notification of 0 (no more active streams) and removal
+        verify(service).notifyStreamTypesChanged(testDevice1, 0)
+        Assert.assertFalse(policyManager.peerStreams[testDevice1]?.containsKey(1) ?: false)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun onStreamMetadataUpdated_updatesContextAndNotifiesService() {
+        // Setup: testDevice1 has an active stream with GAME context
+        val streamId = 1
+        val stream = LeAudioStream(testDevice1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
+        stream.processEvent(StreamEvent.EnableRequested)
+        stream.processEvent(StreamEvent.StreamStarted)
+        policyManager.peerStreams[testDevice1] = mutableMapOf(streamId to stream)
+
+        // Action: Metadata is updated to MEDIA context
+        val newContext = CONTEXT_TYPE_MEDIA
+        policyManager.onStreamMetadataUpdated(testDevice1, streamId, newContext)
+
+        // Verification: Stream context is updated
+        val updatedStream = policyManager.peerStreams[testDevice1]?.get(streamId)
+        Assert.assertNotNull(updatedStream)
+        Assert.assertEquals(newContext, updatedStream?.audioContextType)
+
+        // Verification: Service is notified of the new active stream type
+        verify(service)
+            .notifyStreamTypesChanged(testDevice1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun onStreamMetadataUpdated_withDisallowedType_stopsStream() {
+        // Setup: testDevice1 has an active stream
+        val streamId = 1
+        val stream = LeAudioStream(testDevice1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
+        stream.processEvent(StreamEvent.EnableRequested)
+        stream.processEvent(StreamEvent.StreamStarted)
+        policyManager.peerStreams[testDevice1] = mutableMapOf(streamId to stream)
+
+        // Disable MEDIA stream type for the device
+        policyManager.setStreamTypesEnabled(
+            testDevice1,
+            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
+            false,
+        )
+
+        // Action: Metadata is updated to MEDIA context, which is now disallowed
+        val newContext = CONTEXT_TYPE_MEDIA
+        policyManager.onStreamMetadataUpdated(testDevice1, streamId, newContext)
+
+        // Verification: Stream is stopped, context is not updated, and no notification is sent
+        verify(nativeInterface).stopStream(testDevice1, streamId)
+        val updatedStream = policyManager.peerStreams[testDevice1]?.get(streamId)
+        Assert.assertNotNull(updatedStream)
+        Assert.assertEquals(CONTEXT_TYPE_GAME, updatedStream?.audioContextType) // Unchanged
+        verify(service, never()).notifyStreamTypesChanged(any(), any())
     }
 }

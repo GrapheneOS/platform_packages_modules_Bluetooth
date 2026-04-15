@@ -170,6 +170,23 @@ constructor(
         return policyManager.getEnabledStreamTypes(device)
     }
 
+    fun notifyStreamTypesChanged(device: BluetoothDevice, streamTypes: Int) {
+        val count = leAudioPeripheralCallbacks.beginBroadcast()
+        try {
+            for (index in 0 until count) {
+                try {
+                    leAudioPeripheralCallbacks
+                        .getBroadcastItem(index)
+                        .onStreamTypesChanged(device, streamTypes)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error calling onStreamTypesChanged", e)
+                }
+            }
+        } finally {
+            leAudioPeripheralCallbacks.finishBroadcast()
+        }
+    }
+
     fun handleNativeEventNativeInitialized() {
         leAudioPeripheralNativeIsInitialized = true
     }
@@ -219,8 +236,14 @@ constructor(
     }
 
     fun onStreamStopped(device: BluetoothDevice, streamId: Int) {
-        policyManager.onStreamStopped(device, streamId)
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            policyManager.onStreamStopped(device, streamId)
+            audioProxy.onStreamStopped(device, streamId)
+            return
+        }
+
         audioProxy.onStreamStopped(device, streamId)
+        policyManager.onStreamStopped(device, streamId)
     }
 
     /**

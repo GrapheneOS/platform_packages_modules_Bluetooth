@@ -299,6 +299,12 @@ class PeripheralPolicyManager(
 
     fun onStreamStarted(device: BluetoothDevice, streamId: Int, audioContextType: Int) {
         peerStreams[device]?.get(streamId)?.processEvent(StreamEvent.StreamStarted)
+
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+
+        notifyActiveStreamTypes(device)
     }
 
     fun onStreamStopped(device: BluetoothDevice, streamId: Int) {
@@ -315,6 +321,30 @@ class PeripheralPolicyManager(
             activeSourceDevice = null
             service.updateActiveSourceDevice(null, previous)
         }
+
+        if (!Flags.leaudioPeripheralApiImplImprovement()) {
+            return
+        }
+
+        peerStreams[device]?.remove(streamId)
+        notifyActiveStreamTypes(device)
+    }
+
+    private fun notifyActiveStreamTypes(device: BluetoothDevice) {
+        var activeTypes = 0
+        val activeContexts =
+            peerStreams[device]
+                ?.values
+                ?.filter { it.currentState == LeAudioStream.State.ACTIVE }
+                ?.map { it.audioContextType }
+                ?.toSet() ?: emptySet()
+
+        STREAM_TYPE_CONTEXT_MAP.forEach { (streamType, contextTypes) ->
+            if (activeContexts.any { contextTypes.contains(it) }) {
+                activeTypes = activeTypes or streamType
+            }
+        }
+        service.notifyStreamTypesChanged(device, activeTypes)
     }
 
     fun onStreamMetadataUpdated(device: BluetoothDevice, streamId: Int, audioContextType: Int) {
@@ -329,6 +359,7 @@ class PeripheralPolicyManager(
         }
 
         peerStreams[device]?.get(streamId)?.run { this.audioContextType = highestPriorityContext }
+        notifyActiveStreamTypes(device)
     }
 
     private fun getHighestPriorityContext(contextType: Int): Int {

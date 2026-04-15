@@ -18,7 +18,9 @@ package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.IBluetoothLeAudioPeripheralCallback
 import android.media.AudioManager
+import android.os.IBinder
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
@@ -201,6 +203,35 @@ class LeAudioPeripheralServiceTest {
         assertThat(service.getConnectionState(device1)).isEqualTo(BluetoothProfile.STATE_CONNECTED)
         assertThat(service.getConnectionState(device2))
             .isEqualTo(BluetoothProfile.STATE_DISCONNECTED)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testNotifyStreamTypesChanged_broadcastsToCallbacks() {
+        val callback: IBluetoothLeAudioPeripheralCallback = mock()
+        val binder: IBinder = mock()
+        doReturn(binder).whenever(callback).asBinder()
+
+        service.registerCallback(callback)
+
+        val streamTypes = 0x01
+        service.notifyStreamTypesChanged(device1, streamTypes)
+
+        verify(callback).onStreamTypesChanged(device1, streamTypes)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun testOnStreamStopped_callsAudioProxyBeforePolicyManager() {
+        val mockAudioProxy: AudioProxy = mock()
+        service.setAudioProxyForTesting(mockAudioProxy)
+        service.setPolicyManagerForTesting(mockPolicyManager)
+
+        service.onStreamStopped(device1, 1)
+
+        val inOrder = org.mockito.kotlin.inOrder(mockAudioProxy, mockPolicyManager)
+        inOrder.verify(mockAudioProxy).onStreamStopped(device1, 1)
+        inOrder.verify(mockPolicyManager).onStreamStopped(device1, 1)
     }
 
     @Test
