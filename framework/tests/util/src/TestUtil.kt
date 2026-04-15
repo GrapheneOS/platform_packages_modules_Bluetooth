@@ -49,8 +49,8 @@ object TestUtil {
      * @return true if BLE is supported, false otherwise
      */
     @JvmStatic
-    fun isBleSupported(context: Context) =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
+    fun Context.isBleSupported() =
+        packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
     /**
      * Check if this is an automotive device
