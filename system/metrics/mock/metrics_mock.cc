@@ -161,6 +161,15 @@ void LogMetricSmpPairingEvent(const hci::Address& address, uint16_t smp_cmd,
   }
 }
 
+void LogMetricBluetoothPairingTypeEvent(const hci::Address& address, int transport,
+                                        const PairingType& pairing_type, bool is_ctkd, bool success,
+                                        uint8_t fail_reason) {
+  if (metricsInstance) {
+    metricsInstance->LogMetricBluetoothPairingTypeEvent(address, transport, pairing_type, is_ctkd,
+                                                        success, fail_reason);
+  }
+}
+
 void LogMetricClassicPairingEvent(const hci::Address& address, uint16_t handle, uint32_t hci_cmd,
                                   uint16_t hci_event, uint16_t cmd_status, uint16_t reason_code,
                                   int64_t event_value) {
@@ -285,13 +294,13 @@ void LogMetricLeAudioConnectionSessionReported(
         const std::vector<bool>& is_gmap_active) {
   if (metricsInstance) {
     LeAudioMetricsCodecInfoVector codec_info = {
-        .codec_format = codec_format,
-        .vendor_company_id = vendor_company_id,
-        .vendor_codec_id = vendor_codec_id,
-        .sink_sampling_frequency_hz = sink_sampling_frequency_hz,
-        .source_sampling_frequency_hz = source_sampling_frequency_hz,
-        .is_dsa_active = is_dsa_active,
-        .is_gmap_active = is_gmap_active,
+            .codec_format = codec_format,
+            .vendor_company_id = vendor_company_id,
+            .vendor_codec_id = vendor_codec_id,
+            .sink_sampling_frequency_hz = sink_sampling_frequency_hz,
+            .source_sampling_frequency_hz = source_sampling_frequency_hz,
+            .is_dsa_active = is_dsa_active,
+            .is_gmap_active = is_gmap_active,
     };
     metricsInstance->LogMetricLeAudioConnectionSessionReported(
             group_size, group_metric_id, connection_duration_nanos, device_connecting_offset_nanos,

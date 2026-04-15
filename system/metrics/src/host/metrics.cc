@@ -35,6 +35,10 @@ void LogMetricClassicPairingEvent(const Address& /* address */, uint16_t /* hand
                                   uint16_t /* cmd_status */, uint16_t /* reason_code */,
                                   int64_t /* event_value */) {}
 
+void LogMetricBluetoothPairingTypeEvent(const hci::Address& /* address */, int /* transport */,
+                                        const PairingType& /* pairing_type */, bool /* is_ctkd */,
+                                        bool /* success */, uint8_t /* fail_reason */) {}
+
 void LogMetricSocketConnectionState(
         const Address& /* address */, int /* port */, int /* type */,
         android::bluetooth::SocketConnectionstateEnum /* connection_state */,

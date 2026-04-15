@@ -566,6 +566,24 @@ static void wipe_le_audio_metadata_cache_for_pairing_device() {
   metadata_cb.le_audio_cache.extract(pairing_cb.bd_addr);
 }
 
+static void clear_pairing_cb() {
+  log::info("clearing btif pairing_cb");
+
+  if (!pairing_cb.bd_addr.IsEmpty()) {
+    bool is_success = (pairing_cb.state == BT_BOND_STATE_BONDED);
+    tBT_TRANSPORT transport = pairing_cb.is_le_only ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
+
+    bluetooth::metrics::LogMetricBluetoothPairingTypeEvent(pairing_cb.bd_addr, transport,
+                                                       pairing_cb.pairing_type,
+                                                       pairing_cb.is_ctkd,
+                                                       is_success,
+                                                       pairing_cb.fail_reason);
+  }
+
+  wipe_le_audio_metadata_cache_for_pairing_device();
+  pairing_cb = {};
+}
+
 static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
                                tBT_TRANSPORT transport, bt_bond_state_t state,
                                PairingType pairing_type = kPairingTypeNone) {
@@ -684,9 +702,7 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
     pairing_cb.state = state;
     pairing_cb.bd_addr = bd_addr;
   } else {
-    log::debug("clearing btif pairing_cb");
-    wipe_le_audio_metadata_cache_for_pairing_device();
-    pairing_cb = {};
+    clear_pairing_cb();
   }
 }
 
@@ -2111,9 +2127,7 @@ static void btif_on_service_discovery_results(RawAddress bd_addr,
     if (!skip_reporting_wait_for_le) {
       // Both SDP and bonding are done, clear pairing control block in case
       // it is not already cleared
-      wipe_le_audio_metadata_cache_for_pairing_device();
-      pairing_cb = {};
-      log::debug("clearing btif pairing_cb");
+      clear_pairing_cb();
     }
   }
 
@@ -2159,9 +2173,7 @@ static void btif_on_gatt_results(RawAddress bd_addr, std::vector<bluetooth::Uuid
       if (pairing_cb.sdp_over_classic != btif_dm_pairing_cb_t::ServiceDiscoveryState::SCHEDULED) {
         // Both SDP and bonding are either done, or not scheduled,
         // we are safe to clear the service discovery part of CB.
-        log::debug("clearing pairing_cb");
-        wipe_le_audio_metadata_cache_for_pairing_device();
-        pairing_cb = {};
+        clear_pairing_cb();
       }
 
       if (lea_supported) {
@@ -2434,8 +2446,7 @@ void BTIF_dm_enable(const std::string local_name) {
     }
   }
   /* clear control blocks */
-  wipe_le_audio_metadata_cache_for_pairing_device();
-  pairing_cb = {};
+  clear_pairing_cb();
   pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
 
   btif_add_local_irk_to_resolving_list();

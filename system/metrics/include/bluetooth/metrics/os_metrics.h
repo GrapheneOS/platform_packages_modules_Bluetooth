@@ -27,6 +27,7 @@
 
 #include <vector>
 
+#include <hardware/bluetooth.h>
 #include "btif/include/btif_bqr.h"
 #include "hci/address.h"
 
@@ -392,5 +393,19 @@ void LogGattOffloadSessionStateChanged(const hci::Address& address, int32_t sess
                                        int64_t session_duration_ms,
                                        android::bluetooth::gatt::GattOffloadErrorEnum error_code,
                                        int32_t uid, const std::string& attribution_tag);
+
+/**
+ * Logs Bluetooth pairing type metrics.
+ *
+ * @param address address of the remote device
+ * @param transport transport used for pairing
+ * @param pairing_type contains the pairing algorithm and variant used
+ * @param is_ctkd whether cross-transport key derivation was used
+ * @param success whether the pairing was successful
+ * @param fail_reason the reason for failure, if any
+ */
+void LogMetricBluetoothPairingTypeEvent(const hci::Address& address, int transport,
+                                        const PairingType& pairing_type, bool is_ctkd, bool success,
+                                        uint8_t fail_reason);
 
 }  // namespace bluetooth::metrics

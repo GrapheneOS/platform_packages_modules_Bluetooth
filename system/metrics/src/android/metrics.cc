@@ -235,6 +235,80 @@ void LogA2dpSessionReported(const hci::Address& address, const A2dpSession& sess
 void LogMetricHfpPacketLossStats(const Address& /* address */, int /* num_decoded_frames */,
                                  double /* packet_loss_ratio */, uint16_t /* codec_type */) {}
 
+void LogMetricBluetoothPairingTypeEvent(const hci::Address& address, int transport,
+                                        const PairingType& pairing_type, bool is_ctkd, bool success,
+                                        uint8_t fail_reason) {
+  int pairing_algorithm_metric;
+  switch (pairing_type.algorithm) {
+    case PairingAlgorithm::NONE:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_NONE;
+      break;
+    case PairingAlgorithm::LE_LEGACY:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_LE_LEGACY;
+      break;
+    case PairingAlgorithm::BREDR_LEGACY:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_BREDR_LEGACY;
+      break;
+    case PairingAlgorithm::SSP:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_SSP;
+      break;
+    case PairingAlgorithm::SC:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_SC;
+      break;
+    default:
+      pairing_algorithm_metric = android::bluetooth::PAIRING_ALGORITHM_UNKNOWN;
+      break;
+  }
+
+  int pairing_method_metric;
+  if (pairing_type.algorithm == PairingAlgorithm::BREDR_LEGACY) {
+    switch (pairing_type.legacy_variant) {
+      case LegacyPairingVariant::PIN:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PIN;
+        break;
+      case LegacyPairingVariant::PIN_16:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PIN_16;
+        break;
+      default:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_UNKNOWN;
+        break;
+    }
+  } else {
+    switch (pairing_type.variant) {
+      case PairingVariant::PASSKEY_ENTRY:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PASSKEY_ENTRY;
+        break;
+      case PairingVariant::CONSENT:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_CONSENT;
+        break;
+      case PairingVariant::PASSKEY_NOTIFICATION:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PASSKEY_NOTIFICATION;
+        break;
+      case PairingVariant::PARTICIPATION:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PARTICIPATION;
+        break;
+      case PairingVariant::PASSKEY_CONFIRMATION:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_PASSKEY_CONFIRMATION;
+        break;
+      default:
+        pairing_method_metric = android::bluetooth::PAIRING_VARIANT_UNKNOWN;
+        break;
+    }
+  }
+
+  int metric_id = 0;
+  if (!address.IsEmpty()) {
+    metric_id = MetricIdManager::GetInstance().AllocateId(address);
+  }
+
+  int ret = stats_write(BLUETOOTH_PAIRING_TYPE_EVENT_REPORTED, byteField, transport,
+                        pairing_algorithm_metric, pairing_method_metric, is_ctkd, success,
+                        fail_reason, metric_id);
+  if (ret < 0) {
+    log::warn("Failed to log Bluetooth pairing type event, error {}", ret);
+  }
+}
+
 void LogMetricSmpPairingEvent(const Address& address, uint16_t smp_cmd,
                               android::bluetooth::DirectionEnum direction,
                               uint16_t smp_fail_reason) {
