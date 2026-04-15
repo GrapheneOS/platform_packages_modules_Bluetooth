@@ -104,6 +104,15 @@ protected:
   }
 
   MockBtmLeCallback mock_le_callback_;
+
+  void SetupDeviceForAuthReq(BtmDevice* p_device, PairingAlgorithm algo) {
+    BtmSecurity::Get().link_spec_.addrt.bda = RawAddress::kAny;  // Not pairing
+    p_device->role_central = false;
+    p_device->sec_rec.sec_flags |= BTM_SEC_LE_LINK_KEY_KNOWN;
+    p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_PENC;
+    p_device->sec_rec.le_link = tSECURITY_STATE::AUTHENTICATING;
+    p_device->sec_rec.ble_pairing_algorithm = algo;
+  }
 };
 
 TEST_F(StackBtmBleSecTest, btm_ble_user_confirmation_req_pairing_state_busy_without_flag) {
@@ -306,3 +315,51 @@ INSTANTIATE_TEST_SUITE_P(
         ::testing::Combine(::testing::Values(BTM_PAIR_STATE_IDLE, BTM_PAIR_STATE_GET_REM_NAME),
                            ::testing::Bool(),
                            ::testing::Values(BT_TRANSPORT_LE, BT_TRANSPORT_BR_EDR)));
+
+TEST_F(StackBtmBleSecTest, btm_ble_io_capabilities_req_sc_only_flag_true_paired_with_sc) {
+  set_com_android_bluetooth_flags_use_pairing_algo_for_sc(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  SetupDeviceForAuthReq(p_device, PairingAlgorithm::SC);
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.io_req.auth_req = 0;
+  smp_data.io_req.oob_data = SMP_OOB_NONE;
+  smp_data.io_req.io_cap = BtIoCap::NO_INPUT_NO_OUTPUT;
+
+  EXPECT_CALL(mock_le_callback_,
+              Callback(static_cast<tBTM_LE_EVT>(BTM_LE_IO_REQ_EVT), bd_addr, _))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  btm_proc_smp_cback(SMP_IO_CAP_REQ_EVT, bd_addr, &smp_data);
+
+  // Verify that BTM_LE_AUTH_REQ_SC_ONLY is set
+  EXPECT_TRUE(smp_data.io_req.auth_req & BTM_LE_AUTH_REQ_SC_ONLY);
+}
+
+TEST_F(StackBtmBleSecTest, btm_ble_io_capabilities_req_sc_only_flag_true_paired_with_legacy) {
+  set_com_android_bluetooth_flags_use_pairing_algo_for_sc(true);
+
+  const RawAddress bd_addr = RawAddress("11:22:33:44:55:66");
+  BtmDevice* p_device = btm_sec_allocate_dev_rec(bd_addr);
+  ASSERT_NE(nullptr, p_device);
+
+  SetupDeviceForAuthReq(p_device, PairingAlgorithm::LE_LEGACY);
+
+  tSMP_EVT_DATA smp_data;
+  smp_data.io_req.auth_req = 0;
+  smp_data.io_req.oob_data = SMP_OOB_NONE;
+  smp_data.io_req.io_cap = BtIoCap::NO_INPUT_NO_OUTPUT;
+
+  EXPECT_CALL(mock_le_callback_,
+              Callback(static_cast<tBTM_LE_EVT>(BTM_LE_IO_REQ_EVT), bd_addr, _))
+          .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
+
+  btm_proc_smp_cback(SMP_IO_CAP_REQ_EVT, bd_addr, &smp_data);
+
+  // Verify that BTM_LE_AUTH_REQ_SC_ONLY is NOT set
+  EXPECT_FALSE(smp_data.io_req.auth_req & BTM_LE_AUTH_REQ_SC_ONLY);
+}
