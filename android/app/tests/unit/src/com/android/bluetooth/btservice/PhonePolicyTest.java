@@ -48,6 +48,7 @@ import android.bluetooth.BluetoothUuid;
 import android.bluetooth.State;
 import android.os.ParcelUuid;
 import android.os.SystemProperties;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -57,6 +58,7 @@ import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.a2dp.A2dpService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hap.HapClientService;
 import com.android.bluetooth.hearingaid.HearingAidService;
 import com.android.bluetooth.hfp.HeadsetService;
@@ -828,6 +830,64 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
 
         // Check that there will be no A2DP connect
         verify(mA2dpService, never()).connect(eq(mDevice1));
+    }
+
+    /**
+     * Test that if a profile is not connected while we are waiting to connect other profiles, we
+     * try to connect it when the timer expires.
+     */
+    @Test
+    @EnableFlags(Flags.FLAG_A2DP_SELF_RECONNECTION_LOOP)
+    public void testNoReconnectOnProfileDisconnect() {
+        // Setup: bonded device, both A2DP and HFP allowed
+        doReturn(Set.of(mDevice1)).when(mAdapterService).getBondedDevices();
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetService).getConnectionPolicy(mDevice1);
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mA2dpService).getConnectionPolicy(mDevice1);
+
+        // 1. HFP connects
+        doReturn(List.of(mDevice1)).when(mHeadsetService).getConnectedDevices();
+        doReturn(BluetoothDevice.CONNECTION_STATE_CONNECTED)
+                .when(mAdapterService)
+                .getConnectionState(mDevice1);
+        doReturn(STATE_CONNECTED).when(mHeadsetService).getConnectionState(mDevice1);
+        doReturn(STATE_DISCONNECTED).when(mA2dpService).getConnectionState(mDevice1);
+
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.HEADSET, mDevice1, STATE_DISCONNECTED, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // 2. A2DP does not start connection while the timer is running
+
+        // 3. Fast forward and run the scheduled task
+        mLooper.moveTimeForward(PhonePolicy.CONNECT_OTHER_PROFILES_TIMEOUT.toMillis());
+        mLooper.dispatchAll();
+
+        // 4. Verify that A2DP.connect() was called
+        verify(mA2dpService).connect(eq(mDevice1));
+
+        // 5. A2DP disconnecting -> connecting
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.A2DP, mDevice1, STATE_DISCONNECTING, STATE_CONNECTING);
+        mLooper.dispatchAll();
+
+        // 6. A2DP connecting -> connected
+        doReturn(STATE_CONNECTED).when(mA2dpService).getConnectionState(mDevice1);
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.A2DP, mDevice1, STATE_CONNECTING, STATE_CONNECTED);
+        mLooper.dispatchAll();
+
+        // 7. A2DP connected -> disconnected
+        doReturn(STATE_DISCONNECTED).when(mA2dpService).getConnectionState(mDevice1);
+        mPhonePolicy.profileConnectionStateChanged(
+                BluetoothProfile.A2DP, mDevice1, STATE_CONNECTED, STATE_DISCONNECTED);
+        mLooper.dispatchAll();
+
+        // 8. Fast forward and run the scheduled task again
+        mLooper.moveTimeForward(PhonePolicy.CONNECT_OTHER_PROFILES_TIMEOUT.toMillis());
+        mLooper.dispatchAll();
+
+        // 9. Verify that A2DP.connect() was still only called ONCE (from the first timeout)
+        verify(mA2dpService, times(1)).connect(eq(mDevice1));
     }
 
     /**

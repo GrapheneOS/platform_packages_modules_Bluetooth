@@ -596,6 +596,17 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
                     mStorage.onDeviceDisconnected(device, profile);
                 }
             }
+            if (Flags.a2dpSelfReconnectionLoop()
+                    && mConnectOtherProfilesDeviceSet.contains(device)) {
+                // If connectOtherProfiles is scheduled to execute following a profile connection,
+                // prevent a re-connection to the disconnected profile that might otherwise trigger
+                // a re-connection loop.
+                switch (profile) {
+                    case BluetoothProfile.A2DP -> mA2dpRetrySet.add(device);
+                    case BluetoothProfile.HEADSET -> mHeadsetRetrySet.add(device);
+                    default -> {}
+                }
+            }
             handleAllProfilesDisconnected(device);
         }
     }
