@@ -39,6 +39,7 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.mcp.GattOpContext;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
@@ -328,6 +329,10 @@ public class TbsGatt {
     }
 
     private void removeUuidFromMetadata(ParcelUuid charUuid, BluetoothDevice device) {
+        if (Flags.tbsImproveCccHandling()) {
+            throw new IllegalStateException("tbsImproveCccHandling");
+        }
+
         final List<ParcelUuid> uuidList;
         byte[] gtbs_cccd = mAdapterService.getMetadata(device, METADATA_GTBS_CCCD);
 
@@ -353,6 +358,10 @@ public class TbsGatt {
     }
 
     private void addUuidToMetadata(ParcelUuid charUuid, BluetoothDevice device) {
+        if (Flags.tbsImproveCccHandling()) {
+            throw new IllegalStateException("tbsImproveCccHandling");
+        }
+
         final List<ParcelUuid> uuidList;
         byte[] gtbs_cccd = mAdapterService.getMetadata(device, METADATA_GTBS_CCCD);
 
@@ -377,16 +386,43 @@ public class TbsGatt {
         }
     }
 
+    private void updateCccStorageMetadata(BluetoothDevice device) {
+        HashMap<UUID, Short> characteristicsCcc = mCccDescriptorValues.get(device);
+        if (characteristicsCcc == null) {
+            return;
+        }
+
+        List<ParcelUuid> uuidList = new ArrayList<>();
+        for (Map.Entry<UUID, Short> entry : characteristicsCcc.entrySet()) {
+            if (entry.getValue() != 0) {
+                uuidList.add(new ParcelUuid(entry.getKey()));
+            }
+        }
+
+        if (!mAdapterService.setMetadata(
+                device,
+                METADATA_GTBS_CCCD,
+                Util.uuidsToByteArray(uuidList.toArray(new ParcelUuid[0])))) {
+            Log.e(TAG, "Can't update CCCD for " + device);
+        }
+    }
+
     @VisibleForTesting
     void setCcc(BluetoothDevice device, UUID charUuid, byte[] value) {
         HashMap<UUID, Short> characteristicCcc = mCccDescriptorValues.get(device);
+        boolean updateStorage = false;
+        Short newValue = ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN).getShort();
+
         if (characteristicCcc == null) {
             characteristicCcc = new HashMap<>();
             mCccDescriptorValues.put(device, characteristicCcc);
         }
 
-        characteristicCcc.put(
-                charUuid, ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN).getShort());
+        if (!characteristicCcc.containsKey(charUuid)
+                || !newValue.equals(characteristicCcc.get(charUuid))) {
+            characteristicCcc.put(charUuid, newValue);
+            updateStorage = true;
+        }
 
         Log.d(
                 TAG,
@@ -395,7 +431,13 @@ public class TbsGatt {
                         + ", UUID: "
                         + charUuid
                         + ", value: "
-                        + characteristicCcc.get(charUuid));
+                        + characteristicCcc.get(charUuid)
+                        + ", updateStorage: "
+                        + updateStorage);
+
+        if (updateStorage && Flags.tbsImproveCccHandling()) {
+            updateCccStorageMetadata(device);
+        }
     }
 
     private byte[] getCccBytes(BluetoothDevice device, UUID charUuid) {
@@ -643,12 +685,15 @@ public class TbsGatt {
                 return BluetoothGatt.GATT_FAILURE;
             }
 
-            if (Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
-                addUuidToMetadata(new ParcelUuid(characteristic.getUuid()), device);
-            } else if (Arrays.equals(value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)) {
-                removeUuidFromMetadata(new ParcelUuid(characteristic.getUuid()), device);
-            } else {
-                Log.e(TAG, "Not handled CCC value: " + Arrays.toString(value));
+            if (!Flags.tbsImproveCccHandling()) {
+                if (Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
+                    addUuidToMetadata(new ParcelUuid(characteristic.getUuid()), device);
+                } else if (Arrays.equals(
+                        value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)) {
+                    removeUuidFromMetadata(new ParcelUuid(characteristic.getUuid()), device);
+                } else {
+                    Log.e(TAG, "Not handled CCC value: " + Arrays.toString(value));
+                }
             }
 
             return characteristic.setSubscriptionConfiguration(
@@ -955,6 +1000,15 @@ public class TbsGatt {
                 }
 
                 descriptor.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+
+                if (Flags.tbsImproveCccHandling()) {
+                    HashMap<UUID, Short> characteristicsCcc = mCccDescriptorValues.get(device);
+                    if (characteristicsCcc == null) {
+                        characteristicsCcc = new HashMap<>();
+                        mCccDescriptorValues.put(device, characteristicsCcc);
+                    }
+                    characteristicsCcc.put(uuid.getUuid(), (short) 1);
+                }
             }
         }
     }
