@@ -40,7 +40,6 @@
 #include "hci/hci_packets.h"
 #include "internal_include/bt_trace.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "packet/raw_builder.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/include/bt_types.h"

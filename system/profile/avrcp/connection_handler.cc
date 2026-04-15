@@ -32,7 +32,6 @@
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "packet/avrcp/avrcp_packet.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"

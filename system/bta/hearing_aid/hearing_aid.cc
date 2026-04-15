@@ -61,7 +61,6 @@
 #include "internal_include/bt_trace.h"
 #include "main/shim/entry.h"
 #include "osi/include/allocator.h"
-#include "osi/include/properties.h"
 #include "stack/include/acl_api_types.h"  // tBTM_RSSI_RESULT
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"

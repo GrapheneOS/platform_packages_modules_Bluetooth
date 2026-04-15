@@ -39,7 +39,6 @@
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/fixed_queue.h"
-#include "osi/include/properties.h"
 #include "stack/avct/avct_defs.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_defs.h"

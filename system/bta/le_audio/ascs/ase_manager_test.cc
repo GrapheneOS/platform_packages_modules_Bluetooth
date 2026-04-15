@@ -36,7 +36,6 @@
 #include "ase_state_machine.h"
 #include "bta/le_audio/common/mock_iso_app_proxy.h"
 #include "bta/le_audio/le_audio_utils.h"
-#include "osi/include/properties.h"
 #include "stack/include/btm_iso_api.h"
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_btm_iso.h"

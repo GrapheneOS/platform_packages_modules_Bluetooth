@@ -41,7 +41,6 @@
 #include "hci/controller.h"
 #include "main/shim/dumpsys.h"
 #include "main/shim/entry.h"
-#include "osi/include/properties.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/btm_status.h"

@@ -35,7 +35,6 @@
 #include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
 #include "osi/include/compat.h"
-#include "osi/include/properties.h"
 #include "power_mode.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_api_types.h"

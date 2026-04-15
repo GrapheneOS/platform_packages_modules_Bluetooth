@@ -48,7 +48,6 @@
 #include "osi/include/allocator.h"
 #include "osi/include/list.h"
 #include "osi/include/osi.h"  // UINT_TO_PTR PTR_TO_UINT
-#include "osi/include/properties.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avdt_api.h"
 #include "stack/include/avrc_api.h"
