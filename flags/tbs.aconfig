@@ -1,2 +1,12 @@
 package: "com.android.bluetooth.flags"
 container: "com.android.bt"
+
+flag {
+    name: "tbs_improve_ccc_handling"
+    namespace: "bluetooth"
+    description: "Improve CCC handling"
+    bug: "502893411"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
