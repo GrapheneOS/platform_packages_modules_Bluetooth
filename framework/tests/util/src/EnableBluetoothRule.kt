@@ -16,6 +16,8 @@
 
 package android.bluetooth.test_utils
 
+import android.bluetooth.test_utils.TestUtil.hasBluetooth
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.BeforeAfterRule
 import com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow
 import com.google.common.truth.Truth.assertThat
@@ -43,10 +45,11 @@ constructor(
     /** Convenient getter to get the Bluetooth adapter associated with the Test instrumentation */
     val adapter = BlockingBluetoothAdapter.adapter
 
+    private val context = InstrumentationRegistry.getInstrumentation().context
     private var wasBluetoothAdapterEnabled = true
 
     override fun onBefore(base: Statement, description: Description) {
-        assumeTrue(TestUtil.hasBluetooth())
+        assumeTrue(context.hasBluetooth())
         wasBluetoothAdapterEnabled = adapter.isEnabled
         if (!wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.enable()).isTrue()
@@ -60,7 +63,7 @@ constructor(
     }
 
     override fun onAfter(base: Statement, description: Description) {
-        assumeTrue(TestUtil.hasBluetooth())
+        assumeTrue(context.hasBluetooth())
         disableBluetoothTestMode()
         if (!wasBluetoothAdapterEnabled) {
             assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()

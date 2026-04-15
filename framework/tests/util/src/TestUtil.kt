@@ -40,10 +40,7 @@ object TestUtil {
      * @return true if this device has Bluetooth feature
      */
     @JvmStatic
-    fun hasBluetooth(): Boolean {
-        val context = InstrumentationRegistry.getInstrumentation().context
-        return context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
-    }
+    fun Context.hasBluetooth() = packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
 
     /**
      * Check if BLE is supported by this platform
