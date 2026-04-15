@@ -59,8 +59,7 @@ object TestUtil {
      * @return true if this Android device is an automotive device, false otherwise
      */
     @JvmStatic
-    fun isAutomotive(context: Context) =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+    fun Context.isAutomotive() = packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
 
     /**
      * Check if this is a watch device
@@ -68,9 +67,7 @@ object TestUtil {
      * @param context current device context
      * @return true if this Android device is a watch device, false otherwise
      */
-    @JvmStatic
-    fun isWatch(context: Context) =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+    @JvmStatic fun Context.isWatch() = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
 
     /**
      * Check if this is a TV device
@@ -78,12 +75,11 @@ object TestUtil {
      * @param context current device context
      * @return true if this Android device is a TV device, false otherwise
      */
+    @Suppress("DEPRECATION") // Checking deprecated PackageManager.FEATURE_TELEVISION
     @JvmStatic
-    fun isTv(context: Context): Boolean {
-        val pm = context.packageManager
-        return pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
-            pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-    }
+    fun Context.isTv() =
+        packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     /**
      * Adopt shell UID's permission via [android.app.UiAutomation]
