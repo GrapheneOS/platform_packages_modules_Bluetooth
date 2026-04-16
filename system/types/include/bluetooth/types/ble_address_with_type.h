@@ -85,9 +85,6 @@ constexpr uint8_t kBleAddressIdentityBit = BLE_ADDR_TYPE_ID_BIT;
 constexpr uint8_t kBleAddressPublicIdentity = kBleAddressIdentityBit | kBleAddressPublicDevice;
 constexpr uint8_t kBleAddressRandomIdentity = kBleAddressIdentityBit | kBleAddressRandomDevice;
 
-constexpr uint8_t kResolvableAddressMask = 0xc0;
-constexpr uint8_t kResolvableAddressMsb = 0x40;
-
 // Serialized form of tBLE_BD_ADDR
 typedef std::array<uint8_t, RawAddress::kLength + 1> tBLE_BD_ADDR_SERIALIZED;
 
@@ -100,9 +97,7 @@ struct tBLE_BD_ADDR {
   bool IsRandomDeviceType() const { return type == kBleAddressRandomDevice; }
   bool IsPublicIdentityType() const { return type == kBleAddressPublicIdentity; }
   bool lsRandomIdentityType() const { return type == kBleAddressRandomIdentity; }
-  bool IsAddressResolvable() const {
-    return ((bda.address)[0] & kResolvableAddressMask) == kResolvableAddressMsb;
-  }
+  bool IsAddressResolvable() const { return bda.IsRpa(); }
   bool IsPublic() const { return !(type & 0x01); }
   bool IsResolvablePrivateAddress() const { return IsAddressResolvable() && IsRandomDeviceType(); }
   bool IsIdentityType() const { return IsPublicIdentityType() || lsRandomIdentityType(); }
@@ -132,12 +127,7 @@ struct tBLE_BD_ADDR {
 template <>
 struct std::hash<tBLE_BD_ADDR> {
   std::size_t operator()(const tBLE_BD_ADDR& val) const {
-    static_assert(sizeof(uint64_t) >= (RawAddress::kLength + sizeof(tBLE_ADDR_TYPE)));
-    uint64_t int_addr = 0;
-    memcpy(reinterpret_cast<uint8_t*>(&int_addr), val.bda.address.data(), RawAddress::kLength);
-    memcpy(reinterpret_cast<uint8_t*>(&int_addr) + RawAddress::kLength, (const void*)&val.type,
-           sizeof(tBLE_ADDR_TYPE));
-    return std::hash<uint64_t>{}(int_addr);
+    return std::hash<uint64_t>{}(val.bda.ToUint64() ^ (static_cast<uint64_t>(val.type) << 48));
   }
 };
 
