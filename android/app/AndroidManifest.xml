@@ -101,6 +101,7 @@
          android:directBootAware="true"
          android:defaultToDeviceProtectedStorage="true"
          android:memtagMode="async"
+         android:largeHeap="true"
          android:backupAgent="com.android.bluetooth.backup.BluetoothBackupAgent">
 
         <service android:process="@string/process"

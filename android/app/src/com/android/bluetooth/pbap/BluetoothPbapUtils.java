@@ -259,6 +259,10 @@ class BluetoothPbapUtils {
                         + dbIdentifier);
     }
 
+    static void clearHashMap() {
+        sContactDataset.clear();
+    }
+
     /* fetchPbapParams() loads preserved value of Database Identifiers and folder
      * version counters. Servers using a database identifier 0 or regenerating
      * one at each connection will not benefit from the resulting performance and
@@ -286,6 +290,7 @@ class BluetoothPbapUtils {
             sTotalContacts = 0;
             return;
         }
+        Log.d(TAG, "loadAllContacts sTotalContacts = " + sTotalContacts);
         handler.sendMessage(handler.obtainMessage(BluetoothPbapService.CONTACTS_LOADED));
     }
 

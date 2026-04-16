@@ -353,6 +353,7 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
         Log.v(TAG, "Pbap Service closeService");
 
         BluetoothPbapUtils.savePbapParams(this);
+        BluetoothPbapUtils.clearHashMap();
 
         if (mWakeLock != null) {
             mWakeLock.release();
