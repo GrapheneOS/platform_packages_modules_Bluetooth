@@ -178,6 +178,13 @@ TEST(RawAddressUnittest, IsRpa) {
   EXPECT_FALSE(RawAddress("C2:34:56:78:9a:bc").IsRpa());
 }
 
+TEST(RawAddressUnittest, IsMulticast) {
+  EXPECT_TRUE(RawAddress("01:00:00:00:00:00").IsMulticast());
+  EXPECT_TRUE(RawAddress("ff:ff:ff:ff:ff:ff").IsMulticast());
+  EXPECT_FALSE(RawAddress("00:00:00:00:00:00").IsMulticast());
+  EXPECT_FALSE(RawAddress("0e:00:00:00:00:00").IsMulticast());
+}
+
 TEST(RawAddressUnittest, ToUint64) {
   RawAddress addr("12:34:56:78:9a:bc");
   // Big-endian: MSB is index 0 (0x12)

@@ -384,7 +384,7 @@ static void pan_data_buf_ind_cb(uint16_t handle, const RawAddress& src, const Ra
 
   /* Check if it is broadcast or multicast packet */
   if (pcb->src_uuid != UUID_SERVCLASS_PANU) {
-    if (dst.address[0] & 0x01) {
+    if (dst.IsMulticast()) {
       log::verbose("PAN received broadcast packet on handle {}, src uuid 0x{:x}", handle,
                    pcb->src_uuid);
       for (i = 0; i < MAX_PAN_CONNS; i++) {

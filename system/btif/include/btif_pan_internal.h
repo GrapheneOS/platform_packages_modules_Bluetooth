@@ -96,13 +96,4 @@ int btpan_tap_close(int tap_fd);
 int btpan_tap_send(int tap_fd, const RawAddress& src, const RawAddress& dst, uint16_t protocol,
                    const char* buff, uint16_t size, bool ext, bool forward);
 
-static inline int is_empty_eth_addr(const RawAddress& addr) { return addr == RawAddress::kEmpty; }
-
-static inline int is_valid_bt_eth_addr(const RawAddress& addr) {
-  if (is_empty_eth_addr(addr)) {
-    return 0;
-  }
-  return addr.address[0] & 1 ? 0 : 1; /* Cannot be multicasting address */
-}
-
 #endif

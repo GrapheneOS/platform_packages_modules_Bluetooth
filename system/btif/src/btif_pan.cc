@@ -554,7 +554,7 @@ static inline bool should_forward(tETH_HDR* hdr) {
 }
 
 static int forward_bnep(tETH_HDR* eth_hdr, BT_HDR* hdr) {
-  int broadcast = eth_hdr->h_dest.address[0] & 1;
+  int broadcast = eth_hdr->h_dest.IsMulticast();
 
   // Find the right connection to send this frame over.
   for (int i = 0; i < MAX_PAN_CONNS; i++) {

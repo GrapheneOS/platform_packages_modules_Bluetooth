@@ -1152,7 +1152,7 @@ tBNEP_RESULT bnep_is_packet_allowed(tBNEP_CONN* p_bcb, const RawAddress& dest_ad
   }
 
   /* Check for multicast address filtering */
-  if ((dest_addr.address[0] & 0x01) && p_bcb->rcvd_mcast_filters) {
+  if (dest_addr.IsMulticast() && p_bcb->rcvd_mcast_filters) {
     uint16_t i;
 
     /* Check if every multicast should be filtered */

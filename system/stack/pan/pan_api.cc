@@ -441,7 +441,7 @@ tPAN_RESULT PAN_WriteBuf(uint16_t handle, const RawAddress& dst, const RawAddres
   }
 
   /* Check if it is broadcast or multicast packet */
-  if (dst.address[0] & 0x01) {
+  if (dst.IsMulticast()) {
     uint8_t* data = reinterpret_cast<uint8_t*>(p_buf) + sizeof(BT_HDR) + p_buf->offset;
     for (i = 0; i < MAX_PAN_CONNS; ++i) {
       if (pan_cb.pcb[i].con_state == PAN_STATE_CONNECTED) {

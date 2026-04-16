@@ -69,6 +69,12 @@ public:
   // Returns true if the address is a resolvable private address.
   bool IsRpa() const { return (address[0] & 0xc0) == 0x40; }
 
+  // The IEEE has specified that the most significant bit of the most
+  // significant byte is used to determine a multicast address.
+  // If it's a 1, that means multicast, 0 means unicast.
+  // This is used for BNEP routing.
+  bool IsMulticast() const { return (address[0] & 0x01) != 0; }
+
   // Return a string representation in the form of
   // hexadecimal string separated by colon (:), e.g.,
   // "12:34:56:ab:cd:ef"
