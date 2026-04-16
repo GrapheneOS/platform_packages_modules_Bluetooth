@@ -1408,6 +1408,16 @@ public class RemoteDevices {
 
     void devicePropertyChangedCallback(
             byte[] address, int addressType, int[] types, byte[][] values) {
+        if (!com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
+            devicePropertyChangedCallbackInternal(address, addressType, types, values);
+            return;
+        }
+        mHandler.post(
+                () -> devicePropertyChangedCallbackInternal(address, addressType, types, values));
+    }
+
+    private void devicePropertyChangedCallbackInternal(
+            byte[] address, int addressType, int[] types, byte[][] values) {
         Intent intent;
         byte[] val;
         int type;
@@ -1605,7 +1615,9 @@ public class RemoteDevices {
         }
 
         if (newUuidsFound) {
-            if (Flags.broadcastUuidsFromMainLooper()) {
+            if (Flags.broadcastUuidsFromMainLooper()
+                    && !com.android.bluetooth.beta.flags.Flags
+                            .threadProcessDevicePropertyOnMain()) {
                 // Ensure that UUID update is propagated in main looper
                 triggerUuidNotification(bdDevice);
             } else {
