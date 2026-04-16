@@ -380,6 +380,30 @@ protected:
     auto enable_command = test_hci_layer_->GetCommand();
     ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, enable_command.GetOpCode());
   }
+
+  void start_discovery() {
+    // Start discovery
+    le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
+    sync_client_handler();
+
+    // Check if scan parameters were set successfully to 1m low latency
+    auto parameter_command = test_hci_layer_->GetCommand();
+    auto parameter_command_view = LeSetExtendedScanParametersView::Create(
+            LeScanningCommandView::Create(parameter_command));
+    ASSERT_TRUE(parameter_command_view.IsValid());
+    ASSERT_EQ(parameter_command_view.GetScanningPhys(), LeScanningManagerImpl::k1mPhyMask);
+    auto scan_parameters = parameter_command_view.GetParameters();
+    ASSERT_EQ(scan_parameters.size(), static_cast<size_t>(1));
+
+    ASSERT_EQ(scan_parameters[0].le_scan_type_, LeScanType::ACTIVE);
+    ASSERT_EQ(scan_parameters[0].le_scan_interval_,
+              LeScanningManagerImpl::kLeScanIntervalLowLatency);
+    ASSERT_EQ(scan_parameters[0].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
+
+    // Capture the scan enable command
+    auto enable_command = test_hci_layer_->GetCommand();
+    ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, enable_command.GetOpCode());
+  }
 };
 
 TEST_F(LeScanningManagerTest, startup_teardown) {}
@@ -513,19 +537,7 @@ TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_start_discovery) {
   set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
 
   // Start discovery
-  le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
-
-  // Check if scan parameters were set successfully to 1m low latency
-  auto command_view = LeSetExtendedScanParametersView::Create(
-          LeScanningCommandView::Create(test_hci_layer_->GetCommand()));
-  ASSERT_TRUE(command_view.IsValid());
-  ASSERT_EQ(command_view.GetScanningPhys(), LeScanningManagerImpl::k1mPhyMask);
-  auto scan_parameters = command_view.GetParameters();
-  ASSERT_EQ(scan_parameters.size(), static_cast<size_t>(1));
-
-  ASSERT_EQ(scan_parameters[0].le_scan_type_, LeScanType::ACTIVE);
-  ASSERT_EQ(scan_parameters[0].le_scan_interval_, LeScanningManagerImpl::kLeScanIntervalLowLatency);
-  ASSERT_EQ(scan_parameters[0].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
+  start_discovery();
 }
 
 // Test for 'update_start_scan' when we have Csis scan start request while no scan is ongoing
@@ -698,6 +710,76 @@ TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_java_ongoing_start_csis_
   ASSERT_EQ(scan_parameters[1].le_scan_type_, TEST_JAVA_SCAN_TYPE);
   ASSERT_EQ(scan_parameters[1].le_scan_interval_, TEST_JAVA_SCAN_INTERVAL_CODED);
   ASSERT_EQ(scan_parameters[1].le_scan_window_, TEST_JAVA_SCAN_WINDOW_CODED);
+}
+
+TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_discovery_ongoing_start_discovery) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start discovery
+  start_discovery();
+
+  // 2. Second scan: Start discovery again
+  le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Check there are no extra commands, and the previous 1m low latency scan was left as it was
+  test_hci_layer_->AssertNoQueuedCommand();
+}
+
+TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_discovery_ongoing_start_csis_scan) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start discovery
+  start_discovery();
+
+  // 2. Second scan: Start CSIS scan
+  le_scanning_manager->StartCsisScan(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Check there are no extra commands, and the previous 1m low latency scan was left as it was
+  test_hci_layer_->AssertNoQueuedCommand();
+}
+
+TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_discovery_ongoing_start_java_scan_coded) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start discovery
+  start_discovery();
+
+  // 2. Second scan: Set Java scan parameters and enable Java scan with coded phy configured
+  le_scanning_manager->SetScanParameters(TEST_JAVA_SCAN_TYPE, TEST_JAVA_SCANNER_ID,
+                                         TEST_JAVA_SCAN_INTERVAL_1M, TEST_JAVA_SCAN_WINDOW_1M,
+                                         TEST_JAVA_SCANNER_ID, TEST_JAVA_SCAN_INTERVAL_CODED,
+                                         TEST_JAVA_SCAN_WINDOW_CODED, TEST_MULTI_PHY_MASK);
+  le_scanning_manager->Scan(true);
+  sync_client_handler();
+
+  // Capture the scan disable command, since when we start a new scan with new parameters we need to
+  // stop the ongoing scan
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, disable_command.GetOpCode());
+
+  // Check if coded Java scan parameters were set successfully, while keeping 1m low latency scan
+  // for discovery alive
+  auto parameter_command = test_hci_layer_->GetCommand();
+  auto parameter_command_view =
+          LeSetExtendedScanParametersView::Create(LeScanningCommandView::Create(parameter_command));
+  ASSERT_TRUE(parameter_command_view.IsValid());
+  ASSERT_EQ(parameter_command_view.GetScanningPhys(), TEST_MULTI_PHY_MASK);
+  auto scan_parameters = parameter_command_view.GetParameters();
+  ASSERT_EQ(scan_parameters.size(), static_cast<size_t>(2));
+
+  ASSERT_EQ(scan_parameters[0].le_scan_type_, LeScanType::ACTIVE);
+  ASSERT_EQ(scan_parameters[0].le_scan_interval_, LeScanningManagerImpl::kLeScanIntervalLowLatency);
+  ASSERT_EQ(scan_parameters[0].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
+
+  ASSERT_EQ(scan_parameters[1].le_scan_type_, TEST_JAVA_SCAN_TYPE);
+  ASSERT_EQ(scan_parameters[1].le_scan_interval_, TEST_JAVA_SCAN_INTERVAL_CODED);
+  ASSERT_EQ(scan_parameters[1].le_scan_window_, TEST_JAVA_SCAN_WINDOW_CODED);
+
+  // Capture the scan enable command
+  auto enable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, enable_command.GetOpCode());
 }
 
 TEST_F(LeScanningManagerAndroidHciTest, startup_teardown) {}
