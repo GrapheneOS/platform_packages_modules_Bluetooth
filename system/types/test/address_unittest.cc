@@ -188,6 +188,26 @@ TEST(RawAddressUnittest, ToBigEndianOctets) {
   EXPECT_EQ(out[5], 0xbc);
 }
 
+TEST(RawAddressUnittest, FromLittleEndianOctets) {
+  static const uint8_t addr_bytes[] = {0xbc, 0x9a, 0x78, 0x56, 0x34, 0x12};
+  RawAddress addr = RawAddress::FromLittleEndianOctets(addr_bytes);
+
+  EXPECT_EQ(addr, RawAddress("12:34:56:78:9a:bc"));
+}
+
+TEST(RawAddressUnittest, ToLittleEndianOctets) {
+  RawAddress addr("12:34:56:78:9a:bc");
+  uint8_t out[6];
+  addr.ToLittleEndianOctets(out);
+
+  EXPECT_EQ(out[0], 0xbc);
+  EXPECT_EQ(out[1], 0x9a);
+  EXPECT_EQ(out[2], 0x78);
+  EXPECT_EQ(out[3], 0x56);
+  EXPECT_EQ(out[4], 0x34);
+  EXPECT_EQ(out[5], 0x12);
+}
+
 TEST(RawAddressUnittest, ToUint64) {
   RawAddress addr("12:34:56:78:9a:bc");
   // Big-endian: MSB is index 0 (0x12)

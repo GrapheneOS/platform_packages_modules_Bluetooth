@@ -1402,11 +1402,7 @@ void invoke_oob_data_request_cb(tBT_TRANSPORT t, bool valid, Octet16 c, Octet16 
   }
 
   // Set the local address
-  int j = 5;
-  for (int i = 0; i < 6; i++) {
-    oob_data.address[i] = raw_address.address[j];
-    j--;
-  }
+  raw_address.ToLittleEndianOctets(oob_data.address);
   oob_data.address[6] = address_type;
 
   // Each value (for C and R) is 16 octets in length

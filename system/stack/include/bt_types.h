@@ -212,16 +212,13 @@
 #define BD_ADDR_LEN 6 /* Device address length */
 
 inline void BDADDR_TO_STREAM(uint8_t*& p, const RawAddress& a) {
-  for (int ijk = 0; ijk < BD_ADDR_LEN; ijk++) {
-    *(p)++ = a.address[BD_ADDR_LEN - 1 - ijk];
-  }
+  a.ToLittleEndianOctets(p);
+  p += BD_ADDR_LEN;
 }
 
 inline void STREAM_TO_BDADDR(RawAddress& a, const uint8_t*& p) {
-  uint8_t* pbda = a.address.data() + BD_ADDR_LEN - 1;
-  for (int ijk = 0; ijk < BD_ADDR_LEN; ijk++) {
-    *pbda-- = *(p)++;
-  }
+  a = RawAddress::FromLittleEndianOctets(p);
+  p += BD_ADDR_LEN;
 }
 
 /*******************************************************************************

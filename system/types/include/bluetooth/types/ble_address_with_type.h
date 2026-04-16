@@ -118,7 +118,7 @@ struct tBLE_BD_ADDR {
 
   tBLE_BD_ADDR_SERIALIZED ToSerialized() const {
     tBLE_BD_ADDR_SERIALIZED serialized;
-    memcpy(serialized.data(), bda.address.data(), RawAddress::kLength);
+    bda.ToBigEndianOctets(serialized.data());
     serialized[RawAddress::kLength] = type;
     return serialized;
   }
