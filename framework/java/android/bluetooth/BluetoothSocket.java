@@ -955,6 +955,14 @@ public final class BluetoothSocket implements Closeable {
             ret = bytesToRead;
         } else {
             if (VDBG) Log.v(TAG, "default: read(): offset: " + offset + " length:" + length);
+            if (Flags.makeSocketReadBehaviorConsistent()
+                    && CompatChanges.isChangeEnabled(MAKE_SOCKET_READ_BEHAVIOR_CONSISTENT)
+                    && SdkLevel.isAtLeastC()) {
+                if (mSocketState == SocketState.CLOSED) {
+                    Log.w(TAG, "Rfcomm socket read called on closed socket");
+                    throw new IOException("Rfcomm socket read called on closed socket");
+                }
+            }
             ret = mSocketIS.read(b, offset, length);
         }
         if (ret < 0) {
