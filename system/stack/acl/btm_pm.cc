@@ -206,7 +206,7 @@ tBTM_STATUS BTM_SetPowerMode(uint8_t pm_id, const RawAddress& remote_bda,
         ((p_mode->mode & BTM_PM_MD_FORCE) && (p_mode->max >= p_cb->interval) &&
          (p_mode->min <= p_cb->interval)) ||
         ((p_mode->mode & BTM_PM_MD_FORCE) == 0 && (p_mode->max >= p_cb->interval))) {
-      log::debug(
+      log::info(
               "Device is already in requested mode {}, interval: {}, max: {}, min: "
               "{}",
               p_mode->mode, p_cb->interval, p_mode->max, p_mode->min);
@@ -501,7 +501,7 @@ static tBTM_STATUS btm_pm_snd_md_req(uint16_t handle, uint8_t pm_id, int link_in
     md_res.mode = BTM_PM_MD_ACTIVE;
   } else if (BTM_PM_MD_SNIFF == md_res.mode && p_cb->max_lat) {
     if (bluetooth::shim::GetController()->SupportsSniffSubrating()) {
-      log::debug("Sending sniff subrating to controller");
+      log::info("Sending sniff subrating to controller");
       send_sniff_subrating(handle, p_cb->bda_, p_cb->max_lat, p_cb->min_rmt_to, p_cb->min_loc_to);
     }
     p_cb->max_lat = 0;

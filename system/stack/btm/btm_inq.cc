@@ -904,7 +904,7 @@ void btm_inq_db_reset(void) {
   tBTM_REMOTE_DEV_NAME rem_name = {};
   uint8_t temp_inq_active;
 
-  log::debug("Resetting inquiry database");
+  log::info("Resetting inquiry database");
 
   /* If an inquiry or periodic inquiry is active, reset the mode to inactive */
   if (btm_cb.btm_inq_vars.inq_active != BTM_INQUIRY_INACTIVE) {
@@ -1164,12 +1164,12 @@ static void btm_process_inq_results_standard(EventView event) {
   uint16_t clock_offset;
   const uint8_t* p_eir_data = NULL;
 
-  log::debug("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
-             btm_cb.btm_inq_vars.state);
+  log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
+               btm_cb.btm_inq_vars.state);
 
   /* Only process the results if the BR inquiry is still active */
   if (!(btm_cb.btm_inq_vars.inq_active & BTM_GENERAL_INQUIRY)) {
-    log::info("Inquiry is inactive so dropping inquiry result");
+    log::verbose("Inquiry is inactive so dropping inquiry result");
     return;
   }
 
@@ -1289,12 +1289,12 @@ static void btm_process_inq_results_rssi(EventView event) {
   uint16_t clock_offset;
   const uint8_t* p_eir_data = NULL;
 
-  log::debug("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
-             btm_cb.btm_inq_vars.state);
+  log::verbose("Received inquiry result inq_active:0x{:x} state:{}", btm_cb.btm_inq_vars.inq_active,
+               btm_cb.btm_inq_vars.state);
 
   /* Only process the results if the BR inquiry is still active */
   if (!(btm_cb.btm_inq_vars.inq_active & BTM_GENERAL_INQUIRY)) {
-    log::info("Inquiry is inactive so dropping inquiry result");
+    log::verbose("Inquiry is inactive so dropping inquiry result");
     return;
   }
 

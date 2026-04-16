@@ -404,8 +404,8 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
   p_acl->switch_role_failed_attempts = 0;
   p_acl->switch_role_state_ = BtmAclSwitchKeyState::kIdle;
 
-  log::debug("Created new ACL connection peer:{} role:{} handle:0x{:04x}", link_spec,
-             RoleText(p_acl->link_role), hci_handle);
+  log::info("Created new ACL connection peer:{} role:{} handle:0x{:04x}", link_spec,
+            RoleText(p_acl->link_role), hci_handle);
 
   if (p_acl->is_transport_br_edr()) {
     BTM_PM_OnConnected(hci_handle, link_spec.addrt.bda);
@@ -554,7 +554,7 @@ tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
   }
 
   if (interop_match_addr(INTEROP_DYNAMIC_ROLE_SWITCH, remote_bd_addr)) {
-    log::debug("Device restrict listed under INTEROP_DYNAMIC_ROLE_SWITCH");
+    log::info("Device restrict listed under INTEROP_DYNAMIC_ROLE_SWITCH");
     return tBTM_STATUS::BTM_DEV_RESTRICT_LISTED;
   }
 
@@ -1155,8 +1155,8 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
   }
 
   tBTM_ROLE_SWITCH_CMPL* p_switch_role = &btm_cb.acl_cb_.switch_role_ref_data;
-  log::debug("Role change event received peer:{} hci_status:{} new_role:{}", bd_addr,
-             hci_error_code_text(hci_status), RoleText(new_role));
+  log::info("Role change event received peer:{} hci_status:{} new_role:{}", bd_addr,
+            hci_error_code_text(hci_status), RoleText(new_role));
 
   p_switch_role->hci_status = hci_status;
   if (hci_status == HCI_SUCCESS) {
@@ -1275,8 +1275,8 @@ bool StackAclBtmAcl::change_connection_packet_types(tACL_CONN& link,
 
   link.pkt_types_mask = packet_type_mask;
   GetInterface().ChangeConnectionPacketType(link.Handle(), link.pkt_types_mask);
-  log::debug("Started change connection packet type:0x{:04x} address:{}", link.pkt_types_mask,
-             link.RemoteAddress());
+  log::info("Started change connection packet type:0x{:04x} address:{}", link.pkt_types_mask,
+            link.RemoteAddress());
   return true;
 }
 
@@ -1579,7 +1579,7 @@ tBTM_STATUS btm_remove_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   }
 
   if (p_acl->rs_disc_pending == BTM_SEC_RS_PENDING) {
-    log::debug(
+    log::info(
             "Delay disconnect until role switch is complete bd_addr:{} "
             "transport:{}",
             bd_addr, bt_transport_text(transport));
@@ -1995,7 +1995,7 @@ void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
   /* If a role switch is in progress, delay the HCI Disconnect to avoid
    * controller problem */
   if (p_acl->rs_disc_pending == BTM_SEC_RS_PENDING) {
-    log::debug(
+    log::info(
             "Role switch in progress - Set DISC Pending flag in "
             "btm_sec_send_hci_disconnect to delay disconnect");
     p_acl->rs_disc_pending = BTM_SEC_DISC_PENDING;
@@ -2080,7 +2080,7 @@ void acl_process_supported_features(uint16_t handle, uint64_t features) {
          sizeof(uint64_t));
   p_acl->peer_lmp_feature_valid[current_page_number] = true;
 
-  log::debug(
+  log::info(
           "Copied supported feature pages handle:{} current_page_number:{} "
           "features:{}",
           handle, current_page_number,
@@ -2089,7 +2089,7 @@ void acl_process_supported_features(uint16_t handle, uint64_t features) {
   if ((HCI_LMP_EXTENDED_SUPPORTED(p_acl->peer_lmp_feature_pages[0])) &&
       (bluetooth::shim::GetController()->IsSupported(
               bluetooth::hci::OpCode::READ_REMOTE_EXTENDED_FEATURES))) {
-    log::debug("Waiting for remote extended feature response to arrive");
+    log::info("Waiting for remote extended feature response to arrive");
   } else {
     log::debug("No more remote features outstanding so notify upper layer");
     NotifyAclFeaturesReadComplete(*p_acl, current_page_number);
@@ -2111,7 +2111,7 @@ void acl_process_extended_features(uint16_t handle, uint8_t current_page_number,
          sizeof(uint64_t));
   p_acl->peer_lmp_feature_valid[current_page_number] = true;
 
-  log::debug(
+  log::info(
           "Copied extended feature pages handle:{} current_page_number:{} "
           "max_page_number:{} features:{}",
           handle, current_page_number, max_page_number,
