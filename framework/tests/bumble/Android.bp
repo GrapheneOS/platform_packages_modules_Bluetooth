@@ -42,10 +42,7 @@ android_test_helper_app {
         "truth",
     ],
 
-    // Include all test kotlin files.
-    srcs: [
-        "src/**/*.kt",
-    ],
+    srcs: ["src/**/*.kt"],
 }
 
 // This empty test host is needed for building required host binary

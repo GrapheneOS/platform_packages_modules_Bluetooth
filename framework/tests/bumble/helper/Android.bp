@@ -16,8 +16,5 @@ android_test_helper_app {
 
     jarjar_rules: ":bluetooth-jarjar-rules",
 
-    // Include all test kotlin files.
-    srcs: [
-        "src/**/*.kt",
-    ],
+    srcs: ["src/**/*.kt"],
 }
