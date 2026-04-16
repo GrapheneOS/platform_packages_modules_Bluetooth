@@ -479,3 +479,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_make_audio_manager_asynchronous_calls"
+    namespace: "bluetooth"
+    description: "Avoid multithread deadlocks due to group locking mechanism"
+    bug: "503237824"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
