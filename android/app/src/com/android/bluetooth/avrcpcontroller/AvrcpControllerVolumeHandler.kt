@@ -24,8 +24,8 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.sysprop.bluetooth.Avrcp
-import android.sysprop.bluetooth.Avrcp.GetAvrcpControllerVolumeStrategy_values as Strategy
+import android.sysprop.bluetooth.AvrcpController
+import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values as Strategy
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.android.bluetooth.flags.Flags
@@ -372,7 +372,7 @@ class AvrcpControllerVolumeHandler(
          */
         @JvmStatic
         fun getDesiredVolumeStrategy(): Strategy {
-            return Avrcp.GetAvrcpControllerVolumeStrategy()
+            return AvrcpController.GetVolumeStrategy()
         }
     }
 }

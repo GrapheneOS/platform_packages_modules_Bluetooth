@@ -17,7 +17,8 @@
 #pragma once
 
 #include <a2dp.sysprop.h>
-#include <avrcp.sysprop.h>
+#include <avrcp_controller.sysprop.h>
+#include <avrcp_target.sysprop.h>
 #include <ble.sysprop.h>
 #include <bta.sysprop.h>
 #include <core.sysprop.h>

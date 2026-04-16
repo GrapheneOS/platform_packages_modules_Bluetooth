@@ -113,19 +113,20 @@ public:
 namespace android {
 namespace sysprop {
 namespace bluetooth {
-namespace Avrcp {
-enum class GetAvrcpControllerVolumeStrategy_values {
+namespace AvrcpTarget {
+bool IsAbsoluteVolumeEnabled() { return true; }
+}  // namespace AvrcpTarget
+
+namespace AvrcpController {
+enum class GetVolumeStrategy_values {
   RELATIVE,
   ABSOLUTE,
   LOUD,
 };
-bool IsAvrcpControllerCoverArtEnabled() { return true; }
-bool IsAvrcpControllerBrowsingEnabled() { return true; }
-GetAvrcpControllerVolumeStrategy_values GetAvrcpControllerVolumeStrategy() {
-  return GetAvrcpControllerVolumeStrategy_values::ABSOLUTE;
-}
-bool IsAvrcpTargetAbsoluteVolumeEnabled() { return true; }
-}  // namespace Avrcp
+bool IsCoverArtEnabled() { return true; }
+bool IsBrowsingEnabled() { return true; }
+GetVolumeStrategy_values GetVolumeStrategy() { return GetVolumeStrategy_values::ABSOLUTE; }
+}  // namespace AvrcpController
 
 namespace Bta {
 std::optional<std::int32_t> disable_delay() { return 200; }

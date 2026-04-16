@@ -32,7 +32,8 @@
 #include <cstdint>
 
 #include "avrc_int.h"
-#include "avrcp.sysprop.h"
+#include "avrcp_controller.sysprop.h"
+#include "avrcp_target.sysprop.h"
 #include "btif/include/btif_config.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/alarm.h"
@@ -100,7 +101,7 @@ static void avrc_start_cmd_timer(uint8_t handle, uint8_t label, uint8_t msg_mask
  *
  *****************************************************************************/
 bool avrcp_controller_cover_art_enabled() {
-  return android::sysprop::bluetooth::Avrcp::IsAvrcpControllerCoverArtEnabled();
+  return android::sysprop::bluetooth::AvrcpController::IsCoverArtEnabled();
 }
 
 /******************************************************************************
@@ -113,7 +114,7 @@ bool avrcp_controller_cover_art_enabled() {
  *
  *****************************************************************************/
 bool avrcp_controller_browsing_enabled() {
-  return android::sysprop::bluetooth::Avrcp::IsAvrcpControllerBrowsingEnabled();
+  return android::sysprop::bluetooth::AvrcpController::IsBrowsingEnabled();
 }
 
 /******************************************************************************
@@ -126,10 +127,10 @@ bool avrcp_controller_browsing_enabled() {
  *
  *****************************************************************************/
 bool avrcp_controller_absolute_volume_enabled() {
-  android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy_values strategy =
-          android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy();
+  android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy_values strategy =
+          android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy();
   return strategy !=
-         android::sysprop::bluetooth::Avrcp::GetAvrcpControllerVolumeStrategy_values::RELATIVE;
+         android::sysprop::bluetooth::AvrcpController::GetVolumeStrategy_values::RELATIVE;
 }
 
 /******************************************************************************
@@ -142,7 +143,7 @@ bool avrcp_controller_absolute_volume_enabled() {
  *
  *****************************************************************************/
 bool avrcp_target_absolute_volume_enabled() {
-  return android::sysprop::bluetooth::Avrcp::IsAvrcpTargetAbsoluteVolumeEnabled();
+  return android::sysprop::bluetooth::AvrcpTarget::IsAbsoluteVolumeEnabled();
 }
 
 /******************************************************************************

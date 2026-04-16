@@ -20,8 +20,8 @@ import android.content.Intent
 import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
-import android.sysprop.bluetooth.Avrcp
-import android.sysprop.bluetooth.Avrcp.GetAvrcpControllerVolumeStrategy_values as Strategy
+import android.sysprop.bluetooth.AvrcpController
+import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values as Strategy
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
@@ -49,7 +49,7 @@ import org.mockito.kotlin.whenever
 @RunWith(AndroidJUnit4::class)
 class AvrcpControllerVolumeHandlerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
-    @get:Rule val staticMockitoRule = staticMockitoRule<Avrcp>()
+    @get:Rule val staticMockitoRule = staticMockitoRule<AvrcpController>()
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var audioManager: AudioManager
@@ -334,7 +334,7 @@ class AvrcpControllerVolumeHandlerTest {
     /** Create a volume handler to test */
     private fun makeVolumeHandler(strategyString: String) {
         val strategyEnum: Strategy = Strategy.valueOf(strategyString.uppercase())
-        ExtendedMockito.doReturn(strategyEnum).`when` { Avrcp.GetAvrcpControllerVolumeStrategy() }
+        ExtendedMockito.doReturn(strategyEnum).`when` { AvrcpController.GetVolumeStrategy() }
 
         volumeHandler =
             AvrcpControllerVolumeHandler(adapterService, device, callback, looper.looper)

@@ -55,8 +55,8 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
-import android.sysprop.bluetooth.Avrcp;
-import android.sysprop.bluetooth.Avrcp.GetAvrcpControllerVolumeStrategy_values;
+import android.sysprop.bluetooth.AvrcpController;
+import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values;
 import android.util.SparseArray;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -96,7 +96,9 @@ import java.util.UUID;
 public class AvrcpControllerStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
-    @Rule public final StaticMockitoRule mStaticMockitoRule = new StaticMockitoRule(Avrcp.class);
+    @Rule
+    public final StaticMockitoRule mStaticMockitoRule =
+            new StaticMockitoRule(AvrcpController.class);
 
     // TODO(Flag.media_audio_server): Remove MediaBrowserService from test once flag is removed
     @Rule
@@ -417,10 +419,9 @@ public class AvrcpControllerStateMachineTest {
 
     /** Mock the volume strategy system property. */
     private static void mockVolumeStrategyProperty(String strategyString) {
-        GetAvrcpControllerVolumeStrategy_values strategyEnum =
-                GetAvrcpControllerVolumeStrategy_values.valueOf(
-                        strategyString.toUpperCase(Locale.ROOT));
-        ExtendedMockito.doReturn(strategyEnum).when(() -> Avrcp.GetAvrcpControllerVolumeStrategy());
+        GetVolumeStrategy_values strategyEnum =
+                GetVolumeStrategy_values.valueOf(strategyString.toUpperCase(Locale.ROOT));
+        ExtendedMockito.doReturn(strategyEnum).when(() -> AvrcpController.GetVolumeStrategy());
     }
 
     /**

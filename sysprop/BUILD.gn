@@ -3,7 +3,8 @@ import("//bt/sysprop/sysprop.gni")
 sysprop("libcom.android.sysprop.bluetooth") {
   sources = [
     "a2dp.sysprop",
-    "avrcp.sysprop",
+    "avrcp_controller.sysprop",
+    "avrcp_target.sysprop",
     "ble.sysprop",
     "bta.sysprop",
     "core.sysprop",

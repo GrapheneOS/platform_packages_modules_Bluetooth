@@ -24,7 +24,7 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
-import android.sysprop.bluetooth.Avrcp;
+import android.sysprop.bluetooth.AvrcpTarget;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothEventLogger;
@@ -164,7 +164,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
         mAudioManager = mAdapterService.getSystemService(AudioManager.class);
         mNativeInterface = nativeInterface;
         mDeviceMaxVolume = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        mSafeMediaVolume = Avrcp.TargetSafeMediaVolume();
+        mSafeMediaVolume = AvrcpTarget.SafeMediaVolume();
 
         mNewDeviceVolume = mDeviceMaxVolume / 2;
 
