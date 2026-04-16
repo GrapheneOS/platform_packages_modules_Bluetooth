@@ -815,7 +815,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         if (deviceProp == null) {
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED;
         }
-        deviceProp.setAlias(device, name);
+        deviceProp.setAlias(name);
         return BluetoothStatusCodes.SUCCESS;
     }
 

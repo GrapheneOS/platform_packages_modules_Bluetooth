@@ -1409,7 +1409,7 @@ public class RemoteDevicesTest {
 
         // Set an alias
         String testAlias = "TestAlias";
-        deviceProp.setAlias(mDevice, testAlias);
+        deviceProp.setAlias(testAlias);
 
         // Verify that getAlias returns the correctly set alias
         assertThat(mRemoteDevices.getAlias(mDevice)).isEqualTo(testAlias);

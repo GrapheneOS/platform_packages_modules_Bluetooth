@@ -514,10 +514,19 @@ public class RemoteDevices {
         /**
          * @param name the mName to set
          */
+        @VisibleForTesting
         void setName(String name) {
             synchronized (mObject) {
                 this.mName = name;
             }
+            List<String> wordBreakdownList = MetricsLogger.getInstance().getWordBreakdownList(name);
+            MetricsLogger.getInstance().uploadRestrictedBluetoothDeviceName(wordBreakdownList);
+            Intent intent =
+                    new Intent(BluetoothDevice.ACTION_NAME_CHANGED)
+                            .putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice)
+                            .putExtra(BluetoothDevice.EXTRA_NAME, name)
+                            .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
+            mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
         /**
@@ -868,23 +877,22 @@ public class RemoteDevices {
         }
 
         /**
-         * @param mAlias the mAlias to set
+         * @param alias the alias to set
          */
-        void setAlias(BluetoothDevice device, String mAlias) {
+        void setAlias(String alias) {
             synchronized (mObject) {
-                this.mAlias = mAlias;
-                mAdapterService
-                        .getNative()
-                        .setDeviceProperty(
-                                Util.getByteAddress(device),
-                                AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME,
-                                mAlias.getBytes());
-                Intent intent = new Intent(BluetoothDevice.ACTION_ALIAS_CHANGED);
-                intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
-                intent.putExtra(BluetoothDevice.EXTRA_NAME, mAlias);
-                mAdapterService.sendBroadcast(
-                        intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+                this.mAlias = alias;
             }
+            mAdapterService
+                    .getNative()
+                    .setDeviceProperty(
+                            Util.getByteAddress(mDevice),
+                            AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME,
+                            alias.getBytes());
+            Intent intent = new Intent(BluetoothDevice.ACTION_ALIAS_CHANGED)
+                    .putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice)
+                    .putExtra(BluetoothDevice.EXTRA_NAME, alias);
+            mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
         /**
@@ -1456,23 +1464,10 @@ public class RemoteDevices {
                             break;
                         }
                         deviceProperties.setName(newName);
-                        List<String> wordBreakdownList =
-                                MetricsLogger.getInstance().getWordBreakdownList(newName);
-                        MetricsLogger.getInstance()
-                                .uploadRestrictedBluetoothDeviceName(wordBreakdownList);
-                        Intent intent =
-                                new Intent(BluetoothDevice.ACTION_NAME_CHANGED)
-                                        .putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice)
-                                        .putExtra(
-                                                BluetoothDevice.EXTRA_NAME,
-                                                deviceProperties.getName())
-                                        .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
-                        mAdapterService.sendBroadcast(
-                                intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
                         Log.d(TAG, header + "Remote name: " + deviceProperties.getName());
                     }
                     case AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME -> {
-                        deviceProperties.setAlias(bdDevice, new String(val));
+                        deviceProperties.setAlias(new String(val));
                         Log.d(TAG, header + "Remote alias: " + deviceProperties.getAlias());
                     }
                     case AbstractionLayer.BT_PROPERTY_CLASS_OF_DEVICE -> {
