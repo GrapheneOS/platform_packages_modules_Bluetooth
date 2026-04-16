@@ -816,6 +816,12 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED;
         }
         deviceProp.setAlias(name);
+        service.getNative()
+                .setDeviceProperty(
+                        Util.getByteAddress(device),
+                        AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME,
+                        name.getBytes());
+
         return BluetoothStatusCodes.SUCCESS;
     }
 

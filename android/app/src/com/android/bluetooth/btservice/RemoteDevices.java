@@ -807,12 +807,6 @@ public class RemoteDevices {
             synchronized (mObject) {
                 this.mAlias = alias;
             }
-            mAdapterService
-                    .getNative()
-                    .setDeviceProperty(
-                            Util.getByteAddress(mDevice),
-                            AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME,
-                            alias.getBytes());
             Intent intent = new Intent(BluetoothDevice.ACTION_ALIAS_CHANGED)
                     .putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice)
                     .putExtra(BluetoothDevice.EXTRA_NAME, alias);
