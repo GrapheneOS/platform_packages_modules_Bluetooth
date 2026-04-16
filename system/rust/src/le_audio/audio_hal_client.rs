@@ -15,6 +15,14 @@
  */
 
 //! Audio HAL Client module for LE Audio.
+//!
+//! This module provides the interface and implementations for interacting with the
+//! Android Audio HAL (Hardware Abstraction Layer). It handles the asynchronous bridge
+//! between the Bluetooth stack's isochronous data streams and the system's audio server.
+//!
+//! It provides separate implementations for Sink and Source roles:
+//! *   [`sink`]: Sending audio data TO the Android Audio HAL.
+//! *   [`source`]: Receiving audio data FROM the Android Audio HAL.
 
 mod ffi;
 pub mod sink;

@@ -15,14 +15,25 @@
  */
 
 //! Source Audio HAL client implementation.
+//!
+//! This module provides the concrete implementation of the [`SourceAudioHalClient`] trait,
+//! enabling the LE Audio stack to capture (source) audio data FROM the Android Audio HAL.
 
 #![allow(dead_code)]
 
 use cxx::UniquePtr;
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 
-use crate::le_audio::audio_hal_client::ffi::inner_ffi as ahal_ffi;
+use crate::le_audio::audio_hal_client::ffi::{
+    SourceAudioHalClientCallbacksWrapper, inner_ffi as ahal_ffi,
+};
+use crate::le_audio::audio_hal_client::traits::{
+    AudioHalClient, AudioHalError, Result, SourceAudioHalClient, SourceAudioHalClientCallbacks,
+};
+use crate::le_audio::iso_manager::traits::CodecId;
+use crate::le_audio::types as lea_types;
 
 pub(super) struct SourceInner {
     hal_client: UniquePtr<ahal_ffi::SourceAudioHalClientShim>,
@@ -47,6 +58,20 @@ impl fmt::Debug for SourceAudioHalClientImpl {
 }
 
 impl SourceAudioHalClientImpl {
+    /// Creates a new SourceAudioHalClientImpl for broadcast.
+    pub fn new_broadcast() -> Self {
+        Self(Arc::new(Mutex::new(SourceInner {
+            hal_client: ahal_ffi::get_broadcast_source_client(),
+        })))
+    }
+
+    /// Creates a new SourceAudioHalClientImpl for unicast.
+    pub fn new_unicast() -> Self {
+        Self(Arc::new(Mutex::new(SourceInner {
+            hal_client: ahal_ffi::get_unicast_source_client(),
+        })))
+    }
+
     pub(super) fn downgrade(&self) -> Weak<Mutex<SourceInner>> {
         Arc::downgrade(&self.0)
     }
@@ -67,5 +92,78 @@ impl SourceAudioHalClientImpl {
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_cancel_streaming_request();
         }
+    }
+}
+
+impl AudioHalClient for SourceAudioHalClientImpl {
+    fn stop(&self) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().stop_source_client();
+        }
+    }
+
+    fn update_remote_delay(&self, delay: Duration) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().source_update_remote_delay(delay.as_millis() as u16);
+        }
+    }
+
+    fn set_codec_priority(&self, codec_id: CodecId, priority: i32) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().source_set_codec_priority(&codec_id, priority);
+        }
+    }
+
+    fn suspended_for_reconfiguration(&self) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().source_suspended_for_reconfiguration();
+        }
+    }
+
+    fn reconfiguration_complete(&self) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().source_reconfiguration_complete();
+        }
+    }
+
+    fn stream_suspended(&self) {
+        let mut inner = self.0.lock().unwrap();
+        if !inner.hal_client.is_null() {
+            inner.hal_client.pin_mut().source_stream_suspended();
+        }
+    }
+}
+
+impl SourceAudioHalClient for SourceAudioHalClientImpl {
+    fn start(
+        &self,
+        config: lea_types::LeAudioCodecConfiguration,
+        dsa_modes: Option<Vec<lea_types::DsaMode>>,
+        callbacks: Box<dyn SourceAudioHalClientCallbacks>,
+    ) -> Result<()> {
+        let mut inner = self.0.lock().unwrap();
+        if inner.hal_client.is_null() {
+            return Err(AudioHalError::NotInitialized);
+        }
+
+        let callbacks_wrapper =
+            Box::new(SourceAudioHalClientCallbacksWrapper::new(callbacks, self.clone()));
+
+        let dsa_vec = dsa_modes.unwrap_or_default();
+        let success = inner.hal_client.pin_mut().start_source_client(
+            config.num_channels,
+            config.sample_rate.to_hz(),
+            config.bits_per_sample as u8,
+            config.data_interval.as_micros() as u32,
+            callbacks_wrapper,
+            &dsa_vec,
+        );
+
+        if success { Ok(()) } else { Err(AudioHalError::StartFailed) }
     }
 }
