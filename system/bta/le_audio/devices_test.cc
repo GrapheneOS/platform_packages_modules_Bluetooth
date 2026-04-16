@@ -524,6 +524,15 @@ class LeAudioAseConfigurationTest : public Test, public ::testing::WithParamInte
 protected:
   uint16_t codec_coding_format_ = 0x0000;
 
+  static void SetUpTestSuite() {
+    auto codec_location = ::bluetooth::le_audio::types::CodecLocation::HOST;
+    bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(codec_location);
+  }
+
+  static void TearDownTestSuite() {
+    ::bluetooth::le_audio::AudioSetConfigurationProvider::Cleanup();
+  }
+
   void SetUp() override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     codec_coding_format_ = GetParam();
@@ -538,7 +547,6 @@ protected:
             std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
 
     auto codec_location = ::bluetooth::le_audio::types::CodecLocation::HOST;
-    bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(codec_location);
     MockCsisClient::SetMockInstanceForTesting(&mock_csis_client_module_);
     ON_CALL(mock_csis_client_module_, Get()).WillByDefault(Return(&mock_csis_client_module_));
     ON_CALL(mock_csis_client_module_, IsCsisClientRunning()).WillByDefault(Return(true));
@@ -752,7 +760,6 @@ protected:
     devices_.clear();
     addresses_.clear();
     delete group_;
-    ::bluetooth::le_audio::AudioSetConfigurationProvider::Cleanup();
 
     if (mock_codec_manager_) {
       ::testing::Mock::VerifyAndClearExpectations(mock_codec_manager_);
@@ -1066,6 +1073,17 @@ protected:
         }
       }
 
+      /* In case of configuration #ase is same as the one we expected to be
+       * activated verify, ASEs are actually active */
+      uint8_t configuration_directions =
+              (audio_set_conf->confs.sink.size() ? kLeAudioDirectionSink : 0) |
+              (audio_set_conf->confs.source.size() ? kLeAudioDirectionSource : 0);
+
+      if (!interesting_configuration ||
+          (expected_configuration_directions != configuration_directions)) {
+        continue;
+      }
+
       /* Set preferred codec*/
       if (preferred_codec_config) {
         group_->SetPreferredAudioSetConfiguration(*preferred_codec_config, *preferred_codec_config);
@@ -1077,32 +1095,28 @@ protected:
               .sink = AudioContexts(context_type), .source = AudioContexts(context_type)};
       auto configuration_result = group_->Configure(context_type, group_audio_locations);
 
-      /* In case of configuration #ase is same as the one we expected to be
-       * activated verify, ASEs are actually active */
-      uint8_t configuration_directions =
-              (audio_set_conf->confs.sink.size() ? kLeAudioDirectionSink : 0) |
-              (audio_set_conf->confs.source.size() ? kLeAudioDirectionSource : 0);
-
-      if (interesting_configuration &&
-          (expected_configuration_directions == configuration_directions)) {
-        ASSERT_TRUE(configuration_result);
-        ASSERT_EQ(group_->GetPreferredConfiguration(context_type) != nullptr,
-                  should_use_preferred_codec);
-        ASSERT_EQ(group_->IsUsingPreferredAudioSetConfiguration(context_type),
-                  should_use_preferred_codec);
-        bool matching_conf = true;
-        /* Check if each of the devices has activated ASEs as expected */
-        for (int i = 0; i < data_size; i++) {
-          matching_conf &= TestGroupAseConfigurationVerdict(data[i], configuration_directions);
-        }
-
-        if (matching_conf) {
-          num_of_matching_configurations++;
-        }
+      ASSERT_TRUE(configuration_result);
+      ASSERT_EQ(group_->GetPreferredConfiguration(context_type) != nullptr,
+                should_use_preferred_codec);
+      ASSERT_EQ(group_->IsUsingPreferredAudioSetConfiguration(context_type),
+                should_use_preferred_codec);
+      bool matching_conf = true;
+      /* Check if each of the devices has activated ASEs as expected */
+      for (int i = 0; i < data_size; i++) {
+        matching_conf &= TestGroupAseConfigurationVerdict(data[i], configuration_directions);
       }
+
+      if (matching_conf) {
+        num_of_matching_configurations++;
+      }
+
       group_->Deactivate();
 
       TestAsesInactive();
+
+      if (is_expected_to_match_config && num_of_matching_configurations > 0) {
+        break;  // Stop evaluating other configurations once we found a match
+      }
     }
 
     if (is_expected_to_match_config) {
