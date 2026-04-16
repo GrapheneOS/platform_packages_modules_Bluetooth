@@ -30,7 +30,9 @@ object AuracastUtils {
     const val NOTIFICATION_ID = 1001
     // 5mins
     const val NOTIF_AUTO_DISMISS_MILLIS = 300000L
-    const val AURACAST_PREFIX = "BLUETOOTH:UUID:184F"
+    // Uri scheme is using lower case letters
+    const val AURACAST_SCHEME = "bluetooth"
+    const val AURACAST_UUID_PREFIX = "UUID:184F"
     const val ACTION_CONNECT_STREAM = "com.android.bluetooth.auracast.action.CONNECT_STREAM"
     const val EXTRA_METADATA = "extra_metadata"
 

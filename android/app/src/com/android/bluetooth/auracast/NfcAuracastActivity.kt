@@ -68,6 +68,12 @@ class NfcAuracastActivity : Activity() {
     }
 
     private fun handleNfcDiscovery(intent: Intent) {
+        val nfcAdapter = nfcAdapterProvider(applicationContext)
+        if (nfcAdapter != null && !nfcAdapter.isTagIntentAllowed) {
+            Log.w(TAG, "NFC tag scanning is disabled for this app by the user.")
+            return
+        }
+
         val rawMsgs =
             intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)
         if (rawMsgs == null) {
@@ -77,11 +83,21 @@ class NfcAuracastActivity : Activity() {
         for (rawMsg in rawMsgs) {
             val msg = rawMsg as NdefMessage
             for (record in msg.records) {
-                val payload = String(record.payload, Charsets.UTF_8)
-                if (payload.contains(AuracastUtils.AURACAST_PREFIX)) {
-                    val startIndex = payload.indexOf(AuracastUtils.AURACAST_PREFIX)
-                    processUri(payload.substring(startIndex))
-                    return
+                val uri = record.toUri()
+                if (uri != null) {
+                    if (
+                        uri.scheme == AuracastUtils.AURACAST_SCHEME &&
+                            uri.schemeSpecificPart.startsWith(AuracastUtils.AURACAST_UUID_PREFIX)
+                    ) {
+
+                        Log.d(TAG, "Valid Auracast URI found. Processing intent.")
+                        processUri(uri.toString())
+                        return
+                    } else {
+                        Log.v(TAG, "Ignored URI record: ${uri.toString()}")
+                    }
+                } else {
+                    Log.v(TAG, "Ignored non-URI NDEF record (TNF: ${record.tnf}).")
                 }
             }
         }
@@ -210,5 +226,8 @@ class NfcAuracastActivity : Activity() {
         var bluetoothAdapterProvider: (Context) -> BluetoothAdapter? = {
             it.getSystemService(BluetoothManager::class.java)?.adapter
         }
+
+        // VisibleForTesting
+        var nfcAdapterProvider: (Context) -> NfcAdapter? = { NfcAdapter.getDefaultAdapter(it) }
     }
 }
