@@ -22,6 +22,13 @@
 #include <cstdint>
 #include <memory>
 
+#ifdef TARGET_FLOSS
+#include "audio_hal_interface/audio_linux.h"
+#else
+#include "hardware/audio.h"
+#endif  // TARGET_FLOSS
+
+#include "bta/le_audio/audio_hal_client/audio_hal_client.h"
 #include "bta/le_audio/le_audio_types.h"
 
 namespace bluetooth::le_audio {
@@ -40,6 +47,48 @@ struct SinkAudioHalClientCallbacksWrapper;
  */
 struct SourceAudioHalClientCallbacksWrapper;
 }  // namespace ffi
+
+/**
+ * Shim implementation for the Sink Audio HAL Client (Remote-to-Local).
+ *
+ * This client is used to push audio data received from a remote Bluetooth
+ * device into the local Android Audio HAL for rendering.
+ */
+class SinkAudioHalClientCallbacksShim : public LeAudioSinkAudioHalClient::Callbacks {
+public:
+  explicit SinkAudioHalClientCallbacksShim(
+          rust::Box<::bluetooth::le_audio::ffi::SinkAudioHalClientCallbacksWrapper> callbacks);
+  ~SinkAudioHalClientCallbacksShim() override = default;
+
+  void OnAudioSuspend() override;
+  void OnAudioResume() override;
+  void OnAudioMetadataUpdate(const std::vector<record_track_metadata_v7> sink_metadata) override;
+
+private:
+  rust::Box<::bluetooth::le_audio::ffi::SinkAudioHalClientCallbacksWrapper> callbacks_;
+};
+
+/**
+ * Shim implementation for the Source Audio HAL Client (Local-to-Remote).
+ *
+ * This client is used to capture audio data from the local Android Audio HAL
+ * (e.g., from a microphone) to be sent to a remote Bluetooth device.
+ */
+class SourceAudioHalClientCallbacksShim : public LeAudioSourceAudioHalClient::Callbacks {
+public:
+  explicit SourceAudioHalClientCallbacksShim(
+          rust::Box<::bluetooth::le_audio::ffi::SourceAudioHalClientCallbacksWrapper> callbacks);
+  ~SourceAudioHalClientCallbacksShim() override = default;
+
+  void OnAudioDataReady(const std::vector<uint8_t>& data) override;
+  void OnAudioSuspend() override;
+  void OnAudioResume() override;
+  void OnAudioMetadataUpdate(const std::vector<playback_track_metadata_v7> source_metadata,
+                             DsaMode dsa_mode) override;
+
+private:
+  rust::Box<::bluetooth::le_audio::ffi::SourceAudioHalClientCallbacksWrapper> callbacks_;
+};
 
 /**
  * Android Audio HAL Client bridge for the Sink role (Remote-to-Local).
@@ -63,6 +112,10 @@ public:
   void SuspendedForReconfiguration();
   void ReconfigurationComplete();
   void StreamSuspended();
+
+private:
+  std::unique_ptr<LeAudioSinkAudioHalClient> client_;
+  std::unique_ptr<SinkAudioHalClientCallbacksShim> callbacks_shim_;
 };
 
 /**
@@ -86,6 +139,10 @@ public:
   void SuspendedForReconfiguration();
   void ReconfigurationComplete();
   void StreamSuspended();
+
+private:
+  std::unique_ptr<LeAudioSourceAudioHalClient> client_;
+  std::unique_ptr<SourceAudioHalClientCallbacksShim> callbacks_shim_;
 };
 
 std::unique_ptr<SinkAudioHalClientShim> GetBroadcastSinkClient();

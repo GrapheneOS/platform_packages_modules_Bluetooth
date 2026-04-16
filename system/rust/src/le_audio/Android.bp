@@ -53,6 +53,7 @@ cc_library_static {
         "-Wno-missing-prototypes",
     ],
     srcs: [
+        "audio_hal_client/audio_hal_client_shim.cc",
         "iso_manager/iso_manager_shim.cc",
         "periodic_advertising_sync/periodic_advertising_sync_shim.cc",
     ],
@@ -64,6 +65,7 @@ cc_library_static {
     ],
     include_dirs: [
         "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/include",
     ],
     generated_headers: [
