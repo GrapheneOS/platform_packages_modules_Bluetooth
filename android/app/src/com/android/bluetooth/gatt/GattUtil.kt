@@ -29,6 +29,27 @@ private const val TAG = "GattUtil"
 object GattUtil {
     const val TAG_PREFIX = "BtGatt."
 
+    private const val GATT_MTU_MAX = 517
+
+    @JvmField val EARLY_MTU_EXCHANGE_PACKAGES = mapOf("com.teslamotors" to GATT_MTU_MAX)
+
+    @JvmField
+    val GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES =
+        mapOf(
+            "com.google.android.gms" to "com.google.android.gms.findmydevice",
+            "com.google.android.apps.adm" to "",
+        )
+
+    @JvmField
+    val GATT_CLIENTS_PREFER_RELAX_MODE =
+        setOf(
+            "activeunlock_primary",
+            "channelsounding",
+            "channelsoundingtestapp",
+            "com.google.android.apps.adm",
+            "crossdeviceaccessservice",
+        )
+
     private val HID_SERVICE_UUID = UUID.fromString("00001812-0000-1000-8000-00805F9B34FB")
 
     private val HID_UUIDS =

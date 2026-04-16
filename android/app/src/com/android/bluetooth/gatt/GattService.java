@@ -28,6 +28,9 @@ import static com.android.bluetooth.ChangeIds.DONOT_STEAL_AUDIO_ON_GATT_CONN;
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.Util.transportToString;
 import static com.android.bluetooth.gatt.ContextMap.RemoveReason.REASON_BINDER_DIED;
+import static com.android.bluetooth.gatt.GattUtil.EARLY_MTU_EXCHANGE_PACKAGES;
+import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES;
+import static com.android.bluetooth.gatt.GattUtil.GATT_CLIENTS_PREFER_RELAX_MODE;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidHeadtrackerSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.isAndroidTvRemoteSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.isAppleNotificationCenterSrvcUuid;
@@ -128,26 +131,6 @@ public class GattService extends ProfileService {
     private static final int SUBRATE_LOW_MODE_SUBRATE_MAX_DEFAULT = 10;
     private static final int SUBRATE_LOW_MODE_LATENCY_DEFAULT = 0;
     private static final int SUBRATE_LOW_MODE_CONT_NUM_DEFAULT = 6;
-
-    private static final Integer GATT_MTU_MAX = 517;
-    private static final Map<String, Integer> EARLY_MTU_EXCHANGE_PACKAGES =
-            Map.of("com.teslamotors", GATT_MTU_MAX);
-
-    private static final Map<String, String> GATT_CLIENTS_NOTIFY_TO_ADAPTER_PACKAGES =
-            Map.of(
-                    "com.google.android.gms",
-                    "com.google.android.gms.findmydevice",
-                    "com.google.android.apps.adm",
-                    "");
-
-    private static final Set<String> GATT_CLIENTS_PREFER_RELAX_MODE =
-            new HashSet<>(
-                    Arrays.asList(
-                            "activeunlock_primary",
-                            "channelsounding",
-                            "channelsoundingtestapp",
-                            "com.google.android.apps.adm",
-                            "crossdeviceaccessservice"));
 
     // Remote RSSI read throttle time
     private static final String RSSI_READ_THROTTLE_MS =
