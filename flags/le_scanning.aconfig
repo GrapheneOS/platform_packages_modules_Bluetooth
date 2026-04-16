@@ -54,3 +54,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "batch_scan_uses_on_alarm_listener"
+    namespace: "bluetooth"
+    description: "Replace BroadcastReceiver with OnAlarmListener for LE batch scans to simplify windowing logic"
+    bug: "503452212"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
