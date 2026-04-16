@@ -1623,7 +1623,7 @@ protected:
                 test_presentation_delay_t* test_common_presentation_delays = nullptr;
                 test_presentation_delay_t* used_presentation_delays = nullptr;
 
-                for (auto [addr, delays] : directional_test_delays_vec) {
+                for (auto& [addr, delays] : directional_test_delays_vec) {
                   if (addr == device->address_) {
                     used_presentation_delays = &delays;
                     break;
