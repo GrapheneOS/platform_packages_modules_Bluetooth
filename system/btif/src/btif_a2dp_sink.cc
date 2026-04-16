@@ -134,8 +134,6 @@ static void btif_decode_alarm_cb(void* context);
 static void btif_a2dp_sink_audio_handle_start_decoding();
 static void btif_a2dp_sink_avk_handle_timer();
 static void btif_a2dp_sink_audio_rx_flush_req();
-/* Handle incoming media packets A2DP SINK streaming */
-static void btif_a2dp_sink_handle_inc_media(BT_HDR* p_msg);
 static void btif_a2dp_sink_decoder_update_event(RawAddress peer_address,
                                                 std::array<uint8_t, AVDT_CODEC_SIZE> codec_info);
 static void btif_a2dp_sink_clear_track_event();
@@ -514,20 +512,6 @@ static void btif_a2dp_sink_audio_handle_start_decoding() {
             nullptr);
 }
 
-// Must be called while locked.
-static void btif_a2dp_sink_handle_inc_media(BT_HDR* p_msg) {
-  if ((btif_av_get_peer_sep(A2dpType::kSink) == AVDT_TSEP_SNK) || (btif_a2dp_sink_cb.rx_flush)) {
-    log::debug("state changed happened in this tick");
-    return;
-  }
-
-  log::assert_that(btif_a2dp_sink_cb.decoder_interface != nullptr,
-                   "assert failed: btif_a2dp_sink_cb.decoder_interface != nullptr");
-  if (!btif_a2dp_sink_cb.decoder_interface->decode_packet(p_msg)) {
-    log::error("decoding failed");
-  }
-}
-
 static void btif_a2dp_sink_avk_handle_timer() {
   LockGuard lock(g_mutex);
 
@@ -554,11 +538,23 @@ static void btif_a2dp_sink_avk_handle_timer() {
     if (p_msg == NULL) {
       break;
     }
+
     log::debug("number of packets in queue {}",
                fixed_queue_length(btif_a2dp_sink_cb.rx_audio_queue));
 
-    /* Queue packet has less frames */
-    btif_a2dp_sink_handle_inc_media(p_msg);
+    if ((btif_av_get_peer_sep(A2dpType::kSink) == AVDT_TSEP_SNK) || btif_a2dp_sink_cb.rx_flush) {
+      log::debug("state changed happened in this tick");
+      osi_free(p_msg);
+      continue;
+    }
+
+    log::assert_that(btif_a2dp_sink_cb.decoder_interface != nullptr,
+                     "assert failed: btif_a2dp_sink_cb.decoder_interface != nullptr");
+
+    if (!btif_a2dp_sink_cb.decoder_interface->decode_packet(p_msg)) {
+      log::error("decoding failed");
+    }
+
     osi_free(p_msg);
   }
   log::debug("process frames end");
