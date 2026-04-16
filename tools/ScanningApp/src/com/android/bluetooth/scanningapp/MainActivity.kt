@@ -80,6 +80,7 @@ import androidx.core.content.ContextCompat
 import com.android.bluetooth.scanningapp.extensions.toScanErrorMessage
 import com.android.bluetooth.scanningapp.extensions.toScanModeString
 import com.android.bluetooth.scanningapp.extensions.toast
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val TAG = "MainActivity"
@@ -94,6 +95,9 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
     var showScanModeMenu by mutableStateOf(false)
     var useForegroundService by mutableStateOf(false)
     var nameFilter by mutableStateOf("")
+    var startStopDelaySeconds by mutableIntStateOf(0)
+    var showDelayMenu by mutableStateOf(false)
+    var isWaitingForDelay by mutableStateOf(false)
 
     private val leScanner: BluetoothLeScanner? by lazy {
         val attributionContext = activity.createAttributionContext(tag)
@@ -167,7 +171,16 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
         isScanning = false
     }
 
-    fun toggleScan() {
+    suspend fun toggleScan() {
+        if (isWaitingForDelay) return
+
+        if (startStopDelaySeconds > 0) {
+            isWaitingForDelay = true
+            activity.toast("Action delayed by ${startStopDelaySeconds}s...")
+            delay(startStopDelaySeconds * 1000L)
+            isWaitingForDelay = false
+        }
+
         if (isScanning) {
             stopScan()
         } else {
@@ -357,13 +370,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun ScanContent(session: ScanSession) {
+        val scope = rememberCoroutineScope()
         Column(modifier = Modifier.padding(8.dp).fillMaxSize()) {
             OutlinedTextField(
                 value = session.nameFilter,
                 onValueChange = { session.nameFilter = it },
                 label = { Text("Filter by Device Name") },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                enabled = !session.isScanning,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                enabled = !session.isScanning && !session.isWaitingForDelay,
                 singleLine = true,
             )
 
@@ -380,12 +394,41 @@ class MainActivity : ComponentActivity() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Foreground Service", fontWeight = FontWeight.Bold)
-                    Switch(
-                        checked = session.useForegroundService,
-                        onCheckedChange = { session.useForegroundService = it },
-                        enabled = !session.isScanning,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Foreground Service", fontWeight = FontWeight.Bold)
+                        Switch(
+                            checked = session.useForegroundService,
+                            onCheckedChange = { session.useForegroundService = it },
+                            enabled = !session.isScanning,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
+                    Box {
+                        Button(
+                            onClick = { session.showDelayMenu = true },
+                            enabled = !session.isScanning && !session.isWaitingForDelay,
+                        ) {
+                            Text(
+                                if (session.startStopDelaySeconds == 0) "No Delay"
+                                else "${session.startStopDelaySeconds}s"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = session.showDelayMenu,
+                            onDismissRequest = { session.showDelayMenu = false },
+                        ) {
+                            listOf(0, 1, 2, 3, 4, 5, 6).forEach { sec ->
+                                DropdownMenuItem(
+                                    text = { Text(if (sec == 0) "No Delay" else "${sec}s") },
+                                    onClick = {
+                                        session.startStopDelaySeconds = sec
+                                        session.showDelayMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Text(text = "RSSI threshold: ${session.rssiThreshold.toInt()} dBm")
@@ -446,13 +489,20 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Button(
-                        onClick = { session.toggleScan() },
+                        onClick = { scope.launch { session.toggleScan() } },
+                        enabled = !session.isWaitingForDelay,
                         colors =
                             ButtonDefaults.buttonColors(
                                 containerColor = if (session.isScanning) Red else Blue
                             ),
                     ) {
-                        Text(if (session.isScanning) "Stop Scan" else "Start Scan")
+                        Text(
+                            when {
+                                session.isWaitingForDelay -> "Wait..."
+                                session.isScanning -> "Stop Scan"
+                                else -> "Start Scan"
+                            }
+                        )
                     }
                 }
             }
