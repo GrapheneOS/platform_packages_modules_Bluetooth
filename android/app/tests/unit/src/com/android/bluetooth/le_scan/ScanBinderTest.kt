@@ -39,8 +39,6 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.WorkSource
 import android.permission.PermissionManager
-import android.permission.PermissionManager.PERMISSION_GRANTED
-import android.permission.PermissionManager.PERMISSION_SOFT_DENIED
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
@@ -52,6 +50,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
+import com.android.bluetooth.mockPrivilegedPermission
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.function.Supplier
@@ -165,9 +164,7 @@ class ScanBinderTest {
     @Test
     fun startScan_whenAdapterIsBleOn_enforcesPrivilegedPermission() {
         doReturn(State.BLE_ON).whenever(adapterService).state
-        doReturn(PERMISSION_GRANTED)
-            .whenever(adapterService)
-            .checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED)
+        adapterService.mockPrivilegedPermission(granted = true)
         val result = binder.startScan(source, callback, emptyFilters, defaultSettings)
 
         assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
@@ -179,9 +176,7 @@ class ScanBinderTest {
     @Test
     fun startScan_whenAdapterIsBleOnWithoutPermission_failsInternalError() {
         doReturn(State.BLE_ON).whenever(adapterService).state
-        doReturn(PERMISSION_SOFT_DENIED)
-            .whenever(adapterService)
-            .checkCallingOrSelfPermission(BLUETOOTH_PRIVILEGED)
+        adapterService.mockPrivilegedPermission(granted = false)
         val result = binder.startScan(source, callback, emptyFilters, defaultSettings)
 
         assertThat(result).isEqualTo(SCAN_FAILED_INTERNAL_ERROR)

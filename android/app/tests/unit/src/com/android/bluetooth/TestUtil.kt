@@ -16,6 +16,7 @@
 
 package com.android.bluetooth
 
+import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.annotation.IntRange
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -28,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
 import com.google.common.truth.Truth.assertThat
 import org.mockito.Mockito.lenient
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -95,3 +97,9 @@ internal fun AdapterService.mockGetRemoteDevice(vararg devices: BluetoothDevice)
         lenient().doReturn(device).whenever(this).getRemoteDevice(eq(address))
         lenient().doReturn(device).whenever(this).getRemoteDevice(eq(address), eq(addressType))
     }
+
+internal fun Context.mockPrivilegedPermission(granted: Boolean) {
+    val res = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+    doReturn(res).whenever(this).checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
+    doReturn(res).whenever(this).checkCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED))
+}

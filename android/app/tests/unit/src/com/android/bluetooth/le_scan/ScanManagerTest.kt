@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.le_scan
 
-import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.app.ActivityManager
 import android.app.AlarmManager
 import android.bluetooth.BluetoothDevice
@@ -71,6 +70,7 @@ import com.android.bluetooth.le_scan.ScanUtil.getScanAllowance
 import com.android.bluetooth.metrics.MetricsLogger
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
+import com.android.bluetooth.mockPrivilegedPermission
 import com.android.bluetooth.mockResources
 import com.android.bluetooth.util.WorkSourceUtil
 import com.android.tests.bluetooth.FakeTimeProvider
@@ -187,9 +187,7 @@ class ScanManagerTest() {
 
         doReturn(context.user).whenever(adapterService).user
         doReturn(context.packageName).whenever(adapterService).packageName
-        doReturn(PackageManager.PERMISSION_DENIED)
-            .whenever(adapterService)
-            .checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
+        adapterService.mockPrivilegedPermission(granted = false)
 
         scannerId = 0
         looper = TestLooper()
@@ -813,7 +811,7 @@ class ScanManagerTest() {
         // Start the scan.
         startScan(client)
 
-        // Verify that therer is no record usage runnable in the map.
+        // Verify that there is no record usage runnable in the map.
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
 
         assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
@@ -840,9 +838,9 @@ class ScanManagerTest() {
         val client = createScanClient(isFiltered, scanMode)
         startScan(client)
         assertThat(client.settings.scanMode).isEqualTo(scanMode)
-        // Verify that therer is no record usage runnable in the map.
+        // Verify that there is no record usage runnable in the map.
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
-        // Verify that therer is no refill runnable in the map.
+        // Verify that there is no refill runnable in the map.
         assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
     }
 
@@ -870,7 +868,7 @@ class ScanManagerTest() {
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Verify that the record usage runnable is in the map.
             assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(scannerCount)
-            // Verify that therer is no refill runnable in the map.
+            // Verify that there is no refill runnable in the map.
             assertThat(scanManager.mScanThrottler.refillRunnables).hasSize(0)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
@@ -980,7 +978,7 @@ class ScanManagerTest() {
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanWithPrivilegedPermission_skipAllowanceCheck(@TestParameter isFiltered: Boolean) {
-        mockPrivilegedPermission()
+        adapterService.mockPrivilegedPermission(granted = true)
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             scannerId += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
@@ -3132,12 +3130,6 @@ class ScanManagerTest() {
     private fun simulateIsOffloadFilteringSupported(supported: Boolean) {
         val filterCount = if (supported) ScanUtil.MIN_OFFLOADED_FILTERS else 0
         doReturn(filterCount).whenever(adapterService).numOfOffloadedScanFilterSupported
-    }
-
-    private fun mockPrivilegedPermission() {
-        doReturn(PackageManager.PERMISSION_GRANTED)
-            .whenever(adapterService)
-            .checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
     }
 
     companion object {
