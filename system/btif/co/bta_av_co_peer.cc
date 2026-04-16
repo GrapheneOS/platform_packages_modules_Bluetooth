@@ -21,6 +21,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -110,7 +111,8 @@ void BtaAvCoPeer::setCodecConfig(const uint8_t* new_codec_config) {
 }
 
 void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
+                            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                            std::vector<RawAddress> optional_codecs_disabled_devices) {
   std::lock_guard<std::recursive_mutex> lock(codec_lock_);
 
   codec_priorities_ = codec_priorities;
@@ -119,6 +121,9 @@ void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_p
     BtaAvCoPeer* p_peer = &peers_[i];
     p_peer->Init(codec_priorities, supported_pcm_sample_rates);
   }
+  optional_codecs_disabled_devices_ = std::move(optional_codecs_disabled_devices);
+  log::debug("Optional codecs disabled for devices: {}",
+             std::format("{}", optional_codecs_disabled_devices_));
 }
 
 void BtaAvCoPeerCache::Reset() {
@@ -228,6 +233,33 @@ uint16_t BtaAvCoPeerCache::FindPeerUuid(tBTA_AV_HNDL bta_av_handle) {
     return 0;
   }
   return p_peer->uuid_to_connect;
+}
+
+bool BtaAvCoPeerCache::OptionalCodecsEnabled(const RawAddress& peer_address) {
+  return std::find(optional_codecs_disabled_devices_.begin(),
+                   optional_codecs_disabled_devices_.end(),
+                   peer_address) == optional_codecs_disabled_devices_.end();
+}
+
+void BtaAvCoPeerCache::SetOptionalCodecsEnabled(const RawAddress& peer_address, bool enabled) {
+  if (OptionalCodecsEnabled(peer_address) == enabled) {
+    log::debug("Optional codecs already {} for device: ", enabled ? "enabled" : "disabled",
+               peer_address);
+    return;
+  }
+  if (enabled) {
+    std::erase_if(optional_codecs_disabled_devices_,
+                  [&peer_address](const RawAddress& addr) { return addr == peer_address; });
+  } else {
+    optional_codecs_disabled_devices_.push_back(peer_address);
+  }
+  log::info("Optional codecs {} for device: {}", enabled ? "enabled" : "disabled", peer_address);
+}
+
+void BtaAvCoPeerCache::DebugDump(int fd) {
+  auto optional_codecs_disabled_devices = std::format("{}", optional_codecs_disabled_devices_);
+  dprintf(fd, "Optional codecs disabled for devices: %s\n",
+          optional_codecs_disabled_devices.c_str());
 }
 
 bool ContentProtectIsScmst(const uint8_t* p_protect_info) {

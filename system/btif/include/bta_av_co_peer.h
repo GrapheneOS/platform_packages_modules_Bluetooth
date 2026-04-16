@@ -131,14 +131,18 @@ public:
   BtaAvCoPeerCache() = default;
   std::recursive_mutex codec_lock_;                         // Protect access to the codec state
   std::vector<btav_a2dp_codec_config_t> codec_priorities_;  // Configured
+  std::vector<RawAddress>
+          optional_codecs_disabled_devices_;                // Devices with optional codecs disabled
   BtaAvCoPeer peers_[BTA_AV_NUM_STRS];                      // Connected peer information
 
   /**
    * Inits the cache with the appropriate data.
    * @param codec_priorities codec priorities.
+   * @param optional_codecs_disabled_devices devices with optional codecs disabled.
    */
   void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates);
+            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+            std::vector<RawAddress> optional_codecs_disabled_devices);
 
   /**
    * Resets the cache and the peer data.
@@ -198,6 +202,30 @@ public:
    * @return the peer UUID if found, otherwise 0
    */
   uint16_t FindPeerUuid(tBTA_AV_HNDL bta_av_handle);
+
+  /**
+   * Check if optional codecs are enabled for device.
+   *
+   * @param peer_address device address
+   * @return true if optional codecs are enabled for device
+   */
+  bool OptionalCodecsEnabled(const RawAddress& peer_address);
+
+  /**
+   * Set optional codecs state for device.
+   *
+   * @param peer_address device address
+   * @param enabled true if optional codecs are enabled for device
+   */
+  void SetOptionalCodecsEnabled(const RawAddress& peer_address, bool enabled);
+
+  /**
+   * Dump debug-related information.
+   *
+   * @param fd the file descriptor to use for writing the ASCII formatted
+   * information
+   */
+  void DebugDump(int fd);
 };
 
 /**

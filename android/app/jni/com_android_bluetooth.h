@@ -160,6 +160,10 @@ ScopedLocalRef<jstring> addressToJString(const CallbackEnv& env, RawAddress addr
 // Convert a jstring to a native string. This function will panic if the input object is null.
 std::string stringFromJstring(JNIEnv* env, const jstring object);
 
+// Convert a flattened jbyteArray into a std::vector of RawAddress.
+// Handles null/empty input by returning an empty vector.
+std::vector<RawAddress> addressListFromJByteArray(JNIEnv* env, jbyteArray flattenedAddresses);
+
 const bt_interface_t* getBluetoothInterface();
 
 int register_com_android_bluetooth_scan(JNIEnv* env);

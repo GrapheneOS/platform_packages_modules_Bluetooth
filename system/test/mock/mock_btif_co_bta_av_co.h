@@ -269,14 +269,18 @@ extern struct bta_av_co_get_scmst_info bta_av_co_get_scmst_info;
 struct bta_av_co_init {
   std::function<void(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                      btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                     std::vector<RawAddress> optional_codecs_disabled_devices,
                      std::vector<btav_a2dp_codec_info_t>* supported_codecs)>
           body{[](const std::vector<btav_a2dp_codec_config_t>& /* codec_priorities */,
                   btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */,
+                  std::vector<RawAddress> /* optional_codecs_disabled_devices */,
                   std::vector<btav_a2dp_codec_info_t>* /* supported_codecs */) {}};
   void operator()(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                  std::vector<RawAddress> optional_codecs_disabled_devices,
                   std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
-    body(codec_priorities, supported_pcm_sample_rates, supported_codecs);
+    body(codec_priorities, supported_pcm_sample_rates, optional_codecs_disabled_devices,
+         supported_codecs);
   }
 };
 extern struct bta_av_co_init bta_av_co_init;

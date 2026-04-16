@@ -88,6 +88,7 @@ void BtaAvCoState::Reset() {
 
 void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                    const btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                   std::vector<RawAddress> optional_codecs_disabled_devices,
                    std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   log::debug("");
 
@@ -96,7 +97,8 @@ void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities
   // Reset the control block
   Reset();
   supported_pcm_sample_rates_ = supported_pcm_sample_rates;
-  peer_cache_->Init(codec_priorities, supported_pcm_sample_rates);
+  peer_cache_->Init(codec_priorities, supported_pcm_sample_rates,
+                    std::move(optional_codecs_disabled_devices));
 
   // Gather the supported codecs from the first peer context;
   // all contexes should be identical.
@@ -288,7 +290,11 @@ tA2DP_STATUS BtaAvCo::ProcessSourceGetConfig(tBTA_AV_HNDL bta_av_handle,
       return A2DP_FAIL;
     }
   } else {
-    if (btif_av_peer_prefers_mandatory_codec(p_peer->addr, A2dpType::kSource)) {
+    bool peer_prefers_mandatory_codec =
+            com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native()
+                    ? !peer_cache_->OptionalCodecsEnabled(p_peer->addr)
+                    : btif_av_peer_prefers_mandatory_codec(p_peer->addr, A2dpType::kSource);
+    if (peer_prefers_mandatory_codec) {
       // Apply user preferred codec directly before first codec selected.
       p_sink = peer_cache_->FindPeerSink(p_peer, BTAV_A2DP_CODEC_INDEX_SOURCE_SBC,
                                          ContentProtectFlag());
@@ -1004,6 +1010,14 @@ bool BtaAvCo::ReportSinkCodecState(BtaAvCoPeer* p_peer) {
   return true;
 }
 
+bool BtaAvCo::OptionalCodecsEnabled(const RawAddress& peer_address) {
+  return peer_cache_->OptionalCodecsEnabled(peer_address);
+}
+
+void BtaAvCo::SetOptionalCodecsEnabled(const RawAddress& peer_address, bool enabled) {
+  peer_cache_->SetOptionalCodecsEnabled(peer_address, enabled);
+}
+
 void BtaAvCo::DebugDump(int fd) {
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
 
@@ -1053,6 +1067,9 @@ void BtaAvCo::DebugDump(int fd) {
     dprintf(fd, "    UUID to connect: 0x%x\n", peer.uuid_to_connect);
     dprintf(fd, "    BTA AV handle: %u\n", peer.BtaAvHandle());
   }
+
+  dprintf(fd, "\nA2DP Peer Cache:\n");
+  peer_cache_->DebugDump(fd);
 }
 
 std::optional<::bluetooth::audio::a2dp::provider::a2dp_configuration>
@@ -1411,8 +1428,10 @@ tA2DP_STATUS BtaAvCo::SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ot
 
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                    std::vector<RawAddress> optional_codecs_disabled_devices,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
-  bta_av_co_cb.Init(codec_priorities, supported_pcm_sample_rates, supported_codecs);
+  bta_av_co_cb.Init(codec_priorities, supported_pcm_sample_rates,
+                    std::move(optional_codecs_disabled_devices), supported_codecs);
 }
 
 bool bta_av_co_is_supported_codec(btav_a2dp_codec_index_t codec_index) {
@@ -1628,6 +1647,14 @@ btav_a2dp_scmst_info_t bta_av_co_get_scmst_info(const RawAddress& peer_address) 
 
 bool bta_av_co_report_codec_config_changed(const RawAddress& peer_address) {
   return bta_av_co_cb.ReportSourceCodecState(peer_address);
+}
+
+bool bta_av_co_optional_codecs_enabled(const RawAddress& peer_address) {
+  return bta_av_co_cb.OptionalCodecsEnabled(peer_address);
+}
+
+void bta_av_co_set_optional_codecs_enabled(const RawAddress& peer_address, bool enabled) {
+  bta_av_co_cb.SetOptionalCodecsEnabled(peer_address, enabled);
 }
 
 void btif_a2dp_codec_debug_dump(int fd) { bta_av_co_cb.DebugDump(fd); }

@@ -66,4 +66,36 @@ std::string stringFromJstring(JNIEnv* env, const jstring object) {
   return cpp_string;
 }
 
+std::vector<RawAddress> addressListFromJByteArray(JNIEnv* env, jbyteArray flattenedAddresses) {
+  std::vector<RawAddress> addresses;
+
+  if (flattenedAddresses == nullptr) {
+    return addresses;
+  }
+
+  jsize array_length = env->GetArrayLength(flattenedAddresses);
+  if (array_length == 0) {
+    return addresses;
+  }
+
+  if (array_length % 6 != 0) {
+    log::error("invalid array length {}", array_length);
+    return addresses;
+  }
+
+  int address_count = array_length / 6;
+  addresses.reserve(address_count);
+
+  jbyte* buffer = env->GetByteArrayElements(flattenedAddresses, nullptr);
+
+  for (size_t i = 0; i < static_cast<size_t>(address_count); i++) {
+    addresses.push_back(
+            RawAddress::FromBigEndianOctets(reinterpret_cast<const uint8_t*>(&buffer[i * 6])));
+  }
+
+  env->ReleaseByteArrayElements(flattenedAddresses, buffer, JNI_ABORT);
+
+  return addresses;
+}
+
 }  // namespace android

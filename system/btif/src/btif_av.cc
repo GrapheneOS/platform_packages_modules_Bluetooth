@@ -318,8 +318,18 @@ public:
   void SetDelayReport(uint16_t delay) { delay_report_ = delay; }
   uint16_t GetDelayReport() const { return delay_report_; }
 
-  void SetMandatoryCodecPreferred(bool preferred) { mandatory_codec_preferred_ = preferred; }
-  bool IsMandatoryCodecPreferred() const { return mandatory_codec_preferred_; }
+  void SetMandatoryCodecPreferred(bool preferred) {
+    log::assert_that(
+            !com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native(),
+            "a2dp_store_optional_codecs_disabled_devices_in_native");
+    mandatory_codec_preferred_ = preferred;
+  }
+  bool IsMandatoryCodecPreferred() const {
+    log::assert_that(
+            !com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native(),
+            "a2dp_store_optional_codecs_disabled_devices_in_native");
+    return mandatory_codec_preferred_;
+  }
 
   /**
    * Check whether any of the flags specified by the bitlags mask is set.
@@ -411,6 +421,7 @@ public:
   void Init(btav_source_callbacks_t* callbacks, int max_connected_audio_devices,
             const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
             const std::vector<btav_a2dp_codec_config_t>& offloading_preference,
+            std::vector<RawAddress> optional_codecs_disabled_devices,
             std::vector<btav_a2dp_codec_info_t>* supported_codecs,
             std::promise<BtStatus> complete_promise);
   void Cleanup();
@@ -845,11 +856,20 @@ static void btif_av_source_set_low_latency_codec_handler_delayed(bool is_low_lat
     return;
   }
 
-  if (peer->IsMandatoryCodecPreferred() ||
-      (active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_SBC &&
-       active_codec_config->codecPriority() == BTAV_A2DP_CODEC_PRIORITY_HIGHEST)) {
-    log::warn("Optional codecs disabled for peer: {}", peer->PeerAddress());
-    return;
+  if (com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native()) {
+    if (!bta_av_co_optional_codecs_enabled(peer->PeerAddress()) ||
+        (active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_SBC &&
+         active_codec_config->codecPriority() == BTAV_A2DP_CODEC_PRIORITY_HIGHEST)) {
+      log::warn("Optional codecs disabled for peer: {}", peer->PeerAddress());
+      return;
+    }
+  } else {
+    if (peer->IsMandatoryCodecPreferred() ||
+        (active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_SBC &&
+         active_codec_config->codecPriority() == BTAV_A2DP_CODEC_PRIORITY_HIGHEST)) {
+      log::warn("Optional codecs disabled for peer: {}", peer->PeerAddress());
+      return;
+    }
   }
 
   if (is_low_latency && active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_OPUS) {
@@ -880,6 +900,51 @@ static void btif_av_source_set_low_latency_codec_handler_delayed(bool is_low_lat
 
   BtifAvEvent btif_av_event(BTIF_AV_RECONFIGURE_REQ_EVT, nullptr, 0);
   btif_av_handle_event(AVDT_TSEP_SNK, peer->PeerAddress(), kBtaHandleUnknown, btif_av_event);
+}
+
+static void btif_av_source_set_optional_codecs_enabled_delayed(
+        const RawAddress& peer_address, bool enabled, std::promise<void> peer_ready_promise) {
+  bta_av_co_set_optional_codecs_enabled(peer_address, enabled);
+
+  A2dpCodecConfig* active_codec_config = bta_av_get_a2dp_peer_current_codec(peer_address);
+  if (active_codec_config == nullptr) {
+    log::warn("No active codec config found for peer: {}", peer_address);
+    peer_ready_promise.set_value();
+    return;
+  }
+
+  if (!enabled && (active_codec_config->codecIndex() == BTAV_A2DP_CODEC_INDEX_SOURCE_SBC &&
+                   active_codec_config->codecPriority() == BTAV_A2DP_CODEC_PRIORITY_HIGHEST)) {
+    log::debug("Optional codecs already disabled for peer: {}", peer_address);
+    peer_ready_promise.set_value();
+    return;
+  }
+
+  if (enabled && (active_codec_config->codecIndex() != BTAV_A2DP_CODEC_INDEX_SOURCE_SBC)) {
+    log::debug("Optional codecs already enabled for peer: {}", peer_address);
+    peer_ready_promise.set_value();
+    return;
+  }
+
+  // When BTAV_A2DP_CODEC_PRIORITY_DEFAULT is used, the codec the priority is adjusted to the
+  // default value assigned at init using A2dpCodecConfig::setDefaultCodecPriority
+  btav_a2dp_codec_config_t codec_config{
+          .codec_type = BTAV_A2DP_CODEC_INDEX_SOURCE_SBC,
+          .codec_priority =
+                  enabled ? BTAV_A2DP_CODEC_PRIORITY_DEFAULT : BTAV_A2DP_CODEC_PRIORITY_HIGHEST,
+  };
+  const std::vector<btav_a2dp_codec_config_t> codec_preferences = {codec_config};
+
+  BtStatus status = btif_av_source.SetPeerReconfigureStreamData(peer_address, codec_preferences,
+                                                                std::move(peer_ready_promise));
+  if (!status) {
+    log::error("SetPeerReconfigureStreamData failed, status: {}", status);
+    peer_ready_promise.set_value();
+    return;
+  }
+
+  BtifAvEvent btif_av_event(BTIF_AV_RECONFIGURE_REQ_EVT, nullptr, 0);
+  btif_av_handle_event(AVDT_TSEP_SNK, peer_address, kBtaHandleUnknown, btif_av_event);
 }
 
 const RawAddress& btif_av_find_by_handle(tBTA_AV_HNDL bta_handle) {
@@ -1108,6 +1173,7 @@ BtifAvSource::~BtifAvSource() { CleanupAllPeers(); }
 void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_audio_devices,
                         const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                         const std::vector<btav_a2dp_codec_config_t>& offloading_preference,
+                        std::vector<RawAddress> optional_codecs_disabled_devices,
                         std::vector<btav_a2dp_codec_info_t>* supported_codecs,
                         std::promise<BtStatus> complete_promise) {
   callbacks_ = callbacks;
@@ -1134,7 +1200,8 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
                   ? bluetooth::audio::a2dp::get_supported_pcm_sample_rates()
                   : BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
 
-  bta_av_co_init(codec_priorities, supported_pcm_sample_rates, supported_codecs);
+  bta_av_co_init(codec_priorities, supported_pcm_sample_rates,
+                 std::move(optional_codecs_disabled_devices), supported_codecs);
 
   if (!btif_a2dp_source_init()) {
     complete_promise.set_value(BtifStatus(FAIL));
@@ -1404,7 +1471,8 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
     std::vector<btav_a2dp_codec_info_t> supported_codecs;
     // TODO: the supported sampling frequencies should be queried from the AAudio APIs
     // before the track creation.
-    bta_av_co_init(codec_priorities, BTAV_A2DP_CODEC_SAMPLE_RATE_NONE, &supported_codecs);
+    bta_av_co_init(codec_priorities, BTAV_A2DP_CODEC_SAMPLE_RATE_NONE, std::vector<RawAddress>(),
+                   &supported_codecs);
   }
 
   if (!btif_a2dp_sink_init()) {
@@ -1719,8 +1787,9 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
         }
         break;
       }
-
-      btif_av_query_mandatory_codec_priority(peer_.PeerAddress());
+      if (!com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native()) {
+        btif_av_query_mandatory_codec_priority(peer_.PeerAddress());
+      }
       BTA_AvOpen(peer_.PeerAddress(), peer_.BtaHandle(), true, peer_.LocalUuidServiceClass());
       peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateOpening);
       if (event == BTIF_AV_CONNECT_REQ_EVT) {
@@ -2986,6 +3055,9 @@ static void btif_av_report_sink_audio_config_state(const RawAddress& peer_addres
  * @param peer_address the peer address
  */
 static void btif_av_query_mandatory_codec_priority(const RawAddress& peer_address) {
+  log::assert_that(
+          !com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native(),
+          "a2dp_store_optional_codecs_disabled_devices_in_native");
   auto query_priority = [](const RawAddress& peer_address) {
     if (!btif_av_source.Enabled()) {
       log::warn("BTIF AV Source is not enabled");
@@ -3395,6 +3467,7 @@ static void bta_av_sink_media_callback(const RawAddress& peer_address, tBTA_AV_E
 BtStatus btif_av_source_init(btav_source_callbacks_t* callbacks, int max_connected_audio_devices,
                              const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                              const std::vector<btav_a2dp_codec_config_t>& offloading_preference,
+                             std::vector<RawAddress> optional_codecs_disabled_devices,
                              std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   log::info("");
   std::promise<BtStatus> init_complete_promise;
@@ -3402,7 +3475,8 @@ BtStatus btif_av_source_init(btav_source_callbacks_t* callbacks, int max_connect
   const auto& status = do_in_main_thread(
           base::BindOnce(&BtifAvSource::Init, base::Unretained(&btif_av_source), callbacks,
                          max_connected_audio_devices, codec_priorities, offloading_preference,
-                         supported_codecs, std::move(init_complete_promise)));
+                         std::move(optional_codecs_disabled_devices), supported_codecs,
+                         std::move(init_complete_promise)));
   if (status) {
     init_complete_promise_future.wait();
     return init_complete_promise_future.get();
@@ -3652,6 +3726,38 @@ BtStatus btif_av_source_set_codec_config_preference(
   }
 
   return status;
+}
+
+BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_address, bool enabled) {
+  log::info("peer_address: {}, enabled: {}", peer_address, enabled);
+
+  if (!btif_av_source.Enabled()) {
+    log::warn("BTIF AV Source is not enabled");
+    return BtifStatus(NOT_READY);
+  }
+
+  if (peer_address.IsEmpty()) {
+    log::warn("BTIF AV Source needs peer to set optional codecs");
+    return BtifStatus(PARM_INVALID);
+  }
+
+  std::promise<void> peer_ready_promise;
+  std::future<void> peer_ready_future = peer_ready_promise.get_future();
+  BtStatus status =
+          do_in_main_thread(base::BindOnce(&btif_av_source_set_optional_codecs_enabled_delayed,
+                                           peer_address, enabled, std::move(peer_ready_promise)));
+
+  if (!status) {
+    log::warn("Failed to post set optional codecs task to main thread");
+    return status;
+  }
+
+  if (peer_ready_future.wait_for(std::chrono::seconds(10)) != std::future_status::ready) {
+    log::error("BTIF AV Source fails to set optional codecs");
+    return BtifStatus(FAIL);
+  }
+
+  return BtifStatus(SUCCESS);
 }
 
 void btif_av_source_set_low_latency_codec(bool is_low_latency) {
@@ -3935,6 +4041,9 @@ bool btif_av_peer_supports_3mbps(const RawAddress& peer_address, const A2dpType 
 
 bool btif_av_peer_prefers_mandatory_codec(const RawAddress& peer_address,
                                           const A2dpType local_a2dp_type) {
+  log::assert_that(
+          !com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native(),
+          "a2dp_store_optional_codecs_disabled_devices_in_native");
   BtifAvPeer* peer = btif_av_find_peer(peer_address, local_a2dp_type);
   if (peer == nullptr) {
     log::warn("peer={} not found", peer_address);
@@ -4005,8 +4114,13 @@ static void btif_debug_av_peer_dump(int fd, const BtifAvPeer& peer) {
   dprintf(fd, "    Self Initiated Connection: %s\n",
           peer.SelfInitiatedConnection() ? "true" : "false");
   dprintf(fd, "    Delay Reporting: %u (in 1/10 milliseconds)\n", peer.GetDelayReport());
-  dprintf(fd, "    Codec Preferred: %s\n",
-          peer.IsMandatoryCodecPreferred() ? "Mandatory" : "Optional");
+  if (com_android_bluetooth_flags_a2dp_store_optional_codecs_disabled_devices_in_native()) {
+    dprintf(fd, "    Codec Preferred: %s\n",
+            bta_av_co_optional_codecs_enabled(peer.PeerAddress()) ? "Mandatory" : "Optional");
+  } else {
+    dprintf(fd, "    Codec Preferred: %s\n",
+            peer.IsMandatoryCodecPreferred() ? "Mandatory" : "Optional");
+  }
 }
 
 static void btif_debug_av_source_dump(int fd) {

@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothCodecConfig
 import android.bluetooth.BluetoothCodecStatus
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.profile.NativeCallback
 import com.android.internal.annotations.VisibleForTesting
 
@@ -69,6 +70,9 @@ class A2dpNativeCallback(adapterService: AdapterService, private val a2dpService
 
     @VisibleForTesting
     fun isMandatoryCodecPreferred(address: ByteArray): Boolean {
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            throw IllegalStateException("a2dpStoreOptionalCodecsDisabledDevicesInNative")
+        }
         val enabled = a2dpService.getOptionalCodecsEnabled(getDevice(address))
 
         Log.d(TAG, "isMandatoryCodecPreferred: optional preference \$enabled")

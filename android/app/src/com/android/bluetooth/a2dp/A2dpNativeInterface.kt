@@ -40,7 +40,28 @@ class A2dpNativeInterface(
         maxConnectedAudioDevices: Int,
         codecConfigPriorities: Array<BluetoothCodecConfig>,
         codecConfigOffloading: Array<BluetoothCodecConfig>,
-    ) = initNative(maxConnectedAudioDevices, codecConfigPriorities, codecConfigOffloading)
+        optionalCodecsDisabledDevices: List<BluetoothDevice>,
+    ) {
+        // Transform list of devices to flattened array of bytes.
+        val flattenedOptionalCodecsDisabledDevices =
+            ByteArray(optionalCodecsDisabledDevices.size * 6)
+        optionalCodecsDisabledDevices.forEachIndexed { index, device ->
+            val addressBytes = getByteAddress(device)
+            addressBytes.copyInto(
+                destination = flattenedOptionalCodecsDisabledDevices,
+                destinationOffset = index * 6,
+                startIndex = 0,
+                endIndex = 6,
+            )
+        }
+
+        initNative(
+            maxConnectedAudioDevices,
+            codecConfigPriorities,
+            codecConfigOffloading,
+            flattenedOptionalCodecsDisabledDevices,
+        )
+    }
 
     override fun cleanup() = cleanupNative()
 
@@ -97,6 +118,15 @@ class A2dpNativeInterface(
         codecConfigArray: Array<BluetoothCodecConfig>,
     ) = setCodecConfigPreferenceNative(getByteAddress(device), codecConfigArray)
 
+    /**
+     * Sets the optional codecs preference for device.
+     *
+     * @param device the remote Bluetooth device
+     * @param enabled if true enable optional codecs for device.
+     */
+    fun setOptionalCodecsEnabled(device: BluetoothDevice, enabled: Boolean) =
+        setOptionalCodecsEnabledNative(getByteAddress(device), enabled)
+
     private fun getByteAddress(device: BluetoothDevice?): ByteArray {
         if (device == null) {
             return Util.getBytesFromAddress("00:00:00:00:00:00")
@@ -108,6 +138,7 @@ class A2dpNativeInterface(
         maxConnectedAudioDevices: Int,
         codecConfigPriorities: Array<BluetoothCodecConfig>,
         codecConfigOffloading: Array<BluetoothCodecConfig>,
+        optionalCodecsDisabledDevices: ByteArray,
     )
 
     private external fun cleanupNative()
@@ -126,4 +157,6 @@ class A2dpNativeInterface(
         address: ByteArray,
         codecConfigArray: Array<BluetoothCodecConfig>,
     ): Boolean
+
+    private external fun setOptionalCodecsEnabledNative(address: ByteArray, enabled: Boolean)
 }

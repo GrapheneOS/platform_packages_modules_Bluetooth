@@ -479,6 +479,21 @@ constructor(
             }
         }
 
+    /**
+     * Gets a list of Bluetooth devices for which A2DP optional codecs are explicitly disabled.
+     *
+     * @return a [List] of [BluetoothDevice] objects.
+     */
+    fun getA2dpDevicesWithOptionalCodecsDisabled(): List<BluetoothDevice> {
+        return currentStorage.devicesMap.entries
+            .filter { (_, deviceProto) ->
+                val settings = deviceProto.a2DpSettings
+                // Keep only if the field is present AND the boolean value is false
+                settings?.hasOptionalCodecsEnabled() == true && !settings.optionalCodecsEnabled
+            }
+            .mapNotNull { (address, _) -> adapterService.getDeviceFromAddress(address) }
+    }
+
     fun getA2dpOptionalCodecsSupported(device: BluetoothDevice): Int {
         val a2dpSettings = currentStorage.devicesMap[device.address]?.a2DpSettings
         val status =

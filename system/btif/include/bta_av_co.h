@@ -85,10 +85,12 @@ public:
    *
    * @param codec_priorities the codec priorities to use for the initialization
    * @param supported_pcm_sample_rates bitmap of the supported sample rates
+   * @param optional_codecs_disabled_devices devices with optional codecs disabled
    * @param supported_codecs return the list of supported codecs
    */
   void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
             btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+            std::vector<RawAddress> optional_codecs_disabled_devices,
             std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 
   /**
@@ -392,6 +394,22 @@ public:
     }
     content_protect_flag_ = cp_flag;
   }
+
+  /**
+   * Check if optional codecs are enabled for device.
+   *
+   * @param peer_address device address
+   * @return true if optional codecs are enabled for device
+   */
+  bool OptionalCodecsEnabled(const RawAddress& peer_address);
+
+  /**
+   * Set optional codecs state for device.
+   *
+   * @param peer_address device address
+   * @param enabled true if optional codecs are enabled for device
+   */
+  void SetOptionalCodecsEnabled(const RawAddress& peer_address, bool enabled);
 
   /**
    * Dump debug-related information.

@@ -28,9 +28,8 @@ import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
-import android.app.ActivityManager;
-
 import android.annotation.NonNull;
+import android.app.ActivityManager;
 import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothA2dp.OptionalCodecsPreferenceStatus;
 import android.bluetooth.BluetoothA2dp.OptionalCodecsSupportStatus;
@@ -162,7 +161,8 @@ public class A2dpService extends ConnectableProfile {
         mNativeInterface.init(
                 mMaxConnectedAudioDevices,
                 mA2dpCodecConfig.codecConfigPriorities(),
-                mA2dpCodecConfig.codecConfigOffloading());
+                mA2dpCodecConfig.codecConfigOffloading(),
+                getStorage().getA2dpDevicesWithOptionalCodecsDisabled());
 
         mA2dpOffloadEnabled = getAdapterService().isA2dpOffloadEnabled();
         Log.d(TAG, "A2DP offload flag set to " + mA2dpOffloadEnabled);
@@ -729,7 +729,11 @@ public class A2dpService extends ConnectableProfile {
             return;
         }
         updateLowLatencyAudioSupport(device);
-        mA2dpCodecConfig.enableOptionalCodecs(device, codecStatus);
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            mNativeInterface.setOptionalCodecsEnabled(device, true);
+        } else {
+            mA2dpCodecConfig.enableOptionalCodecs(device, codecStatus);
+        }
     }
 
     /**
@@ -753,13 +757,17 @@ public class A2dpService extends ConnectableProfile {
             Log.e(TAG, "disableOptionalCodecs: No optional codecs");
             return;
         }
-        BluetoothCodecStatus codecStatus = getCodecStatus(device);
-        if (codecStatus == null) {
-            Log.e(TAG, "disableOptionalCodecs: Codec status is null");
-            return;
-        }
         updateLowLatencyAudioSupport(device);
-        mA2dpCodecConfig.disableOptionalCodecs(device, codecStatus.getCodecConfig());
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            mNativeInterface.setOptionalCodecsEnabled(device, false);
+        } else {
+            BluetoothCodecStatus codecStatus = getCodecStatus(device);
+            if (codecStatus == null) {
+                Log.e(TAG, "disableOptionalCodecs: Codec status is null");
+                return;
+            }
+            mA2dpCodecConfig.disableOptionalCodecs(device, codecStatus.getCodecConfig());
+        }
     }
 
     /**

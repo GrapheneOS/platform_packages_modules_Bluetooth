@@ -97,6 +97,7 @@ typedef struct {
 BtStatus btif_av_source_init(btav_source_callbacks_t* callbacks, int max_connected_audio_devices,
                              const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                              const std::vector<btav_a2dp_codec_config_t>& offloading_preference,
+                             std::vector<RawAddress> optional_codecs_disabled_devices,
                              std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 BtStatus btif_av_source_connect(const RawAddress& peer_address);
 BtStatus btif_av_source_disconnect(const RawAddress& peer_address);
@@ -104,6 +105,7 @@ BtStatus btif_av_source_set_silence_device(const RawAddress& peer_address, bool 
 BtStatus btif_av_source_set_active_device(const RawAddress& peer_address);
 BtStatus btif_av_source_set_codec_config_preference(
         const RawAddress& peer_address, std::vector<btav_a2dp_codec_config_t> codec_preferences);
+BtStatus btif_av_source_set_optional_codecs_enabled(const RawAddress& peer_address, bool enabled);
 void btif_av_source_set_low_latency_codec(bool is_low_latency);
 void btif_av_source_cleanup();
 

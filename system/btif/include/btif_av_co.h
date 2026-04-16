@@ -71,9 +71,11 @@ bool bta_av_co_set_codec_audio_config(const btav_a2dp_codec_config_t& codec_audi
 // Initializes the control block.
 // |codec_priorities| contains the A2DP Source codec priorities to use.
 // |supported_pcm_sample_rates| contains a bitmap of the supported sample rates
+// |optional_codecs_disabled_devices| devices with optional codecs disabled.
 // |supported_codecs| returns the list of supported A2DP Source codecs.
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                    std::vector<RawAddress> optional_codecs_disabled_devices,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 
 // Checks whether the codec for |codec_index| is supported.
@@ -118,5 +120,19 @@ uint8_t* bta_av_co_get_codec_config(const RawAddress& peer_address);
  * @return true on success, otherwise false.
  */
 bool bta_av_co_report_codec_config_changed(const RawAddress& peer_address);
+
+/**
+ * Set optional codecs state for device.
+ * @param peer_address peer address of the remote device.
+ * @param enabled if true enable optional codecs for device, otherwise disable.
+ */
+void bta_av_co_set_optional_codecs_enabled(const RawAddress& peer_address, bool enabled);
+
+/**
+ * Check if optional codecs are enabled for device.
+ * @param peer_address device address
+ * @return true if optional codecs are enabled for device
+ */
+bool bta_av_co_optional_codecs_enabled(const RawAddress& peer_address);
 
 #endif  // BTIF_AV_CO_H

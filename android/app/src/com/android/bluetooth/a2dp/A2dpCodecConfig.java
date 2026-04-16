@@ -121,6 +121,9 @@ class A2dpCodecConfig {
     }
 
     void enableOptionalCodecs(BluetoothDevice device, BluetoothCodecStatus currentCodecStatus) {
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            throw new IllegalStateException("a2dpStoreOptionalCodecsDisabledDevicesInNative");
+        }
         if (currentCodecStatus != null && !currentCodecStatus.getCodecConfig().isMandatoryCodec()) {
             Log.i(
                     TAG,
@@ -167,6 +170,9 @@ class A2dpCodecConfig {
     }
 
     void disableOptionalCodecs(BluetoothDevice device, BluetoothCodecConfig currentCodecConfig) {
+        if (Flags.a2dpStoreOptionalCodecsDisabledDevicesInNative()) {
+            throw new IllegalStateException("a2dpStoreOptionalCodecsDisabledDevicesInNative");
+        }
         if (currentCodecConfig != null && currentCodecConfig.isMandatoryCodec()) {
             Log.i(TAG, "disableOptionalCodecs: already using mandatory codec.");
             if (!Flags.synchronizeCodecPreferencesAndPriority()) {
