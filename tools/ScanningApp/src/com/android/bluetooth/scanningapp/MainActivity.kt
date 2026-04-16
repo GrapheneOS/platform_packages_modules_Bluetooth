@@ -21,8 +21,10 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
@@ -51,10 +53,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +92,8 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
     var scanMode by mutableIntStateOf(ScanSettings.SCAN_MODE_LOW_POWER)
     var isScanning by mutableStateOf(false)
     var showScanModeMenu by mutableStateOf(false)
+    var useForegroundService by mutableStateOf(false)
+    var nameFilter by mutableStateOf("")
 
     private val leScanner: BluetoothLeScanner? by lazy {
         val attributionContext = activity.createAttributionContext(tag)
@@ -127,6 +133,10 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
 
         scanResults.clear()
 
+        if (useForegroundService) {
+            activity.incrementForegroundService()
+        }
+
         val scanSettings =
             ScanSettings.Builder()
                 .setReportDelay(if (batchScan) 5000 else 0)
@@ -134,17 +144,27 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
                 .setScanMode(scanMode)
                 .build()
 
+        val filters = mutableListOf<ScanFilter>()
+        if (nameFilter.isNotBlank()) {
+            filters.add(ScanFilter.Builder().setDeviceName(nameFilter).build())
+        }
+
         isScanning = true
-        leScanner?.startScan(emptyList(), scanSettings, leScanCallback)
+        leScanner?.startScan(filters, scanSettings, leScanCallback)
     }
 
     fun stopScan() {
         if (!isScanning) return
         if (!activity.checkPermissions()) return
 
+        leScanner?.stopScan(leScanCallback)
+
+        if (useForegroundService) {
+            activity.decrementForegroundService()
+        }
+
         activity.toast("Scan $id stopped")
         isScanning = false
-        leScanner?.stopScan(leScanCallback)
     }
 
     fun toggleScan() {
@@ -174,9 +194,11 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS,
         )
 
     private var pendingSession: ScanSession? = null
+    private var foregroundServiceRefCount = 0
 
     private val requestBluetoothPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -196,6 +218,21 @@ class MainActivity : ComponentActivity() {
     fun requestPermissionsAndStartScan(session: ScanSession) {
         pendingSession = session
         requestBluetoothPermissions.launch(requiredPermissions)
+    }
+
+    fun incrementForegroundService() {
+        foregroundServiceRefCount++
+        if (foregroundServiceRefCount == 1) {
+            startForegroundService(Intent(this, ScanService::class.java))
+        }
+    }
+
+    fun decrementForegroundService() {
+        foregroundServiceRefCount--
+        if (foregroundServiceRefCount <= 0) {
+            foregroundServiceRefCount = 0
+            stopService(Intent(this, ScanService::class.java))
+        }
     }
 
     private val scanSessions = mutableStateListOf(ScanSession(0, "scanning_app_0", this))
@@ -321,6 +358,15 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun ScanContent(session: ScanSession) {
         Column(modifier = Modifier.padding(8.dp).fillMaxSize()) {
+            OutlinedTextField(
+                value = session.nameFilter,
+                onValueChange = { session.nameFilter = it },
+                label = { Text("Filter by Device Name") },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                enabled = !session.isScanning,
+                singleLine = true,
+            )
+
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(session.scanResults) { result ->
                     ScanResultItem(result)
@@ -329,6 +375,19 @@ class MainActivity : ComponentActivity() {
             }
 
             Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Foreground Service", fontWeight = FontWeight.Bold)
+                    Switch(
+                        checked = session.useForegroundService,
+                        onCheckedChange = { session.useForegroundService = it },
+                        enabled = !session.isScanning,
+                    )
+                }
+
                 Text(text = "RSSI threshold: ${session.rssiThreshold.toInt()} dBm")
                 Slider(
                     value = session.rssiThreshold,
@@ -337,7 +396,7 @@ class MainActivity : ComponentActivity() {
                         if (session.isScanning) session.stopScan()
                     },
                     valueRange = -120f..-50f,
-                    steps = 13, // Calculated from stepSize 5.0
+                    steps = 13,
                 )
 
                 Row(
