@@ -107,6 +107,7 @@ constructor(
     ): Device.Builder {
         return this.devicesMap[device.address]?.toBuilder()
             ?: run {
+                logEvent(device, "Creating new Metadata")
                 val newDevice = Device.newBuilder()
                 newDevice.connectionCounter = ++currentConnectionCounter
                 newDevice
