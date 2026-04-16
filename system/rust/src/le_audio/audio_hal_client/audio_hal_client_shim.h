@@ -32,6 +32,13 @@ namespace ffi {
  * of audio rendering (e.g., when remote audio is being played back locally).
  */
 struct SinkAudioHalClientCallbacksWrapper;
+
+/**
+ * Callbacks for the LE Audio Source role (Local-to-Remote).
+ * These are used by the Audio HAL to deliver captured audio data (e.g., from a
+ * microphone) to the Bluetooth stack for transmission to a remote device.
+ */
+struct SourceAudioHalClientCallbacksWrapper;
 }  // namespace ffi
 
 /**
@@ -58,7 +65,33 @@ public:
   void StreamSuspended();
 };
 
+/**
+ * Android Audio HAL Client bridge for the Source role (Local-to-Remote).
+ */
+class SourceAudioHalClientShim {
+public:
+  explicit SourceAudioHalClientShim(bool is_broadcast);
+  ~SourceAudioHalClientShim() = default;
+
+  bool Start(uint8_t num_channels, uint32_t sample_rate, uint8_t bits_per_sample,
+             uint32_t data_interval_us,
+             rust::Box<::bluetooth::le_audio::ffi::SourceAudioHalClientCallbacksWrapper> callbacks,
+             rust::Slice<const DsaMode> dsa_modes);
+  void Stop();
+  void ConfirmStreamingRequest();
+  void CancelStreamingRequest();
+  void UpdateRemoteDelay(uint16_t delay_ms);
+  void SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodecId& codec_id,
+                        int32_t priority);
+  void SuspendedForReconfiguration();
+  void ReconfigurationComplete();
+  void StreamSuspended();
+};
+
 std::unique_ptr<SinkAudioHalClientShim> GetBroadcastSinkClient();
 std::unique_ptr<SinkAudioHalClientShim> GetUnicastSinkClient();
+
+std::unique_ptr<SourceAudioHalClientShim> GetBroadcastSourceClient();
+std::unique_ptr<SourceAudioHalClientShim> GetUnicastSourceClient();
 
 }  // namespace bluetooth::le_audio

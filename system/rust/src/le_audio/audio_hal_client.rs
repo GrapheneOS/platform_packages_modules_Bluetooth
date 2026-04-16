@@ -18,6 +18,7 @@
 
 mod ffi;
 pub mod sink;
+pub mod source;
 pub mod traits;
 
 pub use traits::{SinkAudioHalClient, SourceAudioHalClient};
