@@ -70,6 +70,7 @@ import androidx.annotation.Nullable;
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -128,7 +129,9 @@ public class ScanManager {
     private final Set<Integer> mAllPassRegularClients = new HashSet<>();
     private final Set<Integer> mAllPassBatchClients = new HashSet<>();
 
+    // TODO(b/503452212): Delete on flag cleanup
     private final AtomicReference<BroadcastReceiver> mBatchAlarmReceiver = new AtomicReference<>();
+    private final PendingIntent mBatchScanIntervalIntent;
 
     @VisibleForTesting final Map<ScanClient, Runnable> mScanTimeoutRunnables = new HashMap<>();
 
@@ -152,7 +155,7 @@ public class ScanManager {
     private final ScanRadioStats mScanRadioStats;
     private final TimeProvider mTimeProvider;
     private final AlarmManager mAlarmManager;
-    private final PendingIntent mBatchScanIntervalIntent;
+    private final AlarmManager.OnAlarmListener mBatchAlarmListener;
     private final ActivityManager mActivityManager;
     private final LocationManager mLocationManager;
     @VisibleForTesting final ScanThrottler mScanThrottler;
@@ -218,32 +221,48 @@ public class ScanManager {
         mNativeInterface.init();
         mTimeProvider = timeProvider;
         mAlarmManager = mAdapterService.getSystemService(AlarmManager.class);
-        Intent batchIntent = new Intent(ACTION_REFRESH_BATCHED_SCAN, null);
-        mBatchScanIntervalIntent =
-                PendingIntent.getBroadcast(
-                        mAdapterService, 0, batchIntent, PendingIntent.FLAG_IMMUTABLE);
-        IntentFilter filter = new IntentFilter();
-        filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        filter.addAction(ACTION_REFRESH_BATCHED_SCAN);
-        mBatchAlarmReceiver.set(
-                new BroadcastReceiver() {
-                    @Override
-                    public void onReceive(Context context, Intent intent) {
+        if (Flags.batchScanUsesOnAlarmListener()) {
+            mBatchAlarmListener =
+                    () -> {
                         var elapsed = mTimeProvider.elapsedRealtime();
                         var time = Util.formatElapsedRealtime(elapsed);
                         Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
-                        var isActionRefreshBatchedScan =
-                                intent.getAction().equals(ACTION_REFRESH_BATCHED_SCAN);
-                        mScanController.doOnScanThread(
-                                () -> {
-                                    if (isActionRefreshBatchedScan && !mBatchClients.isEmpty()) {
-                                        // Note this actually flushes all pending batch data.
-                                        flushBatchScanResults(mBatchClients.iterator().next());
-                                    }
-                                });
-                    }
-                });
-        mAdapterService.registerReceiver(mBatchAlarmReceiver.get(), filter);
+                        if (!mBatchClients.isEmpty()) {
+                            // Note this actually flushes all pending batch data.
+                            flushBatchScanResults(mBatchClients.iterator().next());
+                        }
+                    };
+            mBatchScanIntervalIntent = null;
+        } else {
+            mBatchAlarmListener = null;
+            Intent batchIntent = new Intent(ACTION_REFRESH_BATCHED_SCAN, null);
+            mBatchScanIntervalIntent =
+                    PendingIntent.getBroadcast(
+                            mAdapterService, 0, batchIntent, PendingIntent.FLAG_IMMUTABLE);
+            IntentFilter filter = new IntentFilter();
+            filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+            filter.addAction(ACTION_REFRESH_BATCHED_SCAN);
+            mBatchAlarmReceiver.set(
+                    new BroadcastReceiver() {
+                        @Override
+                        public void onReceive(Context context, Intent intent) {
+                            var elapsed = mTimeProvider.elapsedRealtime();
+                            var time = Util.formatElapsedRealtime(elapsed);
+                            Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
+                            var isActionRefreshBatchedScan =
+                                    intent.getAction().equals(ACTION_REFRESH_BATCHED_SCAN);
+                            mScanController.doOnScanThread(
+                                    () -> {
+                                        if (isActionRefreshBatchedScan
+                                                && !mBatchClients.isEmpty()) {
+                                            // Note this actually flushes all pending batch data.
+                                            flushBatchScanResults(mBatchClients.iterator().next());
+                                        }
+                                    });
+                        }
+                    });
+            mAdapterService.registerReceiver(mBatchAlarmReceiver.get(), filter);
+        }
         // Whether or not MSFT-based scanning hardware offload is available on this device
         var isMsftSupported = mNativeInterface.isMsftSupported();
         // Prefer APCF filtering over MSFT if both are available
@@ -297,16 +316,21 @@ public class ScanManager {
             }
         }
 
-        mAlarmManager.cancel(mBatchScanIntervalIntent);
-        // Protect against multiple calls of cleanup.
-        BroadcastReceiver receiver = mBatchAlarmReceiver.getAndSet(null);
-        if (receiver != null) {
-            try {
-                mAdapterService.unregisterReceiver(receiver);
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "exception when invoking unregisterReceiver()", e);
+        if (Flags.batchScanUsesOnAlarmListener()) {
+            mAlarmManager.cancel(mBatchAlarmListener);
+        } else {
+            mAlarmManager.cancel(mBatchScanIntervalIntent);
+            // Protect against multiple calls of cleanup.
+            BroadcastReceiver receiver = mBatchAlarmReceiver.getAndSet(null);
+            if (receiver != null) {
+                try {
+                    mAdapterService.unregisterReceiver(receiver);
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "exception when invoking unregisterReceiver()", e);
+                }
             }
         }
+
         mNativeInterface.cleanup();
 
         try {
@@ -1226,7 +1250,11 @@ public class ScanManager {
     private void setBatchAlarm(ScanClient client) {
         var header = "setBatchAlarm(" + client + "): ";
         Log.d(TAG, header + "Canceling pending batch scan alarm");
-        mAlarmManager.cancel(mBatchScanIntervalIntent);
+        if (Flags.batchScanUsesOnAlarmListener()) {
+            mAlarmManager.cancel(mBatchAlarmListener);
+        } else {
+            mAlarmManager.cancel(mBatchScanIntervalIntent);
+        }
 
         if (mBatchClients.isEmpty()) {
             Log.d(TAG, header + "No batch clients; Skipping alarm setup");
@@ -1241,11 +1269,21 @@ public class ScanManager {
         final var windowStartReadable = Util.formatElapsedRealtime(windowStartMs);
         Log.d(TAG, header + "For=" + windowStartReadable + " (" + windowStartMs + "ms)");
         client.getAppScanStats().recordBatchAlarmScheduled();
-        mAlarmManager.setWindow(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                windowStartMs,
-                windowLengthMillis,
-                mBatchScanIntervalIntent);
+        if (Flags.batchScanUsesOnAlarmListener()) {
+            mAlarmManager.setWindow(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    windowStartMs,
+                    windowLengthMillis,
+                    BatchScanUtil.ALARM_TAG,
+                    mBatchAlarmListener,
+                    mHandler);
+        } else {
+            mAlarmManager.setWindow(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    windowStartMs,
+                    windowLengthMillis,
+                    mBatchScanIntervalIntent);
+        }
     }
 
     private void stopRegularScan(ScanClient client) {

@@ -51,10 +51,13 @@ data class BatchScanParams(
 
 object BatchScanUtil {
 
+    const val ALARM_TAG = "BluetoothLeBatchScanAlarm"
+
+    // TODO(b/503452212): Delete on flag cleanup
+    const val ACTION_REFRESH_BATCHED_SCAN = "com.android.bluetooth.gatt.REFRESH_BATCHED_SCAN"
+
     // The default floor value for LE batch scan report delays greater than 0
     const val DEFAULT_REPORT_DELAY_FLOOR_MS = 5000L
-
-    const val ACTION_REFRESH_BATCHED_SCAN = "com.android.bluetooth.gatt.REFRESH_BATCHED_SCAN"
 
     private const val TRUNCATED_RESULT_SIZE = 11
 

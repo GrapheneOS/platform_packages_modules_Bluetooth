@@ -18,6 +18,7 @@ package com.android.bluetooth.le_scan
 
 import android.app.ActivityManager
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProtoEnums
@@ -28,6 +29,7 @@ import android.location.LocationManager
 import android.os.BatteryStatsManager
 import android.os.Binder
 import android.os.Bundle
+import android.os.Handler
 import android.os.ParcelUuid
 import android.os.SystemProperties
 import android.os.UserHandle
@@ -95,11 +97,13 @@ import org.mockito.Mockito
 import org.mockito.Mockito.atLeastOnce
 import org.mockito.Mockito.clearInvocations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -109,13 +113,14 @@ private const val TAG = "ScanManagerTest"
 @OptIn(ExperimentalTime::class)
 @SmallTest
 @RunWith(TestParameterInjector::class)
-class ScanManagerTest() {
+class ScanManagerTest {
     @get:Rule val mockitoRule = staticMockitoRule<SystemProperties>()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var displayListener: DisplayListener
     @Mock private lateinit var locationManager: LocationManager
+    @Mock private lateinit var alarmManager: AlarmManager
     @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var batteryStatsManager: BatteryStatsManager
     @Mock private lateinit var metricsLogger: MetricsLogger
@@ -164,7 +169,7 @@ class ScanManagerTest() {
         adapterService.mockGetSystemService<LocationManager>(locationManager)
         doReturn(true).whenever(locationManager).isLocationEnabled
         adapterService.mockGetSystemService<BatteryStatsManager>(batteryStatsManager)
-        adapterService.mockGetSystemService<AlarmManager>()
+        adapterService.mockGetSystemService(alarmManager)
         adapterService.mockPackageManager(packageManager)
 
         val context = InstrumentationRegistry.getInstrumentation().context
@@ -3021,6 +3026,83 @@ class ScanManagerTest() {
 
         verify(nativeInterface).scan(false, "testCaller")
         verify(nativeInterface).scan(true, "testCaller")
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_BATCH_SCAN_USES_ON_ALARM_LISTENER)
+    fun testBatchScanAlarm_withFlagOff_usesPendingIntent() {
+        val client =
+            createScanClient(
+                isFiltered = true,
+                scanMode = ScanSettings.SCAN_MODE_LOW_POWER,
+                isBatch = true,
+            )
+        startScan(client)
+
+        verify(alarmManager)
+            .setWindow(
+                eq(AlarmManager.ELAPSED_REALTIME_WAKEUP),
+                any<Long>(),
+                any<Long>(),
+                any<PendingIntent>(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BATCH_SCAN_USES_ON_ALARM_LISTENER)
+    fun testBatchScanAlarm_usesListener() {
+        val client =
+            createScanClient(
+                isFiltered = true,
+                scanMode = ScanSettings.SCAN_MODE_LOW_POWER,
+                isBatch = true,
+            )
+        startScan(client)
+
+        verify(alarmManager)
+            .setWindow(
+                eq(AlarmManager.ELAPSED_REALTIME_WAKEUP),
+                any<Long>(),
+                any<Long>(),
+                eq(BatchScanUtil.ALARM_TAG),
+                any<AlarmManager.OnAlarmListener>(),
+                any<Handler>(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BATCH_SCAN_USES_ON_ALARM_LISTENER)
+    fun testBatchScanAlarm_triggerListener_flushesResults() {
+        val client =
+            createScanClient(
+                isFiltered = true,
+                scanMode = ScanSettings.SCAN_MODE_LOW_POWER,
+                isBatch = true,
+            )
+        val listenerCaptor = argumentCaptor<AlarmManager.OnAlarmListener>()
+        startScan(client)
+
+        verify(alarmManager).setWindow(any(), any(), any(), any(), listenerCaptor.capture(), any())
+        listenerCaptor.firstValue.onAlarm()
+        looper.dispatchAll()
+        verify(nativeInterface).readScanReports(any(), any())
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_BATCH_SCAN_USES_ON_ALARM_LISTENER)
+    fun testBatchScanCleanup_cancelsListener() {
+        val client =
+            createScanClient(
+                isFiltered = true,
+                scanMode = ScanSettings.SCAN_MODE_LOW_POWER,
+                isBatch = true,
+            )
+        val listenerCaptor = argumentCaptor<AlarmManager.OnAlarmListener>()
+        startScan(client)
+
+        verify(alarmManager).setWindow(any(), any(), any(), any(), listenerCaptor.capture(), any())
+        scanManager.cleanup()
+        verify(alarmManager, times(2)).cancel(eq(listenerCaptor.firstValue))
     }
 
     private fun createScanClient(
