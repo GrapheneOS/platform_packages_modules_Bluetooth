@@ -303,7 +303,7 @@ static int tap_if_up(const char* devname, const RawAddress& addr) {
   }
 
   osi_strlcpy(ifr.ifr_name, devname, IFNAMSIZ);
-  memcpy(ifr.ifr_hwaddr.sa_data, addr.address.data(), 6);
+  addr.ToBigEndianOctets(reinterpret_cast<uint8_t*>(ifr.ifr_hwaddr.sa_data));
 
   /* The IEEE has specified that the most significant bit of the most
    * significant byte is used to

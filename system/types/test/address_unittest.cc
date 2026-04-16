@@ -62,23 +62,6 @@ TEST(RawAddressUnittest, test_to_from_str) {
   ASSERT_STREQ(test_addr, ret.c_str());
 }
 
-TEST(RawAddressUnittest, test_from_octets) {
-  static const uint8_t test_addr_array[] = {0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc};
-
-  RawAddress bdaddr = RawAddress::FromBigEndianOctets(test_addr_array);
-
-  ASSERT_EQ(0x12, bdaddr.address[0]);
-  ASSERT_EQ(0x34, bdaddr.address[1]);
-  ASSERT_EQ(0x56, bdaddr.address[2]);
-  ASSERT_EQ(0x78, bdaddr.address[3]);
-  ASSERT_EQ(0x9A, bdaddr.address[4]);
-  ASSERT_EQ(0xBC, bdaddr.address[5]);
-
-  std::string ret = bdaddr.ToString();
-
-  ASSERT_STREQ(test_addr, ret.c_str());
-}
-
 TEST(RawAddressTest, test_equals) {
   RawAddress bdaddr1 = RawAddress::FromString(test_addr).value();
   RawAddress bdaddr2 = RawAddress::FromString(test_addr).value();
@@ -183,6 +166,26 @@ TEST(RawAddressUnittest, IsMulticast) {
   EXPECT_TRUE(RawAddress("ff:ff:ff:ff:ff:ff").IsMulticast());
   EXPECT_FALSE(RawAddress("00:00:00:00:00:00").IsMulticast());
   EXPECT_FALSE(RawAddress("0e:00:00:00:00:00").IsMulticast());
+}
+
+TEST(RawAddressUnittest, FromBigEndianOctets) {
+  static const uint8_t addr_bytes[] = {0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc};
+  RawAddress addr = RawAddress::FromBigEndianOctets(addr_bytes);
+
+  EXPECT_EQ(addr, RawAddress("12:34:56:78:9a:bc"));
+}
+
+TEST(RawAddressUnittest, ToBigEndianOctets) {
+  RawAddress addr("12:34:56:78:9a:bc");
+  uint8_t out[6];
+  addr.ToBigEndianOctets(out);
+
+  EXPECT_EQ(out[0], 0x12);
+  EXPECT_EQ(out[1], 0x34);
+  EXPECT_EQ(out[2], 0x56);
+  EXPECT_EQ(out[3], 0x78);
+  EXPECT_EQ(out[4], 0x9a);
+  EXPECT_EQ(out[5], 0xbc);
 }
 
 TEST(RawAddressUnittest, ToUint64) {

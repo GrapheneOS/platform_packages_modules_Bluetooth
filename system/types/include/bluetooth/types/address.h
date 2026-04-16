@@ -99,6 +99,9 @@ public:
   // Copies |from| big-endian raw Bluetooth address octets to the local object.
   static RawAddress FromBigEndianOctets(const uint8_t* from);
 
+  // Copies the big-endian raw Bluetooth address octets to |to|.
+  void ToBigEndianOctets(uint8_t* to) const;
+
   static bool IsValidAddress(const std::string& address);
 
   static constexpr unsigned int kLength = 6;

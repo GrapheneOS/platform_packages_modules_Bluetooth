@@ -107,6 +107,10 @@ RawAddress RawAddress::FromBigEndianOctets(const uint8_t* from) {
   return RawAddress(address);
 }
 
+void RawAddress::ToBigEndianOctets(uint8_t* to) const {
+  std::copy(address.begin(), address.end(), to);
+}
+
 bool RawAddress::IsValidAddress(const std::string& address) {
   return RawAddress::FromString(address).has_value();
 }

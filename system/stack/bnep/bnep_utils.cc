@@ -380,10 +380,10 @@ void bnepu_build_bnep_hdr(tBNEP_CONN* p_bcb, BT_HDR* p_buf, uint16_t protocol,
     case BNEP_FRAME_GENERAL_ETHERNET:
       p = bnepu_init_hdr(p_buf, 15, (uint8_t)(ext_bit | BNEP_FRAME_GENERAL_ETHERNET));
 
-      memcpy(p, dest_addr.address.data(), BD_ADDR_LEN);
+      dest_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
 
-      memcpy(p, source_addr.address.data(), BD_ADDR_LEN);
+      source_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
 
@@ -394,14 +394,14 @@ void bnepu_build_bnep_hdr(tBNEP_CONN* p_bcb, BT_HDR* p_buf, uint16_t protocol,
     case BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY:
       p = bnepu_init_hdr(p_buf, 9, (uint8_t)(ext_bit | BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY));
 
-      memcpy(p, source_addr.address.data(), BD_ADDR_LEN);
+      source_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY:
       p = bnepu_init_hdr(p_buf, 9, (uint8_t)(ext_bit | BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY));
 
-      memcpy(p, dest_addr.address.data(), BD_ADDR_LEN);
+      dest_addr.ToBigEndianOctets(p);
       p += BD_ADDR_LEN;
       break;
   }
