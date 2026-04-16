@@ -422,9 +422,9 @@ static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_buf) {
 
   switch (type) {
     case BNEP_FRAME_GENERAL_ETHERNET:
-      dst_addr = *(RawAddress*)p;
+      dst_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
-      src_addr = *(RawAddress*)p;
+      src_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 14;
@@ -465,14 +465,14 @@ static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_buf) {
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_SRC_ONLY:
-      src_addr = *(RawAddress*)p;
+      src_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 8;
       break;
 
     case BNEP_FRAME_COMPRESSED_ETHERNET_DEST_ONLY:
-      dst_addr = *(RawAddress*)p;
+      dst_addr = RawAddress::FromBigEndianOctets(p);
       p += BD_ADDR_LEN;
       BE_STREAM_TO_UINT16(protocol, p);
       rem_len -= 8;
