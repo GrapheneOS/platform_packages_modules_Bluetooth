@@ -36,6 +36,7 @@
 #include "btif/include/btif_debug_conn.h"
 #include "btif/include/btif_storage.h"
 #include "device/include/interop.h"
+#include "gd/os/rand.h"
 #include "hardware/bt_gatt_types.h"
 #include "hci/controller.h"
 #include "main/shim/entry.h"
@@ -129,11 +130,16 @@ void bta_gattc_disable() {
   }
 }
 
-/** Register a GATT client application with BTA */
-tGATT_IF bta_gattc_register(const Uuid& app_uuid, const std::string& name,
-                            const tBTA_GATTC_CBACK* p_cback, bool eatt_support) {
-  uint8_t client_if = 0;
-  log::debug("state: {}, uuid={}", bta_gattc_cb.state, app_uuid.ToString());
+static const tBTA_SYS_REG bta_gattc_reg = {bta_gattc_hdl_event, BTA_GATTC_Disable};
+
+tGATT_IF BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_cback,
+                               bool eatt_support) {
+  CRASH_IF_NOT_ON_MAIN_THREAD();
+
+  if (!bta_sys_is_register(BTA_ID_GATTC)) {
+    log::debug("BTA_ID_GATTC not registered in BTA, registering it");
+    bta_sys_register(BTA_ID_GATTC, &bta_gattc_reg);
+  }
 
   /* check if  GATTC module is already enabled . Else enable */
   if (bta_gattc_cb.state == BTA_GATTC_STATE_DISABLED) {
@@ -156,21 +162,22 @@ tGATT_IF bta_gattc_register(const Uuid& app_uuid, const std::string& name,
           .p_offloaded_service_chg_cb = bta_gattc_offloaded_service_chg_cback,
   };
 
-  client_if = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
+  Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
+
+  uint8_t client_if = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
   if (client_if == GATT_IF_INVALID) {
-    log::error("Register with GATT stack failed");
+    log::error("Register with GATT stack failed name={}", name);
     return client_if;
   }
 
-  auto p_rcb = std::make_unique<tBTA_GATTC_RCB>();
-  p_rcb->in_use = true;
-  p_rcb->cback = *p_cback;
-  p_rcb->app_uuid = app_uuid;
-  p_rcb->client_if = client_if;
-  bta_gattc_cb.cl_rcb_map.emplace(client_if, std::move(p_rcb));
+  bta_gattc_cb.cl_rcb_map.emplace(client_if, std::make_unique<tBTA_GATTC_RCB>(tBTA_GATTC_RCB{
+                                                     .cback = *p_cback,
+                                                     .in_use = true,
+                                                     .client_if = client_if,
+                                                     .app_uuid = app_uuid,
+                                             }));
 
-  log::debug("Registered {} GATT client interface {} with uuid={}", name, client_if,
-             app_uuid.ToString());
+  log::debug("GATT client name={}, id={}", name, client_if);
   return client_if;
 }
 

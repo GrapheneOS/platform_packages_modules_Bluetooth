@@ -332,8 +332,6 @@ bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GA
 
 /* function processed outside SM */
 void bta_gattc_disable();
-tGATT_IF bta_gattc_register(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const tBTA_GATTC_CBACK* p_data, bool eatt_support);
 void bta_gattc_conn_cback(tGATT_IF gattc_if, const RawAddress& bda, tCONN_ID conn_id,
                           bool connected, tGATT_DISCONN_REASON reason, tBT_TRANSPORT transport);
 void bta_gattc_deregister_cmpl(tBTA_GATTC_RCB* p_clreg);
