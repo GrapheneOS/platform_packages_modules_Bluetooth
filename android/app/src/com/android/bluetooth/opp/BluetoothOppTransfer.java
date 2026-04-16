@@ -835,7 +835,11 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
         Log.v(TAG, "Transfer on Batch canceled");
 
         this.stop();
-        mBatch.mStatus = Constants.BATCH_STATUS_FINISHED;
+        if (Flags.fixOppBatchCancelIssues()) {
+            mBatch.mStatus = Constants.BATCH_STATUS_FAILED;
+        } else {
+            mBatch.mStatus = Constants.BATCH_STATUS_FINISHED;
+        }
     }
 
     private void cleanUp() {
