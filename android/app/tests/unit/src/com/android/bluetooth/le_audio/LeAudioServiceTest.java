@@ -2436,6 +2436,9 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         // Verify the connection state broadcast, and that we are in Connecting state
         verifyConnectionStateIntent(leadDevice, STATE_DISCONNECTED, STATE_CONNECTED);
 
+        // Execute the pending AudioManager updates posted by deviceDisconnected to the handler
+        mLooper.dispatchAll();
+
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(
                         any(), eq(leadDevice), any(BluetoothProfileConnectionInfo.class));
@@ -2500,6 +2503,9 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         injectAndVerifyDeviceDisconnected(memberDevice);
         injectAndVerifyDeviceDisconnected(leadDevice);
+
+        // Execute the pending AudioManager updates posted by deviceDisconnected to the handler
+        mLooper.dispatchAll();
 
         mInOrder.verify(mAudioManager)
                 .handleBluetoothActiveDeviceChanged(

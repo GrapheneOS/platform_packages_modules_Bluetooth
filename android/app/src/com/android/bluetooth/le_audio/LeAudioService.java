@@ -381,16 +381,40 @@ public class LeAudioService extends ConnectableProfile {
                 BluetoothProperties.isLeAudioInbandRingtoneSupported().orElse(true);
 
         if (!Flags.admCentralizeActiveDeviceHandling()) {
-            mAudioManager.registerAudioDeviceCallback(mAudioManagerAudioDeviceCallback, mHandler);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                mHandler.post(
+                        () -> {
+                            mAudioManager.registerAudioDeviceCallback(
+                                    mAudioManagerAudioDeviceCallback, mHandler);
+                        });
+            } else {
+                mAudioManager.registerAudioDeviceCallback(
+                        mAudioManagerAudioDeviceCallback, mHandler);
+            }
         }
 
         // Setup codec config
         mLeAudioCodecConfig = new LeAudioCodecConfig(this);
         mNativeInterface.init(mLeAudioCodecConfig.getCodecConfigOffloading());
 
-        mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.addOnModeChangedListener(
+                                getMainExecutor(), mAudioModeChangeListener);
+                    });
+        } else {
+            mAudioManager.addOnModeChangedListener(getMainExecutor(), mAudioModeChangeListener);
+        }
 
-        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
+                    });
+        } else {
+            mAudioManager.registerAudioRecordingCallback(mAudioRecordingCallback, null);
+        }
 
         if (activityManager != null) {
             mActivityManager = activityManager;
@@ -838,7 +862,6 @@ public class LeAudioService extends ConnectableProfile {
 
         mQueuedInCallValue = Optional.empty();
         mAudioManager.removeOnModeChangedListener(mAudioModeChangeListener);
-
         mAudioManager.unregisterAudioRecordingCallback(mAudioRecordingCallback);
 
         mBroadcastReceivers.clear();
@@ -944,7 +967,15 @@ public class LeAudioService extends ConnectableProfile {
 
         mHandler.removeCallbacksAndMessages(null);
         if (!Flags.admCentralizeActiveDeviceHandling()) {
-            mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                mHandler.post(
+                        () -> {
+                            mAudioManager.unregisterAudioDeviceCallback(
+                                    mAudioManagerAudioDeviceCallback);
+                        });
+            } else {
+                mAudioManager.unregisterAudioDeviceCallback(mAudioManagerAudioDeviceCallback);
+            }
         }
     }
 
@@ -2538,8 +2569,18 @@ public class LeAudioService extends ConnectableProfile {
                         + newDevice
                         + ", previousDevice: "
                         + previousDevice);
-        mAudioManager.handleBluetoothActiveDeviceChanged(
-                newDevice, previousDevice, getBroadcastProfile(suppressNoisyIntent));
+        if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+            mHandler.post(
+                    () -> {
+                        mAudioManager.handleBluetoothActiveDeviceChanged(
+                                newDevice,
+                                previousDevice,
+                                getBroadcastProfile(suppressNoisyIntent));
+                    });
+        } else {
+            mAudioManager.handleBluetoothActiveDeviceChanged(
+                    newDevice, previousDevice, getBroadcastProfile(suppressNoisyIntent));
+        }
     }
 
     /**
@@ -2619,8 +2660,19 @@ public class LeAudioService extends ConnectableProfile {
             final BluetoothProfileConnectionInfo connectionInfo =
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(
                             suppressNoisyIntent, volume);
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, previousActiveOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioOutDevice,
+                                    previousActiveOutDevice,
+                                    connectionInfo);
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, previousActiveOutDevice, connectionInfo);
+            }
         }
 
         if (isNewActiveInDevice) {
@@ -2630,10 +2682,21 @@ public class LeAudioService extends ConnectableProfile {
                             + previousActiveInDevice
                             + (", mActiveAudioInDevice: " + mActiveAudioInDevice)
                             + " isLeOutput: false");
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    previousActiveInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    previousActiveInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        previousActiveInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
         }
 
         if ((mActiveAudioOutDevice == null)
@@ -3586,15 +3649,39 @@ public class LeAudioService extends ConnectableProfile {
             final BluetoothProfileConnectionInfo connectionInfo =
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(true, volume);
 
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioOutDevice,
+                                    finalActiveAudioOutDevice,
+                                    connectionInfo);
+                        });
+
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            }
         }
 
         if (mActiveAudioInDevice != null && inputCodecOrFreqChanged) {
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    mActiveAudioInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    finalActiveAudioInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        mActiveAudioInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
         }
     }
 
@@ -6037,17 +6124,38 @@ public class LeAudioService extends ConnectableProfile {
                     BluetoothProfileConnectionInfo.createLeAudioOutputInfo(
                             suppressNoisyIntent, volume);
 
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioOutDevice = mActiveAudioOutDevice;
+                mHandler.post(
+                        () ->
+                                mAudioManager.handleBluetoothActiveDeviceChanged(
+                                        finalActiveAudioOutDevice,
+                                        finalActiveAudioOutDevice,
+                                        connectionInfo));
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioOutDevice, mActiveAudioOutDevice, connectionInfo);
+            }
             audioFrameworkCalls++;
         }
 
         if (mActiveAudioInDevice != null) {
             Log.i(TAG, "Sending LE Audio Input active device changed for audio profile change");
-            mAudioManager.handleBluetoothActiveDeviceChanged(
-                    mActiveAudioInDevice,
-                    mActiveAudioInDevice,
-                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            if (Flags.leaudioMakeAudioManagerAsynchronousCalls()) {
+                final BluetoothDevice finalActiveAudioInDevice = mActiveAudioInDevice;
+                mHandler.post(
+                        () -> {
+                            mAudioManager.handleBluetoothActiveDeviceChanged(
+                                    finalActiveAudioInDevice,
+                                    finalActiveAudioInDevice,
+                                    BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+                        });
+            } else {
+                mAudioManager.handleBluetoothActiveDeviceChanged(
+                        mActiveAudioInDevice,
+                        mActiveAudioInDevice,
+                        BluetoothProfileConnectionInfo.createLeAudioInfo(false, false));
+            }
             audioFrameworkCalls++;
         }
 
