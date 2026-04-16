@@ -24,6 +24,7 @@
 #include <log/log.h>
 
 #include <chrono>
+#include <span>
 
 #include "bta/csis/csis_types.h"
 #include "bta/mock/bta_gatt_api_mock.h"
@@ -84,6 +85,7 @@ using testing::Mock;
 using testing::MockFunction;
 using testing::NiceMock;
 using testing::NotNull;
+using testing::Property;
 using testing::Return;
 using testing::SaveArg;
 using testing::SetArgPointee;
@@ -335,7 +337,7 @@ public:
                LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes),
               (override));
   MOCK_METHOD((void), Stop, (), (override));
-  MOCK_METHOD((size_t), SendData, (uint8_t* data, uint16_t size), (override));
+  MOCK_METHOD(size_t, SendData, (std::span<const uint8_t> data), (override));
   MOCK_METHOD((void), ConfirmStreamingRequest, (), (override));
   MOCK_METHOD((void), CancelStreamingRequest, (), (override));
   MOCK_METHOD((void), StreamSuspended, (), (override));
@@ -486,8 +488,8 @@ protected:
       is_audio_unicast_sink_acquired = false;
     });
 
-    ON_CALL(*mock_le_audio_sink_hal_client_, SendData)
-            .WillByDefault([](uint8_t* /*data*/, uint16_t size) { return size; });
+    ON_CALL(*mock_le_audio_sink_hal_client_, SendData(_))
+            .WillByDefault([](std::span<const uint8_t> data) { return data.size(); });
 
     // HAL
     ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return true; });
@@ -2996,10 +2998,11 @@ protected:
 
     // Inject microphone data from group (2 CISes - pass stereo data in 1 call)
     if (decoded_in_data_len) {
-      EXPECT_CALL(*mock_le_audio_sink_hal_client_, SendData(_, decoded_in_data_len))
+      EXPECT_CALL(*mock_le_audio_sink_hal_client_,
+                  SendData(Property(&std::span<const uint8_t>::size, decoded_in_data_len)))
               .Times(cis_count_in > 0 ? 1 : 0);
     } else {
-      EXPECT_CALL(*mock_le_audio_sink_hal_client_, SendData(_, _)).Times(cis_count_in > 0 ? 1 : 0);
+      EXPECT_CALL(*mock_le_audio_sink_hal_client_, SendData(_)).Times(cis_count_in > 0 ? 1 : 0);
     }
     ASSERT_EQ(streaming_groups.count(group_id), 1u);
 

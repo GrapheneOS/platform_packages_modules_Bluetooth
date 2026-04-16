@@ -22,6 +22,8 @@
 #include <gtest/gtest.h>
 #include <log/log.h>
 
+#include <span>
+
 #include "audio_hal_client/audio_hal_client.h"
 #include "audio_hal_interface/le_audio_software.h"
 #include "hci/controller_mock.h"
@@ -153,7 +155,7 @@ public:
                LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes),
               (override));
   MOCK_METHOD((void), Stop, (), (override));
-  MOCK_METHOD((size_t), SendData, (uint8_t* data, uint16_t size), (override));
+  MOCK_METHOD((size_t), SendData, (std::span<const uint8_t> data), (override));
   MOCK_METHOD((void), ConfirmStreamingRequest, (), (override));
   MOCK_METHOD((void), CancelStreamingRequest, (), (override));
   MOCK_METHOD((void), StreamSuspended, (), (override));

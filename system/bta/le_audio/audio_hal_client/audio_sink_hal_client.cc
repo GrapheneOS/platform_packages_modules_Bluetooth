@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -50,7 +51,7 @@ public:
   bool Start(const LeAudioCodecConfiguration& codecConfiguration,
              LeAudioSinkAudioHalClient::Callbacks* audioReceiver, DsaModes dsa_modes) override;
   void Stop();
-  size_t SendData(uint8_t* data, uint16_t size) override;
+  size_t SendData(std::span<const uint8_t> data) override;
   void ConfirmStreamingRequest() override;
   void CancelStreamingRequest() override;
   void SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodecId& codecId,
@@ -246,7 +247,7 @@ void SinkImpl::Stop() {
   audioSinkCallbacks_ = nullptr;
 }
 
-size_t SinkImpl::SendData(uint8_t* data, uint16_t size) {
+size_t SinkImpl::SendData(std::span<const uint8_t> data) {
   size_t bytes_written;
   if (!halSourceInterface_) {
     log::error("Audio HAL Audio source interface not initialized");
@@ -259,10 +260,10 @@ size_t SinkImpl::SendData(uint8_t* data, uint16_t size) {
   }
 
   /* TODO: What to do if not all data is written ? */
-  bytes_written = halSourceInterface_->Write(data, size);
-  if (bytes_written != size) {
+  bytes_written = halSourceInterface_->Write(data.data(), data.size());
+  if (bytes_written != data.size()) {
     log::error("Not all data is written to source HAL. Bytes written: {}, total: {}", bytes_written,
-               size);
+               data.size());
   }
 
   return bytes_written;

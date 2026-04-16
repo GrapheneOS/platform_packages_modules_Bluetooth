@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <span>
 #include <functional>
 #include <list>
 #include <map>
@@ -4355,14 +4356,16 @@ public:
         std::vector<int16_t>* mono = left ? left : right;
         /* mono audio over bluetooth, audio framework expects mono */
         to_write = sizeof(int16_t) * mono->size();
-        written = le_audio_sink_hal_client_->SendData((uint8_t*)mono->data(), to_write);
+        written = le_audio_sink_hal_client_->SendData(
+                std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(mono->data()), to_write));
       } else {
         /* stereo audio over bluetooth, audio framework expects mono */
         for (size_t i = 0; i < left->size(); i++) {
           (*left)[i] = ((*left)[i] + (*right)[i]) / 2;
         }
         to_write = sizeof(int16_t) * left->size();
-        written = le_audio_sink_hal_client_->SendData((uint8_t*)left->data(), to_write);
+        written = le_audio_sink_hal_client_->SendData(
+                std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(left->data()), to_write));
       }
     } else {
       /* mono audio over bluetooth, audio framework expects stereo
@@ -4376,7 +4379,8 @@ public:
         mixed[2 * i + 1] = right ? (*right)[i] : (*left)[i];
       }
       to_write = sizeof(int16_t) * mixed.size();
-      written = le_audio_sink_hal_client_->SendData((uint8_t*)mixed.data(), to_write);
+      written = le_audio_sink_hal_client_->SendData(
+              std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(mixed.data()), to_write));
     }
 
     /* TODO: What to do if not all data sinked ? */

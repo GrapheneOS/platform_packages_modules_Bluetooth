@@ -25,6 +25,7 @@
 
 #include <chrono>
 #include <future>
+#include <span>
 
 #include "audio_hal_interface/le_audio_software.h"
 #include "base/bind_helpers.h"
@@ -399,7 +400,7 @@ TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkSendData) {
   ON_CALL(mock_hal_interface_audio_source_, Write(_, _))
           .WillByDefault(DoAll(SaveArg<0>(&exp_p), SaveArg<1>(&exp_len), ReturnPointee(&exp_len)));
 
-  ASSERT_EQ(audio_sink_instance_->SendData(input_buf, sizeof(input_buf)), sizeof(input_buf));
+  ASSERT_EQ(audio_sink_instance_->SendData(std::span(input_buf)), sizeof(input_buf));
   ASSERT_EQ(exp_len, sizeof(input_buf));
   ASSERT_EQ(exp_p, input_buf);
 
