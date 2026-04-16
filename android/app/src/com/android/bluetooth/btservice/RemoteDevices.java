@@ -1418,15 +1418,12 @@ public class RemoteDevices {
 
     private void devicePropertyChangedCallbackInternal(
             byte[] address, int addressType, int[] types, byte[][] values) {
-        Intent intent;
-        byte[] val;
-        int type;
         BluetoothDevice bdDevice = getDevice(address);
         DeviceProperties deviceProperties;
         if (bdDevice == null) {
             deviceProperties = addDeviceProperties(address, addressType);
             bdDevice = deviceProperties.getDevice();
-            debugLog("Added new device property, device=" + bdDevice);
+            Log.d(TAG, "Added new device property for " + bdDevice);
         } else {
             deviceProperties = getDeviceProperties(bdDevice);
             if (Flags.retainAddressType() && bdDevice.getAddressType() != addressType) {
@@ -1442,19 +1439,20 @@ public class RemoteDevices {
         boolean newUuidsFound = false;
 
         for (int j = 0; j < types.length; j++) {
-            type = types[j];
-            val = values[j];
+            byte[] val = values[j];
             if (val.length == 0) {
                 continue;
             }
 
+            int type = types[j];
+
+            var header = "Device property changed for " + bdDevice + " with type=" + type + ": ";
             synchronized (mObject) {
-                debugLog("Update property, device=" + bdDevice + ", type: " + type);
                 switch (type) {
                     case AbstractionLayer.BT_PROPERTY_BDNAME -> {
                         final String newName = new String(val);
                         if (newName.equals(deviceProperties.getName())) {
-                            debugLog("Skip name update for " + bdDevice);
+                            Log.d(TAG, header + "Skip name update: " + deviceProperties.getName());
                             break;
                         }
                         deviceProperties.setName(newName);
@@ -1462,74 +1460,71 @@ public class RemoteDevices {
                                 MetricsLogger.getInstance().getWordBreakdownList(newName);
                         MetricsLogger.getInstance()
                                 .uploadRestrictedBluetoothDeviceName(wordBreakdownList);
-                        intent = new Intent(BluetoothDevice.ACTION_NAME_CHANGED);
-                        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice);
-                        intent.putExtra(BluetoothDevice.EXTRA_NAME, deviceProperties.getName());
-                        intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
+                        Intent intent =
+                                new Intent(BluetoothDevice.ACTION_NAME_CHANGED)
+                                        .putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice)
+                                        .putExtra(
+                                                BluetoothDevice.EXTRA_NAME,
+                                                deviceProperties.getName())
+                                        .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
                         mAdapterService.sendBroadcast(
                                 intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                        debugLog("Remote device name is: " + deviceProperties.getName());
+                        Log.d(TAG, header + "Remote name: " + deviceProperties.getName());
                     }
                     case AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME -> {
                         deviceProperties.setAlias(bdDevice, new String(val));
-                        debugLog("Remote device alias is: " + deviceProperties.getAlias());
+                        Log.d(TAG, header + "Remote alias: " + deviceProperties.getAlias());
                     }
-                    case AbstractionLayer.BT_PROPERTY_BDADDR ->
-                            debugLog(
-                                    "Remote Address is:"
-                                            + Util.getRedactedAddressStringFromByte(val));
                     case AbstractionLayer.BT_PROPERTY_CLASS_OF_DEVICE -> {
-                        final int newBluetoothClass = Util.byteArrayToInt(val);
-                        if (newBluetoothClass == deviceProperties.getBluetoothClass()) {
-                            debugLog(
-                                    "Skip class update, device="
-                                            + bdDevice
-                                            + ", cod=0x"
-                                            + Integer.toHexString(newBluetoothClass));
+                        final int newCod = Util.byteArrayToInt(val);
+                        if (newCod == deviceProperties.getBluetoothClass()) {
+                            Log.d(
+                                    TAG,
+                                    header
+                                            + "Skip class of device update: "
+                                            + Integer.toHexString(newCod));
                             break;
                         }
-                        deviceProperties.setBluetoothClass(newBluetoothClass);
+                        deviceProperties.setBluetoothClass(newCod);
                         if (Flags.sendClassChangeIntentForBondedDevicesOnly()
                                 && deviceProperties.getBondState() != BluetoothDevice.BOND_BONDED) {
                             break;
                         }
-                        intent = new Intent(BluetoothDevice.ACTION_CLASS_CHANGED);
-                        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice);
-                        intent.putExtra(
-                                BluetoothDevice.EXTRA_CLASS,
-                                new BluetoothClass(deviceProperties.getBluetoothClass()));
-                        intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
+                        Intent intent =
+                                new Intent(BluetoothDevice.ACTION_CLASS_CHANGED)
+                                        .putExtra(BluetoothDevice.EXTRA_DEVICE, bdDevice)
+                                        .putExtra(
+                                                BluetoothDevice.EXTRA_CLASS,
+                                                new BluetoothClass(newCod))
+                                        .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
                         mAdapterService.sendBroadcast(
                                 intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
-                        debugLog(
-                                "Remote class update, device="
-                                        + bdDevice
-                                        + ", cod=0x"
-                                        + Integer.toHexString(newBluetoothClass));
+                        Log.d(
+                                TAG,
+                                header + "Remote class of device: " + Integer.toHexString(newCod));
                     }
-                    case AbstractionLayer.BT_PROPERTY_UUIDS,
-                            AbstractionLayer.BT_PROPERTY_UUIDS_LE -> {
-                        if (type == AbstractionLayer.BT_PROPERTY_UUIDS) {
-                            final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
-                            if (areUuidsEqual(newUuids, deviceProperties.getUuidsBrEdr())) {
-                                // SDP Skip adding UUIDs to property cache if equal
-                                debugLog("Skip uuids update for " + bdDevice.getAddress());
-                                MetricsLogger.getInstance()
-                                        .cacheCount(BluetoothProtoEnums.SDP_UUIDS_EQUAL_SKIP, 1);
-                                break;
-                            }
-                            deviceProperties.setUuidsBrEdr(newUuids);
-                        } else if (type == AbstractionLayer.BT_PROPERTY_UUIDS_LE) {
-                            final ParcelUuid[] newUuidsLe = Util.byteArrayToUuid(val);
-                            if (areUuidsEqual(newUuidsLe, deviceProperties.getUuidsLe())) {
-                                // SDP Skip adding UUIDs to property cache if equal
-                                debugLog("Skip LE uuids update for " + bdDevice.getAddress());
-                                MetricsLogger.getInstance()
-                                        .cacheCount(BluetoothProtoEnums.SDP_UUIDS_EQUAL_SKIP, 1);
-                                break;
-                            }
-                            deviceProperties.setUuidsLe(newUuidsLe);
+                    case AbstractionLayer.BT_PROPERTY_UUIDS -> {
+                        final ParcelUuid[] newUuids = Util.byteArrayToUuid(val);
+                        if (areUuidsEqual(newUuids, deviceProperties.getUuidsBrEdr())) {
+                            // SDP Skip adding UUIDs to property cache if equal
+                            Log.d(TAG, header + "Skip uuid update");
+                            MetricsLogger.getInstance()
+                                    .cacheCount(BluetoothProtoEnums.SDP_UUIDS_EQUAL_SKIP, 1);
+                            break;
                         }
+                        deviceProperties.setUuidsBrEdr(newUuids);
+                        newUuidsFound = true;
+                    }
+                    case AbstractionLayer.BT_PROPERTY_UUIDS_LE -> {
+                        final ParcelUuid[] newUuidsLe = Util.byteArrayToUuid(val);
+                        if (areUuidsEqual(newUuidsLe, deviceProperties.getUuidsLe())) {
+                            // SDP Skip adding UUIDs to property cache if equal
+                            Log.d(TAG, header + "Skip LE uuid update");
+                            MetricsLogger.getInstance()
+                                    .cacheCount(BluetoothProtoEnums.SDP_UUIDS_EQUAL_SKIP, 1);
+                            break;
+                        }
+                        deviceProperties.setUuidsLe(newUuidsLe);
                         newUuidsFound = true;
                     }
                     case AbstractionLayer.BT_PROPERTY_TYPE_OF_DEVICE -> {
@@ -1558,10 +1553,10 @@ public class RemoteDevices {
 
                         Log.d(
                                 TAG,
-                                "UUID from EIR/AD. type="
-                                        + type
-                                        + ", newUuids="
-                                        + Arrays.toString(newUuids));
+                                header
+                                        + "UUID from EIR/AD."
+                                        + (" type=" + type)
+                                        + (" newUuids=" + Arrays.toString(newUuids)));
 
                         if (type
                                 == AbstractionLayer
@@ -1584,7 +1579,7 @@ public class RemoteDevices {
                             deviceProperties.setAshaTruncatedHiSyncId(val[0]);
                     case AbstractionLayer.BT_PROPERTY_REMOTE_MODEL_NUM -> {
                         final String modelName = new String(val);
-                        debugLog("Remote device model name: " + modelName);
+                        Log.d(TAG, header + "Remote device model name: " + modelName);
                         deviceProperties.setModelName(modelName);
                         BluetoothStatsLog.write(
                                 BluetoothStatsLog.BLUETOOTH_DEVICE_INFO_REPORTED,
@@ -1601,19 +1596,17 @@ public class RemoteDevices {
                                 0,
                                 0);
                     }
-
                     case AbstractionLayer.BT_PROPERTY_BREDR_PAIRING_TYPE ->
-                            updateBondStatus(
-                                    deviceProperties, BluetoothDevice.TRANSPORT_BREDR, val);
-
+                            updateBondStatus(deviceProperties, TRANSPORT_BREDR, val);
                     case AbstractionLayer.BT_PROPERTY_LE_PAIRING_TYPE ->
-                            updateBondStatus(deviceProperties, BluetoothDevice.TRANSPORT_LE, val);
-
+                            updateBondStatus(deviceProperties, TRANSPORT_LE, val);
                     default -> {} // Nothing to do
                 }
             }
         }
 
+        // Moved outside of the switch because a same callback may update multiples uuids and we
+        // want to notify only once when this happens
         if (newUuidsFound) {
             if (Flags.broadcastUuidsFromMainLooper()
                     && !com.android.bluetooth.beta.flags.Flags
