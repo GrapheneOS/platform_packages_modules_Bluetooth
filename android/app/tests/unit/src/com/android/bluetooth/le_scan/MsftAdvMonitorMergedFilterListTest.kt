@@ -53,7 +53,7 @@ class MsftAdvMonitorMergedFilterListTest {
             MsftAdvMonitor(
                 ScanFilter.Builder().setServiceData(SERVICE_DATA_UUID, SERVICE_DATA).build()
             )
-        assertThat(filterList.addPattern(filterIndex, monitor.patterns)).isEqualTo(filterIndex)
+        assertThat(filterList.addPattern(filterIndex, monitor.getPatterns())).isEqualTo(filterIndex)
 
         // Add a different pattern and ensure returned filter index is the same as passed filter
         // index
@@ -62,13 +62,14 @@ class MsftAdvMonitorMergedFilterListTest {
             MsftAdvMonitor(
                 ScanFilter.Builder().setServiceData(ANOTHER_SERVICE_DATA_UUID, SERVICE_DATA).build()
             )
-        assertThat(filterList.addPattern(filterIndex, anotherMonitor.patterns))
+        assertThat(filterList.addPattern(filterIndex, anotherMonitor.getPatterns()))
             .isEqualTo(filterIndex)
 
         // Add the same first pattern with different filter index and confirm previous filter index
         // was returned
         filterIndex++
-        assertThat(filterList.addPattern(filterIndex, monitor.patterns)).isEqualTo(addedFilterIndex)
+        assertThat(filterList.addPattern(filterIndex, monitor.getPatterns()))
+            .isEqualTo(addedFilterIndex)
 
         // Only removing the last filter index should result in successful removal
         assertThat(filterList.remove(addedFilterIndex)).isFalse()

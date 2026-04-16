@@ -35,8 +35,8 @@ class MsftAdvMonitorTest {
         val monitor = MsftAdvMonitor(filter)
 
         assertMonitorConstants(monitor, CONDITION_TYPE_PATTERNS)
-        assertThat(monitor.patterns).hasLength(1)
-        val pattern = monitor.patterns[0]
+        assertThat(monitor.getPatterns()).hasLength(1)
+        val pattern = monitor.getPatterns()[0]
         assertThat(pattern.ad_type)
             .isEqualTo(0x16.toByte()) // Bluetooth Core Spec Part A, Section 1
         assertThat(pattern.start_byte).isEqualTo(FILTER_PATTERN_START_POSITION)
@@ -62,8 +62,8 @@ class MsftAdvMonitorTest {
         val monitor = MsftAdvMonitor(filter)
 
         assertMonitorConstants(monitor, CONDITION_TYPE_PATTERNS)
-        assertThat(monitor.patterns).hasLength(1)
-        val pattern = monitor.patterns[0]
+        assertThat(monitor.getPatterns()).hasLength(1)
+        val pattern = monitor.getPatterns()[0]
         assertThat(pattern.ad_type)
             .isEqualTo(0x16.toByte()) // Bluetooth Core Spec Part A, Section 1
         assertThat(pattern.start_byte).isEqualTo(FILTER_PATTERN_START_POSITION)
@@ -78,12 +78,12 @@ class MsftAdvMonitorTest {
         val monitor = MsftAdvMonitor(filter)
 
         assertMonitorConstants(monitor, CONDITION_TYPE_PATTERNS)
-        assertThat(monitor.patterns).hasLength(1)
-        val mPattern = monitor.patterns[0]
-        assertThat(mPattern.ad_type)
+        assertThat(monitor.getPatterns()).hasLength(1)
+        val pattern = monitor.getPatterns()[0]
+        assertThat(pattern.ad_type)
             .isEqualTo(0x09.toByte()) // Assigned Numbers Document, Section 2.3
-        assertThat(mPattern.start_byte).isEqualTo(FILTER_PATTERN_START_POSITION)
-        assertThat(mPattern.pattern).isEqualTo(deviceName.toByteArray())
+        assertThat(pattern.start_byte).isEqualTo(FILTER_PATTERN_START_POSITION)
+        assertThat(pattern.pattern).isEqualTo(deviceName.toByteArray())
     }
 
     @Test
@@ -117,8 +117,8 @@ class MsftAdvMonitorTest {
         assertMonitorConstants(monitor, CONDITION_TYPE_UUID)
         val mUuid = monitor.uuid
         assertThat(mUuid.uuid).hasLength(16)
-        assertThat(mUuid.uuid[0]).isEqualTo(0xFF.toByte())
-        assertThat(mUuid.uuid[15]).isEqualTo(0x11.toByte())
+        assertThat(mUuid.uuid!![0]).isEqualTo(0xFF.toByte())
+        assertThat(mUuid.uuid!![15]).isEqualTo(0x11.toByte())
     }
 
     private fun assertMonitorConstants(monitor: MsftAdvMonitor, conditionType: Byte) =
