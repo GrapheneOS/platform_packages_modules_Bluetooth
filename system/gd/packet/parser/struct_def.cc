@@ -37,16 +37,16 @@ void StructDef::GenSpecialize(std::ostream& s) const {
   if (parent_ == nullptr) {
     return;
   }
-  s << "static " << name_ << "* Specialize(" << parent_->name_ << "* parent) {";
-  s << "ASSERT(" << name_ << "::IsInstance(*parent));";
-  s << "return static_cast<" << name_ << "*>(parent);";
+  s << "static " << name_ << "* Specialize(" << parent_->name_ << "* parent) {\n";
+  s << "ASSERT(" << name_ << "::IsInstance(*parent));\n";
+  s << "return static_cast<" << name_ << "*>(parent);\n";
   s << "}";
 }
 
 void StructDef::GenToString(std::ostream& s) const {
-  s << "std::string ToString() const {";
-  s << "std::stringstream ss;";
-  s << "ss << std::hex << std::showbase << \"" << name_ << " { \";";
+  s << "std::string ToString() const {\n";
+  s << "std::stringstream ss;\n";
+  s << "ss << std::hex << std::showbase << \"" << name_ << " { \";\n";
 
   if (fields_.size() > 0) {
     s << "ss";
@@ -67,11 +67,11 @@ void StructDef::GenToString(std::ostream& s) const {
         firstfield = false;
       }
     }
-    s << ";";
+    s << ";\n";
   }
 
-  s << "ss << \" }\";";
-  s << "return ss.str();";
+  s << "ss << \" }\";\n";
+  s << "return ss.str();\n";
   s << "}\n";
 }
 
@@ -88,31 +88,31 @@ void StructDef::GenParse(std::ostream& s) const {
   s << " Parse(" << name_ << "* to_fill, " << iterator << " struct_begin_it ";
 
   if (parent_ != nullptr) {
-    s << ", bool fill_parent = true) {";
+    s << ", bool fill_parent = true) {\n";
   } else {
-    s << ") {";
+    s << ") {\n";
   }
-  s << "auto to_bound = struct_begin_it;";
+  s << "auto to_bound = struct_begin_it;\n";
 
   if (parent_ != nullptr) {
-    s << "if (fill_parent) {";
+    s << "if (fill_parent) {\n";
     std::string parent_param = (parent_->parent_ == nullptr ? "" : ", true");
     if (parent_->fields_.HasBody()) {
       s << "auto parent_optional_it = " << parent_->name_ << "::Parse(to_fill, to_bound"
-        << parent_param << ");";
+        << parent_param << ");\n";
       if (fields_.HasBody()) {
         s << "if (!parent_optional_it) { return {}; }";
       } else {
-        s << "ASSERT(parent_optional_it.has_value());";
+        s << "ASSERT(parent_optional_it.has_value());\n";
       }
     } else {
-      s << parent_->name_ << "::Parse(to_fill, to_bound" << parent_param << ");";
+      s << parent_->name_ << "::Parse(to_fill, to_bound" << parent_param << ");\n";
     }
     s << "}";
   }
 
   if (!fields_.HasBody()) {
-    s << "size_t end_index = struct_begin_it.NumBytesRemaining();";
+    s << "size_t end_index = struct_begin_it.NumBytesRemaining();\n";
     s << "if (end_index < " << GetSize().bytes() << ")";
     s << "{ return struct_begin_it.Subrange(0,0);}";
   }
@@ -126,7 +126,7 @@ void StructDef::GenParse(std::ostream& s) const {
       total_bits += field->GetSize().bits();
     }
   }
-  s << "{";
+  s << "{\n";
   s << "if (to_bound.NumBytesRemaining() < " << total_bits.bytes() << ")";
   if (!fields_.HasBody()) {
     s << "{ return to_bound.Subrange(to_bound.NumBytesRemaining(),0);}";
@@ -140,24 +140,25 @@ void StructDef::GenParse(std::ostream& s) const {
         field->GetFieldType() != FixedScalarField::kFieldType &&
         field->GetFieldType() != SizeField::kFieldType &&
         field->GetFieldType() != CountField::kFieldType) {
-      s << "{";
+      s << "{\n";
       int num_leading_bits = field->GenBounds(s, GetStructOffsetForField(field->GetName()), Size(),
                                               field->GetStructSize());
-      s << "auto " << field->GetName() << "_ptr = &to_fill->" << field->GetName() << "_;";
+      s << "auto " << field->GetName() << "_ptr = &to_fill->" << field->GetName() << "_;\n";
       field->GenExtractor(s, num_leading_bits, true);
       s << "}";
     }
     if (field->GetFieldType() == CountField::kFieldType ||
         field->GetFieldType() == SizeField::kFieldType) {
-      s << "{";
+      s << "{\n";
       int num_leading_bits = field->GenBounds(s, GetStructOffsetForField(field->GetName()), Size(),
                                               field->GetStructSize());
-      s << "auto " << field->GetName() << "_ptr = &to_fill->" << field->GetName() << "_extracted_;";
+      s << "auto " << field->GetName() << "_ptr = &to_fill->" << field->GetName()
+        << "_extracted_;\n";
       field->GenExtractor(s, num_leading_bits, true);
       s << "}";
     }
   }
-  s << "return struct_begin_it + to_fill->size();";
+  s << "return struct_begin_it + to_fill->size();\n";
   s << "}";
 }
 
@@ -168,7 +169,7 @@ void StructDef::GenParseFunctionPrototype(std::ostream& s) const {
   } else {
     s << "Iterator<!kLittleEndian>";
   }
-  s << "it);";
+  s << "it);\n";
 }
 
 void StructDef::GenDefinition(std::ostream& s) const {
@@ -182,8 +183,8 @@ void StructDef::GenDefinition(std::ostream& s) const {
       s << " : public PacketStruct<!kLittleEndian>";
     }
   }
-  s << " {";
-  s << " public:";
+  s << " {\n";
+  s << " public:\n";
 
   GenDefaultConstructor(s);
   GenConstructor(s);
@@ -214,7 +215,7 @@ void StructDef::GenDefinition(std::ostream& s) const {
     if (field->GetFieldType() == CountField::kFieldType ||
         field->GetFieldType() == SizeField::kFieldType) {
       s << "\n private:\n";
-      s << " mutable " << field->GetDataType() << " " << field->GetName() << "_extracted_{0};";
+      s << " mutable " << field->GetDataType() << " " << field->GetName() << "_extracted_{0};\n";
     }
   }
   s << "};\n";
@@ -239,10 +240,10 @@ void StructDef::GenDefinitionPybind11(std::ostream& s) const {
   s << ", std::shared_ptr<" << name_ << ">";
   s << ">(m, \"" << name_ << "\")";
   s << ".def(py::init<>())";
-  s << ".def(\"Serialize\", [](" << GetTypeName() << "& obj){";
-  s << "std::vector<uint8_t> bytes;";
-  s << "BitInserter bi(bytes);";
-  s << "obj.Serialize(bi);";
+  s << ".def(\"Serialize\", [](" << GetTypeName() << "& obj){\n";
+  s << "std::vector<uint8_t> bytes;\n";
+  s << "BitInserter bi(bytes);\n";
+  s << "obj.Serialize(bi);\n";
   s << "return bytes;})";
   s << ".def(\"Parse\", &" << name_ << "::Parse)";
   s << ".def(\"size\", &" << name_ << "::size)";
@@ -260,9 +261,9 @@ void StructDef::GenDefinitionPybind11(std::ostream& s) const {
 void StructDef::GenDefaultConstructor(std::ostream& s) const {
   if (parent_ != nullptr) {
     s << name_ << "(const " << parent_->name_ << "& parent) : " << parent_->name_ << "(parent) {}";
-    s << name_ << "() : " << parent_->name_ << "() {";
+    s << name_ << "() : " << parent_->name_ << "() {\n";
   } else {
-    s << name_ << "() {";
+    s << name_ << "() {\n";
   }
 
   // Get the list of parent params.
@@ -279,9 +280,9 @@ void StructDef::GenDefaultConstructor(std::ostream& s) const {
       if (constraint != parent_constraints_.end()) {
         s << parent_->name_ << "::" << field->GetName() << "_ = ";
         if (field->GetFieldType() == ScalarField::kFieldType) {
-          s << std::get<int64_t>(constraint->second) << ";";
+          s << std::get<int64_t>(constraint->second) << ";\n";
         } else if (field->GetFieldType() == EnumField::kFieldType) {
-          s << std::get<std::string>(constraint->second) << ";";
+          s << std::get<std::string>(constraint->second) << ";\n";
         } else {
           ERROR(field) << "Constraints on non enum/scalar fields should be impossible.";
         }

@@ -37,11 +37,11 @@ void PacketDef::GenParserDefinition(std::ostream& s, bool generate_fuzzing,
                                     bool generate_tests) const {
   s << "class " << name_ << "View";
   if (parent_ != nullptr) {
-    s << " : public " << parent_->name_ << "View {";
+    s << " : public " << parent_->name_ << "View {\n";
   } else {
-    s << " : public PacketView<" << (is_little_endian_ ? "" : "!") << "kLittleEndian> {";
+    s << " : public PacketView<" << (is_little_endian_ ? "" : "!") << "kLittleEndian> {\n";
   }
-  s << " public:";
+  s << " public:\n";
 
   // Specialize function
   if (parent_ != nullptr) {
@@ -92,7 +92,7 @@ void PacketDef::GenParserDefinition(std::ostream& s, bool generate_fuzzing,
   GenValidator(s);
   s << "\n";
 
-  s << " public:";
+  s << " public:\n";
   GenParserToString(s);
   s << "\n";
 
@@ -123,8 +123,8 @@ void PacketDef::GenParserDefinition(std::ostream& s, bool generate_fuzzing,
 void PacketDef::GenTestingParserFromBytes(std::ostream& s) const {
   s << "\n#if defined(PACKET_FUZZ_TESTING) || defined(PACKET_TESTING) || defined(FUZZ_TARGET)\n";
 
-  s << "static " << name_ << "View FromBytes(std::vector<uint8_t> bytes) {";
-  s << "auto vec = std::make_shared<std::vector<uint8_t>>(bytes);";
+  s << "static " << name_ << "View FromBytes(std::vector<uint8_t> bytes) {\n";
+  s << "auto vec = std::make_shared<std::vector<uint8_t>>(bytes);\n";
   s << "return " << name_ << "View::Create(";
   auto ancestor_ptr = parent_;
   size_t parent_parens = 0;
@@ -137,7 +137,7 @@ void PacketDef::GenTestingParserFromBytes(std::ostream& s) const {
   for (size_t i = 0; i < parent_parens; i++) {
     s << ")";
   }
-  s << ");";
+  s << ");\n";
   s << "}";
 
   s << "\n#endif\n";
@@ -170,25 +170,25 @@ void PacketDef::GenValidator(std::ostream& s) const {
   // Generate the public validator IsValid().
   // The method only needs to be generated for the top most class.
   if (parent_ == nullptr) {
-    s << "bool IsValid() {" << std::endl;
-    s << "  if (was_validated_) {" << std::endl;
-    s << "    return true;" << std::endl;
-    s << "  } else {" << std::endl;
-    s << "    was_validated_ = true;" << std::endl;
-    s << "    return (was_validated_ = Validate());" << std::endl;
+    s << "bool IsValid() {\n" << std::endl;
+    s << "  if (was_validated_) {\n" << std::endl;
+    s << "    return true;\n" << std::endl;
+    s << "  } else {\n" << std::endl;
+    s << "    was_validated_ = true;\n" << std::endl;
+    s << "    return (was_validated_ = Validate());\n" << std::endl;
     s << "  }" << std::endl;
     s << "}" << std::endl;
   }
 
   // Generate the private validator Validate().
   // The method is overridden by all child classes.
-  s << "protected:" << std::endl;
+  s << "protected:\n" << std::endl;
   if (parent_ == nullptr) {
-    s << "virtual bool Validate() const {" << std::endl;
+    s << "virtual bool Validate() const {\n" << std::endl;
   } else {
-    s << "bool Validate() const override {" << std::endl;
-    s << "  if (!" << parent_->name_ << "View::Validate()) {" << std::endl;
-    s << "    return false;" << std::endl;
+    s << "bool Validate() const override {\n" << std::endl;
+    s << "  if (!" << parent_->name_ << "View::Validate()) {\n" << std::endl;
+    s << "    return false;\n" << std::endl;
     s << "  }" << std::endl;
   }
 
@@ -200,14 +200,14 @@ void PacketDef::GenValidator(std::ostream& s) const {
     parent_size = parent_->GetSize(true);
   }
 
-  s << "auto it = begin() + (" << parent_size << ") / 8;";
+  s << "auto it = begin() + (" << parent_size << ") / 8;\n";
 
   // Check if you can extract the static fields.
   // At this point you know you can use the size getters without crashing
   // as long as they follow the instruction that size fields cant come before
   // their corrisponding variable length field.
-  s << "it += " << ((bits_size + 7) / 8) << " /* Total size of the fixed fields */;";
-  s << "if (it > end()) return false;";
+  s << "it += " << ((bits_size + 7) / 8) << " /* Total size of the fixed fields */;\n";
+  s << "if (it > end()) return false;\n";
 
   // For any variable length fields, use their size check.
   for (const auto& field : fields_) {
@@ -236,15 +236,15 @@ void PacketDef::GenValidator(std::ostream& s) const {
       // Custom fields are special as their size field takes an argument.
       const auto& custom_size_var = field->GetName() + "_size";
       s << "const auto& " << custom_size_var << " = " << field_size.dynamic_string();
-      s << "(begin() + (" << offset << ") / 8);";
+      s << "(begin() + (" << offset << ") / 8);\n";
 
       s << "if (!" << custom_size_var << ".has_value()) { return false; }";
-      s << "it += *" << custom_size_var << ";";
-      s << "if (it > end()) return false;";
+      s << "it += *" << custom_size_var << ";\n";
+      s << "if (it > end()) return false;\n";
       continue;
     } else {
-      s << "it += (" << field_size.dynamic_string() << ") / 8;";
-      s << "if (it > end()) return false;";
+      s << "it += (" << field_size.dynamic_string() << ") / 8;\n";
+      s << "if (it > end()) return false;\n";
     }
   }
 
@@ -261,7 +261,7 @@ void PacketDef::GenValidator(std::ostream& s) const {
     } else {
       s << std::get<std::string>(constraint.second);
     }
-    s << ") return false;";
+    s << ") return false;\n";
   }
 
   // Validate the packets fields last
@@ -270,7 +270,7 @@ void PacketDef::GenValidator(std::ostream& s) const {
     s << "\n";
   }
 
-  s << "return true;";
+  s << "return true;\n";
   s << "}\n";
   if (parent_ == nullptr) {
     s << "bool was_validated_{false};\n";
@@ -278,9 +278,9 @@ void PacketDef::GenValidator(std::ostream& s) const {
 }
 
 void PacketDef::GenParserToString(std::ostream& s) const {
-  s << "virtual std::string ToString() const " << (parent_ != nullptr ? " override" : "") << " {";
-  s << "std::stringstream ss;";
-  s << "ss << std::showbase << std::hex << \"" << name_ << " { \";";
+  s << "virtual std::string ToString() const " << (parent_ != nullptr ? " override" : "") << " {\n";
+  s << "std::stringstream ss;\n";
+  s << "ss << std::showbase << std::hex << \"" << name_ << " { \";\n";
 
   if (fields_.size() > 0) {
     s << "ss << \"\" ";
@@ -299,11 +299,11 @@ void PacketDef::GenParserToString(std::ostream& s) const {
         firstfield = false;
       }
     }
-    s << ";";
+    s << ";\n";
   }
 
-  s << "ss << \" }\";";
-  s << "return ss.str();";
+  s << "ss << \" }\";\n";
+  s << "return ss.str();\n";
   s << "}\n";
 }
 
@@ -319,9 +319,9 @@ void PacketDef::GenBuilderDefinition(std::ostream& s, bool generate_fuzzing,
       s << " : public PacketBuilder<!kLittleEndian>";
     }
   }
-  s << " {";
-  s << " public:";
-  s << "  virtual ~" << name_ << "Builder() = default;";
+  s << " {\n";
+  s << " public:\n";
+  s << "  virtual ~" << name_ << "Builder() = default;\n";
 
   if (!fields_.HasBody()) {
     GenBuilderCreate(s);
@@ -368,8 +368,8 @@ void PacketDef::GenBuilderDefinition(std::ostream& s, bool generate_fuzzing,
 void PacketDef::GenTestingFromView(std::ostream& s) const {
   s << "#if defined(PACKET_FUZZ_TESTING) || defined(PACKET_TESTING) || defined(FUZZ_TARGET)\n";
 
-  s << "static std::unique_ptr<" << name_ << "Builder> FromView(" << name_ << "View view) {";
-  s << "if (!view.IsValid()) return nullptr;";
+  s << "static std::unique_ptr<" << name_ << "Builder> FromView(" << name_ << "View view) {\n";
+  s << "if (!view.IsValid()) return nullptr;\n";
   s << "return " << name_ << "Builder::Create(";
   FieldList params = GetParamList().GetFieldsWithoutTypes({
           BodyField::kFieldType,
@@ -380,7 +380,7 @@ void PacketDef::GenTestingFromView(std::ostream& s) const {
       s << ", ";
     }
   }
-  s << ");";
+  s << ");\n";
   s << "}";
 
   s << "\n#endif\n";
@@ -388,37 +388,40 @@ void PacketDef::GenTestingFromView(std::ostream& s) const {
 
 void PacketDef::GenTestDefine(std::ostream& s) const {
   s << "#ifdef PACKET_TESTING\n";
-  s << "#define DEFINE_AND_INSTANTIATE_" << name_ << "ReflectionTest(...)";
-  s << "class " << name_
-    << "ReflectionTest : public testing::TestWithParam<std::vector<uint8_t>> { ";
-  s << "public: ";
-  s << "void CompareBytes(std::vector<uint8_t> captured_packet) {";
-  s << name_ << "View view = " << name_ << "View::FromBytes(captured_packet);";
-  s << "if (!view.IsValid()) { log::info(\"Invalid Packet Bytes (size = {})\", view.size());";
-  s << "for (size_t i = 0; i < view.size(); i++) { log::info(\"{:5}:{:02x}\", i, *(view.begin() + "
-       "i)); }}";
-  s << "ASSERT_TRUE(view.IsValid());";
-  s << "auto packet = " << name_ << "Builder::FromView(view);";
-  s << "std::shared_ptr<std::vector<uint8_t>> packet_bytes = "
-       "std::make_shared<std::vector<uint8_t>>();";
-  s << "packet_bytes->reserve(packet->size());";
-  s << "BitInserter it(*packet_bytes);";
-  s << "packet->Serialize(it);";
-  s << "ASSERT_EQ(*packet_bytes, captured_packet);";
-  s << "}";
-  s << "};";
-  s << "TEST_P(" << name_ << "ReflectionTest, generatedReflectionTest) {";
-  s << "CompareBytes(GetParam());";
-  s << "}";
-  s << "INSTANTIATE_TEST_SUITE_P(" << name_ << "_reflection, ";
-  s << name_ << "ReflectionTest, testing::Values(__VA_ARGS__))";
+  s << "#define DEFINE_AND_INSTANTIATE_" << name_ << "ReflectionTest(...) \\\n";
+  s << "  class " << name_
+    << "ReflectionTest : public testing::TestWithParam<std::vector<uint8_t>> { \\\n";
+  s << "   public: \\\n";
+  s << "    void CompareBytes(std::vector<uint8_t> captured_packet) { \\\n";
+  s << "      " << name_ << "View view = " << name_ << "View::FromBytes(captured_packet); \\\n";
+  s << "      if (!view.IsValid()) { \\\n";
+  s << "        log::info(\"Invalid Packet Bytes (size = {})\", view.size()); \\\n";
+  s << "        for (size_t i = 0; i < view.size(); i++) { \\\n";
+  s << "          log::info(\"{:5}:{:02x}\", i, *(view.begin() + i)); \\\n";
+  s << "        } \\\n";
+  s << "      } \\\n";
+  s << "      ASSERT_TRUE(view.IsValid()); \\\n";
+  s << "      auto packet = " << name_ << "Builder::FromView(view); \\\n";
+  s << "      std::shared_ptr<std::vector<uint8_t>> packet_bytes = "
+       "std::make_shared<std::vector<uint8_t>>(); \\\n";
+  s << "      packet_bytes->reserve(packet->size()); \\\n";
+  s << "      BitInserter it(*packet_bytes); \\\n";
+  s << "      packet->Serialize(it); \\\n";
+  s << "      ASSERT_EQ(*packet_bytes, captured_packet); \\\n";
+  s << "    } \\\n";
+  s << "  }; \\\n";
+  s << "  TEST_P(" << name_ << "ReflectionTest, generatedReflectionTest) { \\\n";
+  s << "    CompareBytes(GetParam()); \\\n";
+  s << "  } \\\n";
+  s << "  INSTANTIATE_TEST_SUITE_P(" << name_ << "_reflection, ";
+  s << name_ << "ReflectionTest, testing::Values(__VA_ARGS__))\n\n";
   int i = 0;
   for (const auto& bytes : test_cases_) {
-    s << "\nuint8_t " << name_ << "_test_bytes_" << i << "[] = \"" << bytes << "\";";
+    s << "uint8_t " << name_ << "_test_bytes_" << i << "[] = \"" << bytes << "\";\n";
     s << "std::vector<uint8_t> " << name_ << "_test_vec_" << i << "(";
     s << name_ << "_test_bytes_" << i << ",";
     s << name_ << "_test_bytes_" << i << " + sizeof(";
-    s << name_ << "_test_bytes_" << i << ") - 1);";
+    s << name_ << "_test_bytes_" << i << ") - 1);\n";
     i++;
   }
   if (!test_cases_.empty()) {
@@ -437,33 +440,34 @@ void PacketDef::GenTestDefine(std::ostream& s) const {
 
 void PacketDef::GenReflectTestDefine(std::ostream& s) const {
   s << "#if defined(PACKET_FUZZ_TESTING) || defined(PACKET_TESTING)\n";
-  s << "#define DEFINE_" << name_ << "ReflectionFuzzTest() ";
-  s << "void Run" << name_ << "ReflectionFuzzTest(const uint8_t* data, size_t size) {";
-  s << "auto vec = std::vector<uint8_t>(data, data + size);";
-  s << name_ << "View view = " << name_ << "View::FromBytes(vec);";
-  s << "if (!view.IsValid()) { return; }";
-  s << "auto packet = " << name_ << "Builder::FromView(view);";
-  s << "std::shared_ptr<std::vector<uint8_t>> packet_bytes = "
-       "std::make_shared<std::vector<uint8_t>>();";
-  s << "packet_bytes->reserve(packet->size());";
-  s << "BitInserter it(*packet_bytes);";
-  s << "packet->Serialize(it);";
-  s << "}";
+  s << "#define DEFINE_" << name_ << "ReflectionFuzzTest() \\\n";
+  s << "  void Run" << name_ << "ReflectionFuzzTest(const uint8_t* data, size_t size) { \\\n";
+  s << "    auto vec = std::vector<uint8_t>(data, data + size); \\\n";
+  s << name_ << "View view = " << name_ << "View::FromBytes(vec); \\\n";
+  s << "    if (!view.IsValid()) { return; }";
+  s << "    auto packet = " << name_ << "Builder::FromView(view); \\\n";
+  s << "    std::shared_ptr<std::vector<uint8_t>> packet_bytes = "
+       "    std::make_shared<std::vector<uint8_t>>(); \\\n";
+  s << "    packet_bytes->reserve(packet->size()); \\\n";
+  s << "    BitInserter it(*packet_bytes); \\\n";
+  s << "    packet->Serialize(it); \\\n";
+  s << "  }";
   s << "\n#endif\n";
 }
 
 void PacketDef::GenFuzzTestDefine(std::ostream& s) const {
   s << "#ifdef PACKET_FUZZ_TESTING\n";
-  s << "#define DEFINE_AND_REGISTER_" << name_ << "ReflectionFuzzTest(REGISTRY) ";
-  s << "DEFINE_" << name_ << "ReflectionFuzzTest();";
-  s << " class " << name_ << "ReflectionFuzzTestRegistrant {";
-  s << "public: ";
-  s << "explicit " << name_
+  s << "#define DEFINE_AND_REGISTER_" << name_ << "ReflectionFuzzTest(REGISTRY) \\\n";
+  s << "  DEFINE_" << name_ << "ReflectionFuzzTest(); \\\n";
+  s << "  class " << name_ << "ReflectionFuzzTestRegistrant { \\\n";
+  s << "  public: \\\n";
+  s << "    explicit " << name_
     << "ReflectionFuzzTestRegistrant(std::vector<void(*)(const uint8_t*, size_t)>& "
-       "fuzz_test_registry) {";
-  s << "fuzz_test_registry.push_back(Run" << name_ << "ReflectionFuzzTest);";
-  s << "}}; ";
-  s << name_ << "ReflectionFuzzTestRegistrant " << name_
+       "fuzz_test_registry) { \\\n";
+  s << "      fuzz_test_registry.push_back(Run" << name_ << "ReflectionFuzzTest); \\\n";
+  s << "    } \\\n";
+  s << "  }; \\\n";
+  s << "  " << name_ << "ReflectionFuzzTestRegistrant " << name_
     << "_reflection_fuzz_test_registrant(REGISTRY);";
   s << "\n#endif";
 }
@@ -488,7 +492,7 @@ void PacketDef::GenBuilderCreate(std::ostream& s) const {
       s << ", ";
     }
   }
-  s << ") {";
+  s << ") {\n";
 
   // Call the constructor
   s << "auto builder = std::unique_ptr<" << name_ << "Builder>(new " << name_ << "Builder(";
@@ -509,11 +513,11 @@ void PacketDef::GenBuilderCreate(std::ostream& s) const {
     }
   }
 
-  s << "));";
+  s << "));\n";
   if (fields_.HasPayload()) {
-    s << "builder->payload_ = std::move(payload);";
+    s << "builder->payload_ = std::move(payload);\n";
   }
-  s << "return builder;";
+  s << "return builder;\n";
   s << "}\n";
 }
 
@@ -533,7 +537,7 @@ void PacketDef::GenBuilderParameterChecker(std::ostream& s) const {
       s << ", ";
     }
   }
-  s << ") {";
+  s << ") {\n";
 
   // Check the parameters.
   for (const auto& field : params_to_validate) {
@@ -557,7 +561,7 @@ void PacketDef::GenBuilderConstructor(std::ostream& s) const {
     }
   }
   if (params.size() > 0 || parent_constraints_.size() > 0) {
-    s << ") :";
+    s << ") :\n";
   } else {
     s << ")";
   }
@@ -619,7 +623,7 @@ void PacketDef::GenBuilderConstructor(std::ostream& s) const {
       s << ",";
     }
   }
-  s << " {";
+  s << " {\n";
 
   FieldList params_to_validate = GetParametersToValidate();
 
@@ -631,7 +635,7 @@ void PacketDef::GenBuilderConstructor(std::ostream& s) const {
         s << ", ";
       }
     }
-    s << ");";
+    s << ");\n";
   }
 
   s << "}\n";
