@@ -28,3 +28,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "opp_wait_for_thread_termination"
+    namespace: "bluetooth"
+    description: "Wait for the thread to terminate before reporting share completion"
+    bug: "503661624"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
