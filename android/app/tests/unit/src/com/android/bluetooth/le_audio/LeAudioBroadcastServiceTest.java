@@ -191,7 +191,7 @@ public class LeAudioBroadcastServiceTest {
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION);
+        return FlagsWrapper.progressionOf();
     }
 
     public LeAudioBroadcastServiceTest(FlagsWrapper flags) {
@@ -1019,7 +1019,6 @@ public class LeAudioBroadcastServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testAudioModeDrivenBroadcastSwitch() {
         int groupId = 1;
         int broadcastId = 243;
@@ -1103,7 +1102,6 @@ public class LeAudioBroadcastServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testBroadcastResumeUnicastGroupChangeRequestDriven() {
         int groupId = 1;
         int broadcastId = 243;
@@ -1194,17 +1192,13 @@ public class LeAudioBroadcastServiceTest {
 
         prepareHandoverStreamingBroadcast(groupId, broadcastId, code);
 
-        if (Flags.leaudioFallbackGroupSelection()) {
-            broadcastReceivers.add(mDevice1);
-            mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
+        broadcastReceivers.add(mDevice1);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
 
-            /* Expect clear of inband rington support after broadcast is create and before
-             * fallback group would be set
-             */
-            verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
-        } else {
-            verify(mTbsService, never()).clearInbandRingtoneSupport(eq(mDevice1));
-        }
+        /* Expect clear of inband rington support after broadcast is create and before
+         * fallback group would be set
+         */
+        verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
 
         /* Internal broadcast paused due to onAudioSuspend */
         LeAudioStackEvent state_event =
@@ -1275,7 +1269,6 @@ public class LeAudioBroadcastServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testBroadcastResumeUnicastGroupChangeRequestDrivenDuringInternalPause() {
         int groupId = 1;
         int broadcastId = 243;
@@ -1354,7 +1347,6 @@ public class LeAudioBroadcastServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testCacheAndResumeSuspendingSources() {
         int groupId = 1;
         int broadcastId = 243;
@@ -1457,24 +1449,19 @@ public class LeAudioBroadcastServiceTest {
         prepareHandoverStreamingBroadcast(groupId, broadcastId, code);
         mService.deviceConnected(mDevice1);
 
-        if (Flags.leaudioFallbackGroupSelection()) {
-            /* Mock mDevice1 as receiving broadcast device */
-            broadcastReceivers.add(mDevice1);
-            mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
-        }
+        /* Mock mDevice1 as receiving broadcast device */
+        broadcastReceivers.add(mDevice1);
+        mService.selectDefaultBroadcastToUnicastFallbackGroup(broadcastReceivers);
 
         prepareConnectedUnicastDevice(groupId2, mDevice2);
 
         InOrder tbsOrder = inOrder(mTbsService);
         tbsOrder.verify(mTbsService, never()).clearInbandRingtoneSupport(eq(mDevice2));
-        if (Flags.leaudioFallbackGroupSelection()) {
-            /* Expect clear of inband rington support after broadcast is create and before
-             * fallback group would be set
-             */
-            tbsOrder.verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
-        } else {
-            tbsOrder.verify(mTbsService, never()).clearInbandRingtoneSupport(eq(mDevice1));
-        }
+
+        /* Expect clear of inband rington support after broadcast is create and before
+         * fallback group would be set
+         */
+        tbsOrder.verify(mTbsService, times(1)).clearInbandRingtoneSupport(eq(mDevice1));
 
         assertThat(mService.mBroadcastToUnicastFallbackGroup).isEqualTo(groupId);
         tbsOrder.verify(mTbsService, times(1)).setInbandRingtoneSupport(eq(mDevice1));

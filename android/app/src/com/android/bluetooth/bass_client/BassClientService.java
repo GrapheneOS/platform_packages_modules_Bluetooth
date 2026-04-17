@@ -1739,9 +1739,8 @@ public class BassClientService extends ConnectableProfile {
         } else {
             mLocalBroadcastReceivers.put(broadcastId, new HashSet<>(Arrays.asList(sink)));
         }
-        if (Flags.leaudioFallbackGroupSelection()) {
-            updateDefaultBroadcastToUnicastFallbackGroup();
-        }
+
+        updateDefaultBroadcastToUnicastFallbackGroup();
 
         if (Flags.leaudioAuracastCredentialExtension()) {
             Log.i(TAG, "Source successfully added. Clearing wait state.");
@@ -2024,9 +2023,7 @@ public class BassClientService extends ConnectableProfile {
 
             sEventLogger.logd(TAG, "Broadcast timeout: " + mBroadcastId);
             mLocalBroadcastReceivers.remove(mBroadcastId);
-            if (Flags.leaudioFallbackGroupSelection()) {
-                updateDefaultBroadcastToUnicastFallbackGroup();
-            }
+            updateDefaultBroadcastToUnicastFallbackGroup();
             leAudio.get().stopBroadcast(mBroadcastId);
         }
 
@@ -5746,9 +5743,7 @@ public class BassClientService extends ConnectableProfile {
             case LeAudioStackEvent.BROADCAST_STATE_STOPPED:
                 if (mLocalBroadcastReceivers.remove(broadcastId) != null) {
                     sEventLogger.logd(TAG, "Broadcast ID: " + broadcastId + ", stopped");
-                    if (Flags.leaudioFallbackGroupSelection()) {
-                        updateDefaultBroadcastToUnicastFallbackGroup();
-                    }
+                    updateDefaultBroadcastToUnicastFallbackGroup();
                 }
                 break;
             case LeAudioStackEvent.BROADCAST_STATE_CONFIGURING:

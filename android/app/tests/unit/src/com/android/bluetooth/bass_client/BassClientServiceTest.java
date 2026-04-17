@@ -8249,7 +8249,6 @@ public class BassClientServiceTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testUpdateDefaultBroadcastToUnicastFallbackGroupWhenFlagEnabled()
             throws RemoteException {
         // Preparation: A connected device and a mock LeAudioService.

@@ -3655,7 +3655,6 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_LEAUDIO_FALLBACK_GROUP_SELECTION)
     public void testSelectDefaultBroadcastToUnicastFallbackGroupWhenFlagEnabled() {
         doReturn(mRightDevice).when(mStorage).getLeastRecentlyConnectedDeviceInList(any());
 

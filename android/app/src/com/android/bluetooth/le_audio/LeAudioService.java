@@ -1019,14 +1019,10 @@ public class LeAudioService extends ConnectableProfile {
     private void setDefaultBroadcastToUnicastFallbackGroup() {
         List<BluetoothDevice> connectedDevices = getConnectedDevices();
         List<BluetoothDevice> availableDevices;
-        if (Flags.leaudioFallbackGroupSelection()) {
-            availableDevices =
-                    connectedDevices.stream()
-                            .filter(device -> mBroadcastReceivers.contains(device))
-                            .toList();
-        } else {
-            availableDevices = connectedDevices;
-        }
+        availableDevices =
+                connectedDevices.stream()
+                        .filter(device -> mBroadcastReceivers.contains(device))
+                        .toList();
 
         BluetoothDevice device =
                 getStorage().getLeastRecentlyConnectedDeviceInList(availableDevices);
@@ -1823,10 +1819,10 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     /**
-     * If leaudioFallbackGroupSelection flag is active, checks if the given group ID is considered
-     * the primary audio group. A group is considered primary if: 1. It is currently {@code active}.
-     * 2. It is currently in the process of becoming {@code active} (getting active). 3. It is
-     * designated as the fallback group for the Broadcast to Unicast transition.
+     * Checks if the given group ID is considered the primary audio group. A group is considered
+     * primary if: 1. It is currently {@code active}. 2. It is currently in the process of becoming
+     * {@code active} (getting active). 3. It is designated as the fallback group for the Broadcast
+     * to Unicast transition.
      *
      * <p>if is not active then return true if group is primary - is active or was active before
      * switch to broadcast.
@@ -1835,19 +1831,14 @@ public class LeAudioService extends ConnectableProfile {
      * @return {@code true} if the group is primary, {@code false} otherwise.
      */
     public boolean isPrimaryGroup(int groupId) {
-        if (Flags.leaudioFallbackGroupSelection()) {
-            LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
-            if (descriptor == null) {
-                return false;
-            }
-
-            return descriptor.isActive()
-                    || descriptor.isGettingActive()
-                    || (groupId == mBroadcastToUnicastFallbackGroup);
-        } else {
-            return groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID
-                    && groupId == mBroadcastToUnicastFallbackGroup;
+        LeAudioGroupDescriptor descriptor = getGroupDescriptor(groupId);
+        if (descriptor == null) {
+            return false;
         }
+
+        return descriptor.isActive()
+                || descriptor.isGettingActive()
+                || (groupId == mBroadcastToUnicastFallbackGroup);
     }
 
     /** Get local broadcast receiving devices */
@@ -3461,16 +3452,10 @@ public class LeAudioService extends ConnectableProfile {
      * active or ready to be activated.
      */
     boolean isFallbackUnicastGroupDuringBroadcast(int groupId) {
-        if (Flags.leaudioFallbackGroupSelection()) {
-            return (groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID)
-                    && (groupId == mBroadcastToUnicastFallbackGroup
-                            || groupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
-                    && isBroadcastStarted();
-        } else {
-            return (groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID)
-                    && (groupId == mBroadcastToUnicastFallbackGroup)
-                    && isBroadcastStarted();
-        }
+        return (groupId != IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID)
+                && (groupId == mBroadcastToUnicastFallbackGroup
+                        || groupId == mUnicastGroupIdDeactivatedForBroadcastTransition)
+                && isBroadcastStarted();
     }
 
     void updateInbandRingtoneForTheGroup(int groupId) {
@@ -3576,16 +3561,14 @@ public class LeAudioService extends ConnectableProfile {
     void transitionFromBroadcastToUnicast() {
         int groupIdToActivate = mBroadcastToUnicastFallbackGroup;
 
-        if (Flags.leaudioFallbackGroupSelection()) {
-            /* If there were no set fallback group prior, pick deactivated group as backup.
-             * This may happen if broadcast is not started properly e.g. create broadcast failed
-             */
-            if (groupIdToActivate == LE_AUDIO_GROUP_ID_INVALID) {
-                groupIdToActivate = mUnicastGroupIdDeactivatedForBroadcastTransition;
-            }
-
-            mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
+        /* If there were no set fallback group prior, pick deactivated group as backup.
+         * This may happen if broadcast is not started properly e.g. create broadcast failed
+         */
+        if (groupIdToActivate == LE_AUDIO_GROUP_ID_INVALID) {
+            groupIdToActivate = mUnicastGroupIdDeactivatedForBroadcastTransition;
         }
+
+        mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
 
         if (groupIdToActivate == LE_AUDIO_GROUP_ID_INVALID) {
             Log.d(TAG, "No deactivated group due for broadcast transmission");
@@ -4297,11 +4280,7 @@ public class LeAudioService extends ConnectableProfile {
                 /* Disconnect Broadcast device which was connected to avoid non LE Audio sound
                  * leak in handover scenario.
                  */
-                if (mCreateBroadcastQueue.isEmpty()
-                        && mActiveBroadcastAudioDevice != null
-                        && (Flags.leaudioFallbackGroupSelection()
-                                || (mBroadcastToUnicastFallbackGroup
-                                        != LE_AUDIO_GROUP_ID_INVALID))) {
+                if (mCreateBroadcastQueue.isEmpty() && mActiveBroadcastAudioDevice != null) {
                     transitionFromBroadcastToUnicast();
                 }
 
@@ -4315,15 +4294,13 @@ public class LeAudioService extends ConnectableProfile {
             clearCreateBroadcastTimeoutCallback();
             mAwaitingBroadcastCreateResponse = false;
 
-            if (Flags.leaudioFallbackGroupSelection()) {
-                /* Tracking of the deactivated group is no longer needed once the broadcast
-                 * creation process has finished (regardless of success or failure),
-                 * as the tracking was a temporary fallback mechanism.
-                 */
-                int deactivatedGroupId = mUnicastGroupIdDeactivatedForBroadcastTransition;
-                mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
-                updateInbandRingtoneForTheGroup(deactivatedGroupId);
-            }
+            /* Tracking of the deactivated group is no longer needed once the broadcast
+             * creation process has finished (regardless of success or failure),
+             * as the tracking was a temporary fallback mechanism.
+             */
+            int deactivatedGroupId = mUnicastGroupIdDeactivatedForBroadcastTransition;
+            mUnicastGroupIdDeactivatedForBroadcastTransition = LE_AUDIO_GROUP_ID_INVALID;
+            updateInbandRingtoneForTheGroup(deactivatedGroupId);
 
             // In case if there were additional calls to create broadcast
             if (!mCreateBroadcastQueue.isEmpty()) {
@@ -4505,9 +4482,7 @@ public class LeAudioService extends ConnectableProfile {
                                 + getActiveGroupId()
                                 + " due to pending broadcast");
 
-                if (Flags.leaudioFallbackGroupSelection()) {
-                    mUnicastGroupIdDeactivatedForBroadcastTransition = getActiveGroupId();
-                }
+                mUnicastGroupIdDeactivatedForBroadcastTransition = getActiveGroupId();
 
                 removeActiveDevice(true);
             }
@@ -6176,11 +6151,8 @@ public class LeAudioService extends ConnectableProfile {
             /* Disconnect Broadcast device which was connected to avoid non LE Audio sound
              * leak in handover scenario.
              */
-            if (Flags.leaudioFallbackGroupSelection()
-                    || (mBroadcastToUnicastFallbackGroup != LE_AUDIO_GROUP_ID_INVALID)) {
-                if (mCreateBroadcastQueue.isEmpty() && (mActiveBroadcastAudioDevice != null)) {
-                    transitionFromBroadcastToUnicast();
-                }
+            if (mCreateBroadcastQueue.isEmpty() && (mActiveBroadcastAudioDevice != null)) {
+                transitionFromBroadcastToUnicast();
             }
 
             mHandler.post(() -> notifyBroadcastStartFailed(BluetoothStatusCodes.ERROR_TIMEOUT));
