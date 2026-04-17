@@ -556,8 +556,10 @@ public final class BluetoothLeScanner {
                     () -> {
                         if (error == SCAN_FAILED_SCANNING_TOO_FREQUENTLY
                                 || error == SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) {
-                            Log.e(TAG, "onError(): Unregistering the app");
-                            mScanClients.remove(mCallback);
+                            synchronized (mScanClients) {
+                                Log.e(TAG, "onError(): Unregistering the app");
+                                mScanClients.remove(mCallback);
+                            }
                         } else if (VDBG) {
                             Log.d(TAG, "onError(" + error + ")");
                         }
