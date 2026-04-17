@@ -25,9 +25,11 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothSinkAudioPolicy
 import android.content.pm.PackageManager
+import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.TestUtils.mockGetRemoteDevice
+import com.android.bluetooth.beta.flags.Flags
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -240,6 +242,7 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
         }
 
     @Test
+    @EnableFlags(Flags.FLAG_THREAD_PROCESS_DEVICE_PROPERTY_ON_MAIN)
     fun initialize_withUnbondedDevice_removedFromDiskAtFirstEdit() =
         runTest(testDispatcher) {
             doReturn(setOf(device1, device2)).whenever(adapterService).bondedDevices

@@ -36,6 +36,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.android.bluetooth.BluetoothEventLogger
+import com.android.bluetooth.beta.flags.Flags
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.storage.ActiveAudioPolicy.Type as ActiveAudioPolicy
 import com.android.bluetooth.storage.MediaProfile.Type as MediaProfile
@@ -975,7 +976,12 @@ constructor(
 
             // Devices that were on disk previously but aren't bonded.
             // (if disk storage is corrupted or if the config file is manually edited)
-            val removedFromDisk = storageFromDisk.devicesMap.keys - bondedAddr
+            val removedFromDisk =
+                if (Flags.threadProcessDevicePropertyOnMain()) {
+                    storageFromDisk.devicesMap.keys - bondedAddr
+                } else {
+                    emptySet()
+                }
 
             // List of devices that we will keep in memoryOnlyCache.
             // This list is only made of unbonded devices that were not on disk previously
