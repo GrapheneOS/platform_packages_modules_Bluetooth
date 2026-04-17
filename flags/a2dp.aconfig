@@ -188,3 +188,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_store_optional_codecs_disabled_devices_in_native"
+    namespace: "bluetooth"
+    description: "Store devices with optional codecs disabled in native for faster reconfiguration"
+    bug: "503729853"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
