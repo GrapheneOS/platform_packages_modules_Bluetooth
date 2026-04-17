@@ -65,7 +65,7 @@ constructor(
     var leAudioPeripheralNativeIsInitialized = false
 
     init {
-        Log.d(TAG, "init()")
+        Log.v(TAG, "init()")
         nativeInterface =
             injectedNativeInterface
                 ?: LeAudioPeripheralNativeInterface(
@@ -79,7 +79,7 @@ constructor(
     }
 
     override fun cleanup() {
-        Log.d(TAG, "cleanup()")
+        Log.v(TAG, "cleanup()")
         handler.removeCallbacksAndMessages(null)
         audioProxy.cleanup()
         policyManager.cleanup()

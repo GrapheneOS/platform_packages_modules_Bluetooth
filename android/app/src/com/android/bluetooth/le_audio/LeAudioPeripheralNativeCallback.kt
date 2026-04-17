@@ -25,13 +25,13 @@ internal class LeAudioPeripheralNativeCallback(
 ) {
 
     fun onInitialized() {
-        Log.d(TAG, "onInitialized")
+        Log.v(TAG, "onInitialized")
         service.post { it.handleNativeEventNativeInitialized() }
     }
 
     fun onConnectionStateChanged(address: ByteArray, state: Int) {
         val device = adapterService.getDeviceFromByte(address)
-        Log.d(
+        Log.v(
             TAG,
             "onConnectionStateChanged: state=${connectionStateToString(state)}, device=$device",
         )
@@ -40,36 +40,36 @@ internal class LeAudioPeripheralNativeCallback(
 
     fun onStreamStartRequest(address: ByteArray, requests: List<StreamStartRequestInfo>) {
         val device = adapterService.getDeviceFromByte(address)
-        Log.d(TAG, "onStreamEnableRequest: device=$device, requests=$requests")
+        Log.v(TAG, "onStreamEnableRequest: device=$device, requests=$requests")
         service.post { service.onStreamEnableRequest(device, requests) }
     }
 
     fun onStreamStarted(address: ByteArray, streamId: Int, audioContextType: Int) {
-        Log.d(TAG, "onStreamStarted")
+        Log.v(TAG, "onStreamStarted")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onStreamStarted(device, streamId, audioContextType) }
     }
 
     fun onStreamMetadataUpdated(address: ByteArray, streamId: Int, audioContextType: Int) {
-        Log.d(TAG, "onStreamMetadataUpdated")
+        Log.v(TAG, "onStreamMetadataUpdated")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onStreamMetadataUpdated(device, streamId, audioContextType) }
     }
 
     fun onSinkStreamReady(address: ByteArray) {
-        Log.d(TAG, "onSinkStreamReady")
+        Log.v(TAG, "onSinkStreamReady")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onSinkStreamReady(device) }
     }
 
     fun onSourceStreamReady(address: ByteArray) {
-        Log.d(TAG, "onSourceStreamReady")
+        Log.v(TAG, "onSourceStreamReady")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onSourceStreamReady(device) }
     }
 
     fun onStreamStopped(address: ByteArray, streamId: Int) {
-        Log.d(TAG, "onStreamStopped")
+        Log.v(TAG, "onStreamStopped")
         val device = adapterService.getDeviceFromByte(address)
         service.post { it.onStreamStopped(device, streamId) }
     }

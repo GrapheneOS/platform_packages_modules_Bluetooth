@@ -122,8 +122,6 @@ open class AudioProxy(
         previousDevice: BluetoothDevice?,
         direction: StreamDirection,
     ) {
-        Log.d(TAG, "Update active audio device for $direction: $previousDevice -> $newDevice")
-
         val suppressNoisyIntent = false
         val isLeOutput = (direction == StreamDirection.SOURCE)
 
@@ -186,7 +184,7 @@ open class AudioProxy(
     }
 
     fun onStreamStopped(device: BluetoothDevice, streamId: Int) {
-        Log.d(TAG, "onStreamStopped for device $device, streamId $streamId")
+        Log.i(TAG, "onStreamStopped for device $device, streamId $streamId")
         val state = deviceAudioStates[device] ?: return
         val stream = policyManager.peerStreams[device]?.get(streamId) ?: return
 

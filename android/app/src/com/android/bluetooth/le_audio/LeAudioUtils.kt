@@ -47,7 +47,7 @@ object LeAudioUtils {
     @JvmStatic
     fun getBroadcastId(scanResult: ScanResult?): Int {
         if (scanResult == null) {
-            Log.e(TAG, "Null scan result")
+            Log.v(TAG, "Null scan result")
             return LeAudioConstants.INVALID_BROADCAST_ID
         }
         return getBroadcastId(scanResult.scanRecord)
@@ -62,13 +62,13 @@ object LeAudioUtils {
     @JvmStatic
     fun getBroadcastId(scanRecord: ScanRecord?): Int {
         if (scanRecord == null) {
-            Log.e(TAG, "Null scan record")
+            Log.v(TAG, "Null scan record")
             return LeAudioConstants.INVALID_BROADCAST_ID
         }
 
         val serviceData = scanRecord.serviceData
         if (serviceData == null) {
-            Log.e(TAG, "Null service data")
+            Log.v(TAG, "Null service data")
             return LeAudioConstants.INVALID_BROADCAST_ID
         }
 
@@ -76,7 +76,7 @@ object LeAudioUtils {
             val bId = serviceData[LeAudioConstants.BAAS_UUID]
             if (bId != null) parseBroadcastId(bId) else LeAudioConstants.INVALID_BROADCAST_ID
         } else {
-            Log.d(TAG, "No broadcast Id in service data")
+            Log.v(TAG, "No broadcast Id in service data")
             LeAudioConstants.INVALID_BROADCAST_ID
         }
     }

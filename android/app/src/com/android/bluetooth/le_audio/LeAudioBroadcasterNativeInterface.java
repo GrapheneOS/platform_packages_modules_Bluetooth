@@ -52,7 +52,7 @@ public class LeAudioBroadcasterNativeInterface {
 
     // Callbacks from the native stack back into the Java framework.
     void onBroadcastCreated(int broadcastId, boolean success) {
-        Log.d(TAG, "onBroadcastCreated: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastCreated: broadcastId=" + broadcastId);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_CREATED);
 
         event.valueInt1 = broadcastId;
@@ -61,7 +61,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastDestroyed(int broadcastId) {
-        Log.d(TAG, "onBroadcastDestroyed: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastDestroyed: broadcastId=" + broadcastId);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_DESTROYED);
 
         event.valueInt1 = broadcastId;
@@ -69,7 +69,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastStateChanged(int broadcastId, int state) {
-        Log.d(TAG, "onBroadcastStateChanged: broadcastId=" + broadcastId + " state=" + state);
+        Log.v(TAG, "onBroadcastStateChanged: broadcastId=" + broadcastId + " state=" + state);
         final var event = new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_STATE);
 
         /* NOTICE: This is a fake device to satisfy Audio Manager in the upper
@@ -85,7 +85,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastMetadataChanged(int broadcastId, BluetoothLeBroadcastMetadata metadata) {
-        Log.d(TAG, "onBroadcastMetadataChanged: broadcastId=" + broadcastId);
+        Log.v(TAG, "onBroadcastMetadataChanged: broadcastId=" + broadcastId);
         final var event =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_METADATA_CHANGED);
 
@@ -95,7 +95,7 @@ public class LeAudioBroadcasterNativeInterface {
     }
 
     void onBroadcastAudioSessionCreated(boolean success) {
-        Log.d(TAG, "onBroadcastAudioSessionCreated: success=" + success);
+        Log.v(TAG, "onBroadcastAudioSessionCreated: success=" + success);
         final var event =
                 new LeAudioStackEvent(LeAudioStackEvent.EVENT_TYPE_BROADCAST_AUDIO_SESSION_CREATED);
 
