@@ -208,6 +208,7 @@ static void btif_a2dp_sink_on_decode_complete([[maybe_unused]] uint8_t* data,
 #endif
 }
 
+// Executes on a2dp sink worker thread.
 static bool btif_a2dp_sink_initialize_a2dp_control_block(const RawAddress& peer_address) {
   log::info("Initializing the control block for peer {}", peer_address);
   std::unique_lock<std::mutex> lock(g_mutex);
@@ -512,8 +513,9 @@ static void btif_a2dp_sink_audio_handle_start_decoding() {
             nullptr);
 }
 
+// Executes on a2dp sink worker thread.
 static void btif_a2dp_sink_avk_handle_timer() {
-  LockGuard lock(g_mutex);
+  std::unique_lock<std::mutex> lock(g_mutex);
 
   BT_HDR* p_msg;
   if (fixed_queue_is_empty(btif_a2dp_sink_cb.rx_audio_queue)) {
@@ -548,11 +550,28 @@ static void btif_a2dp_sink_avk_handle_timer() {
       continue;
     }
 
-    log::assert_that(btif_a2dp_sink_cb.decoder_interface != nullptr,
-                     "assert failed: btif_a2dp_sink_cb.decoder_interface != nullptr");
+    {
+      // Release the global lock while decoding incoming frames.
+      //
+      // The decode complete callback invoked by `decode_packet` makes binder calls to
+      // the audio server. Holding the global lock may trigger hangups if the audio server
+      // misbehaves (b/496681475).
+      //
+      // Using the pointer to the decoder interface is safe in this context because excepted
+      // for Reset() invoked during stack bring up, all modifications of the decoder_interface
+      // member execute on the a2dp sink worker thread.
+      lock.unlock();
 
-    if (!btif_a2dp_sink_cb.decoder_interface->decode_packet(p_msg)) {
-      log::error("decoding failed");
+      log::assert_that(btif_a2dp_sink_cb.decoder_interface != nullptr,
+                       "assert failed: btif_a2dp_sink_cb.decoder_interface != nullptr");
+
+      auto result = btif_a2dp_sink_cb.decoder_interface->decode_packet(p_msg);
+
+      lock.lock();
+
+      if (!result) {
+        log::error("decoding failed");
+      }
     }
 
     osi_free(p_msg);
@@ -674,6 +693,7 @@ static void btif_a2dp_sink_clear_track_event_req() {
   btif_a2dp_sink_cb.worker_thread.DoInThread(base::BindOnce(btif_a2dp_sink_clear_track_event));
 }
 
+// Executes on a2dp sink worker thread.
 static void btif_a2dp_sink_on_start_event() {
   log::info("");
 
@@ -685,6 +705,7 @@ static void btif_a2dp_sink_on_start_event() {
   return;
 }
 
+// Executes on a2dp sink worker thread.
 static void btif_a2dp_sink_on_suspend_event() {
   log::info("");
 
