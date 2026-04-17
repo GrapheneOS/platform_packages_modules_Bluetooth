@@ -127,7 +127,7 @@ public:
   // object, and managing exceptions.
   //
   // Usage:
-  // getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
+  // getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
   //   env->CallVoidMethod(callbacks, ...);
   // });
   template <typename Func>
@@ -137,7 +137,7 @@ public:
     if (!sCallbackEnv.valid() || mCallbacksObj_ == nullptr) {
       return;
     }
-    f(sCallbackEnv.get(), mCallbacksObj_);
+    f(sCallbackEnv, mCallbacksObj_);
   }
 
 private:
@@ -175,7 +175,7 @@ public:
 
   void OnInitialized(void) override {
     log::info("");
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
       env->CallVoidMethod(callbacks, method_onInitialized);
     });
   }
@@ -183,14 +183,8 @@ public:
   void OnConnectionStateChanged(const RawAddress& bd_addr, GattConnectionState state) override {
     log::info("state:{}, addr: {}", int(state), bd_addr.ToRedactedStringForLogging());
 
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&bd_addr);
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, bd_addr);
       env->CallVoidMethod(callbacks, method_onConnectionStateChanged, addr.get(), (jint)state);
     });
   }
@@ -199,13 +193,8 @@ public:
           const RawAddress& address,
           const std::vector<bluetooth::le_audio::AseEnableRequest>& requests) override {
     log::info("");
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
 
       // Create an ArrayList of StreamStartRequestInfo objects
       jclass listClass = env->FindClass("java/util/ArrayList");
@@ -242,41 +231,23 @@ public:
   void OnStreamStarted(const RawAddress& address, uint8_t ase_id,
                        uint32_t audio_context_type) override {
     log::info("");
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
-
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
       env->CallVoidMethod(callbacks, method_onStreamStarted, addr.get(), (jint)ase_id,
                           (jint)audio_context_type);
     });
   }
 
   void OnSinkStreamReady(const RawAddress& address) override {
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
-
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
       env->CallVoidMethod(callbacks, method_onSinkStreamReady, addr.get());
     });
   }
 
   void OnSourceStreamReady(const RawAddress& address) override {
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
-
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
       env->CallVoidMethod(callbacks, method_onSourceStreamReady, addr.get());
     });
   }
@@ -284,14 +255,8 @@ public:
   void OnStreamMetadataUpdated(const RawAddress& address, uint8_t ase_id,
                                uint32_t audio_context_type) override {
     log::info("");
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
-
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
       env->CallVoidMethod(callbacks, method_onStreamMetadataUpdated, addr.get(), (jint)ase_id,
                           (jint)audio_context_type);
     });
@@ -299,14 +264,8 @@ public:
 
   void OnStreamStopped(const RawAddress& address, uint8_t ase_id) override {
     log::info("");
-    getJniProfile().withCallbackEnv(__func__, [&](JNIEnv* env, jobject callbacks) {
-      ScopedLocalRef<jbyteArray> addr(env, env->NewByteArray(sizeof(RawAddress)));
-      if (!addr.get()) {
-        log::error("Failed to new jbyteArray bd addr for connection state");
-        return;
-      }
-      env->SetByteArrayRegion(addr.get(), 0, sizeof(RawAddress), (jbyte*)&address);
-
+    getJniProfile().withCallbackEnv(__func__, [&](const CallbackEnv& env, jobject callbacks) {
+      ScopedLocalRef<jbyteArray> addr = addressToJByteArray(env, address);
       env->CallVoidMethod(callbacks, method_onStreamStopped, addr.get(), (jint)ase_id);
     });
   }
@@ -348,25 +307,19 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
 static void confirmStreamStartRequestNative(JNIEnv* env, jobject /* object */, jbyteArray address,
                                             jboolean allowed) {
   log::info("");
-  jbyte* addr = env->GetByteArrayElements(address, nullptr);
-  RawAddress* p_addr = (RawAddress*)addr;
+  RawAddress bd_addr = addressFromJByteArray(env, address);
 
   getJniProfile().withInterface([&](LeAudioServerInterface* iface) {
-    iface->ConfirmStreamStartRequest(*p_addr, allowed);
+    iface->ConfirmStreamStartRequest(bd_addr, allowed);
   });
-
-  env->ReleaseByteArrayElements(address, addr, 0);
 }
 
 static void stopStreamNative(JNIEnv* env, jobject /* object */, jbyteArray address, jint aseId) {
   log::info("");
-  jbyte* addr = env->GetByteArrayElements(address, nullptr);
-  RawAddress* p_addr = (RawAddress*)addr;
+  RawAddress bd_addr = addressFromJByteArray(env, address);
 
   getJniProfile().withInterface(
-          [&](LeAudioServerInterface* iface) { iface->StopStream(*p_addr, (uint8_t)aseId); });
-
-  env->ReleaseByteArrayElements(address, addr, 0);
+          [&](LeAudioServerInterface* iface) { iface->StopStream(bd_addr, (uint8_t)aseId); });
 }
 
 int register_com_android_bluetooth_le_audio_peripheral(JNIEnv* env) {
