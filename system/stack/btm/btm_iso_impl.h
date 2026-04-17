@@ -31,6 +31,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "bind_helpers.h"
 #include "bluetooth/log.h"
 #include "bluetooth/types/address.h"
 #include "btm_dev.h"
@@ -95,6 +96,7 @@ struct iso_stream {
   std::atomic_uint16_t state_flags;
   uint32_t sdu_itv;
   std::atomic_uint16_t used_credits;
+  uint8_t last_requested_data_path_dir = 0xFF;
 
   struct credits_stats {
     size_t credits_underflow_bytes = 0;
@@ -405,13 +407,29 @@ struct iso_impl {
     }
 
     auto* iso_client = get_client_callbacks_from_cig(cig_id);
-    log::assert_that(iso_client != nullptr, "Invalid iso_client for cig {}", cig_id);
-    log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
-    iso_client->cig_callbacks->OnCigEvent(evt_code, &evt);
+    bool should_recover = false;
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (iso_client != nullptr) {
+        log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+        iso_client->cig_callbacks->OnCigEvent(evt_code, &evt);
+      } else {
+        should_recover = evt.status == HCI_SUCCESS;
+      }
+    } else {
+      log::assert_that(iso_client != nullptr, "Invalid iso_client for cig {}", cig_id);
+      log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+      iso_client->cig_callbacks->OnCigEvent(evt_code, &evt);
+    }
 
     if (evt_code == kIsoEventCigOnCreateCmpl && !stream_sz_before_cig_create) {
       // Only set active for the first stream setup.
       notify_iso_traffic_active(true);
+    }
+
+    if (should_recover) {
+      log::warn("Invalid iso_client for cig {}", cig_id);
+      remove_cig(cig_id, false);
     }
   }
 
@@ -524,10 +542,20 @@ struct iso_impl {
         stream_ptr->state_flags &= ~kStateFlagIsConnecting;
 
         auto* client_cbs = get_client_callbacks_from_stream(stream_ptr);
-        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                         stream_ptr->conn_handle);
-        log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
-        client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          if (client_cbs == nullptr) {
+            log::error("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
+          }
+        } else {
+          log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                           stream_ptr->conn_handle);
+        }
+
+        if (client_cbs != nullptr) {
+          log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+          client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+        }
 
         BTM_LogHistory(kBtmLogTag, device_address, "Establish CIS failed ",
                        std::format("handle:0x{:04x}, status:{}", evt.cis_conn_hdl,
@@ -611,14 +639,6 @@ struct iso_impl {
       return;
     }
 
-    auto* client_cbs = get_client_callbacks_from_stream(iso);
-    if (client_cbs == nullptr) {
-      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
-      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(conn_handle);
-    }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     conn_handle);
-
     BTM_LogHistory(kBtmLogTag, cis_hdl_to_addr[conn_handle], "Setup data path complete",
                    std::format("handle:0x{:04x}, status:{}", conn_handle,
                                hci_status_code_text((tHCI_STATUS)(status))));
@@ -630,6 +650,36 @@ struct iso_impl {
 
     if (status == HCI_SUCCESS) {
       iso->state_flags |= kStateFlagHasDataPathSet;
+    }
+
+    auto* client_cbs = get_client_callbacks_from_stream(iso);
+    if (client_cbs == nullptr) {
+      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
+      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(conn_handle);
+    }
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", conn_handle);
+        uint8_t direction = 0x00;
+        if (iso->last_requested_data_path_dir ==
+            bluetooth::hci::iso_manager::kIsoDataPathDirectionIn) {
+          direction = bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionInput;
+        } else if (iso->last_requested_data_path_dir ==
+                   bluetooth::hci::iso_manager::kIsoDataPathDirectionOut) {
+          direction = bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionOutput;
+        } else {
+          log::error("Invalid last requested data path direction: {}",
+                     iso->last_requested_data_path_dir);
+        }
+        if (direction != 0x00 && status == HCI_SUCCESS) {
+          remove_iso_data_path(conn_handle, direction);
+        }
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       conn_handle);
     }
 
     if (iso->state_flags & (kStateFlagIsBroadcastSource | kStateFlagIsBroadcastSink)) {
@@ -648,6 +698,7 @@ struct iso_impl {
     }
 
     iso->state_flags |= kStateFlagSettingDataPath;
+    iso->last_requested_data_path_dir = path_params.data_path_dir;
 
     btsnd_hcic_ble_setup_iso_data_path(
             conn_handle, path_params.data_path_dir, path_params.data_path_id,
@@ -679,14 +730,6 @@ struct iso_impl {
       return;
     }
 
-    auto* client_cbs = get_client_callbacks_from_stream(iso);
-    if (client_cbs == nullptr) {
-      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
-      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(conn_handle);
-    }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     conn_handle);
-
     BTM_LogHistory(kBtmLogTag, cis_hdl_to_addr[conn_handle], "Remove data path complete",
                    std::format("handle:0x{:04x}, status:{}", conn_handle,
                                hci_status_code_text((tHCI_STATUS)(status))));
@@ -695,6 +738,22 @@ struct iso_impl {
 
     if (status == HCI_SUCCESS) {
       iso->state_flags &= ~kStateFlagHasDataPathSet;
+    }
+
+    auto* client_cbs = get_client_callbacks_from_stream(iso);
+    if (client_cbs == nullptr) {
+      log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
+      client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(conn_handle);
+    }
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", conn_handle);
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       conn_handle);
     }
 
     if (iso->state_flags & (kStateFlagIsBroadcastSource | kStateFlagIsBroadcastSink)) {
@@ -762,9 +821,16 @@ struct iso_impl {
       log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(conn_handle);
     }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     conn_handle);
-    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::warn("Cannot find client callbacks for stream {}", conn_handle);
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       conn_handle);
+    }
 
     STREAM_TO_UINT32(tx_unacked_packets, stream);
     STREAM_TO_UINT32(tx_flushed_packets, stream);
@@ -774,6 +840,7 @@ struct iso_impl {
     STREAM_TO_UINT32(rx_unreceived_packets, stream);
     STREAM_TO_UINT32(duplicate_packets, stream);
 
+    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
     client_cbs->cig_callbacks->OnIsoLinkQualityRead(conn_handle, iso->group_id, tx_unacked_packets,
                                                     tx_flushed_packets, tx_last_subevent_packets,
                                                     retransmitted_packets, crc_error_packets,
@@ -895,10 +962,18 @@ struct iso_impl {
       log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(stream_ptr->conn_handle);
     }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     stream_ptr->conn_handle);
-    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       stream_ptr->conn_handle);
+    }
+
+    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
     send_disconnect_complete_event(client_cbs, stream_ptr->group_id, handle,
                                    HCI_ERR_CONN_CAUSE_LOCAL_HOST);
   }
@@ -1053,16 +1128,17 @@ struct iso_impl {
     }
 
     auto* client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(evt.cis_conn_hdl);
-    if (client_cbs == nullptr) {
-      log::error("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
-      return;
-    }
-    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
     log::verbose("Remove stream entry for the incoming ISO conn_hdl: {}", evt.cis_conn_hdl);
     conn_hdl_to_iso_stream_map_.erase(evt.cis_conn_hdl);
     cis_hdl_to_addr.erase(evt.cis_conn_hdl);
 
+    if (client_cbs == nullptr) {
+      log::warn("Cannot find client callbacks for stream {}", evt.cis_conn_hdl);
+      return;
+    }
+
+    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
     client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisRequestRejectStatus, &evt);
   }
 
@@ -1076,8 +1152,17 @@ struct iso_impl {
     STREAM_TO_UINT8(evt.cis_id, data);
 
     auto* p_device = btm_find_dev_by_handle(evt.acl_conn_hdl);
-    log::assert_that(p_device, "Missing security record for acl handle: 0x{:04x}",
-                     evt.acl_conn_hdl);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (!p_device) {
+        log::error("Missing security record for acl handle: 0x{:04x}", evt.acl_conn_hdl);
+        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                      base::DoNothing());
+        return;
+      }
+    } else {
+      log::assert_that(p_device, "Missing security record for acl handle: 0x{:04x}",
+                       evt.acl_conn_hdl);
+    }
 
     BTM_LogHistory(kBtmLogTag, p_device->ble.pseudo_addr, "CIS Request",
                    std::format("handle: 0x{:04x}", evt.acl_conn_hdl));
@@ -1089,9 +1174,14 @@ struct iso_impl {
       auto incoming_iso_groups = peer_addr_to_listening_groups_map_.find(p_device->ble.pseudo_addr);
       if (incoming_iso_groups == peer_addr_to_listening_groups_map_.end()) {
         log::warn("Invalid peer address {}", p_device->ble.pseudo_addr);
-        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
-                                      base::BindOnce(&iso_impl::on_cis_request_reject_status,
-                                                     weak_factory_.GetWeakPtr()));
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::DoNothing());
+        } else {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::BindOnce(&iso_impl::on_cis_request_reject_status,
+                                                       weak_factory_.GetWeakPtr()));
+        }
         return;
       }
       auto group_it =
@@ -1099,18 +1189,42 @@ struct iso_impl {
                            [&evt](auto const& group) { return group.id == evt.cig_id; });
       if (group_it == incoming_iso_groups->second.end()) {
         log::warn("Invalid CIG ID - does not exist: {}", evt.cig_id);
-        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
-                                      base::BindOnce(&iso_impl::on_cis_request_reject_status,
-                                                     weak_factory_.GetWeakPtr()));
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::DoNothing());
+        } else {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::BindOnce(&iso_impl::on_cis_request_reject_status,
+                                                       weak_factory_.GetWeakPtr()));
+        }
         return;
       }
 
       auto cis_it = group_it->cis_ids_to_stream_conn_handle_map.find(evt.cis_id);
       if (cis_it == group_it->cis_ids_to_stream_conn_handle_map.end()) {
         log::warn("Invalid CIS ID - does not exist: {}", evt.cis_id);
-        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
-                                      base::BindOnce(&iso_impl::on_cis_request_reject_status,
-                                                     weak_factory_.GetWeakPtr()));
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::DoNothing());
+        } else {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::BindOnce(&iso_impl::on_cis_request_reject_status,
+                                                       weak_factory_.GetWeakPtr()));
+        }
+        return;
+      }
+
+      auto client_it = iso_clients_.find(group_it->client_handle);
+      if (client_it == iso_clients_.end()) {
+        log::warn("Unable to find the client by handle: {}", group_it->client_handle);
+        if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::DoNothing());
+        } else {
+          btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                        base::BindOnce(&iso_impl::on_cis_request_reject_status,
+                                                       weak_factory_.GetWeakPtr()));
+        }
         return;
       }
 
@@ -1118,20 +1232,21 @@ struct iso_impl {
       // Note: Needed by `get_client_callbacks_from_incoming_cis_conn_hdl()`
       cis_it->second = evt.cis_conn_hdl;
 
-      auto client_it = iso_clients_.find(group_it->client_handle);
-      if (client_it == iso_clients_.end()) {
-        log::warn("Unable to find the client by handle: {}", group_it->client_handle);
-        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
-                                      base::BindOnce(&iso_impl::on_cis_request_reject_status,
-                                                     weak_factory_.GetWeakPtr()));
-        return;
-      }
-
       client_cbs = &client_it->second;
     }
 
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     evt.cis_conn_hdl);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for stream {}", evt.cis_conn_hdl);
+        btsnd_hcic_ble_reject_cis_req(evt.cis_conn_hdl, HCI_ERR_HOST_REJECT_DEVICE,
+                                      base::DoNothing());
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       evt.cis_conn_hdl);
+    }
+
     log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
     // Create the stream entry and fill in the blanks in the upcoming events (if any)
@@ -1176,9 +1291,6 @@ struct iso_impl {
       log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(evt.cis_conn_hdl);
     }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     stream_ptr->conn_handle);
-    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
     BTM_LogHistory(
             kBtmLogTag, cis_hdl_to_addr[evt.cis_conn_hdl], "CIS established event",
@@ -1223,8 +1335,21 @@ struct iso_impl {
           if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
             log::info("cis: {:#x} cancelation completed, send disconnect complete event",
                       evt.cis_conn_hdl);
-            send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
-                                           HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+            if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+              if (client_cbs) {
+                log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+                send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
+                                               HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+              } else {
+                log::warn("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
+              }
+            } else {
+              log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                               stream_ptr->conn_handle);
+              log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+              send_disconnect_complete_event(client_cbs, stream_ptr->group_id, evt.cis_conn_hdl,
+                                             HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+            }
             return;
           }
         } else if (com_android_bluetooth_flags_btm_iso_improve_canceling_iso()) {
@@ -1246,7 +1371,23 @@ struct iso_impl {
     }
     evt.cig_id = stream_ptr->group_id;
 
-    client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs) {
+        log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+        client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+      } else {
+        if (evt.status == HCI_SUCCESS) {
+          log::warn("Disconnecting orphaned CIS connection {}", evt.cis_conn_hdl);
+          bluetooth::legacy::hci::GetInterface().Disconnect(
+                  evt.cis_conn_hdl, tHCI_REASON::HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+        }
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       stream_ptr->conn_handle);
+      log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+      client_cbs->cig_callbacks->OnCisEvent(kIsoEventCisEstablishCmpl, &evt);
+    }
   }
 
   void disconnection_complete(uint16_t handle, uint8_t reason) {
@@ -1270,9 +1411,6 @@ struct iso_impl {
       log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(handle);
     }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     stream_ptr->conn_handle);
-    log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
 
     if (stream_ptr->state_flags & kStateFlagIsIncoming) {
       const std::lock_guard<std::mutex> lock(iso_client_mutex_);
@@ -1334,7 +1472,17 @@ struct iso_impl {
 
     stream_ptr->state_flags &= ~kStateFlagIsCancelled;
 
-    send_disconnect_complete_event(client_cbs, stream_ptr->group_id, handle, reason);
+    if (client_cbs != nullptr) {
+      log::assert_that(client_cbs->cig_callbacks != nullptr, "Invalid CIG callbacks");
+      send_disconnect_complete_event(client_cbs, stream_ptr->group_id, handle, reason);
+    } else {
+      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+        log::warn("Cannot find client callbacks for stream {}", stream_ptr->conn_handle);
+      } else {
+        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                         stream_ptr->conn_handle);
+      }
+    }
 
     if (stream_ptr->state_flags & kStateFlagIsIncoming) {
       log::verbose("Remove stream entry for the incoming ISO conn_hdl: {}",
@@ -1389,10 +1537,11 @@ struct iso_impl {
       uint16_t conn_handle;
       STREAM_TO_UINT16(conn_handle, data);
       evt.conn_handles.push_back(conn_handle);
-      group_it->second->stream_conn_handles.push_back(conn_handle);
-      log::info("received BIS conn_hdl {}", conn_handle);
 
       if (evt.status == HCI_SUCCESS) {
+        group_it->second->stream_conn_handles.push_back(conn_handle);
+        log::info("received BIS conn_hdl {}", conn_handle);
+
         auto stream_ptr = std::make_unique<iso_stream>();
         stream_ptr->conn_handle = conn_handle;
         stream_ptr->group_id = evt.big_handle;
@@ -1410,8 +1559,22 @@ struct iso_impl {
     }
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, true);
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                     evt.big_handle);
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for big {}", evt.big_handle);
+        if (evt.status == HCI_SUCCESS) {
+          terminate_big(evt.big_handle, HCI_ERR_CONN_CAUSE_LOCAL_HOST);
+        } else {
+          source_big_handle_to_group_map_.erase(group_it);
+        }
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                       evt.big_handle);
+    }
+
     log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
     client_cbs->big_callbacks->OnBigSourceEvent(BigSourceEvent::kCreateCmpl, &evt);
 
@@ -1436,15 +1599,25 @@ struct iso_impl {
                      evt.big_handle);
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, true);
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                     evt.big_handle);
-    log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
-    client_cbs->big_callbacks->OnBigSourceEvent(BigSourceEvent::kTerminateCmpl, &evt);
+
+    if (client_cbs != nullptr) {
+      log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
+      client_cbs->big_callbacks->OnBigSourceEvent(BigSourceEvent::kTerminateCmpl, &evt);
+    } else {
+      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+        log::warn("Cannot find client callbacks for big {}", evt.big_handle);
+      } else {
+        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                         evt.big_handle);
+      }
+    }
 
     for (auto handle : group_it->second->stream_conn_handles) {
       auto stream_ptr = GetStream(handle);
-      iso_credits_ += stream_ptr->used_credits;
-      stream_ptr->used_credits = 0;
+      if (stream_ptr != nullptr) {
+        iso_credits_ += stream_ptr->used_credits;
+        stream_ptr->used_credits = 0;
+      }
       conn_hdl_to_iso_stream_map_.erase(handle);
     }
     source_big_handle_to_group_map_.erase(group_it);
@@ -1567,8 +1740,22 @@ struct iso_impl {
     }
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, false);
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                     evt.big_handle);
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::error("Cannot find client callbacks for big {}", evt.big_handle);
+        if (evt.status == HCI_SUCCESS) {
+          big_terminate_sync(evt.big_handle);
+        } else {
+          sink_big_handle_to_group_map_.erase(group_it);
+        }
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                       evt.big_handle);
+    }
+
     log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
     client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kSyncEst, &evt);
 
@@ -1593,10 +1780,18 @@ struct iso_impl {
                      evt.big_handle);
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, false);
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                     evt.big_handle);
-    log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
-    client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kSyncLost, &evt);
+
+    if (client_cbs != nullptr) {
+      log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
+      client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kSyncLost, &evt);
+    } else {
+      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+        log::warn("Cannot find client callbacks for big {}", evt.big_handle);
+      } else {
+        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                         evt.big_handle);
+      }
+    }
 
     for (auto handle : group_it->second->stream_conn_handles) {
       conn_hdl_to_iso_stream_map_.erase(handle);
@@ -1632,10 +1827,18 @@ struct iso_impl {
                      evt.big_handle);
 
     auto* client_cbs = get_client_callbacks_from_big(evt.big_handle, false);
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
-                     evt.big_handle);
-    log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
-    client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
+
+    if (client_cbs != nullptr) {
+      log::assert_that(client_cbs->big_callbacks != nullptr, "Invalid BIG callbacks");
+      client_cbs->big_callbacks->OnBigSinkEvent(BigSinkEvent::kTerminateSyncCmpl, &evt);
+    } else {
+      if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+        log::warn("Cannot find client callbacks for big {}", evt.big_handle);
+      } else {
+        log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for big {}",
+                         evt.big_handle);
+      }
+    }
 
     for (auto handle : group_it->second->stream_conn_handles) {
       conn_hdl_to_iso_stream_map_.erase(handle);
@@ -1741,8 +1944,6 @@ struct iso_impl {
       log::verbose("This is not an outgoing CIS, looking for an incoming CIS listener");
       client_cbs = get_client_callbacks_from_incoming_cis_conn_hdl(iso->conn_handle);
     }
-    log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
-                     iso->conn_handle);
 
     STREAM_SKIP_UINT16(stream);
     uint32_t ts = 0;
@@ -1762,6 +1963,16 @@ struct iso_impl {
 
       log::warn("{} packets lost on handle {}.", evt_lost, conn_handle);
       iso->evt_stats.seq_nb_mismatch_count++;
+    }
+
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (client_cbs == nullptr) {
+        log::warn("Cannot find client callbacks for stream {}", iso->conn_handle);
+        return;
+      }
+    } else {
+      log::assert_that(client_cbs != nullptr, "Cannot find client callbacks for stream {}",
+                       iso->conn_handle);
     }
 
     if (iso->state_flags & (kStateFlagIsBroadcastSource | kStateFlagIsBroadcastSink)) {

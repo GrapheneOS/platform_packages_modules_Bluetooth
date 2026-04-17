@@ -150,6 +150,7 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_btm_iso_improve_canceling_iso(true);
     set_com_android_bluetooth_flags_btm_multi_client_support(true);
+    set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
 
     big_callbacks_.reset(new MockBigCallbacks());
     cig_callbacks_.reset(new MockCigCallbacks());
@@ -811,6 +812,50 @@ TEST_F(IsoManagerTest, CreateCigHciCall) {
   }
 }
 
+// Verify orphaned CIS is disconnected
+TEST_F(IsoManagerTest, OrphanedCisDisconnection) {
+  uint8_t cig_id = 100;
+  uint16_t cis_conn_handle = 0x0EFF;
+
+  EXPECT_CALL(hcic_interface_, SetCigParams(cig_id, _, _))
+          .WillOnce([&](auto cig_id, auto, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            uint8_t hci_mock_rsp_buffer[3 + sizeof(uint16_t)];
+            uint8_t* p = hci_mock_rsp_buffer;
+            UINT8_TO_STREAM(p, HCI_SUCCESS);
+            UINT8_TO_STREAM(p, cig_id);
+            UINT8_TO_STREAM(p, 1);
+            UINT16_TO_STREAM(p, cis_conn_handle);
+            std::move(cb).Run(hci_mock_rsp_buffer, sizeof(hci_mock_rsp_buffer));
+            return 0;
+          });
+
+  manager_instance_->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+  manager_instance_->DeregisterCallbacks(client_handle_);
+
+  EXPECT_CALL(hcic_interface_, Disconnect(cis_conn_handle, HCI_ERR_CONN_CAUSE_LOCAL_HOST)).Times(1);
+
+  std::vector<uint8_t> buf(28, 0);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, cis_conn_handle);
+  UINT24_TO_STREAM(p, 0xEA);    // CIG sync delay
+  UINT24_TO_STREAM(p, 0xEB);    // CIS sync delay
+  UINT24_TO_STREAM(p, 0xEC);    // transport latency c_to_p
+  UINT24_TO_STREAM(p, 0xED);    // transport latency p_to_c
+  UINT8_TO_STREAM(p, 0x01);     // phy c_to_p
+  UINT8_TO_STREAM(p, 0x02);     // phy p_to_c
+  UINT8_TO_STREAM(p, 0x01);     // nse
+  UINT8_TO_STREAM(p, 0x02);     // bn c_to_p
+  UINT8_TO_STREAM(p, 0x03);     // bn p_to_c
+  UINT8_TO_STREAM(p, 0x04);     // ft c_to_p
+  UINT8_TO_STREAM(p, 0x05);     // ft p_to_c
+  UINT16_TO_STREAM(p, 0x00FA);  // Max PDU c_to_p
+  UINT16_TO_STREAM(p, 0x00FB);  // Max PDU p_to_c
+  UINT16_TO_STREAM(p, 0x0C60);  // ISO interval
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_EST_EVT, buf.data(), buf.size());
+}
+
 // Check handling create cig request twice with the same CIG id
 TEST_F(IsoManagerDeathTest, CreateSameCigTwice) {
   bluetooth::hci::iso_manager::cig_create_cmpl_evt evt;
@@ -1102,19 +1147,17 @@ TEST_F(IsoManagerDeathTest, DeregisterDuringCigCreation) {
 
   IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
 
-  ASSERT_DEATH(
-          {
-            uint8_t hci_mock_rsp_buffer[3 + sizeof(uint16_t) * kDefaultCigParams.cis_cfgs.size()];
-            uint8_t* p = hci_mock_rsp_buffer;
-            UINT8_TO_STREAM(p, HCI_SUCCESS);
-            UINT8_TO_STREAM(p, cig_id);
-            UINT8_TO_STREAM(p, kDefaultCigParams.cis_cfgs.size());
-            for (size_t i = 0; i < kDefaultCigParams.cis_cfgs.size(); i++) {
-              UINT16_TO_STREAM(p, 0x0EFF + i);
-            }
-            std::move(captured_callback).Run(hci_mock_rsp_buffer, sizeof(hci_mock_rsp_buffer));
-          },
-          "Invalid iso_client for cig");
+  EXPECT_CALL(hcic_interface_, RemoveCig(cig_id, _)).Times(1);
+
+  std::vector<uint8_t> buf(3 + sizeof(uint16_t) * kDefaultCigParams.cis_cfgs.size());
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, cig_id);
+  UINT8_TO_STREAM(p, kDefaultCigParams.cis_cfgs.size());
+  for (size_t i = 0; i < kDefaultCigParams.cis_cfgs.size(); i++) {
+    UINT16_TO_STREAM(p, 0x0EFF + i);
+  }
+  std::move(captured_callback).Run(buf.data(), buf.size());
 }
 
 TEST_F(IsoManagerDeathTest, DeregisterDuringBigCreation) {
@@ -1127,29 +1170,142 @@ TEST_F(IsoManagerDeathTest, DeregisterDuringBigCreation) {
 
   IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
 
-  ASSERT_DEATH(
-          {
-            std::vector<uint8_t> buf(kDefaultBigParams.num_bis * sizeof(uint16_t) + 18);
-            uint8_t* p = buf.data();
-            UINT8_TO_STREAM(p, HCI_SUCCESS);
-            UINT8_TO_STREAM(p, big_handle);
-            UINT24_TO_STREAM(p, 0x0080de);
-            UINT24_TO_STREAM(p, 0x00cefe);
-            UINT8_TO_STREAM(p, kDefaultBigParams.phy);
-            UINT8_TO_STREAM(p, 4);
-            UINT8_TO_STREAM(p, 1);
-            UINT8_TO_STREAM(p, 0);
-            UINT8_TO_STREAM(p, 4);
-            UINT16_TO_STREAM(p, 108);
-            UINT16_TO_STREAM(p, 6);
-            UINT8_TO_STREAM(p, kDefaultBigParams.num_bis);
-            for (size_t i = 0; i < kDefaultBigParams.num_bis; ++i) {
-              UINT16_TO_STREAM(p, 0x0EFE + i);
-            }
-            IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, buf.data(),
-                                                      buf.size());
-          },
-          "Cannot find client callbacks for big");
+  EXPECT_CALL(hcic_interface_, TerminateBig(big_handle, _)).Times(1);
+
+  std::vector<uint8_t> buf(kDefaultBigParams.num_bis * sizeof(uint16_t) + 18);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x0080de);
+  UINT24_TO_STREAM(p, 0x00cefe);
+  UINT8_TO_STREAM(p, kDefaultBigParams.phy);
+  UINT8_TO_STREAM(p, 4);
+  UINT8_TO_STREAM(p, 1);
+  UINT8_TO_STREAM(p, 0);
+  UINT8_TO_STREAM(p, 4);
+  UINT16_TO_STREAM(p, 108);
+  UINT16_TO_STREAM(p, 6);
+  UINT8_TO_STREAM(p, kDefaultBigParams.num_bis);
+  for (size_t i = 0; i < kDefaultBigParams.num_bis; ++i) {
+    UINT16_TO_STREAM(p, 0x0EFE + i);
+  }
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, DeregisterDuringBigSyncAsync) {
+  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
+
+  constexpr uint8_t big_handle = 0x23;
+  constexpr uint16_t sync_handle = 0x1234;
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+          .encryption = 0,
+          .broadcast_code = {},
+          .mse = 1,
+          .big_sync_timeout = 100,
+          .bis = {1},
+  };
+
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, sync_params.encryption, _,
+                                             sync_params.mse, sync_params.big_sync_timeout, _))
+          .Times(1);
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  EXPECT_CALL(hcic_interface_, BigTerminateSync(big_handle, _)).Times(1);
+
+  // Simulate sync established event
+  std::vector<uint8_t> est_buf(14 + sizeof(uint16_t));
+  uint8_t* p = est_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x123456);  // transport_latency_big
+  UINT8_TO_STREAM(p, 1);          // nse
+  UINT8_TO_STREAM(p, 2);          // bn
+  UINT8_TO_STREAM(p, 3);          // pto
+  UINT8_TO_STREAM(p, 4);          // irc
+  UINT16_TO_STREAM(p, 251);       // max_pdu
+  UINT16_TO_STREAM(p, 10000);     // iso_interval
+  UINT8_TO_STREAM(p, 1);          // num_bis
+  UINT16_TO_STREAM(p, 0x0EFE);
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
+}
+
+TEST_F(IsoManagerTest, DeregisterDuringSetupDataPathAsync) {
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+
+  // Establish all CISes before setting up their data paths
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
+    params.conn_pairs.push_back({handle, 1});
+  }
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  auto& handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
+  bluetooth::hci::iso_manager::iso_data_path_params path_params = kDefaultIsoDataPathParams;
+  path_params.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionIn;
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_callback;
+  ON_CALL(hcic_interface_, SetupIsoDataPath)
+          .WillByDefault([&](uint16_t, uint8_t, uint8_t, uint8_t, uint16_t, uint16_t, uint32_t,
+                             std::vector<uint8_t>,
+                             base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_callback = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->SetupIsoDataPath(handle, path_params);
+
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  EXPECT_CALL(hcic_interface_, RemoveIsoDataPath(handle, _, _)).Times(1);
+
+  std::vector<uint8_t> buf(3);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, handle);
+  std::move(captured_callback).Run(buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, DeregisterDuringRemoveDataPathAsync) {
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+
+  // Establish all CISes before setting up their data paths
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
+    params.conn_pairs.push_back({handle, 1});
+  }
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  auto& handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
+  bluetooth::hci::iso_manager::iso_data_path_params path_params = kDefaultIsoDataPathParams;
+  path_params.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionIn;
+  IsoManager::GetInstance()->SetupIsoDataPath(handle, path_params);
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_callback;
+  ON_CALL(hcic_interface_, RemoveIsoDataPath)
+          .WillByDefault([&](uint16_t, uint8_t, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_callback = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->RemoveIsoDataPath(handle, path_params.data_path_dir);
+
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // No crash is expected.
+  // We also don't expect any more HCI calls.
+  EXPECT_CALL(hcic_interface_, RemoveIsoDataPath(_, _, _)).Times(0);
+
+  std::vector<uint8_t> buf(3);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, handle);
+  std::move(captured_callback).Run(buf.data(), buf.size());
 }
 
 TEST_F(IsoManagerDeathTest, RemoveSameCigTwice) {
@@ -1929,6 +2085,202 @@ TEST_F(IsoManagerTest, CreateBigValid) {
   ASSERT_EQ(evt.status, HCI_SUCCESS);
 }
 
+TEST_F(IsoManagerTest, TerminateBigAfterDeregisterSafeCleanup) {
+  uint8_t big_handle = 1;
+
+  // Enable the flag for safe cleanup
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  // 1. Setup BIG (Source)
+  EXPECT_CALL(hcic_interface_, CreateBig(big_handle, _))
+          .WillOnce([&](auto big_id, auto big_params) {
+            std::vector<uint8_t> buf(big_params.num_bis * sizeof(uint16_t) + 18);
+            uint8_t* p = buf.data();
+            UINT8_TO_STREAM(p, HCI_SUCCESS);
+            UINT8_TO_STREAM(p, big_id);
+            UINT24_TO_STREAM(p, 0x0080de);
+            UINT24_TO_STREAM(p, 0x00cefe);
+            UINT8_TO_STREAM(p, big_params.phy);
+            UINT8_TO_STREAM(p, 4);
+            UINT8_TO_STREAM(p, 1);
+            UINT8_TO_STREAM(p, 0);
+            UINT8_TO_STREAM(p, 4);
+            UINT16_TO_STREAM(p, 108);
+            UINT16_TO_STREAM(p, 6);
+            UINT8_TO_STREAM(p, big_params.num_bis);
+            for (size_t i = 0; i < big_params.num_bis; ++i) {
+              UINT16_TO_STREAM(p, 0x0E01 + i);
+            }
+            IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, buf.data(),
+                                                      buf.size());
+          });
+
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSourceEvent(bluetooth::hci::iso_manager::BigSourceEvent::kCreateCmpl, _))
+          .Times(1);
+
+  manager_instance_->CreateBig(client_handle_, big_handle, kDefaultBigParams);
+
+  // Verify traffic is active
+  ASSERT_TRUE(is_iso_active_);
+
+  // 2. Deregister callbacks
+  manager_instance_->DeregisterCallbacks(client_handle_);
+
+  // 3. Expect that the callback is NOT called on terminate.
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSourceEvent(bluetooth::hci::iso_manager::BigSourceEvent::kTerminateCmpl, _))
+          .Times(0);
+
+  // 4. Simulate Terminate Big Complete Event
+  std::vector<uint8_t> term_buf(2);
+  uint8_t* p = term_buf.data();
+  UINT8_TO_STREAM(p, big_handle);
+  UINT8_TO_STREAM(p, 0x16);  // Reason: Terminated by local host
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_TERM_BIG_CPL_EVT, term_buf.data(),
+                                            term_buf.size());
+
+  // Verify traffic is inactive internally
+  ASSERT_EQ(manager_instance_->GetNumberOfActiveIso(), 0);
+}
+
+TEST_F(IsoManagerTest, BigSyncLostAfterDeregisterSafeCleanup) {
+  uint8_t big_handle = 1;
+  uint16_t sync_handle = 0x1234;
+
+  // Enable the flag for safe cleanup
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+  };
+
+  // 1. Setup BIG Sync (Sink)
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+
+  manager_instance_->BigCreateSync(client_handle_, sync_params);
+
+  // Simulate sync established event
+  std::vector<uint8_t> est_buf(14 + sizeof(uint16_t));
+  uint8_t* p = est_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x123456);  // transport_latency_big
+  UINT8_TO_STREAM(p, 1);          // nse
+  UINT8_TO_STREAM(p, 2);          // bn
+  UINT8_TO_STREAM(p, 3);          // pto
+  UINT8_TO_STREAM(p, 4);          // irc
+  UINT16_TO_STREAM(p, 251);       // max_pdu
+  UINT16_TO_STREAM(p, 10000);     // iso_interval
+  UINT8_TO_STREAM(p, 1);          // num_bis
+  UINT16_TO_STREAM(p, 0x0EFE);
+
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kSyncEst, _))
+          .Times(1);
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
+
+  // Verify traffic is active
+  ASSERT_TRUE(is_iso_active_);
+
+  // 2. Deregister callbacks
+  manager_instance_->DeregisterCallbacks(client_handle_);
+
+  // 3. Expect that the callback is NOT called on sync lost.
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kSyncLost, _))
+          .Times(0);
+
+  // 4. Simulate Big Sync Lost Event
+  std::vector<uint8_t> lost_buf(2);
+  p = lost_buf.data();
+  UINT8_TO_STREAM(p, big_handle);
+  UINT8_TO_STREAM(p, 0x08);  // Reason: Connection Timeout
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_LOST_EVT, lost_buf.data(),
+                                            lost_buf.size());
+
+  // Verify traffic is inactive internally
+  ASSERT_EQ(manager_instance_->GetNumberOfActiveIso(), 0);
+}
+
+TEST_F(IsoManagerTest, TerminateSyncCmplAfterDeregisterSafeCleanup) {
+  uint8_t big_handle = 1;
+  uint16_t sync_handle = 0x1234;
+
+  // Enable the flag for safe cleanup
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+  };
+
+  // 1. Setup BIG Sync (Sink)
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+
+  manager_instance_->BigCreateSync(client_handle_, sync_params);
+
+  // Simulate sync established event
+  std::vector<uint8_t> est_buf(14 + sizeof(uint16_t));
+  uint8_t* p = est_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x123456);  // transport_latency_big
+  UINT8_TO_STREAM(p, 1);          // nse
+  UINT8_TO_STREAM(p, 2);          // bn
+  UINT8_TO_STREAM(p, 3);          // pto
+  UINT8_TO_STREAM(p, 4);          // irc
+  UINT16_TO_STREAM(p, 251);       // max_pdu
+  UINT16_TO_STREAM(p, 10000);     // iso_interval
+  UINT8_TO_STREAM(p, 1);          // num_bis
+  UINT16_TO_STREAM(p, 0x0EFE);
+
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kSyncEst, _))
+          .Times(1);
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
+
+  // Verify traffic is active
+  ASSERT_TRUE(is_iso_active_);
+
+  // 2. Call Terminate Sync
+  base::OnceCallback<void(uint8_t*, uint16_t)> captured_cb;
+  EXPECT_CALL(hcic_interface_, BigTerminateSync)
+          .WillOnce([&captured_cb](uint8_t, base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            captured_cb = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->BigTerminateSync(big_handle);
+
+  // 3. Deregister callbacks
+  manager_instance_->DeregisterCallbacks(client_handle_);
+
+  // 4. Expect that the callback is NOT called on terminate complete.
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSinkEvent(bluetooth::hci::iso_manager::BigSinkEvent::kTerminateSyncCmpl, _))
+          .Times(0);
+
+  // 5. Simulate Terminate Sync Complete Event
+  std::vector<uint8_t> term_buf(2);
+  p = term_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT8_TO_STREAM(p, big_handle);
+
+  std::move(captured_cb).Run(term_buf.data(), term_buf.size());
+
+  // Verify traffic is inactive internally
+  ASSERT_EQ(manager_instance_->GetNumberOfActiveIso(), 0);
+}
+
 TEST_F(IsoManagerDeathTest, CreateBigInvalidResponsePacket) {
   ON_CALL(hcic_interface_, CreateBig)
           .WillByDefault(
@@ -2029,6 +2381,44 @@ TEST_F(IsoManagerTest, CreateBigInvalidStatus) {
   ASSERT_EQ(evt.conn_handles.size(), kDefaultBigParams.num_bis);
 }
 
+TEST_F(IsoManagerTest, CreateBigMissingCallbacksCleanupFails) {
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  const uint8_t big_handle = 0x01;
+
+  EXPECT_CALL(hcic_interface_, CreateBig(big_handle, _)).Times(1);
+
+  IsoManager::GetInstance()->CreateBig(client_handle_, big_handle, kDefaultBigParams);
+
+  // Deregister callbacks to make client_cbs nullptr
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // Expect TerminateBig to NOT be called because status is fail
+  EXPECT_CALL(hcic_interface_, TerminateBig(_, _)).Times(0);
+
+  // Simulate CreateBig complete with failure
+  std::vector<uint8_t> buf(kDefaultBigParams.num_bis * sizeof(uint16_t) + 18);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, 0x01);  // Status: Fail
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x0080de);              // big_sync_delay
+  UINT24_TO_STREAM(p, 0x00cefe);              // transport_latency_big
+  UINT8_TO_STREAM(p, kDefaultBigParams.phy);  // phy
+  UINT8_TO_STREAM(p, 4);                      // nse
+  UINT8_TO_STREAM(p, 1);                      // bn
+  UINT8_TO_STREAM(p, 0);                      // pto
+  UINT8_TO_STREAM(p, 4);                      // irc
+  UINT16_TO_STREAM(p, 108);                   // max_pdu
+  UINT16_TO_STREAM(p, 6);                     // iso_interval
+
+  UINT8_TO_STREAM(p, kDefaultBigParams.num_bis);
+  for (auto i = 0; i < kDefaultBigParams.num_bis; ++i) {
+    UINT16_TO_STREAM(p, 0x1000 + i);
+  }
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT, buf.data(), buf.size());
+}
+
 TEST_F(IsoManagerDeathTest, CreateSameBigTwice) {
   bluetooth::hci::iso_manager::big_create_cmpl_evt evt;
   evt.status = 0x01;
@@ -2046,6 +2436,56 @@ TEST_F(IsoManagerDeathTest, CreateSameBigTwice) {
 
   ASSERT_DEATH(IsoManager::GetInstance()->CreateBig(client_handle_, 0x01, kDefaultBigParams),
                "already exists");
+}
+
+TEST_F(IsoManagerTest, CreateBigFailureDoesNotPopulateStreamsAndTerminateDoesNotCrash) {
+  bluetooth::hci::iso_manager::big_create_cmpl_evt evt;
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSourceEvent(bluetooth::hci::iso_manager::BigSourceEvent::kCreateCmpl, _))
+          .WillOnce([&evt](bluetooth::hci::iso_manager::BigSourceEvent /* type */, void* data) {
+            evt = *static_cast<bluetooth::hci::iso_manager::big_create_cmpl_evt*>(data);
+            return 0;
+          });
+
+  ON_CALL(hcic_interface_, CreateBig)
+          .WillByDefault(
+                  [](auto big_handle, bluetooth::hci::iso_manager::big_create_params big_params) {
+                    std::vector<uint8_t> buf(big_params.num_bis * sizeof(uint16_t) + 18);
+                    uint8_t* p = buf.data();
+                    UINT8_TO_STREAM(p, 0x01);  // Failure status
+                    UINT8_TO_STREAM(p, big_handle);
+                    UINT24_TO_STREAM(p, 0x0080de);
+                    UINT24_TO_STREAM(p, 0x00cefe);
+                    UINT8_TO_STREAM(p, big_params.phy);
+                    UINT8_TO_STREAM(p, 4);
+                    UINT8_TO_STREAM(p, 1);
+                    UINT8_TO_STREAM(p, 0);
+                    UINT8_TO_STREAM(p, 4);
+                    UINT16_TO_STREAM(p, 108);
+                    UINT16_TO_STREAM(p, 6);
+                    UINT8_TO_STREAM(p, big_params.num_bis);
+                    for (auto i = 0; i < big_params.num_bis; ++i) {
+                      UINT16_TO_STREAM(p, 0x1000 + i);
+                    }
+                    IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CREATE_BIG_CPL_EVT,
+                                                              buf.data(), buf.size());
+                  });
+
+  IsoManager::GetInstance()->CreateBig(client_handle_, 0x01, kDefaultBigParams);
+
+  // Verify that conditional stream population logic correctly kept stream_conn_handles empty.
+  // A subsequent TerminateBig complete event will therefore not iterate over stale handles
+  // and will not trigger any null pointer dereference crashes.
+  EXPECT_CALL(*big_callbacks_,
+              OnBigSourceEvent(bluetooth::hci::iso_manager::BigSourceEvent::kTerminateCmpl, _))
+          .Times(1);
+
+  std::vector<uint8_t> term_buf(2);
+  uint8_t* tp = term_buf.data();
+  UINT8_TO_STREAM(tp, 0x01);
+  UINT8_TO_STREAM(tp, 0x16);
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_TERM_BIG_CPL_EVT, term_buf.data(),
+                                            term_buf.size());
 }
 
 TEST_F(IsoManagerTest, TerminateBigHciCall) {
@@ -2449,6 +2889,51 @@ TEST_F(IsoManagerTest, BigSyncAndTerminate) {
   ASSERT_EQ(term_evt.big_handle, big_handle);
 }
 
+TEST_F(IsoManagerTest, BigSyncMissingCallbacksCleanupFails) {
+  set_com_android_bluetooth_flags_btm_broadcast_sink_support(true);
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  constexpr uint8_t big_handle = 0x23;
+  constexpr uint16_t sync_handle = 0x1234;
+
+  bluetooth::hci::iso_manager::big_create_sync_params sync_params = {
+          .big_handle = big_handle,
+          .sync_handle = sync_handle,
+          .encryption = 0,
+          .broadcast_code = {},
+          .mse = 1,
+          .big_sync_timeout = 100,
+          .bis = {1},
+  };
+
+  EXPECT_CALL(hcic_interface_, BigCreateSync(big_handle, sync_handle, _, _, _, _, _)).Times(1);
+  IsoManager::GetInstance()->BigCreateSync(client_handle_, sync_params);
+
+  // Deregister callbacks to make client_cbs nullptr
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // Expect BigTerminateSync to NOT be called because status is fail
+  EXPECT_CALL(hcic_interface_, BigTerminateSync).Times(0);
+
+  // Simulate sync established event with failure
+  std::vector<uint8_t> est_buf(14 + sizeof(uint16_t));
+  uint8_t* p = est_buf.data();
+  UINT8_TO_STREAM(p, 0x01);  // Status: Fail
+  UINT8_TO_STREAM(p, big_handle);
+  UINT24_TO_STREAM(p, 0x123456);  // transport_latency_big
+  UINT8_TO_STREAM(p, 1);          // nse
+  UINT8_TO_STREAM(p, 2);          // bn
+  UINT8_TO_STREAM(p, 3);          // pto
+  UINT8_TO_STREAM(p, 4);          // irc
+  UINT16_TO_STREAM(p, 251);       // max_pdu
+  UINT16_TO_STREAM(p, 10000);     // iso_interval
+  UINT8_TO_STREAM(p, 1);          // num_bis
+  UINT16_TO_STREAM(p, 0x2000);    // bis_conn_handle
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_BIG_SYNC_EST_EVT, est_buf.data(),
+                                            est_buf.size());
+}
+
 TEST_F(IsoManagerTest, SetupIsoDataPathValid) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
@@ -2630,6 +3115,135 @@ TEST_F(IsoManagerTest, SetupIsoDataPathLateArrivingCallback) {
   uint8_t* p = buf.data();
   UINT8_TO_STREAM(p, HCI_SUCCESS);
   UINT16_TO_STREAM(p, handle);
+  std::move(iso_cb).Run(buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanup) {
+  set_com_android_bluetooth_flags_btm_multi_client_support(true);
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+  uint16_t conn_handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
+
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  params.conn_pairs.push_back({conn_handle, 1});
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  bluetooth::hci::iso_manager::iso_data_path_params path_params = kDefaultIsoDataPathParams;
+  path_params.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionIn;
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> iso_cb;
+  EXPECT_CALL(hcic_interface_, SetupIsoDataPath)
+          .WillOnce([&iso_cb](uint16_t /* conn_handle */, uint8_t /* data_path_dir */,
+                              uint8_t /* data_path_id */, uint8_t /* codec_id_format */,
+                              uint16_t /* codec_id_company */, uint16_t /* codec_id_vendor */,
+                              uint32_t /* controller_delay */,
+                              std::vector<uint8_t> /* codec_conf */,
+                              base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            iso_cb = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->SetupIsoDataPath(conn_handle, path_params);
+
+  // Deregister callbacks to make client_cbs nullptr
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // Expect RemoveIsoDataPath to be called with the correct direction (Input)
+  EXPECT_CALL(hcic_interface_,
+              RemoveIsoDataPath(conn_handle,
+                                bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionInput, _))
+          .Times(1);
+
+  ASSERT_FALSE(iso_cb.is_null());
+  std::vector<uint8_t> buf(3);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, conn_handle);
+  std::move(iso_cb).Run(buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanupBis) {
+  set_com_android_bluetooth_flags_btm_multi_client_support(true);
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  IsoManager::GetInstance()->CreateBig(client_handle_, volatile_test_big_params_evt_.big_handle,
+                                       kDefaultBigParams);
+  uint16_t conn_handle = volatile_test_big_params_evt_.conn_handles[0];
+
+  bluetooth::hci::iso_manager::iso_data_path_params path_params = kDefaultIsoDataPathParams;
+  path_params.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionOut;
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> iso_cb;
+  EXPECT_CALL(hcic_interface_, SetupIsoDataPath)
+          .WillOnce([&iso_cb](uint16_t /* conn_handle */, uint8_t /* data_path_dir */,
+                              uint8_t /* data_path_id */, uint8_t /* codec_id_format */,
+                              uint16_t /* codec_id_company */, uint16_t /* codec_id_vendor */,
+                              uint32_t /* controller_delay */,
+                              std::vector<uint8_t> /* codec_conf */,
+                              base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            iso_cb = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->SetupIsoDataPath(conn_handle, path_params);
+
+  // Deregister callbacks to make client_cbs nullptr
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // Expect RemoveIsoDataPath to be called with the correct direction (Output)
+  EXPECT_CALL(hcic_interface_,
+              RemoveIsoDataPath(conn_handle,
+                                bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionOutput, _))
+          .Times(1);
+
+  std::vector<uint8_t> buf(3);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, conn_handle);
+
+  ASSERT_FALSE(iso_cb.is_null());
+  std::move(iso_cb).Run(buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, SetupIsoDataPathMissingCallbacksCleanupFails) {
+  set_com_android_bluetooth_flags_btm_multi_client_support(true);
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
+                                       kDefaultCigParams);
+  uint16_t conn_handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
+
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  params.conn_pairs.push_back({conn_handle, 1});
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  bluetooth::hci::iso_manager::iso_data_path_params path_params = kDefaultIsoDataPathParams;
+  path_params.data_path_dir = bluetooth::hci::iso_manager::kIsoDataPathDirectionIn;
+
+  base::OnceCallback<void(uint8_t*, uint16_t)> iso_cb;
+  EXPECT_CALL(hcic_interface_, SetupIsoDataPath)
+          .WillOnce([&iso_cb](uint16_t /* conn_handle */, uint8_t /* data_path_dir */,
+                              uint8_t /* data_path_id */, uint8_t /* codec_id_format */,
+                              uint16_t /* codec_id_company */, uint16_t /* codec_id_vendor */,
+                              uint32_t /* controller_delay */,
+                              std::vector<uint8_t> /* codec_conf */,
+                              base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            iso_cb = std::move(cb);
+          });
+
+  IsoManager::GetInstance()->SetupIsoDataPath(conn_handle, path_params);
+
+  // Deregister callbacks to make client_cbs nullptr
+  IsoManager::GetInstance()->DeregisterCallbacks(client_handle_);
+
+  // Expect RemoveIsoDataPath to NOT be called because status is fail
+  EXPECT_CALL(hcic_interface_, RemoveIsoDataPath(_, _, _)).Times(0);
+
+  ASSERT_FALSE(iso_cb.is_null());
+  std::vector<uint8_t> buf(3);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, 0x01);  // Status: Fail
+  UINT16_TO_STREAM(p, conn_handle);
   std::move(iso_cb).Run(buf.data(), buf.size());
 }
 
@@ -3908,4 +4522,127 @@ TEST_F(IncomingCisTest, RemoveListenerAfterRemoteDisconnect) {
 
   // Unregister the event listener
   manager_instance_->RemoveIncomingCisEventsListener(client_handle_, test_address, cig_id, cis_id);
+}
+
+TEST_F(IncomingCisTest, DisconnectAfterDeregisterSafeCleanup) {
+  RawAddress test_address;
+  uint16_t acl_conn_handle = 1;
+  uint16_t cis_conn_handle = 2;
+  uint8_t cig_id = 1;
+  uint8_t cis_id = 2;
+
+  BtmDevice mock_btm_device;
+  mock_btm_device.ble.pseudo_addr = test_address;
+  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+
+  ASSERT_TRUE(manager_instance_->AddIncomingCisEventsListener(client_handle_, test_address, cig_id,
+                                                              cis_id));
+
+  // Simulate CIS request to associate a handle
+  std::vector<uint8_t> buf(6);
+  uint8_t* p = buf.data();
+  UINT16_TO_STREAM(p, acl_conn_handle);
+  UINT16_TO_STREAM(p, cis_conn_handle);
+  UINT8_TO_STREAM(p, cig_id);
+  UINT8_TO_STREAM(p, cis_id);
+
+  EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisRequest, _))
+          .Times(1);
+  manager_instance_->HandleHciEvent(HCI_BLE_CIS_REQ_EVT, buf.data(), buf.size());
+
+  EXPECT_CALL(hcic_interface_, AcceptCis(cis_conn_handle)).Times(1);
+  manager_instance_->AcceptIncomingCisConnection(cis_conn_handle);
+
+  /* Send CIS establish complete event */
+  std::vector<uint8_t> est_buf(28);
+  p = est_buf.data();
+  UINT8_TO_STREAM(p, HCI_SUCCESS);
+  UINT16_TO_STREAM(p, cis_conn_handle);
+  for (int i = 0; i < 25; ++i) {
+    UINT8_TO_STREAM(p, 0);
+  }
+
+  EXPECT_CALL(*cig_callbacks_,
+              OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisEstablishCmpl, _));
+  manager_instance_->HandleHciEvent(HCI_BLE_CIS_EST_EVT, est_buf.data(), est_buf.size());
+
+  // Deregister callbacks to make client_cbs null
+  manager_instance_->DeregisterCallbacks(client_handle_);
+
+  // Expect that the callback is NOT called on disconnect.
+  EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisDisconnected, _))
+          .Times(0);
+
+  // Enable the flag for safe cleanup
+  set_com_android_bluetooth_flags_btm_iso_safe_cleanup(true);
+
+  // Remote disconnects
+  uint8_t reason = 0x13;  // remote user terminated connection
+  manager_instance_->HandleDisconnect(cis_conn_handle, reason);
+}
+
+TEST_F(IsoManagerTest, RejectStrayCisRequest) {
+  RawAddress test_address;
+  uint16_t acl_conn_handle = 1;
+  uint16_t cis_conn_handle = 2;
+  uint8_t cig_id = 1;
+  uint8_t cis_id = 2;
+
+  set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
+
+  // Fake the BtmDevice for the btm_find_dev_by_handle(acl_conn_handle)
+  BtmDevice mock_btm_device;
+  mock_btm_device.ble.pseudo_addr = test_address;
+  AclHandleToMockBtmDevice = {{acl_conn_handle, mock_btm_device}};
+
+  // Expect a call to HCI interface to reject the request and simulate controller response
+  EXPECT_CALL(hcic_interface_, RejectCis(cis_conn_handle, HCI_ERR_HOST_REJECT_DEVICE, _))
+          .WillOnce([&](uint16_t cis_conn_handle, uint8_t reason,
+                        base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            std::vector<uint8_t> buf(3);
+            uint8_t* p = buf.data();
+            UINT8_TO_STREAM(p, reason);
+            UINT16_TO_STREAM(p, cis_conn_handle);
+            std::move(cb).Run(buf.data(), buf.size());
+          });
+
+  // Inject the CIS request event
+  std::vector<uint8_t> buf(6);
+  uint8_t* p = buf.data();
+  UINT16_TO_STREAM(p, acl_conn_handle);
+  UINT16_TO_STREAM(p, cis_conn_handle);
+  UINT8_TO_STREAM(p, cig_id);
+  UINT8_TO_STREAM(p, cis_id);
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_REQ_EVT, buf.data(), buf.size());
+}
+
+TEST_F(IsoManagerTest, RejectStrayCisRequestDeviceNotFound) {
+  uint16_t acl_conn_handle = 1;
+  uint16_t cis_conn_handle = 2;
+  uint8_t cig_id = 1;
+  uint8_t cis_id = 2;
+
+  set_com_android_bluetooth_flags_leaudio_peripheral_feature(true);
+
+  // Do NOT add the device to AclHandleToMockBtmDevice, making btm_find_dev_by_handle return nullptr
+
+  // Expect a call to HCI interface to reject the request and simulate controller response
+  EXPECT_CALL(hcic_interface_, RejectCis(cis_conn_handle, HCI_ERR_HOST_REJECT_DEVICE, _))
+          .WillOnce([&](uint16_t cis_conn_handle, uint8_t reason,
+                        base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
+            std::vector<uint8_t> buf(3);
+            uint8_t* p = buf.data();
+            UINT8_TO_STREAM(p, reason);
+            UINT16_TO_STREAM(p, cis_conn_handle);
+            std::move(cb).Run(buf.data(), buf.size());
+          });
+
+  // Inject the CIS request event
+  std::vector<uint8_t> buf(6);
+  uint8_t* p = buf.data();
+  UINT16_TO_STREAM(p, acl_conn_handle);
+  UINT16_TO_STREAM(p, cis_conn_handle);
+  UINT8_TO_STREAM(p, cig_id);
+  UINT8_TO_STREAM(p, cis_id);
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_REQ_EVT, buf.data(), buf.size());
 }
