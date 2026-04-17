@@ -502,18 +502,12 @@ public class RemoteDevices {
             mBondState = BluetoothDevice.BOND_NONE;
         }
 
-        /**
-         * @return the mName
-         */
         String getName() {
             synchronized (mObject) {
                 return mName;
             }
         }
 
-        /**
-         * @param name the mName to set
-         */
         @VisibleForTesting
         void setName(String name) {
             synchronized (mObject) {
@@ -529,9 +523,6 @@ public class RemoteDevices {
             mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        /**
-         * @return the mIdentityAddress
-         */
         @NonNull
         BluetoothAddress getIdentityAddress() {
             synchronized (mObject) {
@@ -539,55 +530,36 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @param identityAddress the mIdentityAddress to set
-         */
         void setIdentityAddress(String identityAddress, @AddressType int identityAddressType) {
             synchronized (mObject) {
                 this.mIdentityAddress = new BluetoothAddress(identityAddress, identityAddressType);
             }
         }
 
-        /**
-         * @return mIsConsolidated
-         */
         boolean isConsolidated() {
             synchronized (mObject) {
                 return mIsConsolidated;
             }
         }
 
-        /**
-         * @param isConsolidated the mIsConsolidated to set
-         */
         void setIsConsolidated(boolean isConsolidated) {
             synchronized (mObject) {
                 this.mIsConsolidated = isConsolidated;
             }
         }
 
-        /**
-         * @return the mClass
-         */
         int getBluetoothClass() {
             synchronized (mObject) {
                 return mBluetoothClass;
             }
         }
 
-        /**
-         * @param bluetoothClass the mBluetoothClass to set
-         */
         void setBluetoothClass(int bluetoothClass) {
             synchronized (mObject) {
                 this.mBluetoothClass = bluetoothClass;
             }
         }
 
-        /**
-         * @param transport the transport on which the connection exists
-         * @return the mConnectionHandle
-         */
         int getConnectionHandle(int transport) {
             synchronized (mObject) {
                 if (transport == TRANSPORT_AUTO) {
@@ -684,11 +656,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @param transport the transport on which the connection exists
-         * @return the current {@link LinkState} object for the given transport, or null if the
-         *     device is not connected.
-         */
         LinkState getLinkState(int transport) {
             synchronized (mObject) {
                 LinkState linkState = null;
@@ -713,9 +680,8 @@ public class RemoteDevices {
          */
         ParcelUuid[] getUuids() {
             synchronized (mObject) {
-                /* When we bond dual mode device, and discover LE and Classic services, stack would
-                 * return LE and Classic UUIDs separately, but Java apps expect them merged.
-                 */
+                // When we bond dual mode device, and discover LE and Classic services, stack would
+                // return LE and Classic UUIDs separately, but Java apps expect them merged.
                 int combinedUuidsLength =
                         (mUuidsBrEdr != null ? mUuidsBrEdr.length : 0)
                                 + (mUuidsLe != null ? mUuidsLe.length : 0);
@@ -740,36 +706,24 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return just classic transport UUIDS
-         */
         ParcelUuid[] getUuidsBrEdr() {
             synchronized (mObject) {
                 return mUuidsBrEdr;
             }
         }
 
-        /**
-         * @param uuids the mUuidsBrEdr to set
-         */
         void setUuidsBrEdr(ParcelUuid[] uuids) {
             synchronized (mObject) {
                 this.mUuidsBrEdr = uuids;
             }
         }
 
-        /**
-         * @return the mUuidsLe
-         */
         ParcelUuid[] getUuidsLe() {
             synchronized (mObject) {
                 return mUuidsLe;
             }
         }
 
-        /**
-         * @param uuids the mUuidsLe to set
-         */
         void setUuidsLe(ParcelUuid[] uuids) {
             synchronized (mObject) {
                 this.mUuidsLe = uuids;
@@ -812,54 +766,36 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mDevice
-         */
         BluetoothDevice getDevice() {
             synchronized (mObject) {
                 return mDevice;
             }
         }
 
-        /**
-         * @param device the mDevice to set
-         */
         void setDevice(BluetoothDevice device) {
             synchronized (mObject) {
                 this.mDevice = device;
             }
         }
 
-        /**
-         * @return mRssi
-         */
         short getRssi() {
             synchronized (mObject) {
                 return mRssi;
             }
         }
 
-        /**
-         * @param rssi the mRssi to set
-         */
         void setRssi(short rssi) {
             synchronized (mObject) {
                 this.mRssi = rssi;
             }
         }
 
-        /**
-         * @return mDeviceType
-         */
         int getDeviceType() {
             synchronized (mObject) {
                 return mDeviceType;
             }
         }
 
-        /**
-         * @param deviceType the mDeviceType to set
-         */
         @VisibleForTesting
         void setDeviceType(int deviceType) {
             synchronized (mObject) {
@@ -867,18 +803,12 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mAlias
-         */
         String getAlias() {
             synchronized (mObject) {
                 return mAlias;
             }
         }
 
-        /**
-         * @param alias the alias to set
-         */
         void setAlias(String alias) {
             synchronized (mObject) {
                 this.mAlias = alias;
@@ -895,9 +825,6 @@ public class RemoteDevices {
             mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 
-        /**
-         * @param newBondState the mBondState to set
-         */
         void setBondState(int newBondState) {
             synchronized (mObject) {
                 this.mBondState = newBondState;
@@ -927,9 +854,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mBondState
-         */
         int getBondState() {
             synchronized (mObject) {
                 return mBondState;
@@ -944,9 +868,6 @@ public class RemoteDevices {
             return isBonding() || getBondState() == BluetoothDevice.BOND_BONDED;
         }
 
-        /**
-         * @param isBondingInitiatedLocally whether bonding is initiated locally
-         */
         void setBondingInitiatedLocally(boolean isBondingInitiatedLocally) {
             synchronized (mObject) {
                 if (isBondingInitiatedLocally) {
@@ -957,27 +878,18 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mBondingInitiator
-         */
         int getBondingInitiator() {
             synchronized (mObject) {
                 return mBondingInitiator;
             }
         }
 
-        /**
-         * @return whether the current bonding attempt is initiated locally
-         */
         boolean isBondingInitiatedLocally() {
             synchronized (mObject) {
                 return mBondingInitiator == BONDING_INITIATOR_LOCAL;
             }
         }
 
-        /**
-         * @return mBatteryLevel
-         */
         int getBatteryLevel() {
             synchronized (mObject) {
                 if (mBatteryLevelFromBatteryService != BATTERY_LEVEL_UNKNOWN) {
@@ -992,17 +904,10 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @param hfpBatteryIndicator is set to true based on the HF battery indicator support
-         *     received from AT+BIND command and set to false in disconnect path.
-         */
         void setHfpBatteryIndicatorStatus(boolean hfpBatteryIndicator) {
             this.mHfpBatteryIndicator = hfpBatteryIndicator;
         }
 
-        /**
-         * @return mHfpBatteryIndicator
-         */
         boolean isHfpBatteryIndicatorEnabled() {
             return mHfpBatteryIndicator;
         }
@@ -1033,18 +938,12 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mIsCoordinatedSetMember
-         */
         boolean isCoordinatedSetMember() {
             synchronized (mObject) {
                 return mIsCoordinatedSetMember;
             }
         }
 
-        /**
-         * @param isCoordinatedSetMember the mIsCoordinatedSetMember to set
-         */
         void setIsCoordinatedSetMember(boolean isCoordinatedSetMember) {
             if (!Config.isProfileSupported(BluetoothProfile.CSIP_SET_COORDINATOR)) {
                 debugLog("CSIP is not supported");
@@ -1055,9 +954,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mAshaCapability
-         */
         int getAshaCapability() {
             synchronized (mObject) {
                 return mAshaCapability;
@@ -1070,9 +966,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mAshaTruncatedHiSyncId
-         */
         int getAshaTruncatedHiSyncId() {
             synchronized (mObject) {
                 return mAshaTruncatedHiSyncId;
@@ -1101,9 +994,6 @@ public class RemoteDevices {
                     mModelName.getBytes(StandardCharsets.UTF_8));
         }
 
-        /**
-         * @return the mModelName
-         */
         String getModelName() {
             synchronized (mObject) {
                 return mModelName;
@@ -1116,9 +1006,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mOnHeadDetectionEnabledState
-         */
         int getOnHeadDetectionEnabledState() {
             synchronized (mObject) {
                 return mOnHeadDetectionEnabledState;
@@ -1131,9 +1018,6 @@ public class RemoteDevices {
             }
         }
 
-        /**
-         * @return the mOnHeadDetectionState
-         */
         int getOnHeadDetectionState() {
             synchronized (mObject) {
                 return mOnHeadDetectionState;
