@@ -239,28 +239,6 @@ class GattServerManagerTest {
     }
 
     @Test
-    fun serverSetPreferredPhy() {
-        val txPhy = 2
-        val rxPhy = 1
-        val phyOptions = 3
-        register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
-        onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
-
-        serverManager.serverSetPreferredPhy(gattServerCallback, device, txPhy, rxPhy, phyOptions)
-        verify(nativeInterface)
-            .gattServerSetPreferredPhy(SERVER_IF, device, txPhy, rxPhy, phyOptions)
-    }
-
-    @Test
-    fun serverReadPhy() {
-        register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
-        onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
-
-        serverManager.serverReadPhy(gattServerCallback, device)
-        verify(nativeInterface).gattServerReadPhy(SERVER_IF, device)
-    }
-
-    @Test
     fun serverReadCharacteristic_AppAndCharacteristicExist_requestSentToApp() {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)

@@ -27,6 +27,7 @@ class GattNativeCallback(
     adapterService: AdapterService,
     internal val gatt: GattService,
     internal val gattServer: GattServerManager,
+    internal val leConnection: LeConnectionManager,
 ) : NativeCallback(adapterService) {
 
     fun onClientRegistered(status: Int, clientIf: Int, uuidMsb: Long, uuidLsb: Long) = post {
@@ -43,75 +44,7 @@ class GattNativeCallback(
             onDisconnectedFromNative(clientIf, connId, transport, status, getDevice(address))
         }
 
-    fun onClientPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) = post {
-        onClientPhyUpdateFromNative(connId, txPhy, rxPhy, status)
-    }
-
-    fun onClientPhyRead(clientIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) =
-        post {
-            onClientPhyReadFromNative(clientIf, getDevice(address), txPhy, rxPhy, status)
-        }
-
-    fun onClientConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) =
-        post {
-            onClientConnUpdateFromNative(connId, interval, latency, timeout, status)
-        }
-
     fun onServiceChanged(connId: Int) = post { onServiceChangedFromNative(connId) }
-
-    fun onClientSubrateChange(
-        connId: Int,
-        subrateFactor: Int,
-        latency: Int,
-        contNum: Int,
-        timeout: Int,
-        subrateMode: Int,
-        status: Int,
-    ) = post {
-        onClientSubrateChangeFromNative(
-            connId,
-            subrateFactor,
-            latency,
-            contNum,
-            timeout,
-            subrateMode,
-            status,
-        )
-    }
-
-    fun onServerPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) = serverPost {
-        onServerPhyUpdateFromNative(connId, txPhy, rxPhy, status)
-    }
-
-    fun onServerPhyRead(serverIf: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) =
-        serverPost {
-            onServerPhyReadFromNative(serverIf, getDevice(address), txPhy, rxPhy, status)
-        }
-
-    fun onServerConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) =
-        serverPost {
-            onServerConnUpdateFromNative(connId, interval, latency, timeout, status)
-        }
-
-    fun onServerSubrateChange(
-        connId: Int,
-        subrateFactor: Int,
-        latency: Int,
-        contNum: Int,
-        timeout: Int,
-        subrateMode: Int,
-        status: Int,
-    ) = serverPost {
-        onServerSubrateChangeFromNative(
-            connId,
-            subrateFactor,
-            latency,
-            contNum,
-            timeout,
-            subrateMode,
-            status,
-        )
-    }
 
     fun getSampleGattDbElement() = GattDbElement()
 
@@ -146,10 +79,6 @@ class GattNativeCallback(
 
     fun onWriteDescriptor(connId: Int, status: Int, handle: Int, data: ByteArray) = post {
         onWriteDescriptorFromNative(connId, status, handle, data)
-    }
-
-    fun onReadRemoteRssi(clientIf: Int, address: String, rssi: Int, status: Int) = post {
-        onReadRemoteRssiFromNative(clientIf, getDevice(address), rssi, status)
     }
 
     fun onConfigureMTU(connId: Int, status: Int, mtu: Int) = post {
@@ -293,6 +222,39 @@ class GattNativeCallback(
     fun onServerCharacteristicsUnoffloaded(connId: Int, sessionId: Int, status: Int) = serverPost {
         onServerCharacteristicsUnoffloadedFromNative(connId, sessionId, status)
     }
+
+    // LE Connection callbacks
+
+    fun onPhyUpdate(connId: Int, txPhy: Int, rxPhy: Int, status: Int) = leConnectionPost {
+        onPhyUpdate(connId, txPhy, rxPhy, status)
+    }
+
+    fun onPhyRead(appId: Int, address: String, txPhy: Int, rxPhy: Int, status: Int) =
+        leConnectionPost {
+            onPhyRead(appId, getDevice(address), txPhy, rxPhy, status)
+        }
+
+    fun onConnUpdate(connId: Int, interval: Int, latency: Int, timeout: Int, status: Int) =
+        leConnectionPost {
+            onConnUpdate(connId, interval, latency, timeout, status)
+        }
+
+    fun onSubrateChange(
+        connId: Int,
+        subrateFactor: Int,
+        latency: Int,
+        contNum: Int,
+        timeout: Int,
+        subrateMode: Int,
+        status: Int,
+    ) = leConnectionPost {
+        onSubrateChange(connId, subrateFactor, latency, contNum, timeout, subrateMode, status)
+    }
+
+    fun onReadRemoteRssi(clientIf: Int, address: String, rssi: Int, status: Int) =
+        leConnectionPost {
+            onReadRemoteRssi(clientIf, getDevice(address), rssi, status)
+        }
 }
 
 private fun GattNativeCallback.post(block: GattService.() -> Unit) {
@@ -301,4 +263,8 @@ private fun GattNativeCallback.post(block: GattService.() -> Unit) {
 
 private fun GattNativeCallback.serverPost(block: GattServerManager.() -> Unit) {
     gatt.doOnGattThread { gattServer.block() }
+}
+
+private fun GattNativeCallback.leConnectionPost(block: LeConnectionManager.() -> Unit) {
+    gatt.doOnGattThread { leConnection.block() }
 }

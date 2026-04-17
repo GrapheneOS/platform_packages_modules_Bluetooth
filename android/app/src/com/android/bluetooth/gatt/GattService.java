@@ -39,7 +39,6 @@ import static com.android.bluetooth.gatt.GattUtil.isHidCharUuid;
 import static com.android.bluetooth.gatt.GattUtil.isHidSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.isLeAudioSrvcUuid;
 import static com.android.bluetooth.gatt.GattUtil.statusToString;
-import static com.android.bluetooth.gatt.GattUtil.translateHciCode;
 import static com.android.bluetooth.util.AttributionSourceUtils.getLastAttributionTag;
 
 import static java.util.Objects.requireNonNull;
@@ -64,21 +63,17 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.SystemProperties;
 import android.provider.Settings;
 import android.sysprop.BluetoothProperties;
-import android.util.ArraySet;
 import android.util.Log;
 
 import com.android.bluetooth.ActionOnDeathRecipient;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AbstractionLayer;
 import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.btservice.CompanionManager;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.util.Text;
-import com.android.bluetooth.util.TimeProvider;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 
@@ -90,7 +85,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -107,37 +101,6 @@ public class GattService extends ProfileService {
 
     private static final long RUN_SYNC_WAIT_TIME_MS = 2000L;
 
-    private final int[] mSubrateHighParameters;
-    private final int[] mSubrateBalancedParameters;
-    private final int[] mSubrateLowParameters;
-    private final int[] mSubrateOffParameters;
-
-    private static final int GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX = 0;
-    private static final int GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX = 1;
-    private static final int GATT_SUBRATE_LATENCY_INDEX = 2;
-    private static final int GATT_SUBRATE_CONT_NUM_INDEX = 3;
-
-    private static final int SUBRATE_HIGH_MODE_SUBRATE_MIN_DEFAULT = 2;
-    private static final int SUBRATE_HIGH_MODE_SUBRATE_MAX_DEFAULT = 4;
-    private static final int SUBRATE_HIGH_MODE_LATENCY_DEFAULT = 0;
-    private static final int SUBRATE_HIGH_MODE_CONT_NUM_DEFAULT = 1;
-
-    private static final int SUBRATE_BALANCED_MODE_SUBRATE_MIN_DEFAULT = 5;
-    private static final int SUBRATE_BALANCED_MODE_SUBRATE_MAX_DEFAULT = 7;
-    private static final int SUBRATE_BALANCED_MODE_LATENCY_DEFAULT = 0;
-    private static final int SUBRATE_BALANCED_MODE_CONT_NUM_DEFAULT = 4;
-
-    private static final int SUBRATE_LOW_MODE_SUBRATE_MIN_DEFAULT = 8;
-    private static final int SUBRATE_LOW_MODE_SUBRATE_MAX_DEFAULT = 10;
-    private static final int SUBRATE_LOW_MODE_LATENCY_DEFAULT = 0;
-    private static final int SUBRATE_LOW_MODE_CONT_NUM_DEFAULT = 6;
-
-    // Remote RSSI read throttle time
-    private static final String RSSI_READ_THROTTLE_MS =
-            "bluetooth.ble.rssi_read_throttle_ms.config";
-
-    private static final int RSSI_READ_THROTTLE_MS_DEFAULT = 75;
-    @VisibleForTesting static final int RSSI_READ_THROTTLE_MS_MAX = 200;
     @VisibleForTesting static final int GATT_CLIENT_LIMIT_PER_APP = 32;
 
     /** List of our registered clients. */
@@ -159,21 +122,10 @@ public class GattService extends ProfileService {
 
     private final Map<BluetoothDevice, Integer> mCachedPeripheralLatency = new HashMap<>();
 
-    /** Record data class for RSSI caching */
-    record RssiCacheEntry(long readTimeStamp, int rssi) {}
-
-    /** HashMap used for storing RSSI cache entries */
-    @VisibleForTesting final Map<String, RssiCacheEntry> mRssiCache = new HashMap<>();
-
-    /** A remote device RSSI read is requested, null if none */
-    private BluetoothDevice mPendingRssiDevice;
-
-    /** Set of clients requesting RSSI */
-    @VisibleForTesting final Set<Integer> mClientsPendingRssi = new ArraySet<>();
-
     private final CompanionDeviceManager mCompanionDeviceManager;
     private final GattServerManager mServerManager;
     private final GattNativeInterface mNativeInterface;
+    private final LeConnectionManager mLeConnectionManager;
     // TODO(b/449681465) Remove @Nullable on flag cleanup
     @Nullable private final HandlerThread mGattThread;
     @Nullable private final Looper mGattLooper;
@@ -182,9 +134,7 @@ public class GattService extends ProfileService {
     @Nullable private final HandlerThread mHandlerThread;
     private final AdvertiseManager mAdvertiseManager;
     private final DistanceMeasurementManager mDistanceMeasurementManager;
-    private final TimeProvider mTimeProvider;
     private final GattMetricsReporter mMetricsReporter;
-    @VisibleForTesting int mRssiReadThrottleMs;
 
     public GattService(
             AdapterService adapterService,
@@ -200,8 +150,7 @@ public class GattService extends ProfileService {
                 new ContextMap<>() /* mClientMap */,
                 new HashSet<>() /* mReliableQueue */,
                 companionDeviceManager,
-                null,
-                TimeProvider.getSystemClock());
+                null);
     }
 
     @VisibleForTesting
@@ -213,20 +162,22 @@ public class GattService extends ProfileService {
             ContextMap<IBluetoothGattCallback> clientMap,
             Set<BluetoothDevice> reliableQueue,
             CompanionDeviceManager companionDeviceManager,
-            @Nullable Looper gattLooper,
-            TimeProvider timeProvider) {
+            @Nullable Looper gattLooper) {
         super(BluetoothProfile.GATT, adapterService);
         mClientMap = requireNonNull(clientMap);
         mReliableQueue = requireNonNull(reliableQueue);
         mCompanionDeviceManager = companionDeviceManager;
-        mTimeProvider = timeProvider;
         mMetricsReporter = new GattMetricsReporter(getProfileId(), adapterService);
 
         Settings.Global.putInt(
                 getContentResolver(), "bluetooth_sanitized_exposure_notification_supported", 1);
 
         mServerManager = new GattServerManager(getAdapterService(), this, mMetricsReporter);
-        var nativeCallback = new GattNativeCallback(getAdapterService(), this, mServerManager);
+        mLeConnectionManager = new LeConnectionManager(getAdapterService(), this, mServerManager);
+
+        var nativeCallback =
+                new GattNativeCallback(
+                        getAdapterService(), this, mServerManager, mLeConnectionManager);
         mNativeInterface =
                 requireNonNullElseGet(
                         nativeInterface, () -> new GattNativeInterface(nativeCallback));
@@ -253,60 +204,9 @@ public class GattService extends ProfileService {
                 new AdvertiseManager(
                         getAdapterService(), this, advertiseManagerNativeInterface, looper);
 
-        mRssiReadThrottleMs =
-                SystemProperties.getInt(RSSI_READ_THROTTLE_MS, RSSI_READ_THROTTLE_MS_DEFAULT);
-        if (mRssiReadThrottleMs > RSSI_READ_THROTTLE_MS_MAX) {
-            Log.w(
-                    TAG,
-                    "RSSI read throttle ms exceeds max"
-                            + (", clipping to max: " + RSSI_READ_THROTTLE_MS_MAX + "ms"));
-            mRssiReadThrottleMs = RSSI_READ_THROTTLE_MS_MAX;
-        }
-
         mDistanceMeasurementManager =
                 new DistanceMeasurementManager(
                         getAdapterService(), this, distanceMeasurementNativeInterface, looper);
-
-        mSubrateLowParameters =
-                new int[] {
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_low_min_subrate.config",
-                            SUBRATE_LOW_MODE_SUBRATE_MIN_DEFAULT),
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_low_max_subrate.config",
-                            SUBRATE_LOW_MODE_SUBRATE_MAX_DEFAULT),
-                    SUBRATE_LOW_MODE_LATENCY_DEFAULT,
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_low_cont_number.config",
-                            SUBRATE_LOW_MODE_CONT_NUM_DEFAULT),
-                };
-        mSubrateBalancedParameters =
-                new int[] {
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_balanced_min_subrate.config",
-                            SUBRATE_BALANCED_MODE_SUBRATE_MIN_DEFAULT),
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_balanced_max_subrate.config",
-                            SUBRATE_BALANCED_MODE_SUBRATE_MAX_DEFAULT),
-                    SUBRATE_BALANCED_MODE_LATENCY_DEFAULT,
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_balanced_cont_number.config",
-                            SUBRATE_BALANCED_MODE_CONT_NUM_DEFAULT),
-                };
-        mSubrateHighParameters =
-                new int[] {
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_high_min_subrate.config",
-                            SUBRATE_HIGH_MODE_SUBRATE_MIN_DEFAULT),
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_high_max_subrate.config",
-                            SUBRATE_HIGH_MODE_SUBRATE_MAX_DEFAULT),
-                    SUBRATE_HIGH_MODE_LATENCY_DEFAULT,
-                    SystemProperties.getInt(
-                            "bluetooth.ble.client.subrate_mode_high_cont_number.config",
-                            SUBRATE_HIGH_MODE_CONT_NUM_DEFAULT),
-                };
-        mSubrateOffParameters = new int[] {1, 1, 0, 0};
     }
 
     public static boolean isEnabled() {
@@ -330,8 +230,7 @@ public class GattService extends ProfileService {
                     mClientMap.clear();
                     mRestrictedHandles.clear();
                     mServerManager.cleanup();
-                    mRssiCache.clear();
-                    mClientsPendingRssi.clear();
+                    mLeConnectionManager.cleanup();
                     mReliableQueue.clear();
                     mNativeInterface.cleanup();
                     mAdvertiseManager.cleanup();
@@ -392,6 +291,10 @@ public class GattService extends ProfileService {
 
     GattNativeInterface getNativeInterface() {
         return mNativeInterface;
+    }
+
+    public LeConnectionManager getLeConnectionManager() {
+        return mLeConnectionManager;
     }
 
     /**************************************************************************
@@ -517,66 +420,6 @@ public class GattService extends ProfileService {
         mMetricsReporter.logDisconnectSuccess(device, app.getUid());
     }
 
-    void onClientPhyUpdateFromNative(int connId, int txPhy, int rxPhy, int status) {
-        enforceGattThread();
-        Log.d(TAG, "onClientPhyUpdate(): connId=" + connId + ", status=" + statusToString(status));
-
-        final var device = mClientMap.deviceByConnId(connId);
-        if (device == null) {
-            return;
-        }
-
-        var app = mClientMap.getByConnId(connId);
-        if (app == null) {
-            return;
-        }
-
-        callbackToApp(() -> app.getCallback().onPhyUpdate(device, txPhy, rxPhy, status));
-    }
-
-    void onClientPhyReadFromNative(
-            int clientIf, BluetoothDevice device, int txPhy, int rxPhy, int status) {
-        enforceGattThread();
-        Log.d(
-                TAG,
-                ("onClientPhyRead(): clientIf=" + clientIf + ", device=" + device)
-                        + (", status=" + statusToString(status)));
-
-        final var connId = getFirstConnectionIdForDevice(clientIf, device);
-        if (connId == null) {
-            Log.d(TAG, "onClientPhyRead(): no connection to " + device);
-            return;
-        }
-
-        var app = mClientMap.getByConnId(connId);
-        if (app == null) {
-            return;
-        }
-
-        callbackToApp(() -> app.getCallback().onPhyRead(device, txPhy, rxPhy, status));
-    }
-
-    void onClientConnUpdateFromNative(
-            int connId, int interval, int latency, int timeout, int status) {
-        enforceGattThread();
-        Log.d(TAG, "onClientConnUpdate(): connId=" + connId + ", status=" + statusToString(status));
-
-        final var device = mClientMap.deviceByConnId(connId);
-        if (device == null) {
-            return;
-        }
-
-        var app = mClientMap.getByConnId(connId);
-        if (app == null) {
-            return;
-        }
-        mCachedPeripheralLatency.put(device, latency); // cache new peripheral latency
-        callbackToApp(
-                () ->
-                        app.getCallback()
-                                .onConnectionUpdated(device, interval, latency, timeout, status));
-    }
-
     void onServiceChangedFromNative(int connId) {
         enforceGattThread();
         Log.d(TAG, "onServiceChanged(): connId=" + connId);
@@ -592,46 +435,6 @@ public class GattService extends ProfileService {
         }
 
         callbackToApp(() -> app.getCallback().onServiceChanged(device));
-    }
-
-    void onClientSubrateChangeFromNative(
-            int connId,
-            int subrateFactor,
-            int latency,
-            int contNum,
-            int timeout,
-            int mode,
-            int status) {
-        enforceGattThread();
-        Log.d(
-                TAG,
-                "onClientSubrateChange(): connId=" + connId + ", status=" + statusToString(status));
-
-        int subrateMode;
-
-        final var device = mClientMap.deviceByConnId(connId);
-        if (device == null) {
-            return;
-        }
-
-        var app = mClientMap.getByConnId(connId);
-        if (app == null) {
-            return;
-        }
-
-        if (status == BluetoothStatusCodes.SUCCESS) {
-            if (Flags.leSubrateManager()) {
-                subrateMode = updateGattSubratingMode(mode);
-            } else {
-                subrateMode = verifyGattSubratingMode(device, subrateFactor, latency, contNum);
-            }
-        } else {
-            subrateMode = BluetoothGatt.SUBRATE_MODE_NOT_UPDATED;
-        }
-        callbackToApp(
-                () ->
-                        app.getCallback()
-                                .onSubrateChange(device, subrateMode, translateHciCode(status)));
     }
 
     void onGetGattDbFromNative(int connId, List<GattDbElement> db) {
@@ -821,54 +624,6 @@ public class GattService extends ProfileService {
         callbackToApp(() -> app.getCallback().onDescriptorWrite(device, status, handle, data));
     }
 
-    void onReadRemoteRssiFromNative(int clientIf, BluetoothDevice device, int rssi, int status) {
-        enforceGattThread();
-        Log.d(
-                TAG,
-                ("onReadRemoteRssi(): clientIf=" + clientIf + ", device=" + device)
-                        + (", rssi=" + rssi + ", status=" + statusToString(status)));
-
-        if (Flags.supportMultipleReadRssi()) {
-            // TODO(b/449681465): Remove synchronized when the flag is removed.
-            synchronized (mClientsPendingRssi) {
-                if (!Objects.equals(mPendingRssiDevice, device)) {
-                    Log.w(TAG, "Getting unexpected RSSI callback. requested=" + mPendingRssiDevice);
-                }
-                mPendingRssiDevice = null;
-                if (!mClientsPendingRssi.contains(clientIf)) {
-                    return;
-                }
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    Log.d(TAG, "onReadRemoteRssi(): Putting timestamp and rssi into cache");
-                    mRssiCache.put(
-                            device.getAddress(),
-                            new RssiCacheEntry(mTimeProvider.elapsedRealtime(), rssi));
-                }
-
-                for (int client : mClientsPendingRssi) {
-                    var app = mClientMap.getById(client);
-                    if (app == null) {
-                        continue;
-                    }
-                    callbackToApp(() -> app.getCallback().onReadRemoteRssi(device, rssi, status));
-                }
-                mClientsPendingRssi.clear();
-            }
-        } else {
-            var app = mClientMap.getById(clientIf);
-            if (app == null) {
-                return;
-            }
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                Log.d(TAG, "onReadRemoteRssi(): Putting timestamp and rssi into cache");
-                mRssiCache.put(
-                        device.getAddress(),
-                        new RssiCacheEntry(mTimeProvider.elapsedRealtime(), rssi));
-            }
-
-            callbackToApp(() -> app.getCallback().onReadRemoteRssi(device, rssi, status));
-        }
-    }
 
     void onConfigureMTUFromNative(int connId, int status, int mtu) {
         enforceGattThread();
@@ -1166,47 +921,6 @@ public class GattService extends ProfileService {
         mNativeInterface.gattClientDisconnect(clientIf, device, connId != null ? connId : 0);
     }
 
-    void clientSetPreferredPhy(
-            IBluetoothGattCallback callback,
-            BluetoothDevice device,
-            int txPhy,
-            int rxPhy,
-            int phyOptions) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "clientSetPreferredPhy(" + callback + "): App not registered");
-            return;
-        }
-        final var clientIf = clientApp.getId();
-        final var connId = getFirstConnectionIdForDevice(clientIf, device);
-        if (connId == null) {
-            Log.d(TAG, "clientSetPreferredPhy(): No connection to " + device);
-            return;
-        }
-
-        Log.d(TAG, "clientSetPreferredPhy(): device=" + device + ", connId=" + connId);
-        mNativeInterface.gattClientSetPreferredPhy(clientIf, device, txPhy, rxPhy, phyOptions);
-    }
-
-    void clientReadPhy(IBluetoothGattCallback callback, BluetoothDevice device) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "clientReadPhy(" + callback + "): App not registered");
-            return;
-        }
-        final var clientIf = clientApp.getId();
-        final var connId = getFirstConnectionIdForDevice(clientIf, device);
-        if (connId == null) {
-            Log.d(TAG, "clientReadPhy(): No connection to " + device);
-            return;
-        }
-
-        Log.d(TAG, "clientReadPhy(): Device=" + device + ", connId=" + connId);
-        mNativeInterface.gattClientReadPhy(clientIf, device);
-    }
-
     void refreshDevice(IBluetoothGattCallback callback, BluetoothDevice device) {
         enforceGattThread();
         var clientApp = mClientMap.getByCallbackId(callback);
@@ -1430,50 +1144,6 @@ public class GattService extends ProfileService {
         mNativeInterface.gattClientRegisterForNotifications(clientIf, device, handle, enable);
     }
 
-    boolean readRemoteRssi(IBluetoothGattCallback callback, BluetoothDevice device) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "readRemoteRssi(" + callback + "): App not registered");
-            return false;
-        }
-        final var clientIf = clientApp.getId();
-        Log.d(TAG, "readRemoteRssi(): device=" + device);
-        if (mRssiReadThrottleMs > 0) {
-            final var entry = mRssiCache.get(device.getAddress());
-            if (entry != null
-                    && (mTimeProvider.elapsedRealtime() - entry.readTimeStamp)
-                            < mRssiReadThrottleMs) {
-                Log.d(TAG, "readRemoteRssi(): Rssi value found in cache, returning to callback");
-                callbackToApp(
-                        () ->
-                                clientApp
-                                        .getCallback()
-                                        .onReadRemoteRssi(
-                                                device, entry.rssi, BluetoothGatt.GATT_SUCCESS));
-                return true;
-            }
-        }
-        if (Flags.supportMultipleReadRssi()) {
-            // TODO(b/449681465): Remove synchronized when the flag is removed.
-            synchronized (mClientsPendingRssi) {
-                if (mClientsPendingRssi.isEmpty()) {
-                    mPendingRssiDevice = device;
-                    mNativeInterface.gattClientReadRemoteRssi(clientIf, device);
-                }
-                // The controller is reading the RSSI of another device.
-                if (!Objects.equals(mPendingRssiDevice, device)) {
-                    Log.d(TAG, "Ignore RSSI request because it's busy.");
-                    return false;
-                } else {
-                    mClientsPendingRssi.add(clientIf);
-                }
-            }
-        } else {
-            mNativeInterface.gattClientReadRemoteRssi(clientIf, device);
-        }
-        return true;
-    }
 
     void configureMTU(IBluetoothGattCallback callback, BluetoothDevice device, int mtu) {
         enforceGattThread();
@@ -1492,121 +1162,11 @@ public class GattService extends ProfileService {
         }
     }
 
-    void connectionParameterUpdate(
-            IBluetoothGattCallback callback, BluetoothDevice device, int connectionPriority) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "connectionParameterUpdate(" + callback + "): App not registered");
-            return;
-        }
-        final var clientIf = clientApp.getId();
-        final var companionManager = getAdapterService().getCompanionManager();
-        final int minInterval =
-                companionManager.getGattConnParameters(
-                        device, CompanionManager.GATT_CONN_INTERVAL_MIN, connectionPriority);
-        final int maxInterval =
-                companionManager.getGattConnParameters(
-                        device, CompanionManager.GATT_CONN_INTERVAL_MAX, connectionPriority);
-        // Peripheral latency
-        final int latency =
-                companionManager.getGattConnParameters(
-                        device, CompanionManager.GATT_CONN_LATENCY, connectionPriority);
 
-        final int timeout = companionManager.getGattSupervisionTimeout(device);
-        Log.d(
-                TAG,
-                ("connectionParameterUpdate(): device=" + device + ", params=" + connectionPriority)
-                        + (", interval=" + minInterval + "/" + maxInterval)
-                        + (", timeout=" + timeout));
 
-        mNativeInterface.gattConnectionParameterUpdate(
-                clientIf, device, minInterval, maxInterval, latency, timeout, 0, 0);
-    }
 
-    void leConnectionUpdate(
-            IBluetoothGattCallback callback,
-            BluetoothDevice device,
-            int minInterval,
-            int maxInterval,
-            int peripheralLatency,
-            int supervisionTimeout,
-            int minConnectionEventLen,
-            int maxConnectionEventLen) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "leConnectionUpdate(" + callback + "): App not registered");
-            return;
-        }
-        final var clientIf = clientApp.getId();
-        Log.d(
-                TAG,
-                ("leConnectionUpdate(): device=" + device)
-                        + (", intervals=" + minInterval + "/" + maxInterval)
-                        + (", latency=" + peripheralLatency)
-                        + (", timeout=" + supervisionTimeout + "msec")
-                        + (", min_ce=" + minConnectionEventLen)
-                        + (", max_ce=" + maxConnectionEventLen));
 
-        mNativeInterface.gattConnectionParameterUpdate(
-                clientIf,
-                device,
-                minInterval,
-                maxInterval,
-                peripheralLatency,
-                supervisionTimeout,
-                minConnectionEventLen,
-                maxConnectionEventLen);
-    }
 
-    int subrateModeRequest(
-            IBluetoothGattCallback callback, BluetoothDevice device, int subrateMode) {
-        enforceGattThread();
-        var clientApp = mClientMap.getByCallbackId(callback);
-        if (clientApp == null) {
-            Log.w(TAG, "subrateModeRequest(" + callback + "): App not registered");
-            return BluetoothStatusCodes.ERROR_CALLBACK_NOT_REGISTERED;
-        }
-        final var clientIf = clientApp.getId();
-
-        int subrateMin =
-                getGattSubratingParameters(GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX, subrateMode);
-        int subrateMax =
-                getGattSubratingParameters(GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX, subrateMode);
-        int contNumber = getGattSubratingParameters(GATT_SUBRATE_CONT_NUM_INDEX, subrateMode);
-        int maxLatency = getGattSubratingParameters(GATT_SUBRATE_LATENCY_INDEX, subrateMode);
-
-        // Restore to cached Peripheral Latency
-        if (subrateMode == BluetoothGatt.SUBRATE_MODE_OFF) {
-            maxLatency = mCachedPeripheralLatency.getOrDefault(device, 0);
-        }
-
-        final int supervisionTimeout =
-                getAdapterService().getCompanionManager().getGattSupervisionTimeout(device);
-
-        // Confirm flag config
-        if (Flags.leSubrateManager()) {
-            Log.d(TAG, ("subrateModeRequest(" + device + ", " + subrateMode + ") - "));
-            return mNativeInterface.gattSubrateModeRequest(clientIf, device, subrateMode);
-        } else {
-            Log.d(
-                    TAG,
-                    ("subrateModeRequest(" + device + ", " + subrateMode + "): ")
-                            + (" subrate min/max=" + subrateMin + "/" + subrateMax)
-                            + (", maxLatency=" + maxLatency + ", continuationNumber=" + contNumber)
-                            + (", timeout=" + supervisionTimeout));
-
-            return mNativeInterface.gattSubrateRequest(
-                    clientIf,
-                    device,
-                    subrateMin,
-                    subrateMax,
-                    maxLatency,
-                    contNumber,
-                    supervisionTimeout);
-        }
-    }
 
     private boolean shouldBlockMessaging(BluetoothDevice device) {
         if (Flags.checkMapclientConnectionPolicyForAncs()) {
@@ -1632,79 +1192,9 @@ public class GattService extends ProfileService {
     }
 
     private int getDeviceType(BluetoothDevice device) {
-        int type = mNativeInterface.gattClientGetDeviceType(device);
+        int type = mNativeInterface.getDeviceType(device);
         Log.d(TAG, "getDeviceType(): device=" + device + ", type=" + type);
         return type;
-    }
-
-    /**
-     * Updates the GATT connection subrating mode of the device
-     *
-     * @param subrateMode for this LE connection.
-     * @return the connection subrating priority in integer defined in GATT framework
-     */
-    int updateGattSubratingMode(int subrateMode) {
-        int returnSubrateMode = BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE;
-        if (subrateMode <= BluetoothGatt.SUBRATE_MODE_HIGH) returnSubrateMode = subrateMode;
-        return returnSubrateMode;
-    }
-
-    /**
-     * Verifies the GATT connection subrating parameters of the device
-     *
-     * @param subrateFactor for this LE connection.
-     * @param latency Worker latency for this LE connection in number of connection events.
-     * @param contNum Continuation Number for this LE connection.
-     * @return the connection subrating priority in integer
-     */
-    int verifyGattSubratingMode(
-            BluetoothDevice device, int subrateFactor, int latency, int contNum) {
-        int returnSubrateMode = BluetoothGatt.SUBRATE_MODE_SYSTEM_UPDATE;
-        if (mSubrateLowParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX] <= subrateFactor
-                && subrateFactor <= mSubrateLowParameters[GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX]
-                && latency == mSubrateLowParameters[GATT_SUBRATE_LATENCY_INDEX]
-                && contNum <= mSubrateLowParameters[GATT_SUBRATE_CONT_NUM_INDEX]) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_LOW;
-        }
-        if (mSubrateBalancedParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX] <= subrateFactor
-                && subrateFactor
-                        <= mSubrateBalancedParameters[GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX]
-                && latency == mSubrateBalancedParameters[GATT_SUBRATE_LATENCY_INDEX]
-                && contNum <= mSubrateBalancedParameters[GATT_SUBRATE_CONT_NUM_INDEX]) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_BALANCED;
-        }
-        if (mSubrateHighParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX] <= subrateFactor
-                && subrateFactor <= mSubrateHighParameters[GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX]
-                && latency == mSubrateHighParameters[GATT_SUBRATE_LATENCY_INDEX]
-                && contNum <= mSubrateHighParameters[GATT_SUBRATE_CONT_NUM_INDEX]) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_HIGH;
-        }
-        if (mSubrateOffParameters[GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX] == subrateFactor
-                && subrateFactor == mSubrateOffParameters[GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX]
-                && latency == mCachedPeripheralLatency.getOrDefault(device, 0)
-                && contNum == mSubrateOffParameters[GATT_SUBRATE_CONT_NUM_INDEX]) {
-            returnSubrateMode = BluetoothGatt.SUBRATE_MODE_OFF;
-        }
-        return returnSubrateMode;
-    }
-
-    /**
-     * Gets the GATT connection subrating mode of the device
-     *
-     * @param type type of the parameter, can be GATT_SUBRATE_MIN_SUBRATE_FACTOR_INDEX,
-     *     GATT_SUBRATE_MAX_SUBRATE_FACTOR_INDEX, GATT_SUBRATE_LATENCY_INDEX or
-     *     GATT_SUBRATE_CONT_NUM_INDEX
-     * @param mode the priority of the connection, can be BluetoothGatt.SUBRATE_MODE_HIGH,
-     *     BluetoothGatt.SUBRATE_MODE_LOW or BluetoothGatt.SUBRATE_MODE_BALANCED
-     * @return the connection parameter in integer
-     */
-    private int getGattSubratingParameters(int type, @BluetoothGatt.SubrateMode int mode) {
-        return switch (mode) {
-            case BluetoothGatt.SUBRATE_MODE_LOW -> mSubrateLowParameters[type];
-            case BluetoothGatt.SUBRATE_MODE_BALANCED -> mSubrateBalancedParameters[type];
-            case BluetoothGatt.SUBRATE_MODE_HIGH -> mSubrateHighParameters[type];
-            default -> mSubrateOffParameters[type];
-        };
     }
 
     void doOnGattThread(Runnable r) {

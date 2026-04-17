@@ -132,9 +132,7 @@ typedef struct {
   indication_sent_callback indication_sent_cb;
   congestion_callback congestion_cb;
   mtu_changed_callback mtu_changed_cb;
-  phy_updated_callback phy_updated_cb;
-  conn_updated_callback conn_updated_cb;
-  subrate_change_callback subrate_chg_cb;
+
   characteristics_unoffloaded_callback characteristics_unoffloaded_cb;
 } btgatt_server_callbacks_t;
 
@@ -166,12 +164,6 @@ typedef struct {
   /** Send a response to a read/write operation */
   BtStatus (*send_response)(int conn_id, int trans_id, int status,
                             const btgatt_response_t& response);
-
-  BtStatus (*set_preferred_phy)(const RawAddress& bd_addr, uint8_t tx_phy, uint8_t rx_phy,
-                                uint16_t phy_options);
-
-  BtStatus (*read_phy)(const RawAddress& bd_addr,
-                       base::OnceCallback<void(uint8_t tx_phy, uint8_t rx_phy, uint8_t status)> cb);
 
   /** Offload GATT characteristics */
   BtStatus (*offload_characteristics)(int conn_id, btgatt_db_element_t* service,

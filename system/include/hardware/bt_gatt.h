@@ -23,6 +23,7 @@
 #include "ble_scanner.h"
 #include "bt_gatt_client.h"
 #include "bt_gatt_server.h"
+#include "bt_le_connection.h"
 #include "bt_status.h"
 #include "distance_measurement_interface.h"
 
@@ -38,6 +39,9 @@ typedef struct {
 
   /** GATT Server callbacks */
   const btgatt_server_callbacks_t* server;
+
+  /** LE Connection callbacks */
+  const bt_le_connection_callbacks_t* le_connection;
 } btgatt_callbacks_t;
 
 /** Represents the standard Bluetooth GATT interface. */
@@ -58,6 +62,9 @@ typedef struct {
 
   /** Pointer to the GATT server interface methods.*/
   const btgatt_server_interface_t* server;
+
+  /** Pointer to the LE connection interface methods.*/
+  const bt_le_connection_interface_t* le_connection;
 
   /** Pointer to the LE scanner interface methods.*/
   BleScannerInterface* scanner;

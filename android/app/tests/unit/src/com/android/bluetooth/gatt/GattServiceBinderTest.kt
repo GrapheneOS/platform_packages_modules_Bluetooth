@@ -53,10 +53,12 @@ class GattServiceBinderTest {
     @Mock private lateinit var callback: IBluetoothGattCallback
     @Mock private lateinit var service: GattService
     @Mock private lateinit var serverManager: GattServerManager
+    @Mock private lateinit var leConnectionManager: LeConnectionManager
 
     private val device = getTestDevice(109)
 
     private lateinit var binder: GattServiceBinder
+    private val SERVER_IF = 2
 
     @Before
     fun setUp() {
@@ -74,7 +76,15 @@ class GattServiceBinderTest {
             .fetchOnGattThread<Any>(any(), any())
         doReturn(true).whenever(service).isAvailable
         doReturn(serverManager).whenever(service).serverManager
+        doReturn(leConnectionManager).whenever(service).leConnectionManager
         doReturn(mock<CompanionDeviceManager>()).whenever(service).companionDeviceManager
+
+        val serverMapMock = mock<ContextMap<IBluetoothGattServerCallback>>()
+        doReturn(serverMapMock).whenever(serverManager).serverMap
+        val serverAppMock = mock<ContextApp<IBluetoothGattServerCallback>>()
+        doReturn(serverAppMock).whenever(serverMapMock).getByCallbackId(any())
+        doReturn(SERVER_IF).whenever(serverAppMock).id
+
         binder = GattServiceBinder(service)
     }
 
@@ -146,13 +156,14 @@ class GattServiceBinderTest {
         val phyOptions = 3
 
         binder.clientSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions, source)
-        verify(service).clientSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
+        verify(leConnectionManager)
+            .clientSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
     }
 
     @Test
     fun clientReadPhy() {
         binder.clientReadPhy(callback, device, source)
-        verify(service).clientReadPhy(callback, device)
+        verify(leConnectionManager).clientReadPhy(callback, device)
     }
 
     @Test
@@ -260,7 +271,7 @@ class GattServiceBinderTest {
     @Test
     fun readRemoteRssi() {
         binder.readRemoteRssi(callback, device, source)
-        verify(service).readRemoteRssi(callback, device)
+        verify(leConnectionManager).readRemoteRssi(callback, device)
     }
 
     @Test
@@ -276,7 +287,7 @@ class GattServiceBinderTest {
         val connectionPriority = 2
 
         binder.connectionParameterUpdate(callback, device, connectionPriority, source)
-        verify(service).connectionParameterUpdate(callback, device, connectionPriority)
+        verify(leConnectionManager).connectionParameterUpdate(callback, device, connectionPriority)
     }
 
     @Test
@@ -299,7 +310,7 @@ class GattServiceBinderTest {
             maxConnectionEventLen,
             source,
         )
-        verify(service)
+        verify(leConnectionManager)
             .leConnectionUpdate(
                 callback,
                 device,
@@ -319,7 +330,7 @@ class GattServiceBinderTest {
 
         binder.subrateModeRequest(callback, testDevice, subrateMode, source)
 
-        verify(service).subrateModeRequest(callback, testDevice, subrateMode)
+        verify(leConnectionManager).subrateModeRequest(callback, testDevice, subrateMode)
     }
 
     @Test
@@ -361,14 +372,14 @@ class GattServiceBinderTest {
         val phyOptions = 3
 
         binder.serverSetPreferredPhy(serverCallback, device, txPhy, rxPhy, phyOptions, source)
-        verify(serverManager)
+        verify(leConnectionManager)
             .serverSetPreferredPhy(serverCallback, device, txPhy, rxPhy, phyOptions)
     }
 
     @Test
     fun serverReadPhy() {
         binder.serverReadPhy(serverCallback, device, source)
-        verify(serverManager).serverReadPhy(serverCallback, device)
+        verify(leConnectionManager).serverReadPhy(serverCallback, device)
     }
 
     @Test

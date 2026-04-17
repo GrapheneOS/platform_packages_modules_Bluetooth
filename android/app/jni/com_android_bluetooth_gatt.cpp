@@ -98,11 +98,11 @@ static jmethodID method_onClientCongestion;
 
 static jmethodID method_getSampleGattDbElement;
 static jmethodID method_onGetGattDb;
-static jmethodID method_onClientPhyUpdate;
-static jmethodID method_onClientPhyRead;
-static jmethodID method_onClientConnUpdate;
+static jmethodID method_onPhyUpdate;
+static jmethodID method_onPhyRead;
+static jmethodID method_onConnUpdate;
 static jmethodID method_onServiceChanged;
-static jmethodID method_onClientSubrateChange;
+static jmethodID method_onSubrateChange;
 static jmethodID method_onClientCharacteristicsUnoffloaded;
 
 /**
@@ -121,10 +121,6 @@ static jmethodID method_onExecuteWrite;
 static jmethodID method_onNotificationSent;
 static jmethodID method_onServerCongestion;
 static jmethodID method_onServerMtuChanged;
-static jmethodID method_onServerPhyUpdate;
-static jmethodID method_onServerPhyRead;
-static jmethodID method_onServerConnUpdate;
-static jmethodID method_onServerSubrateChange;
 static jmethodID method_onServerCharacteristicsUnoffloaded;
 
 /**
@@ -319,19 +315,6 @@ static void btgattc_write_descriptor_cb(int conn_id, int status, uint16_t handle
                                jb.get());
 }
 
-static void btgattc_remote_rssi_cb(int app_id, const RawAddress& bda, int rssi, int status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onReadRemoteRssi, app_id, address.get(), rssi,
-                               status);
-}
-
 static void btgattc_configure_mtu_cb(int conn_id, int status, int mtu) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -433,29 +416,6 @@ static void btgattc_get_gatt_db_cb(int conn_id, const btgatt_db_element_t* db, i
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onGetGattDb, conn_id, array.get());
 }
 
-static void btgattc_phy_updated_cb(int conn_id, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientPhyUpdate, conn_id, tx_phy, rx_phy,
-                               status);
-}
-
-static void btgattc_conn_updated_cb(int conn_id, uint16_t interval, uint16_t latency,
-                                    uint16_t timeout, uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientConnUpdate, conn_id, interval, latency,
-                               timeout, status);
-}
-
 static void btgattc_service_changed_cb(int conn_id) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -464,19 +424,6 @@ static void btgattc_service_changed_cb(int conn_id) {
   }
 
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceChanged, conn_id);
-}
-
-static void btgattc_subrate_change_cb(int conn_id, uint16_t subrate_factor, uint16_t latency,
-                                      uint16_t cont_num, uint16_t timeout, uint8_t subrate_mode,
-                                      uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientSubrateChange, conn_id, subrate_factor,
-                               latency, cont_num, timeout, subrate_mode, status);
 }
 
 static void btgattc_characteristics_unoffloaded_cb(int conn_id, int session_id, uint8_t status) {
@@ -501,16 +448,12 @@ static const btgatt_client_callbacks_t sGattClientCallbacks = {
         btgattc_read_descriptor_cb,
         btgattc_write_descriptor_cb,
         btgattc_execute_write_cb,
-        btgattc_remote_rssi_cb,
         btgattc_configure_mtu_cb,
         btgattc_congestion_cb,
         btgattc_get_gatt_db_cb,
         NULL, /* services_removed_cb */
         NULL, /* services_added_cb */
-        btgattc_phy_updated_cb,
-        btgattc_conn_updated_cb,
         btgattc_service_changed_cb,
-        btgattc_subrate_change_cb,
         btgattc_characteristics_unoffloaded_cb,
 };
 
@@ -698,42 +641,6 @@ static void btgatts_mtu_changed_cb(int conn_id, int mtu) {
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerMtuChanged, conn_id, mtu);
 }
 
-static void btgatts_phy_updated_cb(int conn_id, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerPhyUpdate, conn_id, tx_phy, rx_phy,
-                               status);
-}
-
-static void btgatts_conn_updated_cb(int conn_id, uint16_t interval, uint16_t latency,
-                                    uint16_t timeout, uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerConnUpdate, conn_id, interval, latency,
-                               timeout, status);
-}
-
-static void btgatts_subrate_change_cb(int conn_id, uint16_t subrate_factor, uint16_t latency,
-                                      uint16_t cont_num, uint16_t timeout, uint8_t subrate_mode,
-                                      uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerSubrateChange, conn_id, subrate_factor,
-                               latency, cont_num, timeout, subrate_mode, status);
-}
-
 static void btgatts_characteristics_unoffloaded_cb(int conn_id, int session_id, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -759,9 +666,6 @@ static const btgatt_server_callbacks_t sGattServerCallbacks = {
         btgatts_indication_sent_cb,
         btgatts_congestion_cb,
         btgatts_mtu_changed_cb,
-        btgatts_phy_updated_cb,
-        btgatts_conn_updated_cb,
-        btgatts_subrate_change_cb,
         btgatts_characteristics_unoffloaded_cb,
 };
 
@@ -769,10 +673,61 @@ static const btgatt_server_callbacks_t sGattServerCallbacks = {
  * GATT callbacks
  */
 
+static void btle_conn_read_remote_rssi_cb(int app_id, const RawAddress& bda, int rssi, int status) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
+  CallbackEnv sCallbackEnv(__func__);
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
+    return;
+  }
+  ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onReadRemoteRssi, app_id, address.get(), rssi,
+                               status);
+}
+
+static void btle_conn_phy_updated_cb(int conn_id, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
+  CallbackEnv sCallbackEnv(__func__);
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
+    return;
+  }
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onPhyUpdate, conn_id, tx_phy, rx_phy, status);
+}
+
+static void btle_conn_conn_updated_cb(int conn_id, uint16_t interval, uint16_t latency,
+                                      uint16_t timeout, uint8_t status) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
+  CallbackEnv sCallbackEnv(__func__);
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
+    return;
+  }
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onConnUpdate, conn_id, interval, latency,
+                               timeout, status);
+}
+
+static void btle_conn_subrate_chg_cb(int conn_id, uint16_t subrate_factor, uint16_t latency,
+                                     uint16_t cont_num, uint16_t timeout, uint8_t subrate_mode,
+                                     uint8_t status) {
+  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
+  CallbackEnv sCallbackEnv(__func__);
+  if (!sCallbackEnv.valid() || !mCallbacksObj) {
+    return;
+  }
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onSubrateChange, conn_id, subrate_factor,
+                               latency, cont_num, timeout, subrate_mode, status);
+}
+
+static const bt_le_connection_callbacks_t sGattLeConnectionCallbacks = {
+        btle_conn_read_remote_rssi_cb,
+        btle_conn_phy_updated_cb,
+        btle_conn_conn_updated_cb,
+        btle_conn_subrate_chg_cb,
+};
+
 static const btgatt_callbacks_t sGattCallbacks = {
         sizeof(btgatt_callbacks_t),
         &sGattClientCallbacks,
         &sGattServerCallbacks,
+        &sGattLeConnectionCallbacks,
 };
 
 class JniAdvertisingCallbacks : AdvertisingCallbacks {
@@ -1029,13 +984,6 @@ static void cleanupNative(JNIEnv* env, jobject /* object */) {
  * Native Client functions
  */
 
-static int gattClientGetDeviceTypeNative(JNIEnv* env, jobject /* object */, jstring address) {
-  if (!sGattIf) {
-    return 0;
-  }
-  return sGattIf->client->get_device_type(str2addr(env, address));
-}
-
 static void gattClientRegisterAppNative(JNIEnv* env, jobject /* object */, jlong app_uuid_msb,
                                         jlong app_uuid_lsb, jstring name, jboolean eatt_support) {
   if (!sGattIf) {
@@ -1071,39 +1019,6 @@ static void gattClientDisconnectNative(JNIEnv* env, jobject /* object */, jint a
     return;
   }
   sGattIf->client->disconnect(app_id, str2addr(env, address), conn_id);
-}
-
-static void gattClientSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
-                                            jstring address, jint tx_phy, jint rx_phy,
-                                            jint phy_options) {
-  if (!sGattIf) {
-    return;
-  }
-  sGattIf->client->set_preferred_phy(str2addr(env, address), tx_phy, rx_phy, phy_options);
-}
-
-static void readClientPhyCb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
-                            uint8_t status) {
-  std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
-  CallbackEnv sCallbackEnv(__func__);
-  if (!sCallbackEnv.valid() || !mCallbacksObj) {
-    return;
-  }
-
-  ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
-
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientPhyRead, app_id, address.get(), tx_phy,
-                               rx_phy, status);
-}
-
-static void gattClientReadPhyNative(JNIEnv* env, jobject /* object */, jint app_id,
-                                    jstring address) {
-  if (!sGattIf) {
-    return;
-  }
-
-  RawAddress bda = str2addr(env, address);
-  sGattIf->client->read_phy(bda, base::Bind(&readClientPhyCb, app_id, bda));
 }
 
 static void gattClientRefreshNative(JNIEnv* env, jobject /* object */, jint app_id,
@@ -1237,70 +1152,12 @@ static void gattClientRegisterForNotificationsNative(JNIEnv* env, jobject /* obj
   }
 }
 
-static void gattClientReadRemoteRssiNative(JNIEnv* env, jobject /* object */, jint app_id,
-                                           jstring address) {
-  if (!sGattIf) {
-    return;
-  }
-
-  sGattIf->client->read_remote_rssi(app_id, str2addr(env, address));
-}
-
 static void gattClientConfigureMTUNative(JNIEnv* /* env */, jobject /* object */, jint conn_id,
                                          jint mtu) {
   if (!sGattIf) {
     return;
   }
   sGattIf->client->configure_mtu(conn_id, mtu);
-}
-
-static void gattConnectionParameterUpdateNative(JNIEnv* env, jobject /* object */,
-                                                jint /* app_id */, jstring address,
-                                                jint min_interval, jint max_interval, jint latency,
-                                                jint timeout, jint min_ce_len, jint max_ce_len) {
-  if (!sGattIf) {
-    return;
-  }
-  sGattIf->client->conn_parameter_update(str2addr(env, address), min_interval, max_interval,
-                                         latency, timeout, (uint16_t)min_ce_len,
-                                         (uint16_t)max_ce_len);
-}
-
-static int gattSubrateRequestNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
-                                    jstring address, jint subrate_min, jint subrate_max,
-                                    jint max_latency, jint cont_num, jint sup_timeout) {
-  if (!sGattIf) {
-    return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
-  }
-  // TODO does BtStatus align with BluetoothStatusCodes ?
-  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    BtStatus status = sGattIf->client->subrate_request(str2addr(env, address), subrate_min,
-                                                        subrate_max, max_latency, cont_num,
-                                                        sup_timeout);
-    // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
-    if (status.code() == UNSUPPORTED) return 11;
-  } else {
-    sGattIf->client->subrate_request(str2addr(env, address), subrate_min, subrate_max, max_latency,
-                                    cont_num, sup_timeout);
-  }
-  return 0;  // BluetoothStatusCodes.SUCCESS
-}
-
-static int gattSubrateModeRequestNative(JNIEnv* env, jobject /* object */, jint app_id,
-                                        jstring address, jint subrate_mode) {
-  if (!sGattIf) {
-    return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
-  }
-  // TODO does bt_status_t align with BluetoothStatusCodes ?
-  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    BtStatus status =
-            sGattIf->client->subrate_mode_request(app_id, str2addr(env, address), subrate_mode);
-    // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
-    if (status.code() == UNSUPPORTED) return 11;
-  } else {
-    sGattIf->client->subrate_mode_request(app_id, str2addr(env, address), subrate_mode);
-  }
-  return 0;  // BluetoothStatusCodes.SUCCESS
 }
 
 /**
@@ -1343,18 +1200,8 @@ static void gattServerDisconnectNative(JNIEnv* env, jobject /* object */, jint a
   sGattIf->server->disconnect(app_id, str2addr(env, address), conn_id);
 }
 
-static void gattServerSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
-                                            jstring address, jint tx_phy, jint rx_phy,
-                                            jint phy_options) {
-  if (!sGattIf) {
-    return;
-  }
-  RawAddress bda = str2addr(env, address);
-  sGattIf->server->set_preferred_phy(bda, tx_phy, rx_phy, phy_options);
-}
-
-static void readServerPhyCb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
-                            uint8_t status) {
+static void read_phy_cb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
+                        uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
@@ -1363,18 +1210,8 @@ static void readServerPhyCb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
 
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerPhyRead, app_id, address.get(), tx_phy,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onPhyRead, app_id, address.get(), tx_phy,
                                rx_phy, status);
-}
-
-static void gattServerReadPhyNative(JNIEnv* env, jobject /* object */, jint app_id,
-                                    jstring address) {
-  if (!sGattIf) {
-    return;
-  }
-
-  RawAddress bda = str2addr(env, address);
-  sGattIf->server->read_phy(bda, base::Bind(&readServerPhyCb, app_id, bda));
 }
 
 static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
@@ -2056,13 +1893,102 @@ static int register_com_android_bluetooth_gatt_distance_measurement(JNIEnv* env)
   return 0;
 }
 
+static int getDeviceTypeNative(JNIEnv* env, jobject /* object */, jstring address) {
+  if (!sGattIf) {
+    return 0;
+  }
+  return sGattIf->le_connection->get_device_type(str2addr(env, address));
+}
+
+static void setPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* appId */,
+                                  jstring address, jint tx_phy, jint rx_phy, jint phy_options) {
+  if (!sGattIf) {
+    return;
+  }
+  RawAddress bd_addr = str2addr(env, address);
+  sGattIf->le_connection->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options);
+}
+
+static void readPhyNative(JNIEnv* env, jobject /* object */, jint appId, jstring address) {
+  if (!sGattIf) {
+    return;
+  }
+  RawAddress bd_addr = str2addr(env, address);
+  sGattIf->le_connection->read_phy(bd_addr, base::Bind(&read_phy_cb, appId, bd_addr));
+}
+
+static void readRemoteRssiNative(JNIEnv* env, jobject /* object */, jint appId, jstring address) {
+  if (!sGattIf) {
+    return;
+  }
+  RawAddress bd_addr = str2addr(env, address);
+  sGattIf->le_connection->read_remote_rssi(appId, bd_addr);
+}
+
+static void connectionParameterUpdateNative(JNIEnv* env, jobject /* object */, jint /* appId */,
+                                            jstring address, jint min_interval, jint max_interval,
+                                            jint latency, jint timeout, jint min_ce_len,
+                                            jint max_ce_len) {
+  if (!sGattIf) {
+    return;
+  }
+  RawAddress bd_addr = str2addr(env, address);
+  sGattIf->le_connection->conn_parameter_update(bd_addr, min_interval, max_interval, latency,
+                                                timeout, (uint16_t)min_ce_len,
+                                                (uint16_t)max_ce_len);
+}
+
+static jint subrateRequestNative(JNIEnv* env, jobject /* object */, jint /* appId */,
+                                 jstring address, jint subrate_min, jint subrate_max,
+                                 jint max_latency, jint cont_num, jint timeout) {
+  if (!sGattIf) {
+    return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
+  }
+
+  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
+    BtStatus status = sGattIf->le_connection->subrate_request(
+            str2addr(env, address), subrate_min, subrate_max, max_latency, cont_num, timeout);
+    if (status.code() == UNSUPPORTED) {
+      return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
+    }
+  } else {
+    sGattIf->le_connection->subrate_request(str2addr(env, address), subrate_min, subrate_max,
+                                            max_latency, cont_num, timeout);
+  }
+  return 0;  // BluetoothStatusCodes.SUCCESS
+}
+
+static jint subrateModeRequestNative(JNIEnv* env, jobject /* object */, jint appId, jstring address,
+                                     jint subrate_mode) {
+  if (!sGattIf) {
+    return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
+  }
+
+  if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
+    BtStatus status = sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address),
+                                                                   subrate_mode);
+    if (status.code() == UNSUPPORTED) {
+      return 11;  // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
+    }
+  } else {
+    sGattIf->le_connection->subrate_mode_request(appId, str2addr(env, address), subrate_mode);
+  }
+  return 0;  // BluetoothStatusCodes.SUCCESS
+}
+
 // JNI functions defined in GattNativeInterface
 static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initializeNative", "()V", (void*)initializeNative},
           {"cleanupNative", "()V", (void*)cleanupNative},
-          {"gattClientGetDeviceTypeNative", "(Ljava/lang/String;)I",
-           (void*)gattClientGetDeviceTypeNative},
+          {"getDeviceTypeNative", "(Ljava/lang/String;)I", (void*)getDeviceTypeNative},
+          {"setPreferredPhyNative", "(ILjava/lang/String;III)V", (void*)setPreferredPhyNative},
+          {"readPhyNative", "(ILjava/lang/String;)V", (void*)readPhyNative},
+          {"readRemoteRssiNative", "(ILjava/lang/String;)V", (void*)readRemoteRssiNative},
+          {"connectionParameterUpdateNative", "(ILjava/lang/String;IIIIII)V",
+           (void*)connectionParameterUpdateNative},
+          {"subrateRequestNative", "(ILjava/lang/String;IIIII)I", (void*)subrateRequestNative},
+          {"subrateModeRequestNative", "(ILjava/lang/String;I)I", (void*)subrateModeRequestNative},
           {"gattClientRegisterAppNative", "(JJLjava/lang/String;Z)V",
            (void*)gattClientRegisterAppNative},
           {"gattClientUnregisterAppNative", "(I)V", (void*)gattClientUnregisterAppNative},
@@ -2070,9 +1996,6 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
            (void*)gattClientConnectNative},
           {"gattClientDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattClientDisconnectNative},
-          {"gattClientSetPreferredPhyNative", "(ILjava/lang/String;III)V",
-           (void*)gattClientSetPreferredPhyNative},
-          {"gattClientReadPhyNative", "(ILjava/lang/String;)V", (void*)gattClientReadPhyNative},
           {"gattClientRefreshNative", "(ILjava/lang/String;)V", (void*)gattClientRefreshNative},
           {"gattClientSearchServiceNative", "(IZJJ)V", (void*)gattClientSearchServiceNative},
           {"gattClientDiscoverServiceByUuidNative", "(IJJ)V",
@@ -2088,27 +2011,18 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"gattClientExecuteWriteNative", "(IZ)V", (void*)gattClientExecuteWriteNative},
           {"gattClientRegisterForNotificationsNative", "(ILjava/lang/String;IZ)V",
            (void*)gattClientRegisterForNotificationsNative},
-          {"gattClientReadRemoteRssiNative", "(ILjava/lang/String;)V",
-           (void*)gattClientReadRemoteRssiNative},
           {"gattClientConfigureMTUNative", "(II)V", (void*)gattClientConfigureMTUNative},
-          {"gattConnectionParameterUpdateNative", "(ILjava/lang/String;IIIIII)V",
-           (void*)gattConnectionParameterUpdateNative},
           {"gattServerRegisterAppNative", "(JJLjava/lang/String;Z)V",
            (void*)gattServerRegisterAppNative},
           {"gattServerUnregisterAppNative", "(I)V", (void*)gattServerUnregisterAppNative},
           {"gattServerConnectNative", "(ILjava/lang/String;IZI)V", (void*)gattServerConnectNative},
           {"gattServerDisconnectNative", "(ILjava/lang/String;I)V",
            (void*)gattServerDisconnectNative},
-          {"gattServerSetPreferredPhyNative", "(ILjava/lang/String;III)V",
-           (void*)gattServerSetPreferredPhyNative},
-          {"gattServerReadPhyNative", "(ILjava/lang/String;)V", (void*)gattServerReadPhyNative},
           {"gattServerAddServiceNative", "(ILjava/util/List;)V", (void*)gattServerAddServiceNative},
           {"gattServerDeleteServiceNative", "(II)V", (void*)gattServerDeleteServiceNative},
           {"gattServerSendIndicationNative", "(III[B)V", (void*)gattServerSendIndicationNative},
           {"gattServerSendNotificationNative", "(III[B)V", (void*)gattServerSendNotificationNative},
           {"gattServerSendResponseNative", "(IIIIII[BI)V", (void*)gattServerSendResponseNative},
-          {"gattSubrateRequestNative", "(ILjava/lang/String;IIIII)I",
-           (void*)gattSubrateRequestNative},
           {"gattClientOffloadCharacteristicsNative",
            "(ILjava/util/List;JJILjava/lang/String;)Landroid/bluetooth/"
            "GattOffloadSession$InnerParcel;",
@@ -2121,8 +2035,6 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
            (void*)gattClientUnoffloadCharacteristicsNative},
           {"gattServerUnoffloadCharacteristicsNative", "(II)V",
            (void*)gattServerUnoffloadCharacteristicsNative},
-          {"gattSubrateModeRequestNative", "(ILjava/lang/String;I)I",
-           (void*)gattSubrateModeRequestNative},
   };
   const char* jniNativeInterfaceClass = "com/android/bluetooth/gatt/GattNativeInterface";
   const int result = REGISTER_NATIVE_METHODS(env, jniNativeInterfaceClass, methods);
@@ -2145,17 +2057,12 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"onWriteDescriptor", "(III[B)V", &method_onWriteDescriptor},
           {"onNotify", "(ILjava/lang/String;IZ[B)V", &method_onNotify},
           {"onRegisterForNotifications", "(IIII)V", &method_onRegisterForNotifications},
-          {"onReadRemoteRssi", "(ILjava/lang/String;II)V", &method_onReadRemoteRssi},
           {"onConfigureMTU", "(III)V", &method_onConfigureMTU},
           {"onClientCongestion", "(IZ)V", &method_onClientCongestion},
           {"getSampleGattDbElement", "()Lcom/android/bluetooth/gatt/GattDbElement;",
            &method_getSampleGattDbElement},
           {"onGetGattDb", "(ILjava/util/List;)V", &method_onGetGattDb},
-          {"onClientPhyRead", "(ILjava/lang/String;III)V", &method_onClientPhyRead},
-          {"onClientPhyUpdate", "(IIII)V", &method_onClientPhyUpdate},
-          {"onClientConnUpdate", "(IIIII)V", &method_onClientConnUpdate},
           {"onServiceChanged", "(I)V", &method_onServiceChanged},
-          {"onClientSubrateChange", "(IIIIIII)V", &method_onClientSubrateChange},
           {"onClientCharacteristicsUnoffloaded", "(III)V",
            &method_onClientCharacteristicsUnoffloaded},
 
@@ -2176,12 +2083,15 @@ static int register_com_android_bluetooth_gatt_(JNIEnv* env) {
           {"onNotificationSent", "(II)V", &method_onNotificationSent},
           {"onServerCongestion", "(IZ)V", &method_onServerCongestion},
           {"onMtuChanged", "(II)V", &method_onServerMtuChanged},
-          {"onServerPhyRead", "(ILjava/lang/String;III)V", &method_onServerPhyRead},
-          {"onServerPhyUpdate", "(IIII)V", &method_onServerPhyUpdate},
-          {"onServerConnUpdate", "(IIIII)V", &method_onServerConnUpdate},
-          {"onServerSubrateChange", "(IIIIIII)V", &method_onServerSubrateChange},
           {"onServerCharacteristicsUnoffloaded", "(III)V",
            &method_onServerCharacteristicsUnoffloaded},
+
+          // LE Connection callbacks
+          {"onReadRemoteRssi", "(ILjava/lang/String;II)V", &method_onReadRemoteRssi},
+          {"onPhyRead", "(ILjava/lang/String;III)V", &method_onPhyRead},
+          {"onPhyUpdate", "(IIII)V", &method_onPhyUpdate},
+          {"onConnUpdate", "(IIIII)V", &method_onConnUpdate},
+          {"onSubrateChange", "(IIIIIII)V", &method_onSubrateChange},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/gatt/GattNativeCallback", javaMethods);
   return 0;

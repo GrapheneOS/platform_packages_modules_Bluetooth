@@ -95,6 +95,8 @@ static btgatt_interface_t btgattInterface = {
 
         .client = &btgattClientInterface,
         .server = &btgattServerInterface,
+        .le_connection = &btLeConnectionInterface,
+
         .scanner = nullptr,                      // filled in btif_gatt_get_interface
         .advertiser = nullptr,                   // filled in btif_gatt_get_interface
         .distance_measurement_manager = nullptr  // filled in btif_gatt_get_interface

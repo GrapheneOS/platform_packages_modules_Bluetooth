@@ -122,7 +122,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         phyOptions: Int,
         source: AttributionSource,
     ) {
-        onGattThreadEnforceConnect(source) {
+        leConnectionOnGattThreadEnforceConnect(source) {
             clientSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
         }
     }
@@ -132,7 +132,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         device: BluetoothDevice,
         source: AttributionSource,
     ) {
-        onGattThreadEnforceConnect(source) { clientReadPhy(callback, device) }
+        leConnectionOnGattThreadEnforceConnect(source) { clientReadPhy(callback, device) }
     }
 
     override fun refreshDevice(
@@ -330,7 +330,9 @@ class GattServiceBinder(internal var gattService: GattService?) :
         source: AttributionSource,
     ): Boolean {
         val gatt = gattEnforceConnect(source) ?: return false
-        return gatt.runOrFetchOnGattThread(gatt, false) { readRemoteRssi(callback, device) }
+        return gatt.runOrFetchOnGattThread(gatt.leConnectionManager, false) {
+            readRemoteRssi(callback, device)
+        }
     }
 
     override fun configureMTU(
@@ -348,7 +350,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         connectionPriority: Int,
         source: AttributionSource,
     ) {
-        onGattThreadEnforceConnect(source) {
+        leConnectionOnGattThreadEnforceConnect(source) {
             connectionParameterUpdate(callback, device, connectionPriority)
         }
     }
@@ -364,7 +366,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         maxConnectionEventLen: Int,
         source: AttributionSource,
     ) {
-        onGattThreadEnforceConnect(source) {
+        leConnectionOnGattThreadEnforceConnect(source) {
             leConnectionUpdate(
                 callback,
                 device,
@@ -425,7 +427,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         phyOptions: Int,
         source: AttributionSource,
     ) {
-        serverOnGattThreadEnforceConnect(source) {
+        leConnectionOnGattThreadEnforceConnect(source) {
             serverSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
         }
     }
@@ -435,7 +437,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
         device: BluetoothDevice,
         source: AttributionSource,
     ) {
-        serverOnGattThreadEnforceConnect(source) { serverReadPhy(callback, device) }
+        leConnectionOnGattThreadEnforceConnect(source) { serverReadPhy(callback, device) }
     }
 
     override fun addService(
@@ -512,7 +514,10 @@ class GattServiceBinder(internal var gattService: GattService?) :
             throw IllegalArgumentException("Subrate Mode not within valid range")
         }
 
-        return gatt.runOrFetchOnGattThread(gatt, BluetoothStatusCodes.ERROR_UNKNOWN) {
+        return gatt.runOrFetchOnGattThread(
+            gatt.leConnectionManager,
+            BluetoothStatusCodes.ERROR_UNKNOWN,
+        ) {
             subrateModeRequest(callback, device, subrateMode)
         }
     }
@@ -634,6 +639,12 @@ private fun GattServiceBinder.serverOnGattThreadEnforceConnect(
     source: AttributionSource,
     block: GattServerManager.() -> Unit,
 ) = gattEnforceConnect(source)?.let { it.runOrDoOnGattThread(it.serverManager, block) }
+
+@RequiresPermission(BLUETOOTH_CONNECT)
+private fun GattServiceBinder.leConnectionOnGattThreadEnforceConnect(
+    source: AttributionSource,
+    block: LeConnectionManager.() -> Unit,
+) = gattEnforceConnect(source)?.let { it.runOrDoOnGattThread(it.leConnectionManager, block) }
 
 // Internal clients that use Gatt via framework APIs are already on gatt thread
 // TODO(b/377424060) Remove when "use internal APIs instead of framework APIs" is fixed

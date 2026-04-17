@@ -148,16 +148,12 @@ typedef struct {
   read_descriptor_callback read_descriptor_cb;
   write_descriptor_callback write_descriptor_cb;
   execute_write_callback execute_write_cb;
-  read_remote_rssi_callback read_remote_rssi_cb;
   configure_mtu_callback configure_mtu_cb;
   congestion_callback congestion_cb;
   get_gatt_db_callback get_gatt_db_cb;
   services_removed_callback services_removed_cb;
   services_added_callback services_added_cb;
-  phy_updated_callback phy_updated_cb;
-  conn_updated_callback conn_updated_cb;
   service_changed_callback service_changed_cb;
-  subrate_change_callback subrate_chg_cb;
   characteristics_unoffloaded_callback characteristics_unoffloaded_cb;
 } btgatt_client_callbacks_t;
 
@@ -222,33 +218,8 @@ typedef struct {
   /** Deregister a previous request for notifications/indications */
   BtStatus (*deregister_for_notification)(int app_id, const RawAddress& bd_addr, uint16_t handle);
 
-  /** Request RSSI for a given remote device */
-  BtStatus (*read_remote_rssi)(int app_id, const RawAddress& bd_addr);
-
-  /** Determine the type of the remote device (LE, BR/EDR, Dual-mode) */
-  int (*get_device_type)(const RawAddress& bd_addr);
-
   /** Configure the MTU for a given connection */
   BtStatus (*configure_mtu)(int conn_id, int mtu);
-
-  /** Request a connection parameter update */
-  BtStatus (*conn_parameter_update)(const RawAddress& bd_addr, int min_interval, int max_interval,
-                                    int latency, int timeout, uint16_t min_ce_len,
-                                    uint16_t max_ce_len);
-
-  BtStatus (*set_preferred_phy)(const RawAddress& bd_addr, uint8_t tx_phy, uint8_t rx_phy,
-                                uint16_t phy_options);
-
-  BtStatus (*read_phy)(const RawAddress& bd_addr,
-                       base::OnceCallback<void(uint8_t tx_phy, uint8_t rx_phy, uint8_t status)> cb);
-
-  /** Request a BLE subrate request procedure */
-  BtStatus (*subrate_request)(const RawAddress& bd_addr, int subrate_min, int subrate_max,
-                              int max_latency, int cont_num, int timeout);
-
-  /** Request a BLE subrate mode request procedure */
-  BtStatus (*subrate_mode_request)(int app_id, const RawAddress& bd_addr, uint8_t subrate_mode);
-
   /** Offload GATT characteristics */
   BtStatus (*offload_characteristics)(int conn_id, btgatt_db_element_t* service,
                                       size_t elements_count, uint64_t endpoint_id, uint64_t hub_id,

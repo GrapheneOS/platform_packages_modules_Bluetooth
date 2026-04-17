@@ -118,16 +118,12 @@ btgatt_client_callbacks_t gatt_client_callbacks = {
         read_descriptor_callback,
         write_descriptor_callback,
         execute_write_callback,
-        read_remote_rssi_callback,
         configure_mtu_callback,
         gc_congestion_callback,
         get_gatt_db_callback,
         services_removed_callback,
         services_added_callback,
-        gc_phy_updated_callback,
-        gc_conn_updated_callback,
         service_changed_callback,
-        gc_subrate_change_callback,
         gc_characteristics_unoffloaded_callback,
 };
 
@@ -182,25 +178,7 @@ static void gs_congestion_callback(int conn_id, bool congested) {
   rusty::gs_congestion_cb(conn_id, congested);
 }
 static void mtu_changed_callback(int conn_id, int mtu) { rusty::gs_mtu_changed_cb(conn_id, mtu); }
-static void gs_phy_updated_callback(int conn_id, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
-  rusty::gs_phy_updated_cb(conn_id, tx_phy, rx_phy, status);
-}
-static void gs_conn_updated_callback(int conn_id, uint16_t interval, uint16_t latency,
-                                     uint16_t timeout, uint8_t status) {
-  rusty::gs_conn_updated_cb(conn_id, interval, latency, timeout, status);
-}
-static void gs_subrate_change_callback(int conn_id, uint16_t subrate_factor, uint16_t latency,
-                                       uint16_t cont_num, uint16_t timeout, uint8_t subrate_mode,
-                                       uint8_t status) {
-  rusty::gs_subrate_chg_cb(conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
-                           status);
-}
 static void gs_characteristics_unoffloaded_callback(int conn_id, int session_id, uint8_t status) {}
-
-void ServerReadPhyCallback(int app_id, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy,
-                           uint8_t status) {
-  rusty::server_read_phy_callback(app_id, addr, tx_phy, rx_phy, status);
-}
 
 btgatt_server_callbacks_t gatt_server_callbacks = {
         register_server_callback,
@@ -216,16 +194,47 @@ btgatt_server_callbacks_t gatt_server_callbacks = {
         indication_sent_callback,
         gs_congestion_callback,
         mtu_changed_callback,
-        gs_phy_updated_callback,
-        gs_conn_updated_callback,
-        gs_subrate_change_callback,
         gs_characteristics_unoffloaded_callback,
+};
+
+static void le_conn_read_remote_rssi_callback(int client_if, const RawAddress& bda, int rssi,
+                                              int status) {
+  rusty::gc_read_remote_rssi_cb(client_if, bda, rssi, status);
+}
+
+static void le_conn_phy_updated_callback(int conn_id, uint8_t tx_phy, uint8_t rx_phy,
+                                         uint8_t status) {
+  rusty::gc_phy_updated_cb(conn_id, tx_phy, rx_phy, status);
+  rusty::gs_phy_updated_cb(conn_id, tx_phy, rx_phy, status);
+}
+
+static void le_conn_conn_updated_callback(int conn_id, uint16_t interval, uint16_t latency,
+                                          uint16_t timeout, uint8_t status) {
+  rusty::gc_conn_updated_cb(conn_id, interval, latency, timeout, status);
+  rusty::gs_conn_updated_cb(conn_id, interval, latency, timeout, status);
+}
+
+static void le_conn_subrate_change_callback(int conn_id, uint16_t subrate_factor, uint16_t latency,
+                                            uint16_t cont_num, uint16_t timeout,
+                                            uint8_t subrate_mode, uint8_t status) {
+  rusty::gc_subrate_chg_cb(conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
+                           status);
+  rusty::gs_subrate_chg_cb(conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
+                           status);
+}
+
+bt_le_connection_callbacks_t gatt_le_connection_callbacks = {
+        le_conn_read_remote_rssi_callback,
+        le_conn_phy_updated_callback,
+        le_conn_conn_updated_callback,
+        le_conn_subrate_change_callback,
 };
 
 btgatt_callbacks_t gatt_callbacks = {
         sizeof(gatt_callbacks),
         &gatt_client_callbacks,
         &gatt_server_callbacks,
+        &gatt_le_connection_callbacks,
 };
 
 }  // namespace internal
@@ -315,46 +324,8 @@ tBT_STATUS_LEGACY GattClientIntf::deregister_for_notification(int app_id, RawAdd
   return toLegacyStatus(client_intf_->deregister_for_notification(app_id, bd_addr, handle));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::read_remote_rssi(int app_id, RawAddress bd_addr) const {
-  return toLegacyStatus(client_intf_->read_remote_rssi(app_id, bd_addr));
-}
-
-int GattClientIntf::get_device_type(RawAddress bd_addr) const {
-  return client_intf_->get_device_type(bd_addr);
-}
-
 tBT_STATUS_LEGACY GattClientIntf::configure_mtu(int conn_id, int mtu) const {
   return toLegacyStatus(client_intf_->configure_mtu(conn_id, mtu));
-}
-
-tBT_STATUS_LEGACY GattClientIntf::conn_parameter_update(RawAddress bd_addr, int min_interval,
-                                                        int max_interval, int latency, int timeout,
-                                                        uint16_t min_ce_len,
-                                                        uint16_t max_ce_len) const {
-  return toLegacyStatus(client_intf_->conn_parameter_update(
-          bd_addr, min_interval, max_interval, latency, timeout, min_ce_len, max_ce_len));
-}
-
-tBT_STATUS_LEGACY GattClientIntf::set_preferred_phy(RawAddress bd_addr, uint8_t tx_phy,
-                                                    uint8_t rx_phy, uint16_t phy_options) const {
-  return toLegacyStatus(client_intf_->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options));
-}
-
-tBT_STATUS_LEGACY GattClientIntf::read_phy(int app_id, RawAddress addr) const {
-  return toLegacyStatus(
-          client_intf_->read_phy(addr, base::Bind(&internal::ReadPhyCallback, app_id, addr)));
-}
-
-tBT_STATUS_LEGACY GattClientIntf::subrate_request(RawAddress bd_addr, int subrate_min,
-                                                  int subrate_max, int max_latency, int cont_num,
-                                                  int timeout) const {
-  return toLegacyStatus(client_intf_->subrate_request(bd_addr, subrate_min, subrate_max,
-                                                      max_latency, cont_num, timeout));
-}
-
-tBT_STATUS_LEGACY GattClientIntf::subrate_mode_request(int app_id, RawAddress bd_addr,
-                                                       uint8_t subrate_mode) const {
-  return toLegacyStatus(client_intf_->subrate_mode_request(app_id, bd_addr, subrate_mode));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::offload_characteristics(int conn_id, btgatt_db_element_t service,
@@ -420,16 +391,6 @@ tBT_STATUS_LEGACY GattServerIntf::send_response(int conn_id, int trans_id, int s
   return toLegacyStatus(server_intf_->send_response(conn_id, trans_id, status, response));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::set_preferred_phy(RawAddress bd_addr, uint8_t tx_phy,
-                                                    uint8_t rx_phy, uint16_t phy_options) const {
-  return toLegacyStatus(server_intf_->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options));
-}
-
-tBT_STATUS_LEGACY GattServerIntf::read_phy(int app_id, RawAddress bd_addr) const {
-  return toLegacyStatus(server_intf_->read_phy(
-          bd_addr, base::Bind(&internal::ServerReadPhyCallback, app_id, bd_addr)));
-}
-
 tBT_STATUS_LEGACY GattServerIntf::offload_characteristics(int conn_id, btgatt_db_element_t service,
                                                           size_t element_count,
                                                           uint64_t endpoint_id, uint64_t hub_id,
@@ -478,6 +439,48 @@ std::unique_ptr<BleScannerIntf> GattIntf::GetBleScannerIntf() const {
   auto g_ble_scanner_if = std::make_unique<BleScannerIntf>(gatt_intf_->scanner);
   internal::g_ble_scanner_if = g_ble_scanner_if.get();
   return g_ble_scanner_if;
+}
+
+std::unique_ptr<LeConnectionIntf> GattIntf::GetLeConnectionIntf() const {
+  return std::make_unique<LeConnectionIntf>(gatt_intf_->le_connection);
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::read_remote_rssi(int client_if, RawAddress bd_addr) const {
+  return toLegacyStatus(le_conn_intf_->read_remote_rssi(client_if, bd_addr));
+}
+
+int LeConnectionIntf::get_device_type(RawAddress bd_addr) const {
+  return le_conn_intf_->get_device_type(bd_addr);
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::conn_parameter_update(RawAddress bd_addr, int min_interval,
+                                                          int max_interval, int latency,
+                                                          int timeout, uint16_t min_ce_len,
+                                                          uint16_t max_ce_len) const {
+  return toLegacyStatus(le_conn_intf_->conn_parameter_update(
+          bd_addr, min_interval, max_interval, latency, timeout, min_ce_len, max_ce_len));
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::set_preferred_phy(RawAddress bd_addr, uint8_t tx_phy,
+                                                      uint8_t rx_phy, uint16_t phy_options) const {
+  return toLegacyStatus(le_conn_intf_->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options));
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::read_phy(int client_if, RawAddress addr) const {
+  return toLegacyStatus(
+          le_conn_intf_->read_phy(addr, base::Bind(&internal::ReadPhyCallback, client_if, addr)));
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::subrate_request(RawAddress bd_addr, int subrate_min,
+                                                    int subrate_max, int max_latency, int cont_num,
+                                                    int timeout) const {
+  return toLegacyStatus(le_conn_intf_->subrate_request(bd_addr, subrate_min, subrate_max,
+                                                       max_latency, cont_num, timeout));
+}
+
+tBT_STATUS_LEGACY LeConnectionIntf::subrate_mode_request(int client_if, RawAddress bd_addr,
+                                                         uint8_t subrate_mode) const {
+  return toLegacyStatus(le_conn_intf_->subrate_mode_request(client_if, bd_addr, subrate_mode));
 }
 
 std::unique_ptr<GattIntf> GetGattProfile(const BtIntf& intf) {

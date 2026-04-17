@@ -37,7 +37,6 @@ import com.android.bluetooth.Util.callbackToApp
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.GattUtil.Status
-import com.android.bluetooth.gatt.GattUtil.translateHciCode
 import com.android.bluetooth.util.getLastAttributionTag
 import java.util.UUID
 
@@ -223,90 +222,6 @@ class GattServerManager(
         callbackToApp { app.callback.onServerConnectionState(0, stateToReport, device) }
         metricsReporter.logAppPackage(serverIf, device, applicationUid)
         metricsReporter.logConnectionStateChange(device, serverIf, connectionState, -1)
-    }
-
-    fun onServerPhyUpdateFromNative(connId: Int, txPhy: Int, rxPhy: Int, status: Int) {
-        gatt.enforceGattThread()
-        Log.d(
-            TAG,
-            "onServerPhyUpdate(connId=$connId, txPhy=$txPhy, rxPhy=$rxPhy, ${Status(status)})",
-        )
-        val device = serverMap.deviceByConnId(connId) ?: return
-        val app = serverMap.getByConnId(connId) ?: return
-        callbackToApp { app.callback.onPhyUpdate(device, txPhy, rxPhy, status) }
-    }
-
-    fun onServerPhyReadFromNative(
-        serverIf: Int,
-        device: BluetoothDevice,
-        txPhy: Int,
-        rxPhy: Int,
-        status: Int,
-    ) {
-        gatt.enforceGattThread()
-        Log.d(TAG, "onServerPhyRead($device, ${Status(status)})")
-        val connections = serverMap.getConnectionsByDevice(serverIf, device)
-        val connId = if (connections.isEmpty()) null else connections[0].connId
-        if (connId == null) {
-            Log.d(TAG, "onServerPhyRead(): No connection to $device")
-            return
-        }
-
-        val app = serverMap.getByConnId(connId)
-        if (app == null) {
-            Log.w(TAG, "onServerPhyRead(): Received phy read for unregistered app")
-            return
-        }
-
-        callbackToApp { app.callback.onPhyRead(device, txPhy, rxPhy, status) }
-    }
-
-    fun onServerConnUpdateFromNative(
-        connId: Int,
-        interval: Int,
-        latency: Int,
-        timeout: Int,
-        status: Int,
-    ) {
-        gatt.enforceGattThread()
-        Log.d(TAG, "onServerConnUpdate(connId=$connId, ${Status(status)})")
-        val device = serverMap.deviceByConnId(connId) ?: return
-        val app = serverMap.getByConnId(connId) ?: return
-
-        gatt.cachedPeripheralLatency[device] = latency // cache new peripheral latency
-
-        callbackToApp {
-            app.callback.onConnectionUpdated(device, interval, latency, timeout, status)
-        }
-    }
-
-    fun onServerSubrateChangeFromNative(
-        connId: Int,
-        subrateFactor: Int,
-        latency: Int,
-        contNum: Int,
-        timeout: Int,
-        mode: Int,
-        status: Int,
-    ) {
-        gatt.enforceGattThread()
-        Log.d(TAG, "onServerSubrateChange(connId=$connId, ${Status(status)})")
-        val device: BluetoothDevice = serverMap.deviceByConnId(connId) ?: return
-        val app: ContextApp<IBluetoothGattServerCallback> = serverMap.getByConnId(connId) ?: return
-
-        val subrateMode: Int
-        if (status == BluetoothStatusCodes.SUCCESS) {
-            if (Flags.leSubrateManager()) {
-                subrateMode = gatt.updateGattSubratingMode(mode)
-            } else {
-                subrateMode = gatt.verifyGattSubratingMode(device, subrateFactor, latency, contNum)
-            }
-        } else {
-            subrateMode = BluetoothGatt.SUBRATE_MODE_NOT_UPDATED
-        }
-        callbackToApp {
-            app.callback.onSubrateChange(device, subrateMode, translateHciCode(status))
-        }
     }
 
     fun onServerReadCharacteristicFromNative(
@@ -584,48 +499,6 @@ class GattServerManager(
                 nativeInterface.gattServerDisconnect(serverIf, device, id)
             }
         }
-    }
-
-    fun serverSetPreferredPhy(
-        callback: IBluetoothGattServerCallback,
-        device: BluetoothDevice,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-    ) {
-        gatt.enforceGattThread()
-        val serverApp = serverMap.getByCallbackId(callback)
-        if (serverApp == null) {
-            Log.w(TAG, "serverSetPreferredPhy($callback): App not registered")
-            return
-        }
-        val serverIf = serverApp.id
-        val connections = serverMap.getConnectionsByDevice(serverIf, device)
-        if (connections.isEmpty()) {
-            Log.d(TAG, "serverSetPreferredPhy(): No connection to $device")
-            return
-        }
-
-        Log.d(TAG, "serverSetPreferredPhy(): $device, connections=$connections")
-        nativeInterface.gattServerSetPreferredPhy(serverIf, device, txPhy, rxPhy, phyOptions)
-    }
-
-    fun serverReadPhy(callback: IBluetoothGattServerCallback, device: BluetoothDevice) {
-        gatt.enforceGattThread()
-        val serverApp = serverMap.getByCallbackId(callback)
-        if (serverApp == null) {
-            Log.w(TAG, "serverReadPhy($callback): App not registered")
-            return
-        }
-        val serverIf = serverApp.id
-        val connections = serverMap.getConnectionsByDevice(serverIf, device)
-        if (connections.isEmpty()) {
-            Log.d(TAG, "serverReadPhy($callback): No connection to $device")
-            return
-        }
-
-        Log.d(TAG, "serverReadPhy($callback): $device, connections=$connections")
-        nativeInterface.gattServerReadPhy(serverIf, device)
     }
 
     fun addService(callback: IBluetoothGattServerCallback, service: BluetoothGattService) {

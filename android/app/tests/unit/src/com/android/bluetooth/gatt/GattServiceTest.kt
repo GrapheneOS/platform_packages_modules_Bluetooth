@@ -32,7 +32,6 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Process
-import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.Settings
@@ -53,11 +52,9 @@ import com.android.bluetooth.mockGetRemoteDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.modules.utils.build.SdkLevel
 import com.android.tests.bluetooth.BluetoothTestRunner
-import com.android.tests.bluetooth.FakeTimeProvider
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
-import java.time.Duration
 import java.util.Optional
 import java.util.UUID
 import kotlin.time.ExperimentalTime
@@ -75,7 +72,6 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -111,7 +107,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     private val CLIENT_CONN =
         ContextMap.Connection(CLIENT_CONN_ID, device, BluetoothDevice.TRANSPORT_LE, CLIENT_IF)
     private val CLIENT_CONN_LIST = listOf<ContextMap.Connection>(CLIENT_CONN)
-    private val timeProvider = FakeTimeProvider()
 
     private lateinit var looper: TestLooper
     private lateinit var service: GattService
@@ -175,7 +170,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                 reliableQueue,
                 companionDeviceManager,
                 looper.looper,
-                timeProvider,
             )
     }
 
@@ -198,7 +192,6 @@ class GattServiceTest(flags: FlagsWrapper) {
                     reliableQueue,
                     companionDeviceManager,
                     looper.looper,
-                    timeProvider,
                 )
         }
     }
@@ -206,113 +199,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     @Test
     fun cleanUp_doesNotCrash() {
         service.cleanup()
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_LE_SUBRATE_MANAGER)
-    fun subrateModeRequest_withLeSubrateManagerDisabled() {
-        val inOrder = inOrder(nativeInterface)
-
-        for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
-            service.subrateModeRequest(gattCallback, device, subrateMode)
-
-            // With no cached latency, latency for SUBRATE_MODE_OFF is 0.
-            // For other modes, latency is hardcoded to 0.
-            val expectedLatency = 0
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(expectedLatency),
-                    any<Int>(),
-                    any<Int>(),
-                )
-        }
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_LE_SUBRATE_MANAGER)
-    fun subrateModeRequest_withLeSubrateManagerEnabled() {
-        val inOrder = inOrder(nativeInterface)
-
-        for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
-            service.subrateModeRequest(gattCallback, device, subrateMode)
-
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateModeRequest(eq(CLIENT_IF), eq(device), eq(subrateMode))
-        }
-    }
-
-    @Test
-    fun subrateModeRequestDisablementLatencyParamRestore() {
-        val inOrder = inOrder(nativeInterface)
-        val implementInterval = 3
-        val peripheralLatency = 5
-        val supervisionTimeout = 6
-        val status = 0
-
-        val app = mock<ContextApp<IBluetoothGattCallback>>()
-        doReturn(app).whenever(clientMap).getByConnId(CLIENT_CONN_ID)
-        doReturn(gattCallback).whenever(app).callback
-        doReturn(device).whenever(clientMap).deviceByConnId(CLIENT_CONN_ID)
-
-        service.onClientConnUpdateFromNative(
-            CLIENT_CONN_ID,
-            implementInterval,
-            peripheralLatency,
-            supervisionTimeout,
-            status,
-        )
-
-        service.subrateModeRequest(gattCallback, device, BluetoothGatt.SUBRATE_MODE_HIGH)
-        if (Flags.leSubrateManager()) {
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateModeRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    eq(BluetoothGatt.SUBRATE_MODE_HIGH),
-                )
-        } else {
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(0),
-                    any<Int>(),
-                    any<Int>(),
-                )
-        }
-
-        service.subrateModeRequest(gattCallback, device, BluetoothGatt.SUBRATE_MODE_OFF)
-        if (Flags.leSubrateManager()) {
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateModeRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    eq(BluetoothGatt.SUBRATE_MODE_OFF),
-                )
-        } else {
-            inOrder
-                .verify(nativeInterface)
-                .gattSubrateRequest(
-                    eq(CLIENT_IF),
-                    eq(device),
-                    any<Int>(),
-                    any<Int>(),
-                    eq(peripheralLatency),
-                    any<Int>(),
-                    any<Int>(),
-                )
-        }
     }
 
     @Test
@@ -645,139 +531,6 @@ class GattServiceTest(flags: FlagsWrapper) {
         val deviceList = service.getDevicesMatchingConnectionStates(states)
 
         assertThat(deviceList).containsExactly(device)
-    }
-
-    @Test
-    fun clientConnectionParameterUpdate() {
-        var connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_HIGH
-        service.connectionParameterUpdate(gattCallback, device, connectionPriority)
-
-        connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER
-        service.connectionParameterUpdate(gattCallback, device, connectionPriority)
-
-        connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_BALANCED
-        service.connectionParameterUpdate(gattCallback, device, connectionPriority)
-
-        verify(nativeInterface, times(3))
-            .gattConnectionParameterUpdate(
-                eq(CLIENT_IF),
-                eq(device),
-                any<Int>(),
-                any<Int>(),
-                any<Int>(),
-                any<Int>(),
-                eq(0),
-                eq(0),
-            )
-    }
-
-    @Test
-    fun clientReadRemoteRssi_entryIsEmpty() {
-        service.readRemoteRssi(gattCallback, device)
-
-        verify(nativeInterface).gattClientReadRemoteRssi(CLIENT_IF, device)
-    }
-
-    @Test
-    fun clientReadRemoteRssi_entryIsNotEmpty_elapsedTimeIsLessThanThrottleMs() {
-        service.mRssiCache[device.address] =
-            GattService.RssiCacheEntry(timeProvider.elapsedRealtime(), TEST_RSSI)
-
-        // 25ms is less than the default throttle ms of 75ms
-        timeProvider.advanceTime(Duration.ofMillis(25))
-        service.readRemoteRssi(gattCallback, device)
-
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-        verify(nativeInterface, never()).gattClientReadRemoteRssi(CLIENT_IF, device)
-    }
-
-    @Test
-    fun clientReadRemoteRssi_entryIsNotEmpty_elapsedTimeIsMoreThanThrottleMs() {
-        service.mRssiCache[device.address] =
-            GattService.RssiCacheEntry(timeProvider.elapsedRealtime(), TEST_RSSI)
-
-        // 100ms is more than the default throttle ms of 75ms
-        timeProvider.advanceTime(Duration.ofMillis(100))
-        service.readRemoteRssi(gattCallback, device)
-
-        verify(nativeInterface).gattClientReadRemoteRssi(CLIENT_IF, device)
-    }
-
-    @Test
-    fun clientOnReadRemoteRssiFromNative() {
-        if (Flags.supportMultipleReadRssi()) {
-            service.mClientsPendingRssi.add(CLIENT_IF)
-        }
-
-        service.onReadRemoteRssiFromNative(CLIENT_IF, device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-
-        assertThat(service.mRssiCache[device.address]!!.rssi).isEqualTo(TEST_RSSI)
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_SUPPORT_MULTIPLE_READ_RSSI)
-    fun twoClientsReadRemoteRssi() {
-        service.readRemoteRssi(gattCallback, device)
-        service.readRemoteRssi(gattCallback2, device)
-
-        verify(nativeInterface).gattClientReadRemoteRssi(CLIENT_IF, device)
-        verify(nativeInterface, never()).gattClientReadRemoteRssi(CLIENT_IF2, device)
-        service.onReadRemoteRssiFromNative(CLIENT_IF, device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-
-        assertThat(service.mRssiCache[device.address]!!.rssi).isEqualTo(TEST_RSSI)
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-        verify(gattCallback2).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-    }
-
-    @Test
-    fun clientLeConnectionUpdate() {
-        val minInterval = 3
-        val maxInterval = 4
-        val peripheralLatency = 5
-        val supervisionTimeout = 6
-        val minConnectionEventLen = 7
-        val maxConnectionEventLen = 8
-
-        service.leConnectionUpdate(
-            gattCallback,
-            device,
-            minInterval,
-            maxInterval,
-            peripheralLatency,
-            supervisionTimeout,
-            minConnectionEventLen,
-            maxConnectionEventLen,
-        )
-
-        verify(nativeInterface)
-            .gattConnectionParameterUpdate(
-                CLIENT_IF,
-                device,
-                minInterval,
-                maxInterval,
-                peripheralLatency,
-                supervisionTimeout,
-                minConnectionEventLen,
-                maxConnectionEventLen,
-            )
-    }
-
-    @Test
-    fun clientReadPhy() {
-        service.clientReadPhy(gattCallback, device)
-        verify(nativeInterface).gattClientReadPhy(CLIENT_IF, device)
-    }
-
-    @Test
-    fun clientSetPreferredPhy() {
-        val txPhy = 2
-        val rxPhy = 1
-        val phyOptions = 3
-
-        service.clientSetPreferredPhy(gattCallback, device, txPhy, rxPhy, phyOptions)
-        verify(nativeInterface)
-            .gattClientSetPreferredPhy(CLIENT_IF, device, txPhy, rxPhy, phyOptions)
     }
 
     @Test

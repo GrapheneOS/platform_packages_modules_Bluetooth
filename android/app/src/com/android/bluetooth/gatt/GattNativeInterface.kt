@@ -53,16 +53,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
 
     private external fun gattClientDisconnectNative(clientIf: Int, address: String, connId: Int)
 
-    private external fun gattClientSetPreferredPhyNative(
-        clientIf: Int,
-        address: String,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-    )
-
-    private external fun gattClientReadPhyNative(clientIf: Int, address: String)
-
     private external fun gattClientRefreshNative(clientIf: Int, address: String)
 
     private external fun gattClientSearchServiceNative(
@@ -115,20 +105,7 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         enable: Boolean,
     )
 
-    private external fun gattClientReadRemoteRssiNative(clientIf: Int, address: String)
-
     private external fun gattClientConfigureMTUNative(connId: Int, mtu: Int)
-
-    private external fun gattConnectionParameterUpdateNative(
-        clientIf: Int,
-        address: String,
-        minInterval: Int,
-        maxInterval: Int,
-        latency: Int,
-        timeout: Int,
-        minConnectionEventLen: Int,
-        maxConnectionEventLen: Int,
-    )
 
     private external fun gattServerRegisterAppNative(
         appUuidMsb: Long,
@@ -148,16 +125,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     )
 
     private external fun gattServerDisconnectNative(serverIf: Int, address: String, connId: Int)
-
-    private external fun gattServerSetPreferredPhyNative(
-        serverIf: Int,
-        address: String,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-    )
-
-    private external fun gattServerReadPhyNative(serverIf: Int, address: String)
 
     private external fun gattServerAddServiceNative(serverIf: Int, service: List<GattDbElement>)
 
@@ -291,22 +258,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         gattClientDisconnectNative(clientIf, device.address, connId)
     }
 
-    /** Set the preferred connection PHY for the client */
-    fun gattClientSetPreferredPhy(
-        clientIf: Int,
-        device: BluetoothDevice,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-    ) {
-        gattClientSetPreferredPhyNative(clientIf, device.address, txPhy, rxPhy, phyOptions)
-    }
-
-    /** Read the current transmitter PHY and receiver PHY of the client */
-    fun gattClientReadPhy(clientIf: Int, device: BluetoothDevice) {
-        gattClientReadPhyNative(clientIf, device.address)
-    }
-
     /** Clear the internal cache and force a refresh of the services from the remote device */
     fun gattClientRefresh(clientIf: Int, device: BluetoothDevice) {
         gattClientRefreshNative(clientIf, device.address)
@@ -390,63 +341,9 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
         gattClientRegisterForNotificationsNative(clientIf, device.address, handle, enable)
     }
 
-    /** Read the RSSI for a connected remote device */
-    fun gattClientReadRemoteRssi(clientIf: Int, device: BluetoothDevice) {
-        gattClientReadRemoteRssiNative(clientIf, device.address)
-    }
-
     /** Configure MTU size used for the connection */
     fun gattClientConfigureMTU(connId: Int, mtu: Int) {
         gattClientConfigureMTUNative(connId, mtu)
-    }
-
-    /** Update connection parameter. */
-    fun gattConnectionParameterUpdate(
-        clientIf: Int,
-        device: BluetoothDevice,
-        minInterval: Int,
-        maxInterval: Int,
-        latency: Int,
-        timeout: Int,
-        minConnectionEventLen: Int,
-        maxConnectionEventLen: Int,
-    ) {
-        gattConnectionParameterUpdateNative(
-            clientIf,
-            device.address,
-            minInterval,
-            maxInterval,
-            latency,
-            timeout,
-            minConnectionEventLen,
-            maxConnectionEventLen,
-        )
-    }
-
-    /** Update subrate parameter. */
-    fun gattSubrateRequest(
-        clientIf: Int,
-        device: BluetoothDevice,
-        subrateMin: Int,
-        subrateMax: Int,
-        maxLatency: Int,
-        contNumber: Int,
-        supervisionTimeout: Int,
-    ): Int {
-        return gattSubrateRequestNative(
-            clientIf,
-            device.address,
-            subrateMin,
-            subrateMax,
-            maxLatency,
-            contNumber,
-            supervisionTimeout,
-        )
-    }
-
-    /** Update subrate mode. */
-    fun gattSubrateModeRequest(clientIf: Int, device: BluetoothDevice, subrateMode: Int): Int {
-        return gattSubrateModeRequestNative(clientIf, device.address, subrateMode)
     }
 
     /** Register GATT server */
@@ -478,22 +375,6 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     /** Disconnects from a remote device as a GATT server role */
     fun gattServerDisconnect(serverIf: Int, device: BluetoothDevice, connId: Int) {
         gattServerDisconnectNative(serverIf, device.address, connId)
-    }
-
-    /** Set the preferred connection PHY as a GATT server role */
-    fun gattServerSetPreferredPhy(
-        serverIf: Int,
-        device: BluetoothDevice,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-    ) {
-        gattServerSetPreferredPhyNative(serverIf, device.address, txPhy, rxPhy, phyOptions)
-    }
-
-    /** Read the current transmitter PHY and receiver PHY of the connection */
-    fun gattServerReadPhy(serverIf: Int, device: BluetoothDevice) {
-        gattServerReadPhyNative(serverIf, device.address)
     }
 
     /** Add a service to the list of services to be hosted. */
@@ -585,5 +466,114 @@ class GattNativeInterface(nativeCallback: GattNativeCallback) :
     /** Unoffload server characteristics */
     fun gattServerUnoffloadCharacteristics(connId: Int, sessionId: Int) {
         gattServerUnoffloadCharacteristicsNative(connId, sessionId)
+    }
+
+    private external fun getDeviceTypeNative(address: String): Int
+
+    fun getDeviceType(device: BluetoothDevice): Int {
+        return getDeviceTypeNative(device.address)
+    }
+
+    private external fun setPreferredPhyNative(
+        appId: Int,
+        address: String,
+        txPhy: Int,
+        rxPhy: Int,
+        phyOptions: Int,
+    )
+
+    fun setPreferredPhy(
+        appId: Int,
+        device: BluetoothDevice,
+        txPhy: Int,
+        rxPhy: Int,
+        phyOptions: Int,
+    ) {
+        setPreferredPhyNative(appId, device.address, txPhy, rxPhy, phyOptions)
+    }
+
+    private external fun readPhyNative(appId: Int, address: String)
+
+    fun readPhy(appId: Int, device: BluetoothDevice) {
+        readPhyNative(appId, device.address)
+    }
+
+    private external fun readRemoteRssiNative(appId: Int, address: String)
+
+    fun readRemoteRssi(appId: Int, device: BluetoothDevice) {
+        readRemoteRssiNative(appId, device.address)
+    }
+
+    private external fun connectionParameterUpdateNative(
+        appId: Int,
+        address: String,
+        minInterval: Int,
+        maxInterval: Int,
+        latency: Int,
+        timeout: Int,
+        minConnectionEventLen: Int,
+        maxConnectionEventLen: Int,
+    )
+
+    fun connectionParameterUpdate(
+        appId: Int,
+        device: BluetoothDevice,
+        minInterval: Int,
+        maxInterval: Int,
+        latency: Int,
+        timeout: Int,
+        minConnectionEventLen: Int,
+        maxConnectionEventLen: Int,
+    ) {
+        connectionParameterUpdateNative(
+            appId,
+            device.address,
+            minInterval,
+            maxInterval,
+            latency,
+            timeout,
+            minConnectionEventLen,
+            maxConnectionEventLen,
+        )
+    }
+
+    private external fun subrateRequestNative(
+        appId: Int,
+        address: String,
+        subrateMin: Int,
+        subrateMax: Int,
+        maxLatency: Int,
+        contNumber: Int,
+        supervisionTimeout: Int,
+    ): Int
+
+    fun subrateRequest(
+        appId: Int,
+        device: BluetoothDevice,
+        subrateMin: Int,
+        subrateMax: Int,
+        maxLatency: Int,
+        contNumber: Int,
+        supervisionTimeout: Int,
+    ): Int {
+        return subrateRequestNative(
+            appId,
+            device.address,
+            subrateMin,
+            subrateMax,
+            maxLatency,
+            contNumber,
+            supervisionTimeout,
+        )
+    }
+
+    private external fun subrateModeRequestNative(
+        appId: Int,
+        address: String,
+        subrateMode: Int,
+    ): Int
+
+    fun subrateModeRequest(appId: Int, device: BluetoothDevice, subrateMode: Int): Int {
+        return subrateModeRequestNative(appId, device.address, subrateMode)
     }
 }
