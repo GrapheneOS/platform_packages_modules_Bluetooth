@@ -69,15 +69,15 @@ const int SIG_RESET_CTRL = SIGUSR1;
 #endif
 
 static std::chrono::milliseconds getHciTimeoutMs() {
-  static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32Base(
+  static auto sHciTimeoutMs = std::chrono::milliseconds(bluetooth::os::GetSystemPropertyUint32(
           "bluetooth.hci.timeout_milliseconds", HciLayer::kHciTimeoutMs.count()));
   return sHciTimeoutMs;
 }
 
 static std::chrono::milliseconds getHciTimeoutRestartMs() {
   static auto sRestartHciTimeoutMs = std::chrono::milliseconds(
-          bluetooth::os::GetSystemPropertyUint32Base("bluetooth.hci.restart_timeout_milliseconds",
-                                                     HciLayer::kHciTimeoutRestartMs.count()));
+          bluetooth::os::GetSystemPropertyUint32("bluetooth.hci.restart_timeout_milliseconds",
+                                                 HciLayer::kHciTimeoutRestartMs.count()));
   return sRestartHciTimeoutMs;
 }
 

@@ -74,10 +74,6 @@ bluetooth::common::PostableContext* get_main() { return nullptr; }
 
 namespace bluetooth {
 namespace os {
-uint32_t GetSystemPropertyUint32Base(const std::string& /*property*/, uint32_t default_value,
-                                     int /*base*/) {
-  return default_value;
-}
 uint32_t GetSystemPropertyUint32(const std::string& /*property*/, uint32_t default_value) {
   return default_value;
 }

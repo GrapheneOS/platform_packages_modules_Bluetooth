@@ -45,14 +45,4 @@ TEST(SystemPropertiesTest, getUint32) {
   ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32(property, 0), value);
 }
 
-TEST(SystemPropertiesTest, getUint32BaseHex) {
-  std::string property("SystemPropertiesTest_getUint32BaseHex");
-  uint32_t value = 42;
-  std::stringstream stream;
-  stream << std::showbase << std::hex << value;
-  ASSERT_TRUE(SetSystemProperty(property, stream.str()));
-  ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32Base(property, 0), value);
-  ASSERT_EQ(bluetooth::os::GetSystemPropertyUint32Base(property, 1, 10), 0u);  // if parsed as a dec
-}
-
 }  // namespace testing
