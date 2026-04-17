@@ -927,11 +927,13 @@ public class TbsGatt {
             Log.e(TAG, "gattService is null, return");
             return;
         }
+
         for (BluetoothDevice device : mAdapterService.getBondedDevices()) {
             byte[] gtbs_cccd = mAdapterService.getMetadata(device, METADATA_GTBS_CCCD);
 
             if ((gtbs_cccd == null) || (gtbs_cccd.length == 0)) {
-                return;
+                Log.d(TAG, "restoreCccValuesForStoredDevices:  no stored CCC for " + device);
+                continue;
             }
 
             List<ParcelUuid> uuidList = Arrays.asList(Util.byteArrayToUuid(gtbs_cccd));
