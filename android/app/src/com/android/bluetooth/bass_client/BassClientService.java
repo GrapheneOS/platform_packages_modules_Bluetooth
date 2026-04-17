@@ -361,7 +361,7 @@ public class BassClientService extends ConnectableProfile {
 
         synchronized void start(List<ScanFilter> filters) {
             if (mIsRegistered) {
-                Log.d(TAG, "ScanCallback.start: Scanner is already initialized");
+                Log.v(TAG, "ScanCallback.start: Scanner is already initialized");
                 if (mIsForegroundScan) {
                     mCallbacks.notifySearchStartFailed(ERROR_ALREADY_IN_TARGET_STATE);
                 }
@@ -404,7 +404,7 @@ public class BassClientService extends ConnectableProfile {
 
         synchronized void stop() {
             if (!mIsRegistered) {
-                Log.d(TAG, "ScanCallback.stop: Scanner is not initialized");
+                Log.v(TAG, "ScanCallback.stop: Scanner is not initialized");
                 return;
             }
             mIsRegistered = false;
@@ -432,7 +432,7 @@ public class BassClientService extends ConnectableProfile {
 
             Integer broadcastId = LeAudioUtils.getBroadcastId(result);
             if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
-                Log.d(TAG, "onScanResult: Broadcast ID is invalid");
+                Log.v(TAG, "onScanResult: Broadcast ID is invalid");
                 return;
             }
 
@@ -457,7 +457,7 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
 
-            Log.d(TAG, "Broadcast Source Found:" + result.getDevice());
+            Log.v(TAG, "Broadcast Source Found:" + result.getDevice());
 
             synchronized (mSearchScanCallbackLock) {
                 if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
@@ -475,7 +475,7 @@ public class BassClientService extends ConnectableProfile {
                 }
 
                 if (!mCachedBroadcasts.containsKey(broadcastId)) {
-                    Log.d(TAG, "selectBroadcastSource: broadcastId " + broadcastId);
+                    Log.i(TAG, "selectBroadcastSource: broadcastId " + broadcastId);
                     mCachedBroadcasts.put(broadcastId, result);
                     addSelectSourceRequest(broadcastId, /* hasPriority */ false);
                 } else {
@@ -549,12 +549,12 @@ public class BassClientService extends ConnectableProfile {
             switch (msg.what) {
                 case MESSAGE_SYNC_LOST_TIMEOUT:
                     {
-                        Log.d(TAG, "MESSAGE_SYNC_LOST_TIMEOUT");
+                        Log.v(TAG, "MESSAGE_SYNC_LOST_TIMEOUT");
                         // fall through
                     }
                 case MESSAGE_OOR_MONITOR_TIMEOUT:
                     {
-                        Log.d(TAG, "MESSAGE_OOR_MONITOR_TIMEOUT");
+                        Log.v(TAG, "MESSAGE_OOR_MONITOR_TIMEOUT");
                         if (getActiveSyncedSources()
                                 .contains(getSyncHandleForBroadcastId(broadcastId))) {
                             break;
@@ -566,7 +566,7 @@ public class BassClientService extends ConnectableProfile {
                                 mCachedBroadcasts.remove(broadcastId);
                             }
                         }
-                        Log.d(TAG, "Notify broadcast source lost, broadcast id: " + broadcastId);
+                        Log.i(TAG, "Notify broadcast source lost, broadcast id: " + broadcastId);
                         if (mIsForegroundScan) {
                             mCallbacks.notifySourceLost(broadcastId);
                         }
@@ -578,13 +578,13 @@ public class BassClientService extends ConnectableProfile {
                     }
                 case MESSAGE_BIG_MONITOR_TIMEOUT:
                     {
-                        Log.d(TAG, "MESSAGE_BIG_MONITOR_TIMEOUT");
+                        Log.v(TAG, "MESSAGE_BIG_MONITOR_TIMEOUT");
                         stopSourceReceivers(broadcastId);
                         break;
                     }
                 case MESSAGE_UPDATE_METADATA_TIMEOUT:
                     {
-                        Log.d(TAG, "MESSAGE_UPDATE_METADATA_TIMEOUT");
+                        Log.v(TAG, "MESSAGE_UPDATE_METADATA_TIMEOUT");
                         synchronized (mSinksWaitingForMetadata) {
                             mSinksWaitingForMetadata
                                     .entrySet()
@@ -609,7 +609,7 @@ public class BassClientService extends ConnectableProfile {
 
         void start(int broadcastId, int msg, Duration duration) {
             Handler handler = getOrCreateHandler(broadcastId);
-            Log.d(
+            Log.v(
                     TAG,
                     "Started timeout: "
                             + ("broadcastId: " + broadcastId)
@@ -781,7 +781,7 @@ public class BassClientService extends ConnectableProfile {
             int rssi,
             PublicBroadcastData pbData,
             String broadcastName) {
-        Log.d(
+        Log.v(
                 TAG,
                 "updatePeriodicAdvertisementResultMap:"
                         + (" device: " + device)
@@ -797,7 +797,7 @@ public class BassClientService extends ConnectableProfile {
                 mPeriodicAdvertisementResultMap.get(device);
         if (paResMap == null
                 || (bId != LeAudioConstants.INVALID_BROADCAST_ID && !paResMap.containsKey(bId))) {
-            Log.d(TAG, "PAResmap: add >>>");
+            Log.v(TAG, "PAResmap: add >>>");
             mSyncHandleToDeviceMap.put(syncHandle, device);
             updateSyncHandleForBroadcastId(syncHandle, bId);
             PeriodicAdvertisementResult paRes =
@@ -816,7 +816,7 @@ public class BassClientService extends ConnectableProfile {
                 mPeriodicAdvertisementResultMap.get(device).put(bId, paRes);
             }
         } else {
-            Log.d(TAG, "PAResmap: update >>>");
+            Log.v(TAG, "PAResmap: update >>>");
             if (bId == LeAudioConstants.INVALID_BROADCAST_ID) {
                 // Update when onSyncEstablished, try to retrieve valid broadcast id
                 bId = getBroadcastIdForSyncHandle(BassConstants.PENDING_SYNC_HANDLE);
@@ -875,7 +875,7 @@ public class BassClientService extends ConnectableProfile {
             paRes.print();
             paResMap.replace(bId, paRes);
         }
-        Log.d(TAG, ">>mPeriodicAdvertisementResultMap" + mPeriodicAdvertisementResultMap);
+        Log.v(TAG, ">>mPeriodicAdvertisementResultMap" + mPeriodicAdvertisementResultMap);
     }
 
     PeriodicAdvertisementResult getPeriodicAdvertisementResult(
@@ -892,7 +892,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     void clearNotifiedFlags() {
-        Log.d(TAG, "clearNotifiedFlags");
+        Log.v(TAG, "clearNotifiedFlags");
         for (Map.Entry<BluetoothDevice, HashMap<Integer, PeriodicAdvertisementResult>> entry :
                 mPeriodicAdvertisementResultMap.entrySet()) {
             HashMap<Integer, PeriodicAdvertisementResult> value = entry.getValue();
@@ -904,7 +904,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     void updateBase(int syncHandleMap, BaseData base) {
-        Log.d(TAG, "updateBase : mSyncHandleToBaseDataMap>>");
+        Log.v(TAG, "updateBase : mSyncHandleToBaseDataMap>>");
         mSyncHandleToBaseDataMap.put(syncHandleMap, base);
     }
 
@@ -914,7 +914,6 @@ public class BassClientService extends ConnectableProfile {
     }
 
     void removeActiveSyncedSource(Integer syncHandle) {
-        Log.d(TAG, "removeActiveSyncedSource, syncHandle: " + syncHandle);
         if (syncHandle == null) {
             // remove all sources
             mActiveSyncedSources.clear();
@@ -925,7 +924,6 @@ public class BassClientService extends ConnectableProfile {
     }
 
     void addActiveSyncedSource(Integer syncHandle) {
-        Log.d(TAG, "addActiveSyncedSource, syncHandle: " + syncHandle);
         if (syncHandle != BassConstants.INVALID_SYNC_HANDLE) {
             if (!mActiveSyncedSources.contains(syncHandle)) {
                 mActiveSyncedSources.add(syncHandle);
@@ -935,7 +933,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     List<Integer> getActiveSyncedSources() {
-        Log.d(TAG, "getActiveSyncedSources: sources num: " + mActiveSyncedSources.size());
+        Log.v(TAG, "getActiveSyncedSources: sources num: " + mActiveSyncedSources.size());
         return mActiveSyncedSources;
     }
 
@@ -1086,16 +1084,16 @@ public class BassClientService extends ConnectableProfile {
     void updateSyncHandleForBroadcastId(int syncHandle, int broadcastId) {
         mSyncHandleToBroadcastIdMap.entrySet().removeIf(entry -> entry.getValue() == broadcastId);
         mSyncHandleToBroadcastIdMap.put(syncHandle, broadcastId);
-        Log.d(TAG, "Updated mSyncHandleToBroadcastIdMap: " + mSyncHandleToBroadcastIdMap);
+        Log.v(TAG, "Updated mSyncHandleToBroadcastIdMap: " + mSyncHandleToBroadcastIdMap);
     }
 
     private static synchronized void setBassClientService(BassClientService instance) {
-        Log.d(TAG, "setBassClientService(): set to: " + instance);
+        Log.v(TAG, "setBassClientService(): set to: " + instance);
         sService = instance;
     }
 
     private void enqueueSourceGroupOp(BluetoothDevice sink, Integer msgId, Object obj) {
-        Log.d(TAG, "enqueueSourceGroupOp device: " + sink + ", msgId: " + msgId);
+        Log.v(TAG, "enqueueSourceGroupOp device: " + sink + ", msgId: " + msgId);
 
         mPendingGroupOp.compute(
                 sink,
@@ -1328,7 +1326,7 @@ public class BassClientService extends ConnectableProfile {
     private void startReactivateGroupMonitor(BluetoothDevice device, boolean inactivated) {
         final var leAudio = getAdapterService().getLeAudioService();
         if (leAudio.isEmpty()) {
-            Log.d(TAG, "startReactivateGroupMonitor: LeAudioService is not available");
+            Log.v(TAG, "startReactivateGroupMonitor: LeAudioService is not available");
             return;
         }
 
@@ -1346,7 +1344,7 @@ public class BassClientService extends ConnectableProfile {
             mHandler.removeCallbacks(monitor);
 
             if (inactivated != monitor.mInactivated) {
-                Log.d(TAG, "startReactivateGroupMonitor: group reactivation");
+                Log.i(TAG, "startReactivateGroupMonitor: group reactivation");
                 leAudio.get().setActiveDevice(device);
                 leAudio.get()
                         .setGroupAllowedContextMask(
@@ -1447,7 +1445,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     void syncRequestForPast(BluetoothDevice sink, int broadcastId, int sourceId) {
-        Log.d(
+        Log.i(
                 TAG,
                 "syncRequestForPast:"
                         + (" device: " + sink)
@@ -1461,20 +1459,20 @@ public class BassClientService extends ConnectableProfile {
                             .putIfAbsent(sourceId, timeout)
                     == null) {
                 mHandler.postDelayed(timeout, sPastResponseTimeout.toMillis());
-                Log.d(TAG, "syncRequestForPast: timeout scheduled");
+                Log.v(TAG, "syncRequestForPast: timeout scheduled");
             }
         }
         addSelectSourceRequest(broadcastId, /* hasPriority */ true);
     }
 
     private void syncRequestForMetadata(BluetoothDevice sink, int broadcastId) {
-        Log.d(TAG, "syncRequestForMetadata: sink: " + sink + ", broadcastId: " + broadcastId);
+        Log.i(TAG, "syncRequestForMetadata: sink: " + sink + ", broadcastId: " + broadcastId);
 
         synchronized (mSinksWaitingForMetadata) {
             mSinksWaitingForMetadata.put(sink, broadcastId);
         }
         if (isLocalBroadcast(broadcastId)) {
-            Log.d(TAG, "syncRequestForMetadata: local broadcast, updateMetadata");
+            Log.i(TAG, "syncRequestForMetadata: local broadcast, updateMetadata");
             final var leAudio = getAdapterService().getLeAudioService();
             if (leAudio.isPresent()) {
                 BluetoothLeBroadcastMetadata metadata =
@@ -1515,7 +1513,7 @@ public class BassClientService extends ConnectableProfile {
                                     .findAny();
                 }
                 if (rs.isPresent()) {
-                    Log.d(TAG, "updateMetadata: sink: " + sink + ", broadcastId: " + broadcastId);
+                    Log.i(TAG, "updateMetadata: sink: " + sink + ", broadcastId: " + broadcastId);
                     storeSinkMetadata(sink, broadcastId, metadata);
                     Message message = sm.obtainMessage(BassClientStateMachine.UPDATE_METADATA);
                     message.arg1 = rs.get().getSourceId();
@@ -1803,7 +1801,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void setSourceGroupManaged(BluetoothDevice sink, int sourceId, boolean isGroupOp) {
-        Log.d(TAG, "setSourceGroupManaged device: " + sink);
+        Log.v(TAG, "setSourceGroupManaged device: " + sink);
         if (isGroupOp) {
             if (!mGroupManagedSources.containsKey(sink)) {
                 mGroupManagedSources.put(sink, new ArrayList<>());
@@ -1819,7 +1817,7 @@ public class BassClientService extends ConnectableProfile {
 
     private Pair<BluetoothLeBroadcastMetadata, Map<BluetoothDevice, Integer>>
             getGroupManagedDeviceSources(BluetoothDevice sink, Integer sourceId) {
-        Log.d(TAG, "getGroupManagedDeviceSources device: " + sink + " sourceId: " + sourceId);
+        Log.v(TAG, "getGroupManagedDeviceSources device: " + sink + " sourceId: " + sourceId);
         Map<BluetoothDevice, Integer> map = new HashMap<>();
 
         if (mGroupManagedSources.containsKey(sink)
@@ -1907,7 +1905,7 @@ public class BassClientService extends ConnectableProfile {
                     && metaData.getSourceAdvertisingSid() == state.getSourceAdvertisingSid()
                     && metaData.getBroadcastId() == state.getBroadcastId()) {
                 sourceId = state.getSourceId();
-                Log.d(TAG, "DuplicatedSourceAddition: for " + device + " metaData: " + metaData);
+                Log.v(TAG, "DuplicatedSourceAddition: for " + device + " metaData: " + metaData);
                 break;
             }
         }
@@ -1935,7 +1933,7 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
         }
-        Log.d(TAG, "isRoomAvailable: " + isRoomAvailable);
+        Log.v(TAG, "isRoomAvailable: " + isRoomAvailable);
         return isRoomAvailable;
     }
 
@@ -1951,7 +1949,7 @@ public class BassClientService extends ConnectableProfile {
         }
         List<BluetoothLeBroadcastReceiveState> sources = stateMachine.getAllSources();
         if (sources.isEmpty()) {
-            Log.d(TAG, "sources is empty");
+            Log.v(TAG, "sources is empty");
             return BassConstants.INVALID_SOURCE_ID;
         }
 
@@ -1985,7 +1983,7 @@ public class BassClientService extends ConnectableProfile {
                 return stateMachine;
             }
 
-            Log.d(TAG, "Creating a new state machine for " + device);
+            Log.i(TAG, "Creating a new state machine for " + device);
             stateMachine =
                     BassObjectsFactory.getInstance()
                             .makeStateMachine(
@@ -2056,7 +2054,7 @@ public class BassClientService extends ConnectableProfile {
                 Log.w(TAG, "removeStateMachine: No state machine for device: " + device);
                 return;
             }
-            Log.d(TAG, "removeStateMachine: removing state machine for device: " + device);
+            Log.i(TAG, "removeStateMachine: removing state machine for device: " + device);
             sm.doQuit();
             sm.cleanup();
             mStateMachines.remove(device);
@@ -2110,7 +2108,7 @@ public class BassClientService extends ConnectableProfile {
     private int validateParametersForSourceOperation(
             BassClientStateMachine stateMachine, BluetoothDevice device) {
         if ((stateMachine == null) || (getConnectionState(device) != STATE_CONNECTED)) {
-            Log.d(TAG, "validateParameters: device is not connected, device: " + device);
+            Log.v(TAG, "validateParameters: device is not connected, device: " + device);
             return BluetoothStatusCodes.ERROR_REMOTE_LINK_ERROR;
         }
 
@@ -2168,7 +2166,7 @@ public class BassClientService extends ConnectableProfile {
         }
 
         if (sourceId == BassConstants.INVALID_SOURCE_ID) {
-            Log.d(TAG, "validateParameters: no such sourceId for device: " + device);
+            Log.v(TAG, "validateParameters: no such sourceId for device: " + device);
             return BluetoothStatusCodes.ERROR_LE_BROADCAST_ASSISTANT_INVALID_SOURCE_ID;
         }
 
@@ -2186,7 +2184,7 @@ public class BassClientService extends ConnectableProfile {
         }
 
         if (sourceId == BassConstants.INVALID_SOURCE_ID) {
-            Log.d(TAG, "validateParameters: no such sourceId for device: " + device);
+            Log.v(TAG, "validateParameters: no such sourceId for device: " + device);
             return BluetoothStatusCodes.ERROR_LE_BROADCAST_ASSISTANT_INVALID_SOURCE_ID;
         }
 
@@ -2263,7 +2261,7 @@ public class BassClientService extends ConnectableProfile {
 
             int bondState = getAdapterService().getBondState(device);
             if (bondState == BluetoothDevice.BOND_NONE) {
-                Log.d(TAG, "Unbonded " + device + ". Removing state machine");
+                Log.i(TAG, "Unbonded " + device + ". Removing state machine");
                 removeStateMachine(device);
             }
 
@@ -2339,7 +2337,7 @@ public class BassClientService extends ConnectableProfile {
      */
     @Override
     public boolean connect(BluetoothDevice device) {
-        Log.d(TAG, "connect(): " + device);
+        Log.i(TAG, "connect(): " + device);
         requireNonNull(device);
 
         if (!okToConnect(device)) {
@@ -2374,7 +2372,7 @@ public class BassClientService extends ConnectableProfile {
      */
     @Override
     public boolean disconnect(BluetoothDevice device) {
-        Log.d(TAG, "disconnect(): " + device);
+        Log.i(TAG, "disconnect(): " + device);
         if (device == null) {
             Log.e(TAG, "disconnect: device is null");
             return false;
@@ -2402,7 +2400,7 @@ public class BassClientService extends ConnectableProfile {
         synchronized (mStateMachines) {
             BassClientStateMachine sm = mStateMachines.get(sink);
             if (sm == null) {
-                Log.d(TAG, "getConnectionState returns STATE_DISC");
+                Log.v(TAG, "getConnectionState returns STATE_DISC");
                 return STATE_DISCONNECTED;
             }
             return sm.getConnectionState();
@@ -2473,7 +2471,7 @@ public class BassClientService extends ConnectableProfile {
      */
     @Override
     public boolean setConnectionPolicy(BluetoothDevice device, int connectionPolicy) {
-        Log.d(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
+        Log.i(TAG, "Saved connectionPolicy " + device + " = " + connectionPolicy);
 
         getAdapterService().setProfileConnectionPolicy(device, getProfileId(), connectionPolicy);
 
@@ -2521,7 +2519,7 @@ public class BassClientService extends ConnectableProfile {
                 boolean firstForegroundStart = foreground && !mIsForegroundScan;
                 mIsForegroundScan = mIsForegroundScan || foreground;
 
-                Log.d(TAG, "startSearchingForSources with filters: " + filters);
+                Log.i(TAG, "startSearchingForSources with filters: " + filters);
 
                 if (!Flags.leaudioBroadcastAlwaysClearNotifiedFlags()
                         && foreground
@@ -2575,7 +2573,7 @@ public class BassClientService extends ConnectableProfile {
                 }
 
                 if (isAnySearchInProgress()) {
-                    Log.d(TAG, "startSearchingForSources: already initializing or started");
+                    Log.v(TAG, "startSearchingForSources: already initializing or started");
                     return;
                 }
             } else {
@@ -2627,7 +2625,7 @@ public class BassClientService extends ConnectableProfile {
                 // Sync to monitored announcement
                 broadcastsToSync.addAll(mAudioActiveStates.keySet());
 
-                Log.d(TAG, "Broadcasts to sync on start: " + broadcastsToSync);
+                Log.v(TAG, "Broadcasts to sync on start: " + broadcastsToSync);
 
                 // Add broadcasts to sync queue
                 for (int broadcastId : broadcastsToSync) {
@@ -2652,7 +2650,7 @@ public class BassClientService extends ConnectableProfile {
                         mCallbacks.notifySearchStarted(
                                 BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);
                     } else {
-                        Log.d(TAG, "startSearchingForSources: already started");
+                        Log.v(TAG, "startSearchingForSources: already started");
                         if (foreground) {
                             mCallbacks.notifySearchStartFailed(
                                     BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE);
@@ -2702,7 +2700,7 @@ public class BassClientService extends ConnectableProfile {
         synchronized (mSearchScanCallbackLock) {
             if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
                 if (foreground) {
-                    Log.d(TAG, "stopSearchingForSources");
+                    Log.i(TAG, "stopSearchingForSources");
 
                     if (!mIsForegroundScan) {
                         Log.e(TAG, "stopSearchingForSources: Scan not started yet");
@@ -3233,24 +3231,24 @@ public class BassClientService extends ConnectableProfile {
 
             BluetoothDevice srcDevice = getDeviceForSyncHandle(syncHandle);
             if (srcDevice == null) {
-                Log.d(TAG, "No device found.");
+                Log.v(TAG, "No device found.");
                 return;
             }
             PeriodicAdvertisementResult result =
                     getPeriodicAdvertisementResult(
                             srcDevice, getBroadcastIdForSyncHandle(syncHandle));
             if (result == null) {
-                Log.d(TAG, "No PA record found");
+                Log.v(TAG, "No PA record found");
                 return;
             }
             BaseData baseData = getBase(syncHandle);
             if (baseData == null) {
-                Log.d(TAG, "No BaseData found");
+                Log.v(TAG, "No BaseData found");
                 return;
             }
             PublicBroadcastData pbData = result.getPublicBroadcastData();
             if (pbData == null) {
-                Log.d(TAG, "No public broadcast data found, wait for BIG");
+                Log.v(TAG, "No public broadcast data found, wait for BIG");
                 return;
             }
             if (!result.isNotified()
@@ -3263,7 +3261,7 @@ public class BassClientService extends ConnectableProfile {
                 processPendingAddSourceByUri(metaData);
                 if (!result.isNotified()) {
                     result.setNotified(true);
-                    Log.d(TAG, "Notify broadcast source found");
+                    Log.i(TAG, "Notify broadcast source found");
                     if (mIsForegroundScan) {
                         mCallbacks.notifySourceFound(metaData);
                     }
@@ -3274,7 +3272,7 @@ public class BassClientService extends ConnectableProfile {
         @Override
         public void onSyncLost(int syncHandle) {
             int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
-            Log.d(TAG, "OnSyncLost: syncHandle=" + syncHandle + ", broadcastID=" + broadcastId);
+            Log.i(TAG, "OnSyncLost: syncHandle=" + syncHandle + ", broadcastID=" + broadcastId);
             clearAllDataForSyncHandle(syncHandle);
             if (broadcastId != LeAudioConstants.INVALID_BROADCAST_ID) {
                 synchronized (mSourceSyncRequestsQueue) {
@@ -3302,7 +3300,7 @@ public class BassClientService extends ConnectableProfile {
         @Override
         public void onBigInfoAdvertisingReport(int syncHandle, boolean encrypted) {
             int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
-            Log.d(
+            Log.v(
                     TAG,
                     "onBIGInfoAdvertisingReport: syncHandle="
                             + syncHandle
@@ -3312,18 +3310,18 @@ public class BassClientService extends ConnectableProfile {
                             + encrypted);
             BluetoothDevice srcDevice = getDeviceForSyncHandle(syncHandle);
             if (srcDevice == null) {
-                Log.d(TAG, "No device found.");
+                Log.v(TAG, "No device found.");
                 return;
             }
             PeriodicAdvertisementResult result =
                     getPeriodicAdvertisementResult(srcDevice, broadcastId);
             if (result == null) {
-                Log.d(TAG, "No PA record found");
+                Log.v(TAG, "No PA record found");
                 return;
             }
             BaseData baseData = getBase(syncHandle);
             if (baseData == null) {
-                Log.d(TAG, "No BaseData found");
+                Log.v(TAG, "No BaseData found");
                 return;
             }
             if (!result.isNotified()
@@ -3336,7 +3334,7 @@ public class BassClientService extends ConnectableProfile {
                 processPendingAddSourceByUri(metaData);
                 if (!result.isNotified()) {
                     result.setNotified(true);
-                    Log.d(TAG, "Notify broadcast source found");
+                    Log.i(TAG, "Notify broadcast source found");
                     if (mIsForegroundScan) {
                         mCallbacks.notifySourceFound(metaData);
                     }
@@ -3357,13 +3355,13 @@ public class BassClientService extends ConnectableProfile {
             int broadcastId = iterator.next();
             if (!isAnyReceiverSyncedToBroadcast(broadcastId)) {
                 iterator.remove();
-                Log.d(TAG, "Stop Announcement Monitoring: broadcastId: " + broadcastId);
+                Log.i(TAG, "Stop Announcement Monitoring: broadcastId: " + broadcastId);
             }
         }
 
         if (mAudioActiveStates.isEmpty()) {
             mIsUnicastAutoResuming = false;
-            Log.d(TAG, "checkAndStopAnnouncementMonitoring: mIsUnicastAutoResuming=false");
+            Log.v(TAG, "checkAndStopAnnouncementMonitoring: mIsUnicastAutoResuming=false");
         }
     }
 
@@ -3399,7 +3397,7 @@ public class BassClientService extends ConnectableProfile {
                             }
                         });
                 if (!mPausedBroadcastSinks.isEmpty()) {
-                    Log.d(TAG, "handleAnnouncementMonitor: Resume broadcast: " + broadcastId);
+                    Log.i(TAG, "handleAnnouncementMonitor: Resume broadcast: " + broadcastId);
                     resumeReceiversSourceSynchronization(broadcastId);
                 }
             } else if (audioActiveState == LtvData.AudioActiveState.FALSE) {
@@ -3411,7 +3409,7 @@ public class BassClientService extends ConnectableProfile {
 
                 if (activeBroadcastIds.isEmpty()) {
                     if (mIsUnicastAutoResuming) {
-                        Log.d(TAG, "handleAnnouncementMonitor: Resume Unicast");
+                        Log.i(TAG, "handleAnnouncementMonitor: Resume Unicast");
                         getAdapterService()
                                 .getMcpService()
                                 .ifPresent(mcpService -> mcpService.playRequest());
@@ -3505,7 +3503,7 @@ public class BassClientService extends ConnectableProfile {
                 getPeriodicAdvertisementResult(device, getBroadcastIdForSyncHandle(syncHandle));
         if (result != null) {
             int broadcastId = result.getBroadcastId();
-            Log.d(TAG, "broadcast ID: " + broadcastId);
+            Log.v(TAG, "broadcast ID: " + broadcastId);
             metaData.setBroadcastId(broadcastId);
             metaData.setSourceAdvertisingSid(result.getAdvSid());
             metaData.setPaSyncInterval(result.getAdvInterval());
@@ -3632,12 +3630,12 @@ public class BassClientService extends ConnectableProfile {
 
         int broadcastId = metadata.getBroadcastId();
         if (getActiveSyncedSources().contains(getSyncHandleForBroadcastId(broadcastId))) {
-            Log.d(TAG, "addSelectSourceRequest: Already synced");
+            Log.v(TAG, "addSelectSourceRequest: Already synced");
             return;
         }
 
         if (isAddedToSelectSourceRequest(broadcastId, hasPriority)) {
-            Log.d(TAG, "addSelectSourceRequest: Already added");
+            Log.v(TAG, "addSelectSourceRequest: Already added");
             return;
         }
 
@@ -3679,12 +3677,12 @@ public class BassClientService extends ConnectableProfile {
 
     void addSelectSourceRequest(int broadcastId, boolean hasPriority) {
         if (getActiveSyncedSources().contains(getSyncHandleForBroadcastId(broadcastId))) {
-            Log.d(TAG, "addSelectSourceRequest: Already synced");
+            Log.v(TAG, "addSelectSourceRequest: Already synced");
             return;
         }
 
         if (isAddedToSelectSourceRequest(broadcastId, hasPriority)) {
-            Log.d(TAG, "addSelectSourceRequest: Already added");
+            Log.v(TAG, "addSelectSourceRequest: Already added");
             return;
         }
 
@@ -3705,7 +3703,7 @@ public class BassClientService extends ConnectableProfile {
         ScanRecord scanRecord = null;
         PeriodicAdvertisementResult paResult;
         if (scanResult == null) {
-            Log.d(TAG, "addSelectSourceRequest: ScanResult empty");
+            Log.v(TAG, "addSelectSourceRequest: ScanResult empty");
         } else {
             scanRecord = scanResult.getScanRecord();
         }
@@ -3722,7 +3720,7 @@ public class BassClientService extends ConnectableProfile {
                             BassUtils.getPublicBroadcastData(scanRecord),
                             BassUtils.getBroadcastName(scanRecord));
         } else {
-            Log.d(TAG, "addSelectSourceRequest: ScanRecord empty");
+            Log.v(TAG, "addSelectSourceRequest: ScanRecord empty");
             BluetoothLeBroadcastMetadata metadata =
                     mBroadcastMetadataMap.values().stream()
                             .map(m -> m.get(broadcastId))
@@ -3766,7 +3764,7 @@ public class BassClientService extends ConnectableProfile {
             }
 
             if (mPeriodicAdvCallbacksMap.containsKey(BassConstants.PENDING_SYNC_HANDLE)) {
-                Log.d(TAG, "handleSelectSourceRequest: already pending sync");
+                Log.v(TAG, "handleSelectSourceRequest: already pending sync");
                 return;
             }
 
@@ -3784,7 +3782,7 @@ public class BassClientService extends ConnectableProfile {
             // Avoid duplicated sync request if the same broadcast BIG is synced
             final List<Integer> activeSyncedSrc = new ArrayList<>(getActiveSyncedSources());
             if (activeSyncedSrc.contains(getSyncHandleForBroadcastId(broadcastId))) {
-                Log.d(TAG, "Skip duplicated sync request to broadcast id: " + broadcastId);
+                Log.v(TAG, "Skip duplicated sync request to broadcast id: " + broadcastId);
                 handleSelectSourceRequest();
                 return;
             }
@@ -3804,7 +3802,7 @@ public class BassClientService extends ConnectableProfile {
 
             // Check if there are resources for sync
             if (activeSyncedSrc.size() >= MAX_ACTIVE_SYNCED_SOURCES_NUM) {
-                Log.d(TAG, "handleSelectSourceRequest: reached max allowed active source");
+                Log.i(TAG, "handleSelectSourceRequest: reached max allowed active source");
                 Boolean canceledActiveSync = false;
                 int broadcastIdToLostMonitoring = LeAudioConstants.INVALID_BROADCAST_ID;
                 for (int syncHandle : activeSyncedSrc) {
@@ -4109,7 +4107,7 @@ public class BassClientService extends ConnectableProfile {
      */
     public void addSource(
             BluetoothDevice sink, BluetoothLeBroadcastMetadata sourceMetadata, boolean isGroupOp) {
-        Log.d(
+        Log.i(
                 TAG,
                 "addSource: "
                         + ("device: " + sink)
@@ -4117,13 +4115,13 @@ public class BassClientService extends ConnectableProfile {
                         + (", isGroupOp: " + isGroupOp));
 
         if (sourceMetadata == null) {
-            Log.d(TAG, "addSource: Error bad parameter: sourceMetadata cannot be null");
+            Log.e(TAG, "addSource: Error bad parameter: sourceMetadata cannot be null");
             return;
         }
 
         int broadcastId = sourceMetadata.getBroadcastId();
         if (broadcastId == LeAudioConstants.INVALID_BROADCAST_ID) {
-            Log.d(TAG, "addSource: Error bad parameter: invalid broadcastId");
+            Log.e(TAG, "addSource: Error bad parameter: invalid broadcastId");
             mCallbacks.notifySourceAddFailed(
                     sink, sourceMetadata, BluetoothStatusCodes.ERROR_BAD_PARAMETERS);
             return;
@@ -4185,7 +4183,7 @@ public class BassClientService extends ConnectableProfile {
             }
 
             if (!stateMachine.isBassStateReady()) {
-                Log.d(TAG, "addSource: BASS state not ready, retry later with device: " + device);
+                Log.v(TAG, "addSource: BASS state not ready, retry later with device: " + device);
                 synchronized (mPendingSourcesToAdd) {
                     mPendingSourcesToAdd.add(new AddSourceData(device, sourceMetadata, isGroupOp));
                 }
@@ -4322,7 +4320,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        Log.d(
+        Log.i(
                 TAG,
                 "addSourceByUri: Searching for name = "
                         + broadcastName
@@ -4401,7 +4399,7 @@ public class BassClientService extends ConnectableProfile {
                                         .build();
                     }
 
-                    Log.d(
+                    Log.i(
                             TAG,
                             "processPendingAddSourceByUri: Adding source = "
                                     + pending.name()
@@ -4445,7 +4443,7 @@ public class BassClientService extends ConnectableProfile {
      */
     public void modifySource(
             BluetoothDevice sink, int sourceId, BluetoothLeBroadcastMetadata updatedMetadata) {
-        Log.d(
+        Log.i(
                 TAG,
                 "modifySource: "
                         + ("device: " + sink)
@@ -4510,7 +4508,7 @@ public class BassClientService extends ConnectableProfile {
      * @param sourceId source ID as delivered in onSourceAdded
      */
     public void removeSource(BluetoothDevice sink, int sourceId) {
-        Log.d(TAG, "removeSource: device: " + sink + ", sourceId: " + sourceId);
+        Log.i(TAG, "removeSource: device: " + sink + ", sourceId: " + sourceId);
 
         Map<BluetoothDevice, Integer> devices = getGroupManagedDeviceSources(sink, sourceId).second;
         for (Map.Entry<BluetoothDevice, Integer> deviceSourceIdPair : devices.entrySet()) {
@@ -4554,7 +4552,7 @@ public class BassClientService extends ConnectableProfile {
             int sourceId,
             BassClientStateMachine stateMachine,
             BluetoothLeBroadcastMetadata metaData) {
-        Log.d(TAG, "removeSourceInternal: device: " + sink + ", sourceId: " + sourceId);
+        Log.v(TAG, "removeSourceInternal: device: " + sink + ", sourceId: " + sourceId);
         if (metaData != null) {
             stopBroadcastMonitoring(metaData.getBroadcastId(), /* hostInitiated */ true);
         }
@@ -4630,7 +4628,7 @@ public class BassClientService extends ConnectableProfile {
 
         final var wasFound = leAudio.get().getBroadcastMetadata(broadcastId) != null;
 
-        Log.d(TAG, "isLocalBroadcast=" + wasFound);
+        Log.v(TAG, "isLocalBroadcast=" + wasFound);
         return wasFound;
     }
 
@@ -4687,7 +4685,7 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void stopSourceReceivers(int broadcastId) {
-        Log.d(TAG, "stopSourceReceivers broadcastId: " + broadcastId);
+        Log.i(TAG, "stopSourceReceivers broadcastId: " + broadcastId);
 
         for (BluetoothDevice sink : mPausedBroadcastSinks) {
             removeSinkMetadata(sink, broadcastId);
@@ -4789,7 +4787,7 @@ public class BassClientService extends ConnectableProfile {
                     continue;
                 }
 
-                Log.d(
+                Log.i(
                         TAG,
                         "handleIntendedDeviceDisconnection: No more potential broadcast "
                                 + "(broadcast ID: "
@@ -4912,7 +4910,7 @@ public class BassClientService extends ConnectableProfile {
         }
 
         if (sourceToRetry != null) {
-            Log.d(TAG, "handleBassStateReady: retry adding source with device, " + sink);
+            Log.i(TAG, "handleBassStateReady: retry adding source with device, " + sink);
             addSource(sourceToRetry.sink, sourceToRetry.sourceMetadata, false);
         }
     }
@@ -5707,7 +5705,7 @@ public class BassClientService extends ConnectableProfile {
         // Sync to monitored announcement
         broadcastsToSync.addAll(mAudioActiveStates.keySet());
 
-        Log.d(TAG, "Broadcasts to sync: " + broadcastsToSync);
+        Log.v(TAG, "Broadcasts to sync: " + broadcastsToSync);
 
         return broadcastsToSync;
     }

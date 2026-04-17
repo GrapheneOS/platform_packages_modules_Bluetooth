@@ -160,6 +160,6 @@ class PublicBroadcastData {
     }
 
     static void log(String msg) {
-        Log.d(TAG, msg);
+        Log.v(TAG, msg);
     }
 }

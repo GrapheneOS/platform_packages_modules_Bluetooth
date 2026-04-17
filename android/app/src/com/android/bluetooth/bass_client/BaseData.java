@@ -37,14 +37,14 @@ record BaseData(Base base) {
         List<BaseSubgroup> mSubgroups = new ArrayList<>();
 
         void print(String prefix) {
-            Log.d(TAG, prefix + "mPresentationDelay: " + mPresentationDelay + " [us]");
-            Log.d(TAG, prefix + "mSubgroups: [");
+            Log.v(TAG, prefix + "mPresentationDelay: " + mPresentationDelay + " [us]");
+            Log.v(TAG, prefix + "mSubgroups: [");
             if (mSubgroups != null && !mSubgroups.isEmpty()) {
                 mSubgroups.forEach(subgroup -> subgroup.print(prefix + "  "));
             } else {
-                Log.d(TAG, prefix + "  (empty)");
+                Log.v(TAG, prefix + "  (empty)");
             }
-            Log.d(TAG, prefix + "]");
+            Log.v(TAG, prefix + "]");
         }
     }
 
@@ -56,27 +56,27 @@ record BaseData(Base base) {
         List<BaseBis> mBises = new ArrayList<>();
 
         void print(String prefix) {
-            Log.d(TAG, prefix + "BaseSubgroup {");
-            Log.d(TAG, prefix + "  mCodecId: " + mCodecId);
-            Log.d(
+            Log.v(TAG, prefix + "BaseSubgroup {");
+            Log.v(TAG, prefix + "  mCodecId: " + mCodecId);
+            Log.v(
                     TAG,
                     prefix
                             + "  mCodecSpecificConfiguration: "
                             + Arrays.toString(mCodecSpecificConfiguration));
-            Log.d(TAG, prefix + "  mMetadata: " + Arrays.toString(mMetadata));
+            Log.v(TAG, prefix + "  mMetadata: " + Arrays.toString(mMetadata));
             if (Flags.leaudioBroadcastExtendAudioActiveState()) {
                 if (mLtvData != null) {
-                    Log.d(TAG, prefix + "  " + mLtvData.toString());
+                    Log.v(TAG, prefix + "  " + mLtvData.toString());
                 }
             }
-            Log.d(TAG, prefix + "  mBises: [");
+            Log.v(TAG, prefix + "  mBises: [");
             if (mBises != null && !mBises.isEmpty()) {
                 mBises.forEach(bis -> bis.print(prefix + "    "));
             } else {
-                Log.d(TAG, prefix + "    (empty)");
+                Log.v(TAG, prefix + "    (empty)");
             }
-            Log.d(TAG, prefix + "  ]");
-            Log.d(TAG, prefix + "}");
+            Log.v(TAG, prefix + "  ]");
+            Log.v(TAG, prefix + "}");
         }
     }
 
@@ -85,14 +85,14 @@ record BaseData(Base base) {
         byte[] mCodecSpecificConfiguration;
 
         void print(String prefix) {
-            Log.d(TAG, prefix + "BaseBis {");
-            Log.d(TAG, prefix + "  mIndex: " + mIndex);
-            Log.d(
+            Log.v(TAG, prefix + "BaseBis {");
+            Log.v(TAG, prefix + "  mIndex: " + mIndex);
+            Log.v(
                     TAG,
                     prefix
                             + "  mCodecSpecificConfiguration: "
                             + Arrays.toString(mCodecSpecificConfiguration));
-            Log.d(TAG, prefix + "}");
+            Log.v(TAG, prefix + "}");
         }
     }
 
