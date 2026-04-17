@@ -52,7 +52,4 @@ std::vector<uint32_t> GetSystemPropertyUintList(const std::string& property,
 // if the set failed Replace existing value if property already exists
 bool SetSystemProperty(const std::string& property, const std::string& value);
 
-// Clear system properties for host only return true on success
-bool ClearSystemPropertiesForHost();
-
 }  // namespace bluetooth::os

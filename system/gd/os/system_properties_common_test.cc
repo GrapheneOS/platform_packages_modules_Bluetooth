@@ -22,7 +22,6 @@
 
 namespace testing {
 
-using bluetooth::os::ClearSystemPropertiesForHost;
 using bluetooth::os::GetSystemProperty;
 using bluetooth::os::SetSystemProperty;
 
@@ -37,9 +36,6 @@ TEST(SystemPropertiesTest, set_and_get_test) {
   ASSERT_EQ(ret, "false");
   ret = GetSystemProperty("persist.bluetooth.factoryreset_do_not_exist");
   ASSERT_FALSE(ret);
-  if (ClearSystemPropertiesForHost()) {
-    ASSERT_FALSE(GetSystemProperty("persist.bluetooth.factoryreset"));
-  }
 }
 
 TEST(SystemPropertiesTest, getUint32) {

@@ -48,7 +48,5 @@ bool SetSystemProperty(const std::string& property, const std::string& value) {
   return true;
 }
 
-bool ClearSystemPropertiesForHost() { return false; }
-
 }  // namespace os
 }  // namespace bluetooth

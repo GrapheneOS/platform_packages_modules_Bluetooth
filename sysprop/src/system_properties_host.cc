@@ -43,11 +43,5 @@ bool SetSystemProperty(const std::string& property, const std::string& value) {
   return true;
 }
 
-bool ClearSystemPropertiesForHost() {
-  std::lock_guard<std::mutex> lock(properties_mutex);
-  properties.clear();
-  return true;
-}
-
 }  // namespace os
 }  // namespace bluetooth
