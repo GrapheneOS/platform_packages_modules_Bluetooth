@@ -228,7 +228,7 @@ public class BluetoothOppObexClientSessionTest {
         synchronized (thread) {
             thread.mWaitingForRemote = true;
         }
-        thread.interrupt();
+        thread.shutdown();
         assertThat(sessionInterruptLatch.await(3_000, TimeUnit.MILLISECONDS)).isTrue();
     }
 

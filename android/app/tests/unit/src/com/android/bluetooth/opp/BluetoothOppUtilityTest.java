@@ -43,6 +43,8 @@ import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -50,6 +52,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.opp.BluetoothOppTestUtils.CursorMockData;
 import com.android.tests.bluetooth.MockitoRule;
@@ -71,6 +74,7 @@ import java.util.Objects;
 @RunWith(AndroidJUnit4.class)
 public class BluetoothOppUtilityTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock Cursor mCursor;
     @Mock private MetricsLogger mMetricsLogger;
@@ -532,5 +536,25 @@ public class BluetoothOppUtilityTest {
         verify(mMetricsLogger, never())
                 .logBluetoothOppShareStatusCompleteReported(
                         anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_OPP_WAIT_FOR_THREAD_TERMINATION)
+    public void checkAndReportShareCompleted_threadInterrupted_doesNotReport() {
+        final int id = 1011;
+        final int newStatus = BluetoothShare.STATUS_SUCCESS;
+
+        Thread.currentThread().interrupt();
+        try {
+            BluetoothOppUtility.checkAndReportShareCompleted(mContext, id, newStatus);
+        } finally {
+            // Clear interrupted status for other tests
+            Thread.interrupted();
+        }
+
+        verify(mMetricsLogger, never())
+                .logBluetoothOppShareStatusCompleteReported(
+                        anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any());
+        verify(mCallProxy, never()).contentResolverQuery(any(), any(), any(), any(), any(), any());
     }
 }

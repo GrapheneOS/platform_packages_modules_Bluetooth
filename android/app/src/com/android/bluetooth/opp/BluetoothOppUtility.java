@@ -56,6 +56,7 @@ import android.util.Log;
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -771,6 +772,10 @@ public class BluetoothOppUtility {
     }
 
     static void checkAndReportShareCompleted(Context context, int id, int status) {
+        if (Flags.oppWaitForThreadTermination() && Thread.currentThread().isInterrupted()) {
+            Log.e(TAG, "checkAndReportShareCompleted: Thread is interrupted, returning");
+            return;
+        }
         final String[] FULL_PROJECTION =
                 new String[] {
                     BluetoothShare._ID,
