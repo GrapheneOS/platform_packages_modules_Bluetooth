@@ -23,8 +23,6 @@ import android.compat.annotation.UnsupportedAppUsage;
 import android.os.ParcelUuid;
 import android.util.Log;
 
-import com.android.bluetooth.flags.Flags;
-
 import java.io.Closeable;
 import java.io.IOException;
 
@@ -104,7 +102,7 @@ public final class BluetoothServerSocket implements Closeable {
         mChannel = port;
         mSocket = new BluetoothSocket(mAdapter, type, auth, encrypt, port, null);
         if (port == BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP
-                || (Flags.lecocWithFixedPsm() && type == BluetoothSocket.TYPE_LE)) {
+                || type == BluetoothSocket.TYPE_LE) {
             mSocket.setExcludeSdp(true);
         }
         mSocketCreationLatencyMillis = System.currentTimeMillis() - mSocketCreationTimeMillis;
@@ -135,7 +133,7 @@ public final class BluetoothServerSocket implements Closeable {
         mSocket =
                 new BluetoothSocket(mAdapter, type, auth, encrypt, port, null, pitm, min16DigitPin);
         if (port == BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP
-                || (Flags.lecocWithFixedPsm() && type == BluetoothSocket.TYPE_LE)) {
+                || type == BluetoothSocket.TYPE_LE) {
             mSocket.setExcludeSdp(true);
         }
         mSocketCreationLatencyMillis = System.currentTimeMillis() - mSocketCreationTimeMillis;
@@ -210,7 +208,7 @@ public final class BluetoothServerSocket implements Closeable {
                         endpointId,
                         maximumPacketSize);
         if (port == BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP
-                || (Flags.lecocWithFixedPsm() && type == BluetoothSocket.TYPE_LE)) {
+                || type == BluetoothSocket.TYPE_LE) {
             mSocket.setExcludeSdp(true);
         }
         mSocketCreationLatencyMillis = System.currentTimeMillis() - mSocketCreationTimeMillis;

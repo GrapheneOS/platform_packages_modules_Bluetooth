@@ -4037,9 +4037,7 @@ public final class BluetoothAdapter {
         } else if (type == BluetoothSocket.TYPE_LE) {
             int psm = SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
             if (settings.getDataPath() == BluetoothSocketSettings.DATA_PATH_NO_OFFLOAD) {
-                if (Flags.lecocWithFixedPsm()) {
-                    psm = settings.getL2capPsm();
-                }
+                psm = settings.getL2capPsm();
                 socket =
                         new BluetoothServerSocket(
                                 this,

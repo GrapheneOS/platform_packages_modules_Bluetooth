@@ -21,7 +21,6 @@ import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.test_utils.EnableBluetoothRule
 import android.content.Context
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -539,8 +538,9 @@ class DckL2capTest : Closeable {
     }
 
     @Test
-    @Ignore
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.lecoc_with_fixed_psm")
+    @Ignore(
+        "Test f/w don't have permission to set system property bluetooth.ble.lecoc.fixed_psm_slots.config"
+    )
     /**
      * Test:
      * - Create insecure L2CAP Socket server on Phone with given Fixed PSM (0xFD)
@@ -583,8 +583,9 @@ class DckL2capTest : Closeable {
     }
 
     @Test
-    @Ignore
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.lecoc_with_fixed_psm")
+    @Ignore(
+        "Test f/w don't have permission to set system property bluetooth.ble.lecoc.fixed_psm_slots.config"
+    )
     /**
      * Test:
      * - Create insecure L2CAP Socket server on Phone with given Fixed PSM (0xFD)
@@ -629,8 +630,9 @@ class DckL2capTest : Closeable {
     }
 
     @Test
-    @Ignore
-    @RequiresFlagsEnabled("com.android.bluetooth.flags.lecoc_with_fixed_psm")
+    @Ignore(
+        "Test f/w don't have permission to set system property bluetooth.ble.lecoc.fixed_psm_slots.config"
+    )
     /**
      * Test:
      * - Create insecure L2CAP Socket server on Phone with given Fixed invalid PSM (0x88, which is

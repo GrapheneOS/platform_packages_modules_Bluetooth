@@ -850,38 +850,30 @@ static bool is_psm_in_fixed_range(int psm, int lecoc_fixed_psm_slots) {
 static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm) {
   tBTA_JV_CONN_TYPE connection_type =
           sock->is_le_coc ? tBTA_JV_CONN_TYPE::L2CAP_LE : tBTA_JV_CONN_TYPE::L2CAP;
-  if (com_android_bluetooth_flags_lecoc_with_fixed_psm()) {
-    log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
-    if (sock->is_le_coc) {
-      if (sock->channel <= 0) {
-        BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
-        log::info("channel is less than ZERO");
-        return;
-      }
-      uint8_t psm = sock->channel & 0xFF;
-      if (!is_psm_in_fixed_range(psm, sock->lecoc_fixed_psm_slots) && !is_assigned_psm) {
-        log::info("Getting psm allocated for LECoC:{}", psm);
-        BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
-        return;
-      } else {
-        log::info("request to host server with fixed psm: {}", psm);
-      }
+  log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
+  if (sock->is_le_coc) {
+    if (sock->channel <= 0) {
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
+      log::info("channel is less than ZERO");
+      return;
+    }
+    uint8_t psm = sock->channel & 0xFF;
+    if (!is_psm_in_fixed_range(psm, sock->lecoc_fixed_psm_slots) && !is_assigned_psm) {
+      log::info("Getting psm allocated for LECoC:{}", psm);
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
+      return;
     } else {
-      /* If we have a channel specified in the request, just start the server,
-       * else we request a PSM and start the server after we receive a PSM. */
-      if (sock->channel <= 0) {
-        BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
-        return;
-      }
+      log::info("request to host server with fixed psm: {}", psm);
     }
   } else {
     /* If we have a channel specified in the request, just start the server,
-     * else we request a PSM and start the server after we receive a PSM. */
+      * else we request a PSM and start the server after we receive a PSM. */
     if (sock->channel <= 0) {
-      BTA_JvGetChannelId(connection_type, sock->id, 0, 0);
+      BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
       return;
     }
   }
+
   /* Setup ETM settings: mtu will be set below */
   std::unique_ptr<tL2CAP_CFG_INFO> cfg = std::make_unique<tL2CAP_CFG_INFO>(
           tL2CAP_CFG_INFO{.fcr_present = true, .fcr = kDefaultErtmOptions});
@@ -893,10 +885,8 @@ static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm)
     cfg->init_credit = 0;
   }
 
-  if (com_android_bluetooth_flags_lecoc_with_fixed_psm()) {
-    cfg->lecoc_fixed_psm_slots = sock->lecoc_fixed_psm_slots;
-    cfg->lecoc_assigned_psm = is_assigned_psm;
-  }
+  cfg->lecoc_fixed_psm_slots = sock->lecoc_fixed_psm_slots;
+  cfg->lecoc_assigned_psm = is_assigned_psm;
 
   std::unique_ptr<tL2CAP_ERTM_INFO> ertm_info;
   if (!sock->is_le_coc) {
@@ -948,10 +938,7 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
   if (is_le_coc) {
     if (listen) {
       if (flags & BTSOCK_FLAG_NO_SDP) {
-        if (!com_android_bluetooth_flags_lecoc_with_fixed_psm()) {
-          /* For LE COC server; set channel to zero so that it will be assigned */
-          channel = 0;
-        }
+        //do nothing
       } else if (channel <= 0) {
         log::error("type BTSOCK_L2CAP_LE: invalid channel={}", channel);
         return BtifStatus(SOCKET_ERROR);
@@ -978,18 +965,17 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
   sock->channel = channel;
   sock->app_uid = app_uid;
   sock->is_le_coc = is_le_coc;
-  if (com_android_bluetooth_flags_lecoc_with_fixed_psm()) {
-    sock->lecoc_fixed_psm_slots =
-            android::sysprop::bluetooth::Ble::lecoc_fixed_psm_slots().value_or(
-                    LECOC_FIXED_PSM_SLOTS_DEFAULT);
-    log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
-    if (sock->lecoc_fixed_psm_slots < LECOC_FIXED_PSM_RANGE_MIN ||
-        sock->lecoc_fixed_psm_slots > LECOC_FIXED_PSM_RANGE_MAX) {
-      // limit this to FIXED_PSM_SLOTS_DEFAULT
-      sock->lecoc_fixed_psm_slots = LECOC_FIXED_PSM_SLOTS_DEFAULT;
-      log::warn("corrected fixed psm slots : {}", sock->lecoc_fixed_psm_slots);
-    }
+  sock->lecoc_fixed_psm_slots =
+          android::sysprop::bluetooth::Ble::lecoc_fixed_psm_slots().value_or(
+                  LECOC_FIXED_PSM_SLOTS_DEFAULT);
+  log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
+  if (sock->lecoc_fixed_psm_slots < LECOC_FIXED_PSM_RANGE_MIN ||
+      sock->lecoc_fixed_psm_slots > LECOC_FIXED_PSM_RANGE_MAX) {
+    // limit this to FIXED_PSM_SLOTS_DEFAULT
+    sock->lecoc_fixed_psm_slots = LECOC_FIXED_PSM_SLOTS_DEFAULT;
+    log::warn("corrected fixed psm slots : {}", sock->lecoc_fixed_psm_slots);
   }
+
   if (data_path == BTSOCK_DATA_PATH_HARDWARE_OFFLOAD) {
     if (!btsock_l2cap_get_offload_mtu(&sock->rx_mtu, static_cast<uint16_t>(max_rx_packet_size))) {
       return BtifStatus(UNSUPPORTED);

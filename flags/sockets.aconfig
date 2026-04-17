@@ -21,12 +21,6 @@ flag {
     }
 }
 
-flag {
-    name: "lecoc_with_fixed_psm"
-    namespace: "bluetooth"
-    description: "Support LE CoC with fixed PSM"
-    bug: "443347109"
-}
 
 flag {
     name: "flush_socket_accept_signal"
