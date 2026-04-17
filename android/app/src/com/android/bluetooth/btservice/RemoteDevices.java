@@ -353,19 +353,19 @@ public class RemoteDevices {
                 return mDevices.get(key);
             }
 
-            DeviceProperties prop = new DeviceProperties();
+            BluetoothDevice device;
             if (Flags.removeAdapterDependency()) {
                 if (!Flags.retainAddressType()) {
                     addressType = BluetoothDevice.ADDRESS_TYPE_PUBLIC;
                 }
-                prop.setDevice(new BluetoothDevice(null, key, addressType));
+                device = new BluetoothDevice(null, key, addressType);
             } else {
-                BluetoothDevice device =
+                device =
                         Flags.retainAddressType()
                                 ? mAdapter.getRemoteLeDevice(key, addressType)
                                 : mAdapter.getRemoteDevice(key);
-                prop.setDevice(device);
             }
+            DeviceProperties prop = new DeviceProperties(device);
 
             // Make space for the new device if the cache is full
             if (mDevices.size() >= MAX_DEVICE_QUEUE_SIZE) {
@@ -427,13 +427,15 @@ public class RemoteDevices {
         private static final int BONDING_INITIATOR_REMOTE = 2;
         public static final BluetoothAddress UNKNOWN_ADDRESS =
                 new BluetoothAddress(null, BluetoothDevice.ADDRESS_TYPE_UNKNOWN);
+
+        private final BluetoothDevice mDevice;
+
         private String mName;
         private BluetoothAddress mIdentityAddress = UNKNOWN_ADDRESS;
         private boolean mIsConsolidated = false;
         private int mBluetoothClass = BluetoothClass.Device.Major.UNCATEGORIZED;
         private short mRssi;
         private String mAlias;
-        private BluetoothDevice mDevice;
         private int mBondingInitiator;
         private int mBatteryLevelFromHfp = BluetoothDevice.BATTERY_LEVEL_UNKNOWN;
         private int mBatteryLevelFromBatteryService = BluetoothDevice.BATTERY_LEVEL_UNKNOWN;
@@ -446,7 +448,7 @@ public class RemoteDevices {
         private int mOnHeadDetectionEnabledState =
                 BluetoothDevice.ON_HEAD_DETECTION_ENABLED_STATE_UNKNOWN;
         private int mOnHeadDetectionState = BluetoothDevice.ON_HEAD_DETECTION_STATE_UNKNOWN;
-        @VisibleForTesting int mBondState;
+        @VisibleForTesting int mBondState = BluetoothDevice.BOND_NONE;
         @VisibleForTesting int mDeviceType;
         @VisibleForTesting ParcelUuid[] mUuidsBrEdr;
         @VisibleForTesting ParcelUuid[] mUuidsLe;
@@ -498,8 +500,8 @@ public class RemoteDevices {
                             }
                         });
 
-        DeviceProperties() {
-            mBondState = BluetoothDevice.BOND_NONE;
+        DeviceProperties(BluetoothDevice device) {
+            mDevice = device;
         }
 
         String getName() {
@@ -767,15 +769,7 @@ public class RemoteDevices {
         }
 
         BluetoothDevice getDevice() {
-            synchronized (mObject) {
-                return mDevice;
-            }
-        }
-
-        void setDevice(BluetoothDevice device) {
-            synchronized (mObject) {
-                this.mDevice = device;
-            }
+            return mDevice;
         }
 
         short getRssi() {
