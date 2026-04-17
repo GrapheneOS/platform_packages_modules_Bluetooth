@@ -86,13 +86,21 @@ cc_library_static {
     host_supported: true,
     include_dirs: [
         "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/bta",
+        "packages/modules/Bluetooth/system/bta/include",
+        "packages/modules/Bluetooth/system/bta/le_audio",
+        "packages/modules/Bluetooth/system/gd",
         "packages/modules/Bluetooth/system/include",
     ],
     srcs: [
+        ":LeAudioTypesSources",
         ":TestCommonMockFunctions",
+        ":TestMockCodecInterface",
+        ":TestMockCodecManager",
         ":TestMockMainShimLeScanning",
     ],
     static_libs: [
+        "bluetooth_flags_c_lib",
         "libbase",
         "libbluetooth_log",
         "libbluetooth_types",

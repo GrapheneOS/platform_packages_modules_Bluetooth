@@ -56,6 +56,22 @@ filegroup {
     ],
 }
 
+filegroup {
+    name: "TestMockCodecInterface",
+    srcs: [
+        "le_audio/mock_codec_interface.cc",
+    ],
+}
+
+filegroup {
+    name: "LeAudioTypesSources",
+    srcs: [
+        "le_audio/broadcaster/broadcaster_types.cc",
+        "le_audio/le_audio_types.cc",
+        "le_audio/le_audio_utils.cc",
+    ],
+}
+
 cc_library_static {
     name: "libbt-bta",
     defaults: ["fluoride_bta_defaults"],

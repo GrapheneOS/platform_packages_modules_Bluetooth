@@ -547,3 +547,243 @@ pub async fn run_data_path_task<T>(
     handler.stop_streaming();
     info!("run_data_path_task: task finished, handler will be dropped now");
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    use googletest::prelude::*;
+    use std::time::Duration;
+
+    use crate::le_audio::audio_hal_client::traits::MockSinkAudioHalClient;
+    use crate::le_audio::codec::traits::MockAudioDecoder;
+    use crate::le_audio::iso_manager::traits::MockCis;
+
+    // These flag stubs are required to satisfy the linker during rust_test execution.
+    // In production, these are provided by the bluetooth_flags_c_lib. In the
+    // rust_test environment, linking against bluetooth_flags_c_lib or even
+    // bluetooth_flags_c_lib_for_test can lead to symbol conflicts (e.g., duplicate
+    // Rust std). Providing these #[no_mangle] stubs allows the test binary to link
+    // successfully without those libraries.
+    //
+    // TODO: b/502940759 - Remove these flag definitions and the dependency on
+    // libbluetooth_le_audio_rs_test_mocks. These manual definitions exist only
+    // because the current Rust tests transitively link to C++ implementation files
+    // (like le_audio_utils.cc) that depend on C++ flag symbols.
+    // The long-term fix is to decouple the Rust tests from the C++ shim layer
+    // during testing, ensuring that the test binary does not have any
+    // unresolved C++ dependencies.
+    #[unsafe(no_mangle)]
+    extern "C" fn com_android_bluetooth_flags_leaudio_use_game_sonification_as_regular_sonification()
+    -> bool {
+        false
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config()
+    -> bool {
+        false
+    }
+
+    const TEST_DATA_INTERVAL: Duration = Duration::from_micros(10000);
+    const TEST_SAMPLES_PER_FRAME: usize = 160;
+    const TEST_BYTES_PER_SAMPLE: usize = 2;
+    const TEST_OCTETS_PER_FRAME: usize = 40;
+    const TEST_ISO_CONN_HANDLE_10: IsoConnectionHandle = IsoConnectionHandle::from_masked(10);
+    const TEST_ISO_CONN_HANDLE_11: IsoConnectionHandle = IsoConnectionHandle::from_masked(11);
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn sink_process_multi_channel_iso_to_mono_hal_mixes_channels() {
+        // Verify that multiple incoming ISO streams are mixed correctly when the HAL output
+        // is mono.
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
+            let _ = hal_command_sender.send(data.to_vec());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 1, // Mono HAL.
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        // Setup two ISO handles with different decoded content.
+        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
+        let samples = [0x1010i16, 0x2020i16];
+        for (i, &handle) in handles.iter().enumerate() {
+            let mut mock_decoder = MockAudioDecoder::new();
+            mock_decoder
+                .expect_get_num_samples_per_channel()
+                .return_const(TEST_SAMPLES_PER_FRAME as u16);
+            mock_decoder
+                .expect_get_num_bytes_per_sample()
+                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+            let val = samples[i];
+            mock_decoder.expect_decode().returning(move |_| Ok(vec![val; TEST_SAMPLES_PER_FRAME]));
+
+            if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
+                decoders.insert(handle, Box::new(mock_decoder));
+            }
+            handler.transport.receivers.insert(handle, MockCis::new());
+        }
+
+        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
+            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME];
+        }
+
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config,
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_streaming = true;
+
+        handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
+        handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
+
+        let data = hal_command_receiver.recv().await.expect("HAL should receive mixed data");
+        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
+
+        // (0x1010 + 0x2020) / 2 = 0x1818
+        expect_that!(pcm_data[0], eq(0x1818));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn sink_process_multi_channel_iso_to_multi_channel_hal_maps_correctly() {
+        // Verify that multiple ISO streams are mapped to separate HAL channels in a stereo
+        // configuration.
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
+            let _ = hal_command_sender.send(data.to_vec());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2, // Stereo HAL.
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        let handles = [TEST_ISO_CONN_HANDLE_10, TEST_ISO_CONN_HANDLE_11];
+        let samples = [0x1010i16, 0x2020i16];
+        for (i, &handle) in handles.iter().enumerate() {
+            let mut mock_decoder = MockAudioDecoder::new();
+            mock_decoder
+                .expect_get_num_samples_per_channel()
+                .return_const(TEST_SAMPLES_PER_FRAME as u16);
+            mock_decoder
+                .expect_get_num_bytes_per_sample()
+                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+            let val = samples[i];
+            mock_decoder.expect_decode().returning(move |_| Ok(vec![val; TEST_SAMPLES_PER_FRAME]));
+
+            if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
+                decoders.insert(handle, Box::new(mock_decoder));
+            }
+            handler.transport.receivers.insert(handle, MockCis::new());
+        }
+
+        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
+            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2];
+        }
+
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config,
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_streaming = true;
+
+        handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
+        handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_11, 100, &[0x20]);
+
+        let data = hal_command_receiver.recv().await.expect("HAL should receive stereo data");
+        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
+
+        expect_that!(pcm_data[0], eq(0x1010)); // L channel from first handle.
+        expect_that!(pcm_data[1], eq(0x2020)); // R channel from second handle.
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn sink_process_mono_iso_to_stereo_hal_pads_with_zeros() {
+        // Verify that when only one ISO stream is present for a stereo HAL, the second channel is
+        // padded with zeros.
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        let (hal_command_sender, mut hal_command_receiver) = mpsc::unbounded_channel();
+        mock_hal_client.expect_send_data_to_hal().returning(move |data| {
+            let _ = hal_command_sender.send(data.to_vec());
+            data.len()
+        });
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
+
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2, // Stereo HAL.
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: TEST_DATA_INTERVAL,
+        };
+
+        let handle = TEST_ISO_CONN_HANDLE_10;
+        let mut mock_decoder = MockAudioDecoder::new();
+        mock_decoder
+            .expect_get_num_samples_per_channel()
+            .return_const(TEST_SAMPLES_PER_FRAME as u16);
+        mock_decoder.expect_get_num_bytes_per_sample().return_const(TEST_BYTES_PER_SAMPLE as u8);
+        mock_decoder.expect_decode().returning(|_| Ok(vec![0x1010; TEST_SAMPLES_PER_FRAME]));
+
+        if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
+            decoders.insert(handle, Box::new(mock_decoder));
+        }
+        handler.transport.receivers.insert(handle, MockCis::new());
+
+        if let StreamMode::Sink { mixed_pcm, .. } = &mut handler.mode {
+            *mixed_pcm = vec![0i16; TEST_SAMPLES_PER_FRAME * 2];
+        }
+
+        handler.params = Some(AudioParams {
+            codec_config: config.clone(),
+            pcm_config: config,
+            samples_per_frame: TEST_SAMPLES_PER_FRAME,
+            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            octets_per_frame: TEST_OCTETS_PER_FRAME,
+        });
+        handler.is_streaming = true;
+
+        handler.process_incoming_from_iso(TEST_ISO_CONN_HANDLE_10, 100, &[0x10]);
+
+        let data = hal_command_receiver.recv().await.expect("HAL should receive padded data");
+        let pcm_data = <[i16]>::ref_from_bytes(&data).expect("Data should be valid i16");
+
+        expect_that!(pcm_data[0], eq(0x1010)); // L channel data.
+        expect_that!(pcm_data[1], eq(0)); // R channel padding.
+    }
+}
