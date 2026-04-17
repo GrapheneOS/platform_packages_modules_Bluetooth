@@ -46,7 +46,7 @@ TEST_F(StackAvrcpTest, test_avrcp_ctrl_parse_vendor_rsp) {
   uint8_t* p = &vendor_rsp_buf[2];
   UINT16_TO_BE_STREAM(p, 0x0009);   // parameter length
   UINT8_TO_STREAM(p, 0x01);         // number of attributes
-  UINT32_TO_STREAM(p, 0x00000000);  // attribute ID
+  UINT32_TO_BE_STREAM(p, AVRC_MEDIA_ATTR_ID_TITLE);  // attribute ID
   UINT16_TO_STREAM(p, 0x0000);      // character set ID
   UINT16_TO_STREAM(p, 0xffff);      // attribute value length
   msg.vendor.p_vendor_data = vendor_rsp_buf;
@@ -3562,7 +3562,6 @@ TEST_F(StackAvrcpTest, AVRC_ParsCommand_browsing_too_short) {
                            .hdr = {.opcode = AVRC_OP_BROWSE},
                            .p_browse_data = data,
                            .browse_len = 2,
-
                    }};
   EXPECT_EQ(AVRC_ParsCommand(&msg, &result, buf, buf_len), AVRC_STS_BAD_CMD);
 }
@@ -3766,6 +3765,32 @@ TEST_F(StackAvrcpTest, AVRC_ParsResponse_vendor_zero_len) {
   };
   tAVRC_RESPONSE result{};
   EXPECT_EQ(AVRC_ParsResponse(&msg, &result, nullptr, 0), AVRC_STS_NO_ERROR);
+}
+
+TEST_F(StackAvrcpTest, AVRC_ParsResponse_get_element_attrs_invalid_attr) {
+  uint8_t data[] = {
+          AVRC_PDU_GET_ELEMENT_ATTR,
+          0x00,  // reserved
+          0x00,
+          0x09,  // parameter length
+          0x01,  // number of attributes
+          0x00,
+          0x00,
+          0x00,
+          0x00,  // attribute ID (0, invalid)
+          0x00,
+          0x00,  // character set ID
+          0x00,
+          0x00  // attribute value length
+  };
+  tAVRC_MSG msg = {
+          .vendor = {.hdr = {.ctype = AVRC_RSP_ACCEPT, .opcode = AVRC_OP_VENDOR},
+                     .p_vendor_data = data,
+                     .vendor_len = sizeof(data)},
+  };
+  tAVRC_RESPONSE result{};
+  uint16_t buf_len = 0;
+  EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, nullptr, &buf_len), AVRC_STS_BAD_PARAM);
 }
 
 TEST_F(StackAvrcpTest, AVRC_ParsResponse_vendor_null_data) {

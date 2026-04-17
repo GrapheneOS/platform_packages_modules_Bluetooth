@@ -806,6 +806,15 @@ static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPON
             goto length_error;
           }
           BE_STREAM_TO_UINT32(p_attrs[i].attr_id, p);
+          if (!AVRC_IS_VALID_MEDIA_ATTRIBUTE(p_attrs[i].attr_id)) {
+            log::warn("invalid media attribute ID: {}", p_attrs[i].attr_id);
+            for (int j = 0; j < i; j++) {
+              osi_free(p_attrs[j].name.p_str);
+            }
+            osi_free(p_attrs);
+            p_result->get_attrs.num_attrs = 0;
+            return AVRC_STS_BAD_PARAM;
+          }
           BE_STREAM_TO_UINT16(p_attrs[i].name.charset_id, p);
           BE_STREAM_TO_UINT16(p_attrs[i].name.str_len, p);
           min_len += p_attrs[i].name.str_len;
