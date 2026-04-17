@@ -1270,17 +1270,22 @@ void gatt_clcb_invalidate(tGATT_TCB* p_tcb, const tGATT_CLCB* p_clcb) {
     return;
   }
 
-  if (iter->to_send) {
-    /* If command was not send, just remove the entire element */
+  if (com_android_bluetooth_flags_fix_gatt_cmd_dequeue()) {
     cl_cmd_q_p->erase(iter);
-    log::warn("Removing scheduled clcb ({}) for conn_id=0x{:04x}", std::format_ptr(p_clcb),
-              p_clcb->conn_id);
+    log::warn("Removing clcb ({}) for conn_id=0x{:04x}", std::format_ptr(p_clcb), p_clcb->conn_id);
   } else {
-    /* If command has been sent, just invalidate p_clcb pointer for proper
-     * response handling */
-    iter->p_clcb = NULL;
-    log::warn("Invalidating clcb ({}) for already sent request on conn_id=0x{:04x}",
-              std::format_ptr(p_clcb), p_clcb->conn_id);
+    if (iter->to_send) {
+      /* If command was not send, just remove the entire element */
+      cl_cmd_q_p->erase(iter);
+      log::warn("Removing scheduled clcb ({}) for conn_id=0x{:04x}", std::format_ptr(p_clcb),
+                p_clcb->conn_id);
+    } else {
+      /* If command has been sent, just invalidate p_clcb pointer for proper
+       * response handling */
+      iter->p_clcb = NULL;
+      log::warn("Invalidating clcb ({}) for already sent request on conn_id=0x{:04x}",
+                std::format_ptr(p_clcb), p_clcb->conn_id);
+    }
   }
 }
 /*******************************************************************************
