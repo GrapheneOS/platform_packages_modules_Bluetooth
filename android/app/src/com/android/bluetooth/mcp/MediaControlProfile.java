@@ -889,14 +889,20 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
     List<ParcelUuid> getNotificationSubscriptions(int ccid, BluetoothDevice device) {
         // TODO: Support multiple MCS instances
-        if (isGenericMediaService(ccid)) {
-            byte[] gmcs_cccd =
-                    mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
-            if ((gmcs_cccd != null) && (gmcs_cccd.length != 0)) {
-                return Arrays.asList(Util.byteArrayToUuid(gmcs_cccd));
-            }
+        if (!isGenericMediaService(ccid)) {
+            Log.d(
+                    TAG,
+                    "getNotificationSubscriptions: ccid: " + ccid + ", is not GMCS for " + device);
+            return Collections.emptyList();
         }
-        return Collections.emptyList();
+
+        byte[] gmcs_cccd = mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
+        if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
+            Log.d(TAG, "getNotificationSubscriptions: no CCC for " + device);
+            return Collections.emptyList();
+        }
+
+        return Arrays.asList(Util.byteArrayToUuid(gmcs_cccd));
     }
 
     void setNotificationSubscription(
