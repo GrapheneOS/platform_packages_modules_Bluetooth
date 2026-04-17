@@ -406,6 +406,9 @@ typedef enum {
   // after pairing.
   INTEROP_DELAY_SDP_AFTER_PAIR,
 
+  // Disable auto-reconnection for specific devices to avoid race condition.
+  INTEROP_DISABLE_AUTO_CONNECT,
+
   END_OF_INTEROP_LIST
 } interop_feature_t;
 
