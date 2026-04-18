@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,765 +14,714 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.le_scan;
+package com.android.bluetooth.le_scan
 
-import static android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED;
-import static android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
-import static android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
-import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_CONNECTING
+import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.SparseBooleanArray
+import android.util.SparseIntArray
+import com.android.bluetooth.PermissionUtil.hasPrivileged
+import com.android.bluetooth.Util
+import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.le_scan.BatchScanUtil.ACTION_REFRESH_BATCHED_SCAN
+import com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_FULL
+import com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
+import com.android.bluetooth.le_scan.ScanUtil.clearAutoBatchScanClient
+import com.android.bluetooth.le_scan.ScanUtil.getAggressiveClient
+import com.android.bluetooth.le_scan.ScanUtil.isAutoBatchScanClientEnabled
+import com.android.bluetooth.le_scan.ScanUtil.isBatchClient
+import com.android.bluetooth.le_scan.ScanUtil.isExemptFromAutoBatchScanUpdate
+import com.android.bluetooth.le_scan.ScanUtil.isExemptFromScanTimeout
+import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient
+import com.android.bluetooth.le_scan.ScanUtil.minScanMode
+import com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode
+import com.android.bluetooth.le_scan.ScanUtil.requiresLocationOn
+import com.android.bluetooth.le_scan.ScanUtil.requiresScreenOn
+import com.android.bluetooth.le_scan.ScanUtil.scanModeToString
+import com.android.bluetooth.le_scan.ScanUtil.setAutoBatchScanClient
+import com.android.bluetooth.le_scan.ScanUtil.setOpportunisticScanClient
+import com.android.bluetooth.le_scan.ScanUtil.shouldUpdateScan
+import com.android.bluetooth.le_scan.ScanUtil.upgradeScanModeByOneLevel
+import com.android.bluetooth.util.TimeProvider
+import com.android.internal.annotations.VisibleForTesting
+import java.time.Duration
+import java.util.ArrayDeque
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
-import static com.android.bluetooth.le_scan.BatchScanUtil.ACTION_REFRESH_BATCHED_SCAN;
-import static com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_FULL;
-import static com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED;
-import static com.android.bluetooth.le_scan.ScanUtil.clearAutoBatchScanClient;
-import static com.android.bluetooth.le_scan.ScanUtil.getAggressiveClient;
-import static com.android.bluetooth.le_scan.ScanUtil.isAutoBatchScanClientEnabled;
-import static com.android.bluetooth.le_scan.ScanUtil.isBatchClient;
-import static com.android.bluetooth.le_scan.ScanUtil.isExemptFromAutoBatchScanUpdate;
-import static com.android.bluetooth.le_scan.ScanUtil.isExemptFromScanTimeout;
-import static com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient;
-import static com.android.bluetooth.le_scan.ScanUtil.minScanMode;
-import static com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode;
-import static com.android.bluetooth.le_scan.ScanUtil.requiresLocationOn;
-import static com.android.bluetooth.le_scan.ScanUtil.requiresScreenOn;
-import static com.android.bluetooth.le_scan.ScanUtil.scanModeToString;
-import static com.android.bluetooth.le_scan.ScanUtil.setAutoBatchScanClient;
-import static com.android.bluetooth.le_scan.ScanUtil.setOpportunisticScanClient;
-import static com.android.bluetooth.le_scan.ScanUtil.shouldUpdateScan;
-import static com.android.bluetooth.le_scan.ScanUtil.upgradeScanModeByOneLevel;
-
-import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElseGet;
-
-import android.app.ActivityManager;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
-import android.bluetooth.BluetoothProfile;
-import android.bluetooth.le.ScanCallback;
-import android.bluetooth.le.ScanFilter;
-import android.bluetooth.le.ScanSettings;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.location.LocationManager;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.Log;
-import android.util.SparseBooleanArray;
-import android.util.SparseIntArray;
-
-import androidx.annotation.Nullable;
-
-import com.android.bluetooth.PermissionUtil;
-import com.android.bluetooth.Util;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.bluetooth.flags.Flags;
-import com.android.bluetooth.util.TimeProvider;
-import com.android.internal.annotations.VisibleForTesting;
-
-import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
+private const val TAG = ScanUtil.TAG_PREFIX + "ScanManager"
 
 /** Class that handles Bluetooth LE scan related operations. */
-public class ScanManager {
-    private static final String TAG = ScanUtil.TAG_PREFIX + ScanManager.class.getSimpleName();
+class ScanManager {
 
-    private static final int FOREGROUND_SERVICE_IMPORTANCE_CUTOFF = IMPORTANCE_FOREGROUND_SERVICE;
-    private static final int FOREGROUND_UI_IMPORTANCE_CUTOFF = IMPORTANCE_FOREGROUND;
-    private static final boolean DEFAULT_UID_IS_FOREGROUND = true;
-    private static final boolean DEFAULT_UID_IS_FOREGROUND_UI = false;
-    private static final int SCAN_MODE_FORCE_DOWNGRADED = ScanSettings.SCAN_MODE_LOW_POWER;
-    private static final boolean DEFAULT_UID_HAS_PRIVILEGED_PERMISSION = false;
-
-    // Timeout for each controller operation.
-    private static final int MAX_UID_IMPORTANCE_MAP_SIZE = 500;
-
-    private static final int ALL_PASS_FILTER_INDEX_REGULAR_SCAN = 1;
-    private static final int ALL_PASS_FILTER_INDEX_BATCH_SCAN = 2;
-    private static final int ALL_PASS_FILTER_SELECTION = 0;
-
-    private static final int DISCARD_OLDEST_WHEN_BUFFER_FULL = 0;
-
-    // The logic is AND for each filter field.
-    private static final int LIST_LOGIC_TYPE = 0x1111111;
-    private static final int FILTER_LOGIC_TYPE = 1;
-
-    // Hardcoded min number of hardware adv monitor slots for MSFT-enabled controllers
-    private static final int MIN_NUM_MSFT_MONITOR_SLOTS = 20;
-
-    private final Set<ScanClient> mRegularScanClients = ConcurrentHashMap.newKeySet();
-    private final Set<ScanClient> mBatchClients = ConcurrentHashMap.newKeySet();
-    private final Set<ScanClient> mSuspendedScanClients = ConcurrentHashMap.newKeySet();
-    private final SparseIntArray mUidImportanceMap = new SparseIntArray();
-    private final SparseBooleanArray mIsUidPrivilegedPermissionMap = new SparseBooleanArray();
+    private val regularScanClients = ConcurrentHashMap.newKeySet<ScanClient>()
+    private val batchClients = ConcurrentHashMap.newKeySet<ScanClient>()
+    val suspendedScanClients = ConcurrentHashMap.newKeySet<ScanClient>()
+    private val uidImportanceMap = SparseIntArray()
+    private val isUidPrivilegedPermissionMap = SparseBooleanArray()
 
     // Filter indices that are available to user. It's sad we need to maintain filter index.
-    private final Deque<Integer> mFilterIndexStack = new ArrayDeque<>();
+    private val filterIndexStack = ArrayDeque<Int>()
+
     // Map of scannerId and Filter indices used by client.
-    private final Map<Integer, Deque<Integer>> mClientFilterIndexMap = new HashMap<>();
+    private val clientFilterIndexMap = mutableMapOf<Int, ArrayDeque<Int>>()
+
     // Keep track of the clients that uses ALL_PASS filters.
-    private final Set<Integer> mAllPassRegularClients = new HashSet<>();
-    private final Set<Integer> mAllPassBatchClients = new HashSet<>();
+    private val allPassRegularClients = mutableSetOf<Int>()
+    private val allPassBatchClients = mutableSetOf<Int>()
 
     // TODO(b/503452212): Delete on flag cleanup
-    private final AtomicReference<BroadcastReceiver> mBatchAlarmReceiver = new AtomicReference<>();
-    private final PendingIntent mBatchScanIntervalIntent;
+    private val batchAlarmReceiver = AtomicReference<BroadcastReceiver>()
+    private val batchScanIntervalIntent: PendingIntent?
 
-    @VisibleForTesting final Map<ScanClient, Runnable> mScanTimeoutRunnables = new HashMap<>();
+    @VisibleForTesting val scanTimeoutRunnables = mutableMapOf<ScanClient, Runnable>()
 
-    private final Map<ScanClient, Runnable> mRevertScanModeUpgradeRunnables = new HashMap<>();
+    private val revertScanModeUpgradeRunnables = mutableMapOf<ScanClient, Runnable>()
 
-    @VisibleForTesting
-    final Map<Integer, Runnable> mBackgroundUidThrottleRunnables = new HashMap<>();
+    @VisibleForTesting val backgroundUidThrottleRunnables = mutableMapOf<Int, Runnable>()
 
-    @VisibleForTesting final Runnable mScreenOffTask = this::onScreenOff;
+    @VisibleForTesting val screenOffTask = Runnable { onScreenOff() }
 
-    private Runnable mClearConnectingStateRunnable;
+    private var clearConnectingStateRunnable: Runnable? = null
 
     // List of merged MSFT patterns
-    private final MsftAdvMonitorMergedFilterList mMsftAdvMonitorMergedFilterList =
-            new MsftAdvMonitorMergedFilterList();
+    private val msftAdvMonitorMergedFilterList = MsftAdvMonitorMergedFilterList()
 
-    private final AdapterService mAdapterService;
-    private final ScanController mScanController;
-    private final ScanNativeCallback mNativeCallback;
-    private final ScanNativeInterface mNativeInterface;
-    private final ScanRadioStats mScanRadioStats;
-    private final TimeProvider mTimeProvider;
-    private final AlarmManager mAlarmManager;
-    private final AlarmManager.OnAlarmListener mBatchAlarmListener;
-    private final ActivityManager mActivityManager;
-    private final LocationManager mLocationManager;
-    @VisibleForTesting final ScanThrottler mScanThrottler;
-    private final BatchScanThrottler mBatchScanThrottler;
+    private val adapterService: AdapterService
+    private val scanController: ScanController
+    private val nativeCallback: ScanNativeCallback
+    private val nativeInterface: ScanNativeInterface
+    private val scanRadioStats: ScanRadioStats
+    private val timeProvider: TimeProvider
+    private val alarmManager: AlarmManager
+    private val batchAlarmListener: AlarmManager.OnAlarmListener?
+    private val activityManager: ActivityManager?
+    private val locationManager: LocationManager
+
+    @VisibleForTesting val scanThrottler: ScanThrottler
+
+    private val batchScanThrottler: BatchScanThrottler
+
     // Whether or not to use MSFT-based scan filtering
-    private final boolean mUseMsftFiltering;
+    private val useMsftFiltering: Boolean
 
-    @VisibleForTesting final Handler mHandler;
-    private volatile boolean mIsAvailable = true;
+    @VisibleForTesting val handler: Handler
 
-    @VisibleForTesting boolean mIsConnecting;
-    @VisibleForTesting int mProfilesConnecting;
+    private val foregroundServiceImportanceListener: ActivityManager.OnUidImportanceListener
+    private val foregroundUiImportanceListener: ActivityManager.OnUidImportanceListener
 
-    private int mLastConfiguredScanSetting1m = Integer.MIN_VALUE;
-    private int mLastConfiguredScanSettingCoded = Integer.MIN_VALUE;
-    // Scan parameters for batch scan.
-    private BatchScanParams mBatchScanParams;
+    private val locationReceiver: BroadcastReceiver
 
-    // TODO(b/397863857) Rename to `mCurUsedTrackableAdvertisements` on flag cleanup
-    private int mCurUsedTrackableAdvertisementsScanThread = 0;
+    @Volatile private var isAvailable = true
 
-    private boolean mScreenOn = false;
-    private int mProfilesConnected;
-    private int mProfilesDisconnecting;
+    @VisibleForTesting var isConnecting = false
+
+    @VisibleForTesting var profilesConnecting = 0
+
+    private var lastConfiguredScanSetting1m = Int.MIN_VALUE
+    private var lastConfiguredScanSettingCoded = Int.MIN_VALUE
+
+    @VisibleForTesting var batchScanParams: BatchScanParams? = null
+
+    // TODO(b/397863857) Rename to `curUsedTrackableAdvertisements` on flag cleanup
+    private var curUsedTrackableAdvertisementsScanThread = 0
+
+    private var screenOn = false
+    private var profilesConnected = 0
+    private var profilesDisconnecting = 0
+
     // Whether or not MSFT-based scanning is currently enabled in the controller
-    private boolean mScanEnabledMsft = false;
+    private var scanEnabledMsft = false
 
-    @VisibleForTesting
-    record UidImportance(int uid, int importance) {}
+    @VisibleForTesting data class UidImportance(val uid: Int, val importance: Int)
 
-    ScanManager(
-            AdapterService service,
-            ScanController scanController,
-            ScanNativeInterface nativeInterface,
-            ScanRadioStats scanRadioStats,
-            Looper looper,
-            TimeProvider timeProvider) {
-        this(
-                service,
-                scanController,
-                new ScanNativeCallback(service, scanController),
-                nativeInterface,
-                scanRadioStats,
-                looper,
-                timeProvider);
-    }
+    constructor(
+        service: AdapterService,
+        scanController: ScanController,
+        nativeInterface: ScanNativeInterface?,
+        scanRadioStats: ScanRadioStats,
+        looper: Looper,
+        timeProvider: TimeProvider,
+    ) : this(
+        service,
+        scanController,
+        ScanNativeCallback(service, scanController),
+        nativeInterface,
+        scanRadioStats,
+        looper,
+        timeProvider,
+    )
 
-    @VisibleForTesting
-    ScanManager(
-            AdapterService service,
-            ScanController scanController,
-            ScanNativeCallback nativeCallback,
-            ScanNativeInterface nativeInterface,
-            ScanRadioStats scanRadioStats,
-            Looper looper,
-            TimeProvider timeProvider) {
-        mAdapterService = requireNonNull(service);
-        mScanController = scanController;
-        mNativeCallback = requireNonNull(nativeCallback);
-        mNativeInterface =
-                requireNonNullElseGet(
-                        nativeInterface, () -> new ScanNativeInterface(mNativeCallback));
-        mNativeInterface.init();
-        mTimeProvider = timeProvider;
-        mAlarmManager = mAdapterService.getSystemService(AlarmManager.class);
+    constructor(
+        adapterServiceParam: AdapterService,
+        scanControllerParam: ScanController,
+        nativeCallbackParam: ScanNativeCallback,
+        nativeInterfaceParam: ScanNativeInterface?,
+        scanRadioStatsParam: ScanRadioStats,
+        looper: Looper,
+        timeProviderParam: TimeProvider,
+    ) {
+        adapterService = adapterServiceParam
+        scanController = scanControllerParam
+        nativeCallback = nativeCallbackParam
+        nativeInterface = nativeInterfaceParam ?: ScanNativeInterface(nativeCallback)
+        nativeInterface.init()
+        timeProvider = timeProviderParam
+        alarmManager = adapterService.getSystemService(AlarmManager::class.java)
         if (Flags.batchScanUsesOnAlarmListener()) {
-            mBatchAlarmListener =
-                    () -> {
-                        var elapsed = mTimeProvider.elapsedRealtime();
-                        var time = Util.formatElapsedRealtime(elapsed);
-                        Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
-                        if (!mBatchClients.isEmpty()) {
-                            // Note this actually flushes all pending batch data.
-                            flushBatchScanResults(mBatchClients.iterator().next());
-                        }
-                    };
-            mBatchScanIntervalIntent = null;
+            batchAlarmListener = AlarmManager.OnAlarmListener {
+                val elapsed = timeProvider.elapsedRealtime()
+                val time = Util.formatElapsedRealtime(elapsed)
+                Log.d(TAG, "Awakened up at=$time (${elapsed}ms)")
+                if (batchClients.isNotEmpty()) {
+                    // Note this actually flushes all pending batch data.
+                    flushBatchScanResults(batchClients.iterator().next())
+                }
+            }
+            batchScanIntervalIntent = null
         } else {
-            mBatchAlarmListener = null;
-            Intent batchIntent = new Intent(ACTION_REFRESH_BATCHED_SCAN, null);
-            mBatchScanIntervalIntent =
-                    PendingIntent.getBroadcast(
-                            mAdapterService, 0, batchIntent, PendingIntent.FLAG_IMMUTABLE);
-            IntentFilter filter = new IntentFilter();
-            filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-            filter.addAction(ACTION_REFRESH_BATCHED_SCAN);
-            mBatchAlarmReceiver.set(
-                    new BroadcastReceiver() {
-                        @Override
-                        public void onReceive(Context context, Intent intent) {
-                            var elapsed = mTimeProvider.elapsedRealtime();
-                            var time = Util.formatElapsedRealtime(elapsed);
-                            Log.d(TAG, "Awakened up at=" + time + " (" + elapsed + "ms)");
-                            var isActionRefreshBatchedScan =
-                                    intent.getAction().equals(ACTION_REFRESH_BATCHED_SCAN);
-                            mScanController.doOnScanThread(
-                                    () -> {
-                                        if (isActionRefreshBatchedScan
-                                                && !mBatchClients.isEmpty()) {
-                                            // Note this actually flushes all pending batch data.
-                                            flushBatchScanResults(mBatchClients.iterator().next());
-                                        }
-                                    });
+            batchAlarmListener = null
+            val batchIntent = Intent(ACTION_REFRESH_BATCHED_SCAN, null)
+            batchScanIntervalIntent =
+                PendingIntent.getBroadcast(
+                    adapterService,
+                    0,
+                    batchIntent,
+                    PendingIntent.FLAG_IMMUTABLE,
+                )
+            val filter =
+                IntentFilter().apply {
+                    priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+                    addAction(ACTION_REFRESH_BATCHED_SCAN)
+                }
+            val receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        val elapsed = timeProvider.elapsedRealtime()
+                        val time = Util.formatElapsedRealtime(elapsed)
+                        Log.d(TAG, "Awakened up at=$time (${elapsed}ms)")
+                        val isActionRefreshBatchedScan =
+                            intent.action == ACTION_REFRESH_BATCHED_SCAN
+                        scanController.doOnScanThread {
+                            if (isActionRefreshBatchedScan && batchClients.isNotEmpty()) {
+                                // Note this actually flushes all pending batch data.
+                                flushBatchScanResults(batchClients.iterator().next())
+                            }
                         }
-                    });
-            mAdapterService.registerReceiver(mBatchAlarmReceiver.get(), filter);
+                    }
+                }
+            batchAlarmReceiver.set(receiver)
+            adapterService.registerReceiver(receiver, filter)
         }
         // Whether or not MSFT-based scanning hardware offload is available on this device
-        var isMsftSupported = mNativeInterface.isMsftSupported();
+        val isMsftSupported = nativeInterface.isMsftSupported()
         // Prefer APCF filtering over MSFT if both are available
-        mUseMsftFiltering = !isFilteringSupported() && isMsftSupported;
-        mActivityManager = mAdapterService.getSystemService(ActivityManager.class);
-        mLocationManager = mAdapterService.getSystemService(LocationManager.class);
-        mIsConnecting = false;
-        mHandler = new Handler(looper);
-        mScreenOn = mAdapterService.getDisplayListener().isScreenOn();
-        mScanRadioStats = scanRadioStats;
-        mScanController.doOnScanThread(
-                () -> {
-                    AppScanStats.setScreenState(mScreenOn);
-                    mScanRadioStats.setScreenState(mScreenOn);
-                });
-        if (mActivityManager != null) {
-            mActivityManager.addOnUidImportanceListener(
-                    mForegroundServiceImportanceListener, FOREGROUND_SERVICE_IMPORTANCE_CUTOFF);
+        useMsftFiltering = !isFilteringSupported() && isMsftSupported
+        activityManager = adapterService.getSystemService(ActivityManager::class.java)
+        locationManager = adapterService.getSystemService(LocationManager::class.java)
+        isConnecting = false
+        handler = Handler(looper)
+        screenOn = adapterService.displayListener.isScreenOn()
+        scanRadioStats = scanRadioStatsParam
+        scanController.doOnScanThread {
+            AppScanStats.setScreenState(screenOn)
+            scanRadioStats.setScreenState(screenOn)
         }
-        IntentFilter locationIntentFilter = new IntentFilter(LocationManager.MODE_CHANGED_ACTION);
-        locationIntentFilter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
-        mAdapterService.registerReceiver(mLocationReceiver, locationIntentFilter);
-        mScanThrottler = new ScanThrottler(this, mAdapterService, mHandler, timeProvider);
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            if (mActivityManager != null) {
-                mActivityManager.addOnUidImportanceListener(
-                        mForegroundUiImportanceListener, FOREGROUND_UI_IMPORTANCE_CUTOFF);
+        foregroundServiceImportanceListener = getUidImportanceListener()
+        foregroundUiImportanceListener = getUidImportanceListener()
+        locationReceiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val action = intent.action
+                    if (LocationManager.MODE_CHANGED_ACTION == action) {
+                        val locationEnabled = locationManager.isLocationEnabled
+                        scanController.doOnScanThread {
+                            if (locationEnabled) resumeScans() else suspendScans()
+                        }
+                    }
+                }
             }
+        activityManager?.addOnUidImportanceListener(
+            foregroundServiceImportanceListener,
+            FOREGROUND_SERVICE_IMPORTANCE_CUTOFF,
+        )
+        val locationIntentFilter =
+            IntentFilter(LocationManager.MODE_CHANGED_ACTION).apply {
+                priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+            }
+        adapterService.registerReceiver(locationReceiver, locationIntentFilter)
+        scanThrottler = ScanThrottler(this, adapterService, handler, timeProvider)
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            activityManager?.addOnUidImportanceListener(
+                foregroundUiImportanceListener,
+                FOREGROUND_UI_IMPORTANCE_CUTOFF,
+            )
         }
-        mBatchScanThrottler = new BatchScanThrottler(timeProvider, mScreenOn);
-
-        Log.d(TAG, "MSFT: isSupported=" + isMsftSupported + ", useFiltering=" + mUseMsftFiltering);
+        batchScanThrottler = BatchScanThrottler(timeProvider, screenOn)
+        Log.d(TAG, "MSFT: isSupported=$isMsftSupported, useFiltering=$useMsftFiltering")
     }
 
-    void cleanup() {
-        Log.i(TAG, "cleanup()");
-        mIsAvailable = false;
-        mRegularScanClients.clear();
-        mBatchClients.clear();
-        mSuspendedScanClients.clear();
+    fun cleanup() {
+        Log.i(TAG, "cleanup()")
+        isAvailable = false
+        regularScanClients.clear()
+        batchClients.clear()
+        suspendedScanClients.clear()
 
-        if (mActivityManager != null) {
+        activityManager?.let {
             try {
-                mActivityManager.removeOnUidImportanceListener(
-                        mForegroundServiceImportanceListener);
-                if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-                    mActivityManager.removeOnUidImportanceListener(mForegroundUiImportanceListener);
+                it.removeOnUidImportanceListener(foregroundServiceImportanceListener)
+                if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+                    it.removeOnUidImportanceListener(foregroundUiImportanceListener)
                 }
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "exception when invoking removeOnUidImportanceListener", e);
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "exception when invoking removeOnUidImportanceListener", e)
             }
         }
 
         if (Flags.batchScanUsesOnAlarmListener()) {
-            mAlarmManager.cancel(mBatchAlarmListener);
+            batchAlarmListener?.let { alarmManager.cancel(it) }
         } else {
-            mAlarmManager.cancel(mBatchScanIntervalIntent);
+            batchScanIntervalIntent?.let { alarmManager.cancel(it) }
             // Protect against multiple calls of cleanup.
-            BroadcastReceiver receiver = mBatchAlarmReceiver.getAndSet(null);
-            if (receiver != null) {
+            batchAlarmReceiver.getAndSet(null)?.let {
                 try {
-                    mAdapterService.unregisterReceiver(receiver);
-                } catch (IllegalArgumentException e) {
-                    Log.w(TAG, "exception when invoking unregisterReceiver()", e);
+                    adapterService.unregisterReceiver(it)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "exception when invoking unregisterReceiver()", e)
                 }
             }
         }
 
-        mNativeInterface.cleanup();
+        nativeInterface.cleanup()
 
         try {
-            mAdapterService.unregisterReceiver(mLocationReceiver);
-        } catch (IllegalArgumentException e) {
-            Log.w(TAG, "exception when invoking unregisterReceiver(mLocationReceiver)", e);
+            adapterService.unregisterReceiver(locationReceiver)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "exception when invoking unregisterReceiver(locationReceiver)", e)
         }
     }
 
-    @VisibleForTesting
-    BatchScanParams getBatchScanParams() {
-        return mBatchScanParams;
+    fun getRegularScanQueue(): Set<ScanClient> {
+        return regularScanClients
     }
 
-    Set<ScanClient> getRegularScanQueue() {
-        return mRegularScanClients;
+    fun getBatchScanQueue(): Set<ScanClient> {
+        return batchClients
     }
 
-    Set<ScanClient> getSuspendedScanQueue() {
-        return mSuspendedScanClients;
+    fun registerScanner(uuid: UUID) {
+        nativeInterface.registerScanner(uuid)
     }
 
-    Set<ScanClient> getBatchScanQueue() {
-        return mBatchClients;
+    fun unregisterScanner(scannerId: Int) {
+        nativeInterface.unregisterScanner(scannerId)
     }
 
-    void registerScanner(UUID uuid) {
-        mNativeInterface.registerScanner(uuid);
-    }
-
-    void unregisterScanner(int scannerId) {
-        mNativeInterface.unregisterScanner(scannerId);
-    }
-
-    Set<ScanClient> getFullBatchScanQueue() {
+    fun getFullBatchScanQueue(): Set<ScanClient> {
         // TODO: split full batch scan clients and truncated batch clients so we don't need to
         // construct this every time.
-        return mBatchClients.stream()
-                .filter(
-                        c ->
-                                c.getSettings().getScanResultType()
-                                        == ScanSettings.SCAN_RESULT_TYPE_FULL)
-                .collect(Collectors.toSet());
+        return batchClients
+            .filter { it.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL }
+            .toSet()
     }
 
-    void startScan(ScanClient client) {
-        Log.d(TAG, "startScan(" + client + ")");
-        fetchAppForegroundState(client);
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            fetchUidPermission(client);
+    fun startScan(client: ScanClient) {
+        Log.d(TAG, "startScan($client)")
+        fetchAppForegroundState(client)
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            fetchUidPermission(client)
         }
 
         if (!isScanSupported(client)) {
-            Log.e(TAG, "Scan settings not supported");
-            return;
+            Log.e(TAG, "Scan settings not supported")
+            return
         }
 
-        if (mRegularScanClients.contains(client) || mBatchClients.contains(client)) {
-            Log.e(TAG, "Scan already started for " + client);
-            return;
+        if (regularScanClients.contains(client) || batchClients.contains(client)) {
+            Log.e(TAG, "Scan already started for $client")
+            return
         }
 
-        if (mScanController.isSystemSuspended()) {
+        if (scanController.isSystemSuspended()) {
             Log.w(
-                    TAG,
-                    "Cannot start LE scan in system-suspend."
-                            + (" This scan will be resumed later for " + client));
-            mSuspendedScanClients.add(client);
-            client.getAppScanStats().recordScanSuspend(client.getScannerId());
-            return;
+                TAG,
+                "Cannot start LE scan in system-suspend." +
+                    " This scan will be resumed later for $client",
+            )
+            suspendedScanClients.add(client)
+            client.appScanStats.recordScanSuspend(client.scannerId)
+            return
         }
 
-        if (requiresScreenOn(client) && !mScreenOn) {
+        if (requiresScreenOn(client) && !screenOn) {
             Log.w(
-                    TAG,
-                    "Cannot start unfiltered scan in screen-off."
-                            + (" This scan will be resumed later for " + client));
-            mSuspendedScanClients.add(client);
-            client.getAppScanStats().recordScanSuspend(client.getScannerId());
-            return;
+                TAG,
+                "Cannot start unfiltered scan in screen-off." +
+                    " This scan will be resumed later for $client",
+            )
+            suspendedScanClients.add(client)
+            client.appScanStats.recordScanSuspend(client.scannerId)
+            return
         }
 
-        final boolean locationEnabled = mLocationManager.isLocationEnabled();
+        val locationEnabled = locationManager.isLocationEnabled
         if (requiresLocationOn(client) && !locationEnabled) {
             Log.i(
-                    TAG,
-                    "Cannot start unfiltered scan in location-off."
-                            + (" This scan will be resumed when location is on for " + client));
-            mSuspendedScanClients.add(client);
-            client.getAppScanStats().recordScanSuspend(client.getScannerId());
-            return;
+                TAG,
+                "Cannot start unfiltered scan in location-off." +
+                    " This scan will be resumed when location is on for $client",
+            )
+            suspendedScanClients.add(client)
+            client.appScanStats.recordScanSuspend(client.scannerId)
+            return
         }
 
         if (!isExemptFromAutoBatchScanUpdate(client)) {
-            if (mScreenOn) {
-                clearAutoBatchScanClient(client);
+            if (screenOn) {
+                clearAutoBatchScanClient(client)
             } else {
-                setAutoBatchScanClient(client);
+                setAutoBatchScanClient(client)
             }
         }
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()
-                && mScanThrottler.recordInflightAllowanceUsage(client.getAppUid())) {
-            scanAllowanceConsumed(Collections.singleton(client.getAppUid()));
+        if (
+            scanThrottler.isScanAllowanceThrottlingEnabled() &&
+                scanThrottler.recordInflightAllowanceUsage(client.appUid)
+        ) {
+            scanAllowanceConsumed(setOf(client.appUid))
         }
 
         // Begin scan operations.
         if (isBatchClient(client) || isAutoBatchScanClientEnabled(client)) {
-            mBatchClients.add(client);
-            if (mScanThrottler.isScanAllowanceThrottlingEnabled()
-                    && mScanThrottler.applyAllowanceThrottling(
-                            client, client.getSettings().getScanMode())) {
-                Log.d(
-                        TAG,
-                        "Throttled batch scan mode for "
-                                + client
-                                + " scanMode="
-                                + scanModeToString(client.getSettings().getScanMode()));
+            batchClients.add(client)
+            if (
+                scanThrottler.isScanAllowanceThrottlingEnabled() &&
+                    scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
+            ) {
+                val scanModeString = scanModeToString(client.settings.scanMode)
+                Log.d(TAG, "Throttled batch scan mode for $client scanMode=$scanModeString")
             }
-            startBatchScan(client);
+            startBatchScan(client)
         } else {
-            updateScanModeBeforeStart(client);
-            updateScanModeConcurrency(client);
-            mRegularScanClients.add(client);
-            startRegularScan(client);
+            updateScanModeBeforeStart(client)
+            updateScanModeConcurrency(client)
+            regularScanClients.add(client)
+            startRegularScan(client)
             if (!isOpportunisticScanClient(client)) {
-                configureRegularScanParams();
-                configureTimeout(client);
+                configureRegularScanParams()
+                configureTimeout(client)
             }
         }
-        client.setStarted(true);
+        client.started = true
     }
 
-    void stopScan(int scannerId) {
-        ScanClient client = ScanUtil.findById(mBatchClients, scannerId);
-        if (client == null) {
-            client = ScanUtil.findById(mRegularScanClients, scannerId);
+    fun stopScan(scannerId: Int) {
+        val client =
+            ScanUtil.findById(batchClients, scannerId)
+                ?: ScanUtil.findById(regularScanClients, scannerId)
+                ?: ScanUtil.findById(suspendedScanClients, scannerId)
+                ?: run {
+                    Log.d(TAG, "stopScan(): No client found for scannerId=$scannerId")
+                    return
+                }
+        stopScan(client)
+    }
+
+    fun flushBatchScanResults(client: ScanClient) {
+        Log.d(TAG, "flushBatchScanResults($client)")
+        handleFlushBatchResults(client)
+    }
+
+    fun batchScanResultDelivered() {
+        batchScanThrottler.resetBackoff()
+    }
+
+    private fun isFilteringSupported() = ScanUtil.isOffloadedFilteringSupported(adapterService)
+
+    fun getCurrentUsedTrackingAdvertisement() = curUsedTrackableAdvertisementsScanThread
+
+    fun fetchAppForegroundState(client: ScanClient) {
+        val packageManager = adapterService.packageManager
+        if (activityManager == null || packageManager == null) {
+            return
         }
-        if (client == null) {
-            client = ScanUtil.findById(mSuspendedScanClients, scannerId);
+        val packages = packageManager.getPackagesForUid(client.appUid)
+        if (packages.isNullOrEmpty()) {
+            return
         }
-        if (client == null) {
-            Log.d(TAG, "stopScan(): No client found for scannerId=" + scannerId);
-            return;
+        var importance = IMPORTANCE_CACHED
+        for (packageName in packages) {
+            importance = importance.coerceAtMost(activityManager.getPackageImportance(packageName))
         }
-        stopScan(client);
+        uidImportanceMap.put(client.appUid, importance)
+        client.appScanStats.appImportance = importance
     }
 
-    void flushBatchScanResults(ScanClient client) {
-        Log.d(TAG, "flushBatchScanResults(" + client + ")");
-        handleFlushBatchResults(client);
+    private fun fetchUidPermission(client: ScanClient) {
+        isUidPrivilegedPermissionMap.put(client.appUid, adapterService.hasPrivileged(client.appUid))
     }
 
-    void batchScanResultDelivered() {
-        mBatchScanThrottler.resetBackoff();
-    }
-
-    private boolean isFilteringSupported() {
-        return ScanUtil.isOffloadedFilteringSupported(mAdapterService);
-    }
-
-    int getCurrentUsedTrackingAdvertisement() {
-        return mCurUsedTrackableAdvertisementsScanThread;
-    }
-
-    void fetchAppForegroundState(ScanClient client) {
-        PackageManager packageManager = mAdapterService.getPackageManager();
-        if (mActivityManager == null || packageManager == null) {
-            return;
-        }
-        String[] packages = packageManager.getPackagesForUid(client.getAppUid());
-        if (packages == null || packages.length == 0) {
-            return;
-        }
-        int importance = IMPORTANCE_CACHED;
-        for (String packageName : packages) {
-            importance = Math.min(importance, mActivityManager.getPackageImportance(packageName));
-        }
-        mUidImportanceMap.put(client.getAppUid(), importance);
-        client.getAppScanStats().setAppImportance(importance);
-    }
-
-    private void fetchUidPermission(ScanClient client) {
-        mIsUidPrivilegedPermissionMap.put(
-                client.getAppUid(),
-                PermissionUtil.hasPrivileged(mAdapterService, client.getAppUid()));
-    }
-
-    private void configureTimeout(ScanClient client) {
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+    private fun configureTimeout(client: ScanClient) {
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
             // Skip scan time out when allowance based throttling is enabled
-            return;
+            return
         }
         if (isExemptFromScanTimeout(client)) {
-            return;
+            return
         }
         // Ensure only one timeout runnable exists per client
-        Runnable oldRunnable = mScanTimeoutRunnables.remove(client);
-        if (oldRunnable != null) {
-            mHandler.removeCallbacks(oldRunnable);
+        scanTimeoutRunnables.remove(client)?.let { handler.removeCallbacks(it) }
+
+        val timeoutRunnable = Runnable {
+            if (!isAvailable) return@Runnable
+            scanTimeoutRunnables.remove(client)
+            regularScanTimeout(client)
         }
-        final Runnable timeoutRunnable =
-                () -> {
-                    if (!mIsAvailable) return;
-                    mScanTimeoutRunnables.remove(client);
-                    regularScanTimeout(client);
-                };
-        mScanTimeoutRunnables.put(client, timeoutRunnable);
-        mHandler.postDelayed(timeoutRunnable, mAdapterService.getScanTimeout().toMillis());
-        Log.d(TAG, "Apply scan timeout (" + mAdapterService.getScanTimeout() + ") to " + client);
+        scanTimeoutRunnables[client] = timeoutRunnable
+        handler.postDelayed(timeoutRunnable, adapterService.scanTimeout.toMillis())
+        Log.d(TAG, "Apply scan timeout (${adapterService.scanTimeout}) to $client")
     }
 
-    private void stopScan(ScanClient client) {
-        var header = "stopScan(): ";
-        Log.d(TAG, header + "For " + client);
-        final var appDied = client.getAppDied();
-        final var scannerId = client.getScannerId();
+    private fun stopScan(client: ScanClient) {
+        val header = "stopScan(): "
+        Log.d(TAG, "$header For $client")
+        val appDied = client.appDied
+        val scannerId = client.scannerId
 
-        if (mSuspendedScanClients.contains(client)) {
-            mSuspendedScanClients.remove(client);
+        if (suspendedScanClients.contains(client)) {
+            suspendedScanClients.remove(client)
         }
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            if (mScanThrottler.recordInflightAllowanceUsage(client.getAppUid())) {
-                scanAllowanceConsumed(Collections.singleton(client.getAppUid()));
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            if (scanThrottler.recordInflightAllowanceUsage(client.appUid)) {
+                scanAllowanceConsumed(setOf(client.appUid))
             }
-            mScanThrottler.removeRecordUsageRunnable(client);
+            scanThrottler.removeRecordUsageRunnable(client)
         } else {
-            Runnable timeoutRunnable = mScanTimeoutRunnables.remove(client);
-            if (timeoutRunnable != null) {
-                mHandler.removeCallbacks(timeoutRunnable);
-            }
+            scanTimeoutRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         }
-        Runnable revertRunnable = mRevertScanModeUpgradeRunnables.remove(client);
-        if (revertRunnable != null) {
-            mHandler.removeCallbacks(revertRunnable);
-        }
-        if (mRegularScanClients.contains(client)) {
-            stopRegularScan(client);
+        revertScanModeUpgradeRunnables.remove(client)?.let { handler.removeCallbacks(it) }
+        if (regularScanClients.contains(client)) {
+            stopRegularScan(client)
 
             if (!isOpportunisticScanClient(client)) {
-                configureRegularScanParams();
+                configureRegularScanParams()
             }
-        } else if (mBatchClients.contains(client)) {
+        } else if (batchClients.contains(client)) {
             if (isAutoBatchScanClientEnabled(client)) {
-                handleFlushBatchResults(client);
+                handleFlushBatchResults(client)
             }
-            stopBatchScan(client);
+            stopBatchScan(client)
         }
         if (appDied) {
-            Log.d(TAG, header + "App died, unregister scannerId=" + scannerId);
-            mScanController.unregisterScanner(scannerId);
+            Log.d(TAG, "${header}App died, unregister scannerId=$scannerId")
+            scanController.unregisterScanner(scannerId)
         }
     }
 
-    private void handleFlushBatchResults(ScanClient client) {
-        if (!mBatchClients.contains(client)) {
-            Log.d(TAG, "There is no batch scan client to flush for " + client);
-            return;
+    private fun handleFlushBatchResults(client: ScanClient) {
+        if (!batchClients.contains(client)) {
+            Log.d(TAG, "There is no batch scan client to flush for $client")
+            return
         }
-        flushBatchResults(client);
+        flushBatchResults(client)
     }
 
-    private boolean isScanSupported(ScanClient client) {
+    private fun isScanSupported(client: ScanClient?): Boolean {
         if (client == null) {
-            return true;
+            return true
         }
         if (isFilteringSupported()) {
-            return true;
+            return true
         }
-        if (mUseMsftFiltering && !isBatchClient(client)) {
-            return true;
+        if (useMsftFiltering && !isBatchClient(client)) {
+            return true
         }
-        return client.getSettings().getCallbackType() == ScanSettings.CALLBACK_TYPE_ALL_MATCHES
-                && client.getSettings().getReportDelayMillis() == 0;
+        return (client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
+            client.settings.reportDelayMillis == 0L)
     }
 
-    void screenOff() {
+    fun screenOff() {
         // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
         // throttling, which prevents frequent scan mode change when user quickly turn on/off
         // the screen. This prevents unnecessary power consumption caused by rapid change of
         // bluetooth radio.
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            mHandler.postDelayed(mScreenOffTask, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            handler.postDelayed(screenOffTask, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis())
         } else {
-            onScreenOff();
+            onScreenOff()
         }
     }
 
-    private void onScreenOff() {
-        if (!mScreenOn) {
-            return;
+    private fun onScreenOff() {
+        if (!screenOn) {
+            return
         }
-        mScreenOn = false;
-        Log.d(TAG, "onScreenOff()");
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            mScanThrottler.recordInflightAllowanceUsage();
+        screenOn = false
+        Log.d(TAG, "onScreenOff()")
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            scanThrottler.recordInflightAllowanceUsage()
         }
-        mBatchScanThrottler.onScreenOn(false);
-        suspendScans();
-        updateRegularScanClientsScreenOff();
-        updateRegularScanToBatchScanClients();
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            updateBatchScanClients();
+        batchScanThrottler.onScreenOn(false)
+        suspendScans()
+        updateRegularScanClientsScreenOff()
+        updateRegularScanToBatchScanClients()
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients()
         }
     }
 
     @VisibleForTesting
-    void connectingState() {
-        if (mAdapterService.getScanDowngradeDuration().equals(Duration.ZERO)) {
-            return;
+    fun connectingState() {
+        if (adapterService.scanDowngradeDuration == Duration.ZERO) {
+            return
         }
-        boolean updatedScanParams = false;
-        mIsConnecting = true;
-        Log.d(TAG, "connectingState()");
-        recordAllowanceUsageAndUpdateScanClients();
-        for (ScanClient client : mRegularScanClients) {
-            if (mScanThrottler.downgradeScanModeFromMaxDuty(client)) {
-                updatedScanParams = true;
-                Log.d(TAG, "scanMode is downgraded by connecting for " + client);
+        var updatedScanParams = false
+        isConnecting = true
+        Log.d(TAG, "connectingState()")
+        recordAllowanceUsageAndUpdateScanClients()
+        for (client in regularScanClients) {
+            if (scanThrottler.downgradeScanModeFromMaxDuty(client)) {
+                updatedScanParams = true
+                Log.d(TAG, "scanMode is downgraded by connecting for $client")
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
         // Cancel any previously scheduled runnable to ensure only one is pending.
-        if (mClearConnectingStateRunnable != null) {
-            mHandler.removeCallbacks(mClearConnectingStateRunnable);
+        clearConnectingStateRunnable?.let { handler.removeCallbacks(it) }
+        val task = Runnable {
+            if (!isAvailable) return@Runnable
+            clearConnectingState()
         }
-        mClearConnectingStateRunnable =
-                () -> {
-                    if (!mIsAvailable) return;
-                    clearConnectingState();
-                };
-        mHandler.postDelayed(
-                mClearConnectingStateRunnable,
-                mAdapterService.getScanDowngradeDuration().toMillis());
+        clearConnectingStateRunnable = task
+        handler.postDelayed(task, adapterService.scanDowngradeDuration.toMillis())
     }
 
     @VisibleForTesting
-    void clearConnectingState() {
-        if (!mIsConnecting) {
-            Log.e(TAG, "clearConnectingState(): Not connecting state");
-            return;
+    fun clearConnectingState() {
+        if (!isConnecting) {
+            Log.e(TAG, "clearConnectingState(): Not connecting state")
+            return
         }
-        Log.d(TAG, "clearConnectingState()");
-        boolean updatedScanParams = false;
-        recordAllowanceUsageAndUpdateScanClients();
-        for (ScanClient client : mRegularScanClients) {
-            if (mScanThrottler.revertDowngradeScanModeFromMaxDuty(client, mScreenOn)) {
-                updatedScanParams = true;
-                Log.d(TAG, "downgraded scanMode is reverted for " + client);
+        Log.d(TAG, "clearConnectingState()")
+        var updatedScanParams = false
+        recordAllowanceUsageAndUpdateScanClients()
+        for (client in regularScanClients) {
+            if (scanThrottler.revertDowngradeScanModeFromMaxDuty(client, screenOn)) {
+                updatedScanParams = true
+                Log.d(TAG, "downgraded scanMode is reverted for $client")
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
-        if (mClearConnectingStateRunnable != null) {
-            mHandler.removeCallbacks(mClearConnectingStateRunnable);
-            mClearConnectingStateRunnable = null;
+        clearConnectingStateRunnable?.let {
+            handler.removeCallbacks(it)
+            clearConnectingStateRunnable = null
         }
-        mIsConnecting = false;
+        isConnecting = false
     }
 
     @VisibleForTesting
-    void suspendScans() {
-        var isLocationEnabled = mLocationManager.isLocationEnabled();
-        for (ScanClient client : mRegularScanClients) {
-            var screenRequirementUnmet = requiresScreenOn(client) && !mScreenOn;
-            var locationRequirementUnmet = requiresLocationOn(client) && !isLocationEnabled;
+    fun suspendScans() {
+        val locationEnabled = locationManager.isLocationEnabled
+        for (client in regularScanClients) {
+            val screenRequirementUnmet = requiresScreenOn(client) && !screenOn
+            val locationRequirementUnmet = requiresLocationOn(client) && !locationEnabled
             if (screenRequirementUnmet || locationRequirementUnmet) {
-                client.getAppScanStats().recordScanSuspend(client.getScannerId());
-                Log.d(TAG, "Suspending scan for " + client);
-                stopScan(client);
-                mSuspendedScanClients.add(client);
+                client.appScanStats.recordScanSuspend(client.scannerId)
+                Log.d(TAG, "Suspending scan for $client")
+                stopScan(client)
+                suspendedScanClients.add(client)
             }
         }
     }
 
-    private void updateRegularScanToBatchScanClients() {
-        boolean updatedScanParams = false;
-        for (ScanClient client : mRegularScanClients) {
+    private fun updateRegularScanToBatchScanClients() {
+        var updatedScanParams = false
+        for (client in regularScanClients) {
             if (!isExemptFromAutoBatchScanUpdate(client)) {
-                Log.d(TAG, "Updating regular scan to batch scan for " + client);
-                stopScan(client);
-                setAutoBatchScanClient(client);
-                startScan(client);
-                updatedScanParams = true;
+                Log.d(TAG, "Updating regular scan to batch scan for $client")
+                stopScan(client)
+                setAutoBatchScanClient(client)
+                startScan(client)
+                updatedScanParams = true
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
     }
 
-    private void updateBatchScanToRegularScanClients() {
-        boolean updatedScanParams = false;
-        for (ScanClient client : mBatchClients) {
+    private fun updateBatchScanToRegularScanClients() {
+        var updatedScanParams = false
+        for (client in batchClients) {
             if (!isExemptFromAutoBatchScanUpdate(client)) {
-                Log.d(TAG, "Updating batch scan to regular scan for " + client);
-                stopScan(client);
-                clearAutoBatchScanClient(client);
-                startScan(client);
-                updatedScanParams = true;
+                Log.d(TAG, "Updating batch scan to regular scan for $client")
+                stopScan(client)
+                clearAutoBatchScanClient(client)
+                startScan(client)
+                updatedScanParams = true
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
     }
 
-    private void updateRegularScanClientsScreenOff() {
-        boolean updatedScanParams = false;
-        for (ScanClient client : mRegularScanClients) {
-            if (mScanThrottler.throttleScanModeScreenOff(client)) {
-                updatedScanParams = true;
+    private fun updateRegularScanClientsScreenOff() {
+        var updatedScanParams = false
+        for (client in regularScanClients) {
+            if (scanThrottler.throttleScanModeScreenOff(client)) {
+                updatedScanParams = true
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
     }
 
-    private void updateBatchScanClients(int uid) {
-        updateBatchScanClients(getUidScanClients(mBatchClients, Collections.singleton(uid)));
+    private fun updateBatchScanClients(uid: Int) {
+        updateBatchScanClients(getUidScanClients(batchClients, setOf(uid)))
     }
 
-    private void updateBatchScanClients() {
-        updateBatchScanClients(mBatchClients);
+    private fun updateBatchScanClients() {
+        updateBatchScanClients(batchClients)
     }
 
-    private void updateBatchScanClients(Set<ScanClient> batchClients) {
-        boolean changed = false;
-        for (ScanClient client : batchClients) {
+    private fun updateBatchScanClients(batchClients: Set<ScanClient>) {
+        var changed = false
+        for (client in batchClients) {
             if (isOpportunisticScanClient(client)) {
-                continue;
+                continue
             }
-            changed |=
-                    mScanThrottler.applyAllowanceThrottling(
-                            client, client.getSettings().getScanMode());
+            changed =
+                changed or scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
         }
         // Use first batch client as representive client, and attribute scheduled alarm to it
         if (changed && !batchClients.isEmpty()) {
-            resetBatchScan(batchClients.iterator().next());
+            resetBatchScan(batchClients.iterator().next())
         }
     }
 
@@ -780,1023 +729,1036 @@ public class ScanManager {
      * Services and Apps are assumed to be in the foreground by default unless it changes to the
      * background triggering onUidImportance().
      */
-    boolean isAppForeground(ScanClient client) {
-        return isAppForeground(client.getAppUid());
-    }
+    fun isAppForeground(client: ScanClient) = isAppForeground(client.appUid)
 
-    private boolean isAppForeground(int uid) {
-        if (mUidImportanceMap.indexOfKey(uid) < 0) {
-            return DEFAULT_UID_IS_FOREGROUND;
+    private fun isAppForeground(uid: Int): Boolean {
+        if (uidImportanceMap.indexOfKey(uid) < 0) {
+            return DEFAULT_UID_IS_FOREGROUND
         }
-        return mUidImportanceMap.get(uid) <= IMPORTANCE_FOREGROUND_SERVICE;
+        return uidImportanceMap.get(uid) <= IMPORTANCE_FOREGROUND_SERVICE
     }
 
-    boolean isAppForegroundUi(ScanClient client) {
-        if (mUidImportanceMap.indexOfKey(client.getAppUid()) < 0) {
-            return DEFAULT_UID_IS_FOREGROUND_UI;
+    fun isAppForegroundUi(client: ScanClient): Boolean {
+        if (uidImportanceMap.indexOfKey(client.appUid) < 0) {
+            return DEFAULT_UID_IS_FOREGROUND_UI
         }
-        return mUidImportanceMap.get(client.getAppUid()) <= IMPORTANCE_FOREGROUND;
+        return uidImportanceMap.get(client.appUid) <= IMPORTANCE_FOREGROUND
     }
 
-    boolean hasPrivilegedPermission(ScanClient client) {
-        return mIsUidPrivilegedPermissionMap.get(
-                client.getAppUid(), DEFAULT_UID_HAS_PRIVILEGED_PERMISSION);
-    }
+    fun hasPrivilegedPermission(client: ScanClient) =
+        isUidPrivilegedPermissionMap.get(client.appUid, DEFAULT_UID_HAS_PRIVILEGED_PERMISSION)
 
-    private boolean updateScanModeBeforeStart(ScanClient client) {
+    private fun updateScanModeBeforeStart(client: ScanClient): Boolean {
         if (upgradeScanModeBeforeStart(client)) {
-            return true;
+            return true
         }
-        if (mScreenOn) {
-            return mScanThrottler.throttleScanModeScreenOn(client);
+        return if (screenOn) {
+            scanThrottler.throttleScanModeScreenOn(client)
         } else {
-            return mScanThrottler.throttleScanModeScreenOff(client);
+            scanThrottler.throttleScanModeScreenOff(client)
         }
     }
 
-    private boolean updateScanModeConcurrency(ScanClient client) {
-        if (mIsConnecting) {
-            return mScanThrottler.downgradeScanModeFromMaxDuty(client);
+    private fun updateScanModeConcurrency(client: ScanClient): Boolean {
+        return if (isConnecting) {
+            scanThrottler.downgradeScanModeFromMaxDuty(client)
+        } else {
+            false
         }
-        return false;
     }
 
-    private boolean upgradeScanModeBeforeStart(ScanClient client) {
-        if (client.getStarted() || mAdapterService.getScanUpgradeDuration().equals(Duration.ZERO)) {
-            return false;
+    private fun upgradeScanModeBeforeStart(client: ScanClient): Boolean {
+        if (client.started || adapterService.scanUpgradeDuration == Duration.ZERO) {
+            return false
         }
-        if (client.getAppScanStats().hasRecentScan()) {
-            return false;
+        if (client.appScanStats.hasRecentScan()) {
+            return false
         }
         if (!isAppForeground(client) || isBatchClient(client)) {
-            return false;
+            return false
         }
-        if (!mScreenOn) {
-            return false;
+        if (!screenOn) {
+            return false
         }
 
         if (upgradeScanModeByOneLevel(client)) {
-            final Runnable revertRunnable =
-                    () -> {
-                        if (!mIsAvailable) return;
-                        mRevertScanModeUpgradeRunnables.remove(client);
-                        revertScanModeUpgrade(client);
-                    };
-            mRevertScanModeUpgradeRunnables.put(client, revertRunnable);
-            mHandler.postDelayed(
-                    revertRunnable, mAdapterService.getScanUpgradeDuration().toMillis());
-            final var scanModeString = scanModeToString(client.getSettings().getScanMode());
-            Log.d(TAG, "upgradeScanModeBeforeStart(): for " + client + " to=" + scanModeString);
-            return true;
+            val revertRunnable = Runnable {
+                if (!isAvailable) return@Runnable
+                revertScanModeUpgradeRunnables.remove(client)
+                revertScanModeUpgrade(client)
+            }
+            revertScanModeUpgradeRunnables[client] = revertRunnable
+            handler.postDelayed(revertRunnable, adapterService.scanUpgradeDuration.toMillis())
+            val scanModeString = scanModeToString(client.settings.scanMode)
+            Log.d(TAG, "upgradeScanModeBeforeStart(): for $client to=$scanModeString")
+            return true
         }
-        return false;
+        return false
     }
 
-    private void revertScanModeUpgrade(ScanClient client) {
-        final var scanModeApp = client.getScanModeApp();
-        if (priorityForScanMode(client.getSettings().getScanMode())
-                <= priorityForScanMode(scanModeApp)) {
-            return;
+    private fun revertScanModeUpgrade(client: ScanClient) {
+        val scanModeApp = client.scanModeApp
+        if (priorityForScanMode(client.settings.scanMode) <= priorityForScanMode(scanModeApp)) {
+            return
         }
-        final var isUpdated =
-                mScanThrottler.isScanAllowanceThrottlingEnabled()
-                        ? mScanThrottler.throttleScanMode(client, scanModeApp, mScreenOn)
-                        : client.updateScanMode(scanModeApp);
+        val isUpdated =
+            if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+                scanThrottler.throttleScanMode(client, scanModeApp, screenOn)
+            } else {
+                client.updateScanMode(scanModeApp)
+            }
         if (isUpdated) {
-            Log.d(TAG, "revertScanModeUpgrade(" + client + ") to=" + scanModeToString(scanModeApp));
-            configureRegularScanParams();
+            Log.d(TAG, "revertScanModeUpgrade($client) to=${scanModeToString(scanModeApp)}")
+            configureRegularScanParams()
         }
     }
 
-    private static Set<ScanClient> getUidScanClients(Set<ScanClient> clients, Set<Integer> uids) {
-        return clients.stream()
-                .filter(client -> uids.contains(client.getAppUid()))
-                .collect(Collectors.toSet());
-    }
+    private fun getUidScanClients(clients: Set<ScanClient>, uids: Set<Int>) =
+        clients.filter { uids.contains(it.appUid) }.toSet()
 
     @VisibleForTesting
-    void onImportanceChange(UidImportance imp) {
+    fun onImportanceChange(imp: UidImportance?) {
         if (imp == null) {
-            return;
+            return
         }
-        final int uid = imp.uid;
-        final int importance = imp.importance;
+        val uid = imp.uid
+        val importance = imp.importance
 
         // There can be multiple importance changed listeners registered for multiple
         // cut point like IMPORTANCE_FOREGROUND_SERVICES and IMPORTANCE_FOREGROUND. Skip
         // duplicate event if importance is already up to date.
-        if (mUidImportanceMap.get(uid) == importance) {
-            return;
+        if (uidImportanceMap.get(uid) == importance) {
+            return
         }
 
-        if (mUidImportanceMap.size() < MAX_UID_IMPORTANCE_MAP_SIZE) {
-            mUidImportanceMap.put(uid, importance);
+        if (uidImportanceMap.size() < MAX_UID_IMPORTANCE_MAP_SIZE) {
+            uidImportanceMap.put(uid, importance)
         }
 
         // use the scan_allowance_throttling_enabled flag to gate the background uid delayed
         // throttling which prevents frequent scan mode change when user quickly change app
         // foreground/background. This prevents unnecessary power consumption caused by rapid
         // change of bluetooth radio.
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
-            Runnable pendingTask = mBackgroundUidThrottleRunnables.remove(uid);
-            if (pendingTask != null) {
-                mHandler.removeCallbacks(pendingTask);
-            }
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            val isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE
+            backgroundUidThrottleRunnables.remove(uid)?.let { handler.removeCallbacks(it) }
 
             if (isForeground) {
-                importanceChange(uid, importance);
+                importanceChange(uid, importance)
             } else {
-                final Runnable backgroundUidThrottleRunnable =
-                        () -> {
-                            mBackgroundUidThrottleRunnables.remove(uid);
-                            importanceChange(uid, importance);
-                        };
-                mBackgroundUidThrottleRunnables.put(uid, backgroundUidThrottleRunnable);
-                mHandler.postDelayed(
-                        backgroundUidThrottleRunnable,
-                        ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis());
+                val task = Runnable {
+                    backgroundUidThrottleRunnables.remove(uid)
+                    importanceChange(uid, importance)
+                }
+                backgroundUidThrottleRunnables[uid] = task
+                handler.postDelayed(task, ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY.toMillis())
             }
-            return;
+            return
         }
-        importanceChange(uid, importance);
+        importanceChange(uid, importance)
     }
 
-    void importanceChange(int uid, int importance) {
-        final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
+    fun importanceChange(uid: Int, importance: Int) {
+        val isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE
 
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            mScanThrottler.recordInflightAllowanceUsage(uid);
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            scanThrottler.recordInflightAllowanceUsage(uid)
         }
 
-        Set<ScanClient> uidScanClients =
-                mRegularScanClients.stream()
-                        .filter(
-                                client ->
-                                        client.getAppUid() == uid
-                                                && !isOpportunisticScanClient(client))
-                        .collect(Collectors.toSet());
+        val uidScanClients = regularScanClients.filter {
+            it.appUid == uid && !isOpportunisticScanClient(it)
+        }
 
-        boolean updatedScanParams = false;
-        for (ScanClient client : uidScanClients) {
-            client.getAppScanStats().setAppImportance(importance);
+        var updatedScanParams = false
+        for (client in uidScanClients) {
+            client.appScanStats.appImportance = importance
             if (isForeground) {
-                if (mScanThrottler.throttleScanModeForegroundUid(client, uid, mScreenOn)) {
-                    updatedScanParams = true;
+                if (scanThrottler.throttleScanModeForegroundUid(client, uid, screenOn)) {
+                    updatedScanParams = true
                 }
             } else {
-                if (mScanThrottler.throttleScanModeBackgroundUid(client, uid, mScreenOn)) {
-                    updatedScanParams = true;
+                if (scanThrottler.throttleScanModeBackgroundUid(client, uid, screenOn)) {
+                    updatedScanParams = true
                 }
             }
         }
 
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
 
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            updateBatchScanClients(uid);
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients(uid)
         }
     }
 
-    void screenOn() {
+    fun screenOn() {
         // use the scan_allowance_throttling_enabled flag to gate the screen off delayed
         // throttling
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
             // cancel any pending delayed screen off throttle job
-            mHandler.removeCallbacks(mScreenOffTask);
+            handler.removeCallbacks(screenOffTask)
         }
-        if (mScreenOn) {
-            return;
+        if (screenOn) {
+            return
         }
-        mScreenOn = true;
-        Log.d(TAG, "screenOn()");
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            mScanThrottler.recordInflightAllowanceUsage();
+        screenOn = true
+        Log.d(TAG, "screenOn()")
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            scanThrottler.recordInflightAllowanceUsage()
         }
-        mBatchScanThrottler.onScreenOn(true);
-        updateBatchScanToRegularScanClients();
-        resumeScans();
-        updateRegularScanClientsScreenOn();
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            updateBatchScanClients();
+        batchScanThrottler.onScreenOn(true)
+        updateBatchScanToRegularScanClients()
+        resumeScans()
+        updateRegularScanClientsScreenOn()
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients()
         }
     }
 
     @VisibleForTesting
-    void resumeScans() {
-        Iterator<ScanClient> iterator = mSuspendedScanClients.iterator();
+    fun resumeScans() {
+        val iterator = suspendedScanClients.iterator()
         while (iterator.hasNext()) {
-            ScanClient client = iterator.next();
-            if ((!requiresScreenOn(client) || mScreenOn)
-                    && (!requiresLocationOn(client) || mLocationManager.isLocationEnabled())) {
-                client.getAppScanStats().recordScanResume(client.getScannerId());
-                Log.d(TAG, "Resume scan for " + client);
-                startScan(client);
-                iterator.remove();
+            val client = iterator.next()
+            if (
+                (!requiresScreenOn(client) || screenOn) &&
+                    (!requiresLocationOn(client) || locationManager.isLocationEnabled)
+            ) {
+                client.appScanStats.recordScanResume(client.scannerId)
+                Log.d(TAG, "Resume scan for $client")
+                startScan(client)
+                iterator.remove()
             }
         }
     }
 
-    private void updateRegularScanClientsScreenOn() {
-        boolean updatedScanParams = false;
-        for (ScanClient client : mRegularScanClients) {
-            if (mScanThrottler.throttleScanModeScreenOn(client)) {
-                updatedScanParams = true;
+    private fun updateRegularScanClientsScreenOn() {
+        var updatedScanParams = false
+        for (client in regularScanClients) {
+            if (scanThrottler.throttleScanModeScreenOn(client)) {
+                updatedScanParams = true
             }
         }
         if (updatedScanParams) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
     }
 
-    private void recordAllowanceUsageAndUpdateScanClients() {
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
-            scanAllowanceConsumed(mScanThrottler.recordInflightAllowanceUsage());
+    private fun recordAllowanceUsageAndUpdateScanClients() {
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+            scanAllowanceConsumed(scanThrottler.recordInflightAllowanceUsage())
         }
     }
 
-    void profileConnectionStateChanged(int profile, int fromState, int toState) {
-        var updatedConnectingState = updateCountersAndCheckForConnectingState(toState, fromState);
+    fun profileConnectionStateChanged(profile: Int, fromState: Int, toState: Int) {
+        val updatedConnectingState = updateCountersAndCheckForConnectingState(toState, fromState)
         Log.d(
-                TAG,
-                "PROFILE_CONNECTION_STATE_CHANGE:"
-                        + (" profile=" + BluetoothProfile.getProfileName(profile))
-                        + (" prevState=" + fromState)
-                        + (" state=" + toState)
-                        + (" updatedConnectingState = " + updatedConnectingState));
+            TAG,
+            "PROFILE_CONNECTION_STATE_CHANGE: profile=${BluetoothProfile.getProfileName(profile)}" +
+                " prevState=$fromState state=$toState updatedConnectingState=$updatedConnectingState",
+        )
         if (updatedConnectingState) {
-            if (!mIsConnecting) {
-                connectingState();
+            if (!isConnecting) {
+                connectingState()
             }
         } else {
-            if (mIsConnecting) {
-                clearConnectingState();
+            if (isConnecting) {
+                clearConnectingState()
             }
         }
     }
 
-    public void scanAllowanceConsumed(Set<Integer> uids) {
-        boolean changed = false;
-        for (ScanClient client : getUidScanClients(mRegularScanClients, uids)) {
-            changed |=
-                    mScanThrottler.applyAllowanceThrottling(
-                            client, client.getSettings().getScanMode());
+    fun scanAllowanceConsumed(uids: Set<Int>) {
+        var changed = false
+        for (client in getUidScanClients(regularScanClients, uids)) {
+            changed =
+                changed or scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
         }
         if (changed) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
-        updateBatchScanClients(getUidScanClients(mBatchClients, uids));
+        updateBatchScanClients(getUidScanClients(batchClients, uids))
     }
 
-    public void scanAllowanceRefilled(Set<Integer> uids) {
-        boolean changed = false;
-        for (ScanClient client : getUidScanClients(mRegularScanClients, uids)) {
-            changed |= mScanThrottler.throttleScanMode(client, client.getScanModeApp(), mScreenOn);
+    fun scanAllowanceRefilled(uids: Set<Int>) {
+        var changed = false
+        for (client in getUidScanClients(regularScanClients, uids)) {
+            changed =
+                changed or scanThrottler.throttleScanMode(client, client.scanModeApp, screenOn)
         }
         if (changed) {
-            configureRegularScanParams();
+            configureRegularScanParams()
         }
-        changed = false;
-        Set<ScanClient> uidBatchClients = getUidScanClients(mBatchClients, uids);
-        for (ScanClient client : uidBatchClients) {
+        changed = false
+        val uidBatchClients: Set<ScanClient> = getUidScanClients(batchClients, uids)
+        for (client in uidBatchClients) {
             // auto batch scan should stay unchanged before it is changed back to the normal scan
             if (!isExemptFromAutoBatchScanUpdate(client)) {
-                continue;
+                continue
             }
             if (isOpportunisticScanClient(client)) {
-                continue;
+                continue
             }
-            changed |= mScanThrottler.applyAllowanceThrottling(client, client.getScanModeApp());
+            changed = changed or scanThrottler.applyAllowanceThrottling(client, client.scanModeApp)
         }
         // Use first batch client as representive client, and attribute scheduled alarm to it
         if (changed && !uidBatchClients.isEmpty()) {
-            resetBatchScan(uidBatchClients.iterator().next());
+            resetBatchScan(uidBatchClients.iterator().next())
         }
     }
 
-    private void configureRegularScanParams() {
-        var header = "configureRegularScanParams(): ";
-        int newScanSetting1m = Integer.MIN_VALUE;
-        int newScanSettingCoded = Integer.MIN_VALUE;
-        ScanClient client1m = getAggressiveClient(mRegularScanClients, true, false);
-        ScanClient clientCoded = getAggressiveClient(mRegularScanClients, false, false);
+    private fun configureRegularScanParams() {
+        val header = "configureRegularScanParams(): "
+        var newScanSetting1m = Int.MIN_VALUE
+        var newScanSettingCoded = Int.MIN_VALUE
+        val client1m = getAggressiveClient(regularScanClients, use1mPhy = true, isBatch = false)
+        val clientCoded = getAggressiveClient(regularScanClients, use1mPhy = false, isBatch = false)
         if (client1m != null) {
-            newScanSetting1m = client1m.getSettings().getScanMode();
+            newScanSetting1m = client1m.settings.scanMode
         }
         if (clientCoded != null) {
-            newScanSettingCoded = clientCoded.getSettings().getScanMode();
+            newScanSettingCoded = clientCoded.settings.scanMode
         }
 
-        int curPhyMask =
-                ScanUtil.scanPhyMask(
-                        mLastConfiguredScanSetting1m != Integer.MIN_VALUE,
-                        mLastConfiguredScanSettingCoded != Integer.MIN_VALUE);
-        int scanPhyMask = ScanUtil.scanPhyMask(client1m != null, clientCoded != null);
+        val curPhyMask =
+            ScanUtil.scanPhyMask(
+                lastConfiguredScanSetting1m != Int.MIN_VALUE,
+                lastConfiguredScanSettingCoded != Int.MIN_VALUE,
+            )
+        val scanPhyMask = ScanUtil.scanPhyMask(client1m != null, clientCoded != null)
 
         // Only update scan parameters if at least one of the following is true:
         // 1. The 1M PHY mode has changed and is a valid value
-        var has1mPhyChanged = shouldUpdateScan(newScanSetting1m, mLastConfiguredScanSetting1m);
+        val has1mPhyChanged = shouldUpdateScan(newScanSetting1m, lastConfiguredScanSetting1m)
         // 2. The coded PHY mode has changed and is a valid value
-        var hasCodedPhyChanged =
-                shouldUpdateScan(newScanSettingCoded, mLastConfiguredScanSettingCoded);
+        val hasCodedPhyChanged =
+            shouldUpdateScan(newScanSettingCoded, lastConfiguredScanSettingCoded)
         // 3. The PHYs to scan on have changed and the new setting is valid (not 0)
-        var hasPhyMaskChanged = scanPhyMask != 0 && curPhyMask != scanPhyMask;
+        val hasPhyMaskChanged = scanPhyMask != 0 && curPhyMask != scanPhyMask
         Log.d(
-                TAG,
-                (header + "queueSize=" + mRegularScanClients.size())
-                        + (" has1mPhyChanged=" + has1mPhyChanged)
-                        + (" hasCodedPhyChanged=" + hasCodedPhyChanged)
-                        + (" hasPhyMaskChanged=" + hasPhyMaskChanged));
+            TAG,
+            "$header queueSize=${regularScanClients.size}" +
+                " has1mPhyChanged=$has1mPhyChanged" +
+                " hasCodedPhyChanged=$hasCodedPhyChanged" +
+                " hasPhyMaskChanged=$hasPhyMaskChanged",
+        )
         if (has1mPhyChanged || hasCodedPhyChanged || hasPhyMaskChanged) {
-            int scanWindow1m = ScanUtil.scanWindow(mAdapterService, client1m);
-            int scanInterval1m = ScanUtil.scanInterval(mAdapterService, client1m);
-            int scanWindowCoded = ScanUtil.scanWindow(mAdapterService, clientCoded);
-            int scanIntervalCoded = ScanUtil.scanInterval(mAdapterService, clientCoded);
-            mNativeInterface.scan(false, "configureRegularScanParams");
-            mScanRadioStats.recordScanRadioStop("configureRegularScanParams");
+            val scanWindow1m = ScanUtil.scanWindow(adapterService, client1m)
+            val scanInterval1m = ScanUtil.scanInterval(adapterService, client1m)
+            val scanWindowCoded = ScanUtil.scanWindow(adapterService, clientCoded)
+            val scanIntervalCoded = ScanUtil.scanInterval(adapterService, clientCoded)
+            nativeInterface.scan(false, "configureRegularScanParams")
+            scanRadioStats.recordScanRadioStop("configureRegularScanParams")
             Log.d(
-                    TAG,
-                    (header + "Set Scan Parameters Native")
-                            + (" old 1M scanMode=" + mLastConfiguredScanSetting1m)
-                            + (", new 1M scanMode=" + newScanSetting1m)
-                            + (" (in scan unit=" + scanInterval1m + " / " + scanWindow1m + ")")
-                            + (", old coded scanMode=" + mLastConfiguredScanSettingCoded)
-                            + (", new coded scanMode=" + newScanSettingCoded)
-                            + (" (in scan unit=" + scanIntervalCoded + " / " + scanWindowCoded)
-                            + (", " + "scanPhyMask=" + scanPhyMask + " )")
-                            + (", " + client1m + " / " + clientCoded));
-            mNativeInterface.setScanParameters(
-                    client1m == null ? 0 : client1m.getScannerId(),
-                    scanInterval1m,
-                    scanWindow1m,
-                    clientCoded == null ? 0 : clientCoded.getScannerId(),
-                    scanIntervalCoded,
-                    scanWindowCoded,
-                    scanPhyMask);
-            mNativeInterface.scan(true, "configureRegularScanParams");
-            recordScanRadioStart(client1m, clientCoded, newScanSetting1m, newScanSettingCoded);
+                TAG,
+                "$header Set Scan Parameters Native" +
+                    " old 1M scanMode=$lastConfiguredScanSetting1m" +
+                    ", new 1M scanMode=$newScanSetting1m" +
+                    " (in scan unit=$scanInterval1m / $scanWindow1m)" +
+                    ", old coded scanMode=$lastConfiguredScanSettingCoded" +
+                    ", new coded scanMode=$newScanSettingCoded" +
+                    " (in scan unit=$scanIntervalCoded / $scanWindowCoded" +
+                    ", scanPhyMask=$scanPhyMask )" +
+                    ", $client1m / $clientCoded",
+            )
+            nativeInterface.setScanParameters(
+                client1m?.scannerId ?: 0,
+                scanInterval1m,
+                scanWindow1m,
+                clientCoded?.scannerId ?: 0,
+                scanIntervalCoded,
+                scanWindowCoded,
+                scanPhyMask,
+            )
+            nativeInterface.scan(true, "configureRegularScanParams")
+            recordScanRadioStart(client1m, clientCoded, newScanSetting1m, newScanSettingCoded)
         } else {
-            Log.d(TAG, header + "Queue empty, scan stopped");
+            Log.d(TAG, header + "Queue empty, scan stopped")
         }
-        mLastConfiguredScanSetting1m = newScanSetting1m;
-        mLastConfiguredScanSettingCoded = newScanSettingCoded;
+        lastConfiguredScanSetting1m = newScanSetting1m
+        lastConfiguredScanSettingCoded = newScanSettingCoded
     }
 
-    private void recordScanRadioStart(
-            @Nullable ScanClient client1m,
-            @Nullable ScanClient clientCoded,
-            int setting1m,
-            int settingCoded) {
-        ScanClient chosenClient;
-        if (client1m == null) {
-            chosenClient = clientCoded;
-        } else if (clientCoded == null) {
-            chosenClient = client1m;
-        } else {
-            chosenClient =
-                    priorityForScanMode(setting1m) >= priorityForScanMode(settingCoded)
-                            ? client1m
-                            : clientCoded;
-        }
-        if (chosenClient != null) {
-            var chosenClientSettings = chosenClient.getSettings();
-            mScanRadioStats.recordScanRadioStart(
-                    chosenClient.getScanModeApp(),
-                    chosenClient.getScannerId(),
-                    chosenClient.getAppScanStats(),
-                    ScanUtil.windowMillis(mAdapterService, chosenClientSettings),
-                    ScanUtil.intervalMillis(mAdapterService, chosenClientSettings));
+    private fun recordScanRadioStart(
+        client1m: ScanClient?,
+        clientCoded: ScanClient?,
+        setting1m: Int,
+        settingCoded: Int,
+    ) {
+        val chosenClient =
+            when {
+                client1m == null -> clientCoded
+                clientCoded == null -> client1m
+                priorityForScanMode(setting1m) >= priorityForScanMode(settingCoded) -> client1m
+                else -> clientCoded
+            }
+        chosenClient?.let {
+            val chosenClientSettings = it.settings
+            scanRadioStats.recordScanRadioStart(
+                it.scanModeApp,
+                it.scannerId,
+                it.appScanStats,
+                ScanUtil.windowMillis(adapterService, chosenClientSettings),
+                ScanUtil.intervalMillis(adapterService, chosenClientSettings),
+            )
         }
     }
 
-    private void startRegularScan(ScanClient client) {
-        if ((isFilteringSupported() || mUseMsftFiltering)
-                && mFilterIndexStack.isEmpty()
-                && mClientFilterIndexMap.isEmpty()) {
-            initFilterIndexStack();
+    private fun startRegularScan(client: ScanClient) {
+        if (
+            (isFilteringSupported() || useMsftFiltering) &&
+                filterIndexStack.isEmpty() &&
+                clientFilterIndexMap.isEmpty()
+        ) {
+            initFilterIndexStack()
         }
         if (isFilteringSupported()) {
-            configureScanFilters(client);
-        } else if (mUseMsftFiltering) {
-            addFiltersMsft(client);
+            configureScanFilters(client)
+        } else if (useMsftFiltering) {
+            addFiltersMsft(client)
         }
 
         // Start scan native only for the first client.
-        if (numRegularScanClients() == 1
-                && client.getSettings().getScanMode() != ScanSettings.SCAN_MODE_OPPORTUNISTIC) {
-            mNativeInterface.scan(true, "startRegularScan");
+        if (
+            numRegularScanClients() == 1 &&
+                client.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC
+        ) {
+            nativeInterface.scan(true, "startRegularScan")
         }
     }
 
-    private int numRegularScanClients() {
-        int num = 0;
-        for (ScanClient client : mRegularScanClients) {
-            if (client.getSettings().getScanMode() != ScanSettings.SCAN_MODE_OPPORTUNISTIC) {
-                num++;
+    private fun numRegularScanClients(): Int {
+        var num = 0
+        for (client in regularScanClients) {
+            if (client.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC) {
+                num++
             }
         }
-        return num;
+        return num
     }
 
-    private void startBatchScan(ScanClient client) {
-        if (mFilterIndexStack.isEmpty()
-                && isFilteringSupported()
-                && mClientFilterIndexMap.isEmpty()) {
-            initFilterIndexStack();
+    private fun startBatchScan(client: ScanClient) {
+        if (
+            filterIndexStack.isEmpty() && isFilteringSupported() && clientFilterIndexMap.isEmpty()
+        ) {
+            initFilterIndexStack()
         }
-        configureScanFilters(client);
+        configureScanFilters(client)
         if (!isOpportunisticScanClient(client)) {
             // Reset batch scan. May need to stop the existing batch scan and update scan params
-            resetBatchScan(client);
+            resetBatchScan(client)
         }
     }
 
-    private void resetBatchScan(ScanClient client) {
-        var header = "resetBatchScan(" + client + "): ";
-        int scannerId = client.getScannerId();
-        BatchScanParams batchScanParams = fetchBatchScanParams();
+    private fun resetBatchScan(client: ScanClient) {
+        val header = "resetBatchScan($client):"
+        val scannerId = client.scannerId
+        val currentBatchScanParams = fetchBatchScanParams()
         // Stop batch if batch scan params changed and previous params is not null.
-        if (mBatchScanParams != null && (!mBatchScanParams.equals(batchScanParams))) {
-            Log.d(TAG, header + "Stopping BLE Batch");
-            mNativeInterface.stopBatchScan(scannerId);
+        if (batchScanParams != null && batchScanParams != currentBatchScanParams) {
+            Log.d(TAG, "$header Stopping BLE Batch")
+            nativeInterface.stopBatchScan(scannerId)
             // Clear pending results as it's illegal to config storage if there are still
             // pending results.
-            flushBatchResults(client);
+            flushBatchResults(client)
         }
         // Start batch if batchScanParams changed and current params is not null.
-        if (batchScanParams != null && (!batchScanParams.equals(mBatchScanParams))) {
-            int notifyThreshold = 95;
-            int resultType = BatchScanUtil.resultType(batchScanParams);
-            int fullScanPercent = BatchScanUtil.fullScanStoragePercent(resultType);
-            Log.d(TAG, header + "Configuring batch scan storage");
-            mNativeInterface.configBatchScanStorage(
-                    client.getScannerId(), fullScanPercent, 100 - fullScanPercent, notifyThreshold);
-            var scanMode = batchScanParams.getScanMode();
-            int scanInterval =
-                    Util.millsToUnit(BatchScanUtil.intervalMillis(mAdapterService, scanMode));
-            int scanWindow =
-                    Util.millsToUnit(BatchScanUtil.windowMillis(mAdapterService, scanMode));
+        if (currentBatchScanParams != null && currentBatchScanParams != batchScanParams) {
+            val notifyThreshold = 95
+            val resultType = BatchScanUtil.resultType(currentBatchScanParams)
+            val fullScanPercent = BatchScanUtil.fullScanStoragePercent(resultType)
+            Log.d(TAG, "$header Configuring batch scan storage")
+            nativeInterface.configBatchScanStorage(
+                client.scannerId,
+                fullScanPercent,
+                100 - fullScanPercent,
+                notifyThreshold,
+            )
+            val scanMode = currentBatchScanParams.scanMode
+            val scanInterval =
+                Util.millsToUnit(BatchScanUtil.intervalMillis(adapterService, scanMode))
+            val scanWindow = Util.millsToUnit(BatchScanUtil.windowMillis(adapterService, scanMode))
             Log.d(
-                    TAG,
-                    header
-                            + ("Start BLE batch scan with scanIntervalMs=" + scanInterval)
-                            + (", windowIntervalMs" + scanWindow));
-            mNativeInterface.startBatchScan(
-                    scannerId,
-                    resultType,
-                    scanInterval,
-                    scanWindow,
-                    0,
-                    DISCARD_OLDEST_WHEN_BUFFER_FULL);
+                TAG,
+                "$header Start BLE batch scan with scanIntervalMs=$scanInterval" +
+                    ", windowIntervalMs=$scanWindow",
+            )
+            nativeInterface.startBatchScan(
+                scannerId,
+                resultType,
+                scanInterval,
+                scanWindow,
+                0,
+                DISCARD_OLDEST_WHEN_BUFFER_FULL,
+            )
         }
-        mBatchScanParams = batchScanParams;
-        setBatchAlarm(client);
+        batchScanParams = currentBatchScanParams
+        setBatchAlarm(client)
     }
 
-    private BatchScanParams fetchBatchScanParams() {
-        if (mBatchClients.isEmpty()) {
-            return null;
+    private fun fetchBatchScanParams(): BatchScanParams? {
+        if (batchClients.isEmpty()) {
+            return null
         }
 
-        int scanMode = -1;
-        int fullScanScannerId = -1;
-        int truncatedScanScannerId = -1;
+        var scanMode = -1
+        var fullScanScannerId = -1
+        var truncatedScanScannerId = -1
 
-        ScanClient winner = getAggressiveClient(mBatchClients, true, true);
+        val winner = getAggressiveClient(batchClients, use1mPhy = true, isBatch = true)
         if (winner != null) {
-            scanMode = winner.getSettings().getScanMode();
+            scanMode = winner.settings.scanMode
         }
 
         // TODO: split full batch scan results and truncated batch scan results to different
         // collections.
-        for (ScanClient client : mBatchClients) {
-            if (client.getSettings().getScanResultType() == ScanSettings.SCAN_RESULT_TYPE_FULL) {
-                fullScanScannerId = client.getScannerId();
+        for (client in batchClients) {
+            if (client.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL) {
+                fullScanScannerId = client.scannerId
             } else {
-                truncatedScanScannerId = client.getScannerId();
+                truncatedScanScannerId = client.scannerId
             }
         }
 
-        return new BatchScanParams(scanMode, fullScanScannerId, truncatedScanScannerId);
+        return BatchScanParams(scanMode, fullScanScannerId, truncatedScanScannerId)
     }
 
     // Set the batch alarm to be triggered within a short window after batch interval. This
     // allows system to optimize wakeup time while still allows a degree of precise control.
-    private void setBatchAlarm(ScanClient client) {
-        var header = "setBatchAlarm(" + client + "): ";
-        Log.d(TAG, header + "Canceling pending batch scan alarm");
+    private fun setBatchAlarm(client: ScanClient) {
+        val header = "setBatchAlarm($client): "
+        Log.d(TAG, header + "Canceling pending batch scan alarm")
         if (Flags.batchScanUsesOnAlarmListener()) {
-            mAlarmManager.cancel(mBatchAlarmListener);
+            batchAlarmListener?.let { alarmManager.cancel(it) }
         } else {
-            mAlarmManager.cancel(mBatchScanIntervalIntent);
+            batchScanIntervalIntent?.let { alarmManager.cancel(it) }
         }
 
-        if (mBatchClients.isEmpty()) {
-            Log.d(TAG, header + "No batch clients; Skipping alarm setup");
-            return;
+        if (batchClients.isEmpty()) {
+            Log.d(TAG, header + "No batch clients; Skipping alarm setup")
+            return
         }
-        final long batchTriggerIntervalMillis =
-                mBatchScanThrottler.getBatchTriggerIntervalMillis(mBatchClients);
+        val batchTriggerIntervalMillis =
+            batchScanThrottler.getBatchTriggerIntervalMillis(batchClients)
         // Allows the alarm to be triggered within
         // [batchTriggerIntervalMillis, 1.1 * batchTriggerIntervalMillis]
-        final long windowLengthMillis = batchTriggerIntervalMillis / 10;
-        final long windowStartMs = mTimeProvider.elapsedRealtime() + batchTriggerIntervalMillis;
-        final var windowStartReadable = Util.formatElapsedRealtime(windowStartMs);
-        Log.d(TAG, header + "For=" + windowStartReadable + " (" + windowStartMs + "ms)");
-        client.getAppScanStats().recordBatchAlarmScheduled();
+        val windowLengthMillis = batchTriggerIntervalMillis / 10
+        val windowStartMs = timeProvider.elapsedRealtime() + batchTriggerIntervalMillis
+        val windowStartReadable = Util.formatElapsedRealtime(windowStartMs)
+        Log.d(TAG, "$header For=$windowStartReadable (${windowStartMs}ms)")
+        client.appScanStats.recordBatchAlarmScheduled()
         if (Flags.batchScanUsesOnAlarmListener()) {
-            mAlarmManager.setWindow(
+            batchAlarmListener?.let {
+                alarmManager.setWindow(
                     AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     windowStartMs,
                     windowLengthMillis,
                     BatchScanUtil.ALARM_TAG,
-                    mBatchAlarmListener,
-                    mHandler);
+                    it,
+                    handler,
+                )
+            }
         } else {
-            mAlarmManager.setWindow(
+            batchScanIntervalIntent?.let {
+                alarmManager.setWindow(
                     AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     windowStartMs,
                     windowLengthMillis,
-                    mBatchScanIntervalIntent);
+                    it,
+                )
+            }
         }
     }
 
-    private void stopRegularScan(ScanClient client) {
+    private fun stopRegularScan(client: ScanClient?) {
         // Remove scan filters and recycle filter indices.
         if (client == null) {
-            return;
+            return
         }
-        int deliveryMode = ScanUtil.deliveryMode(client);
+        val deliveryMode = ScanUtil.deliveryMode(client)
         if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
             // Decrement the count of trackable advertisements in use
-            int entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.getSettings());
-            for (int i = 0; i < client.getFilters().size(); i++) {
+            val entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.settings)
+            for (i in client.filters.indices) {
                 if (!manageAllocationOfTrackingAdvertisement(entriesToFreePerFilter, false)) {
                     Log.e(
-                            TAG,
-                            "Error freeing for onfound/onlost filter resources "
-                                    + entriesToFreePerFilter);
-                    mScanController.onScanManagerErrorCallback(
-                            client.getScannerId(), ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
+                        TAG,
+                        "Error freeing for onfound/onlost filter resources $entriesToFreePerFilter",
+                    )
+                    scanController.onScanManagerErrorCallback(
+                        client.scannerId,
+                        ScanCallback.SCAN_FAILED_INTERNAL_ERROR,
+                    )
                 }
             }
         }
-        mRegularScanClients.remove(client);
+        regularScanClients.remove(client)
         if (numRegularScanClients() == 0) {
-            mNativeInterface.scan(false, "stopRegularScan");
-            mScanRadioStats.recordScanRadioStop("stopRegularScan");
+            nativeInterface.scan(false, "stopRegularScan")
+            scanRadioStats.recordScanRadioStop("stopRegularScan")
         }
 
-        if (mUseMsftFiltering) {
-            removeFiltersMsft(client);
+        if (useMsftFiltering) {
+            removeFiltersMsft(client)
         } else {
-            removeScanFilters(client.getScannerId());
+            removeScanFilters(client.scannerId)
         }
     }
 
-    private void regularScanTimeout(ScanClient client) {
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+    private fun regularScanTimeout(client: ScanClient) {
+        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
             // skip scan timeout when allowance based throttling is enabled
-            return;
+            return
         }
-        var header = "regularScanTimeout(" + client + "): ";
-        var isScanningTooLong = client.getAppScanStats().isScanningTooLong();
+        val header = "regularScanTimeout($client): "
+        val isScanningTooLong = client.appScanStats.isScanningTooLong()
         if (!isExemptFromScanTimeout(client) && isScanningTooLong) {
-            Log.d(TAG, header + "Scan time was too long");
-            if (!client.isFiltered()) {
-                Log.w(TAG, header + "Moving unfiltered scan to opportunistic scan");
-                setOpportunisticScanClient(client);
-                removeScanFilters(client.getScannerId());
+            Log.d(TAG, header + "Scan time was too long")
+            if (!client.isFiltered) {
+                Log.w(TAG, header + "Moving unfiltered scan to opportunistic scan")
+                setOpportunisticScanClient(client)
+                removeScanFilters(client.scannerId)
             } else {
-                Log.w(TAG, header + "Moving filtered scan to downgraded scan");
-                int scanMode = client.getSettings().getScanMode();
-                int maxScanMode = SCAN_MODE_FORCE_DOWNGRADED;
-                client.updateScanMode(minScanMode(scanMode, maxScanMode));
+                Log.w(TAG, header + "Moving filtered scan to downgraded scan")
+                val scanMode = client.settings.scanMode
+                val maxScanMode = SCAN_MODE_FORCE_DOWNGRADED
+                client.updateScanMode(minScanMode(scanMode, maxScanMode))
             }
-            client.getAppScanStats().setScanTimeout(client.getScannerId());
-            client.getAppScanStats()
-                    .recordScanTimeoutCountMetrics(
-                            client.getScannerId(), mAdapterService.getScanTimeout().toMillis());
+            client.appScanStats.setScanTimeout(client.scannerId)
+            client.appScanStats.recordScanTimeoutCountMetrics(
+                client.scannerId,
+                adapterService.scanTimeout.toMillis(),
+            )
         }
 
         // The scan should continue for background scans
-        configureRegularScanParams();
+        configureRegularScanParams()
         if (numRegularScanClients() == 0) {
-            mNativeInterface.scan(false, "regularScanTimeout");
-            mScanRadioStats.recordScanRadioStop("regularScanTimeout");
+            nativeInterface.scan(false, "regularScanTimeout")
+            scanRadioStats.recordScanRadioStop("regularScanTimeout")
         }
     }
 
-    private void stopBatchScan(ScanClient client) {
-        mBatchClients.remove(client);
-        removeScanFilters(client.getScannerId());
+    private fun stopBatchScan(client: ScanClient) {
+        batchClients.remove(client)
+        removeScanFilters(client.scannerId)
         if (!isOpportunisticScanClient(client)) {
-            resetBatchScan(client);
+            resetBatchScan(client)
         }
     }
 
-    private void flushBatchResults(ScanClient client) {
-        int fullScanScannerId = mBatchScanParams.getFullScanScannerId();
-        if (fullScanScannerId != -1) {
-            mNativeInterface.readScanReports(fullScanScannerId, SCAN_RESULT_TYPE_FULL);
+    private fun flushBatchResults(client: ScanClient) {
+        batchScanParams?.let {
+            val fullScanScannerId = it.fullScanScannerId
+            if (fullScanScannerId != -1) {
+                nativeInterface.readScanReports(fullScanScannerId, SCAN_RESULT_TYPE_FULL)
+            }
+            val truncatedScanScannerId = it.truncatedScanScannerId
+            if (truncatedScanScannerId != -1) {
+                nativeInterface.readScanReports(truncatedScanScannerId, SCAN_RESULT_TYPE_TRUNCATED)
+            }
         }
-        int truncatedScanScannerId = mBatchScanParams.getTruncatedScanScannerId();
-        if (truncatedScanScannerId != -1) {
-            mNativeInterface.readScanReports(truncatedScanScannerId, SCAN_RESULT_TYPE_TRUNCATED);
-        }
-        setBatchAlarm(client);
+        setBatchAlarm(client)
     }
 
     // Add scan filters. The logic is:
     // If no offload filter can/needs to be set, set ALL_PASS filter.
     // Otherwise offload all filters to hardware and enable all filters.
-    private void configureScanFilters(ScanClient client) {
-        int scannerId = client.getScannerId();
-        int deliveryMode = ScanUtil.deliveryMode(client);
-        int trackEntries = 0;
+    private fun configureScanFilters(client: ScanClient) {
+        val scannerId = client.scannerId
+        val deliveryMode = ScanUtil.deliveryMode(client)
+        var trackEntries = 0
 
         // Do not add any filters set by opportunistic scan clients
         if (isOpportunisticScanClient(client)) {
-            return;
+            return
         }
 
         if (!shouldAddAllPassFilterToController(client, deliveryMode)) {
-            return;
+            return
         }
 
-        mNativeInterface.scanFilterEnable(scannerId, true);
+        nativeInterface.scanFilterEnable(scannerId, true)
 
         if (shouldUseAllPassFilter(client)) {
-            int filterIndex =
-                    (deliveryMode == ScanUtil.DELIVERY_MODE_BATCH)
-                            ? ALL_PASS_FILTER_INDEX_BATCH_SCAN
-                            : ALL_PASS_FILTER_INDEX_REGULAR_SCAN;
+            val filterIndex =
+                if (deliveryMode == ScanUtil.DELIVERY_MODE_BATCH) {
+                    ALL_PASS_FILTER_INDEX_BATCH_SCAN
+                } else {
+                    ALL_PASS_FILTER_INDEX_REGULAR_SCAN
+                }
             // Don't allow Onfound/onlost with all pass
-            configureFilterParameter(scannerId, client, ALL_PASS_FILTER_SELECTION, filterIndex, 0);
+            configureFilterParameter(scannerId, client, ALL_PASS_FILTER_SELECTION, filterIndex, 0)
         } else {
-            Deque<Integer> clientFilterIndices = new ArrayDeque<>();
-            for (ScanFilter filter : client.getFilters()) {
-                ScanFilterQueue queue = new ScanFilterQueue();
-                queue.addScanFilter(filter);
-                int featureSelection = queue.getFeatureSelection();
-                int filterIndex = mFilterIndexStack.pop();
+            val clientFilterIndices = ArrayDeque<Int>()
+            for (filter in client.filters) {
+                val queue = ScanFilterQueue()
+                queue.addScanFilter(filter)
+                val featureSelection = queue.featureSelection
+                val filterIndex = filterIndexStack.pop()
 
-                mNativeInterface.scanFilterAdd(scannerId, queue.toArray(), filterIndex);
+                nativeInterface.scanFilterAdd(scannerId, queue.toArray(), filterIndex)
 
                 if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
-                    trackEntries = getNumOfTrackingAdvertisements(client.getSettings());
+                    trackEntries = getNumOfTrackingAdvertisements(client.settings)
                     if (!manageAllocationOfTrackingAdvertisement(trackEntries, true)) {
-                        Log.e(
-                                TAG,
-                                "No hardware resources for onfound/onlost filter " + trackEntries);
-                        var mumOfOffloadedScanFilterSupported =
-                                mAdapterService.getNumOfOffloadedScanFilterSupported();
-                        client.getAppScanStats()
-                                .recordHwFilterNotAvailableCountMetrics(
-                                        scannerId, mumOfOffloadedScanFilterSupported);
-                        mScanController.onScanManagerErrorCallback(
-                                scannerId, ScanCallback.SCAN_FAILED_INTERNAL_ERROR);
+                        Log.e(TAG, "No hardware resources for onfound/onlost filter $trackEntries")
+                        val mumOfOffloadedScanFilterSupported =
+                            adapterService.numOfOffloadedScanFilterSupported.toLong()
+                        client.appScanStats.recordHwFilterNotAvailableCountMetrics(
+                            scannerId,
+                            mumOfOffloadedScanFilterSupported,
+                        )
+                        scanController.onScanManagerErrorCallback(
+                            scannerId,
+                            ScanCallback.SCAN_FAILED_INTERNAL_ERROR,
+                        )
                     }
                 }
                 configureFilterParameter(
-                        scannerId, client, featureSelection, filterIndex, trackEntries);
-                clientFilterIndices.add(filterIndex);
+                    scannerId,
+                    client,
+                    featureSelection,
+                    filterIndex,
+                    trackEntries,
+                )
+                clientFilterIndices.add(filterIndex)
             }
-            mClientFilterIndexMap.put(scannerId, clientFilterIndices);
+            clientFilterIndexMap[scannerId] = clientFilterIndices
         }
     }
 
     // Check whether the filter should be added to controller.
     // Note only on ALL_PASS filter should be added.
-    private boolean shouldAddAllPassFilterToController(ScanClient client, int deliveryMode) {
+    private fun shouldAddAllPassFilterToController(client: ScanClient, deliveryMode: Int): Boolean {
         // Not an ALL_PASS client, need to add filter.
         if (!shouldUseAllPassFilter(client)) {
-            return true;
+            return true
         }
 
-        if (deliveryMode == ScanUtil.DELIVERY_MODE_BATCH) {
-            mAllPassBatchClients.add(client.getScannerId());
-            return mAllPassBatchClients.size() == 1;
+        return if (deliveryMode == ScanUtil.DELIVERY_MODE_BATCH) {
+            allPassBatchClients.add(client.scannerId)
+            allPassBatchClients.size == 1
         } else {
-            mAllPassRegularClients.add(client.getScannerId());
-            return mAllPassRegularClients.size() == 1;
+            allPassRegularClients.add(client.scannerId)
+            allPassRegularClients.size == 1
         }
     }
 
-    private void removeScanFilters(int scannerId) {
-        Deque<Integer> filterIndices = mClientFilterIndexMap.remove(scannerId);
+    private fun removeScanFilters(scannerId: Int) {
+        val filterIndices = clientFilterIndexMap.remove(scannerId)
         if (filterIndices != null) {
-            mFilterIndexStack.addAll(filterIndices);
-            for (Integer filterIndex : filterIndices) {
-                mNativeInterface.scanFilterParamDelete(scannerId, filterIndex);
+            filterIndexStack.addAll(filterIndices)
+            for (filterIndex in filterIndices) {
+                nativeInterface.scanFilterParamDelete(scannerId, filterIndex)
             }
         }
         // Remove if ALL_PASS filters are used.
-        removeFilterIfExists(mAllPassRegularClients, scannerId, ALL_PASS_FILTER_INDEX_REGULAR_SCAN);
-        removeFilterIfExists(mAllPassBatchClients, scannerId, ALL_PASS_FILTER_INDEX_BATCH_SCAN);
+        removeFilterIfExists(allPassRegularClients, scannerId, ALL_PASS_FILTER_INDEX_REGULAR_SCAN)
+        removeFilterIfExists(allPassBatchClients, scannerId, ALL_PASS_FILTER_INDEX_BATCH_SCAN)
     }
 
-    private void removeFilterIfExists(Set<Integer> clients, int scannerId, int filterIndex) {
+    private fun removeFilterIfExists(clients: MutableSet<Int>, scannerId: Int, filterIndex: Int) {
         if (!clients.contains(scannerId)) {
-            return;
+            return
         }
-        clients.remove(scannerId);
+        clients.remove(scannerId)
         // Remove ALL_PASS filter iff no app is using it.
         if (clients.isEmpty()) {
-            mNativeInterface.scanFilterParamDelete(scannerId, filterIndex);
+            nativeInterface.scanFilterParamDelete(scannerId, filterIndex)
         }
     }
 
     // Check if ALL_PASS filter should be used for the client.
-    private boolean shouldUseAllPassFilter(ScanClient client) {
+    private fun shouldUseAllPassFilter(client: ScanClient?): Boolean {
         if (client == null) {
-            return true;
+            return true
         }
-        if (!client.isFiltered()) {
-            return true;
+        if (!client.isFiltered) {
+            return true
         }
-        if (client.getFilters().size() > mFilterIndexStack.size()) {
-            client.getAppScanStats()
-                    .recordHwFilterNotAvailableCountMetrics(
-                            client.getScannerId(),
-                            mAdapterService.getNumOfOffloadedScanFilterSupported());
-            return true;
+        if (client.filters.size > filterIndexStack.size) {
+            client.appScanStats.recordHwFilterNotAvailableCountMetrics(
+                client.scannerId,
+                adapterService.numOfOffloadedScanFilterSupported.toLong(),
+            )
+            return true
         }
-        return false;
+        return false
     }
 
-    private void initFilterIndexStack() {
-        int maxFiltersSupported = mAdapterService.getNumOfOffloadedScanFilterSupported();
-        if (mUseMsftFiltering) {
+    private fun initFilterIndexStack() {
+        var maxFiltersSupported = adapterService.numOfOffloadedScanFilterSupported
+        if (useMsftFiltering) {
             // Hardcoded minimum number of hardware adv monitor slots, because this value
             // cannot be queried from the controller for MSFT enabled devices
-            maxFiltersSupported = MIN_NUM_MSFT_MONITOR_SLOTS;
+            maxFiltersSupported = MIN_NUM_MSFT_MONITOR_SLOTS
         }
         // Start from index 4 as:
         // index 0 is reserved for ALL_PASS filter in Settings app.
         // index 1 is reserved for ALL_PASS filter for regular scan apps.
         // index 2 is reserved for ALL_PASS filter for batch scan apps.
         // index 3 is reserved for BAP/CAP Announcements
-        for (int i = 4; i < maxFiltersSupported; ++i) {
-            mFilterIndexStack.add(i);
+        for (i in 4 until maxFiltersSupported) {
+            filterIndexStack.add(i)
         }
     }
 
-    // Configure filter parameters.
-    private void configureFilterParameter(
-            int scannerId,
-            ScanClient client,
-            int featureSelection,
-            int filterIndex,
-            int numOfTrackingEntries) {
-        int deliveryMode = ScanUtil.deliveryMode(client);
-        ScanSettings settings = client.getSettings();
-        int rssiThreshold = settings.getRssiThreshold();
-        int onFoundTimeout = ScanUtil.onFoundOnLostTimeoutMillis(settings, true);
-        int onFoundCount = ScanUtil.onFoundOnLostSightings(settings);
-        int onLostTimeout = 10000;
+    private fun configureFilterParameter(
+        scannerId: Int,
+        client: ScanClient,
+        featureSelection: Int,
+        filterIndex: Int,
+        numOfTrackingEntries: Int,
+    ) {
+        val deliveryMode = ScanUtil.deliveryMode(client)
+        val settings = client.settings
+        val rssiThreshold = settings.rssiThreshold
+        val onFoundTimeout = ScanUtil.onFoundOnLostTimeoutMillis(settings, true)
+        val onFoundCount = ScanUtil.onFoundOnLostSightings(settings)
+        val onLostTimeout = 10000
         Log.d(
-                TAG,
-                "configureFilterParameter(): "
-                        + ("onFoundTimeout=" + onFoundTimeout)
-                        + (" onLostTimeout=" + onLostTimeout)
-                        + (" onFoundCount=" + onFoundCount)
-                        + (" numOfTrackingEntries=" + numOfTrackingEntries));
-        FilterParams filtValue =
-                new FilterParams(
-                        scannerId,
-                        filterIndex,
-                        featureSelection,
-                        LIST_LOGIC_TYPE,
-                        FILTER_LOGIC_TYPE,
-                        rssiThreshold,
-                        rssiThreshold,
-                        deliveryMode,
-                        onFoundTimeout,
-                        onLostTimeout,
-                        onFoundCount,
-                        numOfTrackingEntries);
-        mNativeInterface.scanFilterParamAdd(filtValue);
+            TAG,
+            "configureFilterParameter(): onFoundTimeout=$onFoundTimeout" +
+                " onLostTimeout=$onLostTimeout onFoundCount=$onFoundCount" +
+                " numOfTrackingEntries=$numOfTrackingEntries",
+        )
+        val filtValue =
+            FilterParams(
+                scannerId,
+                filterIndex,
+                featureSelection,
+                LIST_LOGIC_TYPE,
+                FILTER_LOGIC_TYPE,
+                rssiThreshold,
+                rssiThreshold,
+                deliveryMode,
+                onFoundTimeout,
+                onLostTimeout,
+                onFoundCount,
+                numOfTrackingEntries,
+            )
+        nativeInterface.scanFilterParamAdd(filtValue)
     }
 
     @VisibleForTesting
-    int getNumOfTrackingAdvertisements(ScanSettings settings) {
+    fun getNumOfTrackingAdvertisements(settings: ScanSettings?): Int {
         if (settings == null) {
-            return 0;
+            return 0
         }
-        int maxTotalTrackableAdvertisements =
-                mAdapterService.getTotalNumOfTrackableAdvertisements();
+        val maxTotalTrackableAdvertisements = adapterService.totalNumOfTrackableAdvertisements
         // controller based onfound onlost resources are scarce commodity; the
         // assignment of filters to num of beacons to track is configurable based
         // on hw capabilities. Apps give an intent and allocation of onfound
         // resources or failure there of is done based on availability - FCFS model
-        return switch (settings.getNumOfMatches()) {
-            case ScanSettings.MATCH_NUM_ONE_ADVERTISEMENT -> 1;
-            case ScanSettings.MATCH_NUM_FEW_ADVERTISEMENT -> 2;
-            case ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT -> maxTotalTrackableAdvertisements / 4;
-            default -> {
-                Log.d(TAG, "Invalid setting for getNumOfMatches() " + settings.getNumOfMatches());
-                yield 1;
+        return when (settings.numOfMatches) {
+            ScanSettings.MATCH_NUM_ONE_ADVERTISEMENT -> 1
+            ScanSettings.MATCH_NUM_FEW_ADVERTISEMENT -> 2
+            ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT -> maxTotalTrackableAdvertisements / 4
+            else -> {
+                Log.d(TAG, "Invalid setting for getNumOfMatches() ${settings.numOfMatches}")
+                1
             }
-        };
-    }
-
-    private boolean manageAllocationOfTrackingAdvertisement(
-            int numOfTrackableAdvertisement, boolean allocate) {
-        final int maxTotalTrackableAdvertisements =
-                mAdapterService.getTotalNumOfTrackableAdvertisements();
-        final int availableEntries =
-                maxTotalTrackableAdvertisements - mCurUsedTrackableAdvertisementsScanThread;
-        if (allocate) {
-            if (availableEntries >= numOfTrackableAdvertisement) {
-                mCurUsedTrackableAdvertisementsScanThread += numOfTrackableAdvertisement;
-                return true;
-            }
-            return false;
-        } else {
-            if (numOfTrackableAdvertisement > mCurUsedTrackableAdvertisementsScanThread) {
-                return false;
-            }
-            mCurUsedTrackableAdvertisementsScanThread -= numOfTrackableAdvertisement;
-            return true;
         }
     }
 
-    private void addFiltersMsft(ScanClient client) {
+    private fun manageAllocationOfTrackingAdvertisement(
+        numOfTrackableAdvertisement: Int,
+        allocate: Boolean,
+    ): Boolean {
+        val maxTotalTrackableAdvertisements = adapterService.totalNumOfTrackableAdvertisements
+        val availableEntries =
+            maxTotalTrackableAdvertisements - curUsedTrackableAdvertisementsScanThread
+        return if (allocate) {
+            if (availableEntries >= numOfTrackableAdvertisement) {
+                curUsedTrackableAdvertisementsScanThread += numOfTrackableAdvertisement
+                true
+            } else {
+                false
+            }
+        } else {
+            if (numOfTrackableAdvertisement > curUsedTrackableAdvertisementsScanThread) {
+                false
+            } else {
+                curUsedTrackableAdvertisementsScanThread -= numOfTrackableAdvertisement
+                true
+            }
+        }
+    }
+
+    private fun addFiltersMsft(client: ScanClient) {
         // Do not add any filters set by opportunistic scan clients
         if (isOpportunisticScanClient(client)) {
-            return;
+            return
         }
 
-        if (client == null
-                || !client.isFiltered()
-                || client.getFilters().size() > mFilterIndexStack.size()) {
+        if (!client.isFiltered || client.filters.size > filterIndexStack.size) {
             // Use all-pass filter
-            updateScanMsft();
-            return;
+            updateScanMsft()
+            return
         }
 
-        Deque<Integer> clientFilterIndices = new ArrayDeque<>();
-        for (ScanFilter filter : client.getFilters()) {
-            MsftAdvMonitor monitor = new MsftAdvMonitor(filter);
+        val clientFilterIndices = ArrayDeque<Int>()
+        for (filter in client.filters) {
+            val monitor = MsftAdvMonitor(filter)
 
-            if (monitor.getMonitor().condition_type == MsftAdvMonitor.MSFT_CONDITION_TYPE_INVALID) {
-                Log.e(TAG, "No MSFT monitor was translated from client filter: " + filter);
-                continue;
+            if (monitor.monitor.condition_type == MsftAdvMonitor.MSFT_CONDITION_TYPE_INVALID) {
+                Log.e(TAG, "No MSFT monitor was translated from client filter: $filter")
+                continue
             }
 
-            int filterIndex = mFilterIndexStack.pop();
-            int existingFilterIndex = filterIndex;
+            val filterIndex = filterIndexStack.pop()
+            var existingFilterIndex = filterIndex
             // Some chipsets don't support multiple monitors with the same pattern. Skip
             // creating a new monitor if the pattern has already been registered
-            if (monitor.getMonitor().condition_type == MsftAdvMonitor.MSFT_CONDITION_TYPE_ADDRESS) {
-                existingFilterIndex =
-                        mMsftAdvMonitorMergedFilterList.addAddress(
-                                filterIndex, monitor.getAddress());
-            } else if (monitor.getMonitor().condition_type
-                    == MsftAdvMonitor.MSFT_CONDITION_TYPE_UUID) {
-                existingFilterIndex =
-                        mMsftAdvMonitorMergedFilterList.addUuid(filterIndex, monitor.getUuid());
-            } else {
-                existingFilterIndex =
-                        mMsftAdvMonitorMergedFilterList.addPattern(
-                                filterIndex, monitor.getPatterns());
+            when (monitor.monitor.condition_type) {
+                MsftAdvMonitor.MSFT_CONDITION_TYPE_ADDRESS -> {
+                    existingFilterIndex =
+                        msftAdvMonitorMergedFilterList.addAddress(filterIndex, monitor.address)
+                }
+                MsftAdvMonitor.MSFT_CONDITION_TYPE_UUID -> {
+                    existingFilterIndex =
+                        msftAdvMonitorMergedFilterList.addUuid(filterIndex, monitor.uuid)
+                }
+                else -> {
+                    existingFilterIndex =
+                        msftAdvMonitorMergedFilterList.addPattern(
+                            filterIndex,
+                            monitor.getPatterns(),
+                        )
+                }
             }
 
             if (filterIndex == existingFilterIndex) {
-                mNativeInterface.msftAdvMonitorAdd(
-                        monitor.getMonitor(),
-                        monitor.getPatterns(),
-                        monitor.getUuid(),
-                        monitor.getAddress(),
-                        filterIndex);
+                nativeInterface.msftAdvMonitorAdd(
+                    monitor.monitor,
+                    monitor.getPatterns(),
+                    monitor.uuid,
+                    monitor.address,
+                    filterIndex,
+                )
             } else {
-                mFilterIndexStack.add(filterIndex);
+                filterIndexStack.add(filterIndex)
             }
 
-            clientFilterIndices.add(existingFilterIndex);
+            clientFilterIndices.add(existingFilterIndex)
         }
-        mClientFilterIndexMap.put(client.getScannerId(), clientFilterIndices);
+        clientFilterIndexMap[client.scannerId] = clientFilterIndices
 
-        updateScanMsft();
+        updateScanMsft()
     }
 
-    private void removeFiltersMsft(ScanClient client) {
-        Deque<Integer> clientFilterIndices = mClientFilterIndexMap.remove(client.getScannerId());
+    private fun removeFiltersMsft(client: ScanClient) {
+        val clientFilterIndices = clientFilterIndexMap.remove(client.scannerId)
         if (clientFilterIndices != null) {
-            for (int filterIndex : clientFilterIndices) {
-                if (mMsftAdvMonitorMergedFilterList.remove(filterIndex)) {
-                    final int monitorHandle =
-                            mScanController.msftMonitorHandleFromFilterIndex(filterIndex);
+            for (filterIndex in clientFilterIndices) {
+                if (msftAdvMonitorMergedFilterList.remove(filterIndex)) {
+                    val monitorHandle = scanController.msftMonitorHandleFromFilterIndex(filterIndex)
                     if (monitorHandle >= 0) {
-                        mNativeInterface.msftAdvMonitorRemove(filterIndex, monitorHandle);
+                        nativeInterface.msftAdvMonitorRemove(filterIndex, monitorHandle)
                     }
-                    mFilterIndexStack.add(filterIndex);
+                    filterIndexStack.add(filterIndex)
                 }
             }
         }
 
-        updateScanMsft();
+        updateScanMsft()
     }
 
-    private void updateScanMsft() {
-        boolean shouldEnableScanMsft =
-                !mRegularScanClients.stream()
-                        .anyMatch(
-                                c ->
-                                        c.getSettings().getScanMode()
-                                                        != ScanSettings.SCAN_MODE_OPPORTUNISTIC
-                                                && !this.mClientFilterIndexMap.containsKey(
-                                                        c.getScannerId()));
-        if (mScanEnabledMsft != shouldEnableScanMsft) {
-            mNativeInterface.msftAdvMonitorEnable(shouldEnableScanMsft);
-            mScanEnabledMsft = shouldEnableScanMsft;
+    private fun updateScanMsft() {
+        val shouldEnableScanMsft =
+            !regularScanClients.any {
+                it.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC &&
+                    !clientFilterIndexMap.containsKey(it.scannerId)
+            }
+        if (scanEnabledMsft != shouldEnableScanMsft) {
+            nativeInterface.msftAdvMonitorEnable(shouldEnableScanMsft)
+            scanEnabledMsft = shouldEnableScanMsft
             // Restart LE scan in callback to apply filter policy change.
         }
     }
 
-    void restartScan(String caller) {
-        Log.d(TAG, "restartScan(" + caller + ")");
-        mNativeInterface.scan(false, caller);
+    fun restartScan(caller: String) {
+        Log.d(TAG, "restartScan($caller)")
+        nativeInterface.scan(false, caller)
         if (numRegularScanClients() > 0) {
-            mNativeInterface.scan(true, caller);
+            nativeInterface.scan(true, caller)
         }
     }
 
-    private final ActivityManager.OnUidImportanceListener mForegroundServiceImportanceListener =
-            getUidImportanceListener();
-    private final ActivityManager.OnUidImportanceListener mForegroundUiImportanceListener =
-            getUidImportanceListener();
-
-    private ActivityManager.OnUidImportanceListener getUidImportanceListener() {
-        return (uid, importance) ->
-                mScanController.doOnScanThread(
-                        () -> {
-                            if (mScanController.getScannerMap().getAppScanStatsByUid(uid) != null) {
-                                onImportanceChange(new UidImportance(uid, importance));
-                            }
-                        });
+    private fun getUidImportanceListener(): ActivityManager.OnUidImportanceListener {
+        return ActivityManager.OnUidImportanceListener { uid, importance ->
+            scanController.doOnScanThread {
+                if (scanController.getScannerMap().getAppScanStatsByUid(uid) != null) {
+                    onImportanceChange(UidImportance(uid, importance))
+                }
+            }
+        }
     }
 
-    private final BroadcastReceiver mLocationReceiver =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    String action = intent.getAction();
-                    if (LocationManager.MODE_CHANGED_ACTION.equals(action)) {
-                        final var locationEnabled = mLocationManager.isLocationEnabled();
-                        mScanController.doOnScanThread(
-                                locationEnabled
-                                        ? ScanManager.this::resumeScans
-                                        : ScanManager.this::suspendScans);
-                    }
-                }
-            };
-
-    private boolean updateCountersAndCheckForConnectingState(int state, int prevState) {
-        switch (prevState) {
-            case STATE_CONNECTING -> {
-                if (mProfilesConnecting > 0) {
-                    mProfilesConnecting--;
+    private fun updateCountersAndCheckForConnectingState(state: Int, prevState: Int): Boolean {
+        when (prevState) {
+            STATE_CONNECTING -> {
+                if (profilesConnecting > 0) {
+                    profilesConnecting--
                 } else {
-                    Log.e(TAG, "mProfilesConnecting " + mProfilesConnecting);
-                    throw new IllegalStateException(
-                            "Invalid state transition, " + prevState + " -> " + state);
+                    Log.e(TAG, "profilesConnecting $profilesConnecting")
+                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
                 }
             }
-            case STATE_CONNECTED -> {
-                if (mProfilesConnected > 0) {
-                    mProfilesConnected--;
+            STATE_CONNECTED -> {
+                if (profilesConnected > 0) {
+                    profilesConnected--
                 } else {
-                    Log.e(TAG, "mProfilesConnected " + mProfilesConnected);
-                    throw new IllegalStateException(
-                            "Invalid state transition, " + prevState + " -> " + state);
+                    Log.e(TAG, "profilesConnected $profilesConnected")
+                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
                 }
             }
-            case STATE_DISCONNECTING -> {
-                if (mProfilesDisconnecting > 0) {
-                    mProfilesDisconnecting--;
+            STATE_DISCONNECTING -> {
+                if (profilesDisconnecting > 0) {
+                    profilesDisconnecting--
                 } else {
-                    Log.e(TAG, "mProfilesDisconnecting " + mProfilesDisconnecting);
-                    throw new IllegalStateException(
-                            "Invalid state transition, " + prevState + " -> " + state);
+                    Log.e(TAG, "profilesDisconnecting $profilesDisconnecting")
+                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
                 }
             }
-            default -> {} // Nothing to do
         }
-        switch (state) {
-            case STATE_CONNECTING -> mProfilesConnecting++;
-            case STATE_CONNECTED -> mProfilesConnected++;
-            case STATE_DISCONNECTING -> mProfilesDisconnecting++;
-            default -> {} // Nothing to do
+        when (state) {
+            STATE_CONNECTING -> profilesConnecting++
+            STATE_CONNECTED -> profilesConnected++
+            STATE_DISCONNECTING -> profilesDisconnecting++
         }
         Log.d(
-                TAG,
-                ("mProfilesConnecting " + mProfilesConnecting)
-                        + (", mProfilesConnected " + mProfilesConnected)
-                        + (", mProfilesDisconnecting " + mProfilesDisconnecting));
-        return (mProfilesConnecting > 0);
+            TAG,
+            "profilesConnecting $profilesConnecting, profilesConnected $profilesConnected, " +
+                "profilesDisconnecting $profilesDisconnecting",
+        )
+        return profilesConnecting > 0
+    }
+
+    companion object {
+        private const val FOREGROUND_SERVICE_IMPORTANCE_CUTOFF = IMPORTANCE_FOREGROUND_SERVICE
+        private const val FOREGROUND_UI_IMPORTANCE_CUTOFF = IMPORTANCE_FOREGROUND
+        private const val DEFAULT_UID_IS_FOREGROUND = true
+        private const val DEFAULT_UID_IS_FOREGROUND_UI = false
+        private const val SCAN_MODE_FORCE_DOWNGRADED = ScanSettings.SCAN_MODE_LOW_POWER
+        private const val DEFAULT_UID_HAS_PRIVILEGED_PERMISSION = false
+
+        // Timeout for each controller operation.
+        private const val MAX_UID_IMPORTANCE_MAP_SIZE = 500
+
+        private const val ALL_PASS_FILTER_INDEX_REGULAR_SCAN = 1
+        private const val ALL_PASS_FILTER_INDEX_BATCH_SCAN = 2
+        private const val ALL_PASS_FILTER_SELECTION = 0
+
+        private const val DISCARD_OLDEST_WHEN_BUFFER_FULL = 0
+
+        // The logic is AND for each filter field.
+        private const val LIST_LOGIC_TYPE = 0x1111111
+        private const val FILTER_LOGIC_TYPE = 1
+
+        // Hardcoded min number of hardware adv monitor slots for MSFT-enabled controllers
+        private const val MIN_NUM_MSFT_MONITOR_SLOTS = 20
     }
 }

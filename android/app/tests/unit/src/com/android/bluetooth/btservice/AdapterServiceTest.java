@@ -65,6 +65,7 @@ import android.content.pm.PermissionInfo;
 import android.content.res.Resources;
 import android.hardware.devicestate.DeviceStateManager;
 import android.hardware.display.DisplayManager;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.os.BatteryStatsManager;
 import android.os.Binder;
@@ -330,6 +331,7 @@ public class AdapterServiceTest {
         mockGetSystemService(mContext, AppOpsManager.class);
         mockGetSystemService(mContext, AudioManager.class);
         mockGetSystemService(mContext, ActivityManager.class);
+        mockGetSystemService(mContext, LocationManager.class);
         DevicePolicyManager dpm = mockGetSystemService(mContext, DevicePolicyManager.class);
         doReturn(false).when(dpm).isCommonCriteriaModeEnabled(any());
         mockGetSystemService(mContext, UserManager.class);

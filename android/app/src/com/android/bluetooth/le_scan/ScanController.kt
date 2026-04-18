@@ -444,7 +444,7 @@ class ScanController {
             }
         }
 
-        for (client in scanManager.regularScanQueue) {
+        for (client in scanManager.getRegularScanQueue()) {
             val app = scannerMap.getById(client.scannerId)
             if (app == null) {
                 Log.v(TAG, "App not found for $client; Skip")
@@ -697,9 +697,9 @@ class ScanController {
     }
 
     private fun onDeadScanClient(scannerId: Int) {
-        var client = ScanUtil.findById(scanManager.regularScanQueue, scannerId)
+        var client = ScanUtil.findById(scanManager.getRegularScanQueue(), scannerId)
         if (client == null) {
-            client = ScanUtil.findById(scanManager.batchScanQueue, scannerId)
+            client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId)
         }
         if (client != null) {
             onDeadScanClient(client)
@@ -750,7 +750,7 @@ class ScanController {
                 return
             }
 
-            val client = ScanUtil.findById(scanManager.batchScanQueue, scannerId) ?: return
+            val client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId) ?: return
 
             val permittedResults = permittedResults(adapterService, client, results).toMutableList()
             if (client.hasDisavowedLocation) {
@@ -779,7 +779,7 @@ class ScanController {
                 }
             }
         } else {
-            for (client in scanManager.fullBatchScanQueue) {
+            for (client in scanManager.getFullBatchScanQueue()) {
                 // Deliver results for each client.
                 deliverBatchScan(client, results)
             }
@@ -873,7 +873,7 @@ class ScanController {
                 SystemClock.elapsedRealtimeNanos(),
             )
 
-        for (client in scanManager.regularScanQueue) {
+        for (client in scanManager.getRegularScanQueue()) {
             if (client.scannerId == scannerId) {
                 val settings = client.settings
                 if (
@@ -1225,7 +1225,7 @@ class ScanController {
 
     fun flushPendingBatchResults(scannerId: Int) {
         enforceScanThread()
-        val client = ScanUtil.findById(scanManager.batchScanQueue, scannerId)
+        val client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId)
         if (client == null) {
             Log.e(TAG, "Unexpectedly cannot find batch scan client for scannerId=$scannerId")
             return
@@ -1243,8 +1243,8 @@ class ScanController {
 
     private fun stopScan(scannerId: Int) {
         enforceScanThread()
-        val regularScanQueueSize = scanManager.regularScanQueue.size
-        val batchScanQueueSize = scanManager.batchScanQueue.size
+        val regularScanQueueSize = scanManager.getRegularScanQueue().size
+        val batchScanQueueSize = scanManager.getBatchScanQueue().size
         Log.d(
             TAG,
             "stopScan(scannerId=$scannerId): regularScanQueueSize=$regularScanQueueSize" +
@@ -1271,7 +1271,7 @@ class ScanController {
     fun numHwTrackFiltersAvailable(): Int {
         enforceScanThread()
         return (adapterService.totalNumOfTrackableAdvertisements -
-            scanManager.currentUsedTrackingAdvertisement)
+            scanManager.getCurrentUsedTrackingAdvertisement())
     }
 
     /** PERIODIC SCANNING */
