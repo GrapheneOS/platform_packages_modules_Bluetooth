@@ -310,17 +310,25 @@ public class AdapterService extends Service {
     private final AdapterServiceHandler mHandler;
     private final AdapterNativeInterface mNativeInterface;
     private final BluetoothKeystoreService mBluetoothKeystoreService;
-    private final BluetoothQualityReportNativeInterface mBluetoothQualityReportNativeInterface;
-    private final BluetoothHciVendorSpecificNativeInterface
-            mBluetoothHciVendorSpecificNativeInterface;
-    private final ScanNativeInterface mScanNativeInterface;
-    private final PeriodicScanNativeInterface mPeriodicScanNativeInterface;
-    private final GattNativeInterface mGattNativeInterface;
-    private final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
-    private final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
-    private final SdpManagerNativeInterface mSdpManagerNativeInterface;
     private final SilenceDeviceManager mSilenceDeviceManager;
     private final BluetoothStorageManager mStorage;
+
+    // These are `null` in production; strictly used for injecting mocks during unit testing
+    @Nullable
+    private final BluetoothQualityReportNativeInterface mBluetoothQualityReportNativeInterface;
+
+    @Nullable
+    private final BluetoothHciVendorSpecificNativeInterface
+            mBluetoothHciVendorSpecificNativeInterface;
+
+    @Nullable private final ScanNativeInterface mScanNativeInterface;
+    @Nullable private final PeriodicScanNativeInterface mPeriodicScanNativeInterface;
+    @Nullable private final GattNativeInterface mGattNativeInterface;
+    @Nullable private final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
+    @Nullable private final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
+    @Nullable private final SdpManagerNativeInterface mSdpManagerNativeInterface;
+
+    // End of injected mocks
 
     /**
      * Predicate that tests if the given {@link BluetoothDevice} is well-known to be used for
