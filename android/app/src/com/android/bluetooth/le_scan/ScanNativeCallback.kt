@@ -32,15 +32,15 @@ class ScanNativeCallback(
     fun onScanResult(
         eventType: Int,
         addressType: Int,
-        address: String?,
+        address: String,
         primaryPhy: Int,
         secondaryPhy: Int,
         advertisingSid: Int,
         txPower: Int,
         rssi: Int,
         periodicAdvInt: Int,
-        advData: ByteArray?,
-        originalAddress: String?,
+        advData: ByteArray,
+        originalAddress: String,
     ) = post {
         onScanResult(
             eventType,
@@ -113,7 +113,7 @@ class ScanNativeCallback(
         scannerId: Int,
         reportType: Int,
         numRecords: Int,
-        recordData: ByteArray?,
+        recordData: ByteArray,
     ) {
         Log.d(
             TAG,

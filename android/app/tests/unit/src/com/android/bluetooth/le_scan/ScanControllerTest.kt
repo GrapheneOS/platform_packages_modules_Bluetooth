@@ -67,6 +67,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.Mockito.doCallRealMethod
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
@@ -116,6 +117,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         doReturn(context.getSharedPreferences("ScanControllerTest", Context.MODE_PRIVATE))
             .whenever(adapterService)
             .getSharedPreferences(any<String>(), any<Int>())
+        doCallRealMethod().whenever(adapterService).getBrEdrAddress(any<String>())
 
         scanController =
             ScanController(
@@ -359,7 +361,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             recordData,
         )
 
-        assertThat(scanController.scannerMap.getById(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().getById(TEST_SCANNER_ID)).isNull()
     }
 
     private fun verifyOnBatchScanReportsInternal(expectResults: Boolean, isTruncated: Boolean) {
@@ -502,14 +504,14 @@ class ScanControllerTest(flags: FlagsWrapper) {
             mock<WorkSource>(),
             false,
         )
-        assertThat(scanController.scannerMap.getAppScanStatsByUid(source.uid)).isNotNull()
+        assertThat(scanController.getScannerMap().getAppScanStatsByUid(source.uid)).isNotNull()
         verify(scanManager).registerScanner(any())
     }
 
     @Test
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
-        assertThat(scanController.scannerMap.getById(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().getById(TEST_SCANNER_ID)).isNull()
         verify(scanManager).stopScan(TEST_SCANNER_ID)
         verify(scanManager).unregisterScanner(TEST_SCANNER_ID)
     }
@@ -519,7 +521,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings = createSettings()
         val filters = listOf(ScanFilter.Builder().build())
-        val app = scanController.scannerMap.addWithPendingIntent(source, intent, settings, filters)
+        val app =
+            scanController.getScannerMap().addWithPendingIntent(source, intent, settings, filters)
         // The following will call dispatchPendingIntentStartScan as the app has a pendingIntent
         scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
         verify(scanManager).startScan(argThat { client -> app.uid == client.appUid })
@@ -618,11 +621,11 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         val resultAboveThreshold =
             ScanResult(device, 0, 0, 0, 0, 0, rssiAboveThreshold, 0, mock<ScanRecord>(), 0)
-        assertThat(ScanController.matchesFilters(client, resultAboveThreshold)).isTrue()
+        assertThat(scanController.matchesFilters(client, resultAboveThreshold)).isTrue()
 
         val resultBelowThreshold =
             ScanResult(device, 0, 0, 0, 0, 0, rssiBelowThreshold, 0, mock<ScanRecord>(), 0)
-        assertThat(ScanController.matchesFilters(client, resultBelowThreshold)).isFalse()
+        assertThat(scanController.matchesFilters(client, resultBelowThreshold)).isFalse()
     }
 
     @Test
@@ -638,7 +641,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             )
         val scanResult = ScanResult(device, 0, 0, 0, 0, 0, 0, 0, mockScanRecord, 0)
 
-        assertThat(ScanController.matchesFilters(client, scanResult, originalAddress)).isTrue()
+        assertThat(scanController.matchesFilters(client, scanResult, originalAddress)).isTrue()
     }
 
     @Test
@@ -758,9 +761,10 @@ class ScanControllerTest(flags: FlagsWrapper) {
         filters: List<ScanFilter> = listOf(ScanFilter.Builder().build()),
         scannerId: Int = TEST_SCANNER_ID,
     ) =
-        scanController.scannerMap.addWithCallback(source, null, callback, settings, filters).apply {
-            this.scannerId = scannerId
-        }
+        scanController
+            .getScannerMap()
+            .addWithCallback(source, null, callback, settings, filters)
+            .apply { this.scannerId = scannerId }
 
     private fun createScanClient(
         app: ScannerApp = addScannerApp(),
