@@ -263,9 +263,7 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
   // If sniff is offload, no need to handle it in the stack
   if (bluetooth::os::GetSystemPropertyBool(kPropertySniffOffloadEnabled, false)) {
     log::info("Sniff offloaded. Skip bta_dm_init_pm.");
-    if (com_android_bluetooth_flags_sniff_offload_with_vsc_based_control()) {
-      bta_dm_init_pm_offload();
-    }
+    bta_dm_init_pm_offload();
   } else {
     // Initialize bluetooth low power manager
     bta_dm_init_pm();

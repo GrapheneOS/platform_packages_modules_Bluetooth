@@ -22,7 +22,6 @@
  *
  ******************************************************************************/
 
-#include <com_android_bluetooth_flags.h>
 #include <stddef.h>
 
 #include "bta/dm/bta_dm_device_search.h"
@@ -45,8 +44,6 @@ void DumpsysBtaDm(int fd) {
   DumpsysBtaDmDisc(fd);
   DumpsysBtaDmSearch(fd);
   DumpsysBtaDmGattClient(fd);
-  if (com_android_bluetooth_flags_sniff_offload_with_vsc_based_control()) {
-    DumpsysBtaDmPmOffload(fd);
-  }
+  DumpsysBtaDmPmOffload(fd);
 }
 #undef DUMPSYS_TAG
