@@ -1023,25 +1023,10 @@ class BluetoothQualityReportInterfaceImpl : public bluetooth::bqr::BluetoothQual
       return;
     }
 
-    std::vector<uint8_t> raw_data;
-    if (com_android_bluetooth_flags_bqr_common_part_unified_length()) {
-      raw_data = generate_unified_bqr_data(bqr_raw_data, bqr_raw_data_len);
-      if (raw_data.empty()) {
-        log::error("unified bqr data is empty");
-        return;
-      }
-    } else {
-      raw_data.insert(raw_data.begin(), bqr_raw_data, bqr_raw_data + bqr_raw_data_len);
-
-      if (vendor_cap_supported_version < kBqrVersion5_0 &&
-          bqr_raw_data_len < kLinkQualityParamTotalLen + kVersion5_0ParamsTotalLen) {
-        std::vector<uint8_t>::iterator it = raw_data.begin() + kLinkQualityParamTotalLen;
-        /**
-         * Insert zeros as remote address and calibration count
-         * for BQR 5.0 incompatible devices
-         */
-        raw_data.insert(it, kVersion5_0ParamsTotalLen, 0);
-      }
+    std::vector<uint8_t> raw_data = generate_unified_bqr_data(bqr_raw_data, bqr_raw_data_len);
+    if (raw_data.empty()) {
+      log::error("unified bqr data is empty");
+      return;
     }
 
     bt_remote_version_t info = btif_get_remote_version(bd_addr);
