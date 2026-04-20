@@ -1945,6 +1945,242 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
+    public void testOnCallsListUpdated_withPendingDialedCall_outgoingCall_callAssociated() {
+        setUpServiceLevelConnection();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send an outgoing call as a response to the CLCC request
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 5;
+        event.valueInt3 = HfpClientCall.CALL_STATE_DIALING;
+        event.valueString = "1";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send the AT_OK to indicate the calls list is complete
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        mTestLooper.dispatchAll();
+
+        // Verify that the outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getId()).isEqualTo(5);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withPendingDialedCall_incomingCall_callNotAssociated() {
+        setUpServiceLevelConnection();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send an incoming call as a response to the CLCC request
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 5;
+        event.valueInt3 = HfpClientCall.CALL_STATE_INCOMING;
+        event.valueString = "1";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_INCOMING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send the AT_OK to indicate the calls list is complete
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        mTestLooper.dispatchAll();
+
+        // Verify that the incoming call is not associated with our pending dialed call
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID */ -1);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withPendingDialedCall_manyCalls_callAssociated() {
+        setUpServiceLevelConnection();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send an incoming and outgoing call as a response to the CLCC request
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 1;
+        event.valueInt3 = HfpClientCall.CALL_STATE_INCOMING;
+        event.valueString = "2";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_INCOMING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 5;
+        event.valueInt3 = HfpClientCall.CALL_STATE_ACTIVE;
+        event.valueString = "1";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send the AT_OK to indicate the calls list is complete
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        mTestLooper.dispatchAll();
+
+        // Verify that the outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getId()).isEqualTo(5);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withPendingDialedCall_twoOutgoingCalls_firstIsAssociated() {
+        setUpServiceLevelConnection();
+
+        // place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send two outgoing calls as a response to the CLCC request
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 1;
+        event.valueInt3 = HfpClientCall.CALL_STATE_ACTIVE;
+        event.valueString = "2";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 5;
+        event.valueInt3 = HfpClientCall.CALL_STATE_ACTIVE;
+        event.valueString = "1";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send the AT_OK to indicate the calls list is complete
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        mTestLooper.dispatchAll();
+
+        // Verify that the first outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getId()).isEqualTo(1);
+    }
+
+    @Test
+    public void testOnCallsListUpdated_withPendingDialedCallAndExistingOutgoingCall_associateNew() {
+        setUpServiceLevelConnection();
+
+        // Add an existing outgoing call. Note we do not have a dialed call pending
+        HfpClientCall existingOutgoingCall =
+                new HfpClientCall(
+                        mDevice, 1, HfpClientCall.CALL_STATE_HELD, "1", true, true, false);
+        addCalls(existingOutgoingCall);
+        clearInvocations(mNativeInterface);
+
+        // Now, place an outgoing call
+        HfpClientCall dialedCall = mHeadsetClientStateMachine.dial(/* phone number= */ "1");
+        mTestLooper.dispatchAll();
+        verify(mNativeInterface).dial(mDevice, "1");
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+
+        // Assert pending outgoing call with a request for the calls list too
+        assertThat(dialedCall).isNotNull();
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.CALL_STATE_DIALING);
+        assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
+
+        // Send an OK for dialing
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send an a new outgoing call plus the existing call as a response to the CLCC request
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 1;
+        event.valueInt3 = HfpClientCall.CALL_STATE_HELD;
+        event.valueString = "1";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        event = new StackEvent(StackEvent.EVENT_TYPE_CURRENT_CALLS);
+        event.valueInt = 5;
+        event.valueInt3 = HfpClientCall.CALL_STATE_ACTIVE;
+        event.valueString = "2";
+        event.valueInt4 = HeadsetClientHalConstants.CALL_MPTY_TYPE_SINGLE;
+        event.valueInt2 = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        // Send the AT_OK to indicate the calls list is complete
+        event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        mHeadsetClientStateMachine.onStackEvent(event);
+
+        mTestLooper.dispatchAll();
+
+        // Verify that the first outgoing call is associated with our pending dialed call
+        assertThat(dialedCall.getId()).isEqualTo(5);
+    }
+
+    @Test
     public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 

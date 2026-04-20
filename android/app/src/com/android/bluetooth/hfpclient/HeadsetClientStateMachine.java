@@ -1443,15 +1443,34 @@ public class HeadsetClientStateMachine extends StateMachine {
                         + " callRetainedIds "
                         + callRetainedIds);
 
-        // First thing is to try to associate the outgoing HF with a valid call.
+        // When placing a call, we need an internal call object to send out to allow clients to
+        // target/interact with our pending call. When the remote processes the dial command, it
+        // will assign it a "real" call ID by which we can address it. We want to update our
+        // internal ID mapping to use the new ID. This matching process is unfortunately errorprone,
+        // primarily due to spec constraints. The spec _should_ have returned to us the ID to use as
+        // a result of the request. We just hope that there's no other added call in the time
+        // between when we place a call and get an update on our outgoing call. Poor timing of
+        // incoming calls or remotely dialed calls could mess this up.
         Integer hfOriginatedAssoc = -1;
+        HfpClientCall unassociatedPlacedCall = null;
         if (mCalls.containsKey(HF_ORIGINATED_CALL_ID)) {
-            HfpClientCall c = mCalls.get(HF_ORIGINATED_CALL_ID);
-            long cCreationElapsed = c.getCreationElapsedMilli();
-            if (callAddedIds.size() > 0) {
-                debug("Associating the first call with HF originated call");
-                hfOriginatedAssoc = (Integer) callAddedIds.toArray()[0];
-                mCalls.put(hfOriginatedAssoc, mCalls.get(HF_ORIGINATED_CALL_ID));
+            unassociatedPlacedCall = mCalls.get(HF_ORIGINATED_CALL_ID);
+            long cCreationElapsed = unassociatedPlacedCall.getCreationElapsedMilli();
+
+            // Use first found added outgoing call ID
+            for (Integer idx : callAddedIds) {
+                if (mCallsUpdate.get(idx).isOutgoing()) {
+                    hfOriginatedAssoc = idx;
+                    debug("Associating call id=" + hfOriginatedAssoc + " with dialed call");
+                    break;
+                }
+            }
+
+            // If we found an outgoing call to associate with, update our internal mapping. Make
+            // sure the call object we have uses the same UUID with a correct HFP protocol ID
+            if (hfOriginatedAssoc != -1) {
+                unassociatedPlacedCall.setId(hfOriginatedAssoc);
+                mCalls.put(hfOriginatedAssoc, unassociatedPlacedCall);
                 mCalls.remove(HF_ORIGINATED_CALL_ID);
 
                 // Adjust this call in above sets.

@@ -54,7 +54,7 @@ public final class HfpClientCall {
     public static final int CALL_STATE_TERMINATED = 7;
 
     private final BluetoothDevice mDevice;
-    private final int mId;
+    private int mId;
     private int mState;
     private String mNumber;
     private boolean mMultiParty;
@@ -105,6 +105,13 @@ public final class HfpClientCall {
      */
     public BluetoothDevice getDevice() {
         return mDevice;
+    }
+
+    /**
+     * Sets call's Id.
+     */
+    public void setId(int id) {
+        mId = id;
     }
 
     /**
