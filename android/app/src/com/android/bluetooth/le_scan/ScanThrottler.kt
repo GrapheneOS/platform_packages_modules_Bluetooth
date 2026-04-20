@@ -232,6 +232,9 @@ class ScanThrottler(
     }
 
     fun applyAllowanceThrottling(client: ScanClient, targetScanMode: Int): Boolean {
+        if (isOpportunisticScanClient(client)) {
+            return false
+        }
         val ledger = client.appScanStats.scanAllowanceLedger
         if (scanManager.hasPrivilegedPermission(client) || scanManager.isAppForegroundUi(client)) {
             removeRecordUsageRunnable(client)

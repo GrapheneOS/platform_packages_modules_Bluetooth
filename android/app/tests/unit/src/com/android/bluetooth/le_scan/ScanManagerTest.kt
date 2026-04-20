@@ -755,6 +755,15 @@ class ScanManagerTest {
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
         assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(0)
+
+        // Slightly advance time and set as foreground app, this should bring back the record
+        // usage job
+        advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 10)
+        setAppImportance(true, Binder.getCallingUid())
+        // Allowance usage does not increase
+        assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+        assertThat(scanManager.mScanThrottler.recordUsageRunnables).hasSize(1)
     }
 
     @Test

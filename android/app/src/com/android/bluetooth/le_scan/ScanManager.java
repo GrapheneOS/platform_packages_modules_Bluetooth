@@ -624,11 +624,16 @@ public class ScanManager {
         }
         mScreenOn = false;
         Log.d(TAG, "onScreenOff()");
-        recordAllowanceUsageAndUpdateScanClients();
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            mScanThrottler.recordInflightAllowanceUsage();
+        }
         mBatchScanThrottler.onScreenOn(false);
         suspendScans();
         updateRegularScanClientsScreenOff();
         updateRegularScanToBatchScanClients();
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients();
+        }
     }
 
     @VisibleForTesting
@@ -744,6 +749,30 @@ public class ScanManager {
         }
         if (updatedScanParams) {
             configureRegularScanParams();
+        }
+    }
+
+    private void updateBatchScanClients(int uid) {
+        updateBatchScanClients(getUidScanClients(mBatchClients, Collections.singleton(uid)));
+    }
+
+    private void updateBatchScanClients() {
+        updateBatchScanClients(mBatchClients);
+    }
+
+    private void updateBatchScanClients(Set<ScanClient> batchClients) {
+        boolean changed = false;
+        for (ScanClient client : batchClients) {
+            if (isOpportunisticScanClient(client)) {
+                continue;
+            }
+            changed |=
+                    mScanThrottler.applyAllowanceThrottling(
+                            client, client.getSettings().getScanMode());
+        }
+        // Use first batch client as representive client, and attribute scheduled alarm to it
+        if (changed && !batchClients.isEmpty()) {
+            resetBatchScan(batchClients.iterator().next());
         }
     }
 
@@ -896,9 +925,8 @@ public class ScanManager {
     void importanceChange(int uid, int importance) {
         final boolean isForeground = importance <= IMPORTANCE_FOREGROUND_SERVICE;
 
-        if (mScanThrottler.isScanAllowanceThrottlingEnabled()
-                && mScanThrottler.recordInflightAllowanceUsage(uid)) {
-            scanAllowanceConsumed(Collections.singleton(uid));
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            mScanThrottler.recordInflightAllowanceUsage(uid);
         }
 
         Set<ScanClient> uidScanClients =
@@ -908,8 +936,6 @@ public class ScanManager {
                                         client.getAppUid() == uid
                                                 && !isOpportunisticScanClient(client))
                         .collect(Collectors.toSet());
-
-        if (uidScanClients.isEmpty()) return;
 
         boolean updatedScanParams = false;
         for (ScanClient client : uidScanClients) {
@@ -928,6 +954,10 @@ public class ScanManager {
         if (updatedScanParams) {
             configureRegularScanParams();
         }
+
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients(uid);
+        }
     }
 
     void screenOn() {
@@ -942,11 +972,16 @@ public class ScanManager {
         }
         mScreenOn = true;
         Log.d(TAG, "screenOn()");
-        recordAllowanceUsageAndUpdateScanClients();
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            mScanThrottler.recordInflightAllowanceUsage();
+        }
         mBatchScanThrottler.onScreenOn(true);
         updateBatchScanToRegularScanClients();
         resumeScans();
         updateRegularScanClientsScreenOn();
+        if (mScanThrottler.isScanAllowanceThrottlingEnabled()) {
+            updateBatchScanClients();
+        }
     }
 
     @VisibleForTesting
@@ -1012,12 +1047,7 @@ public class ScanManager {
         if (changed) {
             configureRegularScanParams();
         }
-        for (ScanClient client : getUidScanClients(mBatchClients, uids)) {
-            if (mScanThrottler.applyAllowanceThrottling(
-                    client, client.getSettings().getScanMode())) {
-                resetBatchScan(client);
-            }
-        }
+        updateBatchScanClients(getUidScanClients(mBatchClients, uids));
     }
 
     public void scanAllowanceRefilled(Set<Integer> uids) {
@@ -1028,14 +1058,21 @@ public class ScanManager {
         if (changed) {
             configureRegularScanParams();
         }
-        for (ScanClient client : getUidScanClients(mBatchClients, uids)) {
+        changed = false;
+        Set<ScanClient> uidBatchClients = getUidScanClients(mBatchClients, uids);
+        for (ScanClient client : uidBatchClients) {
             // auto batch scan should stay unchanged before it is changed back to the normal scan
             if (!isExemptFromAutoBatchScanUpdate(client)) {
                 continue;
             }
-            if (mScanThrottler.applyAllowanceThrottling(client, client.getScanModeApp())) {
-                resetBatchScan(client);
+            if (isOpportunisticScanClient(client)) {
+                continue;
             }
+            changed |= mScanThrottler.applyAllowanceThrottling(client, client.getScanModeApp());
+        }
+        // Use first batch client as representive client, and attribute scheduled alarm to it
+        if (changed && !uidBatchClients.isEmpty()) {
+            resetBatchScan(uidBatchClients.iterator().next());
         }
     }
 
