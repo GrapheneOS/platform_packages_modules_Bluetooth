@@ -39,8 +39,8 @@ var isEnhancementEnabled = false
 
 /** Listen on satellite mode and trigger the callback if it has changed */
 fun initialize(looper: Looper, resolver: ContentResolver, callback: (m: Boolean) -> Unit) {
-    // Wifi got support for "Airplane Enhancement Mode" prior to Bluetooth.
-    // In order for Wifi to be aware that Bluetooth also support the feature, Bluetooth need to set
+    // Wi-Fi got support for "Airplane Enhancement Mode" prior to Bluetooth.
+    // In order for Wi-Fi to be aware that Bluetooth also support the feature, Bluetooth need to set
     // the APM_ENHANCEMENT settings to `1`.
     // Value will be set to DEFAULT_APM_ENHANCEMENT_STATE only if the APM_ENHANCEMENT is not set.
     // Any modification to the value require a reboot to take effect

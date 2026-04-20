@@ -544,7 +544,7 @@ impl ISuspend for Suspend {
             }
 
             self.audio_reconnect_joinhandle = Some(tokio::spawn(async move {
-                // Wait a few seconds to avoid co-ex issues with wi-fi.
+                // Wait a few seconds to avoid co-ex issues with Wi-Fi.
                 time::sleep(Duration::from_millis(RECONNECT_AUDIO_ON_RESUME_DELAY_MS)).await;
 
                 // Queue up connections.

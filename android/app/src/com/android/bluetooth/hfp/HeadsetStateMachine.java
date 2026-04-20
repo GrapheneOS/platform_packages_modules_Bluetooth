@@ -2100,7 +2100,7 @@ class HeadsetStateMachine extends StateMachine {
             callSetup = phoneState.getNumHeldCall();
         }
 
-        // During wifi call, a regular call in progress while no network service,
+        // During Wi-Fi call, a regular call in progress while no network service,
         // pretend service availability and signal strength.
         boolean isCallOngoing =
                 (phoneState.getNumActiveCall() > 0)

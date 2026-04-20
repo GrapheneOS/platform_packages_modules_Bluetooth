@@ -220,7 +220,7 @@ class AirplaneModeController(
 
     fun hasUserToggledApm() = userContext.hasAirplaneModeEnhanced()
 
-    /** Enhancement Mode: Return true if the wifi should stays on during airplane mode */
+    /** Enhancement Mode: Return true if the Wi-Fi should stays on during airplane mode */
     private fun isWifiOnApm() =
         Settings.Global.getInt(userContext.contentResolver, Settings.Global.WIFI_ON, 0) != 0 &&
             Settings.Secure.getInt(userContext.contentResolver, WIFI_APM_STATE, 0) == 1
@@ -246,7 +246,7 @@ internal const val APM_BT_NOTIFICATION_DUE_TO_WATCH = "apm_bt_notification_due_t
 // Notification Id for when the airplane mode is turn on but a media profile is connected
 internal const val APM_BT_NOTIFICATION_DUE_TO_MEDIA = "apm_bt_notification_due_to_media"
 
-// Notification Id for when the airplane mode is turn on but Bluetooth and Wifi stay on
+// Notification Id for when the airplane mode is turn on but Bluetooth and Wi-Fi stay on
 internal const val APM_WIFI_BT_NOTIFICATION = "apm_wifi_bt_notification"
 
 // Notification Id for when the Bluetooth is turned back on during airplane mode
@@ -258,7 +258,7 @@ internal const val APM_USER_TOGGLED_BLUETOOTH = "apm_user_toggled_bluetooth"
 // Whether Bluetooth should remain on in airplane mode
 internal const val BLUETOOTH_APM_STATE = "bluetooth_apm_state"
 
-// Whether Wifi should remain on in airplane mode
+// Whether Wi-Fi should remain on in airplane mode
 internal const val WIFI_APM_STATE = "wifi_apm_state"
 
 private fun Context.setSettingsSecure(name: String, value: Int) =
