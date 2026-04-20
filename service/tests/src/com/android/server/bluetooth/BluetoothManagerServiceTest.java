@@ -433,7 +433,7 @@ public class BluetoothManagerServiceTest {
     private IBluetoothCallback captureBluetoothCallback() throws Exception {
         var captor = ArgumentCaptor.forClass(IBluetoothCallback.class);
         mInOrder.verify(mAdapterBinder).registerCallback(captor.capture());
-        mInOrder.verify(mAdapterBinder).offToBleOn(anyBoolean(), anyString());
+        mInOrder.verify(mAdapterBinder).offToBleOn(anyString());
         assertThat(mManagerService.getState()).isEqualTo(State.BLE_TURNING_ON);
         assertThat(captor.getAllValues()).hasSize(1);
         return captor.getValue();
@@ -457,7 +457,7 @@ public class BluetoothManagerServiceTest {
 
     private IBluetoothCallback transition_offToOn() throws Exception {
         IBluetoothCallback btCallback = transition_offToBleOn();
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
 
@@ -521,7 +521,7 @@ public class BluetoothManagerServiceTest {
         syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.BLE_ON);
 
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
 
@@ -543,7 +543,7 @@ public class BluetoothManagerServiceTest {
         syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.BLE_ON);
 
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
 
@@ -557,7 +557,7 @@ public class BluetoothManagerServiceTest {
         transition_offToBleOn();
 
         // Check that there was no transition to State.ON
-        mInOrder.verify(mAdapterBinder, never()).bleOnToOn();
+        mInOrder.verify(mAdapterBinder, never()).bleOnToOn(anyBoolean());
         assertThat(mManagerService.getState()).isEqualTo(State.BLE_ON);
 
         endTest();
@@ -615,7 +615,7 @@ public class BluetoothManagerServiceTest {
         syncHandler(MESSAGE_BLUETOOTH_STATE_CHANGE);
         verifyBleStateIntentSent(State.BLE_TURNING_ON, State.BLE_ON);
 
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
         btCallback.onBluetoothStateChange(State.TURNING_ON, State.ON);
@@ -921,7 +921,7 @@ public class BluetoothManagerServiceTest {
 
         // To TURNING_ON state
         IBluetoothCallback btCallback = transition_offToBleOn();
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
 
@@ -1020,7 +1020,7 @@ public class BluetoothManagerServiceTest {
 
         // Restart for OTHER_USER begins
         IBluetoothCallback newBtCallback = transition_offToBleOn();
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
         assertThat(mManagerService.getState()).isEqualTo(State.TURNING_ON);
@@ -1174,7 +1174,7 @@ public class BluetoothManagerServiceTest {
     public void disable_whenTurningOn_shouldAbortAndTurnOff() throws Exception {
         mManagerService.enable(0, "disable_whenTurningOn_shouldAbortAndTurnOff");
         IBluetoothCallback btCallback = transition_offToBleOn();
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
         assertThat(mManagerService.getState()).isEqualTo(State.TURNING_ON);
@@ -1201,7 +1201,7 @@ public class BluetoothManagerServiceTest {
     public void timeout_whenBrEdrTurningOn_verifyTurnOffAndRetry() throws Exception {
         mManagerService.enable(0, "timeout_whenBrEdrTurningOn_verifyTurnOffAndRetry");
         IBluetoothCallback btCallback = transition_offToBleOn();
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
         assertThat(mManagerService.getState()).isEqualTo(State.TURNING_ON);
@@ -1233,7 +1233,7 @@ public class BluetoothManagerServiceTest {
         IBluetoothCallback btCallback = transition_offToBleOn();
         mManagerService.enableBle(
                 "timeout_whenBrEdrTurningOnWithBleApp_verifyTurnOffAndRetry", mBleBinder);
-        mInOrder.verify(mAdapterBinder).bleOnToOn();
+        mInOrder.verify(mAdapterBinder).bleOnToOn(anyBoolean());
         verifyBleStateIntentSent(State.BLE_ON, State.TURNING_ON);
         verifyStateIntentSent(State.OFF, State.TURNING_ON);
         assertThat(mManagerService.getState()).isEqualTo(State.TURNING_ON);

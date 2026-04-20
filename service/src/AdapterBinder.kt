@@ -42,8 +42,8 @@ class AdapterBinder(rawBinder: IBinder) {
     }
 
     @Throws(RemoteException::class)
-    fun offToBleOn(quietMode: Boolean, hciInstanceName: String) {
-        adapterBinder.offToBleOn(quietMode, hciInstanceName)
+    fun offToBleOn(hciInstanceName: String) {
+        adapterBinder.offToBleOn(hciInstanceName)
     }
 
     @Throws(RemoteException::class)
@@ -52,8 +52,8 @@ class AdapterBinder(rawBinder: IBinder) {
     }
 
     @Throws(RemoteException::class)
-    fun bleOnToOn() {
-        adapterBinder.bleOnToOn()
+    fun bleOnToOn(quietMode: Boolean) {
+        adapterBinder.bleOnToOn(quietMode)
     }
 
     @Throws(RemoteException::class)

@@ -416,7 +416,7 @@ public class AdapterServiceTest {
     }
 
     void offToBleOn() {
-        mAdapter.offToBleOn(false, "default");
+        mAdapter.offToBleOn("default");
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
@@ -469,7 +469,7 @@ public class AdapterServiceTest {
 
         offToBleOn();
 
-        mAdapter.bleOnToOn();
+        mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
 
         if (!onlyGatt) {
@@ -594,7 +594,7 @@ public class AdapterServiceTest {
         initTest();
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        mAdapter.offToBleOn(false, "default");
+        mAdapter.offToBleOn("default");
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
@@ -726,7 +726,7 @@ public class AdapterServiceTest {
         assertThat(mAdapter.getBluetoothScan()).isNotNull();
         assertThat(mAdapter.getBluetoothGatt()).isNull();
 
-        mAdapter.bleOnToOn();
+        mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
 
         // Start Mock PBAP, PAN, and GATT services
@@ -775,7 +775,7 @@ public class AdapterServiceTest {
 
         offToBleOn();
 
-        mAdapter.bleOnToOn();
+        mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
         assertThat(mAdapter.mSetProfileServiceStateCounter).isEqualTo(2);
 
@@ -1061,7 +1061,7 @@ public class AdapterServiceTest {
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOn_doesNotBroadcastIntent() {
         initTest();
-        mAdapter.offToBleOn(false, "default");
+        mAdapter.offToBleOn("default");
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
@@ -1084,7 +1084,7 @@ public class AdapterServiceTest {
         initTest();
         offToBleOn(); // State will be STATE_BLE_ON
 
-        mAdapter.bleOnToOn();
+        mAdapter.bleOnToOn(false);
         syncHandler(AdapterState.USER_TURN_ON);
 
         assertThat(mAdapter.getState()).isEqualTo(State.TURNING_ON);

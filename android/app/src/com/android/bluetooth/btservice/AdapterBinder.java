@@ -88,13 +88,13 @@ class AdapterBinder extends IAdapter.Stub {
     }
 
     @Override
-    public void offToBleOn(boolean quietMode, String hciInstanceName) {
-        Log.v(TAG, "offToBleOn(" + quietMode + ", " + hciInstanceName + ")");
+    public void offToBleOn(String hciInstanceName) {
+        Log.v(TAG, "offToBleOn(" + hciInstanceName + ")");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "offToBleOn")) {
             return;
         }
-        service.offToBleOn(quietMode, hciInstanceName);
+        service.offToBleOn(hciInstanceName);
     }
 
     @Override
@@ -130,13 +130,13 @@ class AdapterBinder extends IAdapter.Stub {
     }
 
     @Override
-    public void bleOnToOn() {
-        Log.v(TAG, "bleOnToOn()");
+    public void bleOnToOn(boolean quietMode) {
+        Log.v(TAG, "bleOnToOn(" + quietMode + ")");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "bleOnToOn")) {
             return;
         }
-        service.bleOnToOn();
+        service.bleOnToOn(quietMode);
     }
 
     @Override
