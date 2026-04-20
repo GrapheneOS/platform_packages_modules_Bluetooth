@@ -692,4 +692,45 @@ public class BaseDataTest {
         assertThat(bis.mIndex).isEqualTo(6);
         assertThat(bis.mCodecSpecificConfiguration.length).isEqualTo(0);
     }
+
+    @Test
+    public void parseBaseData_withExtraLeftoverBytes_returnsNull() {
+        byte[] serviceData =
+                new byte[] {
+                    // LEVEL 1
+                    (byte) 0x01,
+                    (byte) 0x02,
+                    (byte) 0x03, // mPresentationDelay
+                    (byte) 0x01, // mNumSubGroups
+                    // LEVEL 2
+                    (byte) 0x01, // mNumSubGroups
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00,
+                    (byte) 0x00, // UNKNOWN_CODEC
+                    (byte) 0x02, // mCodecConfigLength
+                    (byte) 0x01,
+                    (byte) 'A', // mCodecConfigInfo
+                    (byte) 0x07, // mMetaDataLength
+                    (byte) 0x02, // Length
+                    (byte) 0x08, // Type: AUDIO_ACTIVE_STATE
+                    (byte) 0x01, // mMetaData: Audio Active State = TRUE
+                    (byte) 0x03, // Length
+                    (byte) 0x02, // Type: STREAMING_AUDIO_CONTEXTS
+                    (byte) 0x04, // Value LSB (Media)
+                    (byte) 0x00, // Value MSB
+                    // LEVEL 3
+                    (byte) 0x04, // mIndex
+                    (byte) 0x03, // mCodecConfigLength
+                    (byte) 0x02,
+                    (byte) 'B',
+                    (byte) 'C', // mCodecConfigInfo
+                    // EXTRA BYTES
+                    (byte) 0xFF
+                };
+
+        // Verifies that parsing fails and returns null when there are unconsumed bytes
+        assertThat(BaseData.parseBaseData(serviceData)).isNull();
+    }
 }
