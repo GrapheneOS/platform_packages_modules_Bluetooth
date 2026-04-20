@@ -141,7 +141,7 @@ class HfpClientDeviceBlock {
      * given outgoing call.
      */
     synchronized HfpClientConnection onCreateOutgoingConnection(Uri address) {
-        HfpClientConnection connection = buildConnection(null, address);
+        HfpClientConnection connection = createConnection(null, address);
         if (connection != null) {
             connection.onAdded();
         }
@@ -241,7 +241,7 @@ class HfpClientDeviceBlock {
 
         if (connection == null) {
             // Create the connection here, trigger Telecom to bind to us.
-            buildConnection(call, null);
+            createConnection(call, null);
 
             // Depending on where this call originated make it an incoming call or outgoing
             // (represented as unknown call in telecom since). Since HfpClientCall is a
@@ -303,7 +303,7 @@ class HfpClientDeviceBlock {
     }
 
     /** Create a new Telecom Connection based on a given call */
-    private synchronized HfpClientConnection buildConnection(HfpClientCall call, Uri number) {
+    private synchronized HfpClientConnection createConnection(HfpClientCall call, Uri number) {
         if (call == null && number == null) {
             error("Both call and number cannot be null.");
             return null;
