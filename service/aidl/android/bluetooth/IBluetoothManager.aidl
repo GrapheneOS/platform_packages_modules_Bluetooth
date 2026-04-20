@@ -32,6 +32,8 @@ interface IBluetoothManager {
     const String EXTRA_STATE = "android.bluetooth.adapter.extra.STATE";
     const String EXTRA_PREVIOUS_STATE = "android.bluetooth.adapter.extra.PREVIOUS_STATE";
 
+    const String EXTRA_LOCAL_HCI_INSTANCE_NAME = "android.bluetooth.adapter.extra.LOCAL_HCI_INSTANCE_NAME";
+
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)")
     const String ACTION_LOCAL_NAME_CHANGED = "android.bluetooth.adapter.action.LOCAL_NAME_CHANGED";
     const String EXTRA_LOCAL_NAME = "android.bluetooth.adapter.extra.LOCAL_NAME";

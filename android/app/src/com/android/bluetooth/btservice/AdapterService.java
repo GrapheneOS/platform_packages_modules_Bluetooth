@@ -83,6 +83,7 @@ import android.bluetooth.EncryptionStatus;
 import android.bluetooth.GattOffloadCapabilities;
 import android.bluetooth.IBluetoothCallback;
 import android.bluetooth.IBluetoothConnectionCallback;
+import android.bluetooth.IBluetoothManager;
 import android.bluetooth.IBluetoothMetadataListener;
 import android.bluetooth.IBluetoothOobDataCallback;
 import android.bluetooth.IBluetoothPreferredAudioProfilesCallback;
@@ -410,9 +411,11 @@ public class AdapterService extends Service {
 
     private volatile int mScanMode;
 
+    private String mLocalName; // Set when SystemServer bind to the AdapterService
+    private String mHciInstanceName; // Set when SystemServer bind to the AdapterService
+
     private boolean mSuspend = false;
     private boolean mScanModeChangedDuringSuspend;
-    private String mLocalName; // Set when SystemServer bind to the AdapterService
     private String mScanModeChangedDuringSuspendFrom;
     private int mScanModeAfterSuspend;
 
@@ -752,7 +755,8 @@ public class AdapterService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         Log.d(TAG, "onBind()");
-        mLocalName = intent.getStringExtra(BluetoothAdapter.EXTRA_LOCAL_NAME);
+        mLocalName = intent.getStringExtra(IBluetoothManager.EXTRA_LOCAL_NAME);
+        mHciInstanceName = intent.getStringExtra(IBluetoothManager.EXTRA_LOCAL_HCI_INSTANCE_NAME);
         return mAdapterBinder;
     }
 
@@ -1014,13 +1018,8 @@ public class AdapterService extends Service {
         return Optional.of(info.callerPackageName());
     }
 
-    /**
-     * Initialize AdapterService with necessary configuration parameters and progress AdapterService
-     * state from OFF to BLE ON.
-     *
-     * @param hciInstanceName The hci instance name used to bind to the hardware
-     */
-    synchronized void offToBleOn(String hciInstanceName) {
+    /** Initialize AdapterService and progress state from OFF to BLE_ON. */
+    synchronized void offToBleOn() {
         // Enforce the user restriction for disallowing Bluetooth if it was set.
         if (mUserManager.hasUserRestrictionForUser(
                 UserManager.DISALLOW_BLUETOOTH, UserHandle.SYSTEM)) {
@@ -1028,8 +1027,8 @@ public class AdapterService extends Service {
             return;
         }
         // The call to init must be done on the main thread
-        mHandler.post(() -> init(hciInstanceName));
-        Log.i(TAG, "offToBleOn(instance=" + hciInstanceName + ")");
+        mHandler.post(() -> init());
+        Log.i(TAG, "offToBleOn()");
 
         mAdapterState.sendMessage(AdapterState.BLE_TURN_ON);
     }
@@ -1040,8 +1039,8 @@ public class AdapterService extends Service {
     }
 
     @VisibleForTesting
-    void init(String hciInstanceName) {
-        Log.d(TAG, "init(instance=" + hciInstanceName + ")");
+    void init() {
+        Log.d(TAG, "init()");
 
         factoryResetIfNeeded();
         mStorage.initialize();
@@ -1081,7 +1080,7 @@ public class AdapterService extends Service {
                 isCommonCriteriaMode,
                 configCompareResult,
                 isAtvDevice,
-                hciInstanceName);
+                mHciInstanceName);
         mNativeAvailable = true;
         // Load the name and address
         mNativeInterface.getAdapterProperty(AbstractionLayer.BT_PROPERTY_BDADDR);

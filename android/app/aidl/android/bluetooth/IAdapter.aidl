@@ -22,7 +22,7 @@ import android.content.AttributionSource;
 @JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface IAdapter {
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")
-    void offToBleOn(in String hciInstanceName);
+    void offToBleOn();
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")
     void onToBleOn();
     @JavaPassthrough(annotation="@android.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_PRIVILEGED)")

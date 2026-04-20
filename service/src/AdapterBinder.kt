@@ -42,8 +42,8 @@ class AdapterBinder(rawBinder: IBinder) {
     }
 
     @Throws(RemoteException::class)
-    fun offToBleOn(hciInstanceName: String) {
-        adapterBinder.offToBleOn(hciInstanceName)
+    fun offToBleOn() {
+        adapterBinder.offToBleOn()
     }
 
     @Throws(RemoteException::class)

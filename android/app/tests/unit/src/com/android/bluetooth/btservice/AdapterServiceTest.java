@@ -365,7 +365,7 @@ public class AdapterServiceTest {
         configureEnabledProfiles();
 
         mAdapter.onCreate();
-        mAdapter.init("CoolName");
+        mAdapter.init();
         MetricsLogger.setInstanceForTesting(mMockMetricsLogger);
         mLooper.dispatchAll();
         mAdapter.registerRemoteCallback(mIBluetoothCallback);
@@ -416,7 +416,7 @@ public class AdapterServiceTest {
     }
 
     void offToBleOn() {
-        mAdapter.offToBleOn("default");
+        mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
@@ -594,7 +594,7 @@ public class AdapterServiceTest {
         initTest();
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
-        mAdapter.offToBleOn("default");
+        mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine
@@ -1061,7 +1061,7 @@ public class AdapterServiceTest {
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOn_doesNotBroadcastIntent() {
         initTest();
-        mAdapter.offToBleOn("default");
+        mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
             syncHandler(-2); // Init AdapterSuspendStateMachine

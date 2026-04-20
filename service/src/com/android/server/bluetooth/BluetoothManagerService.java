@@ -32,6 +32,7 @@ import static android.bluetooth.BluetoothProtoEnums.ENABLE_DISABLE_REASON_USER_S
 import static android.bluetooth.IBluetoothManager.ACTION_BLE_STATE_CHANGED;
 import static android.bluetooth.IBluetoothManager.ACTION_LOCAL_NAME_CHANGED;
 import static android.bluetooth.IBluetoothManager.ACTION_STATE_CHANGED;
+import static android.bluetooth.IBluetoothManager.EXTRA_LOCAL_HCI_INSTANCE_NAME;
 import static android.bluetooth.IBluetoothManager.EXTRA_LOCAL_NAME;
 import static android.bluetooth.IBluetoothManager.EXTRA_PREVIOUS_STATE;
 import static android.bluetooth.IBluetoothManager.EXTRA_STATE;
@@ -1237,7 +1238,7 @@ public class BluetoothManagerService {
                         Log.e(TAG, "Unable to register BluetoothCallback", e);
                     }
 
-                    propagateOffToBleOn(mHciInstanceName);
+                    propagateOffToBleOn();
                 }
                 case MESSAGE_BLUETOOTH_STATE_CHANGE -> {
                     int prevState = msg.arg1;
@@ -1495,6 +1496,7 @@ public class BluetoothManagerService {
         int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
         Intent intent = new Intent(IAdapter.class.getName());
         intent.putExtra(EXTRA_LOCAL_NAME, mName);
+        intent.putExtra(EXTRA_LOCAL_HCI_INSTANCE_NAME, mHciInstanceName);
         intent.setComponent(mBluetoothComponent.getComponentName());
 
         Log.d(TAG, "Start binding to the Bluetooth service with intent=" + intent);
@@ -1513,14 +1515,14 @@ public class BluetoothManagerService {
         sendMessageDelayed(MESSAGE_TIMEOUT_BIND, delay);
     }
 
-    private void propagateOffToBleOn(String hciInstanceName) {
+    private void propagateOffToBleOn() {
         if (!mState.oneOf(State.BLE_TURNING_ON)) {
             Log.e(TAG, "propagateOffToBleOn: Impossible transition from " + mState);
             return;
         }
-        Log.v(TAG, "propagateOffToBleOn: Sending request hciInstanceName " + hciInstanceName);
+        Log.v(TAG, "propagateOffToBleOn: Sending request");
         try {
-            mAdapter.offToBleOn(hciInstanceName);
+            mAdapter.offToBleOn();
         } catch (RemoteException e) {
             Log.e(TAG, "Unable to call offToBleOn()", e);
         }

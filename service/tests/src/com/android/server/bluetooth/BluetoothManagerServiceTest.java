@@ -40,7 +40,6 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -433,7 +432,7 @@ public class BluetoothManagerServiceTest {
     private IBluetoothCallback captureBluetoothCallback() throws Exception {
         var captor = ArgumentCaptor.forClass(IBluetoothCallback.class);
         mInOrder.verify(mAdapterBinder).registerCallback(captor.capture());
-        mInOrder.verify(mAdapterBinder).offToBleOn(anyString());
+        mInOrder.verify(mAdapterBinder).offToBleOn();
         assertThat(mManagerService.getState()).isEqualTo(State.BLE_TURNING_ON);
         assertThat(captor.getAllValues()).hasSize(1);
         return captor.getValue();

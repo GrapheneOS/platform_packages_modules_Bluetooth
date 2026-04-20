@@ -88,13 +88,13 @@ class AdapterBinder extends IAdapter.Stub {
     }
 
     @Override
-    public void offToBleOn(String hciInstanceName) {
-        Log.v(TAG, "offToBleOn(" + hciInstanceName + ")");
+    public void offToBleOn() {
+        Log.v(TAG, "offToBleOn()");
         AdapterService service = getServiceAndEnforcePrivileged();
         if (service == null || !callerIsSystemOrActiveOrManagedUser(service, TAG, "offToBleOn")) {
             return;
         }
-        service.offToBleOn(hciInstanceName);
+        service.offToBleOn();
     }
 
     @Override
