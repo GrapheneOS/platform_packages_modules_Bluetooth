@@ -684,14 +684,15 @@ typedef struct {
 #define GATTS_SRV_CHG_CMD_ADD_CLIENT 1
 #define GATTS_SRV_CHG_CMD_UPDATE_CLIENT 2
 #define GATTS_SRV_CHG_CMD_REMOVE_CLIENT 3
-#define GATTS_SRV_CHG_CMD_READ_NUM_CLENTS 4
-#define GATTS_SRV_CHG_CMD_READ_CLENT 5
+#define GATTS_SRV_CHG_CMD_READ_NUM_CLIENTS 4
+#define GATTS_SRV_CHG_CMD_READ_CLIENT 5
 typedef uint8_t tGATTS_SRV_CHG_CMD;
 
 typedef struct {
   RawAddress bda;
   bool srv_changed;
   uint16_t start_handle;
+  uint16_t cccd_value;
 } tGATTS_SRV_CHG;
 
 typedef union {

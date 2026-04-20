@@ -614,6 +614,12 @@ void gatt_chk_srv_chg(tGATTS_SRV_CHG* p_srv_chg_clt);
 void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda);
 
 /* from gatt_attr.cc */
+/* This function is for testing purposes only */
+tGATT_STATUS gatt_attr_read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VALUE* p_value,
+                                       bool is_long);
+/* This function is for testing purposes only */
+tGATT_STATUS gatt_attr_proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* value,
+                                      uint16_t len);
 tCONN_ID gatt_profile_find_conn_id_by_bd_addr(const RawAddress& bda);
 
 bool gatt_profile_get_eatt_support(const RawAddress& remote_bda);

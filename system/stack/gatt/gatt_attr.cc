@@ -287,16 +287,37 @@ static tGATT_STATUS read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VAL
 
   if (handle == gatt_cb.handle_of_srv_changed_cccd) {
     // GATT_UUID_GATT_SRV_CHGD CCCD
-    log::verbose("Read: cccd of service changed");
+    tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(gatt_get_tcb_idx(conn_id));
+    if (!p_tcb) {
+      log::error("Unknown conn_id=0x{:x}", conn_id);
+      return GATT_ERROR;
+    }
+    RawAddress remote_bda = p_tcb->peer_bda;
     uint8_t* p = p_value->value;
-    // Service changed for CCCD is always notified for all bonded devices regardless of the value of
-    // the CCCD. return it as 1 as if we are reaching here, It should be from a bonded device.
-    UINT16_TO_STREAM(p, 0x0001);
+
+    uint16_t cccd_value = 0;
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      tGATTS_SRV_CHG* p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(remote_bda);
+      if (p_srv_chg_clt) {
+        cccd_value = p_srv_chg_clt->cccd_value;
+      }
+    } else {
+      // Service changed for CCCD is always notified for all bonded devices regardless of the value
+      // of the CCCD. return it as 1 as if we are reaching here, It should be from a bonded device.
+      cccd_value = 0x0001;
+    }
+
+    UINT16_TO_STREAM(p, cccd_value);
     p_value->len = 2;
     return GATT_SUCCESS;
   }
 
   return GATT_NOT_FOUND;
+}
+
+tGATT_STATUS gatt_attr_read_attr_value(tCONN_ID conn_id, uint16_t handle, tGATT_VALUE* p_value,
+                                       bool is_long) {
+  return read_attr_value(conn_id, handle, p_value, is_long);
 }
 
 /** GAP Attributes Database Read/Read Blob Request process */
@@ -336,11 +357,48 @@ static tGATT_STATUS proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* v
 
   if (handle == gatt_cb.handle_of_srv_changed_cccd) {
     // GATT_UUID_GATT_SRV_CHGD CCCD
-    log::verbose("Write: cccd of service changed");
+    tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(gatt_get_tcb_idx(conn_id));
+    if (!p_tcb) {
+      log::error("Unknown conn_id=0x{:x}", conn_id);
+      return GATT_ERROR;
+    }
+    RawAddress remote_bda = p_tcb->peer_bda;
+
+    if (len != 2) {
+      return GATT_INVALID_ATTR_LEN;
+    }
+
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      uint16_t cccd_value = 0;
+      STREAM_TO_UINT16(cccd_value, value);
+
+      if (cccd_value != GATT_CLT_CONFIG_NONE && cccd_value != GATT_CLT_CONFIG_INDICATION) {
+        return GATT_VALUE_NOT_ALLOWED;
+      }
+
+      tGATTS_SRV_CHG* p_srv_chg_clt = gatt_is_bda_in_the_srv_chg_clt_list(remote_bda);
+      if (p_srv_chg_clt) {
+        if (p_srv_chg_clt->cccd_value != cccd_value) {
+          p_srv_chg_clt->cccd_value = cccd_value;
+
+          tGATTS_SRV_CHG_REQ req;
+          req.srv_chg = *p_srv_chg_clt;
+          if (gatt_cb.cb_info.p_srv_chg_callback) {
+            (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_UPDATE_CLIENT, &req, NULL);
+          }
+        }
+      }
+    }
+
     return GATT_SUCCESS;
   }
 
   return GATT_NOT_FOUND;
+}
+
+tGATT_STATUS gatt_attr_proc_write_req(tCONN_ID conn_id, uint16_t handle, uint8_t* value,
+                                      uint16_t len) {
+  return proc_write_req(conn_id, handle, value, len);
 }
 
 static void gatt_read_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint32_t trans_id,

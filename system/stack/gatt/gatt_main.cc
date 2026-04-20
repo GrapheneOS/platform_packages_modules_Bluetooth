@@ -588,6 +588,9 @@ void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda) {
   srv_chg_clt.bda = bda;
   srv_chg_clt.srv_changed = false;
   srv_chg_clt.start_handle = 0xFFFF;
+  if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+    srv_chg_clt.cccd_value = 0;
+  }
   if (!gatt_add_srv_chg_clt(&srv_chg_clt)) {
     return;
   }
@@ -595,6 +598,9 @@ void gatt_add_a_bonded_dev_for_srv_chg(const RawAddress& bda) {
   req.srv_chg.bda = bda;
   req.srv_chg.srv_changed = false;
   req.srv_chg.start_handle = 0xFFFF;
+  if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+    req.srv_chg.cccd_value = 0;
+  }
   if (gatt_cb.cb_info.p_srv_chg_callback) {
     (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_ADD_CLIENT, &req, NULL);
   }
@@ -646,7 +652,13 @@ void gatt_chk_srv_chg(tGATTS_SRV_CHG* p_srv_chg_clt) {
   }
 
   if (p_srv_chg_clt->srv_changed) {
-    gatt_send_srv_chg_ind(p_srv_chg_clt->bda, p_srv_chg_clt->start_handle);
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      if (p_srv_chg_clt->cccd_value & GATT_CLT_CONFIG_INDICATION) {
+        gatt_send_srv_chg_ind(p_srv_chg_clt->bda, p_srv_chg_clt->start_handle);
+      }
+    } else {
+      gatt_send_srv_chg_ind(p_srv_chg_clt->bda, p_srv_chg_clt->start_handle);
+    }
   }
 }
 
@@ -663,26 +675,39 @@ void gatt_init_srv_chg(void) {
   }
 
   bool status =
-          (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_NUM_CLENTS, NULL, &rsp);
+          (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_NUM_CLIENTS, NULL, &rsp);
 
-  if (!(status && rsp.num_clients)) {
+  if (!status || rsp.num_clients == 0) {
     return;
   }
 
   log::verbose("num_srv_chg_clt_clients={}", rsp.num_clients);
   uint8_t num_clients = rsp.num_clients;
-  uint8_t i = 1; /* use one based index */
-  while ((i <= num_clients) && status) {
-    req.client_read_index = i;
-    status = (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_CLENT, &req, &rsp);
-    if (status) {
-      memcpy(&srv_chg_clt, &rsp.srv_chg, sizeof(tGATTS_SRV_CHG));
-      if (gatt_add_srv_chg_clt(&srv_chg_clt) == NULL) {
-        log::error("Unable to add a service change client");
-        status = false;
+
+  if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+    for (uint8_t i = 0; i < num_clients; i++) {
+      req.client_read_index = i;
+      if ((*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_CLIENT, &req, &rsp)) {
+        srv_chg_clt = rsp.srv_chg;
+        if (gatt_add_srv_chg_clt(&srv_chg_clt) == NULL) {
+          log::error("Unable to add a service change client");
+        }
       }
     }
-    i++;
+  } else {
+    uint8_t i = 1; /* use one based index */
+    while ((i <= num_clients) && status) {
+      req.client_read_index = i;
+      status = (*gatt_cb.cb_info.p_srv_chg_callback)(GATTS_SRV_CHG_CMD_READ_CLIENT, &req, &rsp);
+      if (status) {
+        srv_chg_clt = rsp.srv_chg;
+        if (gatt_add_srv_chg_clt(&srv_chg_clt) == NULL) {
+          log::error("Unable to add a service change client");
+          status = false;
+        }
+      }
+      i++;
+    }
   }
 }
 

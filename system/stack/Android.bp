@@ -1848,6 +1848,7 @@ cc_test {
         "gatt/gatt_utils.cc",
         "gatt/stack_app.cc",
         "gatt/stack_le_connection.cc",
+        "test/gatt/gatt_srv_chg_test.cc",
         "test/gatt/stack_gatt_test.cc",
     ],
     static_libs: [

@@ -279,6 +279,12 @@ void btif_storage_set_gatt_sr_supp_feat(const RawAddress& addr, uint8_t feat);
 /** Gets information about GATT server supported features */
 uint8_t btif_storage_get_sr_supp_feat(const RawAddress& bd_addr);
 
+/** Stores information about GATT Service Changed CCCD */
+void btif_storage_set_gatt_srv_chg_cccd(const RawAddress& bd_addr, uint16_t cccd);
+
+/** Gets information about GATT Service Changed CCCD */
+uint16_t btif_storage_get_gatt_srv_chg_cccd(const RawAddress& bd_addr);
+
 /** Store last server database hash for remote client */
 void btif_storage_set_gatt_cl_db_hash(const RawAddress& bd_addr, Octet16 hash);
 

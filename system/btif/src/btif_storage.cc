@@ -1534,6 +1534,27 @@ uint8_t btif_storage_get_sr_supp_feat(const RawAddress& addr) {
   return value;
 }
 
+/** Stores information about GATT Service Changed CCCD */
+void btif_storage_set_gatt_srv_chg_cccd(const RawAddress& addr, uint16_t cccd) {
+  do_in_jni_thread(BindOnce(
+          [](const RawAddress& addr, uint16_t cccd) {
+            std::string bdstr = addr.ToString();
+            btif_config_set_int(bdstr, BTIF_STORAGE_KEY_GATT_SERVICE_CHANGED_CCCD,
+                                static_cast<int>(cccd));
+          },
+          addr, cccd));
+}
+
+/** Gets information about GATT Service Changed CCCD */
+uint16_t btif_storage_get_gatt_srv_chg_cccd(const RawAddress& addr) {
+  auto bdstr = addr.ToString();
+
+  int value = 0;
+  btif_config_get_int(bdstr, BTIF_STORAGE_KEY_GATT_SERVICE_CHANGED_CCCD, &value);
+
+  return static_cast<uint16_t>(value);
+}
+
 /*******************************************************************************
  *
  * Function         btif_storage_is_restricted_device

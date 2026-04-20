@@ -71,8 +71,27 @@ static void bta_gatts_nv_save_cback(bool /*is_add*/, tGATTS_HNDL_RANGE* /*p_hndl
  * Returns          none.
  *
  ******************************************************************************/
-static bool bta_gatts_nv_srv_chg_cback(tGATTS_SRV_CHG_CMD /*cmd*/, tGATTS_SRV_CHG_REQ* /*p_req*/,
-                                       tGATTS_SRV_CHG_RSP* /*p_rsp*/) {
+#include "bta_gatts_co.h"
+
+static bool bta_gatts_nv_srv_chg_cback(tGATTS_SRV_CHG_CMD cmd, tGATTS_SRV_CHG_REQ* p_req,
+                                       tGATTS_SRV_CHG_RSP* p_rsp) {
+  if (!com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+    return false;
+  }
+
+  switch (cmd) {
+    case GATTS_SRV_CHG_CMD_ADD_CLIENT:
+    case GATTS_SRV_CHG_CMD_UPDATE_CLIENT:
+      bta_gatts_co_srv_chg_update_client(p_req->srv_chg);
+      return true;
+    case GATTS_SRV_CHG_CMD_REMOVE_CLIENT:
+      bta_gatts_co_srv_chg_remove_client(p_req->srv_chg.bda);
+      return true;
+    case GATTS_SRV_CHG_CMD_READ_NUM_CLIENTS:
+      return bta_gatts_co_srv_chg_read_num_clients(&p_rsp->num_clients);
+    case GATTS_SRV_CHG_CMD_READ_CLIENT:
+      return bta_gatts_co_srv_chg_read_client(p_req->client_read_index, &p_rsp->srv_chg);
+  }
   return false;
 }
 

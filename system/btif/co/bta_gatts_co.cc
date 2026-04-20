@@ -19,10 +19,13 @@
 #include "bta_gatts_co.h"
 
 #include <bluetooth/types/address.h>
+#include <com_android_bluetooth_flags.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "bta_api.h"
+#include "btif_config.h"
+#include "btif_storage.h"
 #include "btif_util.h"
 #include "osi/include/osi.h"
 #include "stack/include/gatt_api.h"
@@ -80,7 +83,64 @@ void btif_gatts_add_bonded_dev_from_nv(const RawAddress& bda) {
     if (p_cb->num_clients < BTIF_GATTS_MAX_SRV_CHG_CLT_SIZE) {
       p_cb->srv_chg[p_cb->num_clients].bda = bda;
       p_cb->srv_chg[p_cb->num_clients].srv_changed = false;
+      if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+        p_cb->srv_chg[p_cb->num_clients].cccd_value = btif_storage_get_gatt_srv_chg_cccd(bda);
+      }
       p_cb->num_clients++;
+    }
+  }
+}
+
+bool bta_gatts_co_srv_chg_read_num_clients(uint8_t* p_num_clients) {
+  btif_gatts_srv_chg_cb_t* p_cb = &btif_gatts_srv_chg_cb;
+  btif_gatts_check_init();
+  *p_num_clients = p_cb->num_clients;
+  return true;
+}
+
+bool bta_gatts_co_srv_chg_read_client(uint8_t index, tGATTS_SRV_CHG* p_srv_chg) {
+  btif_gatts_srv_chg_cb_t* p_cb = &btif_gatts_srv_chg_cb;
+  btif_gatts_check_init();
+  if (index >= p_cb->num_clients) {
+    return false;
+  }
+  *p_srv_chg = p_cb->srv_chg[index];
+  return true;
+}
+
+void bta_gatts_co_srv_chg_update_client(const tGATTS_SRV_CHG& srv_chg) {
+  btif_gatts_srv_chg_cb_t* p_cb = &btif_gatts_srv_chg_cb;
+  btif_gatts_check_init();
+  for (uint8_t i = 0; i < p_cb->num_clients; i++) {
+    if (p_cb->srv_chg[i].bda == srv_chg.bda) {
+      p_cb->srv_chg[i] = srv_chg;
+      if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+        btif_storage_set_gatt_srv_chg_cccd(srv_chg.bda, srv_chg.cccd_value);
+      }
+      return;
+    }
+  }
+
+  // Not found, add it
+  if (p_cb->num_clients < BTIF_GATTS_MAX_SRV_CHG_CLT_SIZE) {
+    p_cb->srv_chg[p_cb->num_clients] = srv_chg;
+    p_cb->num_clients++;
+    if (com_android_bluetooth_flags_gatt_service_changed_cccd_persistence()) {
+      btif_storage_set_gatt_srv_chg_cccd(srv_chg.bda, srv_chg.cccd_value);
+    }
+  }
+}
+
+void bta_gatts_co_srv_chg_remove_client(const RawAddress& bda) {
+  btif_gatts_srv_chg_cb_t* p_cb = &btif_gatts_srv_chg_cb;
+  btif_gatts_check_init();
+  for (uint8_t i = 0; i < p_cb->num_clients; i++) {
+    if (p_cb->srv_chg[i].bda == bda) {
+      p_cb->num_clients--;
+      if (i < p_cb->num_clients) {
+        p_cb->srv_chg[i] = p_cb->srv_chg[p_cb->num_clients];
+      }
+      return;
     }
   }
 }
