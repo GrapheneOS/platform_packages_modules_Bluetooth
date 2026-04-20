@@ -208,6 +208,13 @@ static BtmDevice* btm_sec_find_dev_by_sec_state(tSECURITY_STATE state) {
 
 static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT transport,
                                             tBTM_KEY_MISSING_REASON reason) {
+  if (com_android_bluetooth_flags_check_bond_before_repairing() &&
+      !p_device->sec_rec.is_bonded(transport)) {
+    log::warn("Bond loss detected for {}, but device is not bonded, skipping repair",
+              transport == BT_TRANSPORT_LE ? p_device->ble.pseudo_addr : p_device->bd_addr);
+    return tBTM_STATUS::BTM_SUCCESS;
+  }
+
   RawAddress bd_addr;
   uint16_t handle;
   std::string disc_reason = "Key missing";
