@@ -106,10 +106,6 @@ class HfpClientConnection extends Connection {
         return mCurrentCall.getUUID();
     }
 
-    void onHfpDisconnected() {
-        close(DisconnectCause.ERROR);
-    }
-
     void onAdded() {
         mAdded = true;
     }

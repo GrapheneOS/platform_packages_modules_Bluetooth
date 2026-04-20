@@ -281,7 +281,7 @@ class HfpClientDeviceBlock {
     /** Disconnect all calls and conferences */
     private void disconnectAll() {
         for (HfpClientConnection connection : mConnections.values()) {
-            connection.onHfpDisconnected();
+            connection.close(DisconnectCause.ERROR);
         }
 
         mConnections.clear();

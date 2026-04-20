@@ -166,18 +166,6 @@ public class HfpClientConnectionTest {
     }
 
     @Test
-    public void onHfpDisconnected() {
-        mHfpClientConnection = createHfpClientConnectionWithExistingCall().build();
-
-        mHfpClientConnection.onHfpDisconnected();
-
-        assertThat(mHfpClientConnection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
-        assertThat(mHfpClientConnection.getDisconnectCause())
-                .isEqualTo(new DisconnectCause(DisconnectCause.ERROR));
-        assertThat(mHfpClientConnection.getCall()).isNull();
-    }
-
-    @Test
     public void multiPartyCallOnAddedNotDisconnected_isInConference() {
         mHfpClientConnection =
                 createHfpClientConnectionWithExistingCall()
