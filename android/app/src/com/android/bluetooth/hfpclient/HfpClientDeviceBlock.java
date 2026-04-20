@@ -82,7 +82,7 @@ class HfpClientDeviceBlock {
         List<HfpClientCall> calls = mServiceInterface.getCurrentCalls(mDevice);
         debug("Got calls " + calls);
         for (HfpClientCall call : calls) {
-            handleCall(call);
+            onCallAdded(call);
         }
     }
 
@@ -204,9 +204,24 @@ class HfpClientDeviceBlock {
     // CALL HANDLING                                                                              //
     // -------------------------------------------------------------------------------------------//
 
+    synchronized void onCallAdded(HfpClientCall call) {
+        debug("onCallAdded(call=" + call + ")");
+        handleCall(call);
+    }
+
+    synchronized void onCallRemoved(HfpClientCall call) {
+        debug("onCallRemoved(call=" + call + ")");
+        handleCall(call);
+    }
+
+    synchronized void onCallChanged(HfpClientCall call) {
+        debug("onCallChanged(call=" + call + ")");
+        handleCall(call);
+    }
+
     /** Notify this block of an update to a given call. */
     synchronized void handleCall(HfpClientCall call) {
-        debug("Got call " + call.toString());
+        debug("handleCall(call=" + call + ")");
 
         HfpClientConnection connection = findConnectionKey(call);
 

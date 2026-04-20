@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyByte;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atMost;
 import static org.mockito.Mockito.clearInvocations;
@@ -379,7 +380,8 @@ public class HeadsetClientStateMachineTest {
         mTestLooper.dispatchAll();
 
         // Dial a phone call, which will fail as @{code dial} method is mocked to fail. This will
-        // trigger a call state change broadcast for Wear OS devices
+        // trigger a call state change broadcast for Wear OS devices, first for the add, then for
+        // the remove
         doReturn(false).when(mNativeInterface).dial(any(), anyString());
         mHeadsetClientStateMachine.dial(/* phone number= */ "1");
         mTestLooper.dispatchAll();
@@ -387,19 +389,41 @@ public class HeadsetClientStateMachineTest {
         // Verify that the dial command is sent to native interface
         verify(mNativeInterface).dial(mDevice, "1");
 
-        // Verify the broadcast
-        ArgumentCaptor<Intent> intentArgument = ArgumentCaptor.forClass(Intent.class);
+        // Verify the adding of a dialing call broadcast
         mInOrder.verify(mHeadsetClientService)
-                .sendBroadcast(intentArgument.capture(), anyString(), any(Bundle.class));
+            .sendBroadcast(
+                argThat(intent -> {
+                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(intent.getAction())) {
+                        return false;
+                    }
+                    BluetoothHeadsetClientCall call =
+                            intent.getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
+                    if (call == null) {
+                        return false;
+                    }
+                    return call.getState() == BluetoothHeadsetClientCall.CALL_STATE_DIALING;
+                }),
+                anyString(),
+                any(Bundle.class)
+            );
 
-        // Verify that the parcelable extra has a legacy {@code BluetoothHeadsetClientCall} type for
-        // wearables.
-        Object clientCall =
-                (Object)
-                        intentArgument
-                                .getValue()
-                                .getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
-        assertThat(clientCall).isInstanceOf(BluetoothHeadsetClientCall.class);
+        // Verify the removal of the failed dialing call broadcast
+        mInOrder.verify(mHeadsetClientService)
+            .sendBroadcast(
+                argThat(intent -> {
+                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(intent.getAction())) {
+                        return false;
+                    }
+                    BluetoothHeadsetClientCall call =
+                            intent.getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
+                    if (call == null) {
+                        return false;
+                    }
+                    return call.getState() == BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
+                }),
+                anyString(),
+                any(Bundle.class)
+            );
 
         // To satisfy the @After verification
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));

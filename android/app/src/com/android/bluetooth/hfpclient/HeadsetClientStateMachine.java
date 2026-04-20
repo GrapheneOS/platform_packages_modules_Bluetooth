@@ -1467,7 +1467,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 for (Integer idx : mCalls.keySet()) {
                     HfpClientCall c1 = mCalls.get(idx);
                     c1.setState(HfpClientCall.CALL_STATE_TERMINATED);
-                    onCallChanged(c1);
+                    onCallRemoved(c1);
                 }
                 mCalls.clear();
 
@@ -1493,14 +1493,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (Integer idx : callRemovedIds) {
             HfpClientCall c = mCalls.remove(idx);
             c.setState(HfpClientCall.CALL_STATE_TERMINATED);
-            onCallChanged(c);
+            onCallRemoved(c);
         }
 
         // Add the new calls.
         for (Integer idx : callAddedIds) {
             HfpClientCall c = mCallsUpdate.get(idx);
             mCalls.put(idx, c);
-            onCallChanged(c);
+            onCallAdded(c);
         }
 
         // Update the existing calls.
@@ -1588,6 +1588,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         debug("requestPlaceCall(call=" + call + ")");
 
         mCalls.put(HF_ORIGINATED_CALL_ID, call);
+        onCallAdded(call);
 
         if (mNativeInterface.dial(mDevice, call.getNumber())) {
             addQueuedAction(DIAL_NUMBER, call.getNumber());
@@ -1597,8 +1598,8 @@ public class HeadsetClientStateMachine extends StateMachine {
             warn("requestPlaceCall(call=" + call + "): Dial failed, clearing call state");
             // Set the call to terminated remove.
             call.setState(HfpClientCall.CALL_STATE_TERMINATED);
-            onCallChanged(call);
             mCalls.remove(HF_ORIGINATED_CALL_ID);
+            onCallRemoved(call);
         }
     }
 
@@ -2108,6 +2109,36 @@ public class HeadsetClientStateMachine extends StateMachine {
                     BluetoothAdapter.STATE_DISCONNECTED;
             default -> BluetoothAdapter.STATE_DISCONNECTED;
         };
+    }
+
+    private void onCallAdded(HfpClientCall call) {
+        debug("Call added, call=" + call);
+
+        if (Util.isWatch(mAdapterService)) {
+            verbose("onCallAdded(call=" + call + "): Send legacy call changed broadcast");
+            Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CALL_CHANGED);
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            intent.putExtra(
+                    BluetoothHeadsetClient.EXTRA_CALL, HeadsetClientService.toLegacyCall(call));
+            mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+        }
+
+        HfpClientConnectionService.onCallAdded(mDevice, call);
+    }
+
+    private void onCallRemoved(HfpClientCall call) {
+        debug("Call removed, call=" + call);
+
+        if (Util.isWatch(mAdapterService)) {
+            verbose("onCallRemoved(call=" + call + "): Send legacy call changed broadcast");
+            Intent intent = new Intent(BluetoothHeadsetClient.ACTION_CALL_CHANGED);
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            intent.putExtra(
+                    BluetoothHeadsetClient.EXTRA_CALL, HeadsetClientService.toLegacyCall(call));
+            mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
+        }
+
+        HfpClientConnectionService.onCallRemoved(mDevice, call);
     }
 
     private void onCallChanged(HfpClientCall call) {

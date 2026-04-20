@@ -136,6 +136,56 @@ public class HfpClientConnectionService extends ConnectionService {
         }
     }
 
+    /** Send a device call added event to this service */
+    public static void onCallAdded(BluetoothDevice device, HfpClientCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onCallAdded(device=" + device + ", call=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        HfpClientDeviceBlock block = service.findBlockForDevice(device);
+        if (block == null) {
+            Log.w(
+                    TAG,
+                    ("onCallAdded(device=" + device + ", call=" + call + "): ")
+                            + "No block for device");
+            return;
+        }
+
+        Log.d(TAG, "onCallAdded(device=" + device + ", call=" + call + ")");
+
+        block.onCallAdded(call);
+    }
+
+    /** Send a device call removed event to this service */
+    public static void onCallRemoved(BluetoothDevice device, HfpClientCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onCallRemoved(device=" + device + ", call=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        HfpClientDeviceBlock block = service.findBlockForDevice(device);
+        if (block == null) {
+            Log.w(
+                    TAG,
+                    ("onCallRemoved(device=" + device + ", call=" + call + "): ")
+                            + "No block for device");
+            return;
+        }
+
+        Log.d(TAG, "onCallRemoved(device=" + device + ", call=" + call + ")");
+
+        block.onCallRemoved(call);
+    }
+
     /** Send a device call state changed event to this service */
     public static void onCallChanged(BluetoothDevice device, HfpClientCall call) {
         HfpClientConnectionService service = getInstance();
@@ -158,7 +208,7 @@ public class HfpClientConnectionService extends ConnectionService {
 
         Log.d(TAG, "onCallChanged(device=" + device + ", call=" + call + ")");
 
-        block.handleCall(call);
+        block.onCallChanged(call);
     }
 
     /** Send a device audio state changed event to this service */
