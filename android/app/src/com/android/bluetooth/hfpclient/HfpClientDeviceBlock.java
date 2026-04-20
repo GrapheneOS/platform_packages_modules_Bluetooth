@@ -23,6 +23,7 @@ import android.os.ParcelUuid;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
+import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
@@ -51,6 +52,7 @@ class HfpClientDeviceBlock {
 
     private final BluetoothDevice mDevice;
     private final PhoneAccount mPhoneAccount;
+    private final PhoneAccountHandle mPhoneAccountHandle;
     private final Map<UUID, HfpClientConnection> mConnections = new HashMap<>();
     private HfpClientConference mConference;
 
@@ -67,12 +69,13 @@ class HfpClientDeviceBlock {
         mConnServ = connServ;
         mServiceInterface = serviceInterface;
         mPhoneAccount = mConnServ.createAccount(device);
+        mPhoneAccountHandle = mPhoneAccount.getAccountHandle();
         mTelecomManager = mConnServ.getSystemService(TelecomManager.class);
 
         // Register the phone account since block is created only when devices are connected
         mTelecomManager.registerPhoneAccount(mPhoneAccount);
-        mTelecomManager.enablePhoneAccount(mPhoneAccount.getAccountHandle(), true);
-        mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccount.getAccountHandle());
+        mTelecomManager.enablePhoneAccount(mPhoneAccountHandle, true);
+        mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccountHandle);
 
         mScoState = new Bundle();
         int audioState = mServiceInterface.getAudioState(device);
@@ -95,7 +98,7 @@ class HfpClientDeviceBlock {
     synchronized void cleanup() {
         debug("Resetting state for device " + mDevice);
         disconnectAll();
-        mTelecomManager.unregisterPhoneAccount(mPhoneAccount.getAccountHandle());
+        mTelecomManager.unregisterPhoneAccount(mPhoneAccountHandle);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -172,9 +175,7 @@ class HfpClientDeviceBlock {
         debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
 
         if (mConference == null) {
-            mConference =
-                    new HfpClientConference(
-                            mDevice, mPhoneAccount.getAccountHandle(), mServiceInterface);
+            mConference = new HfpClientConference(mDevice, mPhoneAccountHandle, mServiceInterface);
             mConference.setExtras(mScoState);
         }
 
@@ -255,14 +256,14 @@ class HfpClientDeviceBlock {
                 // putting that parcelable in a separate field.
                 b.putParcelable(
                         TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
-                mTelecomManager.addNewUnknownCall(mPhoneAccount.getAccountHandle(), b);
+                mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
             } else if (call.getState() == HfpClientCall.CALL_STATE_INCOMING
                     || call.getState() == HfpClientCall.CALL_STATE_WAITING) {
                 // This is an incoming call.
                 b.putParcelable(
                         TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
                 b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, call.isInBandRing());
-                mTelecomManager.addNewIncomingCall(mPhoneAccount.getAccountHandle(), b);
+                mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
             }
         } else if (call.getState() == HfpClientCall.CALL_STATE_TERMINATED) {
             debug("Removing call " + call);
@@ -360,7 +361,7 @@ class HfpClientDeviceBlock {
                 if (mConference == null) {
                     mConference =
                             new HfpClientConference(
-                                    mDevice, mPhoneAccount.getAccountHandle(), mServiceInterface);
+                                    mDevice, mPhoneAccountHandle, mServiceInterface);
                     mConference.setExtras(mScoState);
                 }
                 if (mConference.addConnection(otherConn)) {
