@@ -50,6 +50,7 @@ import android.util.Log
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.arrayContains
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.hid.HidHostService
 import com.android.bluetooth.storage.BluetoothStorageManager
 
@@ -78,7 +79,7 @@ constructor(
     open fun okToConnect(device: BluetoothDevice): Boolean {
         val log = "okToConnect($device): Connect rejected: "
         // Check if this is an incoming connection in Quiet mode.
-        if (adapterService.isQuietModeEnabled) {
+        if (!Flags.limitQuietModeToAutoconnect() && adapterService.isQuietModeEnabled) {
             Log.e(name, "${log}quiet mode enabled")
             return false
         }

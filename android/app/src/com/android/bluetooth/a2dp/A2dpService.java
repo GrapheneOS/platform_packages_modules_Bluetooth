@@ -314,7 +314,9 @@ public class A2dpService extends ConnectableProfile {
     public boolean okToConnect(BluetoothDevice device, boolean isOutgoingRequest) {
         Log.i(TAG, "okToConnect: device " + device + " isOutgoingRequest: " + isOutgoingRequest);
         // Check if this is an incoming connection in Quiet mode.
-        if (getAdapterService().isQuietModeEnabled() && !isOutgoingRequest) {
+        if (!Flags.limitQuietModeToAutoconnect()
+                && getAdapterService().isQuietModeEnabled()
+                && !isOutgoingRequest) {
             Log.e(TAG, "okToConnect: cannot connect to " + device + " : quiet mode enabled");
             return false;
         }

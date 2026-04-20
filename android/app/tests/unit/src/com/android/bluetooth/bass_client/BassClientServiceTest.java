@@ -539,6 +539,7 @@ public class BassClientServiceTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_LIMIT_QUIET_MODE_TO_AUTOCONNECT)
     public void testConnect_isQuietMode() {
         doReturn(BluetoothDevice.BOND_BONDED).when(mAdapterService).getBondState(any());
         doReturn(CONNECTION_POLICY_ALLOWED)

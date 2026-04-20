@@ -802,7 +802,7 @@ public class PhonePolicy implements AdapterService.BluetoothStateCallback {
 
     private void connectOtherProfile(BluetoothDevice device) {
         String log = "connectOtherProfile(" + device + "): ";
-        if (mAdapterService.isQuietModeEnabled()) {
+        if (!Flags.limitQuietModeToAutoconnect() && mAdapterService.isQuietModeEnabled()) {
             Log.d(TAG, log + "Skip connect to other profile because quiet mode is enabled");
             return;
         }

@@ -1254,7 +1254,7 @@ public class HidHostService extends ConnectableProfile {
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public boolean okToConnect(BluetoothDevice device) {
         // Check if this is an incoming connection in Quiet mode.
-        if (getAdapterService().isQuietModeEnabled()) {
+        if (!Flags.limitQuietModeToAutoconnect() && getAdapterService().isQuietModeEnabled()) {
             Log.w(TAG, "okToConnect: return false because of quiet mode enabled. device=" + device);
             return false;
         }

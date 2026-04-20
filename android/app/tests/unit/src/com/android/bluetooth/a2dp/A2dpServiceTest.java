@@ -63,6 +63,7 @@ import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
@@ -1053,8 +1054,13 @@ public class A2dpServiceTest {
         // Test when the AdapterService is in quiet mode: the result should always be
         // false when the connection request is incoming.
         doReturn(true).when(mAdapterService).isQuietModeEnabled();
-        assertThat(mA2dpService.okToConnect(device, true)).isEqualTo(expected); // Outgoing
-        assertThat(mA2dpService.okToConnect(device, false)).isFalse(); // Incoming
+        if (Flags.limitQuietModeToAutoconnect()) {
+            assertThat(mA2dpService.okToConnect(device, true)).isEqualTo(expected); // Outgoing
+            assertThat(mA2dpService.okToConnect(device, false)).isEqualTo(expected); // Incoming
+        } else {
+            assertThat(mA2dpService.okToConnect(device, true)).isEqualTo(expected); // Outgoing
+            assertThat(mA2dpService.okToConnect(device, false)).isFalse(); // Incoming
+        }
     }
 
     /**

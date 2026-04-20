@@ -686,6 +686,26 @@ public class PhonePolicyTest extends BaseRealStorageManagerTest {
         verify(mHeadsetService).connect(eq(mDevice1));
     }
 
+    /**
+     * Test that when the adapter is turned ON with quiet mode enabled, then the stack does not
+     * autoconnect compatible devices.
+     */
+    @Test
+    public void testAdapterOnAutoConnect_inQuietMode() {
+        doReturn(true).when(mAdapterService).isQuietModeEnabled();
+
+        doReturn(mDevice1).when(mStorage).getMostRecentlyActiveA2dpDevice();
+        doReturn(BluetoothDevice.BOND_BONDED).when(mAdapterService).getBondState(mDevice1);
+
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mHeadsetService).getConnectionPolicy(any());
+        doReturn(CONNECTION_POLICY_ALLOWED).when(mA2dpService).getConnectionPolicy(any());
+
+        mPhonePolicy.onBluetoothStateChange(State.OFF, State.ON);
+
+        verify(mA2dpService, never()).connect(eq(mDevice1));
+        verify(mHeadsetService, never()).connect(eq(mDevice1));
+    }
+
     /** Test that when an active device is disconnected, we will not auto connect it */
     @Test
     public void testDisconnectNoAutoConnect() {
