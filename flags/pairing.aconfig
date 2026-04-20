@@ -244,6 +244,16 @@ flag {
 }
 
 flag {
+    name: "fix_add_discovering_pkg"
+    namespace: "bluetooth"
+    description: "Add discovering package only when discovery is started"
+    bug: "504490171"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "use_pairing_algo_for_sc"
     namespace: "bluetooth"
     description: "Use LE SC pairing algorithm when adding SC auth requirement"
