@@ -231,10 +231,10 @@ mod test {
 
     fn create_manager_with_isolated_connection(
         tcb_idx: TransportIndex,
-        server_id: ServerId,
+        app_id: ServerId,
     ) -> IsolationManager {
         let mut isolation_manager = IsolationManager::new();
-        isolation_manager.associate_server_with_advertiser(server_id, ADVERTISER_ID);
+        isolation_manager.associate_server_with_advertiser(app_id, ADVERTISER_ID);
         isolation_manager.on_le_connect(tcb_idx, Some(ADVERTISER_ID));
         isolation_manager
     }

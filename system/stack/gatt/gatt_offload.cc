@@ -490,11 +490,11 @@ static void on_gatt_offload_unregister_service_complete(uint16_t session_id) {
   }
   tGATT_OFFLOAD_SESSION& session = it->second;
   tCONN_ID conn_id = get_conn_id_by_session_id(session_id);
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   remove_hal_session(session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
                      gatt_status_to_offload_error_enum(session.status));
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-    if (p_reg->gatt_if != gatt_if) {
+    if (p_reg->app_id != app_id) {
       continue;
     }
     if (p_reg->in_use && p_reg->app_cb.p_characteristics_unoffloaded_cb) {
@@ -513,12 +513,12 @@ static void on_gatt_offload_clear_services_complete(uint16_t acl_connection_hand
                   })) != gatt_cb.offload_sessions.end()) {
     tGATT_OFFLOAD_SESSION& session = iter->second;
     tCONN_ID conn_id = session.conn_id;
-    tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+    AppId app_id = gatt_get_app_id(conn_id);
     uint16_t session_id = session.hal_session.id;
     remove_hal_session(session_id, GattOffloadSessionStateEnum::GATT_OFFLOAD_SESSION_STATE_STOPPED,
                        GattOffloadErrorEnum::GATT_OFFLOAD_ERROR_NONE);
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-      if (p_reg->gatt_if != gatt_if) {
+      if (p_reg->app_id != app_id) {
         continue;
       }
       if (p_reg->in_use && p_reg->app_cb.p_characteristics_unoffloaded_cb) {
@@ -557,10 +557,10 @@ static void handle_error_report_database_out_of_sync(uint16_t acl_connection_han
                                     acl_connection_handle;
                            });
   tCONN_ID conn_id = iter->second.conn_id;
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  AppId app_id = gatt_get_app_id(conn_id);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
-    log::error("p_reg not found for application gatt_if:{}", gatt_if);
+    log::error("p_reg not found for application app_id:{}", app_id);
     return;
   }
   log::info("Call service changed callback");

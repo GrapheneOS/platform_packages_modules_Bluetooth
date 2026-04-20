@@ -63,12 +63,12 @@ using base::BindOnce;
 using bluetooth::Uuid;
 
 using namespace bluetooth;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 
 extern const btgatt_callbacks_t* bt_gatt_callbacks;
 
 typedef struct {
-  tGATT_IF gatt_if;
+  AppId app_id;
   tCONN_ID conn_id;
 } btif_test_cb_t;
 
@@ -143,16 +143,16 @@ uint8_t rssi_request_client_if;
 
 static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   do_in_jni_thread(base::BindOnce(
-                          [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                          [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                              RawAddress remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                             auto callbacks = bt_gatt_callbacks;
                             log::debug("p_open_cb connId={}, device={}, transport={}", conn_id,
                                        remote_bda, transport);
                             HAL_CBACK(callbacks, client->open_cb, static_cast<int>(conn_id), status,
-                                      client_if, to_java_transport(transport), remote_bda);
+                                      app_id, to_java_transport(transport), remote_bda);
 
                             if (!com_android_bluetooth_flags_gatt_conn_settings()) {
                               if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
@@ -161,24 +161,24 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                               }
                             }
                           },
-                          conn_id, status, client_if, remote_bda, transport, mtu));
+                          conn_id, status, app_id, remote_bda, transport, mtu));
                 },
 
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport,
                    tGATT_DISCONN_REASON reason) {
                   do_in_jni_thread(base::BindOnce(
-                          [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                          [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                              RawAddress remote_bda, tBT_TRANSPORT transport,
                              [[maybe_unused]] tGATT_DISCONN_REASON reason) {
                             auto callbacks = bt_gatt_callbacks;
                             log::debug("p_close_cb connId={}, device={}, transport={}", conn_id,
                                        remote_bda, transport);
                             HAL_CBACK(callbacks, client->close_cb, static_cast<int>(conn_id),
-                                      status, client_if, to_java_transport(transport), remote_bda);
+                                      status, app_id, to_java_transport(transport), remote_bda);
                           },
-                          conn_id, status, client_if, remote_bda, transport, reason));
+                          conn_id, status, app_id, remote_bda, transport, reason));
                 },
 
         .p_search_cmpl_cb =
@@ -253,7 +253,7 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                 },
 
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   log::debug("Ignoring enc_cmpl_cb for {}", remote_bda);
                 },
 
@@ -280,7 +280,7 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                 },
 
         .p_phy_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
                    tGATT_STATUS status) {
                   do_in_jni_thread(BindOnce(
                           [](tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
@@ -293,7 +293,7 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                 },
 
         .p_conn_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t interval, uint16_t latency,
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t interval, uint16_t latency,
                    uint16_t timeout, tGATT_STATUS status) {
                   do_in_jni_thread(BindOnce(
                           [](tCONN_ID conn_id, uint16_t interval, uint16_t latency,
@@ -306,9 +306,9 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                 },
 
         .p_subrate_chg_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t subrate_factor,
-                   uint16_t latency, uint16_t cont_num, uint16_t timeout,
-                   tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status) {
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t subrate_factor, uint16_t latency,
+                   uint16_t cont_num, uint16_t timeout, tGATT_SUBRATE_MODE subrate_mode,
+                   tGATT_STATUS status) {
                   do_in_jni_thread(BindOnce(
                           [](tCONN_ID conn_id, uint16_t subrate_factor, uint16_t latency,
                              uint16_t cont_num, uint16_t timeout, tGATT_SUBRATE_MODE subrate_mode,
@@ -352,29 +352,28 @@ static BtStatus btif_gattc_register_app(const Uuid& uuid, std::string name, bool
 
   return do_in_main_thread(BindOnce(
           [](const Uuid& uuid, const std::string& name, bool eatt_support) {
-            tGATT_IF client_if = BTA_GATTC_AppRegister(name, &btif_gattc_callbacks, eatt_support);
+            AppId app_id = BTA_GATTC_AppRegister(name, &btif_gattc_callbacks, eatt_support);
             do_in_jni_thread(BindOnce(
-                    [](const Uuid& uuid, tGATT_IF client_if) {
-                      tGATT_STATUS status =
-                              (client_if != GATT_IF_INVALID) ? GATT_SUCCESS : GATT_ERROR;
-                      HAL_CBACK(bt_gatt_callbacks, client->register_client_cb, status, client_if,
+                    [](const Uuid& uuid, AppId app_id) {
+                      tGATT_STATUS status = (app_id != APP_ID_INVALID) ? GATT_SUCCESS : GATT_ERROR;
+                      HAL_CBACK(bt_gatt_callbacks, client->register_client_cb, status, app_id,
                                 uuid);
                     },
-                    uuid, client_if));
+                    uuid, app_id));
           },
           uuid, std::move(name), eatt_support));
 }
 
-static void btif_gattc_unregister_app_impl(int client_if) { BTA_GATTC_AppDeregister(client_if); }
+static void btif_gattc_unregister_app_impl(int app_id) { BTA_GATTC_AppDeregister(app_id); }
 
-static BtStatus btif_gattc_unregister_app(int client_if) {
+static BtStatus btif_gattc_unregister_app(int app_id) {
   CHECK_BTGATT_INIT();
-  return do_in_main_thread(BindOnce(&btif_gattc_unregister_app_impl, client_if));
+  return do_in_main_thread(BindOnce(&btif_gattc_unregister_app_impl, app_id));
 }
 
-void btif_gattc_open_impl(int client_if, RawAddress address, tBLE_ADDR_TYPE addr_type,
-                          bool is_direct, tBT_TRANSPORT transport, bool opportunistic,
-                          int preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
+void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_type, bool is_direct,
+                          tBT_TRANSPORT transport, bool opportunistic, int preferred_mtu,
+                          bool prefer_relax_mode, bool auto_mtu_enabled) {
   int device_type = BT_DEVICE_TYPE_UNKNOWN;
 
   if (addr_type == BLE_ADDR_RANDOM) {
@@ -407,41 +406,41 @@ void btif_gattc_open_impl(int client_if, RawAddress address, tBLE_ADDR_TYPE addr
     type = BTM_BLE_BKG_CONNECT_ALLOW_LIST;
   }
 
-  BTA_GATTC_Open(client_if, address, addr_type, type, transport, preferred_mtu, prefer_relax_mode,
+  BTA_GATTC_Open(app_id, address, addr_type, type, transport, preferred_mtu, prefer_relax_mode,
                  auto_mtu_enabled);
 }
 
-static BtStatus btif_gattc_open(int client_if, const RawAddress& bd_addr, uint8_t addr_type,
+static BtStatus btif_gattc_open(int app_id, const RawAddress& bd_addr, uint8_t addr_type,
                                 bool is_direct, int transport, bool opportunistic,
                                 int preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
   CHECK_BTGATT_INIT();
   // Closure will own this value and free it.
-  return do_in_main_thread(BindOnce(&btif_gattc_open_impl, client_if, bd_addr, addr_type, is_direct,
+  return do_in_main_thread(BindOnce(&btif_gattc_open_impl, app_id, bd_addr, addr_type, is_direct,
                                     to_bt_transport(transport), opportunistic, preferred_mtu,
                                     prefer_relax_mode, auto_mtu_enabled));
 }
 
-void btif_gattc_close_impl(int client_if, RawAddress address, int conn_id) {
-  log::info("client_if={}, conn_id={}, address={}", client_if, conn_id, address);
+void btif_gattc_close_impl(int app_id, RawAddress address, int conn_id) {
+  log::info("app_id={}, conn_id={}, address={}", app_id, conn_id, address);
   // Disconnect established connections
   if (conn_id != 0) {
     BTA_GATTC_Close(static_cast<tCONN_ID>(conn_id));
   } else {
-    BTA_GATTC_CancelOpen(client_if, address, true);
+    BTA_GATTC_CancelOpen(app_id, address, true);
   }
 
   // Cancel pending background connections (remove from acceptlist)
-  BTA_GATTC_CancelOpen(client_if, address, false);
+  BTA_GATTC_CancelOpen(app_id, address, false);
 }
 
-static BtStatus btif_gattc_close(int client_if, const RawAddress& bd_addr, int conn_id) {
+static BtStatus btif_gattc_close(int app_id, const RawAddress& bd_addr, int conn_id) {
   CHECK_BTGATT_INIT();
-  return do_in_main_thread(BindOnce(&btif_gattc_close_impl, client_if, bd_addr, conn_id));
+  return do_in_main_thread(BindOnce(&btif_gattc_close_impl, app_id, bd_addr, conn_id));
 }
 
-static BtStatus btif_gattc_refresh(int client_if, const RawAddress& bd_addr) {
+static BtStatus btif_gattc_refresh(int app_id, const RawAddress& bd_addr) {
   CHECK_BTGATT_INIT();
-  return do_in_main_thread(BindOnce(&BTA_GATTC_Refresh, static_cast<tGATT_IF>(client_if), bd_addr));
+  return do_in_main_thread(BindOnce(&BTA_GATTC_Refresh, static_cast<AppId>(app_id), bd_addr));
 }
 
 static BtStatus btif_gattc_search_service(int conn_id, const Uuid*) {
@@ -587,9 +586,9 @@ static BtStatus btif_gattc_execute_write(int conn_id, int execute) {
           BindOnce(&BTA_GATTC_ExecuteWrite, static_cast<tCONN_ID>(conn_id), (uint8_t)execute));
 }
 
-static void btif_gattc_reg_for_notification_impl(tGATT_IF client_if, const RawAddress& bda,
+static void btif_gattc_reg_for_notification_impl(AppId app_id, const RawAddress& bda,
                                                  uint16_t handle) {
-  tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(client_if, bda, handle);
+  tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(app_id, bda, handle);
   // TODO: conn_id is currently unused
   if (com_android_bluetooth_flags_gatt_reg_notification_on_jni_thread()) {
     do_in_jni_thread(BindOnce(
@@ -606,17 +605,16 @@ static void btif_gattc_reg_for_notification_impl(tGATT_IF client_if, const RawAd
   }
 }
 
-BtStatus btif_gattc_reg_for_notification(int client_if, const RawAddress& bd_addr,
-                                         uint16_t handle) {
+BtStatus btif_gattc_reg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {
   CHECK_BTGATT_INIT();
 
   return do_in_main_thread(BindOnce(base::IgnoreResult(&btif_gattc_reg_for_notification_impl),
-                                    client_if, bd_addr, handle));
+                                    app_id, bd_addr, handle));
 }
 
-static void btif_gattc_dereg_for_notification_impl(tGATT_IF client_if, const RawAddress& bda,
+static void btif_gattc_dereg_for_notification_impl(AppId app_id, const RawAddress& bda,
                                                    uint16_t handle) {
-  tGATT_STATUS status = BTA_GATTC_DeregisterForNotifications(client_if, bda, handle);
+  tGATT_STATUS status = BTA_GATTC_DeregisterForNotifications(app_id, bda, handle);
   // TODO: conn_id is currently unused
   if (com_android_bluetooth_flags_gatt_reg_notification_on_jni_thread()) {
     do_in_jni_thread(BindOnce(
@@ -633,26 +631,25 @@ static void btif_gattc_dereg_for_notification_impl(tGATT_IF client_if, const Raw
   }
 }
 
-BtStatus btif_gattc_dereg_for_notification(int client_if, const RawAddress& bd_addr,
-                                           uint16_t handle) {
+BtStatus btif_gattc_dereg_for_notification(int app_id, const RawAddress& bd_addr, uint16_t handle) {
   CHECK_BTGATT_INIT();
 
   return do_in_main_thread(BindOnce(base::IgnoreResult(&btif_gattc_dereg_for_notification_impl),
-                                    client_if, bd_addr, handle));
+                                    app_id, bd_addr, handle));
 }
 
-static BtStatus btif_gattc_read_remote_rssi(int client_if, const RawAddress& bd_addr) {
+static BtStatus btif_gattc_read_remote_rssi(int app_id, const RawAddress& bd_addr) {
   CHECK_BTGATT_INIT();
-  rssi_request_client_if = client_if;
+  rssi_request_client_if = app_id;
 
   return do_in_main_thread(base::BindOnce(
-          [](int client_if, const RawAddress& bd_addr) {
+          [](int app_id, const RawAddress& bd_addr) {
             if (get_btm_client_interface().link_controller.BTM_ReadRSSI(
                         bd_addr, btm_read_rssi_cb) != tBTM_STATUS::BTM_CMD_STARTED) {
-              log::warn("Unable to read RSSI peer:{} client_if:{}", bd_addr, client_if);
+              log::warn("Unable to read RSSI peer:{} app_id:{}", bd_addr, app_id);
             }
           },
-          client_if, bd_addr));
+          app_id, bd_addr));
 }
 
 static BtStatus btif_gattc_configure_mtu(int conn_id, int mtu) {
@@ -712,7 +709,7 @@ static BtStatus btif_gattc_subrate_request(const RawAddress& bd_addr, int subrat
                                     subrate_min, subrate_max, max_latency, cont_num, sup_timeout));
 }
 
-static BtStatus btif_gattc_subrate_mode_request(int client_if, const RawAddress& bd_addr,
+static BtStatus btif_gattc_subrate_mode_request(int app_id, const RawAddress& bd_addr,
                                                 uint8_t subrate_mode) {
   CHECK_BTGATT_INIT();
   if (!bluetooth::shim::GetController()->SupportsBleConnectionSubrating() ||
@@ -721,7 +718,7 @@ static BtStatus btif_gattc_subrate_mode_request(int client_if, const RawAddress&
     return BtifStatus(UNSUPPORTED);
   }
   return do_in_main_thread(BindOnce(base::IgnoreResult(&stack::leConnectionUpdateSubrateConfig),
-                                    client_if, bd_addr, (tGATT_SUBRATE_MODE)subrate_mode, 0, 0, 0));
+                                    app_id, bd_addr, (tGATT_SUBRATE_MODE)subrate_mode, 0, 0, 0));
 }
 
 static BtStatus btif_gattc_offload_characteristics(int conn_id, btgatt_db_element_t* service,

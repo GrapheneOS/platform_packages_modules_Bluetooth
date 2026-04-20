@@ -53,7 +53,7 @@ public:
 
   int GetAdvertiserRegId(AdvertiserId advertiser_id) override;
 
-  void ExtendedCreateAdvertiser(uint8_t client_id, int reg_id, const AdvertisingConfig config,
+  void ExtendedCreateAdvertiser(uint8_t app_id, int reg_id, const AdvertisingConfig config,
                                 uint16_t duration, uint8_t max_extended_advertising_events,
                                 os::Handler* handler) override;
 

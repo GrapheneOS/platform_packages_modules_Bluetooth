@@ -61,7 +61,7 @@ pub mod inner_ffi {
         fn register_callbacks_native(
             self: Pin<&mut BleScannerInterfaceShim>,
             callbacks: Box<PeriodicAdvertisingSyncCallbacks>,
-            client_id: u8,
+            app_id: u8,
         );
     }
 

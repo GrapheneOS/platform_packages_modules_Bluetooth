@@ -154,10 +154,10 @@ static void gatt_update_for_database_change() {
   }
 }
 
-tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, int count) {
+tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int count) {
   uint16_t s_hdl = 0;
   bool save_hdl = false;
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   bool is_pri = (service->type == BTGATT_DB_PRIMARY_SERVICE) ? true : false;
   Uuid svc_uuid = service->uuid;
@@ -165,7 +165,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   log::info("");
 
   if (!p_reg) {
-    log::error("Invalid gatt_if={}", gatt_if);
+    log::error("Invalid app_id={}", app_id);
     return GATT_INTERNAL_ERROR;
   }
 
@@ -292,7 +292,7 @@ tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, in
   auto rit = lst_ptr->emplace(it);
 
   tGATT_SRV_LIST_ELEM& elem = *rit;
-  elem.gatt_if = gatt_if;
+  elem.app_id = app_id;
   elem.s_hdl = list.asgn_range.s_handle;
   elem.e_hdl = list.asgn_range.e_handle;
   elem.p_db = &list.svc_db;
@@ -341,10 +341,10 @@ static bool is_active_service(const Uuid& app_uuid128, uint16_t start_handle) {
   return false;
 }
 
-bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst) {
+bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
   log::verbose("");
 
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (p_reg == NULL) {
     log::error("Application not found");
     return false;
@@ -396,9 +396,9 @@ void GATTS_StopService(uint16_t service_handle) {
 
 tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                          uint8_t* p_val) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("");
@@ -486,9 +486,9 @@ static tGATT_STATUS GATTS_HandleMultipleValueNotification(
 tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handle, uint16_t val_len,
                                            uint8_t* p_val) {
   tGATT_VALUE notif;
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_NOTIF == TRUE)
   static uint8_t cached_tcb_idx = 0xFF;
@@ -573,9 +573,9 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
 
 tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS status,
                            tGATTS_RSP* p_msg) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
   log::verbose("conn_id=0x{:x}, trans_id=0x{:x}, status=0x{:x}", conn_id, trans_id,
@@ -594,7 +594,7 @@ tGATT_STATUS GATTS_SendRsp(tCONN_ID conn_id, uint32_t trans_id, tGATT_STATUS sta
   }
 
   /* Process App response */
-  return gatt_sr_process_app_rsp(*p_tcb, gatt_if, trans_id, sr_res_p->op_code, status, p_msg,
+  return gatt_sr_process_app_rsp(*p_tcb, app_id, trans_id, sr_res_p->op_code, status, p_msg,
                                  sr_res_p);
 }
 
@@ -635,10 +635,10 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t sta
 /******************************************************************************/
 
 tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (mtu < GATT_DEF_BLE_MTU_SIZE) ||
       (mtu > GATT_MAX_MTU_SIZE)) {
@@ -761,10 +761,10 @@ std::list<tCONN_ID> GATTC_GetAndRemoveListOfConnIdsWaitingForMtuRequest(
 
 tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_t start_handle,
                             uint16_t end_handle, const Uuid& uuid) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (disc_type >= GATT_DISC_MAX)) {
     log::error("Illegal param: disc_type={} conn_id=0x{:x}", disc_type, conn_id);
@@ -809,10 +809,10 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
 }
 
 tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM* p_read) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 #if (GATT_UPPER_TESTER_MULT_VARIABLE_LENGTH_READ == TRUE)
   static uint16_t cached_read_handle;
   static int cached_tcb_idx = -1;
@@ -906,10 +906,10 @@ tGATT_STATUS GATTC_Read(tCONN_ID conn_id, tGATT_READ_TYPE type, tGATT_READ_PARAM
 }
 
 tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p_write) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (p_write == NULL) ||
       ((type != GATT_WRITE) && (type != GATT_WRITE_PREPARE) && (type != GATT_WRITE_NO_RSP))) {
@@ -942,10 +942,10 @@ tGATT_STATUS GATTC_Write(tCONN_ID conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
 }
 
 tGATT_STATUS GATTC_ExecuteWrite(tCONN_ID conn_id, bool is_execute) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   log::verbose("conn_id=0x{:x}, is_execute={}", conn_id, is_execute);
 
@@ -1033,9 +1033,9 @@ void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
     }
     auto mtu_pref = p_reg->auto_mtu_enabled.find(remote_bda);
     if (mtu_pref != p_reg->auto_mtu_enabled.cend() && mtu_pref->second) {
-      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
       tGATT_STATUS status = GATTC_ConfigureMTU(conn_id, gatt_get_local_mtu());
-      log::verbose("set default MTU for the app: {}, status: {}", p_reg->gatt_if, status);
+      log::verbose("set default MTU for the app: {}, status: {}", p_reg->app_id, status);
       break;
     }
   }
@@ -1047,16 +1047,16 @@ void GATTC_SetDefaultMtu(const RawAddress& remote_bda) {
 /*                                                                            */
 /******************************************************************************/
 
-bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
+bool GATT_BR_Connect(AppId app_id, const RawAddress& bd_addr) {
   /* Make sure app is registered */
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
-    log::error("Unable to find registered app gatt_if={}", gatt_if);
+    log::error("Unable to find registered app app_id={}", app_id);
     return false;
   }
 
   if (bd_addr == RawAddress::kEmpty) {
-    log::error("Unsupported empty address, gatt_if={}", gatt_if);
+    log::error("Unsupported empty address, app_id={}", app_id);
     return false;
   }
 
@@ -1068,15 +1068,15 @@ bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
       /* need to complete the closing first */
       return false;
     }
-    log::debug("Already connected, reusing BR/EDR gatt_if={} address={}", gatt_if, bd_addr);
-    gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, false);
+    log::debug("Already connected, reusing BR/EDR app_id={} address={}", app_id, bd_addr);
+    gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, false);
     return true;
   }
 
-  log::debug("Starting BR/EDR connection gatt_if={} address={}", gatt_if, bd_addr);
+  log::debug("Starting BR/EDR connection app_id={} address={}", app_id, bd_addr);
   p_tcb = gatt_allocate_tcb_by_bdaddr(bd_addr, BT_TRANSPORT_BR_EDR);
   if (!p_tcb) {
-    log::error("Max TCB for gatt_if [ {}] reached.", p_reg->gatt_if);
+    log::error("Max TCB for app_id [ {}] reached.", p_reg->app_id);
     return false;
   }
 
@@ -1092,7 +1092,7 @@ bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
     return false;
   }
 
-  gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, false);
+  gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, false);
   return true;
 }
 
@@ -1104,11 +1104,11 @@ tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
 
-  log::info("gatt_if={}, remote_bda={}, transport={}", gatt_if, p_tcb->peer_bda, p_tcb->transport);
+  log::info("app_id={}, remote_bda={}, transport={}", app_id, p_tcb->peer_bda, p_tcb->transport);
 
-  gatt_update_app_use_link_flag(gatt_if, p_tcb, false, true);
+  gatt_update_app_use_link_flag(app_id, p_tcb, false, true);
 
   if (p_tcb->transport == BT_TRANSPORT_LE && p_tcb->app_hold_link.empty()) {
     bluetooth::metrics::LogMetricLeConnectionLifecycle(p_tcb->peer_bda, false /* is_connect */,
@@ -1117,10 +1117,10 @@ tGATT_STATUS GATT_Disconnect(tCONN_ID conn_id) {
   return GATT_SUCCESS;
 }
 
-bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+bool GATT_GetConnectionInfor(tCONN_ID conn_id, AppId* p_app_id, RawAddress& bd_addr,
                              tBT_TRANSPORT* p_transport) {
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  AppId app_id = gatt_get_app_id(conn_id);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   uint8_t tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
 
@@ -1131,19 +1131,19 @@ bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if, RawAddress& 
   }
 
   bd_addr = p_tcb->peer_bda;
-  *p_gatt_if = gatt_if;
+  *p_app_id = app_id;
   *p_transport = p_tcb->transport;
   return true;
 }
 
-bool GATT_GetConnIdIfConnected(tGATT_IF gatt_if, const RawAddress& bd_addr, tCONN_ID* p_conn_id,
+bool GATT_GetConnIdIfConnected(AppId app_id, const RawAddress& bd_addr, tCONN_ID* p_conn_id,
                                tBT_TRANSPORT transport) {
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, transport);
   bool status = false;
 
   if (p_reg && p_tcb && (gatt_get_ch_state(p_tcb) == GATT_CH_OPEN)) {
-    *p_conn_id = gatt_create_conn_id(p_tcb->tcb_idx, gatt_if);
+    *p_conn_id = gatt_create_conn_id(p_tcb->tcb_idx, app_id);
     status = true;
   }
 

@@ -89,11 +89,11 @@ class DefaultScanningCallback : public ::ScanningCallbacks {
   void OnTrackAdvFoundLost(AdvertisingTrackInfo /* advertising_track_info */) override {
     LogUnused();
   }
-  void OnBatchScanReports(int /* client_if */, int /* status */, int /* report_format */,
+  void OnBatchScanReports(int /* app_id */, int /* status */, int /* report_format */,
                           int /* num_records */, std::vector<uint8_t> /* data */) override {
     LogUnused();
   }
-  void OnBatchScanThresholdCrossed(int /* client_if */) override { LogUnused(); }
+  void OnBatchScanThresholdCrossed(int /* app_id */) override { LogUnused(); }
   void OnPeriodicSyncStarted(int /* reg_id */, uint8_t /* status */, uint16_t /* sync_handle */,
                              uint8_t /* advertising_sid */, uint8_t /* address_type */,
                              RawAddress /* address */, uint8_t /* phy */,
@@ -177,16 +177,16 @@ void BleScannerInterfaceImpl::Scan(bool start) {
 }
 /** Setup scan filter params */
 void BleScannerInterfaceImpl::ScanFilterParamSetup(
-        uint8_t client_if, uint8_t action, uint8_t filter_index,
+        uint8_t app_id, uint8_t action, uint8_t filter_index,
         std::unique_ptr<btgatt_filt_param_setup_t> filt_param, FilterParamSetupCallback cb) {
-  log::info("in shim layer, clientIf={}", client_if);
+  log::info("in shim layer, clientIf={}", app_id);
 
   auto apcf_action = static_cast<bluetooth::hci::ApcfAction>(action);
   bluetooth::hci::AdvertisingFilterParameter advertising_filter_parameter;
 
   if (filt_param != nullptr) {
     if (filt_param && filt_param->dely_mode == 1 && apcf_action == hci::ApcfAction::ADD) {
-      bluetooth::shim::GetScanning()->TrackAdvertiser(filter_index, client_if);
+      bluetooth::shim::GetScanning()->TrackAdvertiser(filter_index, app_id);
     }
     advertising_filter_parameter.feature_selection = filt_param->feat_seln;
     advertising_filter_parameter.list_logic_type = filt_param->list_logic_type;
@@ -344,12 +344,12 @@ void BleScannerInterfaceImpl::SetScanParameters(uint8_t scan_type, int scanner_i
 }
 
 /* Configure the batchscan storage */
-void BleScannerInterfaceImpl::BatchScanConfigStorage(int client_if, int batch_scan_full_max,
+void BleScannerInterfaceImpl::BatchScanConfigStorage(int app_id, int batch_scan_full_max,
                                                      int batch_scan_trunc_max,
                                                      int batch_scan_notify_threshold, Callback cb) {
   log::info("in shim layer");
   bluetooth::shim::GetScanning()->BatchScanConfigStorage(batch_scan_full_max, batch_scan_trunc_max,
-                                                         batch_scan_notify_threshold, client_if);
+                                                         batch_scan_notify_threshold, app_id);
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
 
@@ -372,17 +372,17 @@ void BleScannerInterfaceImpl::BatchScanDisable(Callback cb) {
 }
 
 /* Read out batchscan reports */
-void BleScannerInterfaceImpl::BatchScanReadReports(int client_if, int scan_mode) {
+void BleScannerInterfaceImpl::BatchScanReadReports(int app_id, int scan_mode) {
   log::info("in shim layer");
   auto batch_scan_mode = static_cast<bluetooth::hci::BatchScanMode>(scan_mode);
-  auto scanner_id = static_cast<bluetooth::hci::ScannerId>(client_if);
+  auto scanner_id = static_cast<bluetooth::hci::ScannerId>(app_id);
   bluetooth::shim::GetScanning()->BatchScanReadReport(scanner_id, batch_scan_mode);
 }
 
 void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
                                         tBLE_ADDR_TYPE address_type, uint16_t skip,
-                                        uint16_t timeout, int reg_id, uint8_t client_id) {
-  log::info("in shim layer, client_id={}", client_id);
+                                        uint16_t timeout, int reg_id, uint8_t app_id) {
+  log::info("in shim layer, app_id={}", app_id);
   if (!is_ble_addr_type_valid(address_type)) {
     address_type = BLE_ADDR_RANDOM;
   }
@@ -392,7 +392,7 @@ void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
   }
   btm_random_pseudo_to_identity_addr(&address, &address_type);
   address_type &= ~BLE_ADDR_TYPE_ID_BIT;
-  periodic_sync_reg_id_to_client_map_[reg_id] = client_id;
+  periodic_sync_reg_id_to_client_map_[reg_id] = app_id;
   bluetooth::shim::GetScanning()->StartSync(sid, ToAddressWithType(address, address_type), skip,
                                             timeout, reg_id);
 }
@@ -452,10 +452,10 @@ void BleScannerInterfaceImpl::RegisterCallbacks(ScanningCallbacks* callbacks) {
 }
 
 void BleScannerInterfaceImpl::RegisterCallbacksNative(ScanningCallbacks* callbacks,
-                                                      uint8_t client_id) {
-  log::info("in shim layer, client_id={}", client_id);
+                                                      uint8_t app_id) {
+  log::info("in shim layer, app_id={}", app_id);
   if (callbacks) {
-    native_client_to_callbacks_map_[client_id] = callbacks;
+    native_client_to_callbacks_map_[app_id] = callbacks;
   }
 }
 
@@ -558,16 +558,16 @@ void BleScannerInterfaceImpl::OnTrackAdvFoundLost(
                                   base::Unretained(scanning_callbacks_), track_info));
 }
 
-void BleScannerInterfaceImpl::OnBatchScanReports(int client_if, int status, int report_format,
+void BleScannerInterfaceImpl::OnBatchScanReports(int app_id, int status, int report_format,
                                                  int num_records, std::vector<uint8_t> data) {
   do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBatchScanReports,
-                                  base::Unretained(scanning_callbacks_), client_if, status,
+                                  base::Unretained(scanning_callbacks_), app_id, status,
                                   report_format, num_records, data));
 }
 
-void BleScannerInterfaceImpl::OnBatchScanThresholdCrossed(int client_if) {
+void BleScannerInterfaceImpl::OnBatchScanThresholdCrossed(int app_id) {
   do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBatchScanThresholdCrossed,
-                                  base::Unretained(scanning_callbacks_), client_if));
+                                  base::Unretained(scanning_callbacks_), app_id));
 }
 
 void BleScannerInterfaceImpl::OnPeriodicSyncStarted(
@@ -581,19 +581,19 @@ void BleScannerInterfaceImpl::OnPeriodicSyncStarted(
 
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
     if (periodic_sync_reg_id_to_client_map_.count(reg_id)) {
-      uint8_t client_id = periodic_sync_reg_id_to_client_map_[reg_id];
+      uint8_t app_id = periodic_sync_reg_id_to_client_map_[reg_id];
       periodic_sync_reg_id_to_client_map_.erase(reg_id);
 
       if (status == 0) {  // Success
-        periodic_sync_handle_to_client_map_[sync_handle] = client_id;
+        periodic_sync_handle_to_client_map_[sync_handle] = app_id;
       }
 
-      if (native_client_to_callbacks_map_.count(client_id)) {
-        do_in_jni_thread(
-                base::BindOnce(&ScanningCallbacks::OnPeriodicSyncStarted,
-                               base::Unretained(native_client_to_callbacks_map_[client_id]), reg_id,
-                               status, sync_handle, advertising_sid,
-                               static_cast<int>(ble_addr_type), raw_address, phy, interval));
+      if (native_client_to_callbacks_map_.count(app_id)) {
+        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncStarted,
+                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        reg_id, status, sync_handle, advertising_sid,
+                                        static_cast<int>(ble_addr_type), raw_address, phy,
+                                        interval));
       }
       return;
     }
@@ -611,12 +611,11 @@ void BleScannerInterfaceImpl::OnPeriodicSyncReport(uint16_t sync_handle, int8_t 
                                                    std::vector<uint8_t> data) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
     if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t client_id = periodic_sync_handle_to_client_map_[sync_handle];
-      if (native_client_to_callbacks_map_.count(client_id)) {
-        do_in_jni_thread(
-                base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
-                               base::Unretained(native_client_to_callbacks_map_[client_id]),
-                               sync_handle, tx_power, rssi, status, data));
+      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
+      if (native_client_to_callbacks_map_.count(app_id)) {
+        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
+                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        sync_handle, tx_power, rssi, status, data));
       }
       return;
     }
@@ -631,13 +630,13 @@ void BleScannerInterfaceImpl::OnPeriodicSyncReport(uint16_t sync_handle, int8_t 
 void BleScannerInterfaceImpl::OnPeriodicSyncLost(uint16_t sync_handle) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
     if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t client_id = periodic_sync_handle_to_client_map_[sync_handle];
+      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
       periodic_sync_handle_to_client_map_.erase(sync_handle);
 
-      if (native_client_to_callbacks_map_.count(client_id)) {
-        do_in_jni_thread(base::BindOnce(
-                &ScanningCallbacks::OnPeriodicSyncLost,
-                base::Unretained(native_client_to_callbacks_map_[client_id]), sync_handle));
+      if (native_client_to_callbacks_map_.count(app_id)) {
+        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncLost,
+                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        sync_handle));
       }
       return;
     }
@@ -658,12 +657,11 @@ void BleScannerInterfaceImpl::OnPeriodicSyncTransferred(int pa_source, uint8_t s
 void BleScannerInterfaceImpl::OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
     if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t client_id = periodic_sync_handle_to_client_map_[sync_handle];
-      if (native_client_to_callbacks_map_.count(client_id)) {
-        do_in_jni_thread(
-                base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
-                               base::Unretained(native_client_to_callbacks_map_[client_id]),
-                               sync_handle, encrypted));
+      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
+      if (native_client_to_callbacks_map_.count(app_id)) {
+        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
+                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        sync_handle, encrypted));
       }
       return;
     }

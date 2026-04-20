@@ -37,11 +37,11 @@ BtStatus do_in_jni_thread(base::OnceClosure task);
 
 namespace {
 std::optional<RawAddress> AddressOfConnection(uint16_t conn_id) {
-  tGATT_IF gatt_if;
+  AppId app_id;
   RawAddress remote_bda;
   tBT_TRANSPORT transport;
   auto valid =
-          GATT_GetConnectionInfor(static_cast<tCONN_ID>(conn_id), &gatt_if, remote_bda, &transport);
+          GATT_GetConnectionInfor(static_cast<tCONN_ID>(conn_id), &app_id, remote_bda, &transport);
   if (!valid) {
     return std::nullopt;
   }

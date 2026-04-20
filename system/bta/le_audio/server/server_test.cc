@@ -103,7 +103,7 @@ public:
   MOCK_METHOD(void, SetPeriodicAdvertisingEnable,
               (int advertiser_id, bool enable, bool include_adi, StatusCallback cb));
   MOCK_METHOD(void, RegisterCallbacks, (AdvertisingCallbacks * callbacks));
-  MOCK_METHOD(void, RegisterCallbacksNative, (AdvertisingCallbacks * callbacks, uint8_t client_id));
+  MOCK_METHOD((void), RegisterCallbacksNative, (AdvertisingCallbacks * callbacks, uint8_t app_id));
 };
 MockBleAdvertiserInterface* mock_ble_advertiser_interface_;
 BleAdvertiserInterface* get_ble_advertiser_instance() { return mock_ble_advertiser_interface_; }

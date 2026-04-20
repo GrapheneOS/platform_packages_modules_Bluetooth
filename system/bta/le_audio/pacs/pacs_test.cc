@@ -145,7 +145,7 @@ class PacsTests : public PacsTestsBase {
 public:
   const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
-  tGATT_IF server_if_;
+  AppId server_if_;
 
   uint32_t gatt_trans_id_ = 0x00000001;
   Pacs::ServiceDescriptor svc_desc_;
@@ -240,18 +240,17 @@ protected:
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
-            .WillOnce(DoAll(
-                    SaveArg<0>(&server_if_),
-                    [this](tGATT_IF /*server_if*/, std::vector<btgatt_db_element_t>* service) {
-                      // Assign some ATT handles
-                      uint16_t handle_idx = 0x2000;
-                      for (auto& el : *service) {
-                        el.attribute_handle = handle_idx++;
-                      }
-                      service_db_ = *service;  // Store for using it by mock GATT layer
-                      return service->empty() ? tGATT_STATUS::GATT_ERROR
-                                              : tGATT_STATUS::GATT_SERVICE_STARTED;
-                    }));
+            .WillOnce(DoAll(SaveArg<0>(&server_if_),
+                            [this](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
+                              // Assign some ATT handles
+                              uint16_t handle_idx = 0x2000;
+                              for (auto& el : *service) {
+                                el.attribute_handle = handle_idx++;
+                              }
+                              service_db_ = *service;  // Store for using it by mock GATT layer
+                              return service->empty() ? tGATT_STATUS::GATT_ERROR
+                                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
+                            }));
 
     // Register GATT service instance providing the service descriptor
     EXPECT_CALL(pac_callbacks_, OnPacsRegistered());
@@ -494,7 +493,7 @@ public:
 
 class PacsRegistrationFailureTests : public PacsTestsBase {
 public:
-  tGATT_IF server_if_ = 0xDE;
+  AppId server_if_ = 0xDE;
 
   virtual void SetUp(void) override {
     PacsTestsBase::SetUp();
@@ -1435,7 +1434,7 @@ TEST_F(PacsRegistrationFailureTests, AddServiceFailsDeathTest) {
 class PacsCustomDescriptorTests : public PacsTestsBase {
 protected:
   const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
-  tGATT_IF server_if_ = 0xDE;
+  AppId server_if_ = 0xDE;
 
   void SetUp() override {
     PacsTestsBase::SetUp();
@@ -1454,31 +1453,31 @@ TEST_F(PacsCustomDescriptorTests, RegisterGattServiceWithSourcePacsOnly) {
 
   // Mock GATT service registration success
   EXPECT_CALL(gatt_server_interface_, AddService(server_if_, _))
-          .WillOnce([](tGATT_IF /*server_if*/,
-                       std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
-            // Verify that no Sink PAC characteristics were added, but Source are there
-            bool source_pac_found = false;
-            bool source_loc_found = false;
-            for (const auto& el : *service) {
-              EXPECT_NE(el.uuid, uuid::kSinkPublishedAudioCapabilityCharacteristicUuid);
-              EXPECT_NE(el.uuid, uuid::kSinkAudioLocationCharacteristicUuid);
-              if (el.uuid == uuid::kSourcePublishedAudioCapabilityCharacteristicUuid) {
-                source_pac_found = true;
-              }
-              if (el.uuid == uuid::kSourceAudioLocationCharacteristicUuid) {
-                source_loc_found = true;
-              }
-            }
-            EXPECT_TRUE(source_pac_found);
-            EXPECT_TRUE(source_loc_found);
+          .WillOnce(
+                  [](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
+                    // Verify that no Sink PAC characteristics were added, but Source are there
+                    bool source_pac_found = false;
+                    bool source_loc_found = false;
+                    for (const auto& el : *service) {
+                      EXPECT_NE(el.uuid, uuid::kSinkPublishedAudioCapabilityCharacteristicUuid);
+                      EXPECT_NE(el.uuid, uuid::kSinkAudioLocationCharacteristicUuid);
+                      if (el.uuid == uuid::kSourcePublishedAudioCapabilityCharacteristicUuid) {
+                        source_pac_found = true;
+                      }
+                      if (el.uuid == uuid::kSourceAudioLocationCharacteristicUuid) {
+                        source_loc_found = true;
+                      }
+                    }
+                    EXPECT_TRUE(source_pac_found);
+                    EXPECT_TRUE(source_loc_found);
 
-            // Assign some dummy handles
-            uint16_t handle_idx = 0x2000;
-            for (auto& el : *service) {
-              el.attribute_handle = handle_idx++;
-            }
-            return GATT_SERVICE_STARTED;
-          });
+                    // Assign some dummy handles
+                    uint16_t handle_idx = 0x2000;
+                    for (auto& el : *service) {
+                      el.attribute_handle = handle_idx++;
+                    }
+                    return GATT_SERVICE_STARTED;
+                  });
 
   // Register GATT service instance
   EXPECT_CALL(pac_callbacks_, OnPacsRegistered());
@@ -1493,7 +1492,7 @@ TEST_F(PacsCustomDescriptorTests, RegisterGattServiceWithSinkPacsOnly) {
 
   // Mock GATT service registration success
   EXPECT_CALL(gatt_server_interface_, AddService(server_if_, _))
-          .WillOnce([](tGATT_IF, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
+          .WillOnce([](AppId, std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
             // Verify that no Source PAC characteristics were added, but Sink are there
             bool sink_pac_found = false;
             bool sink_loc_found = false;

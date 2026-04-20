@@ -319,7 +319,7 @@ static void btgattc_write_descriptor_cb(int conn_id, int status, uint16_t handle
                                jb.get());
 }
 
-static void btgattc_remote_rssi_cb(int client_if, const RawAddress& bda, int rssi, int status) {
+static void btgattc_remote_rssi_cb(int app_id, const RawAddress& bda, int rssi, int status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
@@ -328,8 +328,8 @@ static void btgattc_remote_rssi_cb(int client_if, const RawAddress& bda, int rss
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
 
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onReadRemoteRssi, client_if, address.get(),
-                               rssi, status);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onReadRemoteRssi, app_id, address.get(), rssi,
+                               status);
 }
 
 static void btgattc_configure_mtu_cb(int conn_id, int status, int mtu) {
@@ -518,18 +518,18 @@ static const btgatt_client_callbacks_t sGattClientCallbacks = {
  * BTA server callbacks
  */
 
-static void btgatts_register_app_cb(int status, int server_if, const Uuid& uuid) {
+static void btgatts_register_app_cb(int status, int app_id, const Uuid& uuid) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
-  sPrivateGattServerManager->OpenServer(server_if);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerRegistered, status, server_if,
-                               uuid.msb(), uuid.lsb());
+  sPrivateGattServerManager->OpenServer(app_id);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerRegistered, status, app_id, uuid.msb(),
+                               uuid.lsb());
 }
 
-static void btgatts_connection_cb(int conn_id, int server_if, int transport, int connected,
+static void btgatts_connection_cb(int conn_id, int app_id, int transport, int connected,
                                   const RawAddress& bda) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -539,10 +539,10 @@ static void btgatts_connection_cb(int conn_id, int server_if, int transport, int
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
   sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientConnected, address.get(), transport,
-                               connected, conn_id, server_if);
+                               connected, conn_id, app_id);
 }
 
-static void btgatts_service_added_cb(int status, int server_if, const btgatt_db_element_t* service,
+static void btgatts_service_added_cb(int status, int app_id, const btgatt_db_element_t* service,
                                      size_t service_count) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -560,7 +560,7 @@ static void btgatts_service_added_cb(int status, int server_if, const btgatt_db_
               curr_service.attribute_handle, curr_service.properties,
               curr_service.extended_properties, curr_service.permissions});
     }
-    sPrivateGattServerManager->AddService(server_if, std::move(service_records));
+    sPrivateGattServerManager->AddService(app_id, std::move(service_records));
   }
 
   jclass arrayListclazz = sCallbackEnv->FindClass("java/util/ArrayList");
@@ -571,19 +571,17 @@ static void btgatts_service_added_cb(int status, int server_if, const btgatt_db_
   jobject arrayPtr = array.get();
   fillGattDbElementArray(sCallbackEnv.get(), &arrayPtr, service, service_count);
 
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceAdded, status, server_if,
-                               array.get());
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceAdded, status, app_id, array.get());
 }
 
-static void btgatts_service_deleted_cb(int status, int server_if, int srvc_handle) {
+static void btgatts_service_deleted_cb(int status, int app_id, int srvc_handle) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
-  sPrivateGattServerManager->RemoveService(server_if, srvc_handle);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceDeleted, status, server_if,
-                               srvc_handle);
+  sPrivateGattServerManager->RemoveService(app_id, srvc_handle);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServiceDeleted, status, app_id, srvc_handle);
 }
 
 static void btgatts_request_read_characteristic_cb(int conn_id, int trans_id, const RawAddress& bda,
@@ -1257,7 +1255,7 @@ static void gattClientConfigureMTUNative(JNIEnv* /* env */, jobject /* object */
 }
 
 static void gattConnectionParameterUpdateNative(JNIEnv* env, jobject /* object */,
-                                                jint /* client_if */, jstring address,
+                                                jint /* app_id */, jstring address,
                                                 jint min_interval, jint max_interval, jint latency,
                                                 jint timeout, jint min_ce_len, jint max_ce_len) {
   if (!sGattIf) {
@@ -1268,7 +1266,7 @@ static void gattConnectionParameterUpdateNative(JNIEnv* env, jobject /* object *
                                          (uint16_t)max_ce_len);
 }
 
-static int gattSubrateRequestNative(JNIEnv* env, jobject /* object */, jint /* client_if */,
+static int gattSubrateRequestNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
                                     jstring address, jint subrate_min, jint subrate_max,
                                     jint max_latency, jint cont_num, jint sup_timeout) {
   if (!sGattIf) {
@@ -1288,19 +1286,19 @@ static int gattSubrateRequestNative(JNIEnv* env, jobject /* object */, jint /* c
   return 0;  // BluetoothStatusCodes.SUCCESS
 }
 
-static int gattSubrateModeRequestNative(JNIEnv* env, jobject /* object */, jint client_if,
+static int gattSubrateModeRequestNative(JNIEnv* env, jobject /* object */, jint app_id,
                                         jstring address, jint subrate_mode) {
   if (!sGattIf) {
     return 1;  // BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED
   }
   // TODO does bt_status_t align with BluetoothStatusCodes ?
   if (com_android_bluetooth_flags_gatt_return_unsupported_when_not_support_subrating()) {
-    BtStatus status = sGattIf->client->subrate_mode_request(
-        client_if, str2addr(env, address), subrate_mode);
+    BtStatus status =
+            sGattIf->client->subrate_mode_request(app_id, str2addr(env, address), subrate_mode);
     // BluetoothStatusCodes.FEATURE_NOT_SUPPORTED
     if (status.code() == UNSUPPORTED) return 11;
   } else {
-    sGattIf->client->subrate_mode_request(client_if, str2addr(env, address), subrate_mode);
+    sGattIf->client->subrate_mode_request(app_id, str2addr(env, address), subrate_mode);
   }
   return 0;  // BluetoothStatusCodes.SUCCESS
 }
@@ -1327,15 +1325,14 @@ static void gattServerUnregisterAppNative(JNIEnv* /* env */, jobject /* object *
   sGattIf->server->unregister_server(serverIf);
 }
 
-static void gattServerConnectNative(JNIEnv* env, jobject /* object */, jint server_if,
-                                    jstring address, jint addr_type, jboolean is_direct,
-                                    jint transport) {
+static void gattServerConnectNative(JNIEnv* env, jobject /* object */, jint app_id, jstring address,
+                                    jint addr_type, jboolean is_direct, jint transport) {
   if (!sGattIf) {
     return;
   }
 
   RawAddress bd_addr = str2addr(env, address);
-  sGattIf->server->connect(server_if, bd_addr, addr_type, is_direct, transport);
+  sGattIf->server->connect(app_id, bd_addr, addr_type, is_direct, transport);
 }
 
 static void gattServerDisconnectNative(JNIEnv* env, jobject /* object */, jint serverIf,
@@ -1448,25 +1445,25 @@ static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,
   return db;
 }
 
-static void gattServerAddServiceNative(JNIEnv* env, jobject /* object */, jint server_if,
+static void gattServerAddServiceNative(JNIEnv* env, jobject /* object */, jint app_id,
                                        jobject gatt_db_elements) {
   if (!sGattIf) {
     return;
   }
 
   std::vector<btgatt_db_element_t> db = convertToDbElementsVector(env, gatt_db_elements);
-  sGattIf->server->add_service(server_if, db.data(), db.size());
+  sGattIf->server->add_service(app_id, db.data(), db.size());
 }
 
-static void gattServerDeleteServiceNative(JNIEnv* /* env */, jobject /* object */, jint server_if,
+static void gattServerDeleteServiceNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                           jint svc_handle) {
   if (!sGattIf) {
     return;
   }
-  sGattIf->server->delete_service(server_if, svc_handle);
+  sGattIf->server->delete_service(app_id, svc_handle);
 }
 
-static void gattServerSendIndicationNative(JNIEnv* env, jobject /* object */, jint server_if,
+static void gattServerSendIndicationNative(JNIEnv* env, jobject /* object */, jint app_id,
                                            jint attr_handle, jint conn_id, jbyteArray val) {
   if (!sGattIf) {
     return;
@@ -1477,16 +1474,16 @@ static void gattServerSendIndicationNative(JNIEnv* env, jobject /* object */, ji
 
   if (sPrivateGattServerManager->IsConnectionIsolated(conn_id)) {
     auto data = ::rust::Slice<const uint8_t>((uint8_t*)array, val_len);
-    sPrivateGattServerManager->SendIndication(server_if, attr_handle, conn_id, data);
+    sPrivateGattServerManager->SendIndication(app_id, attr_handle, conn_id, data);
   } else {
-    sGattIf->server->send_indication(server_if, attr_handle, conn_id,
+    sGattIf->server->send_indication(app_id, attr_handle, conn_id,
                                      /*confirm*/ 1, (uint8_t*)array, val_len);
   }
 
   env->ReleaseByteArrayElements(val, array, JNI_ABORT);
 }
 
-static void gattServerSendNotificationNative(JNIEnv* env, jobject /* object */, jint server_if,
+static void gattServerSendNotificationNative(JNIEnv* env, jobject /* object */, jint app_id,
                                              jint attr_handle, jint conn_id, jbyteArray val) {
   if (!sGattIf) {
     return;
@@ -1495,13 +1492,13 @@ static void gattServerSendNotificationNative(JNIEnv* env, jobject /* object */, 
   jbyte* array = env->GetByteArrayElements(val, 0);
   int val_len = env->GetArrayLength(val);
 
-  sGattIf->server->send_indication(server_if, attr_handle, conn_id,
+  sGattIf->server->send_indication(app_id, attr_handle, conn_id,
                                    /*confirm*/ 0, (uint8_t*)array, val_len);
 
   env->ReleaseByteArrayElements(val, array, JNI_ABORT);
 }
 
-static void gattServerSendResponseNative(JNIEnv* env, jobject /* object */, jint server_if,
+static void gattServerSendResponseNative(JNIEnv* env, jobject /* object */, jint app_id,
                                          jint conn_id, jint trans_id, jint status, jint handle,
                                          jint offset, jbyteArray val, jint auth_req) {
   if (!sGattIf) {
@@ -1532,7 +1529,7 @@ static void gattServerSendResponseNative(JNIEnv* env, jobject /* object */, jint
 
   if (sPrivateGattServerManager->IsConnectionIsolated(conn_id)) {
     auto data = ::rust::Slice<const uint8_t>(response.attr_value.value, response.attr_value.len);
-    sPrivateGattServerManager->SendResponse(server_if, conn_id, trans_id, status, data);
+    sPrivateGattServerManager->SendResponse(app_id, conn_id, trans_id, status, data);
   } else {
     sGattIf->server->send_response(conn_id, trans_id, status, response);
   }
@@ -1675,13 +1672,13 @@ static PeriodicAdvertisingParameters parsePeriodicParams(JNIEnv* env, jobject i)
   return p;
 }
 
-static void ble_advertising_set_started_cb(int /*reg_id*/, int server_if, uint8_t advertiser_id,
+static void ble_advertising_set_started_cb(int /*reg_id*/, int app_id, uint8_t advertiser_id,
                                            int8_t /*tx_power*/, uint8_t status) {
-  // tie advertiser ID to server_if, once the advertisement has started
-  if (status == 0 /* AdvertisingCallback::AdvertisingStatus::SUCCESS */ && server_if != 0) {
+  // tie advertiser ID to app_id, once the advertisement has started
+  if (status == 0 /* AdvertisingCallback::AdvertisingStatus::SUCCESS */ && app_id != 0) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     if (sPrivateGattServerManager) {
-      sPrivateGattServerManager->AssociateServerWithAdvertiser(server_if, advertiser_id);
+      sPrivateGattServerManager->AssociateServerWithAdvertiser(app_id, advertiser_id);
     }
   }
 }
@@ -1700,7 +1697,7 @@ static void startAdvertisingSetNative(JNIEnv* env, jobject /* object */, jobject
                                       jbyteArray adv_data, jbyteArray scan_resp,
                                       jobject periodic_parameters, jbyteArray periodic_data,
                                       jint duration, jint maxExtAdvEvents, jint reg_id,
-                                      jint server_if) {
+                                      jint app_id) {
   if (!sGattIf) {
     return;
   }
@@ -1726,7 +1723,7 @@ static void startAdvertisingSetNative(JNIEnv* env, jobject /* object */, jobject
 
   sGattIf->advertiser->StartAdvertisingSet(
           kAdvertiserClientIdJni, reg_id,
-          base::Bind(&ble_advertising_set_started_cb, reg_id, server_if), params, data_vec,
+          base::Bind(&ble_advertising_set_started_cb, reg_id, app_id), params, data_vec,
           scan_resp_vec, periodicParams, periodic_data_vec, duration, maxExtAdvEvents,
           base::Bind(ble_advertising_set_timeout_cb));
 }

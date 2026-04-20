@@ -93,7 +93,7 @@ static stack::tGATT_REQ_CBACK gatt_profile_req_cback = {
         .conf_cb = gatt_conf_cback,
 };
 
-static void gatt_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON reason,
                                tBT_TRANSPORT transport);
 static void gatt_disc_res_cback(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type,
@@ -141,18 +141,18 @@ static stack::tGATT_CBACK gatt_profile_cback = {
  ******************************************************************************/
 tCONN_ID gatt_profile_find_conn_id_by_bd_addr(const RawAddress& remote_bda) {
   tCONN_ID conn_id = GATT_INVALID_CONN_ID;
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
     log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+            "Unable to get GATT connection id if connected peer:{} app_id:{} "
             "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+            remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
   if (conn_id == GATT_INVALID_CONN_ID) {
-    if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_BR_EDR)) {
+    if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_BR_EDR)) {
       log::warn(
-              "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+              "Unable to get GATT connection id if connected peer:{} app_id:{} "
               "transport:{}",
-              remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_BR_EDR));
+              remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_BR_EDR));
     }
   }
   return conn_id;
@@ -386,7 +386,7 @@ static void gatt_write_characteristic_or_descriptor_cback(tCONN_ID conn_id, uint
  * Returns          void
  *
  ******************************************************************************/
-static void gatt_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void gatt_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON /* reason */,
                                tBT_TRANSPORT transport) {
   log::verbose("from {} connected: {}, conn_id: 0x{:x}", bda, connected, conn_id);
@@ -431,7 +431,7 @@ void gatt_profile_db_init(void) {
   OngoingOps.clear();
 
   /* Create a GATT profile service */
-  gatt_cb.gatt_if =
+  gatt_cb.app_id =
           stack::appRegister(Uuid::From128BitBE(tmp), "GattProfileDb", &gatt_profile_cback, false);
 
   Uuid service_uuid = Uuid::From16Bit(UUID_SERVCLASS_GATT_SERVER);
@@ -482,8 +482,8 @@ void gatt_profile_db_init(void) {
   database_hash_char.permissions = GATT_PERM_READ;
   service.push_back(database_hash_char);
 
-  if (GATTS_AddService(gatt_cb.gatt_if, service.data(), service.size()) != GATT_SERVICE_STARTED) {
-    log::warn("Unable to add GATT server service gatt_if:{}", gatt_cb.gatt_if);
+  if (GATTS_AddService(gatt_cb.app_id, service.data(), service.size()) != GATT_SERVICE_STARTED) {
+    log::warn("Unable to add GATT server service app_id:{}", gatt_cb.app_id);
   }
 
   gatt_cb.handle_of_h_r = service[1].attribute_handle;
@@ -496,7 +496,7 @@ void gatt_profile_db_init(void) {
   gatt_cb.gatt_cl_supported_feat_mask |= BLE_GATT_CL_ANDROID_SUP_FEAT;
   gatt_cb.gatt_cl_supported_feat_mask |= BLE_GATT_CL_SUP_FEAT_CACHING_BITMASK;
 
-  log::verbose("gatt_if={} EATT supported", gatt_cb.gatt_if);
+  log::verbose("app_id={} EATT supported", gatt_cb.app_id);
 }
 
 /*******************************************************************************
@@ -803,23 +803,23 @@ void GATT_LE_ConfigServiceChangeCCC(const RawAddress& remote_bda, bool /* enable
     return;
   }
 
-  if (GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
+  if (GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
     p_clcb->connected = true;
   } else {
     log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+            "Unable to get GATT connection id if connected peer:{} app_id:{} "
             "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+            remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   /* hold the link here */
-  if (!stack::leConnectionConnect(gatt_cb.gatt_if, remote_bda, BLE_ADDR_PUBLIC,
+  if (!stack::leConnectionConnect(gatt_cb.app_id, remote_bda, BLE_ADDR_PUBLIC,
                                   BTM_BLE_OPPORTUNISTIC, 0, false,
                                   com_android_bluetooth_flags_gatt_conn_settings())) {
     log::warn(
-            "Unable to connect GATT client gatt_if:{} peer:{} transport:{} "
+            "Unable to connect GATT client app_id:{} peer:{} transport:{} "
             "connection_type:{}",
-            gatt_cb.gatt_if, remote_bda, bt_transport_text(BT_TRANSPORT_LE),
+            gatt_cb.app_id, remote_bda, bt_transport_text(BT_TRANSPORT_LE),
             "BTM_BLE_OPPORTUNISTIC");
   }
   p_clcb->ccc_stage = GATT_SVC_CHANGED_CONNECTING;
@@ -938,11 +938,11 @@ bool gatt_cl_read_sr_supp_feat_req(const RawAddress& peer_bda,
 
   log::verbose("BDA: {} read gatt supported features", peer_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
     log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+            "Unable to get GATT connection id if connected peer:{} app_id:{} "
             "transport:{}",
-            peer_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+            peer_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   if (conn_id == GATT_INVALID_CONN_ID) {
@@ -989,11 +989,11 @@ bool gatt_cl_read_sirk_req(const RawAddress& peer_bda,
 
   log::debug("BDA: {}, read SIRK", peer_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
     log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+            "Unable to get GATT connection id if connected peer:{} app_id:{} "
             "transport:{}",
-            peer_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+            peer_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
   if (conn_id == GATT_INVALID_CONN_ID) {
     return false;
@@ -1032,11 +1032,11 @@ bool gatt_profile_get_eatt_support(const RawAddress& remote_bda) {
 
   log::verbose("BDA: {} read GATT support", remote_bda);
 
-  if (!GATT_GetConnIdIfConnected(gatt_cb.gatt_if, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, remote_bda, &conn_id, BT_TRANSPORT_LE)) {
     log::warn(
-            "Unable to get GATT connection id if connected peer:{} gatt_if:{} "
+            "Unable to get GATT connection id if connected peer:{} app_id:{} "
             "transport:{}",
-            remote_bda, gatt_cb.gatt_if, bt_transport_text(BT_TRANSPORT_LE));
+            remote_bda, gatt_cb.app_id, bt_transport_text(BT_TRANSPORT_LE));
   }
 
   /* This read is important only when connected */

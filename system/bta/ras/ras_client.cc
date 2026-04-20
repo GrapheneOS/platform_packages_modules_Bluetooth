@@ -162,13 +162,13 @@ public:
       return;
     }
 
-    gatt_if_ =
+    app_id_ =
             BTA_GATTC_AppRegister("ranging_service", &ras_gattc_callbacks, false /*eatt_support*/);
-    if (gatt_if_ == stack::GATT_IF_INVALID) {
+    if (app_id_ == stack::APP_ID_INVALID) {
       bluetooth::log::fatal("Can't start Gatt client for Ranging Service");
       return;
     }
-    log::info("Initialize, client_id {}", gatt_if_);
+    log::info("Initialize, app_id {}", app_id_);
   }
 
   void RegisterCallbacks(bluetooth::ras::RasClientCallbacks* callbacks) { callbacks_ = callbacks; }
@@ -197,7 +197,7 @@ public:
                               tracker->vendor_specific_characteristics_, tracker->conn_interval_);
       return;
     }
-    BTA_GATTC_Open(gatt_if_, ble_bd_addr.bda, BTM_BLE_OPPORTUNISTIC);
+    BTA_GATTC_Open(app_id_, ble_bd_addr.bda, BTM_BLE_OPPORTUNISTIC);
   }
 
   void SendVendorSpecificReply(
@@ -640,7 +640,7 @@ public:
       return false;
     }
 
-    tGATT_STATUS register_status = BTA_GATTC_RegisterForNotifications(gatt_if_, tracker->address_,
+    tGATT_STATUS register_status = BTA_GATTC_RegisterForNotifications(app_id_, tracker->address_,
                                                                       characteristic->value_handle);
     if (register_status != GATT_SUCCESS) {
       log::error("Fail to register, {}", gatt_status_text(register_status));
@@ -680,7 +680,7 @@ public:
     }
 
     tGATT_STATUS register_status = BTA_GATTC_DeregisterForNotifications(
-            gatt_if_, tracker->address_, characteristic->value_handle);
+            app_id_, tracker->address_, characteristic->value_handle);
     if (register_status != GATT_SUCCESS) {
       log::error("Fail to deregister, {}", gatt_status_text(register_status));
       return;
@@ -970,7 +970,7 @@ public:
   }
 
 private:
-  uint16_t gatt_if_;
+  uint16_t app_id_;
   std::list<std::shared_ptr<RasTracker>> trackers_;
   bluetooth::ras::RasClientCallbacks* callbacks_;
   std::unordered_map<RawAddress, CachedRasData> cached_data_;
@@ -981,14 +981,14 @@ private:
 
 const tBTA_GATTC_CBACK ras_gattc_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF /*client_if*/,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t /*mtu*/) {
                   if (instance) {
                     instance->OnGattConnected(conn_id, status, remote_bda, transport);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF /*client_if*/,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
@@ -1015,8 +1015,8 @@ const tBTA_GATTC_CBACK ras_gattc_callbacks = {
                   }
                 },
         .p_conn_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t interval,
-                   uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS /*status*/) {
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t interval, uint16_t /*latency*/,
+                   uint16_t /*timeout*/, tGATT_STATUS /*status*/) {
                   if (instance) {
                     instance->OnConnUpdated(conn_id, interval);
                   }

@@ -71,8 +71,8 @@ void gatt_init(void) {
   gatt_cb = tGATT_CB();
   connection_manager::reset(true);
 
-  // To catch a potential OOB, 40>31 is used, any valid value (1 to GATT_IF_MAX) is okay.
-  gatt_cb.last_gatt_if = static_cast<tGATT_IF>(40);
+  // To catch a potential OOB, 40>31 is used, any valid value (1 to APP_ID_MAX) is okay.
+  gatt_cb.last_app_id = static_cast<AppId>(40);
 
   gatt_cb.sign_op_queue = fixed_queue_new(SIZE_MAX);
   gatt_cb.srv_chg_clt_q = fixed_queue_new(SIZE_MAX);
@@ -247,16 +247,16 @@ bool gatt_disconnect(tGATT_TCB* p_tcb) {
  *                  when it already exists, false otherwise.
  *
  ******************************************************************************/
-static bool gatt_update_app_hold_link_status(tGATT_IF gatt_if, tGATT_TCB* p_tcb, bool is_add) {
-  log::debug("gatt_if={}, is_add={}, peer_bda={}", gatt_if, is_add, p_tcb->peer_bda);
+static bool gatt_update_app_hold_link_status(AppId app_id, tGATT_TCB* p_tcb, bool is_add) {
+  log::debug("app_id={}, is_add={}, peer_bda={}", app_id, is_add, p_tcb->peer_bda);
   auto& holders = p_tcb->app_hold_link;
 
   if (is_add) {
-    auto ret = holders.insert(gatt_if);
+    auto ret = holders.insert(app_id);
     if (ret.second) {
-      log::info("added gatt_if={}", gatt_if);
+      log::info("added app_id={}", app_id);
     } else {
-      log::warn("attempt to add already existing gatt_if={}", gatt_if);
+      log::warn("attempt to add already existing app_id={}", app_id);
     }
 
     auto holders_string = gatt_tcb_get_holders_info_string(p_tcb);
@@ -268,12 +268,12 @@ static bool gatt_update_app_hold_link_status(tGATT_IF gatt_if, tGATT_TCB* p_tcb,
   }
 
   //! is_add
-  if (!holders.erase(gatt_if)) {
-    log::warn("attempt to remove non-existing gatt_if={}", gatt_if);
+  if (!holders.erase(app_id)) {
+    log::warn("attempt to remove non-existing app_id={}", app_id);
     return false;
   }
 
-  log::info("removed gatt_if={}", gatt_if);
+  log::info("removed app_id={}", app_id);
 
   auto holders_string = gatt_tcb_get_holders_info_string(p_tcb);
   tcb_state_history_.Push({.address = p_tcb->peer_bda,
@@ -311,9 +311,9 @@ static void gatt_set_idle_timeout(const RawAddress& bd_addr, bool is_active) {
  * Returns          void.
  *
  ******************************************************************************/
-void gatt_update_app_use_link_flag(tGATT_IF gatt_if, tGATT_TCB* p_tcb, bool is_add,
+void gatt_update_app_use_link_flag(AppId app_id, tGATT_TCB* p_tcb, bool is_add,
                                    bool check_acl_link) {
-  log::debug("gatt_if={}, is_add={} chk_link={}", gatt_if, is_add, check_acl_link);
+  log::debug("app_id={}, is_add={} chk_link={}", app_id, is_add, check_acl_link);
 
   if (!p_tcb) {
     log::warn("p_tcb is null");
@@ -322,8 +322,8 @@ void gatt_update_app_use_link_flag(tGATT_IF gatt_if, tGATT_TCB* p_tcb, bool is_a
 
   // If we make no modification, i.e. kill app that was never connected to a
   // device, skip updating the device state.
-  if (!gatt_update_app_hold_link_status(gatt_if, p_tcb, is_add)) {
-    log::info("App status is not updated for gatt_if={}", gatt_if);
+  if (!gatt_update_app_hold_link_status(app_id, p_tcb, is_add)) {
+    log::info("App status is not updated for app_id={}", app_id);
     return;
   }
 
@@ -358,7 +358,7 @@ void gatt_update_app_use_link_flag(tGATT_IF gatt_if, tGATT_TCB* p_tcb, bool is_a
         }
       }
       if (com_android_bluetooth_flags_gatt_offload_api()) {
-        gatt_offload_clear_sessions_by_conn_id(gatt_create_conn_id(p_tcb->tcb_idx, gatt_if));
+        gatt_offload_clear_sessions_by_conn_id(gatt_create_conn_id(p_tcb->tcb_idx, app_id));
       }
       // acl link is connected but no application needs to use the link
       if (p_tcb->att_lcid == L2CAP_ATT_CID && is_valid_handle) {
@@ -400,7 +400,7 @@ void gatt_channel_congestion(tGATT_TCB* p_tcb, bool congested) {
   /* notifying all applications for the connection up event */
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_congestion_cb) {
-      conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
+      conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
       (*p_reg->app_cb.p_congestion_cb)(conn_id, congested);
     }
   }
@@ -423,8 +423,8 @@ void gatt_notify_phy_updated(tHCI_STATUS status, uint16_t handle, uint8_t tx_phy
 
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_phy_update_cb) {
-      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
-      (*p_reg->app_cb.p_phy_update_cb)(p_reg->gatt_if, conn_id, tx_phy, rx_phy, gatt_status);
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+      (*p_reg->app_cb.p_phy_update_cb)(p_reg->app_id, conn_id, tx_phy, rx_phy, gatt_status);
     }
   }
 }
@@ -446,8 +446,8 @@ void gatt_notify_conn_update(const RawAddress& remote, uint16_t interval, uint16
 
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_conn_update_cb) {
-      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
-      (*p_reg->app_cb.p_conn_update_cb)(p_reg->gatt_if, conn_id, interval, latency, timeout,
+      tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+      (*p_reg->app_cb.p_conn_update_cb)(p_reg->app_id, conn_id, interval, latency, timeout,
                                         static_cast<tGATT_STATUS>(status));
     }
   }
@@ -474,20 +474,20 @@ void gatt_notify_subrate_change(uint16_t handle, uint16_t subrate_factor, uint16
       log::verbose("Subrate event callback mode: {} status: {}", mode, status);
       for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
         if (p_reg->in_use && p_reg->app_cb.p_subrate_chg_cb) {
-          tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
-          (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->gatt_if, conn_id, subrate_factor,
-                                            latency, cont_num, timeout,
-                                            mode, static_cast<tGATT_STATUS>(status));
+          tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+          (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->app_id, conn_id, subrate_factor, latency,
+                                            cont_num, timeout, mode,
+                                            static_cast<tGATT_STATUS>(status));
         }
       }
     }
   } else {
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
       if (p_reg->in_use && p_reg->app_cb.p_subrate_chg_cb) {
-        tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
-        (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->gatt_if, conn_id, subrate_factor,
-                                          latency, cont_num, timeout,
-                                          GATT_SUBRATE_MODE_OFF, static_cast<tGATT_STATUS>(status));
+        tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+        (*p_reg->app_cb.p_subrate_chg_cb)(p_reg->app_id, conn_id, subrate_factor, latency, cont_num,
+                                          timeout, GATT_SUBRATE_MODE_OFF,
+                                          static_cast<tGATT_STATUS>(status));
       }
     }
   }
@@ -496,13 +496,13 @@ void gatt_notify_subrate_change(uint16_t handle, uint16_t subrate_factor, uint16
 /** Callback used to notify layer above about a connection */
 void gatt_send_conn_cback(tGATT_TCB* p_tcb) {
   if (p_tcb->att_lcid == L2CAP_ATT_CID) {
-    std::set<tGATT_IF> apps = connection_manager::get_apps_connecting_to(p_tcb->peer_bda);
+    std::set<AppId> apps = connection_manager::get_apps_connecting_to(p_tcb->peer_bda);
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
-      if (!p_reg->in_use || !apps.contains(p_reg->gatt_if)) {
+      if (!p_reg->in_use || !apps.contains(p_reg->app_id)) {
         continue;
       }
 
-      gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, true);
+      gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, true);
     }
 
     if (!com_android_bluetooth_flags_move_conn_mgr_callbacks()) {
@@ -524,8 +524,8 @@ void gatt_send_conn_cback(tGATT_TCB* p_tcb) {
       continue;
     }
 
-    tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if);
-    (*p_reg->app_cb.p_conn_cb)(p_reg->gatt_if, p_tcb->peer_bda, conn_id, kGattConnected,
+    tCONN_ID conn_id = gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id);
+    (*p_reg->app_cb.p_conn_cb)(p_reg->app_id, p_tcb->peer_bda, conn_id, kGattConnected,
                                GATT_CONN_OK, p_tcb->transport);
   }
 }

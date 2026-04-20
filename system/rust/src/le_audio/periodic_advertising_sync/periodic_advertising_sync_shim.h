@@ -51,9 +51,9 @@ public:
                     uint8_t secondary_phy, uint8_t advertising_sid, int8_t tx_power, int8_t rssi,
                     uint16_t periodic_adv_int, std::vector<uint8_t> adv_data) override;
   void OnTrackAdvFoundLost(AdvertisingTrackInfo advertising_track_info) override;
-  void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  void OnBatchScanReports(int app_id, int status, int report_format, int num_records,
                           std::vector<uint8_t> data) override;
-  void OnBatchScanThresholdCrossed(int client_if) override;
+  void OnBatchScanThresholdCrossed(int app_id) override;
   void OnPeriodicSyncTransferred(int pa_source, uint8_t status, RawAddress address) override;
 
   // Only implement below functions.
@@ -78,7 +78,7 @@ public:
   void StopSync(uint16_t handle);
   void RegisterCallbacksNative(
           rust::Box<::bluetooth::shim::ffi::PeriodicAdvertisingSyncCallbacks> callback,
-          uint8_t client_id);
+          uint8_t app_id);
 
 private:
   BleScannerInterface* ble_scanner_interface_;

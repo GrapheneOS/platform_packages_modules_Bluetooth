@@ -51,7 +51,7 @@
 #include "stack/include/stack_le_connection.h"
 
 using bluetooth::Uuid;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 using namespace bluetooth;
 
 /*****************************************************************************
@@ -115,12 +115,12 @@ void bta_gattc_disable() {
   }
 
   // An entry can be erased during deregister, use a copied collection
-  std::vector<tGATT_IF> gatt_ifs;
-  for (auto& [gatt_if, p_rcb] : bta_gattc_cb.cl_rcb_map) {
-    gatt_ifs.push_back(gatt_if);
+  std::vector<AppId> app_ids;
+  for (auto& [app_id, p_rcb] : bta_gattc_cb.cl_rcb_map) {
+    app_ids.push_back(app_id);
   }
-  for (auto& gatt_if : gatt_ifs) {
-    bta_gattc_deregister(bta_gattc_cb.cl_rcb_map[gatt_if].get());
+  for (auto& app_id : app_ids) {
+    bta_gattc_deregister(bta_gattc_cb.cl_rcb_map[app_id].get());
   }
 
   /* no registered apps, indicate disable completed */
@@ -132,8 +132,8 @@ void bta_gattc_disable() {
 
 static const tBTA_SYS_REG bta_gattc_reg = {bta_gattc_hdl_event, BTA_GATTC_Disable};
 
-tGATT_IF BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_cback,
-                               bool eatt_support) {
+AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_cback,
+                            bool eatt_support) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
 
   if (!bta_sys_is_register(BTA_ID_GATTC)) {
@@ -164,21 +164,21 @@ tGATT_IF BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* 
 
   Uuid app_uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
 
-  uint8_t client_if = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
-  if (client_if == GATT_IF_INVALID) {
+  uint8_t app_id = stack::appRegister(app_uuid, name, &local_gattc_cback, eatt_support);
+  if (app_id == APP_ID_INVALID) {
     log::error("Register with GATT stack failed name={}", name);
-    return client_if;
+    return app_id;
   }
 
-  bta_gattc_cb.cl_rcb_map.emplace(client_if, std::make_unique<tBTA_GATTC_RCB>(tBTA_GATTC_RCB{
-                                                     .cback = *p_cback,
-                                                     .in_use = true,
-                                                     .client_if = client_if,
-                                                     .app_uuid = app_uuid,
-                                             }));
+  bta_gattc_cb.cl_rcb_map.emplace(app_id, std::make_unique<tBTA_GATTC_RCB>(tBTA_GATTC_RCB{
+                                                  .cback = *p_cback,
+                                                  .in_use = true,
+                                                  .app_id = app_id,
+                                                  .app_uuid = app_uuid,
+                                          }));
 
-  log::debug("GATT client name={}, id={}", name, client_if);
-  return client_if;
+  log::debug("GATT client name={}, id={}", name, app_id);
+  return app_id;
 }
 
 /** De-Register a GATT client application with BTA */
@@ -194,14 +194,14 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
       continue;
     }
 
-    if (bta_gattc_cb.bg_track[i].cif_set.contains(p_clreg->client_if)) {
-      bta_gattc_mark_bg_conn(p_clreg->client_if, bta_gattc_cb.bg_track[i].remote_bda, false);
-      if (!stack::leConnectionCancelConnect(p_clreg->client_if, bta_gattc_cb.bg_track[i].remote_bda,
+    if (bta_gattc_cb.bg_track[i].cif_set.contains(p_clreg->app_id)) {
+      bta_gattc_mark_bg_conn(p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda, false);
+      if (!stack::leConnectionCancelConnect(p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda,
                                             false)) {
         log::warn(
-                "Unable to cancel GATT connection client_if:{} peer:{} "
+                "Unable to cancel GATT connection app_id:{} peer:{} "
                 "is_direct:{}",
-                p_clreg->client_if, bta_gattc_cb.bg_track[i].remote_bda, false);
+                p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda, false);
       }
     }
   }
@@ -225,11 +225,11 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
     bta_gattc_cleanup_clcb();
   }
 
-  tGATT_IF client_if = p_clreg->client_if;
+  AppId app_id = p_clreg->app_id;
 
-  stack::appDeregister(client_if);
-  if (bta_gattc_cb.cl_rcb_map.erase(client_if) == 0) {
-    log::warn("deregistered unknown rcb client_if={}", client_if);
+  stack::appDeregister(app_id);
+  if (bta_gattc_cb.cl_rcb_map.erase(app_id) == 0) {
+    log::warn("deregistered unknown rcb app_id={}", app_id);
   }
 
   if (bta_gattc_num_reg_app() == 0 && bta_gattc_cb.state == BTA_GATTC_STATE_DISABLING) {
@@ -768,11 +768,10 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
             if (clcb.get()->in_use == false) {
               continue;
             }
-            int reported_mtu = bta_gattc_cl_get_reported_mtu(clcb.get()->p_rcb->client_if);
+            int reported_mtu = bta_gattc_cl_get_reported_mtu(clcb.get()->p_rcb->app_id);
             if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != reported_mtu) {
               bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
-              bta_gattc_cl_set_reported_mtu(clcb.get()->p_rcb->client_if,
-                                            p_data->op_cmpl.p_cmpl->mtu);
+              bta_gattc_cl_set_reported_mtu(clcb.get()->p_rcb->app_id, p_data->op_cmpl.p_cmpl->mtu);
             } else {
               log::debug("skip reporting mtu, as it is same as before");
             }
@@ -916,7 +915,7 @@ void bta_gattc_fail(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */
 
 /** process refresh API to delete cache and start a new discovery if currently
  * connected */
-void bta_gattc_process_api_refresh(tGATT_IF client_if, const RawAddress& remote_bda) {
+void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda) {
   tBTA_GATTC_SERV* p_srvc_cb = bta_gattc_find_srvr_cache(remote_bda);
   if (p_srvc_cb) {
     // Service discovery is in progress, ignore the request.
@@ -929,7 +928,7 @@ void bta_gattc_process_api_refresh(tGATT_IF client_if, const RawAddress& remote_
       tBTA_GATTC_CLCB* p_clcb = nullptr;
       for (auto& p_clcb_i : bta_gattc_cb.clcb_set) {
         if (p_clcb_i->in_use && p_clcb_i->p_srcb == p_srvc_cb &&
-            (client_if == 0 || p_clcb_i->p_rcb->client_if == client_if)) {
+            (app_id == 0 || p_clcb_i->p_rcb->app_id == app_id)) {
           p_clcb = p_clcb_i.get();
           found = true;
           break;
@@ -1089,10 +1088,10 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
   uint16_t handle = p_data->att_value.handle;
   tBTA_GATTC_NOTIFY notify;
   RawAddress remote_bda;
-  tGATT_IF gatt_if;
+  AppId app_id;
   tBT_TRANSPORT transport;
 
-  if (!GATT_GetConnectionInfor(conn_id, &gatt_if, remote_bda, &transport)) {
+  if (!GATT_GetConnectionInfor(conn_id, &app_id, remote_bda, &transport)) {
     log::error("indication/notif for unknown app");
     if (op == GATTC_OPTYPE_INDICATION) {
       if (GATTC_SendHandleValueConfirm(conn_id, p_data->cid) != GATT_SUCCESS) {
@@ -1103,7 +1102,7 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
     return;
   }
 
-  tBTA_GATTC_RCB* p_clrcb = bta_gattc_cl_get_regcb(gatt_if);
+  tBTA_GATTC_RCB* p_clrcb = bta_gattc_cl_get_regcb(app_id);
   if (p_clrcb == NULL) {
     log::error("indication/notif for unregistered app");
     if (op == GATTC_OPTYPE_INDICATION) {
@@ -1142,7 +1141,7 @@ static void bta_gattc_process_indicate(tCONN_ID conn_id, tGATTC_OPTYPE op,
   if (bta_gattc_check_notif_registry(p_clrcb, p_srcb, &notify)) {
     /* connection not open yet */
     if (p_clcb == NULL) {
-      p_clcb = bta_gattc_clcb_alloc(gatt_if, remote_bda, transport);
+      p_clcb = bta_gattc_clcb_alloc(app_id, remote_bda, transport);
 
       if (p_clcb == NULL) {
         log::error("No resources");

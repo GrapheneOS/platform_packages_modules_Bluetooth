@@ -470,11 +470,11 @@ protected:
             })));
 
     // default action for RegisterForNotifications function call
-    ON_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for DeregisterForNotifications function call
-    ON_CALL(gatt_interface, DeregisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, DeregisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for WriteDescriptor function call
@@ -500,14 +500,14 @@ protected:
 
   void TestAppRegister(void) {
     EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
     CsisClient::Initialize(callbacks.get());
     ASSERT_TRUE(gatt_callback);
     ASSERT_TRUE(CsisClient::IsCsisClientRunning());
   }
 
   void TestAppUnregister(void) {
-    EXPECT_CALL(gatt_interface, AppDeregister(gatt_if));
+    EXPECT_CALL(gatt_interface, AppDeregister(app_id));
     CsisClient::CleanUp();
     ASSERT_FALSE(CsisClient::IsCsisClientRunning());
     gatt_callback = nullptr;
@@ -515,7 +515,7 @@ protected:
 
   void TestNoConnection(const RawAddress& address) {
     // by default indicate link as encrypted
-    EXPECT_CALL(gatt_interface, Open(gatt_if, address, _)).Times(0);
+    EXPECT_CALL(gatt_interface, Open(app_id, address, _)).Times(0);
     CsisClient::Get()->Connect(address);
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
@@ -524,9 +524,9 @@ protected:
                    bool opportunistic = false) {
     // by default indicate link as encrypted
     if (opportunistic) {
-      EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_OPPORTUNISTIC));
+      EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_OPPORTUNISTIC));
     } else {
-      EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_DIRECT_CONNECTION));
+      EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_DIRECT_CONNECTION));
     }
     CsisClient::Get()->Connect(address);
     Mock::VerifyAndClearExpectations(&gatt_interface);
@@ -549,8 +549,8 @@ protected:
     EXPECT_CALL(*callbacks, OnConnectionState(address, ConnectionState::CONNECTED)).Times(1);
     EXPECT_CALL(*callbacks, OnDeviceAvailable(address, _, _, _, _)).Times(AtLeast(1));
 
-    EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_OPPORTUNISTIC))
-            .WillOnce(Invoke([this, conn_id](tGATT_IF /*client_if*/, const RawAddress& remote_bda,
+    EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_OPPORTUNISTIC))
+            .WillOnce(Invoke([this, conn_id](AppId /*app_id*/, const RawAddress& remote_bda,
                                              tBTM_BLE_CONN_TYPE /*connection_type */) {
               InjectConnectedEvent(remote_bda, conn_id);
               GetSearchCompleteEvent(conn_id);
@@ -561,17 +561,17 @@ protected:
   }
 
   void InjectEncryptionEvent(const RawAddress& test_address, uint16_t conn_id) {
-    gatt_callback->p_enc_cmpl_cb(static_cast<tGATT_IF>(conn_id), test_address);
+    gatt_callback->p_enc_cmpl_cb(static_cast<AppId>(conn_id), test_address);
   }
 
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
-    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
   }
 
   void InjectDisconnectedEvent(const RawAddress& address, uint16_t conn_id,
                                tGATT_DISCONN_REASON reason = GATT_CONN_TERMINATE_PEER_USER) {
-    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE, reason);
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, app_id, address, BT_TRANSPORT_LE, reason);
   }
 
   void GetSearchCompleteEvent(uint16_t conn_id) {
@@ -653,7 +653,7 @@ protected:
   MockCsisLockCallback csis_lock_cb;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
   const tBTA_GATTC_CBACK* gatt_callback;
-  const uint8_t gatt_if = 0xff;
+  const uint8_t app_id = 0xff;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
 
   const RawAddress test_address = GetTestAddress(0);
@@ -664,7 +664,7 @@ TEST_F(CsisClientTest, test_get_uninitialized) { ASSERT_EQ(CsisClient::Get(), nu
 
 TEST_F(CsisClientTest, test_initialize) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   CsisClient::Initialize(callbacks.get());
   ASSERT_TRUE(CsisClient::IsCsisClientRunning());
   CsisClient::CleanUp();
@@ -672,7 +672,7 @@ TEST_F(CsisClientTest, test_initialize) {
 
 TEST_F(CsisClientTest, test_initialize_twice) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   CsisClient::Initialize(callbacks.get());
   CsisClient* csis_p = CsisClient::Get();
   CsisClient::Initialize(callbacks.get());
@@ -682,7 +682,7 @@ TEST_F(CsisClientTest, test_initialize_twice) {
 
 TEST_F(CsisClientTest, test_cleanup_initialized) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   CsisClient::Initialize(callbacks.get());
   CsisClient::CleanUp();
   ASSERT_FALSE(CsisClient::IsCsisClientRunning());
@@ -710,8 +710,8 @@ TEST_F(CsisClientTest, test_verify_opportunistic_connect_active_after_connect_ti
   EXPECT_CALL(*callbacks, OnConnectionState(test_address, ConnectionState::DISCONNECTED)).Times(1);
   TestConnect(test_address, true, false);
 
-  EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, test_address, _)).Times(0);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_OPPORTUNISTIC)).Times(1);
+  EXPECT_CALL(gatt_interface, CancelOpen(app_id, test_address, _)).Times(0);
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_OPPORTUNISTIC)).Times(1);
 
   InjectConnectedEvent(test_address, 0, GATT_ERROR);
   Mock::VerifyAndClearExpectations(&gatt_interface);

@@ -96,7 +96,7 @@ static void dis_gatt_c_read_dis_value_cmpl(tCONN_ID conn_id) {
 
     // Only process the pending DIS if the device is connected
     uint16_t _conn_id;
-    if (GATT_GetConnIdIfConnected(srvc_eng_cb.gatt_if, req.addr, &_conn_id, BT_TRANSPORT_LE) &&
+    if (GATT_GetConnIdIfConnected(srvc_eng_cb.app_id, req.addr, &_conn_id, BT_TRANSPORT_LE) &&
         DIS_ReadDISInfo(req.addr, req.p_read_dis_cback, req.mask)) {
       break;
     } else if (req.p_read_dis_cback) {
@@ -256,7 +256,7 @@ bool DIS_ReadDISInfo(const RawAddress& peer_bda, tDIS_READ_CBACK* p_cback, tDIS_
   // For now, we don't serve the request if GATT isn't connected.
   // We need to call stack::leConnectionConnect and implement the handler for both success and
   // failure case.
-  if (!GATT_GetConnIdIfConnected(srvc_eng_cb.gatt_if, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
+  if (!GATT_GetConnIdIfConnected(srvc_eng_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
     return false;
   }
 

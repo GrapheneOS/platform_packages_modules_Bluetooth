@@ -59,10 +59,10 @@ protected:
   virtual void TearDown();
 
   friend void RegisterClientCallback(int status, int clientIf, const bluetooth::Uuid& app_uuid);
-  friend void RegisterServerCallback(int status, int server_if, const bluetooth::Uuid& uuid);
-  friend void ServiceAddedCallback(int status, int server_if, const btgatt_db_element_t* service,
+  friend void RegisterServerCallback(int status, int app_id, const bluetooth::Uuid& uuid);
+  friend void ServiceAddedCallback(int status, int app_id, const btgatt_db_element_t* service,
                                    size_t service_count);
-  friend void ServiceDeletedCallback(int status, int server_if, int srvc_handle);
+  friend void ServiceDeletedCallback(int status, int app_id, int srvc_handle);
 
   // Semaphores used to wait for specific callback execution. Each callback
   // has its own semaphore associated with it

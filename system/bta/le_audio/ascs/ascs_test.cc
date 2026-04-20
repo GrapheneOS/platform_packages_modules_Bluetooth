@@ -164,7 +164,7 @@ public:
 
   const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
-  tGATT_IF server_if_;
+  AppId server_if_;
 
   uint32_t gatt_trans_id_ = 0x00000001;
   Ascs::ServiceDescriptor svc_desc_;
@@ -191,7 +191,7 @@ public:
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
             .WillOnce(DoAll(SaveArg<0>(&server_if_),
-                            [this](tGATT_IF /*server_if*/,
+                            [this](AppId /*app_id*/,
                                    std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
                               // Assign some ATT handles
                               uint16_t handle_idx = 0x2000;

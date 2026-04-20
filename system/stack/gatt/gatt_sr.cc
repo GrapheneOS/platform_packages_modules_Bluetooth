@@ -316,15 +316,15 @@ static bool process_read_multi_rsp(tGATT_SR_CMD* p_cmd, tGATT_STATUS status, tGA
  * Returns          void
  *
  ******************************************************************************/
-tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, tGATT_IF gatt_if, uint32_t /* trans_id */,
+tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, AppId app_id, uint32_t /* trans_id */,
                                      uint8_t op_code, tGATT_STATUS status, tGATTS_RSP* p_msg,
                                      tGATT_SR_CMD* sr_res_p) {
   tGATT_STATUS ret_code = GATT_SUCCESS;
   uint16_t payload_size = gatt_tcb_get_payload_size(tcb, sr_res_p->cid);
 
-  log::verbose("gatt_if={}", gatt_if);
+  log::verbose("app_id={}", app_id);
 
-  gatt_sr_update_cback_cnt(tcb, sr_res_p->cid, gatt_if, false, false);
+  gatt_sr_update_cback_cnt(tcb, sr_res_p->cid, app_id, false, false);
 
   if ((op_code == GATT_REQ_READ_MULTI) || (op_code == GATT_REQ_READ_MULTI_VAR)) {
     /* If no error and still waiting, just return */
@@ -333,7 +333,7 @@ tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, tGATT_IF gatt_if, uint32_t 
     }
   } else {
     if (op_code == GATT_REQ_PREPARE_WRITE && status == GATT_SUCCESS) {
-      gatt_sr_update_prep_cnt(tcb, gatt_if, true, false);
+      gatt_sr_update_prep_cnt(tcb, app_id, true, false);
     }
 
     if (op_code == GATT_REQ_EXEC_WRITE && status != GATT_SUCCESS) {
@@ -381,7 +381,7 @@ static void gatt_process_exec_write_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
                                         uint8_t* p_data) {
   uint8_t *p = p_data, flag;
   uint32_t trans_id = 0;
-  tGATT_IF gatt_if;
+  AppId app_id;
   tCONN_ID conn_id;
 
 #if (GATT_CONFORMANCE_TESTING == TRUE)
@@ -413,10 +413,10 @@ static void gatt_process_exec_write_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
 
     auto prep_cnt_it = tcb.prep_cnt_map.begin();
     while (prep_cnt_it != tcb.prep_cnt_map.end()) {
-      gatt_if = prep_cnt_it->first;
-      conn_id = gatt_create_conn_id(tcb.tcb_idx, gatt_if);
+      app_id = prep_cnt_it->first;
+      conn_id = gatt_create_conn_id(tcb.tcb_idx, app_id);
 
-      tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+      tGATT_REG* p_reg = gatt_get_regcb(app_id);
       if (!p_reg || !p_reg->app_cb.p_req_cb) {
         log::warn("Call back not found for application conn_id={}", conn_id);
       } else {
@@ -536,7 +536,7 @@ static void gatt_process_read_multi_req(tGATT_TCB& tcb, uint16_t cid, uint8_t op
                                               GATT_MAX_ATTR_LEN, sec_flag, key_size, trans_id);
 
         if (err == GATT_SUCCESS) {
-          gatt_sr_process_app_rsp(tcb, it->gatt_if, trans_id, op_code, GATT_SUCCESS, p_msg,
+          gatt_sr_process_app_rsp(tcb, it->app_id, trans_id, op_code, GATT_SUCCESS, p_msg,
                                   sr_cmd_p);
         }
         /* either not using or done using the buffer, release it now */
@@ -918,7 +918,7 @@ static void gatts_process_mtu_req(tGATT_TCB& tcb, uint16_t cid, uint16_t len, ui
   /* Notify all registered application with new MTU size. */
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_req_cb) {
-      tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->gatt_if);
+      tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->app_id);
       p_reg->app_cb.p_req_cb->mtu_changed_cb(conn_id, tcb.peer_bda, tcb.payload_size);
     }
   }
@@ -1079,10 +1079,10 @@ static void gatts_process_write_req(tGATT_TCB& tcb, uint16_t cid, tGATT_SRV_LIST
   if (status == GATT_SUCCESS) {
     trans_id = gatt_sr_enqueue_cmd(tcb, cid, op_code, handle);
     if (trans_id != GATT_TRANS_ID_INVALID) {
-      conn_id = gatt_create_conn_id(tcb.tcb_idx, el.gatt_if);
+      conn_id = gatt_create_conn_id(tcb.tcb_idx, el.app_id);
 
       if (gatt_type == BTGATT_DB_DESCRIPTOR) {
-        tGATT_REG* p_reg = gatt_get_regcb(el.gatt_if);
+        tGATT_REG* p_reg = gatt_get_regcb(el.app_id);
         if (!p_reg || !p_reg->app_cb.p_req_cb) {
           log::warn("Call back not found for application conn_id={}", conn_id);
         } else {
@@ -1091,7 +1091,7 @@ static void gatts_process_write_req(tGATT_TCB& tcb, uint16_t cid, tGATT_SRV_LIST
         }
         status = GATT_PENDING;
       } else if (gatt_type == BTGATT_DB_CHARACTERISTIC) {
-        tGATT_REG* p_reg = gatt_get_regcb(el.gatt_if);
+        tGATT_REG* p_reg = gatt_get_regcb(el.app_id);
         if (!p_reg || !p_reg->app_cb.p_req_cb) {
           log::warn("Call back not found for application conn_id={}", conn_id);
         } else {
@@ -1365,8 +1365,8 @@ static void gatts_process_value_conf(tGATT_TCB& tcb, uint16_t cid, uint8_t op_co
   for (auto& el : *srv_list_info) {
     if (el.s_hdl <= handle && el.e_hdl >= handle) {
       uint32_t trans_id = gatt_sr_enqueue_cmd(tcb, cid, op_code, handle);
-      tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, el.gatt_if);
-      tGATT_REG* p_reg = gatt_get_regcb(el.gatt_if);
+      tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, el.app_id);
+      tGATT_REG* p_reg = gatt_get_regcb(el.app_id);
       if (!p_reg || !p_reg->app_cb.p_req_cb) {
         log::warn("Call back not found for application conn_id={}", conn_id);
       } else {

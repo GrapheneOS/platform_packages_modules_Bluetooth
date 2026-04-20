@@ -104,7 +104,7 @@ static RawAddress GetTestAddress(uint8_t index) {
   return RawAddress(bytes);
 }
 
-::testing::MockFunction<tGATT_STATUS(tGATT_IF gatt_if, const RawAddress& bd_addr,
+::testing::MockFunction<tGATT_STATUS(AppId app_id, const RawAddress& bd_addr,
                                      tGATT_SUBRATE_MODE subrate_mode, uint16_t subrate_max,
                                      uint16_t subrate_min, uint16_t cont_num)>
         leConnectionUpdateSubrateConfigMock;
@@ -2724,9 +2724,9 @@ protected:
     bluetooth::manager::SetMockBtmInterface(&btm_interface_);
 
     test::mock::stack_le_connection::leConnectionUpdateSubrateConfig.body =
-            [](tGATT_IF gatt_if, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode,
+            [](AppId app_id, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode,
                uint16_t subrate_max, uint16_t subrate_min, uint16_t cont_num) {
-              return leConnectionUpdateSubrateConfigMock.Call(gatt_if, bd_addr, subrate_mode,
+              return leConnectionUpdateSubrateConfigMock.Call(app_id, bd_addr, subrate_mode,
                                                               subrate_max, subrate_min, cont_num);
             };
     ON_CALL(leConnectionUpdateSubrateConfigMock, Call(_, _, _, _, _, _))

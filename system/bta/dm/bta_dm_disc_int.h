@@ -99,7 +99,7 @@ typedef struct {
 
 typedef struct {
   service_discovery_callbacks service_search_cbacks;
-  tGATT_IF client_if;
+  AppId app_id;
   std::queue<tBTA_DM_API_DISCOVER> pending_discovery_queue;
 
   RawAddress peer_bdaddr;

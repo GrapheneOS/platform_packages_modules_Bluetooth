@@ -63,7 +63,7 @@ typedef struct {
   tGAP_BLE_ATTR_VALUE attr_value;
 } tGAP_ATTR;
 
-static void client_connect_cback(tGATT_IF, const RawAddress&, tCONN_ID, bool, tGATT_DISCONN_REASON,
+static void client_connect_cback(AppId, const RawAddress&, tCONN_ID, bool, tGATT_DISCONN_REASON,
                                  tBT_TRANSPORT);
 static void client_cmpl_cback(tCONN_ID, tGATTC_OPTYPE, tGATT_STATUS, tGATT_CL_COMPLETE*);
 
@@ -110,7 +110,7 @@ constexpr int GAP_MAX_CHAR_NUM = 4;
 std::vector<tGAP_CLCB> gap_clcbs;
 /* LE GAP attribute database */
 std::array<tGAP_ATTR, GAP_MAX_CHAR_NUM> gatt_attr;
-tGATT_IF gatt_if;
+AppId app_id;
 
 /** returns LCB with matching bd address, or nullptr */
 static tGAP_CLCB* find_clcb_by_bd_addr(const RawAddress& bda) {
@@ -316,7 +316,7 @@ static void cl_op_cmpl(tGAP_CLCB& clcb, bool status, uint16_t len, uint8_t* p_na
 }
 
 /** Client connection callback */
-static void client_connect_cback(tGATT_IF, const RawAddress& bda, tCONN_ID conn_id, bool connected,
+static void client_connect_cback(AppId, const RawAddress& bda, tCONN_ID conn_id, bool connected,
                                  tGATT_DISCONN_REASON /* reason */, tBT_TRANSPORT) {
   tGAP_CLCB* p_clcb = find_clcb_by_bd_addr(bda);
   if (p_clcb == NULL) {
@@ -412,11 +412,11 @@ static bool accept_client_operation(const RawAddress& peer_bda, uint16_t uuid,
     p_clcb = clcb_alloc(peer_bda);
   }
 
-  if (GATT_GetConnIdIfConnected(gatt_if, peer_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
+  if (GATT_GetConnIdIfConnected(app_id, peer_bda, &p_clcb->conn_id, BT_TRANSPORT_LE)) {
     p_clcb->connected = true;
   }
 
-  if (!stack::leConnectionConnect(gatt_if, p_clcb->bda, BLE_ADDR_PUBLIC, BTM_BLE_OPPORTUNISTIC, 0,
+  if (!stack::leConnectionConnect(app_id, p_clcb->bda, BLE_ADDR_PUBLIC, BTM_BLE_OPPORTUNISTIC, 0,
                                   false, com_android_bluetooth_flags_gatt_conn_settings())) {
     return false;
   }
@@ -449,7 +449,7 @@ void gap_attr_db_init(void) {
   Uuid app_uuid = Uuid::From128BitBE(tmp);
   gatt_attr.fill({});
 
-  gatt_if = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
+  app_id = stack::appRegister(app_uuid, "Gap", &gap_cback, false);
 
   Uuid svc_uuid = Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER);
   Uuid name_uuid = Uuid::From16Bit(GATT_UUID_GAP_DEVICE_NAME);
@@ -482,9 +482,9 @@ void gap_attr_db_init(void) {
   };
 
   /* Add a GAP service */
-  if (GATTS_AddService(gatt_if, service, sizeof(service) / sizeof(btgatt_db_element_t)) !=
+  if (GATTS_AddService(app_id, service, sizeof(service) / sizeof(btgatt_db_element_t)) !=
       GATT_SERVICE_STARTED) {
-    log::warn("Unable to add GATT services gatt_if:{}", gatt_if);
+    log::warn("Unable to add GATT services app_id:{}", app_id);
   }
 
   gatt_attr[0].uuid = GATT_UUID_GAP_DEVICE_NAME;
@@ -605,7 +605,7 @@ bool GAP_BleCancelReadPeerDevName(const RawAddress& peer_bda) {
   }
 
   if (!p_clcb->connected) {
-    if (!stack::leConnectionCancelConnect(gatt_if, peer_bda, true)) {
+    if (!stack::leConnectionCancelConnect(app_id, peer_bda, true)) {
       log::error("Cannot cancel where No connection id");
       return false;
     }

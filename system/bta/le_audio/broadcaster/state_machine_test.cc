@@ -128,7 +128,7 @@ protected:
     BroadcastStateMachine::Initialize(sm_callbacks_.get(), adv_callbacks_.get(), kClientHandle);
 
     ON_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
-            .WillByDefault([this](uint8_t /*client_id*/, int /*reg_id*/,
+            .WillByDefault([this](uint8_t /*app_id*/, int /*reg_id*/,
                                   ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
                                   ::AdvertiseParameters /*params*/,
                                   std::vector<uint8_t> /*advertise_data*/,
@@ -381,7 +381,7 @@ protected:
 
 TEST_F(StateMachineTest, CreateInstanceFailed) {
   EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
-          .WillOnce([this](uint8_t /*client_id*/, int /*reg_id*/,
+          .WillOnce([this](uint8_t /*app_id*/, int /*reg_id*/,
                            ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
                            ::AdvertiseParameters /*params*/,
                            std::vector<uint8_t> /*advertise_data*/,
@@ -1125,7 +1125,7 @@ TEST_F(StateMachineTest, AnnouncementTest) {
 
   EXPECT_CALL(*mock_ble_advertising_manager_, StartAdvertisingSet)
           .WillOnce([this, &p_data, &a_data, &adv_params](
-                            uint8_t /*client_id*/, int /*reg_id*/,
+                            uint8_t /*app_id*/, int /*reg_id*/,
                             ::BleAdvertiserInterface::IdTxPowerStatusCallback /*register_cb*/,
                             ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                             std::vector<uint8_t> /*scan_response_data*/,

@@ -52,7 +52,7 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
                                       const RawAddress& remote_bda, tCONN_ID conn_id,
                                       tBT_TRANSPORT transport, uint16_t mtu) {
   if (p_clreg->cback.p_open_cb) {
-    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->client_if, remote_bda, transport, mtu);
+    p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport, mtu);
   }
 
   if (com_android_bluetooth_flags_gatt_conn_settings()) {
@@ -60,53 +60,53 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
       if (p_clreg->cback.p_cfg_mtu_cb) {
         p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
       }
-      bta_gattc_cl_set_reported_mtu(p_clreg->client_if, mtu);
+      bta_gattc_cl_set_reported_mtu(p_clreg->app_id, mtu);
     }
   }
 }
 
-static void bta_gattc_init_bk_conn(tGATT_IF client_if, const RawAddress& remote_bda,
+static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
                                    tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                                    uint16_t preferred_mtu, bool prefer_relax_mode,
                                    bool auto_mtu_enabled, tBTA_GATTC_RCB* p_clreg);
 
-static void bta_gattc_cancel_bk_conn(tGATT_IF client_if, const RawAddress& remote_bda);
+static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda);
 
-void BTA_GATTC_Open(tGATT_IF client_if, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
+void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda, tBLE_ADDR_TYPE addr_type,
                     tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                     uint16_t preferred_mtu, bool prefer_relax_mode, bool auto_mtu_enabled) {
-  do_in_main_thread(base::Bind(&bta_gattc_process_api_open, client_if, remote_bda, addr_type,
+  do_in_main_thread(base::Bind(&bta_gattc_process_api_open, app_id, remote_bda, addr_type,
                                connection_type, transport, preferred_mtu, prefer_relax_mode,
                                auto_mtu_enabled));
 }
 
-void BTA_GATTC_Open(tGATT_IF client_if, const RawAddress& remote_bda,
+void BTA_GATTC_Open(AppId app_id, const RawAddress& remote_bda,
                     tBTM_BLE_CONN_TYPE connection_type) {
-  BTA_GATTC_Open(client_if, remote_bda, BLE_ADDR_PUBLIC, connection_type, BT_TRANSPORT_LE, 0, false,
+  BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type, BT_TRANSPORT_LE, 0, false,
                  false);
 }
 
 /** process connect API request */
-void bta_gattc_process_api_open(tGATT_IF client_if, const RawAddress& remote_bda,
+void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
                                 tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
                                 tBT_TRANSPORT transport, uint16_t preferred_mtu,
                                 bool prefer_relax_mode, bool auto_mtu_enabled) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (!p_clreg) {
-    log::error("Failed, unknown client_if={}", client_if);
+    log::error("Failed, unknown app_id={}", app_id);
     return;
   }
 
   if ((connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) ||
       (connection_type == BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS)) {
-    bta_gattc_init_bk_conn(client_if, remote_bda, connection_type, transport, preferred_mtu,
+    bta_gattc_init_bk_conn(app_id, remote_bda, connection_type, transport, preferred_mtu,
                            prefer_relax_mode, auto_mtu_enabled, p_clreg);
     return;
   }
 
   /* open/hold a connection */
   if (transport == BT_TRANSPORT_BR_EDR) {
-    if (!GATT_BR_Connect(client_if, remote_bda)) {
+    if (!GATT_BR_Connect(app_id, remote_bda)) {
       log::warn("Cannot establish Connection to {}. Return GATT_ERROR({})", remote_bda, GATT_ERROR);
       bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport,
                                 0);
@@ -114,8 +114,8 @@ void bta_gattc_process_api_open(tGATT_IF client_if, const RawAddress& remote_bda
     }
   } else {
     // BT_TRANSPORT_LE
-    if (!stack::leConnectionConnect(client_if, remote_bda, addr_type, connection_type,
-                                    preferred_mtu, prefer_relax_mode, auto_mtu_enabled)) {
+    if (!stack::leConnectionConnect(app_id, remote_bda, addr_type, connection_type, preferred_mtu,
+                                    prefer_relax_mode, auto_mtu_enabled)) {
       log::warn("Cannot establish Connection to {}. Return GATT_ERROR({})", remote_bda, GATT_ERROR);
       bta_gattc_send_open_cback(p_clreg, GATT_ERROR, remote_bda, GATT_INVALID_CONN_ID, transport,
                                 0);
@@ -132,8 +132,8 @@ void bta_gattc_process_api_open(tGATT_IF client_if, const RawAddress& remote_bda
   }
 
   tCONN_ID conn_id;
-  if (GATT_GetConnIdIfConnected(client_if, remote_bda, &conn_id, transport)) {
-    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(client_if, remote_bda, transport);
+  if (GATT_GetConnIdIfConnected(app_id, remote_bda, &conn_id, transport)) {
+    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(app_id, remote_bda, transport);
     if (p_clcb == nullptr) {
       log::error("No resources to open a new connection.");
       bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
@@ -153,37 +153,35 @@ void bta_gattc_process_api_open(tGATT_IF client_if, const RawAddress& remote_bda
   p_clreg->connecting_to.insert(remote_bda);
 }
 
-void BTA_GATTC_CancelOpen(tGATT_IF client_if, const RawAddress& remote_bda, bool is_direct) {
-  do_in_main_thread(
-          base::Bind(&bta_gattc_process_api_open_cancel, client_if, remote_bda, is_direct));
+void BTA_GATTC_CancelOpen(AppId app_id, const RawAddress& remote_bda, bool is_direct) {
+  do_in_main_thread(base::Bind(&bta_gattc_process_api_open_cancel, app_id, remote_bda, is_direct));
 }
 
 /** process connect API request */
-void bta_gattc_process_api_open_cancel(tGATT_IF client_if, const RawAddress& remote_bda,
-                                       bool is_direct) {
+void bta_gattc_process_api_open_cancel(AppId app_id, const RawAddress& remote_bda, bool is_direct) {
   if (!is_direct) {
     log::debug("Cancel GATT client background connection");
-    bta_gattc_cancel_bk_conn(client_if, remote_bda);
+    bta_gattc_cancel_bk_conn(app_id, remote_bda);
     return;
   }
   log::debug("Cancel GATT client direct connection");
 
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (!p_clreg) {
     log::info("No clreg, no direct connection to cancel to {}", remote_bda);
     return;
   }
   p_clreg->connecting_to.erase(remote_bda);
 
-  std::ignore = stack::leConnectionCancelConnect(p_clreg->client_if, remote_bda, true);
+  std::ignore = stack::leConnectionCancelConnect(p_clreg->app_id, remote_bda, true);
 }
 
 /** Process API Open for a background connection */
-static void bta_gattc_init_bk_conn(tGATT_IF client_if, const RawAddress& remote_bda,
+static void bta_gattc_init_bk_conn(AppId app_id, const RawAddress& remote_bda,
                                    tBTM_BLE_CONN_TYPE connection_type, tBT_TRANSPORT transport,
                                    uint16_t preferred_mtu, bool prefer_relax_mode,
                                    bool auto_mtu_enabled, tBTA_GATTC_RCB* p_clreg) {
-  if (!bta_gattc_mark_bg_conn(client_if, remote_bda, true)) {
+  if (!bta_gattc_mark_bg_conn(app_id, remote_bda, true)) {
     log::warn("Unable to find space for accept list connection mask");
     bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
                               BT_TRANSPORT_LE, 0);
@@ -198,7 +196,7 @@ static void bta_gattc_init_bk_conn(tGATT_IF client_if, const RawAddress& remote_
   }
 
   /* always call open to hold a connection */
-  if (!stack::leConnectionConnect(client_if, remote_bda, BLE_ADDR_PUBLIC, connection_type,
+  if (!stack::leConnectionConnect(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type,
                                   preferred_mtu, prefer_relax_mode, auto_mtu_enabled)) {
     log::error("Unable to connect to remote bd_addr={}", remote_bda);
     bta_gattc_send_open_cback(p_clreg, GATT_ILLEGAL_PARAMETER, remote_bda, GATT_INVALID_CONN_ID,
@@ -207,12 +205,12 @@ static void bta_gattc_init_bk_conn(tGATT_IF client_if, const RawAddress& remote_
   }
 
   tCONN_ID conn_id;
-  if (!GATT_GetConnIdIfConnected(client_if, remote_bda, &conn_id, transport)) {
+  if (!GATT_GetConnIdIfConnected(app_id, remote_bda, &conn_id, transport)) {
     log::info("Not a connected remote device yet");
     return;
   }
 
-  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(client_if, remote_bda, BT_TRANSPORT_LE);
+  tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(app_id, remote_bda, BT_TRANSPORT_LE);
   if (!p_clcb) {
     log::warn("Unable to find connection link for device:{}", remote_bda);
     return;
@@ -224,12 +222,12 @@ static void bta_gattc_init_bk_conn(tGATT_IF client_if, const RawAddress& remote_
 }
 
 /** Process API Cancel Open for a background connection */
-static void bta_gattc_cancel_bk_conn(tGATT_IF client_if, const RawAddress& remote_bda) {
+static void bta_gattc_cancel_bk_conn(AppId app_id, const RawAddress& remote_bda) {
   /* remove the device from the bg connection mask */
-  if (bta_gattc_mark_bg_conn(client_if, remote_bda, false)) {
-    if (!stack::leConnectionCancelConnect(client_if, remote_bda, false)) {
-      log::error("failed for client_if={}, remote_bda={}, is_direct=false",
-                 static_cast<int>(client_if), remote_bda);
+  if (bta_gattc_mark_bg_conn(app_id, remote_bda, false)) {
+    if (!stack::leConnectionCancelConnect(app_id, remote_bda, false)) {
+      log::error("failed for app_id={}, remote_bda={}, is_direct=false", static_cast<int>(app_id),
+                 remote_bda);
     }
   }
 }
@@ -357,10 +355,9 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   tGATT_DISCONN_REASON reason = GATT_CONN_OK;
 
   if (com_android_bluetooth_flags_le_subrate_manager()) {
-    if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->client_if)) {
-      log::debug("client_if:{} has request subrate in bda:{}",
-                 p_clcb->p_rcb->client_if, p_clcb->bda);
-      stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->client_if, p_clcb->bda,
+    if (gatt_is_client_in_subrate_config(p_clcb->bda, p_clcb->p_rcb->app_id)) {
+      log::debug("app_id:{} has request subrate in bda:{}", p_clcb->p_rcb->app_id, p_clcb->bda);
+      stack::leConnectionUpdateSubrateConfig(p_clcb->p_rcb->app_id, p_clcb->bda,
                                              GATT_SUBRATE_MODE_OFF, 0, 0, 0);
     }
   }
@@ -391,25 +388,25 @@ void bta_gattc_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   if (p_data->hdr.event == BTA_GATTC_API_CLOSE_EVT) {
     status = GATT_Disconnect(static_cast<tCONN_ID>(p_data->hdr.layer_specific));
     reason = GATT_CONN_TERMINATE_LOCAL_HOST;
-    log::debug("Local close event client_if:{} conn_id:{} reason:{}", p_clreg->client_if, conn_id,
+    log::debug("Local close event app_id:{} conn_id:{} reason:{}", p_clreg->app_id, conn_id,
                gatt_disconnection_reason_text(reason));
   } else if (p_data->hdr.event == BTA_GATTC_INT_DISCONN_EVT) {
     status = static_cast<tGATT_STATUS>(p_data->int_conn.reason);
     reason = static_cast<tGATT_DISCONN_REASON>(p_data->int_conn.reason);
-    log::debug("Peer close disconnect event client_if:{} conn_id:{} reason:{}", p_clreg->client_if,
+    log::debug("Peer close disconnect event app_id:{} conn_id:{} reason:{}", p_clreg->app_id,
                conn_id, gatt_disconnection_reason_text(reason));
   }
 
   if (p_clreg->cback.p_close_cb) {
-    p_clreg->cback.p_close_cb(conn_id, status, p_clreg->client_if, bda, transport, reason);
+    p_clreg->cback.p_close_cb(conn_id, status, p_clreg->app_id, bda, transport, reason);
   }
 }
 
-static bool is_interested_in_connection(tGATT_IF client_if, const RawAddress& remote_bda) {
-  if (bta_gattc_check_bg_conn(client_if, remote_bda, HCI_ROLE_CENTRAL)) {
+static bool is_interested_in_connection(AppId app_id, const RawAddress& remote_bda) {
+  if (bta_gattc_check_bg_conn(app_id, remote_bda, HCI_ROLE_CENTRAL)) {
     return true;
   }
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (!p_clreg) {
     return false;
   }
@@ -422,23 +419,23 @@ static bool is_interested_in_connection(tGATT_IF client_if, const RawAddress& re
 }
 
 /** callback functions to GATT client stack */
-void bta_gattc_conn_cback(tGATT_IF client_if, const RawAddress& remote_bda, tCONN_ID conn_id,
+void bta_gattc_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID conn_id,
                           bool connected, tGATT_DISCONN_REASON reason, tBT_TRANSPORT transport) {
   if (connected) {
-    if (!is_interested_in_connection(client_if, remote_bda)) {
+    if (!is_interested_in_connection(app_id, remote_bda)) {
       /* GATT clients are not interested in all connections, just ones we sign up for */
       return;
     }
 
-    tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+    tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
     if (!p_clreg) {
-      log::info("No clreg client_if:{} remote_bda:{}", client_if, remote_bda);
+      log::info("No clreg app_id:{} remote_bda:{}", app_id, remote_bda);
       std::ignore = GATT_Disconnect(conn_id);
       return;
     }
     p_clreg->connecting_to.erase(remote_bda);
 
-    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(client_if, remote_bda, transport);
+    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_alloc_clcb(app_id, remote_bda, transport);
     if (!p_clcb) {
       log::warn("Unable to allocate connection link for device:{}", remote_bda);
       bta_gattc_send_open_cback(p_clreg, GATT_NO_RESOURCES, remote_bda, GATT_INVALID_CONN_ID,
@@ -457,7 +454,7 @@ void bta_gattc_conn_cback(tGATT_IF client_if, const RawAddress& remote_bda, tCON
   tBTA_GATTC_DATA* p_buf = &data;
   p_buf->int_conn.hdr.event = BTA_GATTC_INT_DISCONN_EVT;
   p_buf->int_conn.hdr.layer_specific = static_cast<uint16_t>(conn_id);
-  p_buf->int_conn.client_if = client_if;
+  p_buf->int_conn.app_id = app_id;
   p_buf->int_conn.role = bluetooth::stack::l2cap::get_interface().L2CA_GetBleConnRole(remote_bda);
   p_buf->int_conn.reason = reason;
   p_buf->int_conn.transport = transport;
@@ -470,8 +467,8 @@ void bta_gattc_conn_cback(tGATT_IF client_if, const RawAddress& remote_bda, tCON
     return;
   }
 
-  if (is_interested_in_connection(client_if, remote_bda)) {
-    tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+  if (is_interested_in_connection(app_id, remote_bda)) {
+    tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
     if (!p_clreg) {
       return;
     }

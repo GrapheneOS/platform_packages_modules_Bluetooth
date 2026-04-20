@@ -30,12 +30,12 @@
 
 void gatt_init_subrate_cb(const RawAddress& /* bd_addr */) { inc_func_call_count(__func__); }
 void gatt_release_subrate_cb(const RawAddress& /* bd_addr */) { inc_func_call_count(__func__); }
-bool gatt_register_subrate_config(tGATT_IF /* client_if */, const RawAddress& /* bd_addr */,
+bool gatt_register_subrate_config(AppId /* app_id */, const RawAddress& /* bd_addr */,
                                   tGATT_SUBRATE_MODE /* subrate_mode */) {
   inc_func_call_count(__func__);
   return false;
 }
-bool gatt_is_client_in_subrate_config(const RawAddress& /* bd_addr */, tGATT_IF /* client_if*/ ) {
+bool gatt_is_client_in_subrate_config(const RawAddress& /* bd_addr */, AppId /* app_id*/) {
   inc_func_call_count(__func__);
   return false;
 }

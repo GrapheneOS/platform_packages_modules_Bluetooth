@@ -103,7 +103,7 @@ protected:
             .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
 
     EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _))
-            .WillOnce([](tGATT_IF /*server_if*/,
+            .WillOnce([](AppId /*app_id*/,
                          std::vector<btgatt_db_element_t>* service) -> tGATT_STATUS {
               UpdateTestServiceHandle(service);
               return GATT_SERVICE_STARTED;

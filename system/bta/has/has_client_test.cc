@@ -689,11 +689,11 @@ protected:
             })));
 
     /* default action for RegisterForNotifications function call */
-    ON_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     /* default action for DeregisterForNotifications function call */
-    ON_CALL(gatt_interface, DeregisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, DeregisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     /* default action for WriteDescriptor function call */
@@ -708,7 +708,7 @@ protected:
 
     /* by default connect only direct connection requests */
     ON_CALL(gatt_interface, Open(_, _, _))
-            .WillByDefault(Invoke([&](tGATT_IF /*client_if*/, const RawAddress& remote_bda,
+            .WillByDefault(Invoke([&](AppId /*app_id*/, const RawAddress& remote_bda,
                                       tBTM_BLE_CONN_TYPE connection_type) {
               if (connection_type == BTM_BLE_DIRECT_CONNECTION) {
                 InjectConnectedEvent(remote_bda, GetTestConnId(remote_bda));
@@ -735,7 +735,7 @@ protected:
 
   void TestAppRegister(void) {
     EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
     HasClient::Initialize(&callbacks);
     ASSERT_TRUE(gatt_callback);
     ASSERT_TRUE(HasClient::IsHasClientRunning());
@@ -743,7 +743,7 @@ protected:
   }
 
   void TestAppUnregister(void) {
-    EXPECT_CALL(gatt_interface, AppDeregister(gatt_if));
+    EXPECT_CALL(gatt_interface, AppDeregister(app_id));
     HasClient::CleanUp();
     ASSERT_FALSE(HasClient::IsHasClientRunning());
     gatt_callback = nullptr;
@@ -753,7 +753,7 @@ protected:
     ON_CALL(mock_btm_security_, BTM_IsEncrypted(address, _))
             .WillByDefault(DoAll(Return(encryption_result)));
 
-    EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_DIRECT_CONNECTION));
+    EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_DIRECT_CONNECTION));
     HasClient::Get()->Connect(address);
 
     Mock::VerifyAndClearExpectations(&callbacks);
@@ -767,7 +767,7 @@ protected:
     if (conn_id != GATT_INVALID_CONN_ID) {
       EXPECT_CALL(gatt_interface, Close(conn_id));
     } else {
-      EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, address, _));
+      EXPECT_CALL(gatt_interface, CancelOpen(app_id, address, _));
     }
     HasClient::Get()->Disconnect(address);
     Mock::VerifyAndClearExpectations(&gatt_interface);
@@ -777,7 +777,7 @@ protected:
     if (conn_id != GATT_INVALID_CONN_ID) {
       EXPECT_CALL(gatt_interface, Close(conn_id));
     } else {
-      EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, address, _));
+      EXPECT_CALL(gatt_interface, CancelOpen(app_id, address, _));
     }
     HasClient::Get()->RemoveDevice(address);
     Mock::VerifyAndClearExpectations(&gatt_interface);
@@ -785,13 +785,13 @@ protected:
 
   void TestAddFromStorage(const RawAddress& address, uint8_t features, bool auto_connect) {
     if (auto_connect) {
-      EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
+      EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
       HasClient::Get()->AddFromStorage(address, features, auto_connect);
 
       /* Inject connected event for autoconnect/background connection */
       InjectConnectedEvent(address, GetTestConnId(address));
     } else {
-      EXPECT_CALL(gatt_interface, Open(gatt_if, address, _)).Times(0);
+      EXPECT_CALL(gatt_interface, Open(app_id, address, _)).Times(0);
       HasClient::Get()->AddFromStorage(address, features, auto_connect);
     }
 
@@ -801,7 +801,7 @@ protected:
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
     connected_devices[conn_id] = address;
-    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
   }
 
   void InjectDisconnectedEvent(uint16_t conn_id,
@@ -813,7 +813,7 @@ protected:
 
     RawAddress address = connected_devices[conn_id];
     connected_devices.erase(conn_id);
-    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE, reason);
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, app_id, address, BT_TRANSPORT_LE, reason);
   }
 
   void InjectSearchCompleteEvent(uint16_t conn_id) {
@@ -828,7 +828,7 @@ protected:
   }
 
   void InjectEncryptionEvent(const RawAddress& test_address) {
-    gatt_callback->p_enc_cmpl_cb(static_cast<tGATT_IF>(GetTestConnId(test_address)), test_address);
+    gatt_callback->p_enc_cmpl_cb(static_cast<AppId>(GetTestConnId(test_address)), test_address);
   }
 
   void SetEncryptionResult(const RawAddress& address, bool success) {
@@ -1107,7 +1107,7 @@ protected:
   NiceMock<MockCsisClient> mock_csis_client_module_;
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
   const tBTA_GATTC_CBACK* gatt_callback;
-  const uint8_t gatt_if = 0xfe;
+  const uint8_t app_id = 0xfe;
   std::map<uint8_t, RawAddress> connected_devices;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
   bool encryption_result;
@@ -1119,7 +1119,7 @@ TEST_F(HasClientDeathTest, get_while_uninitialized) { ASSERT_DEATH(HasClient::Ge
 
 TEST_F(HasClientTestBase, test_initialize) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   HasClient::Initialize(&callbacks);
   ASSERT_TRUE(HasClient::IsHasClientRunning());
   HasClient::CleanUp();
@@ -1127,7 +1127,7 @@ TEST_F(HasClientTestBase, test_initialize) {
 
 TEST_F(HasClientTestBase, test_initialize_twice) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   HasClient::Initialize(&callbacks);
   HasClient* has_p = HasClient::Get();
   HasClient::Initialize(&callbacks);
@@ -1137,7 +1137,7 @@ TEST_F(HasClientTestBase, test_initialize_twice) {
 
 TEST_F(HasClientTestBase, test_cleanup_initialized) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   HasClient::Initialize(&callbacks);
   HasClient::CleanUp();
   ASSERT_FALSE(HasClient::IsHasClientRunning());
@@ -1176,7 +1176,7 @@ TEST_F(HasClientTest, test_connect_after_remove) {
   const RawAddress test_address = GetTestAddress(1);
 
   /* Override the default action to prevent us sendind the connected event */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION))
           .WillOnce(Return());
   HasClient::Get()->Connect(test_address);
   TestDisconnect(test_address, GATT_INVALID_CONN_ID);
@@ -1194,7 +1194,7 @@ TEST_F(HasClientTest, test_disconnect_non_connected) {
   const RawAddress test_address = GetTestAddress(1);
 
   /* Override the default action to prevent us sendind the connected event */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION))
           .WillOnce(Return());
   HasClient::Get()->Connect(test_address);
   TestDisconnect(test_address, GATT_INVALID_CONN_ID);
@@ -1387,7 +1387,7 @@ TEST_F(HasClientTest, test_load_from_storage_and_connect) {
             return false;
           });
 
-  EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _))
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
           .Times(1      // preset control point
                  + 1    // active preset
                  + 1);  // features
@@ -1455,7 +1455,7 @@ TEST_F(HasClientTest, test_load_from_storage) {
             return false;
           });
 
-  EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _)).Times(0);  // features
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _)).Times(0);  // features
 
   EXPECT_CALL(callbacks,
               OnDeviceAvailable(test_address, kFeatureBitWritablePresets |
@@ -1652,9 +1652,9 @@ TEST_F(HasClientTest, test_discovery_has_features_ntf) {
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address)).Times(1);
 
   /* Verify subscription to features */
-  EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _)).Times(AnyNumber());
   EXPECT_CALL(gatt_interface,
-              RegisterForNotifications(gatt_if, test_address, HasDbBuilder::kFeaturesValHdl));
+              RegisterForNotifications(app_id, test_address, HasDbBuilder::kFeaturesValHdl));
 
   /* Verify features CCC was written */
   EXPECT_CALL(gatt_queue, WriteDescriptor(test_conn_id, _, _, _, _, _)).Times(AnyNumber());
@@ -1686,9 +1686,9 @@ TEST_F(HasClientTest, test_discovery_has_features_no_ntf) {
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address)).Times(1);
 
   /* Verify no subscription to features */
-  EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _)).Times(AnyNumber());
   EXPECT_CALL(gatt_interface,
-              RegisterForNotifications(gatt_if, test_address, HasDbBuilder::kFeaturesValHdl))
+              RegisterForNotifications(app_id, test_address, HasDbBuilder::kFeaturesValHdl))
           .Times(0);
 
   /* Verify no features CCC was written */
@@ -1719,9 +1719,9 @@ TEST_F(HasClientTest, test_discovery_has_multiple_presets_ntf) {
           .WillOnce(DoAll(SaveArg<0>(&addr_or_group), SaveArg<1>(&active_preset_index)));
 
   /* Verify subscription to control point */
-  EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _)).Times(AnyNumber());
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _)).Times(AnyNumber());
   EXPECT_CALL(gatt_interface,
-              RegisterForNotifications(gatt_if, test_address, HasDbBuilder::kPresetsCtpValHdl));
+              RegisterForNotifications(app_id, test_address, HasDbBuilder::kPresetsCtpValHdl));
 
   /* Verify features CCC was written */
   EXPECT_CALL(gatt_queue, WriteDescriptor(1, _, _, _, _, _)).Times(AnyNumber());

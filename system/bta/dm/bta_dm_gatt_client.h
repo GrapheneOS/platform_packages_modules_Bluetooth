@@ -31,15 +31,15 @@
 // Interface as a GATT client for bta clients
 //
 struct gatt_interface_t {
-  void (*BTA_GATTC_CancelOpen)(tGATT_IF client_if, const RawAddress& remote_bda, bool is_direct);
-  void (*BTA_GATTC_Refresh)(tGATT_IF client_if, const RawAddress& remote_bda);
+  void (*BTA_GATTC_CancelOpen)(AppId app_id, const RawAddress& remote_bda, bool is_direct);
+  void (*BTA_GATTC_Refresh)(AppId app_id, const RawAddress& remote_bda);
   void (*BTA_GATTC_GetGattDb)(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                               btgatt_db_element_t** db, int* count);
-  tGATT_IF (*BTA_GATTC_AppRegister)(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                                    bool eatt_support);
+  AppId (*BTA_GATTC_AppRegister)(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                                 bool eatt_support);
   void (*BTA_GATTC_Close)(tCONN_ID conn_id);
   void (*BTA_GATTC_ServiceSearchRequest)(tCONN_ID conn_id);
-  void (*BTA_GATTC_Open)(tGATT_IF client_if, const RawAddress& remote_bda,
+  void (*BTA_GATTC_Open)(AppId app_id, const RawAddress& remote_bda,
                          tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                          bool prefer_relax_mode);
 };

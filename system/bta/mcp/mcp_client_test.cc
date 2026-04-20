@@ -197,7 +197,7 @@ public:
 
 protected:
   const RawAddress kTestAddress = RawAddress("11:22:33:44:55:66");
-  const tGATT_IF kTestAppId = 6;
+  const AppId kTestAppId = 6;
   const uint16_t kTestConnId = 11;
   const uint16_t kMediaStateHandle = 0x0012;
   const uint16_t kMcpHandle = 0x0014;

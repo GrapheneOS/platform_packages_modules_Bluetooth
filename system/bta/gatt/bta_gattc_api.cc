@@ -60,13 +60,13 @@ void BTA_GATTC_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTC);
 }
 
-void BTA_GATTC_AppDeregister(tGATT_IF client_if) {
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+void BTA_GATTC_AppDeregister(AppId app_id) {
+  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
 
   if (p_clreg != nullptr) {
     bta_gattc_deregister(p_clreg);
   } else {
-    log::error("Unknown GATT ID: {}, state: {}", client_if, bta_gattc_cb.state);
+    log::error("Unknown GATT ID: {}, state: {}", app_id, bta_gattc_cb.state);
   }
 }
 
@@ -286,7 +286,7 @@ void BTA_GATTC_SendIndConfirm(tCONN_ID conn_id, uint16_t cid) {
           conn_id, cid));
 }
 
-tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAddress& bda,
+tGATT_STATUS BTA_GATTC_RegisterForNotifications(AppId app_id, const RawAddress& bda,
                                                 uint16_t handle) {
   tBTA_GATTC_RCB* p_clreg;
   tGATT_STATUS status = GATT_ILLEGAL_PARAMETER;
@@ -297,7 +297,7 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAdd
     return status;
   }
 
-  p_clreg = bta_gattc_cl_get_regcb(client_if);
+  p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (p_clreg != NULL) {
     for (i = 0; i < BTA_GATTC_NOTIF_REG_MAX; i++) {
       if (p_clreg->notif_reg[i].in_use && p_clreg->notif_reg[i].remote_bda == bda &&
@@ -326,7 +326,7 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAdd
       }
     }
   } else {
-    log::error("client_if={} Not Registered", client_if);
+    log::error("app_id={} Not Registered", app_id);
   }
   if (com_android_bluetooth_flags_gatt_offload_api() && status == GATT_SUCCESS) {
     GATTC_InformNotificationHandle(bda, handle);
@@ -335,16 +335,16 @@ tGATT_STATUS BTA_GATTC_RegisterForNotifications(tGATT_IF client_if, const RawAdd
   return status;
 }
 
-tGATT_STATUS BTA_GATTC_DeregisterForNotifications(tGATT_IF client_if, const RawAddress& bda,
+tGATT_STATUS BTA_GATTC_DeregisterForNotifications(AppId app_id, const RawAddress& bda,
                                                   uint16_t handle) {
   if (!handle) {
     log::error("deregistration failed, handle is 0");
     return GATT_ILLEGAL_PARAMETER;
   }
 
-  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(client_if);
+  tBTA_GATTC_RCB* p_clreg = bta_gattc_cl_get_regcb(app_id);
   if (p_clreg == NULL) {
-    log::error("client_if={} not registered bd_addr={}", client_if, bda);
+    log::error("app_id={} not registered bd_addr={}", app_id, bda);
     return GATT_ILLEGAL_PARAMETER;
   }
 
@@ -361,7 +361,7 @@ tGATT_STATUS BTA_GATTC_DeregisterForNotifications(tGATT_IF client_if, const RawA
   return GATT_ERROR;
 }
 
-void BTA_GATTC_Refresh(tGATT_IF clientIf, const RawAddress& remote_bda) {
+void BTA_GATTC_Refresh(AppId clientIf, const RawAddress& remote_bda) {
   do_in_main_thread(base::BindOnce(&bta_gattc_process_api_refresh, clientIf, remote_bda));
 }
 
@@ -373,10 +373,10 @@ void BTA_GATTC_OffloadCharacteristics(tCONN_ID conn_id, std::vector<btgatt_db_el
                endpoint_id, hub_id, uid, attribution_tag);
 
   RawAddress remote_bda;
-  tGATT_IF gatt_if;
+  AppId app_id;
   tBT_TRANSPORT transport;
 
-  if (!GATT_GetConnectionInfor(conn_id, &gatt_if, remote_bda, &transport)) {
+  if (!GATT_GetConnectionInfor(conn_id, &app_id, remote_bda, &transport)) {
     log::error("Invalid conn_id: {}", conn_id);
     promise.set_value(btgatt_offload_result_t{BTGATT_OFFLOAD_SESSION_ID_UNKNOWN,
                                               tGATT_STATUS::GATT_INVALID_HANDLE});

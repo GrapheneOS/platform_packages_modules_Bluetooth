@@ -45,7 +45,7 @@ public:
                ::BleAdvertiserInterface::StatusCallback timeout_cb),
               (override));
   MOCK_METHOD((void), StartAdvertisingSet,
-              (uint8_t client_id, int reg_id,
+              (uint8_t app_id, int reg_id,
                ::BleAdvertiserInterface::IdTxPowerStatusCallback register_cb,
                ::AdvertiseParameters params, std::vector<uint8_t> advertise_data,
                std::vector<uint8_t> scan_response_data,
@@ -84,5 +84,5 @@ public:
               (uint8_t advertiser_id, ::BleAdvertiserInterface::GetAddressCallback cb), (override));
   MOCK_METHOD((void), RegisterCallbacks, (::AdvertisingCallbacks * callbacks), (override));
   MOCK_METHOD((void), RegisterCallbacksNative,
-              (::AdvertisingCallbacks * callbacks, uint8_t client_id), (override));
+              (::AdvertisingCallbacks * callbacks, uint8_t app_id), (override));
 };

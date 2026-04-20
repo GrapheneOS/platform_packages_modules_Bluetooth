@@ -83,7 +83,7 @@ struct VcsServer::service_impl {
 
   void RegisterGattService(const ServiceDescriptor& service_descriptor, Callbacks* callbacks) {
     if (server_if_ != 0) {
-      log::error("Already registered at server_if={}", server_if_);
+      log::error("Already registered at app_id={}", server_if_);
       return;
     }
 
@@ -129,8 +129,8 @@ struct VcsServer::service_impl {
 
     server_if_ =
             BTA_GATTS_AppRegister(uuid::kVolumeControlServiceUuid, "VcsServer", &vcs_ops, false);
-    log::assert_that(server_if_ != stack::GATT_IF_INVALID, "Failed to register GATT Server");
-    log::info("GATT Server Registered with server_if: {}", server_if_);
+    log::assert_that(server_if_ != stack::APP_ID_INVALID, "Failed to register GATT Server");
+    log::info("GATT Server Registered with app_id: {}", server_if_);
 
     auto gatt_db = BuildGattDatabase();
 
@@ -175,8 +175,8 @@ struct VcsServer::service_impl {
     callbacks_->OnVcsServerRegistered();
   }
 
-  static void OnGattConnStatic(tGATT_IF /*server_if*/, const RawAddress& remote_bda,
-                               tCONN_ID conn_id, bool connected, tGATT_DISCONN_REASON /*reason*/,
+  static void OnGattConnStatic(AppId /*app_id*/, const RawAddress& remote_bda, tCONN_ID conn_id,
+                               bool connected, tGATT_DISCONN_REASON /*reason*/,
                                tBT_TRANSPORT transport) {
     if (instance) {
       if (connected) {
@@ -448,7 +448,7 @@ struct VcsServer::service_impl {
 
   void Dump(std::stringstream& stream) const {
     stream << "  Volume Control Service (VCS) Server:\n";
-    stream << "    server_if: " << +server_if_ << "\n";
+    stream << "    app_id: " << +server_if_ << "\n";
     stream << "    callbacks: " << (callbacks_ == nullptr ? "NOT SET" : "SET") << "\n";
     stream << "    service_handle: 0x" << std::hex << service_handle_ << "\n";
     stream << "    volume_state_handle: 0x" << std::hex << volume_state_handle_ << "\n";

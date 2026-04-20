@@ -543,9 +543,9 @@ public:
                     int8_t /*tx_power*/, int8_t /*rssi*/, uint16_t /*periodic_adv_int*/,
                     std::vector<uint8_t> /*adv_data*/) override {}
   void OnTrackAdvFoundLost(AdvertisingTrackInfo /*advertising_track_info*/) override {}
-  void OnBatchScanReports(int /*client_if*/, int /*status*/, int /*report_format*/,
+  void OnBatchScanReports(int /*app_id*/, int /*status*/, int /*report_format*/,
                           int /*num_records*/, std::vector<uint8_t> /*data*/) override {}
-  void OnBatchScanThresholdCrossed(int /*client_if*/) override {}
+  void OnBatchScanThresholdCrossed(int /*app_id*/) override {}
   void OnPeriodicSyncStarted(int /*reg_id*/, uint8_t /*status*/, uint16_t /*sync_handle*/,
                              uint8_t /*advertising_sid*/, uint8_t /*address_type*/,
                              RawAddress /*address*/, uint8_t /*phy*/,
@@ -741,11 +741,11 @@ public:
                uint16_t periodic_adv_int, std::vector<uint8_t> adv_data),
               (override));
   MOCK_METHOD(void, OnTrackAdvFoundLost, (AdvertisingTrackInfo advertising_track_info), (override));
-  MOCK_METHOD(void, OnBatchScanReports,
-              (int client_if, int status, int report_format, int num_records,
+  MOCK_METHOD((void), OnBatchScanReports,
+              (int app_id, int status, int report_format, int num_records,
                std::vector<uint8_t> data),
               (override));
-  MOCK_METHOD(void, OnBatchScanThresholdCrossed, (int client_if), (override));
+  MOCK_METHOD((void), OnBatchScanThresholdCrossed, (int app_id), (override));
   MOCK_METHOD(void, OnPeriodicSyncStarted,
               (int reg_id, uint8_t status, uint16_t sync_handle, uint8_t advertising_sid,
                uint8_t address_type, RawAddress address, uint8_t phy, uint16_t interval),

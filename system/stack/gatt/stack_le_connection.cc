@@ -48,7 +48,7 @@ namespace bluetooth::stack {
  * Description      This function initiate a connection to a remote device on
  *                  GATT channel.
  *
- * Parameters       gatt_if: application interface
+ * Parameters       app_id: application interface
  *                  bd_addr: peer device address.
  *                  connection_type: is a direct connection or a background
  *                  auto connection or targeted announcements
@@ -57,38 +57,38 @@ namespace bluetooth::stack {
  *                  failure.
  *
  ******************************************************************************/
-bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
+bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                          tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                          bool prefer_relax_mode, bool auto_mtu_enabled) {
   /* Make sure app is registered */
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
-    log::error("Unable to find registered app gatt_if={}", gatt_if);
+    log::error("Unable to find registered app app_id={}", app_id);
     return false;
   }
 
   bool is_direct = (connection_type == BTM_BLE_DIRECT_CONNECTION);
 
   if (bd_addr == RawAddress::kEmpty) {
-    log::error("Unsupported empty address, gatt_if={}", gatt_if);
+    log::error("Unsupported empty address, app_id={}", app_id);
     return false;
   }
 
   if (connection_type == BTM_BLE_OPPORTUNISTIC) {
-    log::info("Registered for opportunistic connection gatt_if={}", gatt_if);
+    log::info("Registered for opportunistic connection app_id={}", app_id);
     return true;
   }
 
   bool ret = false;
   if (is_direct) {
-    log::debug("Starting direct connect gatt_if={} address={} prefer_relax_mode={}", gatt_if,
-               bd_addr, prefer_relax_mode);
+    log::debug("Starting direct connect app_id={} address={} prefer_relax_mode={}", app_id, bd_addr,
+               prefer_relax_mode);
     tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_LE);
 
     if (p_tcb != nullptr) {
       uint8_t st = gatt_get_ch_state(p_tcb);
       if (st == GATT_CH_OPEN && p_tcb->app_hold_link.empty()) {
-        gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, true);
+        gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, true);
         ret = true;
       } else if (st == GATT_CH_CLOSING) {
         log::info("Must finish disconnection before new connection");
@@ -100,27 +100,27 @@ bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_
     } else {
       log::verbose("Connecting without tcb to: {}", bd_addr);
       bool has_direct_conn = connection_manager::is_direct_connection(bd_addr);
-      ret = connection_manager::direct_connect_add(gatt_if, bd_addr, addr_type, prefer_relax_mode);
+      ret = connection_manager::direct_connect_add(app_id, bd_addr, addr_type, prefer_relax_mode);
       if (!has_direct_conn && ret) {
         bluetooth::metrics::LogMetricLeConnectionLifecycle(bd_addr, true /* is_connect */,
                                                            true /* is_direct */);
       }
     }
   } else {
-    log::debug("Starting background connect gatt_if={} address={}", gatt_if, bd_addr);
+    log::debug("Starting background connect app_id={} address={}", app_id, bd_addr);
     bluetooth::metrics::LogMetricLeConnectionLifecycle(bd_addr, true /* is_connect */, is_direct);
     if (!BTM_Sec_AddressKnown(bd_addr)) {
       //  RPA can rotate, causing address to "expire" in the background
       //  connection list. RPA is allowed for direct connect, as such request
       //  times out after 30 seconds
-      log::warn("Unable to add RPA {} to background connection gatt_if={}", bd_addr, gatt_if);
+      log::warn("Unable to add RPA {} to background connection app_id={}", bd_addr, app_id);
       ret = false;
     } else {
       log::debug("Adding to background connect to device:{}", bd_addr);
       if (connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) {
-        ret = connection_manager::background_connect_add(gatt_if, bd_addr);
+        ret = connection_manager::background_connect_add(app_id, bd_addr);
       } else {
-        ret = connection_manager::background_connect_targeted_announcement_add(gatt_if, bd_addr);
+        ret = connection_manager::background_connect_targeted_announcement_add(app_id, bd_addr);
       }
     }
   }
@@ -128,7 +128,7 @@ bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_LE);
   // background connections don't necessarily create tcb
   if (p_tcb && ret) {
-    gatt_update_app_use_link_flag(p_reg->gatt_if, p_tcb, true, !is_direct);
+    gatt_update_app_use_link_flag(p_reg->app_id, p_tcb, true, !is_direct);
   } else {
     if (p_tcb == nullptr) {
       log::debug("p_tcb is null");
@@ -142,21 +142,21 @@ bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_
     // Save the current MTU preference for this app
     p_reg->mtu_prefs.erase(bd_addr);
     if (preferred_mtu > GATT_DEF_BLE_MTU_SIZE) {
-      log::verbose("Saving MTU preference from app {} for {}", gatt_if, bd_addr);
+      log::verbose("Saving MTU preference from app {} for {}", app_id, bd_addr);
       p_reg->mtu_prefs.insert({bd_addr, preferred_mtu});
     }
     p_reg->auto_mtu_enabled.erase(bd_addr);
     p_reg->auto_mtu_enabled.insert({bd_addr, auto_mtu_enabled});
-    log::verbose("Saving MTU preference from app {} for {} : auto_mtu_enabled: {}", gatt_if,
-                 bd_addr, auto_mtu_enabled);
+    log::verbose("Saving MTU preference from app {} for {} : auto_mtu_enabled: {}", app_id, bd_addr,
+                 auto_mtu_enabled);
   }
 
   return ret;
 }
 
-bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
+bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                          tBTM_BLE_CONN_TYPE connection_type) {
-  return leConnectionConnect(gatt_if, bd_addr, BLE_ADDR_PUBLIC, connection_type, 0, false, false);
+  return leConnectionConnect(app_id, bd_addr, BLE_ADDR_PUBLIC, connection_type, 0, false, false);
 }
 
 /*******************************************************************************
@@ -166,7 +166,7 @@ bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
  * Description      This function terminates the connection initiation to a
  *                  remote device on GATT channel.
  *
- * Parameters       gatt_if: client interface. If 0 used as unconditionally
+ * Parameters       app_id: client interface. If 0 used as unconditionally
  *                           disconnect, typically used for direct connection
  *                           cancellation.
  *                  bd_addr: peer device address.
@@ -174,21 +174,21 @@ bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
  * Returns          true if the connection started; false otherwise.
  *
  ******************************************************************************/
-bool leConnectionCancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct) {
-  log::info("gatt_if:{}, address: {}, direct:{}", gatt_if, bd_addr, is_direct);
+bool leConnectionCancelConnect(AppId app_id, const RawAddress& bd_addr, bool is_direct) {
+  log::info("app_id:{}, address: {}, direct:{}", app_id, bd_addr, is_direct);
 
   tGATT_REG* p_reg;
-  if (gatt_if) {
-    p_reg = gatt_get_regcb(gatt_if);
+  if (app_id) {
+    p_reg = gatt_get_regcb(app_id);
     if (!p_reg) {
-      log::error("gatt_if={} is not registered", gatt_if);
+      log::error("app_id={} is not registered", app_id);
       return false;
     }
 
     if (is_direct) {
-      return gatt_cancel_open(gatt_if, bd_addr);
+      return gatt_cancel_open(app_id, bd_addr);
     } else {
-      return gatt_auto_connect_dev_remove(p_reg->gatt_if, bd_addr);
+      return gatt_auto_connect_dev_remove(p_reg->app_id, bd_addr);
     }
   }
 
@@ -207,7 +207,7 @@ bool leConnectionCancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, bool
   }
 
   // Notify connecting clients of unconditional disconnect
-  if (com_android_bluetooth_flags_notify_unconditional_disconnect_le() && gatt_if == 0 && !p_tcb) {
+  if (com_android_bluetooth_flags_notify_unconditional_disconnect_le() && app_id == 0 && !p_tcb) {
     gatt_cleanup_upon_disc(bd_addr, GATT_CONN_TERMINATE_LOCAL_HOST, BT_TRANSPORT_LE);
   }
   if (!connection_manager::remove_unconditional(bd_addr)) {
@@ -218,15 +218,15 @@ bool leConnectionCancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, bool
   return true;
 }
 
-tGATT_STATUS leConnectionUpdateSubrateConfig(tGATT_IF gatt_if, const RawAddress& bd_addr,
+tGATT_STATUS leConnectionUpdateSubrateConfig(AppId app_id, const RawAddress& bd_addr,
                                              tGATT_SUBRATE_MODE subrate_mode, uint16_t subrate_max,
                                              uint16_t subrate_min, uint16_t cont_num) {
-  log::info("gatt_if:{} addr:{}, subrate_mode:{}", gatt_if, bd_addr, subrate_mode);
+  log::info("app_id:{} addr:{}, subrate_mode:{}", app_id, bd_addr, subrate_mode);
 
   /* Make sure app is registered */
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
   if (!p_reg) {
-    log::error("Unable to find registered app gatt_if={}", gatt_if);
+    log::error("Unable to find registered app app_id={}", app_id);
     return GATT_ERROR;
   }
 
@@ -254,17 +254,17 @@ tGATT_STATUS leConnectionUpdateSubrateConfig(tGATT_IF gatt_if, const RawAddress&
     }
   }
 
-  if (!stack::leConnectionSubrateModeRequest(gatt_if, bd_addr, subrate_mode)) {
+  if (!stack::leConnectionSubrateModeRequest(app_id, bd_addr, subrate_mode)) {
     return GATT_ERROR;
   }
 
   return GATT_SUCCESS;
 }
 
-bool leConnectionSubrateModeRequest(tGATT_IF client_if, const RawAddress& bd_addr,
+bool leConnectionSubrateModeRequest(AppId app_id, const RawAddress& bd_addr,
                                     tGATT_SUBRATE_MODE subrate_mode) {
-  log::debug("client_if:{} addr:{}, subrate_mode:{}", client_if, bd_addr, subrate_mode);
-  if (!gatt_register_subrate_config(client_if, bd_addr, subrate_mode)) {
+  log::debug("app_id:{} addr:{}, subrate_mode:{}", app_id, bd_addr, subrate_mode);
+  if (!gatt_register_subrate_config(app_id, bd_addr, subrate_mode)) {
     return false;
   }
   return true;

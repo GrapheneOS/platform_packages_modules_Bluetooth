@@ -359,13 +359,13 @@ typedef void(tBTM_BLE_ADV_DATA_CMPL_CBACK)(tBTM_STATUS status);
 #endif
 
 typedef uint16_t tCONN_ID;
-typedef uint8_t tGATT_IF;
+typedef uint8_t AppId;
 typedef uint8_t tTCB_IDX;
 
 /* connection manager doesn't generate its own IDs. Instead, all GATT clients
- * use their gatt_if to identify against connection manager. When stack tries to
+ * use their app_id to identify against connection manager. When stack tries to
  * create l2cap connection, it will use this fixed ID. */
-inline constexpr tGATT_IF CONN_MGR_ID_L2CAP = static_cast<tGATT_IF>(0xf9);
+inline constexpr AppId CONN_MGR_ID_L2CAP = static_cast<AppId>(0xf9);
 
 typedef enum : uint8_t {
   BTM_BLE_DIRECT_CONNECTION = 0x00,

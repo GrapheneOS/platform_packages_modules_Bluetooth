@@ -37,16 +37,16 @@ static BleAdvertiserIntf* g_ble_advertiser_if;
 static BleScannerIntf* g_ble_scanner_if;
 
 // Gatt Client callbacks
-static void register_client_callback(int status, int client_if, const bluetooth::Uuid& app_uuid) {
-  rusty::gc_register_client_cb(status, client_if, app_uuid);
+static void register_client_callback(int status, int app_id, const bluetooth::Uuid& app_uuid) {
+  rusty::gc_register_client_cb(status, app_id, app_uuid);
 }
-static void connect_callback(int conn_id, int status, int client_if, int transport,
+static void connect_callback(int conn_id, int status, int app_id, int transport,
                              const RawAddress& bda) {
-  rusty::gc_open_cb(conn_id, status, client_if, transport, bda);
+  rusty::gc_open_cb(conn_id, status, app_id, transport, bda);
 }
-static void disconnect_callback(int conn_id, int status, int client_if, int transport,
+static void disconnect_callback(int conn_id, int status, int app_id, int transport,
                                 const RawAddress& bda) {
-  rusty::gc_close_cb(conn_id, status, client_if, transport, bda);
+  rusty::gc_close_cb(conn_id, status, app_id, transport, bda);
 }
 static void register_for_notification_callback(int conn_id, int registered, int status,
                                                uint16_t handle) {
@@ -74,8 +74,8 @@ static void write_descriptor_callback(int conn_id, int status, uint16_t handle, 
 static void execute_write_callback(int conn_id, int status) {
   rusty::gc_execute_write_cb(conn_id, status);
 }
-static void read_remote_rssi_callback(int client_if, const RawAddress& bda, int rssi, int status) {
-  rusty::gc_read_remote_rssi_cb(client_if, bda, rssi, status);
+static void read_remote_rssi_callback(int app_id, const RawAddress& bda, int rssi, int status) {
+  rusty::gc_read_remote_rssi_cb(app_id, bda, rssi, status);
 }
 static void configure_mtu_callback(int conn_id, int status, int mtu) {
   rusty::gc_configure_mtu_cb(conn_id, status, mtu);
@@ -103,9 +103,8 @@ static void gc_subrate_change_callback(int conn_id, uint16_t subrate_factor, uin
                                        uint8_t status) {}
 static void gc_characteristics_unoffloaded_callback(int conn_id, int session_id, uint8_t status) {}
 
-void ReadPhyCallback(int client_if, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy,
-                     uint8_t status) {
-  rusty::read_phy_callback(client_if, addr, tx_phy, rx_phy, status);
+void ReadPhyCallback(int app_id, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
+  rusty::read_phy_callback(app_id, addr, tx_phy, rx_phy, status);
 }
 
 btgatt_client_callbacks_t gatt_client_callbacks = {
@@ -133,20 +132,20 @@ btgatt_client_callbacks_t gatt_client_callbacks = {
 };
 
 // Gatt Server callbacks
-static void register_server_callback(int status, int server_if, const bluetooth::Uuid& app_uuid) {
-  rusty::gs_register_server_cb(status, server_if, app_uuid);
+static void register_server_callback(int status, int app_id, const bluetooth::Uuid& app_uuid) {
+  rusty::gs_register_server_cb(status, app_id, app_uuid);
 }
-static void connection_callback(int conn_id, int server_if, int transport, int connected,
+static void connection_callback(int conn_id, int app_id, int transport, int connected,
                                 const RawAddress& bda) {
-  rusty::gs_connection_cb(conn_id, server_if, transport, connected, bda);
+  rusty::gs_connection_cb(conn_id, app_id, transport, connected, bda);
 }
-static void service_added_callback(int status, int server_if, const btgatt_db_element_t* service,
+static void service_added_callback(int status, int app_id, const btgatt_db_element_t* service,
                                    size_t service_count) {
-  rusty::gs_service_added_cb(status, server_if,
+  rusty::gs_service_added_cb(status, app_id,
                              ::rust::Slice<const btgatt_db_element_t>{service, service_count});
 }
-static void service_deleted_callback(int status, int server_if, int srvc_handle) {
-  rusty::gs_service_deleted_cb(status, server_if, srvc_handle);
+static void service_deleted_callback(int status, int app_id, int srvc_handle) {
+  rusty::gs_service_deleted_cb(status, app_id, srvc_handle);
 }
 static void request_read_characteristic_callback(int conn_id, int trans_id, const RawAddress& bda,
                                                  int attr_handle, int offset, bool is_long) {
@@ -198,9 +197,9 @@ static void gs_subrate_change_callback(int conn_id, uint16_t subrate_factor, uin
 }
 static void gs_characteristics_unoffloaded_callback(int conn_id, int session_id, uint8_t status) {}
 
-void ServerReadPhyCallback(int server_if, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy,
+void ServerReadPhyCallback(int app_id, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy,
                            uint8_t status) {
-  rusty::server_read_phy_callback(server_if, addr, tx_phy, rx_phy, status);
+  rusty::server_read_phy_callback(app_id, addr, tx_phy, rx_phy, status);
 }
 
 btgatt_server_callbacks_t gatt_server_callbacks = {
@@ -237,25 +236,25 @@ tBT_STATUS_LEGACY GattClientIntf::register_client(Uuid uuid, ::rust::Vec<uint8_t
           uuid, reinterpret_cast<const char*>(name.data()), eatt_support));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::unregister_client(int client_if) const {
-  return toLegacyStatus(client_intf_->unregister_client(client_if));
+tBT_STATUS_LEGACY GattClientIntf::unregister_client(int app_id) const {
+  return toLegacyStatus(client_intf_->unregister_client(app_id));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::connect(int client_if, RawAddress bd_addr, uint8_t addr_type,
+tBT_STATUS_LEGACY GattClientIntf::connect(int app_id, RawAddress bd_addr, uint8_t addr_type,
                                           bool is_direct, int transport, bool opportunistic,
                                           int preferred_mtu, bool prefer_relax_mode,
                                           bool auto_mtu_enabled) const {
-  return toLegacyStatus(client_intf_->connect(client_if, bd_addr, addr_type, is_direct, transport,
+  return toLegacyStatus(client_intf_->connect(app_id, bd_addr, addr_type, is_direct, transport,
                                               opportunistic, preferred_mtu, prefer_relax_mode,
                                               auto_mtu_enabled));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::disconnect(int client_if, RawAddress bd_addr, int conn_id) const {
-  return toLegacyStatus(client_intf_->disconnect(client_if, bd_addr, conn_id));
+tBT_STATUS_LEGACY GattClientIntf::disconnect(int app_id, RawAddress bd_addr, int conn_id) const {
+  return toLegacyStatus(client_intf_->disconnect(app_id, bd_addr, conn_id));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::refresh(int client_if, RawAddress bd_addr) const {
-  return toLegacyStatus(client_intf_->refresh(client_if, bd_addr));
+tBT_STATUS_LEGACY GattClientIntf::refresh(int app_id, RawAddress bd_addr) const {
+  return toLegacyStatus(client_intf_->refresh(app_id, bd_addr));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::search_service(int conn_id, Uuid filter_uuid) const {
@@ -306,18 +305,18 @@ tBT_STATUS_LEGACY GattClientIntf::execute_write(int conn_id, int execute) const 
   return toLegacyStatus(client_intf_->execute_write(conn_id, execute));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::register_for_notification(int client_if, RawAddress bd_addr,
+tBT_STATUS_LEGACY GattClientIntf::register_for_notification(int app_id, RawAddress bd_addr,
                                                             uint16_t handle) const {
-  return toLegacyStatus(client_intf_->register_for_notification(client_if, bd_addr, handle));
+  return toLegacyStatus(client_intf_->register_for_notification(app_id, bd_addr, handle));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::deregister_for_notification(int client_if, RawAddress bd_addr,
+tBT_STATUS_LEGACY GattClientIntf::deregister_for_notification(int app_id, RawAddress bd_addr,
                                                               uint16_t handle) const {
-  return toLegacyStatus(client_intf_->deregister_for_notification(client_if, bd_addr, handle));
+  return toLegacyStatus(client_intf_->deregister_for_notification(app_id, bd_addr, handle));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::read_remote_rssi(int client_if, RawAddress bd_addr) const {
-  return toLegacyStatus(client_intf_->read_remote_rssi(client_if, bd_addr));
+tBT_STATUS_LEGACY GattClientIntf::read_remote_rssi(int app_id, RawAddress bd_addr) const {
+  return toLegacyStatus(client_intf_->read_remote_rssi(app_id, bd_addr));
 }
 
 int GattClientIntf::get_device_type(RawAddress bd_addr) const {
@@ -341,9 +340,9 @@ tBT_STATUS_LEGACY GattClientIntf::set_preferred_phy(RawAddress bd_addr, uint8_t 
   return toLegacyStatus(client_intf_->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::read_phy(int client_if, RawAddress addr) const {
+tBT_STATUS_LEGACY GattClientIntf::read_phy(int app_id, RawAddress addr) const {
   return toLegacyStatus(
-          client_intf_->read_phy(addr, base::Bind(&internal::ReadPhyCallback, client_if, addr)));
+          client_intf_->read_phy(addr, base::Bind(&internal::ReadPhyCallback, app_id, addr)));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::subrate_request(RawAddress bd_addr, int subrate_min,
@@ -353,9 +352,9 @@ tBT_STATUS_LEGACY GattClientIntf::subrate_request(RawAddress bd_addr, int subrat
                                                       max_latency, cont_num, timeout));
 }
 
-tBT_STATUS_LEGACY GattClientIntf::subrate_mode_request(int client_if, RawAddress bd_addr,
+tBT_STATUS_LEGACY GattClientIntf::subrate_mode_request(int app_id, RawAddress bd_addr,
                                                        uint8_t subrate_mode) const {
-  return toLegacyStatus(client_intf_->subrate_mode_request(client_if, bd_addr, subrate_mode));
+  return toLegacyStatus(client_intf_->subrate_mode_request(app_id, bd_addr, subrate_mode));
 }
 
 tBT_STATUS_LEGACY GattClientIntf::offload_characteristics(int conn_id, btgatt_db_element_t service,
@@ -386,33 +385,33 @@ tBT_STATUS_LEGACY GattServerIntf::register_server(Uuid uuid, bool eatt_support) 
   return toLegacyStatus(server_intf_->register_server(uuid, "FlossServer", eatt_support));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::unregister_server(int server_if) const {
-  return toLegacyStatus(server_intf_->unregister_server(server_if));
+tBT_STATUS_LEGACY GattServerIntf::unregister_server(int app_id) const {
+  return toLegacyStatus(server_intf_->unregister_server(app_id));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::connect(int server_if, RawAddress bd_addr, uint8_t addr_type,
+tBT_STATUS_LEGACY GattServerIntf::connect(int app_id, RawAddress bd_addr, uint8_t addr_type,
                                           bool is_direct, int transport) const {
-  return toLegacyStatus(server_intf_->connect(server_if, bd_addr, addr_type, is_direct, transport));
+  return toLegacyStatus(server_intf_->connect(app_id, bd_addr, addr_type, is_direct, transport));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::disconnect(int server_if, RawAddress bd_addr, int conn_id) const {
-  return toLegacyStatus(server_intf_->disconnect(server_if, bd_addr, conn_id));
+tBT_STATUS_LEGACY GattServerIntf::disconnect(int app_id, RawAddress bd_addr, int conn_id) const {
+  return toLegacyStatus(server_intf_->disconnect(app_id, bd_addr, conn_id));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::add_service(int server_if,
+tBT_STATUS_LEGACY GattServerIntf::add_service(int app_id,
                                               ::rust::Slice<const btgatt_db_element_t> service,
                                               size_t service_count) const {
-  return toLegacyStatus(server_intf_->add_service(server_if, service.data(), service_count));
+  return toLegacyStatus(server_intf_->add_service(app_id, service.data(), service_count));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::delete_service(int server_if, int service_handle) const {
-  return toLegacyStatus(server_intf_->delete_service(server_if, service_handle));
+tBT_STATUS_LEGACY GattServerIntf::delete_service(int app_id, int service_handle) const {
+  return toLegacyStatus(server_intf_->delete_service(app_id, service_handle));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::send_indication(int server_if, int attribute_handle, int conn_id,
+tBT_STATUS_LEGACY GattServerIntf::send_indication(int app_id, int attribute_handle, int conn_id,
                                                   int confirm, ::rust::Vec<uint8_t> value,
                                                   size_t length) const {
-  return toLegacyStatus(server_intf_->send_indication(server_if, attribute_handle, conn_id, confirm,
+  return toLegacyStatus(server_intf_->send_indication(app_id, attribute_handle, conn_id, confirm,
                                                       value.data(), length));
 }
 
@@ -426,9 +425,9 @@ tBT_STATUS_LEGACY GattServerIntf::set_preferred_phy(RawAddress bd_addr, uint8_t 
   return toLegacyStatus(server_intf_->set_preferred_phy(bd_addr, tx_phy, rx_phy, phy_options));
 }
 
-tBT_STATUS_LEGACY GattServerIntf::read_phy(int server_if, RawAddress bd_addr) const {
+tBT_STATUS_LEGACY GattServerIntf::read_phy(int app_id, RawAddress bd_addr) const {
   return toLegacyStatus(server_intf_->read_phy(
-          bd_addr, base::Bind(&internal::ServerReadPhyCallback, server_if, bd_addr)));
+          bd_addr, base::Bind(&internal::ServerReadPhyCallback, app_id, bd_addr)));
 }
 
 tBT_STATUS_LEGACY GattServerIntf::offload_characteristics(int conn_id, btgatt_db_element_t service,

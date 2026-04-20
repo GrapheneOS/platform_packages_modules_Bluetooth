@@ -185,7 +185,7 @@ void bta_hh_disc_cmpl(void) {
     status = BTHH_ERR;
   }
 
-  if (bta_hh_cb.gatt_if != BTA_GATTS_INVALID_IF) {
+  if (bta_hh_cb.app_id != BTA_GATTS_INVALID_IF) {
     log::debug("Deregister HOGP host before cleanup");
     bta_hh_le_deregister();
   } else {

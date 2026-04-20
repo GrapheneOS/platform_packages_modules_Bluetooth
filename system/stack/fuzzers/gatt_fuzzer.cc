@@ -140,7 +140,7 @@ public:
 }  // namespace
 
 static uint16_t s_ConnId;
-static tGATT_IF s_AppIf;
+static AppId s_AppIf;
 
 static void GattInit() {
   s_ConnId = 0;
@@ -154,7 +154,7 @@ static void GattInit() {
   Uuid app_uuid = Uuid::From128BitBE(tmp);
 
   stack::tGATT_CBACK gap_cback = {
-          .p_conn_cb = [](tGATT_IF, const RawAddress&, uint16_t conn_id, bool connected,
+          .p_conn_cb = [](AppId, const RawAddress&, uint16_t conn_id, bool connected,
                           tGATT_DISCONN_REASON, tBT_TRANSPORT) { s_ConnId = conn_id; },
           .p_cmpl_cb = [](uint16_t, tGATTC_OPTYPE, tGATT_STATUS, tGATT_CL_COMPLETE*) {},
           .p_disc_res_cb = nullptr,

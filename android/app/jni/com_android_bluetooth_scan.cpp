@@ -187,7 +187,7 @@ public:
     }
   }
 
-  void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  void OnBatchScanReports(int app_id, int status, int report_format, int num_records,
                           std::vector<uint8_t> data) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
@@ -197,17 +197,17 @@ public:
     ScopedLocalRef<jbyteArray> jb(sCallbackEnv.get(), sCallbackEnv->NewByteArray(data.size()));
     sCallbackEnv->SetByteArrayRegion(jb.get(), 0, data.size(), (jbyte*)data.data());
 
-    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanReports, status, client_if,
+    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanReports, status, app_id,
                                  report_format, num_records, jb.get());
   }
 
-  void OnBatchScanThresholdCrossed(int client_if) {
+  void OnBatchScanThresholdCrossed(int app_id) {
     std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
     CallbackEnv sCallbackEnv(__func__);
     if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
       return;
     }
-    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanThresholdCrossed, client_if);
+    sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanThresholdCrossed, app_id);
   }
 
   void OnPeriodicSyncStarted(int reg_id, uint8_t status, uint16_t sync_handle, uint8_t sid,
@@ -325,7 +325,7 @@ static void setScanParametersNative(JNIEnv* /* env */, jobject /* object */, jin
                               scan_window_unit_coded, scan_phy);
 }
 
-static void scan_filter_param_cb(uint8_t client_if, uint8_t avbl_space, uint8_t action,
+static void scan_filter_param_cb(uint8_t app_id, uint8_t avbl_space, uint8_t action,
                                  uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -333,7 +333,7 @@ static void scan_filter_param_cb(uint8_t client_if, uint8_t avbl_space, uint8_t 
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterParamsConfigured, action,
-                               status, client_if, avbl_space);
+                               status, app_id, avbl_space);
 }
 
 static void scanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject params) {
@@ -347,7 +347,7 @@ static void scanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject 
   ScopedLocalRef<jclass> filtparam(env, env->GetObjectClass(params));
 
   fieldId = env->GetFieldID(filtparam.get(), "clientInterface", "I");
-  uint8_t client_if = env->GetIntField(params, fieldId);
+  uint8_t app_id = env->GetIntField(params, fieldId);
 
   fieldId = env->GetFieldID(filtparam.get(), "filterIndex", "I");
   uint8_t filt_index = env->GetIntField(params, fieldId);
@@ -382,33 +382,32 @@ static void scanFilterParamAddNative(JNIEnv* env, jobject /* object */, jobject 
   fieldId = env->GetFieldID(filtparam.get(), "rssiLowValue", "I");
   filt_params->rssi_low_thres = env->GetIntField(params, fieldId);
 
-  sScanner->ScanFilterParamSetup(client_if, add_scan_filter_params_action, filt_index,
-                                 std::move(filt_params),
-                                 base::Bind(&scan_filter_param_cb, client_if));
+  sScanner->ScanFilterParamSetup(app_id, add_scan_filter_params_action, filt_index,
+                                 std::move(filt_params), base::Bind(&scan_filter_param_cb, app_id));
 }
 
-static void scanFilterParamDeleteNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void scanFilterParamDeleteNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                         jint filt_index) {
   if (!sScanner) {
     return;
   }
   const int delete_scan_filter_params_action = 1;
-  sScanner->ScanFilterParamSetup(client_if, delete_scan_filter_params_action, filt_index, nullptr,
-                                 base::Bind(&scan_filter_param_cb, client_if));
+  sScanner->ScanFilterParamSetup(app_id, delete_scan_filter_params_action, filt_index, nullptr,
+                                 base::Bind(&scan_filter_param_cb, app_id));
 }
 
-static void scan_filter_cfg_cb(uint8_t client_if, uint8_t filt_type, uint8_t avbl_space,
+static void scan_filter_cfg_cb(uint8_t app_id, uint8_t filt_type, uint8_t avbl_space,
                                uint8_t action, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
-  sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterConfig, action, status,
-                               client_if, filt_type, avbl_space);
+  sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterConfig, action, status, app_id,
+                               filt_type, avbl_space);
 }
 
-static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint client_if,
+static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint app_id,
                                 jobjectArray filters, jint filter_index) {
   if (!sScanner) {
     return;
@@ -428,7 +427,7 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint client_i
   int numFilters = env->GetArrayLength(filters);
   if (numFilters == 0) {
     sScanner->ScanFilterAdd(filter_index, std::move(native_filters),
-                            base::Bind(&scan_filter_cfg_cb, client_if));
+                            base::Bind(&scan_filter_cfg_cb, app_id));
     return;
   }
 
@@ -557,33 +556,33 @@ static void scanFilterAddNative(JNIEnv* env, jobject /* object */, jint client_i
   }
 
   sScanner->ScanFilterAdd(filter_index, std::move(native_filters),
-                          base::Bind(&scan_filter_cfg_cb, client_if));
+                          base::Bind(&scan_filter_cfg_cb, app_id));
 }
 
-static void scanFilterClearNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void scanFilterClearNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                   jint filt_index) {
   if (!sScanner) {
     return;
   }
-  sScanner->ScanFilterClear(filt_index, base::Bind(&scan_filter_cfg_cb, client_if));
+  sScanner->ScanFilterClear(filt_index, base::Bind(&scan_filter_cfg_cb, app_id));
 }
 
-static void scan_enable_cb(uint8_t client_if, uint8_t action, uint8_t status) {
+static void scan_enable_cb(uint8_t app_id, uint8_t action, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onScanFilterEnableDisabled, action, status,
-                               client_if);
+                               app_id);
 }
 
-static void scanFilterEnableNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void scanFilterEnableNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                    jboolean enable) {
   if (!sScanner) {
     return;
   }
-  sScanner->ScanFilterEnable(enable, base::Bind(&scan_enable_cb, client_if));
+  sScanner->ScanFilterEnable(enable, base::Bind(&scan_enable_cb, app_id));
 }
 
 static void msft_monitor_add_cb(int filter_index, uint8_t monitor_handle, uint8_t status) {
@@ -760,61 +759,61 @@ static void msftAdvMonitorEnableNative(JNIEnv* /* env */, jobject /* object */, 
   sScanner->MsftAdvMonitorEnable(enable, base::Bind(&msft_monitor_enable_cb));
 }
 
-static void batch_scan_cfg_storage_cb(uint8_t client_if, uint8_t status) {
+static void batch_scan_cfg_storage_cb(uint8_t app_id, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanStorageConfigured, status,
-                               client_if);
+                               app_id);
 }
 
-static void configBatchScanStorageNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void configBatchScanStorageNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                          jint max_full_reports_percent,
                                          jint max_trunc_reports_percent,
                                          jint notify_threshold_level_percent) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanConfigStorage(client_if, max_full_reports_percent, max_trunc_reports_percent,
+  sScanner->BatchScanConfigStorage(app_id, max_full_reports_percent, max_trunc_reports_percent,
                                    notify_threshold_level_percent,
-                                   base::Bind(&batch_scan_cfg_storage_cb, client_if));
+                                   base::Bind(&batch_scan_cfg_storage_cb, app_id));
 }
 
-static void batch_scan_enable_cb(uint8_t client_if, uint8_t status) {
+static void batch_scan_enable_cb(uint8_t app_id, uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mScanCallbacksObj) {
     return;
   }
   sCallbackEnv->CallVoidMethod(mScanCallbacksObj, method_onBatchScanStartStopped, 0 /* unused */,
-                               status, client_if);
+                               status, app_id);
 }
 
-static void startBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void startBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                  jint scan_mode, jint scan_interval_unit, jint scan_window_unit,
                                  jint addr_type, jint discard_rule) {
   if (!sScanner) {
     return;
   }
   sScanner->BatchScanEnable(scan_mode, scan_interval_unit, scan_window_unit, addr_type,
-                            discard_rule, base::Bind(&batch_scan_enable_cb, client_if));
+                            discard_rule, base::Bind(&batch_scan_enable_cb, app_id));
 }
 
-static void stopBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint client_if) {
+static void stopBatchScanNative(JNIEnv* /* env */, jobject /* object */, jint app_id) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanDisable(base::Bind(&batch_scan_enable_cb, client_if));
+  sScanner->BatchScanDisable(base::Bind(&batch_scan_enable_cb, app_id));
 }
 
-static void readScanReportsNative(JNIEnv* /* env */, jobject /* object */, jint client_if,
+static void readScanReportsNative(JNIEnv* /* env */, jobject /* object */, jint app_id,
                                   jint scan_type) {
   if (!sScanner) {
     return;
   }
-  sScanner->BatchScanReadReports(client_if, scan_type);
+  sScanner->BatchScanReadReports(app_id, scan_type);
 }
 
 static void periodicScanInitializeNative(JNIEnv* env, jobject object) {

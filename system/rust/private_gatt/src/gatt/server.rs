@@ -68,12 +68,12 @@ impl GattModule {
         info!("connected on tcb_idx {tcb_idx:?}");
         self.isolation_manager.lock().unwrap().on_le_connect(tcb_idx, advertiser_id);
 
-        let Some(server_id) = self.isolation_manager.lock().unwrap().get_server_id(tcb_idx) else {
+        let Some(app_id) = self.isolation_manager.lock().unwrap().get_server_id(tcb_idx) else {
             bail!("non-isolated servers are not yet supported (b/274945531)")
         };
-        let database = self.databases.get(&server_id);
+        let database = self.databases.get(&app_id);
         let Some(database) = database else {
-            bail!("got connection to {server_id:?} but this server does not exist!");
+            bail!("got connection to {app_id:?} but this server does not exist!");
         };
 
         let transport = self.transport.clone();
@@ -101,51 +101,51 @@ impl GattModule {
     /// Register a new GATT service on a given server
     pub fn register_gatt_service(
         &mut self,
-        server_id: ServerId,
+        app_id: ServerId,
         service: GattServiceWithHandle,
         datastore: impl RawGattDatastore + 'static,
     ) -> Result<()> {
         self.databases
-            .get(&server_id)
-            .ok_or_else(|| anyhow!("server {server_id:?} not opened"))?
+            .get(&app_id)
+            .ok_or_else(|| anyhow!("server {app_id:?} not opened"))?
             .add_service_with_handles(service, Rc::new(datastore))
     }
 
     /// Unregister an existing GATT service on a given server
     pub fn unregister_gatt_service(
         &mut self,
-        server_id: ServerId,
+        app_id: ServerId,
         service_handle: AttHandle,
     ) -> Result<()> {
         self.databases
-            .get(&server_id)
-            .ok_or_else(|| anyhow!("server {server_id:?} not opened"))?
+            .get(&app_id)
+            .ok_or_else(|| anyhow!("server {app_id:?} not opened"))?
             .remove_service_at_handle(service_handle)
     }
 
     /// Open a GATT server
-    pub fn open_gatt_server(&mut self, server_id: ServerId) -> Result<()> {
+    pub fn open_gatt_server(&mut self, app_id: ServerId) -> Result<()> {
         let mut db = GattDatabase::new();
         register_builtin_services(&mut db)?;
-        let old = self.databases.insert(server_id, db.into());
+        let old = self.databases.insert(app_id, db.into());
         if old.is_some() {
             bail!(
-                "GATT server {server_id:?} already exists but was re-opened, clobbering old value..."
+                "GATT server {app_id:?} already exists but was re-opened, clobbering old value..."
             )
         }
         Ok(())
     }
 
     /// Close a GATT server
-    pub fn close_gatt_server(&mut self, server_id: ServerId) -> Result<()> {
-        let old = self.databases.remove(&server_id);
+    pub fn close_gatt_server(&mut self, app_id: ServerId) -> Result<()> {
+        let old = self.databases.remove(&app_id);
         if old.is_none() {
-            bail!("GATT server {server_id:?} did not exist")
+            bail!("GATT server {app_id:?} did not exist")
         };
 
         if true {
             // Disable to always use private gatt for debugging
-            self.isolation_manager.lock().unwrap().clear_server(server_id);
+            self.isolation_manager.lock().unwrap().clear_server(app_id);
         }
 
         Ok(())

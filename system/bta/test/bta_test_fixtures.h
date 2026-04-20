@@ -35,7 +35,7 @@
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_main_shim_entry.h"
 
-constexpr tGATT_IF kGattRegisteredIf = 5;
+constexpr AppId kGattRegisteredIf = 5;
 
 extern tBTA_DM_CB bta_dm_cb;
 
@@ -72,7 +72,7 @@ protected:
     test::mock::stack_app::appRegister.body =
             [](const bluetooth::Uuid& /*p_app_uuid128*/, const std::string /*name*/,
                const stack::tGATT_CBACK* /*p_cb_info*/,
-               bool /*eatt_support*/) -> tGATT_IF { return kGattRegisteredIf; };
+               bool /*eatt_support*/) -> AppId { return kGattRegisteredIf; };
 
     ON_CALL(mock_btm_client_interface_, BTM_GetEirSupportedServices)
             .WillByDefault(::testing::Return(0));

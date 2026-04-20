@@ -107,7 +107,7 @@ tGATT_STATUS gatts_write_attr_perm_check(tGATT_SVC_DB* /*p_db*/, uint8_t /*op_co
   test_state_.gatts_write_attr_perm_check.access_count_++;
   return test_state_.gatts_write_attr_perm_check.return_status_;
 }
-void gatt_update_app_use_link_flag(tGATT_IF /*gatt_if*/, tGATT_TCB* /*p_tcb*/, bool /*is_add*/,
+void gatt_update_app_use_link_flag(AppId /*app_id*/, tGATT_TCB* /*p_tcb*/, bool /*is_add*/,
                                    bool /*check_acl_link*/) {}
 bluetooth::common::MessageLoopThread* get_main_thread() { return nullptr; }
 
@@ -200,19 +200,19 @@ protected:
     gatt_cb.tcb[0].att_lcid = L2CAP_ATT_CID;
     gatt_cb.tcb[0].in_use = true;
 
-    el_.gatt_if = 1;
+    el_.app_id = 1;
 
-    gatt_cb.cl_rcb_map.emplace(el_.gatt_if, std::make_unique<tGATT_REG>());
-    tGATT_REG* p_reg = gatt_cb.cl_rcb_map[el_.gatt_if].get();
+    gatt_cb.cl_rcb_map.emplace(el_.app_id, std::make_unique<tGATT_REG>());
+    tGATT_REG* p_reg = gatt_cb.cl_rcb_map[el_.app_id].get();
     p_reg->in_use = true;
-    p_reg->gatt_if = el_.gatt_if;
+    p_reg->app_id = el_.app_id;
     p_reg->app_cb.p_req_cb = &ApplicationRequestCallback;
 
     test_state_ = TestMutables();
   }
 
   void TearDown() override {
-    gatt_cb.cl_rcb_map.erase(el_.gatt_if);
+    gatt_cb.cl_rcb_map.erase(el_.app_id);
 
     gatt_cb.tcb[0] = {};
   }
@@ -258,7 +258,7 @@ TEST_F(GattSrTest, gatts_process_write_req_request_prepare_write_typical) {
   uint8_t p_data[2] = {0x34, 0x12};
   uint16_t length = static_cast<uint16_t>(sizeof(p_data) / sizeof(p_data[0]));
 
-  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.gatt_if, 0x12345678u, testing::_, kHandle,
+  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.app_id, 0x12345678u, testing::_, kHandle,
                                                  0x1234, testing::_, true, testing::_, 0));
 
   gatts_process_write_req(tcb_, L2CAP_ATT_CID, el_, kHandle, GATT_REQ_PREPARE_WRITE, length, p_data,
@@ -291,7 +291,7 @@ TEST_F(GattSrTest, gatts_process_write_req_signed_command_write_typical) {
                                                       0xdd, 0xee, 0xff, 0x01};
   uint16_t length = static_cast<uint16_t>(sizeof(p_data) / sizeof(p_data[0]));
 
-  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.gatt_if, 0x12345678u, testing::_, kHandle, 0x0,
+  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.app_id, 0x12345678u, testing::_, kHandle, 0x0,
                                                  false, false, testing::_, kDataLength));
 
   gatts_process_write_req(tcb_, L2CAP_ATT_CID, el_, kHandle, GATT_SIGN_CMD_WRITE, length, p_data,
@@ -322,7 +322,7 @@ TEST_F(GattSrTest, gatts_process_write_req_command_write_typical) {
                         0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01};
   uint16_t length = static_cast<uint16_t>(sizeof(p_data) / sizeof(p_data[0]));
 
-  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.gatt_if, 0x12345678u, testing::_, kHandle, 0x0,
+  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.app_id, 0x12345678u, testing::_, kHandle, 0x0,
                                                  false, false, testing::_, length));
 
   gatts_process_write_req(tcb_, L2CAP_ATT_CID, el_, kHandle, GATT_CMD_WRITE, length, p_data,
@@ -353,7 +353,7 @@ TEST_F(GattSrTest, gatts_process_write_req_request_write_typical) {
                         0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01};
   uint16_t length = static_cast<uint16_t>(sizeof(p_data) / sizeof(p_data[0]));
 
-  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.gatt_if, 0x12345678u, testing::_, kHandle, 0x0,
+  EXPECT_CALL(mock_write_characteristic_cb, Call(el_.app_id, 0x12345678u, testing::_, kHandle, 0x0,
                                                  true, false, testing::_, length));
 
   gatts_process_write_req(tcb_, L2CAP_ATT_CID, el_, kHandle, GATT_REQ_WRITE, length, p_data,

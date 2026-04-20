@@ -169,28 +169,28 @@ struct GATTC_Write {
 extern struct GATTC_Write GATTC_Write;
 
 // Name: GATTS_AddService
-// Params: tGATT_IF gatt_if, btgatt_db_element_t* service, int count
+// Params: AppId app_id, btgatt_db_element_t* service, int count
 // Return: tGATT_STATUS
 struct GATTS_AddService {
   static tGATT_STATUS return_value;
-  std::function<tGATT_STATUS(tGATT_IF gatt_if, btgatt_db_element_t* service, int count)> body{
-          [](tGATT_IF /* gatt_if */, btgatt_db_element_t* /* service */, int /* count */) {
+  std::function<tGATT_STATUS(AppId app_id, btgatt_db_element_t* service, int count)> body{
+          [](AppId /* app_id */, btgatt_db_element_t* /* service */, int /* count */) {
             return return_value;
           }};
-  tGATT_STATUS operator()(tGATT_IF gatt_if, btgatt_db_element_t* service, int count) {
-    return body(gatt_if, service, count);
+  tGATT_STATUS operator()(AppId app_id, btgatt_db_element_t* service, int count) {
+    return body(app_id, service, count);
   }
 };
 extern struct GATTS_AddService GATTS_AddService;
 
 // Name: GATTS_DeleteService
-// Params: tGATT_IF gatt_if, uint16_t svc_inst
+// Params: AppId app_id, uint16_t svc_inst
 // Return: bool
 struct GATTS_DeleteService {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, uint16_t svc_inst)> body{
-          [](tGATT_IF /* gatt_if */, uint16_t /* svc_inst */) { return return_value; }};
-  bool operator()(tGATT_IF gatt_if, uint16_t svc_inst) { return body(gatt_if, svc_inst); }
+  std::function<bool(AppId app_id, uint16_t svc_inst)> body{
+          [](AppId /* app_id */, uint16_t /* svc_inst */) { return return_value; }};
+  bool operator()(AppId app_id, uint16_t svc_inst) { return body(app_id, svc_inst); }
 };
 extern struct GATTS_DeleteService GATTS_DeleteService;
 
@@ -263,13 +263,13 @@ struct GATTS_StopService {
 extern struct GATTS_StopService GATTS_StopService;
 
 // Name: GATT_BR_Connect
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr
+// Params: AppId app_id, const RawAddress& bd_addr
 // bool auto_mtu_enabled Return: bool
 struct GATT_BR_Connect {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, const RawAddress& bd_addr)> body{
-          [](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */) { return return_value; }};
-  bool operator()(tGATT_IF gatt_if, const RawAddress& bd_addr) { return body(gatt_if, bd_addr); }
+  std::function<bool(AppId app_id, const RawAddress& bd_addr)> body{
+          [](AppId /* app_id */, const RawAddress& /* bd_addr */) { return return_value; }};
+  bool operator()(AppId app_id, const RawAddress& bd_addr) { return body(app_id, bd_addr); }
 };
 extern struct GATT_BR_Connect GATT_BR_Connect;
 
@@ -285,34 +285,33 @@ struct GATT_Disconnect {
 extern struct GATT_Disconnect GATT_Disconnect;
 
 // Name: GATT_GetConnIdIfConnected
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr, uint16_t* p_conn_id,
+// Params: AppId app_id, const RawAddress& bd_addr, uint16_t* p_conn_id,
 // tBT_TRANSPORT transport Return: bool
 struct GATT_GetConnIdIfConnected {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, const RawAddress& bd_addr, uint16_t* p_conn_id,
+  std::function<bool(AppId app_id, const RawAddress& bd_addr, uint16_t* p_conn_id,
                      tBT_TRANSPORT transport)>
-          body{[](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */,
-                  uint16_t* /* p_conn_id */,
+          body{[](AppId /* app_id */, const RawAddress& /* bd_addr */, uint16_t* /* p_conn_id */,
                   tBT_TRANSPORT /* transport */) { return return_value; }};
-  bool operator()(tGATT_IF gatt_if, const RawAddress& bd_addr, uint16_t* p_conn_id,
+  bool operator()(AppId app_id, const RawAddress& bd_addr, uint16_t* p_conn_id,
                   tBT_TRANSPORT transport) {
-    return body(gatt_if, bd_addr, p_conn_id, transport);
+    return body(app_id, bd_addr, p_conn_id, transport);
   }
 };
 extern struct GATT_GetConnIdIfConnected GATT_GetConnIdIfConnected;
 
 // Name: GATT_GetConnectionInfor
-// Params: uint16_t conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+// Params: uint16_t conn_id, AppId* p_app_id, RawAddress& bd_addr,
 // tBT_TRANSPORT* p_transport Return: bool
 struct GATT_GetConnectionInfor {
   static bool return_value;
-  std::function<bool(uint16_t conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+  std::function<bool(uint16_t conn_id, AppId* p_app_id, RawAddress& bd_addr,
                      tBT_TRANSPORT* p_transport)>
-          body{[](uint16_t /* conn_id */, tGATT_IF* /* p_gatt_if */, RawAddress& /* bd_addr */,
+          body{[](uint16_t /* conn_id */, AppId* /* p_app_id */, RawAddress& /* bd_addr */,
                   tBT_TRANSPORT* /* p_transport */) { return return_value; }};
-  bool operator()(uint16_t conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+  bool operator()(uint16_t conn_id, AppId* p_app_id, RawAddress& bd_addr,
                   tBT_TRANSPORT* p_transport) {
-    return body(conn_id, p_gatt_if, bd_addr, p_transport);
+    return body(conn_id, p_app_id, bd_addr, p_transport);
   }
 };
 extern struct GATT_GetConnectionInfor GATT_GetConnectionInfor;

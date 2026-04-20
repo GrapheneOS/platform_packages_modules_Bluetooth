@@ -72,8 +72,8 @@ void gatt_send_srv_chg_ind(const RawAddress& /* peer_bda */, uint16_t /*start_ha
 void gatt_set_ch_state(tGATT_TCB* /* p_tcb */, tGATT_CH_STATE /* ch_state */) {
   inc_func_call_count(__func__);
 }
-void gatt_update_app_use_link_flag(tGATT_IF /* gatt_if */, tGATT_TCB* /* p_tcb */,
-                                   bool /* is_add */, bool /* check_acl_link */) {
+void gatt_update_app_use_link_flag(AppId /* app_id */, tGATT_TCB* /* p_tcb */, bool /* is_add */,
+                                   bool /* check_acl_link */) {
   inc_func_call_count(__func__);
 }
 

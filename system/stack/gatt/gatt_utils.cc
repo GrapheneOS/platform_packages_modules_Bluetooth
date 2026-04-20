@@ -432,12 +432,12 @@ tGATT_TCB* gatt_find_tcb_by_addr(const RawAddress& bda, tBT_TRANSPORT transport)
 }
 
 /* This is  for connection manager */
-std::string get_client_name(uint8_t gatt_if) {
-  if (gatt_if == CONN_MGR_ID_L2CAP) {
+std::string get_client_name(uint8_t app_id) {
+  if (app_id == CONN_MGR_ID_L2CAP) {
     return "L2CAP";
   }
 
-  tGATT_REG* reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* reg = gatt_get_regcb(app_id);
   return (reg == nullptr) ? "" : reg->name;
 }
 
@@ -447,10 +447,10 @@ std::string gatt_tcb_get_holders_info_string(const tGATT_TCB* p_tcb) {
   if (p_tcb->app_hold_link.size() == 0) {
     stream << "No ACL holders";
   } else {
-    stream << "ACL holders gatt_if: ";
+    stream << "ACL holders app_id: ";
 
-    for (auto gatt_if : p_tcb->app_hold_link) {
-      stream << get_client_name(gatt_if) << " (" << +gatt_if << "), ";
+    for (auto app_id : p_tcb->app_hold_link) {
+      stream << get_client_name(app_id) << " (" << +app_id << "), ";
     }
   }
   return stream.str();
@@ -1025,19 +1025,19 @@ void gatt_set_err_rsp(bool enable, uint8_t req_op_code, uint8_t err_status) {
  * Returns          pointer to the registration control block or NULL
  *
  ******************************************************************************/
-tGATT_REG* gatt_get_regcb(tGATT_IF gatt_if) {
-  uint8_t ii = (uint8_t)gatt_if;
+tGATT_REG* gatt_get_regcb(AppId app_id) {
+  uint8_t ii = (uint8_t)app_id;
   tGATT_REG* p_reg = NULL;
 
-  auto it = gatt_cb.cl_rcb_map.find(gatt_if);
+  auto it = gatt_cb.cl_rcb_map.find(app_id);
   if (it == gatt_cb.cl_rcb_map.end()) {
-    log::warn("unknown gatt_if = {}", ii);
+    log::warn("unknown app_id = {}", ii);
     return NULL;
   }
   p_reg = it->second.get();
 
   if (!p_reg->in_use) {
-    log::warn("gatt_if found but not in use.");
+    log::warn("app_id found but not in use.");
     return NULL;
   }
 
@@ -1079,10 +1079,10 @@ bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid) {
  ******************************************************************************/
 tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id) {
   tGATT_CLCB clcb = {};
-  tGATT_IF gatt_if = gatt_get_gatt_if(conn_id);
+  AppId app_id = gatt_get_app_id(conn_id);
   tTCB_IDX tcb_idx = gatt_get_tcb_idx(conn_id);
   tGATT_TCB* p_tcb = gatt_get_tcb_by_idx(tcb_idx);
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_if);
+  tGATT_REG* p_reg = gatt_get_regcb(app_id);
 
   clcb.conn_id = conn_id;
   clcb.p_reg = p_reg;
@@ -1449,7 +1449,7 @@ tGATT_READ_MULTI* gatt_sr_get_read_multi(tGATT_TCB& tcb, uint16_t cid) {
  * Returns           None
  *
  ******************************************************************************/
-void gatt_sr_update_cback_cnt(tGATT_TCB& tcb, uint16_t cid, tGATT_IF gatt_if, bool is_inc,
+void gatt_sr_update_cback_cnt(tGATT_TCB& tcb, uint16_t cid, AppId app_id, bool is_inc,
                               bool is_reset_first) {
   tGATT_SR_CMD* sr_cmd_p;
 
@@ -1469,9 +1469,9 @@ void gatt_sr_update_cback_cnt(tGATT_TCB& tcb, uint16_t cid, tGATT_IF gatt_if, bo
   }
 
   if (is_inc) {
-    sr_cmd_p->cback_cnt_map[gatt_if]++;
+    sr_cmd_p->cback_cnt_map[app_id]++;
   } else {
-    auto cback_cnt_it = sr_cmd_p->cback_cnt_map.find(gatt_if);
+    auto cback_cnt_it = sr_cmd_p->cback_cnt_map.find(app_id);
     if (cback_cnt_it != sr_cmd_p->cback_cnt_map.end()) {
       if ((--cback_cnt_it->second) <= 0) {
         sr_cmd_p->cback_cnt_map.erase(cback_cnt_it);
@@ -1489,17 +1489,17 @@ void gatt_sr_update_cback_cnt(tGATT_TCB& tcb, uint16_t cid, tGATT_IF gatt_if, bo
  * Returns           None
  *
  ******************************************************************************/
-void gatt_sr_update_prep_cnt(tGATT_TCB& tcb, tGATT_IF gatt_if, bool is_inc, bool is_reset_first) {
-  log::verbose("tcb idx={} gatt_if={} is_inc={} is_reset_first={}", tcb.tcb_idx, gatt_if, is_inc,
+void gatt_sr_update_prep_cnt(tGATT_TCB& tcb, AppId app_id, bool is_inc, bool is_reset_first) {
+  log::verbose("tcb idx={} app_id={} is_inc={} is_reset_first={}", tcb.tcb_idx, app_id, is_inc,
                is_reset_first);
 
   if (is_reset_first) {
     gatt_sr_reset_prep_cnt(tcb);
   }
   if (is_inc) {
-    tcb.prep_cnt_map[gatt_if]++;
+    tcb.prep_cnt_map[app_id]++;
   } else {
-    auto prep_cnt_i = tcb.prep_cnt_map.find(gatt_if);
+    auto prep_cnt_i = tcb.prep_cnt_map.find(app_id);
     if (prep_cnt_i != tcb.prep_cnt_map.end()) {
       if (--prep_cnt_i->second <= 0) {
         tcb.prep_cnt_map.erase(prep_cnt_i);
@@ -1509,12 +1509,12 @@ void gatt_sr_update_prep_cnt(tGATT_TCB& tcb, tGATT_IF gatt_if, bool is_inc, bool
 }
 
 /** Cancel LE Create Connection request */
-bool gatt_cancel_open(tGATT_IF gatt_if, const RawAddress& bda) {
-  if (connection_manager::direct_connect_remove(gatt_if, bda)) {
-    log::info("{} was doing direct connect to {}, canceled", gatt_if, bda);
+bool gatt_cancel_open(AppId app_id, const RawAddress& bda) {
+  if (connection_manager::direct_connect_remove(app_id, bda)) {
+    log::info("{} was doing direct connect to {}, canceled", app_id, bda);
   }
-  if (connection_manager::background_connect_remove(gatt_if, bda)) {
-    log::info("{} was doing background connect to {}, canceled", gatt_if, bda);
+  if (connection_manager::background_connect_remove(app_id, bda)) {
+    log::info("{} was doing background connect to {}, canceled", app_id, bda);
   }
 
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bda, BT_TRANSPORT_LE);
@@ -1530,10 +1530,10 @@ bool gatt_cancel_open(tGATT_IF gatt_if, const RawAddress& bda) {
     return false;
   }
 
-  gatt_update_app_use_link_flag(gatt_if, p_tcb, false, false);
+  gatt_update_app_use_link_flag(app_id, p_tcb, false, false);
 
   if (p_tcb->app_hold_link.empty()) {
-    log::debug("Client reference count is zero disconnecting device gatt_if:{} peer:{}", gatt_if,
+    log::debug("Client reference count is zero disconnecting device app_id:{} peer:{}", app_id,
                bda);
     gatt_disconnect(p_tcb);
   }
@@ -1663,7 +1663,7 @@ bool gatt_is_outstanding_msg_in_att_send_queue(const tGATT_TCB& tcb) {
  ******************************************************************************/
 void gatt_end_operation(tGATT_CLCB* p_clcb, tGATT_STATUS status, void* p_data) {
   tGATT_CL_COMPLETE cb_data;
-  tGATT_REG* p_reg = gatt_get_regcb(gatt_get_gatt_if(p_clcb->conn_id));
+  tGATT_REG* p_reg = gatt_get_regcb(gatt_get_app_id(p_clcb->conn_id));
   stack::tGATT_CMPL_CBACK* p_cmpl_cb =
           ((p_clcb->p_reg == p_reg) && p_reg) ? p_reg->app_cb.p_cmpl_cb : NULL;
   stack::tGATT_DISC_CMPL_CB* p_disc_cmpl_cb =
@@ -1746,9 +1746,8 @@ static void gatt_disconnect_complete_notify_user(const RawAddress& bda, tGATT_DI
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_conn_cb) {
       tCONN_ID conn_id =
-              p_tcb ? gatt_create_conn_id(p_tcb->tcb_idx, p_reg->gatt_if) : GATT_INVALID_CONN_ID;
-      (*p_reg->app_cb.p_conn_cb)(p_reg->gatt_if, bda, conn_id, kGattDisconnected, reason,
-                                 transport);
+              p_tcb ? gatt_create_conn_id(p_tcb->tcb_idx, p_reg->app_id) : GATT_INVALID_CONN_ID;
+      (*p_reg->app_cb.p_conn_cb)(p_reg->app_id, bda, conn_id, kGattDisconnected, reason, transport);
     }
   }
 }
@@ -1848,21 +1847,19 @@ char const* gatt_dbg_op_name(uint8_t op_code) {
 }
 
 /** Remove the application interface for the specified background device */
-bool gatt_auto_connect_dev_remove(tGATT_IF gatt_if, const RawAddress& bd_addr) {
+bool gatt_auto_connect_dev_remove(AppId app_id, const RawAddress& bd_addr) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_LE);
   if (p_tcb) {
-    gatt_update_app_use_link_flag(gatt_if, p_tcb, false, false);
+    gatt_update_app_use_link_flag(app_id, p_tcb, false, false);
   }
-  return connection_manager::background_connect_remove(gatt_if, bd_addr);
+  return connection_manager::background_connect_remove(app_id, bd_addr);
 }
 
-tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, tGATT_IF gatt_if) {
-  return (tcb_idx << 8) | gatt_if;
-}
+tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, AppId app_id) { return (tcb_idx << 8) | app_id; }
 
 tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id) { return static_cast<tTCB_IDX>(conn_id >> 8); }
 
-tGATT_IF gatt_get_gatt_if(tCONN_ID conn_id) { return static_cast<tGATT_IF>(conn_id); }
+AppId gatt_get_app_id(tCONN_ID conn_id) { return static_cast<AppId>(conn_id); }
 
 uint16_t gatt_get_mtu_pref(const tGATT_REG* p_reg, const RawAddress& bda) {
   auto mtu_pref = p_reg->mtu_prefs.find(bda);

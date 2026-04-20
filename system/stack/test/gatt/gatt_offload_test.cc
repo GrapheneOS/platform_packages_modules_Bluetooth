@@ -1170,15 +1170,15 @@ static void characteristics_unoffloaded_trampoline(tCONN_ID conn_id, uint32_t se
 }
 
 TEST_F(GattOffloadHalCallbackTest, error_report_out_of_sync_with_callback) {
-  const tGATT_IF gatt_if = 5;
-  const tCONN_ID conn_id = gatt_create_conn_id(0, gatt_if);
+  const AppId app_id = 5;
+  const tCONN_ID conn_id = gatt_create_conn_id(0, app_id);
 
   // Register a callback
   auto reg = std::make_unique<tGATT_REG>();
   reg->in_use = true;
-  reg->gatt_if = gatt_if;
+  reg->app_id = app_id;
   reg->app_cb.p_characteristics_unoffloaded_cb = &characteristics_unoffloaded_trampoline;
-  gatt_cb.cl_rcb_map[gatt_if] = std::move(reg);
+  gatt_cb.cl_rcb_map[app_id] = std::move(reg);
 
   // Offload a service
   std::vector<btgatt_db_element_t> service = create_service_vector();

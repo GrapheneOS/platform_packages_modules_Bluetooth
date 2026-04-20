@@ -178,14 +178,14 @@ void BleScannerIntf::OnTrackAdvFoundLost(AdvertisingTrackInfo ati) {
   rusty::gdscan_on_track_adv_found_lost(rust_info);
 }
 
-void BleScannerIntf::OnBatchScanReports(int client_if, int status, int report_format,
-                                        int num_records, std::vector<uint8_t> data) {
-  rusty::gdscan_on_batch_scan_reports(client_if, status, report_format, num_records, data.data(),
+void BleScannerIntf::OnBatchScanReports(int app_id, int status, int report_format, int num_records,
+                                        std::vector<uint8_t> data) {
+  rusty::gdscan_on_batch_scan_reports(app_id, status, report_format, num_records, data.data(),
                                       data.size());
 }
 
-void BleScannerIntf::OnBatchScanThresholdCrossed(int client_if) {
-  rusty::gdscan_on_batch_scan_threshold_crossed(client_if);
+void BleScannerIntf::OnBatchScanThresholdCrossed(int app_id) {
+  rusty::gdscan_on_batch_scan_threshold_crossed(app_id);
 }
 
 // BleScannerInterface implementations

@@ -64,9 +64,9 @@ public:
                             int8_t tx_power, int8_t rssi, uint16_t periodic_advertising_interval,
                             std::vector<uint8_t> advertising_data) = 0;
   virtual void OnTrackAdvFoundLost(AdvertisingFilterOnFoundOnLostInfo on_found_on_lost_info) = 0;
-  virtual void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  virtual void OnBatchScanReports(int app_id, int status, int report_format, int num_records,
                                   std::vector<uint8_t> data) = 0;
-  virtual void OnBatchScanThresholdCrossed(int client_if) = 0;
+  virtual void OnBatchScanThresholdCrossed(int app_id) = 0;
   virtual void OnTimeout() = 0;
   virtual void OnFilterEnable(Enable enable, uint8_t status) = 0;
   virtual void OnFilterParamSetup(uint8_t available_spaces, ApcfAction action, uint8_t status) = 0;

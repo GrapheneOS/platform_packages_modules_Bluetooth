@@ -2528,7 +2528,7 @@ void LeAudioDeviceGroup::ClearPendingConfiguration(void) {
   stream_conf.pending_configuration = false;
 }
 
-void LeAudioDeviceGroup::Disable(int gatt_if) {
+void LeAudioDeviceGroup::Disable(int app_id) {
   is_enabled_ = false;
 
   for (auto& device_iter : leAudioDevices_) {
@@ -2546,13 +2546,13 @@ void LeAudioDeviceGroup::Disable(int gatt_if) {
               bluetooth::common::ToString(GetState()), address);
 
     if (connection_state == DeviceConnectState::CONNECTING_AUTOCONNECT) {
-      BTA_GATTC_CancelOpen(gatt_if, address, false);
+      BTA_GATTC_CancelOpen(app_id, address, false);
       device_iter.lock()->SetConnectionState(DeviceConnectState::DISCONNECTED);
     }
   }
 }
 
-void LeAudioDeviceGroup::Enable(int gatt_if) {
+void LeAudioDeviceGroup::Enable(int app_id) {
   is_enabled_ = true;
   for (auto& device_iter : leAudioDevices_) {
     if (device_iter.lock()->autoconnect_flag_) {
@@ -2569,7 +2569,7 @@ void LeAudioDeviceGroup::Enable(int gatt_if) {
               bluetooth::common::ToString(GetState()), address);
 
     if (connection_state == DeviceConnectState::DISCONNECTED) {
-      BTA_GATTC_Open(gatt_if, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
+      BTA_GATTC_Open(app_id, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
       device_iter.lock()->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
     }
   }
@@ -2577,7 +2577,7 @@ void LeAudioDeviceGroup::Enable(int gatt_if) {
 
 bool LeAudioDeviceGroup::IsEnabled(void) const { return is_enabled_; }
 
-void LeAudioDeviceGroup::AddToAllowListNotConnectedGroupMembers(int gatt_if) {
+void LeAudioDeviceGroup::AddToAllowListNotConnectedGroupMembers(int app_id) {
   for (const auto& device_iter : leAudioDevices_) {
     auto connection_state = device_iter.lock()->GetConnectionState();
     if (connection_state == DeviceConnectState::CONNECTED ||
@@ -2597,16 +2597,16 @@ void LeAudioDeviceGroup::AddToAllowListNotConnectedGroupMembers(int gatt_if) {
      * slow scan parameters for connection which might delay connecting
      * available members.
      */
-    BTA_GATTC_CancelOpen(gatt_if, address, false);
-    BTA_GATTC_Open(gatt_if, address, BTM_BLE_DIRECT_CONNECTION);
+    BTA_GATTC_CancelOpen(app_id, address, false);
+    BTA_GATTC_Open(app_id, address, BTM_BLE_DIRECT_CONNECTION);
     device_iter.lock()->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
   }
 }
 
-void LeAudioDeviceGroup::ApplyReconnectionMode(int gatt_if) {
+void LeAudioDeviceGroup::ApplyReconnectionMode(int app_id) {
   for (const auto& device_iter : leAudioDevices_) {
-    BTA_GATTC_CancelOpen(gatt_if, device_iter.lock()->address_, false);
-    BTA_GATTC_Open(gatt_if, device_iter.lock()->address_,
+    BTA_GATTC_CancelOpen(app_id, device_iter.lock()->address_, false);
+    BTA_GATTC_Open(app_id, device_iter.lock()->address_,
                    BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
     log::info("Group {} in state {}. Adding {} to default reconnection mode", group_id_,
               bluetooth::common::ToString(GetState()), device_iter.lock()->address_);

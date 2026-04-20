@@ -30,7 +30,7 @@ bool VolumeControllerDevice::EnableEncryption() {
   inc_func_call_count(__func__);
   return true;
 }
-bool VolumeControllerDevice::EnqueueInitialRequests(tGATT_IF /* gatt_if */,
+bool VolumeControllerDevice::EnqueueInitialRequests(AppId /* app_id */,
                                                     GATT_READ_OP_CB /* chrc_read_cb */,
                                                     GATT_WRITE_OP_CB /* cccd_write_cb */) {
   inc_func_call_count(__func__);
@@ -57,8 +57,7 @@ void VolumeControllerDevice::set_volume_offset_control_service_handles(
         const gatt::Service& /* service */) {
   inc_func_call_count(__func__);
 }
-bool VolumeControllerDevice::subscribe_for_notifications(tGATT_IF /* gatt_if */,
-                                                         uint16_t /* handle */,
+bool VolumeControllerDevice::subscribe_for_notifications(AppId /* app_id */, uint16_t /* handle */,
                                                          uint16_t /* ccc_handle */,
                                                          GATT_WRITE_OP_CB /* cb */) {
   inc_func_call_count(__func__);
@@ -73,9 +72,9 @@ void VolumeControllerDevice::ControlPointOperation(uint8_t /* opcode */,
                                                    GATT_WRITE_OP_CB /* cb */, void* /* cb_data */) {
   inc_func_call_count(__func__);
 }
-void VolumeControllerDevice::Disconnect(tGATT_IF /* gatt_if */) { inc_func_call_count(__func__); }
+void VolumeControllerDevice::Disconnect(AppId /* app_id */) { inc_func_call_count(__func__); }
 void VolumeControllerDevice::EnqueueRemainingRequests(
-        tGATT_IF /* gatt_if */, GATT_READ_OP_CB /* chrc_read_cb */,
+        AppId /* app_id */, GATT_READ_OP_CB /* chrc_read_cb */,
         GATT_READ_MULTI_OP_CB /* chrc_multi_read_cb */, GATT_WRITE_OP_CB /* cccd_write_cb */) {
   inc_func_call_count(__func__);
 }

@@ -161,7 +161,7 @@ using bluetooth::le_audio::types::LeAudioContextType;
 using bluetooth::le_audio::types::PublishedAudioCapabilities;
 using bluetooth::le_audio::utils::AudioDeviceActiveSpeedTracker;
 using bluetooth::le_audio::utils::StreamSpeedTracker;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 
 using namespace bluetooth;
 
@@ -290,7 +290,7 @@ public:
   LeAudioClientImpl(bluetooth::le_audio::LeAudioClientCallbacks* callbacks,
                     LeAudioGroupStateMachine::Callbacks* state_machine_callbacks,
                     IsoManagerCallbacks* iso_manager_callbacks)
-      : gatt_if_(0),
+      : app_id_(0),
         callbacks_(callbacks),
         active_group_id_(bluetooth::groups::kGroupUnknown),
         configuration_context_type_(LeAudioContextType::UNINITIALIZED),
@@ -320,8 +320,8 @@ public:
     leAudioHealthStatus_ = LeAudioHealthStatus::Get();
     leAudioHealthStatus_->RegisterCallback(base::BindRepeating(le_audio_health_status_callback));
 
-    gatt_if_ = BTA_GATTC_AppRegister("le_audio", &le_audio_gattc_callbacks, true);
-    if (gatt_if_ == GATT_IF_INVALID) {
+    app_id_ = BTA_GATTC_AppRegister("le_audio", &le_audio_gattc_callbacks, true);
+    if (app_id_ == APP_ID_INVALID) {
       bluetooth::log::fatal("Can't start LeAudio profile - no gatt clients left!");
       return;
     }
@@ -1963,9 +1963,9 @@ public:
     }
 
     if (enabled) {
-      group->Enable(gatt_if_);
+      group->Enable(app_id_);
     } else {
-      group->Disable(gatt_if_);
+      group->Disable(app_id_);
     }
   }
 
@@ -1977,7 +1977,7 @@ public:
     }
 
     /* Remove device from the background connect if it is there */
-    BTA_GATTC_CancelOpen(gatt_if_, address, false);
+    BTA_GATTC_CancelOpen(app_id_, address, false);
     btif_storage_set_leaudio_autoconnect(address, false);
 
     log::info("{}, state: {}", address,
@@ -2003,7 +2003,7 @@ public:
          * in case of previous connection timeout.
          */
       case DeviceConnectState::CONNECTING_BY_USER:
-        BTA_GATTC_CancelOpen(gatt_if_, address, true);
+        BTA_GATTC_CancelOpen(app_id_, address, true);
         leAudioDevice->SetConnectionState(DeviceConnectState::DISCONNECTED);
         break;
       case DeviceConnectState::DISCONNECTED:
@@ -2067,7 +2067,7 @@ public:
               bluetooth::le_audio::ConnectionStatus::SUCCESS);
     }
 
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION);
+    BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
   }
 
   std::vector<RawAddress> GetGroupDevices(const int group_id) override {
@@ -2182,7 +2182,7 @@ public:
     /* When adding from storage, make sure that autoconnect is used
      * by all the devices in the group.
      */
-    leAudioDevices_.SetInitialGroupAutoconnectState(group_id, gatt_if_, autoconnect);
+    leAudioDevices_.SetInitialGroupAutoconnectState(group_id, app_id_, autoconnect);
   }
 
   bool GetHandlesForStorage(const RawAddress& addr, std::vector<uint8_t>& out) {
@@ -2238,7 +2238,7 @@ public:
         /* Timeout happen on the Java layer. Device probably not in the range.
          * Cancel just direct connection and keep background if it is there.
          */
-        BTA_GATTC_CancelOpen(gatt_if_, address, true);
+        BTA_GATTC_CancelOpen(app_id_, address, true);
         /* If this is a device which is a part of the group which is connected,
          * lets start backgroup connect
          */
@@ -2329,37 +2329,37 @@ public:
   void DeregisterNotifications(LeAudioDevice* leAudioDevice) {
     /* GATTC will omit not registered previously handles */
     for (auto pac_tuple : leAudioDevice->snk_pacs_) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            std::get<0>(pac_tuple).val_hdl);
     }
     for (auto pac_tuple : leAudioDevice->src_pacs_) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            std::get<0>(pac_tuple).val_hdl);
     }
 
     if (leAudioDevice->audio_locations_.sink) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            leAudioDevice->audio_locations_.sink->handles.val_hdl);
     }
     if (leAudioDevice->audio_locations_.source) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            leAudioDevice->audio_locations_.source->handles.val_hdl);
     }
     if (leAudioDevice->audio_avail_hdls_.val_hdl != 0) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            leAudioDevice->audio_avail_hdls_.val_hdl);
     }
     if (leAudioDevice->audio_supp_cont_hdls_.val_hdl != 0) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            leAudioDevice->audio_supp_cont_hdls_.val_hdl);
     }
     if (leAudioDevice->ctp_hdls_.val_hdl != 0) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_,
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_,
                                            leAudioDevice->ctp_hdls_.val_hdl);
     }
 
     for (struct ase& ase : leAudioDevice->ases_) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_, ase.hdls.val_hdl);
+      BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_, ase.hdls.val_hdl);
     }
   }
 
@@ -2639,14 +2639,14 @@ public:
     leAudioDevice->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
 
     /* Cancel previous bakcground connect */
-    BTA_GATTC_CancelOpen(gatt_if_, address, false);
+    BTA_GATTC_CancelOpen(app_id_, address, false);
     if (group->IsAnyDeviceConnected()) {
       log::info("Group {} in connected state. Adding {} to allow list", leAudioDevice->group_id_,
                 address);
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     } else {
       log::info("Adding {} to background connect", address);
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
     }
   }
 
@@ -2717,8 +2717,8 @@ public:
     };
   }
 
-  void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, tGATT_IF client_if,
-                       RawAddress address, tBT_TRANSPORT transport, uint16_t mtu) {
+  void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, AppId app_id, RawAddress address,
+                       tBT_TRANSPORT transport, uint16_t mtu) {
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByAddress(address);
 
     log::info("{}, conn_id=0x{:04x}, transport={}, status={} (0x{:02x})", address, conn_id,
@@ -2741,7 +2741,7 @@ public:
 
     if (status != GATT_SUCCESS) {
       /* Clear current connection request and let it be set again if needed */
-      BTA_GATTC_CancelOpen(gatt_if_, address, false);
+      BTA_GATTC_CancelOpen(app_id_, address, false);
 
       auto conn_state = leAudioDevice->GetConnectionState();
 
@@ -2784,7 +2784,7 @@ public:
     if (leAudioDevice->group_id_ != bluetooth::groups::kGroupUnknown) {
       auto group = GetGroupIfEnabled(leAudioDevice->group_id_);
       if (group == nullptr) {
-        BTA_GATTC_CancelOpen(gatt_if_, address, false);
+        BTA_GATTC_CancelOpen(app_id_, address, false);
 
         log::warn("LeAudio profile is disabled for group_id: {}. {} is not connected",
                   leAudioDevice->group_id_, address);
@@ -2792,7 +2792,7 @@ public:
       }
     }
 
-    leAudioDevice->client_if_ = client_if;
+    leAudioDevice->client_if_ = app_id;
     leAudioDevice->conn_id_ = conn_id;
     leAudioDevice->mtu_ = mtu;
 
@@ -2803,8 +2803,8 @@ public:
      * In case it is TA, we are sure that device will not be in the allow list
      * for other applications which are using background connect.
      */
-    BTA_GATTC_CancelOpen(gatt_if_, address, false);
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
+    BTA_GATTC_CancelOpen(app_id_, address, false);
+    BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS);
 
     if (bluetooth::shim::GetController()->SupportsBle2mPhy()) {
       log::info("{} set preferred PHY to 2M", address);
@@ -3026,7 +3026,7 @@ public:
     if (!group->IsAnyDeviceConnected()) {
       log::info("Group {} is not connected", group_id);
       /* Make sure all devices are in the default BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS */
-      group->ApplyReconnectionMode(gatt_if_);
+      group->ApplyReconnectionMode(app_id_);
       return;
     }
 
@@ -3034,7 +3034,7 @@ public:
      * set members are in the allow list for the quick reconnect.
      * E.g. for the earbud case, probably one of the earbud is in the case now.
      */
-    group->AddToAllowListNotConnectedGroupMembers(gatt_if_);
+    group->AddToAllowListNotConnectedGroupMembers(app_id_);
   }
 
   void scheduleGroupConnectedCheck(int group_id) {
@@ -3076,7 +3076,7 @@ public:
 
     if (group != nullptr) {
       leAudioDevice->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
     } else {
       leAudioDevice->SetConnectionState(DeviceConnectState::DISCONNECTED);
     }
@@ -3128,7 +3128,7 @@ public:
                               std::chrono::milliseconds(kCsisGroupMemberDelayMs));
   }
 
-  void OnGattDisconnected(tCONN_ID conn_id, tGATT_IF /*client_if*/, RawAddress address,
+  void OnGattDisconnected(tCONN_ID conn_id, AppId /*app_id*/, RawAddress address,
                           tGATT_DISCONN_REASON reason) {
     LeAudioDevice* leAudioDevice = leAudioDevices_.FindByConnId(conn_id);
 
@@ -3212,7 +3212,7 @@ public:
       leAudioDevice->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
 
       /* If timeout try to reconnect for 30 sec.*/
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
       return;
     }
 
@@ -3225,7 +3225,7 @@ public:
          */
         scheduleGroupConnectedCheck(leAudioDevice->group_id_);
       } else {
-        group->ApplyReconnectionMode(gatt_if_);
+        group->ApplyReconnectionMode(app_id_);
       }
     }
   }
@@ -3240,7 +3240,7 @@ public:
 
     log::info("conn id {}, gatt_register: {}, write_ccc: {}", conn_id, gatt_register, write_ccc);
     if (gatt_register &&
-        BTA_GATTC_RegisterForNotifications(gatt_if_, address, handle) != GATT_SUCCESS) {
+        BTA_GATTC_RegisterForNotifications(app_id_, address, handle) != GATT_SUCCESS) {
       log::error("cannot register for notification: {}", static_cast<int>(handle));
       return false;
     }
@@ -3853,7 +3853,7 @@ public:
       return;
     }
 
-    BTA_GATTC_DeregisterForNotifications(gatt_if_, leAudioDevice->address_, ase_it->hdls.val_hdl);
+    BTA_GATTC_DeregisterForNotifications(app_id_, leAudioDevice->address_, ase_it->hdls.val_hdl);
   }
 
   void AttachToStreamingGroupIfNeeded(LeAudioDevice* leAudioDevice) {
@@ -4053,7 +4053,7 @@ public:
     /* Add other devices to allow list if there are any not yet connected
      * from the group
      */
-    group->AddToAllowListNotConnectedGroupMembers(gatt_if_);
+    group->AddToAllowListNotConnectedGroupMembers(app_id_);
   }
 
   bool IsAseAcceptingAudioData(struct ase* ase) {
@@ -4635,7 +4635,7 @@ public:
     std::stringstream stream;
 
     stream << "  Active group (gID): " << +active_group_id_ << "\n";
-    stream << "  GATT App ID: " << +gatt_if_ << "\n";
+    stream << "  GATT App ID: " << +app_id_ << "\n";
     stream << "  TBS state: " << (in_call_ ? " In call" : "No calls") << "\n";
     stream << "  Game mode: " << (audioContextTypeManager_->IsInGame() ? "Enabled" : "Disabled")
            << (audioContextTypeManager_->IsGameInBackground() ? " (background)" : "") << "\n";
@@ -4717,9 +4717,9 @@ public:
     groupStateMachine_->Cleanup();
     aseGroups_.Cleanup();
     lastNotifiedGroupStreamStatusMap_.clear();
-    leAudioDevices_.Cleanup(gatt_if_);
-    if (gatt_if_) {
-      BTA_GATTC_AppDeregister(gatt_if_);
+    leAudioDevices_.Cleanup(app_id_);
+    if (app_id_) {
+      BTA_GATTC_AppDeregister(app_id_);
     }
 
     if (leAudioHealthStatus_) {
@@ -6864,7 +6864,7 @@ public:
   }
 
 private:
-  tGATT_IF gatt_if_;
+  AppId app_id_;
   bluetooth::le_audio::LeAudioClientCallbacks* callbacks_;
   LeAudioDevices leAudioDevices_;
   LeAudioDeviceGroups aseGroups_;
@@ -7097,19 +7097,18 @@ static void le_audio_health_status_callback(const RawAddress& addr, int group_id
 
 const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, client_if, remote_bda, reason);
+                    instance->OnGattDisconnected(conn_id, app_id, remote_bda, reason);
                   }
                 },
         .p_search_cmpl_cb =
@@ -7141,7 +7140,7 @@ const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   if (instance) {
                     tBTM_STATUS encryption_status;
                     if (get_security_client_interface().BTM_IsEncrypted(remote_bda,
@@ -7160,21 +7159,21 @@ const tBTA_GATTC_CBACK le_audio_gattc_callbacks = {
                   }
                 },
         .p_phy_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
                    tGATT_STATUS status) {
                   if (instance) {
                     instance->OnPhyUpdate(conn_id, tx_phys, rx_phys, status);
                   }
                 },
         .p_conn_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t /*interval*/,
-                   uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS status) {
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t /*interval*/, uint16_t /*latency*/,
+                   uint16_t /*timeout*/, tGATT_STATUS status) {
                   if (instance) {
                     instance->OnConnParameterUpdate(conn_id, status);
                   }
                 },
         .p_subrate_chg_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t /*subrate_factor*/,
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t /*subrate_factor*/,
                    uint16_t /*latency*/, uint16_t /*cont_num*/, uint16_t /*timeout*/,
                    tGATT_SUBRATE_MODE /*subrate_mode*/, tGATT_STATUS status) {
                   if (instance) {

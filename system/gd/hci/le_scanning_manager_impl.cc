@@ -122,11 +122,11 @@ class NullScanningCallback : public ScanningCallback {
           AdvertisingFilterOnFoundOnLostInfo /* on_found_on_lost_info */) override {
     log::info("OnTrackAdvFoundLost in NullScanningCallback");
   }
-  void OnBatchScanReports(int /* client_if */, int /* status */, int /* report_format */,
+  void OnBatchScanReports(int /* app_id */, int /* status */, int /* report_format */,
                           int /* num_records */, std::vector<uint8_t> /* data */) override {
     log::info("OnBatchScanReports in NullScanningCallback");
   }
-  void OnBatchScanThresholdCrossed(int /* client_if */) override {
+  void OnBatchScanThresholdCrossed(int /* app_id */) override {
     log::info("OnBatchScanThresholdCrossed in NullScanningCallback");
   }
   void OnTimeout() override { log::info("OnTimeout in NullScanningCallback"); }

@@ -90,7 +90,7 @@ static void post_disc_evt(tBTA_DM_DISC_EVT event, std::unique_ptr<tBTA_DM_MSG> m
 }
 
 static void bta_dm_gatt_disc_complete(tCONN_ID conn_id, tGATT_STATUS status);
-static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                                  const RawAddress& remote_bda, tBT_TRANSPORT transport,
                                  uint16_t mtu);
 static void bta_dm_execute_queued_discovery_request();
@@ -99,21 +99,21 @@ static void bta_dm_close_gatt_conn(uint16_t conn_id);
 namespace {
 
 struct gatt_interface_t {
-  void (*BTA_GATTC_CancelOpen)(tGATT_IF client_if, const RawAddress& remote_bda, bool is_direct);
+  void (*BTA_GATTC_CancelOpen)(AppId app_id, const RawAddress& remote_bda, bool is_direct);
   void (*BTA_GATTC_Refresh)(const RawAddress& remote_bda);
   void (*BTA_GATTC_GetGattDb)(tCONN_ID conn_id, uint16_t start_handle, uint16_t end_handle,
                               btgatt_db_element_t** db, int* count);
-  tGATT_IF (*BTA_GATTC_AppRegister)(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                                    bool eatt_support);
+  AppId (*BTA_GATTC_AppRegister)(const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
+                                 bool eatt_support);
   void (*BTA_GATTC_Close)(tCONN_ID conn_id);
   void (*BTA_GATTC_ServiceSearchRequest)(tCONN_ID conn_id);
-  void (*BTA_GATTC_Open)(tGATT_IF client_if, const RawAddress& remote_bda,
+  void (*BTA_GATTC_Open)(AppId app_id, const RawAddress& remote_bda,
                          tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                          bool prefer_relax_mode);
 } default_gatt_interface = {
         .BTA_GATTC_CancelOpen =
-                [](tGATT_IF client_if, const RawAddress& remote_bda, bool is_direct) {
-                  BTA_GATTC_CancelOpen(client_if, remote_bda, is_direct);
+                [](AppId app_id, const RawAddress& remote_bda, bool is_direct) {
+                  BTA_GATTC_CancelOpen(app_id, remote_bda, is_direct);
                 },
         .BTA_GATTC_Refresh = [](const RawAddress& remote_bda) { BTA_GATTC_Refresh(0, remote_bda); },
         .BTA_GATTC_GetGattDb =
@@ -122,17 +122,16 @@ struct gatt_interface_t {
                   BTA_GATTC_GetGattDb(conn_id, start_handle, end_handle, db, count);
                 },
         .BTA_GATTC_AppRegister = [](const std::string& name, const tBTA_GATTC_CBACK* p_client_cb,
-                                    bool eatt_support) -> tGATT_IF {
+                                    bool eatt_support) -> AppId {
           return BTA_GATTC_AppRegister(name, p_client_cb, eatt_support);
         },
         .BTA_GATTC_Close = [](tCONN_ID conn_id) { BTA_GATTC_Close(conn_id); },
         .BTA_GATTC_ServiceSearchRequest =
                 [](tCONN_ID conn_id) { BTA_GATTC_ServiceSearchRequest(conn_id); },
         .BTA_GATTC_Open =
-                [](tGATT_IF client_if, const RawAddress& remote_bda,
-                   tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
-                   bool prefer_relax_mode) {
-                  BTA_GATTC_Open(client_if, remote_bda, BLE_ADDR_PUBLIC, connection_type,
+                [](AppId app_id, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE connection_type,
+                   uint16_t preferred_mtu, bool prefer_relax_mode) {
+                  BTA_GATTC_Open(app_id, remote_bda, BLE_ADDR_PUBLIC, connection_type,
                                  BT_TRANSPORT_LE, preferred_mtu, prefer_relax_mode);
                 },
 };
@@ -145,8 +144,8 @@ gatt_interface_t& get_gatt_interface() { return *gatt_interface; }
 
 void bta_dm_disc_gatt_cancel_open(const RawAddress& bd_addr) {
   get_gatt_interface().BTA_GATTC_CancelOpen(0, bd_addr, false);
-  if (bta_dm_discovery_cb.client_if != stack::GATT_IF_INVALID) {
-    get_gatt_interface().BTA_GATTC_CancelOpen(bta_dm_discovery_cb.client_if, bd_addr, true);
+  if (bta_dm_discovery_cb.app_id != stack::APP_ID_INVALID) {
+    get_gatt_interface().BTA_GATTC_CancelOpen(bta_dm_discovery_cb.app_id, bd_addr, true);
   }
 }
 
@@ -443,7 +442,7 @@ void bta_dm_disc_override_gatt_performer_for_testing(
 static const tBTA_GATTC_CBACK bta_dm_disc_gattc_callbacks = {
         .p_open_cb = bta_dm_proc_open_evt,
         .p_close_cb =
-                [](tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+                [](tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, AppId /*app_id*/,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   log::info("p_close_cb reason = {}", reason);
@@ -478,18 +477,18 @@ static const tBTA_GATTC_CBACK bta_dm_disc_gattc_callbacks = {
  *
  ******************************************************************************/
 void bta_dm_disc_gattc_register(void) {
-  if (bta_dm_discovery_cb.client_if != stack::GATT_IF_INVALID) {
+  if (bta_dm_discovery_cb.app_id != stack::APP_ID_INVALID) {
     // Already registered
     return;
   }
-  bta_dm_discovery_cb.client_if = get_gatt_interface().BTA_GATTC_AppRegister(
+  bta_dm_discovery_cb.app_id = get_gatt_interface().BTA_GATTC_AppRegister(
           "bta_dm_disc_gatt", &bta_dm_disc_gattc_callbacks, false);
 
-  if (bta_dm_discovery_cb.client_if == stack::GATT_IF_INVALID) {
+  if (bta_dm_discovery_cb.app_id == stack::APP_ID_INVALID) {
     log::warn("Failed to register device discovery search gatt client");
   } else {
-    log::info("Registered device discovery search gatt client tGATT_IF:{}",
-              bta_dm_discovery_cb.client_if);
+    log::info("Registered device discovery search gatt client AppId:{}",
+              bta_dm_discovery_cb.app_id);
   }
 }
 
@@ -614,18 +613,18 @@ static void bta_dm_start_gatt_discovery(const RawAddress& bd_addr) {
 
   /* GATT Discovery always uses non oportunistic direct connected */
   log::debug(" {} , transport:{}", bd_addr, bt_transport_text(BT_TRANSPORT_LE));
-  get_gatt_interface().BTA_GATTC_Open(bta_dm_discovery_cb.client_if, bd_addr,
+  get_gatt_interface().BTA_GATTC_Open(bta_dm_discovery_cb.app_id, bd_addr,
                                       BTM_BLE_DIRECT_CONNECTION, 0, false);
 }
 
 /* process p_open_cb in DM */
-static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+static void bta_dm_proc_open_evt(tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                                  const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                                  uint16_t /*mtu*/) {
   log::verbose("DM Search state= {} bta_dm_discovery_cb.peer_dbaddr:{} connected_bda={}",
                bta_dm_discovery_get_state(), bta_dm_discovery_cb.peer_bdaddr, remote_bda);
 
-  log::debug("conn_id = {} client_if={} status = {}", conn_id, client_if, status);
+  log::debug("conn_id = {} app_id={} status = {}", conn_id, app_id, status);
 
   bta_dm_discovery_cb.conn_id = conn_id;
 
@@ -735,11 +734,11 @@ static void bta_dm_disc_sm_execute(tBTA_DM_DISC_EVT event, std::unique_ptr<tBTA_
 }
 
 static void bta_dm_disc_init_discovery_cb(tBTA_DM_SERVICE_DISCOVERY_CB& bta_dm_discovery_cb) {
-  tGATT_IF client_if = bta_dm_discovery_cb.client_if;
+  AppId app_id = bta_dm_discovery_cb.app_id;
   bta_dm_discovery_cb = {};
   bta_dm_discovery_cb.service_discovery_state = BTA_DM_DISCOVER_IDLE;
   bta_dm_discovery_cb.conn_id = GATT_INVALID_CONN_ID;
-  bta_dm_discovery_cb.client_if = client_if;  // restore client_if
+  bta_dm_discovery_cb.app_id = app_id;  // restore app_id
 }
 
 static void bta_dm_disc_reset() {

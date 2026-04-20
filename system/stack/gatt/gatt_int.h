@@ -192,7 +192,7 @@ typedef struct {
 typedef struct {
   bluetooth::Uuid app_uuid128;
   bluetooth::stack::tGATT_CBACK app_cb{};
-  tGATT_IF gatt_if{0}; /* one based */
+  AppId app_id{0}; /* one based */
   bool in_use{false};
   uint8_t listening{0}; /* if adv for all has been enabled */
   bool eatt_support{false};
@@ -229,7 +229,7 @@ typedef struct {
   uint16_t handle;
   uint8_t op_code;
   uint8_t status;
-  std::unordered_map<tGATT_IF, uint8_t> cback_cnt_map;
+  std::unordered_map<AppId, uint8_t> cback_cnt_map;
   uint16_t cid;
 } tGATT_SR_CMD;
 
@@ -289,7 +289,7 @@ typedef struct {
   uint16_t type;            /* service type UUID, primary or secondary */
   uint16_t s_hdl;           /* service starting handle */
   uint16_t e_hdl;           /* service ending handle */
-  tGATT_IF gatt_if;         /* this service is belong to which application */
+  AppId app_id;             /* this service is belong to which application */
   bool is_primary;
 } tGATT_SRV_LIST_ELEM;
 
@@ -308,7 +308,7 @@ typedef struct {
 
   tGATT_CH_STATE ch_state;
 
-  std::unordered_set<tGATT_IF> app_hold_link;
+  std::unordered_set<AppId> app_hold_link;
 
   /* server needs */
   /* server response data */
@@ -318,7 +318,7 @@ typedef struct {
 
   alarm_t* conf_timer; /* peer confirm to indication timer */
 
-  std::unordered_map<tGATT_IF, uint8_t> prep_cnt_map;
+  std::unordered_map<AppId, uint8_t> prep_cnt_map;
   uint8_t ind_count;
 
   std::deque<tGATT_CMD_Q> cl_cmd_q;
@@ -439,7 +439,7 @@ typedef struct {
 
 typedef struct {
   int request_type;  // 0: subrate, 1: conn_update
-  tGATT_IF client_if;
+  AppId app_id;
   RawAddress bda;
   tGATT_SUBRATE_MODE mode;
 } tGATT_SUBRATE_REQ;
@@ -462,7 +462,7 @@ typedef struct {
   RawAddress bda;
   tGATT_SUBRATE_SM_STATE state;                // state_machine
   std::list<tGATT_SUBRATE_REQ> pending_queue;  // pending add queue
-  std::unordered_map<tGATT_SUBRATE_MODE, std::list<tGATT_IF>> config_map;
+  std::unordered_map<tGATT_SUBRATE_MODE, std::list<AppId>> config_map;
   bool has_new_request;
   int retry_count;
   tGATT_SUBRATE_CONFIG pending_config;
@@ -476,14 +476,14 @@ typedef struct {
   uint16_t next_handle;         /* next available handle */
   uint16_t last_service_handle; /* handle of last service */
   tGATT_SVC_CHG gattp_attr;     /* GATT profile attribute service change */
-  tGATT_IF gatt_if;
+  AppId app_id;
   std::list<tGATT_HDL_LIST_ELEM>* hdl_list_info;
   std::shared_ptr<std::list<tGATT_SRV_LIST_ELEM>> srv_list_info;
 
   fixed_queue_t* srv_chg_clt_q; /* service change clients queue */
 
-  tGATT_IF last_gatt_if; /* last used gatt_if, used to find the next gatt_if easily */
-  std::unordered_map<tGATT_IF, std::unique_ptr<tGATT_REG>> cl_rcb_map;
+  AppId last_app_id; /* last used app_id, used to find the next app_id easily */
+  std::unordered_map<AppId, std::unique_ptr<tGATT_REG>> cl_rcb_map;
 
   /* list of connection link control blocks.
    * Since clcbs are also keep in the channels (ATT and EATT) queues while
@@ -599,7 +599,7 @@ bool gatt_disconnect_br(tGATT_TCB* p_tcb);
 void gatt_channel_congestion(tGATT_TCB* p_tcb, bool congested);
 void gatt_data_process(tGATT_TCB& p_tcb, uint16_t cid, BT_HDR* p_buf);
 void gatt_send_conn_cback(tGATT_TCB* p_tcb);
-void gatt_update_app_use_link_flag(tGATT_IF gatt_if, tGATT_TCB* p_tcb, bool is_add,
+void gatt_update_app_use_link_flag(AppId app_id, tGATT_TCB* p_tcb, bool is_add,
                                    bool check_acl_link);
 
 void gatt_profile_db_init(void);
@@ -671,9 +671,9 @@ void gatt_delete_dev_from_srv_chg_clt_list(const RawAddress& bd_addr);
 void gatt_add_pending_ind(tGATT_TCB* p_tcb, tGATT_VALUE* p_ind);
 void gatt_free_srvc_db_buffer_app_id(const bluetooth::Uuid& app_id);
 bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb);
-tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, tGATT_IF gatt_if);
+tCONN_ID gatt_create_conn_id(tTCB_IDX tcb_idx, AppId app_id);
 tTCB_IDX gatt_get_tcb_idx(tCONN_ID conn_id);
-tGATT_IF gatt_get_gatt_if(tCONN_ID conn_id);
+AppId gatt_get_app_id(tCONN_ID conn_id);
 uint16_t gatt_get_acl_handle_by_tcb(tGATT_TCB* p_tcb);
 tGATT_TCB* gatt_find_tcb_by_acl_handle(uint16_t acl_handle);
 
@@ -684,17 +684,17 @@ tGATT_HDL_LIST_ELEM* gatt_find_hdl_buffer_by_handle(uint16_t handle);
 tGATTS_SRV_CHG* gatt_add_srv_chg_clt(tGATTS_SRV_CHG* p_srv_chg);
 
 /* for background connection */
-bool gatt_auto_connect_dev_remove(tGATT_IF gatt_if, const RawAddress& bd_addr);
+bool gatt_auto_connect_dev_remove(AppId app_id, const RawAddress& bd_addr);
 
 /* server function */
 std::list<tGATT_SRV_LIST_ELEM>::iterator gatt_sr_find_i_rcb_by_handle(uint16_t handle);
-tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, tGATT_IF gatt_if, uint32_t trans_id,
+tGATT_STATUS gatt_sr_process_app_rsp(tGATT_TCB& tcb, AppId app_id, uint32_t trans_id,
                                      uint8_t op_code, tGATT_STATUS status, tGATTS_RSP* p_msg,
                                      tGATT_SR_CMD* sr_res_p);
 void gatt_server_handle_client_req(tGATT_TCB& p_tcb, uint16_t cid, uint8_t op_code, uint16_t len,
                                    uint8_t* p_data);
 uint32_t gatt_sr_enqueue_cmd(tGATT_TCB& tcb, uint16_t cid, uint8_t op_code, uint16_t handle);
-bool gatt_cancel_open(tGATT_IF gatt_if, const RawAddress& bda);
+bool gatt_cancel_open(AppId app_id, const RawAddress& bda);
 void gatt_notify_phy_updated(tHCI_STATUS status, uint16_t handle, uint8_t tx_phy, uint8_t rx_phy);
 void gatt_notify_subrate_change(uint16_t handle, uint16_t subrate_factor, uint16_t latency,
                                 uint16_t cont_num, uint16_t timeout, uint8_t status);
@@ -702,7 +702,7 @@ void gatt_notify_subrate_change(uint16_t handle, uint16_t subrate_factor, uint16
 
 bool gatt_tcb_is_cid_busy(tGATT_TCB& tcb, uint16_t cid);
 
-tGATT_REG* gatt_get_regcb(tGATT_IF gatt_if);
+tGATT_REG* gatt_get_regcb(AppId app_id);
 bool gatt_is_clcb_allocated(tCONN_ID conn_id);
 tGATT_CLCB* gatt_clcb_alloc(tCONN_ID conn_id);
 
@@ -725,9 +725,9 @@ void gatt_sr_reset_prep_cnt(tGATT_TCB& tcb);
 tGATT_SR_CMD* gatt_sr_get_cmd_by_trans_id(tGATT_TCB* p_tcb, uint32_t trans_id);
 tGATT_SR_CMD* gatt_sr_get_cmd_by_cid(tGATT_TCB& tcb, uint16_t cid);
 tGATT_READ_MULTI* gatt_sr_get_read_multi(tGATT_TCB& tcb, uint16_t cid);
-void gatt_sr_update_cback_cnt(tGATT_TCB& p_tcb, uint16_t cid, tGATT_IF gatt_if, bool is_inc,
+void gatt_sr_update_cback_cnt(tGATT_TCB& p_tcb, uint16_t cid, AppId app_id, bool is_inc,
                               bool is_reset_first);
-void gatt_sr_update_prep_cnt(tGATT_TCB& tcb, tGATT_IF gatt_if, bool is_inc, bool is_reset_first);
+void gatt_sr_update_prep_cnt(tGATT_TCB& tcb, AppId app_id, bool is_inc, bool is_reset_first);
 
 tGATT_TCB* gatt_find_tcb_by_cid(uint16_t lcid);
 tGATT_TCB* gatt_allocate_tcb_by_bdaddr(const RawAddress& bda, tBT_TRANSPORT transport);
@@ -767,9 +767,9 @@ void gatt_set_sec_act(tGATT_TCB* p_tcb, tGATT_SEC_ACTION sec_act);
 /* gatt_subrate_manager.cc */
 void gatt_init_subrate_cb(const RawAddress& bd_addr);
 void gatt_release_subrate_cb(const RawAddress& bd_addr);
-bool gatt_register_subrate_config(tGATT_IF client_if, const RawAddress& bd_addr,
+bool gatt_register_subrate_config(AppId app_id, const RawAddress& bd_addr,
                                   tGATT_SUBRATE_MODE subrate_mode);
-bool gatt_is_client_in_subrate_config(const RawAddress& bd_addr, tGATT_IF client_if);
+bool gatt_is_client_in_subrate_config(const RawAddress& bd_addr, AppId app_id);
 bool gatt_handle_subrate_cback_status(const RawAddress& bda, uint16_t subrate_factor,
                                       uint16_t latency, uint16_t cont_num, uint16_t timeout,
                                       uint8_t status);

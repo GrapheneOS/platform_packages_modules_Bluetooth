@@ -29,14 +29,14 @@ impl IsolationManager {
     /// server
     pub fn associate_server_with_advertiser(
         &mut self,
-        server_id: ServerId,
+        app_id: ServerId,
         advertiser_id: AdvertiserId,
     ) {
-        info!("associating server {server_id:?} with advertising set {advertiser_id:?}");
-        let old = self.advertiser_to_server.insert(advertiser_id, server_id);
+        info!("associating server {app_id:?} with advertising set {advertiser_id:?}");
+        let old = self.advertiser_to_server.insert(advertiser_id, app_id);
         if let Some(old) = old {
             error!(
-                "new server {server_id:?} associated with same advertiser {advertiser_id:?}, displacing old server {old:?}"
+                "new server {app_id:?} associated with same advertiser {advertiser_id:?}, displacing old server {old:?}"
             );
         }
     }
@@ -57,7 +57,7 @@ impl IsolationManager {
         self.advertiser_to_server.contains_key(&advertiser_id)
     }
 
-    /// Look up the server_id tied to a given tcb_idx, if one exists
+    /// Look up the app_id tied to a given tcb_idx, if one exists
     pub fn get_server_id(&self, tcb_idx: TransportIndex) -> Option<ServerId> {
         self.transport_to_server.get(&tcb_idx).copied()
     }
@@ -65,9 +65,9 @@ impl IsolationManager {
     /// Remove all linked advertising sets from the provided server
     ///
     /// This is invoked by the GATT server module, not separately from the upper layer.
-    pub fn clear_server(&mut self, server_id: ServerId) {
-        info!("clearing advertisers associated with {server_id:?}");
-        self.advertiser_to_server.retain(|_, server| *server != server_id);
+    pub fn clear_server(&mut self, app_id: ServerId) {
+        info!("clearing advertisers associated with {app_id:?}");
+        self.advertiser_to_server.retain(|_, server| *server != app_id);
     }
 
     /// Handles an incoming connection
@@ -81,15 +81,15 @@ impl IsolationManager {
             info!("processing outgoing connection, granting access to all servers");
             return;
         };
-        let Some(server_id) = self.advertiser_to_server.get(&advertiser).copied() else {
+        let Some(app_id) = self.advertiser_to_server.get(&advertiser).copied() else {
             info!("connection can access all servers");
             return;
         };
-        info!("connection is isolated to server {server_id:?}");
-        let old = self.transport_to_server.insert(tcb_idx, server_id);
+        info!("connection is isolated to server {app_id:?}");
+        let old = self.transport_to_server.insert(tcb_idx, app_id);
         if old.is_some() {
             error!(
-                "new server {server_id:?} on transport {tcb_idx:?} displacing existing server {server_id:?}"
+                "new server {app_id:?} on transport {tcb_idx:?} displacing existing server {app_id:?}"
             )
         }
     }
@@ -118,9 +118,9 @@ mod test {
         let mut isolation_manager = IsolationManager::new();
 
         isolation_manager.on_le_connect(TCB_IDX, Some(ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
-        assert!(server_id.is_none())
+        assert!(app_id.is_none())
     }
 
     #[test]
@@ -129,9 +129,9 @@ mod test {
         isolation_manager.associate_server_with_advertiser(SERVER_ID, ADVERTISER_ID);
 
         isolation_manager.on_le_connect(TCB_IDX, Some(ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
-        assert_eq!(server_id, Some(SERVER_ID));
+        assert_eq!(app_id, Some(SERVER_ID));
     }
 
     #[test]
@@ -140,9 +140,9 @@ mod test {
         isolation_manager.associate_server_with_advertiser(SERVER_ID, ADVERTISER_ID);
 
         isolation_manager.on_le_connect(TCB_IDX, Some(ANOTHER_ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
-        assert!(server_id.is_none())
+        assert!(app_id.is_none())
     }
 
     #[test]
@@ -154,11 +154,11 @@ mod test {
 
         // a new advertiser appeared with the same ID and got a connection
         isolation_manager.on_le_connect(TCB_IDX, Some(ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
         // but we should not be isolated since this is a new advertiser reusing the old
         // ID
-        assert!(server_id.is_none())
+        assert!(app_id.is_none())
     }
 
     #[test]
@@ -170,10 +170,10 @@ mod test {
 
         // then afterwards we get a connection to this advertiser
         isolation_manager.on_le_connect(TCB_IDX, Some(ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
         // since the server is gone, we should not capture the connection
-        assert!(server_id.is_none())
+        assert!(app_id.is_none())
     }
 
     #[test]
@@ -221,9 +221,9 @@ mod test {
         isolation_manager.on_le_disconnect(TCB_IDX);
 
         isolation_manager.on_le_connect(TCB_IDX, Some(ADVERTISER_ID));
-        let server_id = isolation_manager.get_server_id(TCB_IDX);
+        let app_id = isolation_manager.get_server_id(TCB_IDX);
 
-        assert!(server_id.is_none());
+        assert!(app_id.is_none());
         assert!(!isolation_manager.is_connection_isolated(TCB_IDX));
     }
 

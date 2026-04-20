@@ -9,8 +9,8 @@ pub struct ConnectionId(pub u16);
 
 impl ConnectionId {
     /// Create a ConnectionId from a TransportIndex and ServerId
-    pub const fn new(tcb_idx: TransportIndex, server_id: ServerId) -> ConnectionId {
-        ConnectionId(((tcb_idx.0 as u16) << 8) + (server_id.0 as u16))
+    pub const fn new(tcb_idx: TransportIndex, app_id: ServerId) -> ConnectionId {
+        ConnectionId(((tcb_idx.0 as u16) << 8) + (app_id.0 as u16))
     }
 
     /// Extract the TransportIndex from a ConnectionId (upper 8 bits)
@@ -25,7 +25,7 @@ impl ConnectionId {
     }
 }
 
-/// The server_if of a GATT server registered in legacy
+/// The app_id of a GATT server registered in legacy
 #[derive(Debug, Copy, Clone, PartialEq, Hash, Eq)]
 pub struct ServerId(pub u8);
 
@@ -62,10 +62,10 @@ mod test {
     #[test]
     fn test_connection_id() {
         let tcb_idx = TransportIndex(0xAB);
-        let server_id = ServerId(0xCD);
-        let conn_id = ConnectionId::new(tcb_idx, server_id);
+        let app_id = ServerId(0xCD);
+        let conn_id = ConnectionId::new(tcb_idx, app_id);
         assert_eq!(conn_id.0, 0xABCD);
         assert_eq!(conn_id.get_tcb_idx(), tcb_idx);
-        assert_eq!(conn_id._get_server_id(), server_id);
+        assert_eq!(conn_id._get_server_id(), app_id);
     }
 }

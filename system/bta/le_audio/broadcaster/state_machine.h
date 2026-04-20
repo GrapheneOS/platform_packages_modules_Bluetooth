@@ -120,7 +120,7 @@ public:
   static constexpr uint8_t kPaIntervalMin = 0x50; /* 80 * 1.25 = 100ms */
   // LEA broadcast assigned register id, use positive number 0x1
   // this should not matter since
-  // le_advertising_manager will maintain the reg_id together with client_id
+  // le_advertising_manager will maintain the reg_id together with app_id
   // and java/jni is using negative number
   static constexpr uint8_t kLeAudioBroadcastRegId = 0x1;
   // Matching the ADDRESS_TYPE_* enums from Java

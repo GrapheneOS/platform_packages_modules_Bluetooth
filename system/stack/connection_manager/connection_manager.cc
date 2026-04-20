@@ -58,7 +58,7 @@ struct closure_data {
   base::OnceClosure user_task;
 };
 
-extern std::string get_client_name(uint8_t gatt_if);
+extern std::string get_client_name(uint8_t app_id);
 
 static void alarm_closure_cb(void* p) {
   closure_data* data = (closure_data*)p;

@@ -314,7 +314,7 @@ public:
       : audio_running(false),
         overwrite_min_ce_len(-1),
         overwrite_max_ce_len(-1),
-        gatt_if(0),
+        app_id(0),
         seq_counter(0),
         current_volume(VOLUME_UNKNOWN),
         callbacks(callbacks),
@@ -337,8 +337,8 @@ public:
     log::info("default_data_interval_ms={} overwrite_min_ce_len={} overwrite_max_ce_len={}",
               default_data_interval_ms, overwrite_min_ce_len, overwrite_max_ce_len);
 
-    gatt_if = BTA_GATTC_AppRegister("asha", &hearing_aid_callbacks, false);
-    if (gatt_if == stack::GATT_IF_INVALID) {
+    app_id = BTA_GATTC_AppRegister("asha", &hearing_aid_callbacks, false);
+    if (app_id == stack::APP_ID_INVALID) {
       log::fatal("Can't start Hearing Aid profile - no gatt clients left!");
       return;
     }
@@ -465,13 +465,13 @@ public:
   void Connect(const RawAddress& address) {
     log::info("bd_addr={}", address);
     hearingDevices.Add(HearingDevice(address, true));
-    BTA_GATTC_Open(gatt_if, address, BTM_BLE_DIRECT_CONNECTION);
+    BTA_GATTC_Open(app_id, address, BTM_BLE_DIRECT_CONNECTION);
   }
 
   void AddToAcceptlist(const RawAddress& address) {
     log::info("bd_addr={}", address);
     hearingDevices.Add(HearingDevice(address, true));
-    BTA_GATTC_Open(gatt_if, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+    BTA_GATTC_Open(app_id, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
   }
 
   void AddFromStorage(const HearingDevice& dev_info, bool is_acceptlisted) {
@@ -491,7 +491,7 @@ public:
       // BTM_BleSetConnScanParams(2048, 1024);
 
       /* add device into BG connection to accept remote initiated connection */
-      BTA_GATTC_Open(gatt_if, dev_info.address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+      BTA_GATTC_Open(app_id, dev_info.address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
 
     callbacks->OnDeviceAvailable(dev_info.capabilities, dev_info.hi_sync_id, dev_info.address);
@@ -501,14 +501,14 @@ public:
 
   void HandleConnectionFailed(const HearingDevice* hearingDevice) {
     log::info("Device (addr={}) failed to connect. Use background connect", hearingDevice->address);
-    BTA_GATTC_Open(gatt_if, hearingDevice->address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+    BTA_GATTC_Open(app_id, hearingDevice->address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     if (hearingDevice->connecting_actively) {
       callbacks->OnConnectionState(ConnectionState::DISCONNECTED, hearingDevice->address);
     }
   }
 
-  void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, tGATT_IF /*client_if*/,
-                       RawAddress address, tBT_TRANSPORT /*transport*/, uint16_t /*mtu*/) {
+  void OnGattConnected(tGATT_STATUS status, tCONN_ID conn_id, AppId /*app_id*/, RawAddress address,
+                       tBT_TRANSPORT /*transport*/, uint16_t /*mtu*/) {
     HearingDevice* hearingDevice = hearingDevices.FindByAddress(address);
     if (!hearingDevice) {
       /* When Hearing Aid is quickly disabled and enabled in settings, this case
@@ -532,7 +532,7 @@ public:
         if (hearingDevice->switch_to_background_connection_after_failure) {
           hearingDevice->connecting_actively = false;
           hearingDevice->switch_to_background_connection_after_failure = false;
-          BTA_GATTC_Open(gatt_if, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+          BTA_GATTC_Open(app_id, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
         } else {
           log::info("Failed to connect to Hearing Aid device, bda={}", address);
 
@@ -562,7 +562,7 @@ public:
             log::info("Connecting other device from set, bda={} using direct connect",
                       device.address);
             BTA_GATTC_Close(device.conn_id);
-            BTA_GATTC_Open(gatt_if, device.address, BTM_BLE_DIRECT_CONNECTION);
+            BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
           }
         } else {
           if (device.hi_sync_id == hi_sync_id && device.conn_id == INVALID_CONN_ID &&
@@ -571,7 +571,7 @@ public:
                       device.address);
             device.connecting_actively = true;
             device.switch_to_background_connection_after_failure = true;
-            BTA_GATTC_Open(gatt_if, device.address, BTM_BLE_DIRECT_CONNECTION);
+            BTA_GATTC_Open(app_id, device.address, BTM_BLE_DIRECT_CONNECTION);
           }
         }
       }
@@ -1145,8 +1145,8 @@ public:
     }
 
     /* Register and enable the Audio Status Notification */
-    tGATT_STATUS register_status = BTA_GATTC_RegisterForNotifications(
-            gatt_if, address, hearingDevice->audio_status_handle);
+    tGATT_STATUS register_status =
+            BTA_GATTC_RegisterForNotifications(app_id, address, hearingDevice->audio_status_handle);
 
     if (register_status != GATT_SUCCESS) {
       log::error("failed to register for notifications: bd_addr={} status={} handle=0x{:x}",
@@ -1842,7 +1842,7 @@ public:
 
     if (hearingDevice->connecting_actively) {
       // cancel pending direct connect
-      BTA_GATTC_CancelOpen(gatt_if, address, true);
+      BTA_GATTC_CancelOpen(app_id, address, true);
     }
 
     // Removes all registrations for connection.
@@ -1878,7 +1878,7 @@ public:
     DoDisconnectAudioStop();
   }
 
-  void OnGattDisconnected(tCONN_ID conn_id, tGATT_IF /*client_if*/, RawAddress remote_bda) {
+  void OnGattDisconnected(tCONN_ID conn_id, AppId /*app_id*/, RawAddress remote_bda) {
     HearingDevice* hearingDevice = hearingDevices.FindByConnId(conn_id);
     if (!hearingDevice) {
       log::error("unknown device: conn_id=0x{:x} bd_addr={}", conn_id, remote_bda);
@@ -1918,7 +1918,7 @@ public:
 
     // This is needed just for the first connection. After stack is restarted,
     // code that loads device will add them to acceptlist.
-    BTA_GATTC_Open(gatt_if, hearingDevice->address, connection_type);
+    BTA_GATTC_Open(app_id, hearingDevice->address, connection_type);
 
     callbacks->OnConnectionState(ConnectionState::DISCONNECTED, remote_bda);
 
@@ -1996,7 +1996,7 @@ public:
   }
 
   void CleanUp() {
-    BTA_GATTC_AppDeregister(gatt_if);
+    BTA_GATTC_AppDeregister(app_id);
     for (HearingDevice& device : hearingDevices.devices) {
       DoDisconnectCleanUp(&device);
     }
@@ -2007,7 +2007,7 @@ public:
   }
 
 private:
-  uint8_t gatt_if;
+  uint8_t app_id;
   uint8_t seq_counter;
   /* current volume gain for the hearing aids*/
   int8_t current_volume;
@@ -2144,19 +2144,18 @@ HearingAidAudioReceiverImpl audioReceiverImpl;
 
 const tBTA_GATTC_CBACK hearing_aid_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON /*reason*/) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, client_if, remote_bda);
+                    instance->OnGattDisconnected(conn_id, app_id, remote_bda);
                   }
                 },
         .p_search_cmpl_cb =
@@ -2189,7 +2188,7 @@ const tBTA_GATTC_CBACK hearing_aid_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   if (instance) {
                     instance->OnEncryptionComplete(remote_bda,
                                                    get_security_client_interface().BTM_IsEncrypted(
@@ -2197,15 +2196,15 @@ const tBTA_GATTC_CBACK hearing_aid_callbacks = {
                   }
                 },
         .p_phy_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint8_t tx_phys, uint8_t rx_phys,
                    tGATT_STATUS status) {
                   if (instance) {
                     instance->OnPhyUpdateEvent(conn_id, tx_phys, rx_phys, status);
                   }
                 },
         .p_conn_update_cb =
-                [](tGATT_IF /*server_if*/, tCONN_ID conn_id, uint16_t interval,
-                   uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS status) {
+                [](AppId /*app_id*/, tCONN_ID conn_id, uint16_t interval, uint16_t /*latency*/,
+                   uint16_t /*timeout*/, tGATT_STATUS status) {
                   if (instance) {
                     instance->OnConnectionUpdateComplete(conn_id, interval, status);
                   }

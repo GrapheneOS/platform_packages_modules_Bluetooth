@@ -49,7 +49,7 @@ typedef struct {
 /* service engine control block */
 typedef struct {
   tSRVC_CLCB clcb[SRVC_MAX_APPS]; /* connection link*/
-  tGATT_IF gatt_if;
+  AppId app_id;
   bool enabled;
 } tSRVC_ENG_CB;
 

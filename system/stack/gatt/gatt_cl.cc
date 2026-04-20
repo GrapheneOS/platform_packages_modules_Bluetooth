@@ -729,7 +729,7 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
 
   for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->in_use && p_reg->app_cb.p_cmpl_cb) {
-      conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->gatt_if);
+      conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->app_id);
       (*p_reg->app_cb.p_cmpl_cb)(conn_id, event, encrypt_status, &gatt_cl_complete);
     }
   }
@@ -770,7 +770,7 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
 
     for (auto& [i, p_reg] : gatt_cb.cl_rcb_map) {
       if (p_reg->in_use && p_reg->app_cb.p_cmpl_cb) {
-        conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->gatt_if);
+        conn_id = gatt_create_conn_id(tcb.tcb_idx, p_reg->app_id);
         (*p_reg->app_cb.p_cmpl_cb)(conn_id, event, encrypt_status, &gatt_cl_complete);
       }
     }

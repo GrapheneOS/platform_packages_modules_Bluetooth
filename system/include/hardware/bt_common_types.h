@@ -31,7 +31,7 @@
 #include "bluetooth.h"
 
 typedef struct {
-  uint8_t client_if;
+  uint8_t app_id;
   uint8_t filt_index;
   uint8_t advertiser_state;
   uint8_t advertiser_info_present;

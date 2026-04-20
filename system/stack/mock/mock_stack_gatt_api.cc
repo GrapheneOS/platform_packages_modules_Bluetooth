@@ -143,13 +143,13 @@ tGATT_STATUS GATTC_Write(uint16_t conn_id, tGATT_WRITE_TYPE type, tGATT_VALUE* p
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATTC_Write(conn_id, type, p_write);
 }
-tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service, int count) {
+tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int count) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATTS_AddService(gatt_if, service, count);
+  return test::mock::stack_gatt_api::GATTS_AddService(app_id, service, count);
 }
-bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst) {
+bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATTS_DeleteService(gatt_if, svc_inst);
+  return test::mock::stack_gatt_api::GATTS_DeleteService(app_id, svc_inst);
 }
 tGATT_STATUS GATTS_HandleValueIndication(uint16_t conn_id, uint16_t attr_handle, uint16_t val_len,
                                          uint8_t* p_val) {
@@ -180,16 +180,16 @@ tGATT_STATUS GATT_Disconnect(uint16_t conn_id) {
   inc_func_call_count(__func__);
   return test::mock::stack_gatt_api::GATT_Disconnect(conn_id);
 }
-bool GATT_GetConnIdIfConnected(tGATT_IF gatt_if, const RawAddress& bd_addr, uint16_t* p_conn_id,
+bool GATT_GetConnIdIfConnected(AppId app_id, const RawAddress& bd_addr, uint16_t* p_conn_id,
                                tBT_TRANSPORT transport) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATT_GetConnIdIfConnected(gatt_if, bd_addr, p_conn_id,
+  return test::mock::stack_gatt_api::GATT_GetConnIdIfConnected(app_id, bd_addr, p_conn_id,
                                                                transport);
 }
-bool GATT_GetConnectionInfor(uint16_t conn_id, tGATT_IF* p_gatt_if, RawAddress& bd_addr,
+bool GATT_GetConnectionInfor(uint16_t conn_id, AppId* p_app_id, RawAddress& bd_addr,
                              tBT_TRANSPORT* p_transport) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATT_GetConnectionInfor(conn_id, p_gatt_if, bd_addr,
+  return test::mock::stack_gatt_api::GATT_GetConnectionInfor(conn_id, p_app_id, bd_addr,
                                                              p_transport);
 }
 void GATTC_OffloadCharacteristics(tCONN_ID conn_id, btgatt_db_element_t* service,
@@ -237,8 +237,8 @@ std::optional<bluetooth::Uuid> GATTS_LookupServiceUuidByStartHandle(uint16_t /* 
 void gatt_load_bonded(void) { inc_func_call_count(__func__); }
 // Mocked functions complete
 //
-bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr) {
+bool GATT_BR_Connect(AppId app_id, const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
-  return test::mock::stack_gatt_api::GATT_BR_Connect(gatt_if, bd_addr);
+  return test::mock::stack_gatt_api::GATT_BR_Connect(app_id, bd_addr);
 }
 // END mockcify generation

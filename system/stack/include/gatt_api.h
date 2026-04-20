@@ -750,7 +750,7 @@ typedef struct {
  *                  event BTA_GATTS_ADD_SRVC_EVT is called to report status
  *                  and handles to the profile.
  *
- * Parameters       server_if: server interface.
+ * Parameters       app_id: server interface.
  *                  service: pointer array describing service.
  *                  count: number of elements in service array.
  *
@@ -759,8 +759,7 @@ typedef struct {
  *                  on error error status is returned.
  *
  ******************************************************************************/
-[[nodiscard]] tGATT_STATUS GATTS_AddService(tGATT_IF gatt_if, btgatt_db_element_t* service,
-                                            int count);
+[[nodiscard]] tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int count);
 
 /*******************************************************************************
  *
@@ -768,14 +767,14 @@ typedef struct {
  *
  * Description      This function is called to delete a service.
  *
- * Parameter        gatt_if       : application interface
+ * Parameter        app_id       : application interface
  *                  svc_inst      : instance of the service inside the
  *                                  application
  *
  * Returns          true if operation succeed, else false
  *
  ******************************************************************************/
-[[nodiscard]] bool GATTS_DeleteService(tGATT_IF gatt_if, uint16_t svc_inst);
+[[nodiscard]] bool GATTS_DeleteService(AppId app_id, uint16_t svc_inst);
 
 /*******************************************************************************
  *
@@ -1041,7 +1040,7 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  * Description      This function initiate a connection to a remote device on
  *                  GATT channel.
  *
- * Parameters       gatt_if: application interface
+ * Parameters       app_id: application interface
  *                  bd_addr: peer device address
  *                  addr_type: peer device address type
  *                  connection_type: connection type
@@ -1051,7 +1050,7 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  * Returns          true if connection started; else false
  *
  ******************************************************************************/
-[[nodiscard]] bool GATT_BR_Connect(tGATT_IF gatt_if, const RawAddress& bd_addr);
+[[nodiscard]] bool GATT_BR_Connect(AppId app_id, const RawAddress& bd_addr);
 
 /*******************************************************************************
  *
@@ -1074,7 +1073,7 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  *                  application interface
  *
  * Parameters        conn_id: connection id  (input)
- *                   p_gatt_if: application interface (output)
+ *                   p_app_id: application interface (output)
  *                   bd_addr: peer device address. (output)
  *                   transport : physical transport of the GATT connection
  *                                (BR/EDR or LE)
@@ -1082,8 +1081,8 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  * Returns          true the logical link information is found for conn_id
  *
  ******************************************************************************/
-[[nodiscard]] bool GATT_GetConnectionInfor(tCONN_ID conn_id, tGATT_IF* p_gatt_if,
-                                           RawAddress& bd_addr, tBT_TRANSPORT* p_transport);
+[[nodiscard]] bool GATT_GetConnectionInfor(tCONN_ID conn_id, AppId* p_app_id, RawAddress& bd_addr,
+                                           tBT_TRANSPORT* p_transport);
 
 /*******************************************************************************
  *
@@ -1092,7 +1091,7 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  * Description      Find the conn_id if the logical link for a BD address
  *                  and application interface is connected
  *
- * Parameters        gatt_if: application interface (input)
+ * Parameters        app_id: application interface (input)
  *                   bd_addr: peer device address. (input)
  *                   p_conn_id: connection id  (output)
  *                   transport :  physical transport of the GATT connection
@@ -1101,7 +1100,7 @@ void GATTC_UpdateUserAttMtuIfNeeded(const RawAddress& remote_bda, tBT_TRANSPORT 
  * Returns          true the logical link is connected
  *
  ******************************************************************************/
-[[nodiscard]] bool GATT_GetConnIdIfConnected(tGATT_IF gatt_if, const RawAddress& bd_addr,
+[[nodiscard]] bool GATT_GetConnIdIfConnected(AppId app_id, const RawAddress& bd_addr,
                                              tCONN_ID* p_conn_id, tBT_TRANSPORT transport);
 
 /*******************************************************************************

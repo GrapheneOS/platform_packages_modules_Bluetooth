@@ -24,14 +24,14 @@
 #include <set>
 
 /* Must be provided by stack to connection manager, so it can dump nice client names in dumpsys */
-std::string get_client_name(uint8_t gatt_if);
+std::string get_client_name(uint8_t app_id);
 
 /* connection_manager takes care of all the low-level details of LE connection
  * initiation. It accept requests from multiple subsystems to connect to
  * devices, and multiplex them into acceptlist add/remove, and scan parameter
  * changes.
  *
- * There is no code for app_id generation. GATT clients use their GATT_IF, and
+ * There is no code for app_id generation. GATT clients use their AppId, and
  * L2CAP layer uses CONN_MGR_ID_L2CAP as fixed app_id. In case any further
  * subsystems also use connection_manager, we should consider adding a proper
  * mechanism for app_id generation.

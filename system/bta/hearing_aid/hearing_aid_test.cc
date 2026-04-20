@@ -268,11 +268,11 @@ protected:
             })));
 
     /* default action for RegisterForNotifications function call */
-    ON_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     /* default action for DeregisterForNotifications function call */
-    ON_CALL(gatt_interface, DeregisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, DeregisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     /* default action for WriteDescriptor function call */
@@ -336,7 +336,7 @@ protected:
 
     /* by default connect only direct connection requests */
     ON_CALL(gatt_interface, Open(_, _, _))
-            .WillByDefault(Invoke([&](tGATT_IF /*client_if*/, const RawAddress& remote_bda,
+            .WillByDefault(Invoke([&](AppId /*app_id*/, const RawAddress& remote_bda,
                                       tBTM_BLE_CONN_TYPE connection_type) {
               if (connection_type == BTM_BLE_DIRECT_CONNECTION) {
                 InjectConnectedEvent(remote_bda, GetTestConnId(remote_bda));
@@ -384,12 +384,12 @@ protected:
   void InjectConnectedEvent(const RawAddress& address, uint16_t conn_id,
                             tGATT_STATUS status = GATT_SUCCESS) {
     connected_devices[conn_id] = address;
-    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
   }
 
   void InjectConnUpdateEvent(uint16_t conn_id, uint16_t interval, uint16_t latency,
                              uint16_t timeout, tGATT_STATUS status = GATT_SUCCESS) {
-    gatt_callback->p_conn_update_cb(gatt_if, conn_id, interval, latency, timeout, status);
+    gatt_callback->p_conn_update_cb(app_id, conn_id, interval, latency, timeout, status);
   }
 
   void InjectDisconnectedEvent(uint16_t conn_id,
@@ -402,7 +402,7 @@ protected:
     auto address = connected_devices[conn_id];
     connected_devices.erase(conn_id);
 
-    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE, reason);
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, app_id, address, BT_TRANSPORT_LE, reason);
   }
 
   void InjectSearchCompleteEvent(uint16_t conn_id) {
@@ -414,7 +414,7 @@ protected:
   }
 
   void InjectConnectionUpdateEvent(uint16_t conn_id) {
-    gatt_callback->p_conn_update_cb(gatt_if, conn_id, 0x0010, 0, 0, GATT_SUCCESS);
+    gatt_callback->p_conn_update_cb(app_id, conn_id, 0x0010, 0, 0, GATT_SUCCESS);
   }
 
   void InjectServiceSearchCompleteEvent() { gatt_callback->p_srvc_disc_done_cb(test_address); }
@@ -442,7 +442,7 @@ protected:
   gatt::MockBtaGattInterface gatt_interface;
   gatt::MockBtaGattQueue gatt_queue;
   const tBTA_GATTC_CBACK* gatt_callback;
-  const uint8_t gatt_if = 0xfe;
+  const uint8_t app_id = 0xfe;
   std::map<uint8_t, RawAddress> connected_devices;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
   std::map<uint16_t, uint8_t> device_capabilities_;
@@ -461,14 +461,14 @@ class HearingAidTest : public HearingAidTestBase {
   void SetUp(void) override {
     HearingAidTestBase::SetUp();
     EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
     HearingAid::Initialize(callbacks.get());
     ASSERT_TRUE(gatt_callback);
     ASSERT_TRUE(HearingAid::IsHearingAidRunning());
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
   void TearDown(void) override {
-    EXPECT_CALL(gatt_interface, AppDeregister(gatt_if));
+    EXPECT_CALL(gatt_interface, AppDeregister(app_id));
     if (HearingAid::IsHearingAidRunning()) {
       HearingAid::CleanUp();
     }
@@ -482,7 +482,7 @@ class HearingAidTest : public HearingAidTestBase {
 TEST_F(HearingAidTestBase, initialize) {
   ASSERT_FALSE(HearingAid::IsHearingAidRunning());
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   HearingAid::Initialize(callbacks.get());
   ASSERT_TRUE(HearingAid::IsHearingAidRunning());
   HearingAid::CleanUp();
@@ -492,7 +492,7 @@ TEST_F(HearingAidTestBase, initialize) {
 /* Test that connect cancellation works */
 TEST_F(HearingAidTest, disconnect_when_connecting) {
   /* Override the default action to prevent us sending the connected event */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION))
           .WillOnce(Return());
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address)).Times(0);
   HearingAid::Connect(test_address);
@@ -508,7 +508,7 @@ TEST_F(HearingAidTest, disconnect_when_connecting) {
 TEST_F(HearingAidTest, connect) {
   set_sample_database(1);
 
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address));
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address, _)).WillByDefault(Return(true));
@@ -546,7 +546,7 @@ TEST_F(HearingAidTest, load_from_storage) {
           .WillByDefault(Invoke([&](const HearingDevice* dev_info) { saved_dev = *dev_info; }));
 
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address)).Times(1);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_DIRECT_CONNECTION));
   HearingAid::Connect(test_address);
   InjectGapOpen(1);
   InjectConnectionUpdateEvent(1);
@@ -572,13 +572,13 @@ TEST_F(HearingAidTest, load_from_storage) {
 
   Mock::VerifyAndClearExpectations(&gatt_interface);
 
-  ON_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_BKG_CONNECT_ALLOW_LIST))
-          .WillByDefault(Invoke([&](tGATT_IF, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
+  ON_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_BKG_CONNECT_ALLOW_LIST))
+          .WillByDefault(Invoke([&](AppId, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
             InjectConnectedEvent(remote_bda, conn_id);
           }));
 
   EXPECT_CALL(gatt_interface, ServiceSearchRequest).Times(1);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
   HearingAid::AddFromStorage(saved_dev, true);
 }
 
@@ -768,7 +768,7 @@ TEST_F(HearingAidTest, reconnect_first_success_second_fail) {
           }));
 
   /* First device connects successfully */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION));
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address1));
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address1));
   HearingAid::Connect(test_address1);
@@ -776,7 +776,7 @@ TEST_F(HearingAidTest, reconnect_first_success_second_fail) {
   InjectConnectionUpdateEvent(1);
 
   /* Second device connects successfully */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_DIRECT_CONNECTION));
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address2));
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address2));
   HearingAid::Connect(test_address2);
@@ -816,15 +816,14 @@ TEST_F(HearingAidTest, reconnect_first_success_second_fail) {
   Mock::VerifyAndClearExpectations(&btm_interface);
 
   /* Add both devices froms storage. Second device fails to connect. Verify connection retry. */
-  ON_CALL(gatt_interface, Open(gatt_if, _, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).WillByDefault(Return());
-  ON_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_DIRECT_CONNECTION))
-          .WillByDefault(Invoke([&](tGATT_IF, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
+  ON_CALL(gatt_interface, Open(app_id, _, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).WillByDefault(Return());
+  ON_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_DIRECT_CONNECTION))
+          .WillByDefault(Invoke([&](AppId, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
             InjectConnectedEvent(remote_bda, conn_id2, GATT_ERROR);
           }));
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_BKG_CONNECT_ALLOW_LIST))
-          .Times(2);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).Times(2);
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_DIRECT_CONNECTION));
 
   HearingAid::AddFromStorage(saved_dev1, true);
   HearingAid::AddFromStorage(saved_dev2, true);
@@ -860,7 +859,7 @@ TEST_F(HearingAidTest, reconnect_first_fail_second_success) {
           }));
 
   /* First device connects successfully */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION));
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address1));
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address1));
   HearingAid::Connect(test_address1);
@@ -868,7 +867,7 @@ TEST_F(HearingAidTest, reconnect_first_fail_second_success) {
   InjectConnectionUpdateEvent(1);
 
   /* Second device connects successfully */
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_DIRECT_CONNECTION));
   EXPECT_CALL(*callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address2));
   EXPECT_CALL(*callbacks, OnDeviceAvailable(_, _, test_address2));
   HearingAid::Connect(test_address2);
@@ -908,15 +907,14 @@ TEST_F(HearingAidTest, reconnect_first_fail_second_success) {
   Mock::VerifyAndClearExpectations(&btm_interface);
 
   /* Add both devices froms storage. Second device fails to connect. Verify connection retry. */
-  ON_CALL(gatt_interface, Open(gatt_if, _, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).WillByDefault(Return());
-  ON_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
-          .WillByDefault(Invoke([&](tGATT_IF, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
+  ON_CALL(gatt_interface, Open(app_id, _, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).WillByDefault(Return());
+  ON_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
+          .WillByDefault(Invoke([&](AppId, const RawAddress& remote_bda, tBTM_BLE_CONN_TYPE) {
             InjectConnectedEvent(remote_bda, conn_id2, GATT_ERROR);
           }));
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address2, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_ALLOW_LIST))
-          .Times(2);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address2, BTM_BLE_BKG_CONNECT_ALLOW_LIST));
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_ALLOW_LIST)).Times(2);
+  EXPECT_CALL(gatt_interface, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION));
 
   HearingAid::AddFromStorage(saved_dev1, true);
   HearingAid::AddFromStorage(saved_dev2, true);

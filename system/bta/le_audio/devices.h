@@ -101,7 +101,7 @@ public:
   bool notify_connected_after_read_;
   bool closing_stream_for_disconnection_;
   bool autoconnect_flag_;
-  tGATT_IF client_if_;
+  AppId client_if_;
   tCONN_ID conn_id_;
   uint16_t mtu_;
   bool encrypted_;
@@ -317,11 +317,10 @@ public:
   std::shared_ptr<LeAudioDevice> GetByAddress(const RawAddress& address) const;
   LeAudioDevice* FindByConnId(tCONN_ID conn_id) const;
   LeAudioDevice* FindByCisConnHdl(uint8_t cig_id, uint16_t conn_hdl) const;
-  void SetInitialGroupAutoconnectState(int group_id, int gatt_if,
-                                       bool current_dev_autoconnect_flag);
+  void SetInitialGroupAutoconnectState(int group_id, int app_id, bool current_dev_autoconnect_flag);
   size_t Size(void) const;
   void Dump(std::stringstream& stream, int group_id) const;
-  void Cleanup(tGATT_IF client_if);
+  void Cleanup(AppId app_id);
 
 private:
   std::vector<std::shared_ptr<LeAudioDevice>> leAudioDevices_;

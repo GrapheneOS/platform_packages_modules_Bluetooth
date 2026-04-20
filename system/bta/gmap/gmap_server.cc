@@ -123,9 +123,9 @@ void GmapServer::Initialize(std::bitset<8> UGG_feature) {
   };
 
   server_if_ = BTA_GATTS_AppRegister(kGamingAudioServiceUuid, "GmapServer", &gmap_ops, false);
-  log::info("server_if: {}", server_if_);
+  log::info("app_id: {}", server_if_);
 
-  if (server_if_ == stack::GATT_IF_INVALID) {
+  if (server_if_ == stack::APP_ID_INVALID) {
     log::warn("Register Server fail");
     return;
   }
@@ -146,7 +146,7 @@ void GmapServer::Initialize(std::bitset<8> UGG_feature) {
           }};
   log::info("add service");
   auto status = BTA_GATTS_AddService(server_if_, &service);
-  log::info("status: {}, server_if: {}", gatt_status_text(status), server_if_);
+  log::info("status: {}, app_id: {}", gatt_status_text(status), server_if_);
   for (const auto& el : service) {
     uint16_t attribute_handle = el.attribute_handle;
     Uuid uuid = el.uuid;

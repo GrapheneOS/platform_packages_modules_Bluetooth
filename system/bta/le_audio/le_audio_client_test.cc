@@ -562,18 +562,18 @@ protected:
 
     do_in_main_thread(base::BindOnce(
             [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, tGATT_STATUS status,
-               uint8_t gatt_if, const RawAddress& address) {
-              gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
+               uint8_t app_id, const RawAddress& address) {
+              gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
             },
-            base::Unretained(this->gatt_callback), conn_id, status, gatt_if, address));
+            base::Unretained(this->gatt_callback), conn_id, status, app_id, address));
   }
 
   void InjectEncryptionChangedEvent(const RawAddress& address) {
     do_in_main_thread(base::BindOnce(
-            [](const tBTA_GATTC_CBACK* gatt_callback, uint8_t gatt_if, const RawAddress& address) {
-              gatt_callback->p_enc_cmpl_cb(gatt_if, address);
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint8_t app_id, const RawAddress& address) {
+              gatt_callback->p_enc_cmpl_cb(app_id, address);
             },
-            base::Unretained(this->gatt_callback), gatt_if, address));
+            base::Unretained(this->gatt_callback), app_id, address));
   }
 
   void TriggerDisconnectionFromApp(const RawAddress& address) {
@@ -589,12 +589,12 @@ protected:
 
     peer_devices.at(conn_id)->connected = false;
     do_in_main_thread(base::BindOnce(
-            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, uint8_t gatt_if,
+            [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id, uint8_t app_id,
                const RawAddress& address, tGATT_DISCONN_REASON reason) {
-              gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE,
+              gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, app_id, address, BT_TRANSPORT_LE,
                                         reason);
             },
-            base::Unretained(this->gatt_callback), conn_id, gatt_if, peer_devices.at(conn_id)->addr,
+            base::Unretained(this->gatt_callback), conn_id, app_id, peer_devices.at(conn_id)->addr,
             reason));
   }
 
@@ -698,11 +698,11 @@ protected:
             })));
 
     // default action for RegisterForNotifications function call
-    ON_CALL(mock_gatt_interface_, RegisterForNotifications(gatt_if, _, _))
+    ON_CALL(mock_gatt_interface_, RegisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for DeregisterForNotifications function call
-    ON_CALL(mock_gatt_interface_, DeregisterForNotifications(gatt_if, _, _))
+    ON_CALL(mock_gatt_interface_, DeregisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for WriteDescriptor function call
@@ -741,8 +741,8 @@ protected:
 
     global_conn_id = 1;
     ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
-            .WillByDefault(Invoke(
-                    [&](tGATT_IF /*client_if*/, const RawAddress& remote_bda, bool /*is_direct*/) {
+            .WillByDefault(
+                    Invoke([&](AppId /*app_id*/, const RawAddress& remote_bda, bool /*is_direct*/) {
                       InjectConnectedEvent(remote_bda, global_conn_id++);
                     }));
 
@@ -1806,7 +1806,7 @@ protected:
     test::mock::stack_le_connection::leConnectionSetPhy.body = {};
 
     if (LeAudioClient::IsLeAudioClientRunning()) {
-      EXPECT_CALL(mock_gatt_interface_, AppDeregister(gatt_if)).Times(1);
+      EXPECT_CALL(mock_gatt_interface_, AppDeregister(app_id)).Times(1);
       LeAudioClient::Cleanup();
       ASSERT_FALSE(LeAudioClient::IsLeAudioClientRunning());
     }
@@ -1992,14 +1992,14 @@ protected:
             .WillByDefault(DoAll(Return(isEncrypted)));
     ON_CALL(mock_btm_security_, BTM_IsBonded(address, _)).WillByDefault(DoAll(Return(true)));
 
-    EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, address, BTM_BLE_DIRECT_CONNECTION)).Times(1);
+    EXPECT_CALL(mock_gatt_interface_, Open(app_id, address, BTM_BLE_DIRECT_CONNECTION)).Times(1);
 
     /* If connected event is not expected to arrive, don't test those two below
      */
     if (expect_connected_event) {
-      EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, address, false));
+      EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, address, false));
       EXPECT_CALL(mock_gatt_interface_,
-                  Open(gatt_if, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+                  Open(app_id, address, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
               .Times(1);
     }
 
@@ -3096,7 +3096,7 @@ protected:
   NiceMock<gatt::MockBtaGattInterface> mock_gatt_interface_;
   NiceMock<gatt::MockBtaGattQueue> mock_gatt_queue_;
   const tBTA_GATTC_CBACK* gatt_callback = nullptr;
-  const uint8_t gatt_if = 0xfe;
+  const uint8_t app_id = 0xfe;
   uint16_t global_conn_id = 1;
   bluetooth::le_audio::LeAudioGroupStateMachine::Callbacks* state_machine_callbacks_ = nullptr;
   std::map<int, LeAudioDeviceGroup*> streaming_groups;
@@ -3186,7 +3186,7 @@ protected:
 
     std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
     EXPECT_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
     LeAudioClient::Initialize(&mock_audio_hal_client_callbacks_,
                               base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); },
                                          &mock_hal_2_1_verifier),
@@ -3473,7 +3473,7 @@ TEST_F(UnicastTestNoInit, Initialize_test_local_capabilities) {
   ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return true; });
 
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
 
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
@@ -3497,7 +3497,7 @@ TEST_F(UnicastTestNoInit, InitializeNoHal_2_1) {
   ON_CALL(mock_hal_2_1_verifier, Call()).WillByDefault([]() -> bool { return false; });
 
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
 
   EXPECT_DEATH(LeAudioClient::Initialize(
@@ -3515,7 +3515,7 @@ TEST_F(UnicastTest, FailedToConnectWhenUserInitiateConnection) {
   ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION)).WillByDefault(Return());
   ON_CALL(mock_btm_security_, BTM_IsBonded(test_address0, _)).WillByDefault(DoAll(Return(true)));
 
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   do_in_main_thread(base::BindOnce(&LeAudioClient::Connect, base::Unretained(LeAudioClient::Get()),
@@ -3583,8 +3583,8 @@ TEST_F(UnicastTest, CleanupWhenUserConnecting) {
   ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION)).WillByDefault(Return());
   ConnectLeAudio(test_address0, false, false);
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(1);
   EXPECT_CALL(mock_btm_interface_, AclDisconnectFromHandle(conn_id, _)).Times(0);
   EXPECT_CALL(mock_gatt_interface_, Close(_)).Times(0);
 
@@ -3616,9 +3616,9 @@ TEST_F(UnicastTest, CleanupWhenAutoConnecting) {
               OnConnectionState(ConnectionState::DISCONNECTED, test_address0))
           .Times(1);
   /* Make sure when remote device disconnects us, TA is used */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   InjectDisconnectedEvent(1, GATT_CONN_TERMINATE_PEER_USER);
@@ -3628,8 +3628,8 @@ TEST_F(UnicastTest, CleanupWhenAutoConnecting) {
 
   log::info("Device is in auto connect");
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(0);
   EXPECT_CALL(mock_btm_interface_, AclDisconnectFromHandle(conn_id, _)).Times(0);
   EXPECT_CALL(mock_gatt_interface_, Close(_)).Times(0);
 
@@ -3653,8 +3653,8 @@ TEST_F(UnicastTest, CleanupWhenConnected) {
   log::info("Connect device");
   ConnectLeAudio(test_address0);
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(0);
   EXPECT_CALL(mock_btm_interface_, AclDisconnectFromHandle(conn_id, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_, Close(conn_id)).Times(1);
 
@@ -4163,9 +4163,9 @@ TEST_F(UnicastTest, ConnectRemoteDisconnectOneEarbud) {
               OnConnectionState(ConnectionState::DISCONNECTED, test_address0))
           .Times(1);
   /* Make sure when remote device disconnects us, TA is used */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   InjectDisconnectedEvent(1, GATT_CONN_TERMINATE_PEER_USER);
@@ -4180,9 +4180,9 @@ TEST_F(UnicastTest, ConnectRemoteDisconnectOneEarbud) {
   /* When reconnected, we always remove background connect, as we do not track
    * which type (allow list or TA) was used and then make sure the TA is used.
    */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   /* For background connect, test needs to Inject Connected Event */
@@ -4208,7 +4208,7 @@ TEST_F(UnicastTest, ConnectRemoteDisconnectOnTimeoutOneEarbud) {
   ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION)).WillByDefault(Return());
 
   /* For remote disconnection, expect stack to try background re-connect */
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   InjectDisconnectedEvent(1, GATT_CONN_TIMEOUT);
@@ -4436,11 +4436,11 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
   });
 
   // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -4452,7 +4452,7 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
 
   // Initialize
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
@@ -4467,11 +4467,11 @@ TEST_F(UnicastTestNoInit, ConnectFailedDueToInvalidParameters) {
   // Simulate connect parameters are invalid and phone does not fallback
   // to background connect.
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(0);
 
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(0);
 
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
@@ -4542,11 +4542,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
   });
 
   // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -4558,7 +4558,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
 
   // Initialize
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
@@ -4573,11 +4573,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsBroakenStorage) {
   // Simulate devices are not there and phone fallbacks to targeted
   // announcements
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Devices not found
@@ -4677,11 +4677,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
   });
 
   // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -4693,7 +4693,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
 
   // Initialize
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
@@ -4708,11 +4708,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGrouped) {
   // Simulate devices are not there and phone fallbacks to targeted
   // announcements
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Devices not found
@@ -4808,7 +4808,7 @@ TEST_F(UnicastTest, LoadStoredBandedHeadphones) {
 
   // Re-Initialize & load from storage
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
@@ -4916,11 +4916,11 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
   });
 
   // Expect stored device0 to connect automatically (first directed connection )
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   // Expect stored device1 to connect automatically (first direct connection)
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
@@ -4932,7 +4932,7 @@ TEST_F(UnicastTestNoInit, ServiceChangedBeforeServiceIsConnected) {
 
   // Initialize
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
           base::Bind([](MockFunction<bool()>* foo) { return foo->Call(); }, &mock_hal_2_1_verifier),
@@ -5042,11 +5042,11 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
 
   // First device will got connected
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Expect stored device1 to NOT connect automatically
@@ -5055,12 +5055,12 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
           .Times(0);
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address1, _)).WillByDefault(DoAll(Return(true)));
 
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address1, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address1, BTM_BLE_DIRECT_CONNECTION))
           .Times(0);
 
   // Initialize
   ON_CALL(mock_gatt_interface_, AppRegister(_, _, _))
-          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillByDefault(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   std::vector<::bluetooth::le_audio::btle_audio_codec_config_t> framework_encode_preference;
   LeAudioClient::Initialize(
           &mock_audio_hal_client_callbacks_,
@@ -5076,7 +5076,7 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
 
   // Simulate device is not there and phone fallbacks to targeted announcements
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Devices 0 is connected. Disconnect it
@@ -5085,9 +5085,9 @@ TEST_F(UnicastTestNoInit, LoadStoredEarbudsCsisGroupedDifferently) {
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   /* Keep device in Getting Ready state */
@@ -6723,9 +6723,9 @@ TEST_F(UnicastTest, RemoveDeviceWhenUserConnecting) {
 
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   /*
    * StopStream will put calls on main_loop so to keep the correct order
@@ -6767,7 +6767,7 @@ TEST_F(UnicastTest, RemoveDeviceWhenAutoConnectingWithTargetedAnnouncements) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   // Inject disconnected event, Reconnect with TA shall start
@@ -6776,9 +6776,9 @@ TEST_F(UnicastTest, RemoveDeviceWhenAutoConnectingWithTargetedAnnouncements) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
   // Remove device when being in auto connect state.
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   do_in_main_thread(base::BindOnce(
           [](LeAudioClient* client, const RawAddress& test_address0) {
@@ -6817,7 +6817,7 @@ TEST_F(UnicastTest, RemoveDeviceWhenAutoConnectingAfterConnectionTimeout) {
   // Prepare mock for direct connect and inject connection timeout
   ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION))
           .WillByDefault(DoAll(Return()));
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   InjectDisconnectedEvent(conn_id, GATT_CONN_TIMEOUT);
@@ -6825,9 +6825,9 @@ TEST_F(UnicastTest, RemoveDeviceWhenAutoConnectingAfterConnectionTimeout) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
   // Remove device when being in auto connect state after connection timeout
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   do_in_main_thread(base::BindOnce(
           [](LeAudioClient* client, const RawAddress& test_address0) {
@@ -6855,7 +6855,7 @@ TEST_F(UnicastTest, RemoveDeviceWhenGettingConnectionReady) {
   EXPECT_CALL(mock_audio_hal_client_callbacks_,
               OnConnectionState(ConnectionState::CONNECTED, test_address0))
           .Times(0);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(0);
   ConnectLeAudio(test_address0);
 
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
@@ -6865,8 +6865,8 @@ TEST_F(UnicastTest, RemoveDeviceWhenGettingConnectionReady) {
   EXPECT_CALL(mock_gatt_interface_, Close(conn_id)).Times(1);
 
   /* Cancel should be called in RemoveDevice */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   /*
    * StopStream will put calls on main_loop so to keep the correct order
@@ -6948,8 +6948,8 @@ TEST_F(UnicastTest, DisconnectDeviceWhenConnecting) {
    * is done in default mock.
    */
   ON_CALL(mock_gatt_interface_, Close(_)).WillByDefault(DoAll(Return()));
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, true)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, true)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   LeAudioClient::Get()->Disconnect(test_address0);
   SyncOnMainLoop();
@@ -6980,8 +6980,8 @@ TEST_F(UnicastTest, DisconnectDeviceWhenGettingConnectionReady) {
   /* TA reconnect is enabled in ConnectLeAudio. Make sure this is not removed */
   EXPECT_CALL(mock_gatt_queue_, Clean(conn_id)).Times(AtLeast(1));
   EXPECT_CALL(mock_gatt_interface_, Close(conn_id)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(0);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(0);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, _)).Times(0);
 
   LeAudioClient::Get()->Disconnect(test_address0);
   SyncOnMainLoop();
@@ -13937,9 +13937,9 @@ TEST_F(UnicastTestCsis, AddMemberToAllowListWhenOneDeviceConnected) {
 
   SyncOnMainLoop();
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   InjectDisconnectedEvent(conn_id_dev_0);
@@ -13952,8 +13952,8 @@ TEST_F(UnicastTestCsis, AddMemberToAllowListWhenOneDeviceConnected) {
   EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
 
   /* Do not connect first  device but expect Open will arrive.*/
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
   ON_CALL(mock_gatt_interface_, Open(_, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .WillByDefault(Return());
@@ -13989,9 +13989,9 @@ TEST_F(UnicastTestCsis, ResetToDefaultReconnectionMode) {
 
   SyncOnMainLoop();
 
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   InjectDisconnectedEvent(conn_id_dev_0);
@@ -14004,10 +14004,10 @@ TEST_F(UnicastTestCsis, ResetToDefaultReconnectionMode) {
   EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
 
   /* Verify first earbud will start doing direct connect first */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
   ON_CALL(mock_gatt_interface_, Open(_, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .WillByDefault(Return());
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
 
   ConnectCsisDevice(test_address1, conn_id_dev_1, codec_spec_conf::kLeAudioLocationFrontRight,
@@ -14018,14 +14018,14 @@ TEST_F(UnicastTestCsis, ResetToDefaultReconnectionMode) {
   Mock::VerifyAndClearExpectations(&mock_gatt_interface_);
 
   // Disconnect Device B, expect default reconnection mode for Device A.
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, false)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address1, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address1, false)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address1, false)).Times(1);
 
   InjectDisconnectedEvent(conn_id_dev_1, GATT_CONN_TERMINATE_PEER_USER);
   SyncOnMainLoop();
@@ -14066,12 +14066,12 @@ TEST_F(UnicastTestCsis, DisconnectAclBeforeGettingReadResponses) {
   // by default indicate link as encrypted
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(test_address0, _)).WillByDefault(DoAll(Return(true)));
 
-  EXPECT_CALL(mock_gatt_interface_, Open(gatt_if, test_address0, BTM_BLE_DIRECT_CONNECTION))
+  EXPECT_CALL(mock_gatt_interface_, Open(app_id, test_address0, BTM_BLE_DIRECT_CONNECTION))
           .Times(1);
   /* When connected it will got to TA */
-  EXPECT_CALL(mock_gatt_interface_, CancelOpen(gatt_if, test_address0, _)).Times(1);
+  EXPECT_CALL(mock_gatt_interface_, CancelOpen(app_id, test_address0, _)).Times(1);
   EXPECT_CALL(mock_gatt_interface_,
-              Open(gatt_if, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+              Open(app_id, test_address0, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
           .Times(1);
 
   do_in_main_thread(base::BindOnce(&LeAudioClient::Connect, base::Unretained(LeAudioClient::Get()),

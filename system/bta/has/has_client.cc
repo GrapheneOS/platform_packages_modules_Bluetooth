@@ -85,7 +85,7 @@ using bluetooth::le_audio::has::kUuidHearingAidFeatures;
 using bluetooth::le_audio::has::kUuidHearingAidPresetControlPoint;
 using bluetooth::le_audio::has::PresetCtpChangeId;
 using bluetooth::le_audio::has::PresetCtpOpcode;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 using namespace bluetooth;
 
 namespace {
@@ -125,10 +125,9 @@ extern const tBTA_GATTC_CBACK has_callbacks;
 
 class HasClientImpl : public HasClient {
 public:
-  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks)
-      : gatt_if_(0), callbacks_(callbacks) {
-    gatt_if_ = BTA_GATTC_AppRegister("has", &has_callbacks, true);
-    if (gatt_if_ == GATT_IF_INVALID) {
+  HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks) : app_id_(0), callbacks_(callbacks) {
+    app_id_ = BTA_GATTC_AppRegister("has", &has_callbacks, true);
+    if (app_id_ == APP_ID_INVALID) {
       log::fatal(
               "Can't start Hearing Aid Service client profile - no gatt "
               "clients left!");
@@ -150,11 +149,11 @@ public:
     auto device = std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(address));
     if (device == devices_.end()) {
       devices_.emplace_back(address, true);
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
     } else {
       device->is_connecting_actively = true;
       if (!device->IsConnected()) {
-        BTA_GATTC_Open(gatt_if_, address, BTM_BLE_DIRECT_CONNECTION);
+        BTA_GATTC_Open(app_id_, address, BTM_BLE_DIRECT_CONNECTION);
       }
     }
   }
@@ -172,7 +171,7 @@ public:
       }
 
       /* Connect in background */
-      BTA_GATTC_Open(gatt_if_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+      BTA_GATTC_Open(app_id_, address, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
   }
 
@@ -199,11 +198,11 @@ public:
     } else {
       /* Removes active connection. */
       if (is_connecting_actively) {
-        BTA_GATTC_CancelOpen(gatt_if_, address, true);
+        BTA_GATTC_CancelOpen(app_id_, address, true);
         callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, address);
       } else {
         /* Removes all registrations for connection. */
-        BTA_GATTC_CancelOpen(gatt_if_, address, false);
+        BTA_GATTC_CancelOpen(app_id_, address, false);
       }
     }
   }
@@ -950,7 +949,7 @@ public:
   }
 
   void CleanUp() {
-    BTA_GATTC_AppDeregister(gatt_if_);
+    BTA_GATTC_AppDeregister(app_id_);
     for (auto& device : devices_) {
       if (device.conn_id != GATT_INVALID_CONN_ID) {
         BTA_GATTC_Close(device.conn_id);
@@ -964,7 +963,7 @@ public:
 
   std::string ToString() const {
     std::stringstream stream;
-    stream << " APP ID: " << +gatt_if_ << "\n";
+    stream << " APP ID: " << +app_id_ << "\n";
     if (!devices_.size()) {
       stream << "  \"No known HAS devices\"\n";
     } else {
@@ -1639,17 +1638,17 @@ private:
   void DeregisterNotifications(HasDevice& device) {
     /* Deregister from optional features notifications */
     if (device.features_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.features_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.features_handle);
     }
 
     /* Deregister from active presets notifications if presets exist */
     if (device.active_preset_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.active_preset_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.active_preset_handle);
     }
 
     /* Deregister from control point notifications */
     if (device.cp_ccc_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device.addr, device.cp_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device.addr, device.cp_handle);
     }
   }
 
@@ -1876,7 +1875,7 @@ private:
   }
 
 public:
-  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] tGATT_IF client_if,
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
                        const RawAddress& remote_bda, tBT_TRANSPORT transport,
                        [[maybe_unused]] uint16_t mtu) {
     log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", remote_bda, conn_id,
@@ -1934,7 +1933,7 @@ public:
   }
 
   void OnGattDisconnected(tCONN_ID conn_id, [[maybe_unused]] tGATT_STATUS status,
-                          [[maybe_unused]] tGATT_IF client_if, const RawAddress& remote_bda,
+                          [[maybe_unused]] AppId app_id, const RawAddress& remote_bda,
                           tGATT_DISCONN_REASON reason) {
     auto device =
             std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchAddress(remote_bda));
@@ -1955,7 +1954,7 @@ public:
 
     /* Connect in background - is this ok? */
     if (peer_disconnected) {
-      BTA_GATTC_Open(gatt_if_, device->addr, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+      BTA_GATTC_Open(app_id_, device->addr, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
     }
   }
 
@@ -2110,7 +2109,7 @@ public:
                                  uint16_t ccc_val = GATT_CHAR_CLIENT_CONFIG_NOTIFICATION) {
     if (value_handle != GAP_INVALID_HANDLE) {
       tGATT_STATUS register_status =
-              BTA_GATTC_RegisterForNotifications(gatt_if_, address, value_handle);
+              BTA_GATTC_RegisterForNotifications(app_id_, address, value_handle);
       log::debug("BTA_GATTC_RegisterForNotifications, status=0x{:x} value=0x{:x} ccc=0x{:x}",
                  register_status, value_handle, ccc_handle);
 
@@ -2133,7 +2132,7 @@ public:
             HasGattOpContext(HasGattOpContext::kContextFlagsEnableNotification));
   }
 
-  uint8_t gatt_if_;
+  uint8_t app_id_;
   bluetooth::has::HasClientCallbacks* callbacks_;
   std::list<HasDevice> devices_;
   std::list<HasCtpOp> pending_operations_;
@@ -2146,19 +2145,18 @@ public:
 
 const tBTA_GATTC_CBACK has_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, [[maybe_unused]] tBT_TRANSPORT transport,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                    instance->OnGattDisconnected(conn_id, status, app_id, remote_bda, reason);
                   }
                 },
         .p_search_cmpl_cb =
@@ -2188,7 +2186,7 @@ const tBTA_GATTC_CBACK has_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                []([[maybe_unused]] tGATT_IF client_if, const RawAddress& remote_bda) {
+                []([[maybe_unused]] AppId app_id, const RawAddress& remote_bda) {
                   if (instance) {
                     instance->OnLeEncryptionComplete(
                             remote_bda, get_security_client_interface().BTM_IsEncrypted(

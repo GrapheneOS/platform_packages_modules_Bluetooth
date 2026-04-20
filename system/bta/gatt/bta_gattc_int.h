@@ -168,7 +168,7 @@ typedef struct {
 typedef struct {
   BT_HDR_RIGID hdr;
   RawAddress remote_bda;
-  tGATT_IF client_if;
+  AppId app_id;
   uint8_t role;
   tBT_TRANSPORT transport;
   tGATT_DISCONN_REASON reason;
@@ -233,7 +233,7 @@ typedef struct {
 typedef struct {
   tBTA_GATTC_CBACK cback;
   bool in_use;
-  tGATT_IF client_if; /* client interface with BTE stack for this application */
+  AppId app_id;       /* client interface with BTE stack for this application */
   uint8_t num_clcb;   /* number of associated CLCB */
   bluetooth::Uuid app_uuid;
   tBTA_GATTC_NOTIF_REG notif_reg[BTA_GATTC_NOTIF_REG_MAX];
@@ -286,7 +286,7 @@ typedef uint32_t tBTA_GATTC_CIF_MASK;
 typedef struct {
   bool in_use;
   RawAddress remote_bda;
-  std::unordered_set<tGATT_IF> cif_set;
+  std::unordered_set<AppId> cif_set;
 } tBTA_GATTC_BG_TCK;
 
 typedef struct {
@@ -306,7 +306,7 @@ typedef struct {
 
   tBTA_GATTC_CONN conn_track[GATT_MAX_PHY_CHANNEL];
   tBTA_GATTC_BG_TCK bg_track[BTA_GATTC_KNOWN_SR_MAX];
-  std::unordered_map<tGATT_IF, std::unique_ptr<tBTA_GATTC_RCB>> cl_rcb_map;
+  std::unordered_map<AppId, std::unique_ptr<tBTA_GATTC_RCB>> cl_rcb_map;
 
   std::unordered_set<std::unique_ptr<tBTA_GATTC_CLCB>> clcb_set;
   // A set of clcbs that are pending to be deallocated. see bta_gattc_clcb_dealloc
@@ -332,16 +332,15 @@ bool bta_gattc_sm_execute(tBTA_GATTC_CLCB* p_clcb, uint16_t event, const tBTA_GA
 
 /* function processed outside SM */
 void bta_gattc_disable();
-void bta_gattc_conn_cback(tGATT_IF gattc_if, const RawAddress& bda, tCONN_ID conn_id,
-                          bool connected, tGATT_DISCONN_REASON reason, tBT_TRANSPORT transport);
+void bta_gattc_conn_cback(AppId gattc_if, const RawAddress& bda, tCONN_ID conn_id, bool connected,
+                          tGATT_DISCONN_REASON reason, tBT_TRANSPORT transport);
 void bta_gattc_deregister_cmpl(tBTA_GATTC_RCB* p_clreg);
 
-void bta_gattc_process_api_open(tGATT_IF client_if, const RawAddress& remote_bda,
+void bta_gattc_process_api_open(AppId app_id, const RawAddress& remote_bda,
                                 tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
                                 tBT_TRANSPORT transport, uint16_t preferred_mtu,
                                 bool prefer_relax_mode, bool auto_mtu_enabled);
-void bta_gattc_process_api_open_cancel(tGATT_IF client_if, const RawAddress& remote_bda,
-                                       bool is_direct);
+void bta_gattc_process_api_open_cancel(AppId app_id, const RawAddress& remote_bda, bool is_direct);
 void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg);
 
 /* function within state machine */
@@ -365,26 +364,26 @@ void bta_gattc_ci_open(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_ci_close(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_restart_discover(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_msg);
-void bta_gattc_process_api_refresh(tGATT_IF client_if, const RawAddress& remote_bda);
+void bta_gattc_process_api_refresh(AppId app_id, const RawAddress& remote_bda);
 void bta_gattc_cfg_mtu(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data);
 void bta_gattc_listen(tBTA_GATTC_DATA* p_msg);
 void bta_gattc_broadcast(tBTA_GATTC_DATA* p_msg);
 
 /* utility functions */
-tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_cif(uint8_t app_id, const RawAddress& remote_bda,
                                             tBT_TRANSPORT transport);
 tBTA_GATTC_CLCB* bta_gattc_find_clcb_by_conn_id(tCONN_ID conn_id);
-tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(tGATT_IF client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_clcb_alloc(AppId app_id, const RawAddress& remote_bda,
                                       tBT_TRANSPORT transport);
 void bta_gattc_clcb_dealloc(tBTA_GATTC_CLCB* p_clcb);
 void bta_gattc_cleanup_clcb();
 void bta_gattc_server_disconnected(tBTA_GATTC_SERV* p_srcb);
-tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(tGATT_IF client_if, const RawAddress& remote_bda,
+tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(AppId app_id, const RawAddress& remote_bda,
                                            tBT_TRANSPORT transport);
 
-int bta_gattc_cl_get_reported_mtu(uint8_t client_if);
-void bta_gattc_cl_set_reported_mtu(uint8_t client_if, int mtu);
-tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t client_if);
+int bta_gattc_cl_get_reported_mtu(uint8_t app_id);
+void bta_gattc_cl_set_reported_mtu(uint8_t app_id, int mtu);
+tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t app_id);
 tBTA_GATTC_SERV* bta_gattc_find_srcb(const RawAddress& bda);
 tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda);
 tBTA_GATTC_SERV* bta_gattc_find_scb_by_cid(tCONN_ID conn_id);
@@ -408,8 +407,8 @@ void bta_gattc_cmpl_sendmsg(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS sta
 
 bool bta_gattc_check_notif_registry(tBTA_GATTC_RCB* p_clreg, tBTA_GATTC_SERV* p_srcb,
                                     tBTA_GATTC_NOTIFY* p_notify);
-bool bta_gattc_mark_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda, bool add);
-bool bta_gattc_check_bg_conn(tGATT_IF client_if, const RawAddress& remote_bda, uint8_t role);
+bool bta_gattc_mark_bg_conn(AppId app_id, const RawAddress& remote_bda, bool add);
+bool bta_gattc_check_bg_conn(AppId app_id, const RawAddress& remote_bda, uint8_t role);
 uint8_t bta_gattc_num_reg_app(void);
 void bta_gattc_clear_notif_registration(tBTA_GATTC_SERV* p_srcb, tCONN_ID conn_id,
                                         uint16_t start_handle, uint16_t end_handle);

@@ -196,16 +196,16 @@ static const char* bta_hh_uuid_to_str(uint16_t uuid) {
 void bta_hh_le_enable(void) {
   uint8_t xx;
 
-  bta_hh_cb.gatt_if = BTA_GATTS_INVALID_IF;
+  bta_hh_cb.app_id = BTA_GATTS_INVALID_IF;
 
   for (xx = 0; xx < ARRAY_SIZE(bta_hh_cb.le_cb_index); xx++) {
     bta_hh_cb.le_cb_index[xx] = BTA_HH_IDX_INVALID;
   }
 
-  bta_hh_cb.gatt_if = BTA_GATTC_AppRegister("hid", &bta_hh_le_callbacks, false);
+  bta_hh_cb.app_id = BTA_GATTC_AppRegister("hid", &bta_hh_le_callbacks, false);
 
   tBTA_HH bta_hh;
-  bta_hh.status = (bta_hh_cb.gatt_if == bluetooth::stack::GATT_IF_INVALID) ? BTHH_ERR : BTHH_OK;
+  bta_hh.status = (bta_hh_cb.app_id == bluetooth::stack::APP_ID_INVALID) ? BTHH_ERR : BTHH_OK;
 
   /* null check is needed in case HID profile is shut
    * down before BTA_GATTC_AppRegister is done */
@@ -228,7 +228,7 @@ void bta_hh_le_enable(void) {
  *
  ******************************************************************************/
 void bta_hh_le_deregister(void) {
-  BTA_GATTC_AppDeregister(bta_hh_cb.gatt_if);
+  BTA_GATTC_AppDeregister(bta_hh_cb.app_id);
   bta_hh_cleanup_disable(static_cast<bthh_status_t>(GATT_SUCCESS));
 }
 
@@ -283,7 +283,7 @@ void bta_hh_le_open_conn(tBTA_HH_DEV_CB* p_cb, bool direct) {
     return;
   }
 
-  BTA_GATTC_Open(bta_hh_cb.gatt_if, p_cb->link_spec.addrt.bda, BTM_BLE_DIRECT_CONNECTION);
+  BTA_GATTC_Open(bta_hh_cb.app_id, p_cb->link_spec.addrt.bda, BTM_BLE_DIRECT_CONNECTION);
 }
 
 /*******************************************************************************
@@ -550,20 +550,20 @@ static void bta_hh_le_register_input_notif(tBTA_HH_DEV_CB* p_dev_cb, uint8_t pro
   for (int i = 0; i < BTA_HH_LE_RPT_MAX; i++, p_rpt++) {
     if (p_rpt->rpt_type == BTA_HH_RPTT_INPUT) {
       if (register_ba && p_rpt->uuid == GATT_UUID_BATTERY_LEVEL) {
-        BTA_GATTC_RegisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+        BTA_GATTC_RegisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                            p_rpt->char_inst_id);
       } else if (proto_mode == BTA_HH_PROTO_BOOT_MODE) {
         /* boot mode, deregister report input notification */
         if (p_rpt->uuid == GATT_UUID_HID_REPORT &&
             p_rpt->client_cfg_value == GATT_CLT_CONFIG_NOTIFICATION) {
           log::verbose("---> Deregister Report ID:{}", p_rpt->rpt_id);
-          BTA_GATTC_DeregisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+          BTA_GATTC_DeregisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                                p_rpt->char_inst_id);
         } else if (p_rpt->uuid == GATT_UUID_HID_BT_KB_INPUT ||
                    /* register boot reports notification */
                    p_rpt->uuid == GATT_UUID_HID_BT_MOUSE_INPUT) {
           log::verbose("<--- Register Boot Report ID:{}", p_rpt->rpt_id);
-          BTA_GATTC_RegisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+          BTA_GATTC_RegisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                              p_rpt->char_inst_id);
         }
       } else if (proto_mode == BTA_HH_PROTO_RPT_MODE) {
@@ -571,12 +571,12 @@ static void bta_hh_le_register_input_notif(tBTA_HH_DEV_CB* p_dev_cb, uint8_t pro
              p_rpt->uuid == GATT_UUID_HID_BT_MOUSE_INPUT) &&
             p_rpt->client_cfg_value == GATT_CLT_CONFIG_NOTIFICATION) {
           log::verbose("--> Deregister Boot Report ID:{}", p_rpt->rpt_id);
-          BTA_GATTC_DeregisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+          BTA_GATTC_DeregisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                                p_rpt->char_inst_id);
         } else if (p_rpt->uuid == GATT_UUID_HID_REPORT &&
                    p_rpt->client_cfg_value == GATT_CLT_CONFIG_NOTIFICATION) {
           log::verbose("<--- Register Report ID:{}", p_rpt->rpt_id);
-          BTA_GATTC_RegisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+          BTA_GATTC_RegisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                              p_rpt->char_inst_id);
         }
       }
@@ -600,13 +600,13 @@ static void bta_hh_le_deregister_input_notif(tBTA_HH_DEV_CB* p_dev_cb) {
       if (p_rpt->uuid == GATT_UUID_HID_REPORT &&
           p_rpt->client_cfg_value == GATT_CLT_CONFIG_NOTIFICATION) {
         log::verbose("---> Deregister Report ID:{}", p_rpt->rpt_id);
-        BTA_GATTC_DeregisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+        BTA_GATTC_DeregisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                              p_rpt->char_inst_id);
       } else if ((p_rpt->uuid == GATT_UUID_HID_BT_KB_INPUT ||
                   p_rpt->uuid == GATT_UUID_HID_BT_MOUSE_INPUT) &&
                  p_rpt->client_cfg_value == GATT_CLT_CONFIG_NOTIFICATION) {
         log::verbose("---> Deregister Boot Report ID:{}", p_rpt->rpt_id);
-        BTA_GATTC_DeregisterForNotifications(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda,
+        BTA_GATTC_DeregisterForNotifications(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda,
                                              p_rpt->char_inst_id);
       }
     }
@@ -1061,8 +1061,8 @@ void bta_hh_le_notify_enc_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) 
     return;
   }
 
-  if (p_buf->le_enc_cmpl.client_if != bta_hh_cb.gatt_if) {
-    log::error("Unexpected client_if:{}", p_buf->le_enc_cmpl.client_if);
+  if (p_buf->le_enc_cmpl.app_id != bta_hh_cb.app_id) {
+    log::error("Unexpected app_id:{}", p_buf->le_enc_cmpl.app_id);
     return;
   }
 
@@ -1184,7 +1184,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
  *                  BTA HH internal event.
  *
  ******************************************************************************/
-static void bta_hh_le_close(tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+static void bta_hh_le_close(tCONN_ID conn_id, tGATT_STATUS /*status*/, AppId /*app_id*/,
                             const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                             tGATT_DISCONN_REASON reason) {
   AclLinkSpec link_spec = {
@@ -2127,7 +2127,7 @@ static void bta_hh_le_add_dev_bg_conn(tBTA_HH_DEV_CB* p_cb) {
   }
 
   /* Add device into BG connection to accept remote initiated connection */
-  BTA_GATTC_Open(bta_hh_cb.gatt_if, p_cb->link_spec.addrt.bda, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
+  BTA_GATTC_Open(bta_hh_cb.app_id, p_cb->link_spec.addrt.bda, BTM_BLE_BKG_CONNECT_ALLOW_LIST);
   p_cb->in_bg_conn = true;
 }
 
@@ -2182,7 +2182,7 @@ void bta_hh_le_remove_dev_bg_conn(tBTA_HH_DEV_CB* p_dev_cb) {
     log::debug("Removing from background connection device:{}", p_dev_cb->link_spec);
     p_dev_cb->in_bg_conn = false;
 
-    BTA_GATTC_CancelOpen(bta_hh_cb.gatt_if, p_dev_cb->link_spec.addrt.bda, false);
+    BTA_GATTC_CancelOpen(bta_hh_cb.app_id, p_dev_cb->link_spec.addrt.bda, false);
   }
 
   /* deregister all notifications */
@@ -2240,7 +2240,7 @@ static void bta_hh_le_service_discovery_done(const RawAddress& remote_bda) {
     const tBTA_GATTC_OPEN open = {
             .status = GATT_SUCCESS,
             .conn_id = p_cb->conn_id,
-            .client_if = bta_hh_cb.gatt_if,
+            .app_id = bta_hh_cb.app_id,
             .remote_bda = link_spec.addrt.bda,
             .transport = BT_TRANSPORT_LE,
             .mtu = 0,
@@ -2262,7 +2262,7 @@ static void bta_hh_le_service_discovery_done(const RawAddress& remote_bda) {
  ******************************************************************************/
 const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
                                            .transport = transport};
@@ -2271,7 +2271,7 @@ const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
                     tBTA_GATTC_OPEN open = {
                             .status = status,
                             .conn_id = conn_id,
-                            .client_if = client_if,
+                            .app_id = app_id,
                             .remote_bda = remote_bda,
                             .transport = transport,
                             .mtu = mtu,
@@ -2285,13 +2285,13 @@ const tBTA_GATTC_CBACK bta_hh_le_callbacks = {
         .p_notif_cb = bta_hh_le_input_rpt_notify,
         .p_srvc_chg_cb = bta_hh_le_service_changed,
         .p_enc_cmpl_cb =
-                [](tGATT_IF client_if, const RawAddress& remote_bda) {
+                [](AppId app_id, const RawAddress& remote_bda) {
                   AclLinkSpec link_spec = {.addrt = {.type = BLE_ADDR_PUBLIC, .bda = remote_bda},
                                            .transport = BT_TRANSPORT_LE};
                   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_bda(link_spec);
                   if (p_dev_cb) {
                     tBTA_HH_ENC_CMPL_CB enc_cmpl = {
-                            .client_if = client_if,
+                            .app_id = app_id,
                             .remote_bda = remote_bda,
                     };
                     bta_hh_sm_execute(p_dev_cb, BTA_HH_GATT_ENC_CMPL_EVT, (tBTA_HH_DATA*)&enc_cmpl);

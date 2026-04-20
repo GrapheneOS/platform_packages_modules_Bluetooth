@@ -120,7 +120,7 @@ struct Pacs::service_impl {
   void RegisterGattService(const Pacs::ServiceDescriptor& service_descriptor,
                            Pacs::Callbacks* callbacks) {
     if (server_if_ != 0) {
-      log::error("Already registered at server_if={}", server_if_);
+      log::error("Already registered at app_id={}", server_if_);
       return;
     }
 
@@ -172,15 +172,15 @@ struct Pacs::service_impl {
 
     server_if_ = BTA_GATTS_AppRegister(uuid::kPublishedAudioCapabilityServiceUuid, "PacsServer",
                                        &pacs_ops, true /* eatt_support */);
-    log::assert_that(server_if_ != stack::GATT_IF_INVALID, "Failed to register GATT Server");
-    log::info("GATT Server Registered with server_if: {}", server_if_);
+    log::assert_that(server_if_ != stack::APP_ID_INVALID, "Failed to register GATT Server");
+    log::info("GATT Server Registered with app_id: {}", server_if_);
 
     log::assert_that(pending_gatt_svc_descriptor_.has_value(), "Empty service descriptor!");
     auto gatt_db = BuildGattDatabase(pending_gatt_svc_descriptor_.value());
 
     log::info("Adding LE Audio Service {} service to GATT database.", gatt_db.begin()->uuid);
     auto status = BTA_GATTS_AddService(server_if_, &gatt_db);
-    log::info("GATT Service Add status: {}, server_if: {}", gatt_status_text(status), server_if_);
+    log::info("GATT Service Add status: {}, app_id: {}", gatt_status_text(status), server_if_);
 
     log::assert_that(status == GATT_SERVICE_STARTED, "Unable to add GATT service");
     log::assert_that(gatt_db.size() != 0, "Service is empty");
@@ -251,8 +251,8 @@ struct Pacs::service_impl {
     callbacks_->OnPacsRegistered();
   }
 
-  static void OnGattConnStatic(tGATT_IF /*server_if*/, const RawAddress& remote_bda,
-                               tCONN_ID conn_id, bool connected, tGATT_DISCONN_REASON /*reason*/,
+  static void OnGattConnStatic(AppId /*app_id*/, const RawAddress& remote_bda, tCONN_ID conn_id,
+                               bool connected, tGATT_DISCONN_REASON /*reason*/,
                                tBT_TRANSPORT transport) {
     if (instance) {
       if (connected) {
@@ -858,7 +858,7 @@ void Pacs::Dump(std::stringstream& stream) const {
     return;
   }
 
-  stream << "    server_if: " << +service_impl_->server_if_ << "\n";
+  stream << "    app_id: " << +service_impl_->server_if_ << "\n";
   stream << "    callbacks: " << (service_impl_->callbacks_ == nullptr ? "NOT SET" : "SET") << "\n";
   stream << "    service_handle: 0x" << std::hex << service_impl_->service_handle_ << "\n";
   stream << "    available_audio_context_handle: 0x"

@@ -53,15 +53,14 @@ typedef struct {
 /** BT-GATT Client callback structure. */
 
 /** Callback invoked in response to register_client */
-typedef void (*register_client_callback)(int status, int client_if,
-                                         const bluetooth::Uuid& app_uuid);
+typedef void (*register_client_callback)(int status, int app_id, const bluetooth::Uuid& app_uuid);
 
 /** GATT open callback invoked in response to open */
-typedef void (*connect_callback)(int conn_id, int status, int client_if, int transport,
+typedef void (*connect_callback)(int conn_id, int status, int app_id, int transport,
                                  const RawAddress& bda);
 
 /** Callback invoked in response to close */
-typedef void (*disconnect_callback)(int conn_id, int status, int client_if, int transport,
+typedef void (*disconnect_callback)(int conn_id, int status, int app_id, int transport,
                                     const RawAddress& bda);
 
 /** Callback invoked in response to (de)register_for_notification */
@@ -94,8 +93,7 @@ typedef void (*write_descriptor_callback)(int conn_id, int status, uint16_t hand
                                           const uint8_t* value);
 
 /** Callback triggered in response to read_remote_rssi */
-typedef void (*read_remote_rssi_callback)(int client_if, const RawAddress& bda, int rssi,
-                                          int status);
+typedef void (*read_remote_rssi_callback)(int app_id, const RawAddress& bda, int rssi, int status);
 
 /** Callback invoked when the MTU for a given connection changes */
 typedef void (*configure_mtu_callback)(int conn_id, int status, int mtu);
@@ -170,18 +168,18 @@ typedef struct {
   BtStatus (*register_client)(const bluetooth::Uuid& uuid, std::string name, bool eatt_support);
 
   /** Unregister a client application from the stack */
-  BtStatus (*unregister_client)(int client_if);
+  BtStatus (*unregister_client)(int app_id);
 
   /** Create a connection to a remote LE or dual-mode device */
-  BtStatus (*connect)(int client_if, const RawAddress& bd_addr, uint8_t addr_type, bool is_direct,
+  BtStatus (*connect)(int app_id, const RawAddress& bd_addr, uint8_t addr_type, bool is_direct,
                       int transport, bool opportunistic, int preferred_mtu, bool prefer_relax_mode,
                       bool auto_mtu_enabled);
 
   /** Disconnect a remote device or cancel a pending connection */
-  BtStatus (*disconnect)(int client_if, const RawAddress& bd_addr, int conn_id);
+  BtStatus (*disconnect)(int app_id, const RawAddress& bd_addr, int conn_id);
 
   /** Clear the attribute cache for a given device */
-  BtStatus (*refresh)(int client_if, const RawAddress& bd_addr);
+  BtStatus (*refresh)(int app_id, const RawAddress& bd_addr);
 
   /**
    * Enumerate all GATT services on a connected device.
@@ -219,14 +217,13 @@ typedef struct {
    * Register to receive notifications or indications for a given
    * characteristic
    */
-  BtStatus (*register_for_notification)(int client_if, const RawAddress& bd_addr, uint16_t handle);
+  BtStatus (*register_for_notification)(int app_id, const RawAddress& bd_addr, uint16_t handle);
 
   /** Deregister a previous request for notifications/indications */
-  BtStatus (*deregister_for_notification)(int client_if, const RawAddress& bd_addr,
-                                          uint16_t handle);
+  BtStatus (*deregister_for_notification)(int app_id, const RawAddress& bd_addr, uint16_t handle);
 
   /** Request RSSI for a given remote device */
-  BtStatus (*read_remote_rssi)(int client_if, const RawAddress& bd_addr);
+  BtStatus (*read_remote_rssi)(int app_id, const RawAddress& bd_addr);
 
   /** Determine the type of the remote device (LE, BR/EDR, Dual-mode) */
   int (*get_device_type)(const RawAddress& bd_addr);
@@ -250,7 +247,7 @@ typedef struct {
                               int max_latency, int cont_num, int timeout);
 
   /** Request a BLE subrate mode request procedure */
-  BtStatus (*subrate_mode_request)(int client_if, const RawAddress& bd_addr, uint8_t subrate_mode);
+  BtStatus (*subrate_mode_request)(int app_id, const RawAddress& bd_addr, uint8_t subrate_mode);
 
   /** Offload GATT characteristics */
   BtStatus (*offload_characteristics)(int conn_id, btgatt_db_element_t* service,

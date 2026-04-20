@@ -33,7 +33,7 @@ public:
   MOCK_METHOD(int, GetAdvertiserRegId, (AdvertiserId advertiser_id), (override));
 
   MOCK_METHOD(void, ExtendedCreateAdvertiser,
-              (uint8_t client_id, int reg_id, const AdvertisingConfig config, uint16_t duration,
+              (uint8_t app_id, int reg_id, const AdvertisingConfig config, uint16_t duration,
                uint8_t max_extended_advertising_events, os::Handler* handler),
               (override));
 

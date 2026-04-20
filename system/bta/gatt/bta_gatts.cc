@@ -112,8 +112,8 @@ void BTA_GATTS_Disable(void) {
   bta_sys_deregister(BTA_ID_GATTS);
 }
 
-tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                               const stack::tGATT_CBACK* p_cback, bool eatt_support) {
+AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
+                            const stack::tGATT_CBACK* p_cback, bool eatt_support) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_gatts_enabled) {
     bta_gatts_enable();
@@ -122,19 +122,19 @@ tGATT_IF BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::strin
   return stack::appRegister(app_uuid, name, p_cback, eatt_support);
 }
 
-void BTA_GATTS_AppDeregister(tGATT_IF gatt_if) {
+void BTA_GATTS_AppDeregister(AppId app_id) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  stack::appDeregister(gatt_if);
+  stack::appDeregister(app_id);
 }
 
-tGATT_STATUS BTA_GATTS_AddService(tGATT_IF server_if, std::vector<btgatt_db_element_t>* service) {
+tGATT_STATUS BTA_GATTS_AddService(AppId app_id, std::vector<btgatt_db_element_t>* service) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  return GATTS_AddService(server_if, service->data(), service->size());
+  return GATTS_AddService(app_id, service->data(), service->size());
 }
 
-bool BTA_GATTS_DeleteService(tGATT_IF gatt_if, uint16_t service_id) {
+bool BTA_GATTS_DeleteService(AppId app_id, uint16_t service_id) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
-  return GATTS_DeleteService(gatt_if, service_id);
+  return GATTS_DeleteService(app_id, service_id);
 }
 
 void BTA_GATTS_SendRsp(uint16_t conn_id, uint32_t trans_id, tGATT_STATUS status,

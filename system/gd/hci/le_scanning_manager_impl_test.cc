@@ -217,19 +217,19 @@ public:
               (override));
   MOCK_METHOD(void, OnSetScannerParameterComplete, (ScannerId scanner_id, ScanningStatus status),
               (override));
-  MOCK_METHOD(void, OnScanResult,
+  MOCK_METHOD((void), OnScanResult,
               (uint16_t event_type, uint8_t address_type, Address address, uint8_t primary_phy,
                uint8_t secondary_phy, uint8_t advertising_sid, int8_t tx_power, int8_t rssi,
                uint16_t periodic_advertising_interval, std::vector<uint8_t> advertising_data),
               (override));
-  MOCK_METHOD(void, OnTrackAdvFoundLost,
+  MOCK_METHOD((void), OnTrackAdvFoundLost,
               (bluetooth::hci::AdvertisingFilterOnFoundOnLostInfo on_found_on_lost_info),
               (override));
-  MOCK_METHOD(void, OnBatchScanReports,
-              (int client_if, int status, int report_format, int num_records,
+  MOCK_METHOD((void), OnBatchScanReports,
+              (int app_id, int status, int report_format, int num_records,
                std::vector<uint8_t> data),
               (override));
-  MOCK_METHOD(void, OnBatchScanThresholdCrossed, (int client_if), (override));
+  MOCK_METHOD((void), OnBatchScanThresholdCrossed, (int app_id), (override));
   MOCK_METHOD(void, OnTimeout, (), (override));
   MOCK_METHOD(void, OnFilterEnable, (Enable enable, uint8_t status), (override));
   MOCK_METHOD(void, OnFilterParamSetup,

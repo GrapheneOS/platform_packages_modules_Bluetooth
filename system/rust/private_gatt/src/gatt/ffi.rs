@@ -150,26 +150,26 @@ mod inner {
 
         // service management
         #[cxx_name = "OpenServer"]
-        fn open_server(self: &PrivateGattServerManager, server_id: u8);
+        fn open_server(self: &PrivateGattServerManager, app_id: u8);
 
         #[cxx_name = "CloseServer"]
-        fn close_server(self: &PrivateGattServerManager, server_id: u8);
+        fn close_server(self: &PrivateGattServerManager, app_id: u8);
 
         #[cxx_name = "AddService"]
         fn add_service(
             self: &PrivateGattServerManager,
-            server_id: u8,
+            app_id: u8,
             service_records: Vec<GattRecord>,
         );
 
         #[cxx_name = "RemoveService"]
-        fn remove_service(self: &PrivateGattServerManager, server_id: u8, service_handle: u16);
+        fn remove_service(self: &PrivateGattServerManager, app_id: u8, service_handle: u16);
 
         // att operations
         #[cxx_name = "SendResponse"]
         fn send_response(
             self: &PrivateGattServerManager,
-            server_id: u8,
+            app_id: u8,
             conn_id: u16,
             trans_id: u32,
             status: u8,
@@ -193,7 +193,7 @@ mod inner {
         #[cxx_name = "AssociateServerWithAdvertiser"]
         fn associate_server_with_advertiser(
             self: &PrivateGattServerManager,
-            server_id: u8,
+            app_id: u8,
             advertiser_id: u8,
         );
 
@@ -309,8 +309,8 @@ impl PrivateGattServerManager {
         info!("PrivateGattServerManager thread stopped");
     }
 
-    pub fn open_server(&self, server_id: u8) {
-        let server_id = ServerId(server_id);
+    pub fn open_server(&self, app_id: u8) {
+        let app_id = ServerId(app_id);
 
         self.handler.handle(move |modules| {
             if false {
@@ -318,66 +318,66 @@ impl PrivateGattServerManager {
                 modules
                     .gatt_module
                     .get_isolation_manager()
-                    .associate_server_with_advertiser(server_id, AdvertiserId(0))
+                    .associate_server_with_advertiser(app_id, AdvertiserId(0))
             }
-            if let Err(err) = modules.gatt_module.open_gatt_server(server_id) {
+            if let Err(err) = modules.gatt_module.open_gatt_server(app_id) {
                 error!("{err:?}")
             }
         })
     }
 
-    pub fn close_server(&self, server_id: u8) {
-        let server_id = ServerId(server_id);
+    pub fn close_server(&self, app_id: u8) {
+        let app_id = ServerId(app_id);
 
         self.handler.handle(move |modules| {
-            if let Err(err) = modules.gatt_module.close_gatt_server(server_id) {
+            if let Err(err) = modules.gatt_module.close_gatt_server(app_id) {
                 error!("{err:?}")
             }
         })
     }
 
-    pub fn add_service(&self, server_id: u8, service_records: Vec<GattRecord>) {
+    pub fn add_service(&self, app_id: u8, service_records: Vec<GattRecord>) {
         // marshal into the form expected by GattModule
-        let server_id = ServerId(server_id);
+        let app_id = ServerId(app_id);
 
         match records_to_service(&service_records) {
             Ok(service) => {
                 let handle = service.handle;
                 self.handler.handle(move |modules| {
                     let ok = modules.gatt_module.register_gatt_service(
-                        server_id,
+                        app_id,
                         service.clone(),
-                        modules.gatt_incoming_callbacks.get_datastore(server_id),
+                        modules.gatt_incoming_callbacks.get_datastore(app_id),
                     );
                     match ok {
                         Ok(_) => info!(
-                            "successfully registered service for server {server_id:?} with handle \
+                            "successfully registered service for server {app_id:?} with handle \
                              {handle:?} (service={service:?})"
                         ),
                         Err(err) => error!(
-                            "failed to register GATT service for server {server_id:?} with error: \
+                            "failed to register GATT service for server {app_id:?} with error: \
                              {err},  (service={service:?})"
                         ),
                     }
                 });
             }
             Err(err) => {
-                error!("failed to register service for server {server_id:?}, err: {err:?}")
+                error!("failed to register service for server {app_id:?}, err: {err:?}")
             }
         }
     }
 
-    pub fn remove_service(&self, server_id: u8, service_handle: u16) {
-        let server_id = ServerId(server_id);
+    pub fn remove_service(&self, app_id: u8, service_handle: u16) {
+        let app_id = ServerId(app_id);
         let service_handle = AttHandle(service_handle);
         self.handler.handle(move |modules| {
-            let ok = modules.gatt_module.unregister_gatt_service(server_id, service_handle);
+            let ok = modules.gatt_module.unregister_gatt_service(app_id, service_handle);
             match ok {
-                Ok(_) => info!(
-                    "successfully removed service {service_handle:?} for server {server_id:?}"
-                ),
+                Ok(_) => {
+                    info!("successfully removed service {service_handle:?} for server {app_id:?}")
+                }
                 Err(err) => error!(
-                    "failed to remove GATT service {service_handle:?} for server {server_id:?} \
+                    "failed to remove GATT service {service_handle:?} for server {app_id:?} \
                      with error: {err}"
                 ),
             }
@@ -435,14 +435,14 @@ impl PrivateGattServerManager {
         })
     }
 
-    pub fn associate_server_with_advertiser(&self, server_id: u8, advertiser_id: u8) {
-        let server_id = ServerId(server_id);
+    pub fn associate_server_with_advertiser(&self, app_id: u8, advertiser_id: u8) {
+        let app_id = ServerId(app_id);
         let advertiser_id = AdvertiserId(advertiser_id);
         self.handler.handle(move |modules| {
             modules
                 .gatt_module
                 .get_isolation_manager()
-                .associate_server_with_advertiser(server_id, advertiser_id);
+                .associate_server_with_advertiser(app_id, advertiser_id);
         })
     }
 

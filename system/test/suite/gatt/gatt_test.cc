@@ -34,23 +34,23 @@ void RegisterClientCallback(int status, int clientIf, const bluetooth::Uuid& /*a
 }
 
 // GATT server callbacks
-void RegisterServerCallback(int status, int server_if, const bluetooth::Uuid& /*uuid*/) {
+void RegisterServerCallback(int status, int app_id, const bluetooth::Uuid& /*uuid*/) {
   instance->status_ = status;
-  instance->server_interface_id_ = server_if;
+  instance->server_interface_id_ = app_id;
   semaphore_post(instance->register_server_callback_sem_);
 }
 
-void ServiceAddedCallback(int status, int server_if, const btgatt_db_element_t* service,
+void ServiceAddedCallback(int status, int app_id, const btgatt_db_element_t* service,
                           size_t /*service_count*/) {
   instance->status_ = status;
-  instance->server_interface_id_ = server_if;
+  instance->server_interface_id_ = app_id;
   instance->service_handle_ = service[0].attribute_handle;
   semaphore_post(instance->service_added_callback_sem_);
 }
 
-void ServiceDeletedCallback(int status, int server_if, int srvc_handle) {
+void ServiceDeletedCallback(int status, int app_id, int srvc_handle) {
   instance->status_ = status;
-  instance->server_interface_id_ = server_if;
+  instance->server_interface_id_ = app_id;
   instance->service_handle_ = srvc_handle;
   semaphore_post(instance->service_deleted_callback_sem_);
 }

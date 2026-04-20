@@ -58,7 +58,7 @@
 
 using bluetooth::groups::DeviceGroups;
 using bluetooth::groups::DeviceGroupsCallbacks;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 using bluetooth::vcp::ConnectionState;
 using bluetooth::vcp::VolumeInputStatus;
 using bluetooth::vcp::VolumeInputType;
@@ -119,10 +119,10 @@ public:
   ~VolumeControllerImpl() override = default;
 
   VolumeControllerImpl(bluetooth::vcp::VolumeControllerCallbacks* callbacks)
-      : gatt_if_(0), callbacks_(callbacks), latest_operation_id_(0) {
-    gatt_if_ = BTA_GATTC_AppRegister("volume_control", &vcp_callbacks, true);
+      : app_id_(0), callbacks_(callbacks), latest_operation_id_(0) {
+    app_id_ = BTA_GATTC_AppRegister("volume_control", &vcp_callbacks, true);
 
-    if (gatt_if_ == GATT_IF_INVALID) {
+    if (app_id_ == APP_ID_INVALID) {
       bluetooth::log::fatal("Can't start Volume Control profile - no gatt clients left!");
       return;
     }
@@ -134,7 +134,7 @@ public:
      * but in fact this is background connect
      */
     bluetooth::log::info(": {}", address);
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_OPPORTUNISTIC);
+    BTA_GATTC_Open(app_id_, address, BTM_BLE_OPPORTUNISTIC);
   }
 
   void Connect(const RawAddress& address) override {
@@ -158,7 +158,7 @@ public:
         if (device->IsReady()) {
           callbacks_->OnConnectionState(ConnectionState::CONNECTED, device->address);
         } else {
-          OnGattConnected(GATT_SUCCESS, device->connection_id, gatt_if_, device->address,
+          OnGattConnected(GATT_SUCCESS, device->connection_id, app_id_, device->address,
                           BT_TRANSPORT_LE, GATT_MAX_MTU_SIZE);
         }
         return;
@@ -174,7 +174,7 @@ public:
     StartOpportunisticConnect(address);
   }
 
-  void OnGattConnected(tGATT_STATUS status, tCONN_ID connection_id, tGATT_IF /*client_if*/,
+  void OnGattConnected(tGATT_STATUS status, tCONN_ID connection_id, AppId /*app_id*/,
                        RawAddress address, tBT_TRANSPORT transport, uint16_t mtu) {
     bluetooth::log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", address,
                          connection_id, bt_transport_text(transport), gatt_status_text(status),
@@ -206,7 +206,7 @@ public:
     /* Make sure to remove device from background connect.
      * It will be added back if needed, when device got disconnected
      */
-    BTA_GATTC_CancelOpen(gatt_if_, address, true);
+    BTA_GATTC_CancelOpen(app_id_, address, true);
 
     if (device->IsEncryptionEnabled()) {
       OnEncryptionComplete(address, tBTM_STATUS::BTM_SUCCESS);
@@ -215,7 +215,7 @@ public:
 
     if (!device->EnableEncryption()) {
       bluetooth::log::error("Link key is not known for {}, disconnect profile", address);
-      device->Disconnect(gatt_if_);
+      device->Disconnect(app_id_);
     }
   }
 
@@ -238,7 +238,7 @@ public:
     bluetooth::log::info("{} status: {}", address, success);
 
     if (device->HasHandles()) {
-      device->EnqueueInitialRequests(gatt_if_, chrc_read_callback_static, OnGattWriteCccStatic);
+      device->EnqueueInitialRequests(app_id_, chrc_read_callback_static, OnGattWriteCccStatic);
 
     } else {
       BTA_GATTC_ServiceSearchRequest(device->connection_id);
@@ -259,7 +259,7 @@ public:
     }
 
     std::vector<RawAddress> devices = {device->address};
-    device->DeregisterNotifications(gatt_if_);
+    device->DeregisterNotifications(app_id_);
 
     RemoveNotStartedPendingOperations(devices, bluetooth::groups::kGroupUnknown, {});
 
@@ -331,7 +331,7 @@ public:
       return;
     }
 
-    device->EnqueueInitialRequests(gatt_if_, chrc_read_callback_static, OnGattWriteCccStatic);
+    device->EnqueueInitialRequests(app_id_, chrc_read_callback_static, OnGattWriteCccStatic);
   }
 
   void OnCharacteristicValueChanged(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
@@ -888,7 +888,7 @@ public:
   }
 
   void Dump(int fd) {
-    dprintf(fd, "APP ID: %d\n", gatt_if_);
+    dprintf(fd, "APP ID: %d\n", app_id_);
     volume_control_devices_.DebugDump(fd);
   }
 
@@ -911,13 +911,13 @@ public:
     bluetooth::log::info("{}", address);
 
     /* Removes all registrations for connection. */
-    BTA_GATTC_CancelOpen(gatt_if_, address, true);
+    BTA_GATTC_CancelOpen(app_id_, address, true);
 
     Disconnect(address);
     volume_control_devices_.Remove(address);
   }
 
-  void OnGattDisconnected(tCONN_ID connection_id, tGATT_IF /*client_if*/, RawAddress remote_bda,
+  void OnGattDisconnected(tCONN_ID connection_id, AppId /*app_id*/, RawAddress remote_bda,
                           tGATT_DISCONN_REASON /*reason*/) {
     VolumeControllerDevice* device = volume_control_devices_.FindByConnId(connection_id);
     if (!device) {
@@ -1516,10 +1516,10 @@ public:
 
   void CleanUp() {
     bluetooth::log::info("");
-    volume_control_devices_.Disconnect(gatt_if_);
+    volume_control_devices_.Disconnect(app_id_);
     volume_control_devices_.Clear();
     ongoing_operations_.clear();
-    BTA_GATTC_AppDeregister(gatt_if_);
+    BTA_GATTC_AppDeregister(app_id_);
   }
 
   void OnGroupAddedCb(const RawAddress& address, const bluetooth::Uuid& uuid, int group_id) {
@@ -1539,7 +1539,7 @@ public:
   }
 
 private:
-  tGATT_IF gatt_if_;
+  AppId app_id_;
   bluetooth::vcp::VolumeControllerCallbacks* callbacks_;
   VolumeControllerDevices volume_control_devices_;
 
@@ -1602,12 +1602,12 @@ private:
     callbacks_->OnVolumeStateChanged(device->address, device->volume, device->mute, device->flags,
                                      true);
 
-    device->EnqueueRemainingRequests(gatt_if_, chrc_read_callback_static,
+    device->EnqueueRemainingRequests(app_id_, chrc_read_callback_static,
                                      chrc_multi_read_callback_static, OnGattWriteCccStatic);
   }
 
   void device_cleanup_helper(VolumeControllerDevice* device, bool notify) {
-    device->Disconnect(gatt_if_);
+    device->Disconnect(app_id_);
 
     RemoveDeviceFromOperationList(device->address);
     device->mtu_ = GATT_DEF_BLE_MTU_SIZE;
@@ -1726,19 +1726,18 @@ DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
 
 const tBTA_GATTC_CBACK vcp_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(status, conn_id, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(status, conn_id, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS /*status*/, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, client_if, remote_bda, reason);
+                    instance->OnGattDisconnected(conn_id, app_id, remote_bda, reason);
                   }
                 },
         .p_search_cmpl_cb =
@@ -1773,7 +1772,7 @@ const tBTA_GATTC_CBACK vcp_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   if (instance) {
                     tBTM_STATUS encryption_status;
                     if (get_security_client_interface().BTM_IsEncrypted(remote_bda,

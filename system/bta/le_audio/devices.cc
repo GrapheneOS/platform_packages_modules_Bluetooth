@@ -1684,7 +1684,7 @@ LeAudioDevice* LeAudioDevices::FindByCisConnHdl(uint8_t cig_id, uint16_t conn_hd
   return iter->get();
 }
 
-void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int gatt_if,
+void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int app_id,
                                                      bool current_dev_autoconnect_flag) {
   if (!current_dev_autoconnect_flag) {
     /* If current device autoconnect flag is false, check if there is other
@@ -1716,7 +1716,7 @@ void LeAudioDevices::SetInitialGroupAutoconnectState(int group_id, int gatt_if,
       dev->SetConnectionState(DeviceConnectState::CONNECTING_AUTOCONNECT);
       dev->autoconnect_flag_ = true;
       btif_storage_set_leaudio_autoconnect(dev->address_, true);
-      BTA_GATTC_Open(gatt_if, dev->address_, BTM_BLE_DIRECT_CONNECTION);
+      BTA_GATTC_Open(app_id, dev->address_, BTM_BLE_DIRECT_CONNECTION);
     }
   }
 }
@@ -1735,7 +1735,7 @@ void LeAudioDevices::Dump(std::stringstream& stream, int group_id) const {
   }
 }
 
-void LeAudioDevices::Cleanup(tGATT_IF client_if) {
+void LeAudioDevices::Cleanup(AppId app_id) {
   for (auto const& device : leAudioDevices_) {
     auto connection_state = device->GetConnectionState();
     if (connection_state == DeviceConnectState::DISCONNECTED ||
@@ -1744,11 +1744,11 @@ void LeAudioDevices::Cleanup(tGATT_IF client_if) {
     }
 
     // For connecting or connected device always remove background connect
-    BTA_GATTC_CancelOpen(client_if, device->address_, false);
+    BTA_GATTC_CancelOpen(app_id, device->address_, false);
 
     if (connection_state == DeviceConnectState::CONNECTING_BY_USER) {
       // When connecting by user, remove direct connect
-      BTA_GATTC_CancelOpen(client_if, device->address_, true);
+      BTA_GATTC_CancelOpen(app_id, device->address_, true);
     } else if (connection_state != DeviceConnectState::CONNECTING_AUTOCONNECT) {
       // If connected, close the connection
       BtaGattQueue::Clean(device->conn_id_);

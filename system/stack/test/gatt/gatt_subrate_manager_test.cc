@@ -84,7 +84,7 @@ void SetUp() override {
     gatt_free();
   }
 
-  tGATT_IF test_client_if_ = 10;
+  AppId test_client_if_ = 10;
   testing::NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_stack_l2cap_interface_;
 };
 
@@ -279,12 +279,12 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_PriorityHandling) {
     gatt_cb.subrate_info[test_addr_]
         = tGATT_SUBRATE_MGR_CB{.bda = test_addr_, .state = GATT_SUBRATE_SM_IDLE};
 
-    // There is MODE HIGH from client_if = 1 in pending_queue
+    // There is MODE HIGH from app_id = 1 in pending_queue
     tGATT_SUBRATE_REQ req = {
-        .request_type = GATT_SUBRATE_REQ_TYPE_NEW_REQ,
-        .client_if = 1,
-        .bda = test_addr_,
-        .mode = GATT_SUBRATE_MODE_HIGH,
+            .request_type = GATT_SUBRATE_REQ_TYPE_NEW_REQ,
+            .app_id = 1,
+            .bda = test_addr_,
+            .mode = GATT_SUBRATE_MODE_HIGH,
     };
 
     gatt_cb.subrate_info[test_addr_].pending_queue.push_back(req);
@@ -640,7 +640,7 @@ TEST_F(GattSubrateManagerTest, IsClientInSubrateConfig_ReturnsFalseIfNoMatch) {
     // Setup: Initialize subrate_info for the address
     gatt_cb.subrate_info[test_addr_] = tGATT_SUBRATE_MGR_CB{.bda = test_addr_};
 
-    // Ensure the client_if is NOT in any config_map
+    // Ensure the app_id is NOT in any config_map
     // (It's empty by default)
 
     // Action & Verification

@@ -585,7 +585,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
                                        handler);
   }
 
-  void create_extended_advertiser(uint8_t client_id, int reg_id, const AdvertisingConfig config,
+  void create_extended_advertiser(uint8_t app_id, int reg_id, const AdvertisingConfig config,
                                   uint16_t duration, uint8_t max_ext_adv_events,
                                   os::Handler* handler) {
     AdvertiserId id = allocate_advertiser();
@@ -594,11 +594,11 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       start_advertising_fail(reg_id, AdvertisingCallback::AdvertisingStatus::TOO_MANY_ADVERTISERS);
       return;
     }
-    create_extended_advertiser_with_id(client_id, reg_id, id, config, duration, max_ext_adv_events,
+    create_extended_advertiser_with_id(app_id, reg_id, id, config, duration, max_ext_adv_events,
                                        handler);
   }
 
-  void create_extended_advertiser_with_id(uint8_t client_id, int reg_id, AdvertiserId id,
+  void create_extended_advertiser_with_id(uint8_t app_id, int reg_id, AdvertiserId id,
                                           const AdvertisingConfig config, uint16_t duration,
                                           uint8_t max_ext_adv_events, os::Handler* handler) {
     id_map_[id] = reg_id;
@@ -650,7 +650,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
                                    id, advertising_sets_[id].current_address));
 
       bool leaudio_requested_nrpa = false;
-      if (client_id == kAdvertiserClientIdLeAudio &&
+      if (app_id == kAdvertiserClientIdLeAudio &&
           advertising_sets_[id].address_type == AdvertiserAddressType::NONRESOLVABLE_RANDOM) {
         log::info("Advertiser started by le audio client with address type: {}",
                   advertising_sets_[id].address_type);
@@ -1870,7 +1870,7 @@ int LeAdvertisingManagerImpl::GetAdvertiserRegId(AdvertiserId advertiser_id) {
   return pimpl_->get_advertiser_reg_id(advertiser_id);
 }
 
-void LeAdvertisingManagerImpl::ExtendedCreateAdvertiser(uint8_t client_id, int reg_id,
+void LeAdvertisingManagerImpl::ExtendedCreateAdvertiser(uint8_t app_id, int reg_id,
                                                         const AdvertisingConfig config,
                                                         uint16_t duration,
                                                         uint8_t max_extended_advertising_events,
@@ -1926,8 +1926,8 @@ void LeAdvertisingManagerImpl::ExtendedCreateAdvertiser(uint8_t client_id, int r
                              AdvertisingCallback::AdvertisingStatus::INTERNAL_ERROR);
     return;
   }
-  pimpl_->handler_->CallOn(pimpl_.get(), &impl::create_extended_advertiser, client_id, reg_id,
-                           config, duration, max_extended_advertising_events, handler);
+  pimpl_->handler_->CallOn(pimpl_.get(), &impl::create_extended_advertiser, app_id, reg_id, config,
+                           duration, max_extended_advertising_events, handler);
   return;
 }
 

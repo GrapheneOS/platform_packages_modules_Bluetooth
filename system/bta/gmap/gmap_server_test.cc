@@ -53,12 +53,10 @@ public:
   uint8_t UGG_feature = 0b111;
 
   void SetUp(void) override {
-    uint8_t server_if = 10;
+    uint8_t app_id = 10;
     reset_mock_function_count_map();
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface);
-    EXPECT_CALL(gatt_server_interface, AppRegister(_, _, _, _))
-            .Times(1)
-            .WillOnce(Return(server_if));
+    EXPECT_CALL(gatt_server_interface, AppRegister(_, _, _, _)).Times(1).WillOnce(Return(app_id));
     EXPECT_CALL(gatt_server_interface, AddService(_, _)).WillOnce(Return(GATT_SERVICE_STARTED));
     GmapServer::Initialize(role, UGG_feature);
   }

@@ -46,33 +46,33 @@
 
 using bluetooth::vcp::internal::VolumeControllerDevice;
 
-void VolumeControllerDevice::DeregisterNotifications(tGATT_IF gatt_if) {
+void VolumeControllerDevice::DeregisterNotifications(AppId app_id) {
   if (volume_state_handle != 0) {
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, volume_state_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, volume_state_handle);
   }
 
   if (volume_flags_handle != 0) {
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, volume_flags_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, volume_flags_handle);
   }
 
   for (const VolumeOffset& of : audio_offsets.volume_offsets) {
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, of.audio_descr_handle);
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, of.audio_location_handle);
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, of.state_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, of.audio_descr_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, of.audio_location_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, of.state_handle);
   }
 
   for (const VolumeAudioInput& in : audio_inputs.volume_audio_inputs) {
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, in.description_handle);
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, in.state_handle);
-    BTA_GATTC_DeregisterForNotifications(gatt_if, address, in.status_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, in.description_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, in.state_handle);
+    BTA_GATTC_DeregisterForNotifications(app_id, address, in.status_handle);
   }
 }
 
-void VolumeControllerDevice::Disconnect(tGATT_IF gatt_if) {
+void VolumeControllerDevice::Disconnect(AppId app_id) {
   log::info("{}", address);
 
   if (IsConnected()) {
-    DeregisterNotifications(gatt_if);
+    DeregisterNotifications(app_id);
     BtaGattQueue::Clean(connection_id);
     BTA_GATTC_Close(connection_id);
     connection_id = GATT_INVALID_CONN_ID;
@@ -320,10 +320,10 @@ void VolumeControllerDevice::ControlPointOperation(uint8_t opcode, const std::ve
                                     GATT_WRITE, cb, cb_data);
 }
 
-bool VolumeControllerDevice::subscribe_for_notifications(tGATT_IF gatt_if, uint16_t handle,
+bool VolumeControllerDevice::subscribe_for_notifications(AppId app_id, uint16_t handle,
                                                          uint16_t ccc_handle, GATT_WRITE_OP_CB cb) {
-  tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(gatt_if, address, handle);
-  log::debug("gatt_if:{}, {} , {:#x} : {:#x}", gatt_if, address, handle, ccc_handle);
+  tGATT_STATUS status = BTA_GATTC_RegisterForNotifications(app_id, address, handle);
+  log::debug("app_id:{}, {} , {:#x} : {:#x}", app_id, address, handle, ccc_handle);
 
   if (status != GATT_SUCCESS) {
     log::error("failed for {}, status={:#x}", address, status);
@@ -349,7 +349,7 @@ bool VolumeControllerDevice::subscribe_for_notifications(tGATT_IF gatt_if, uint1
  * and reported as connected. In each case we subscribe first to be sure we do
  * not miss any value change.
  */
-bool VolumeControllerDevice::EnqueueInitialRequests(tGATT_IF gatt_if, GATT_READ_OP_CB chrc_read_cb,
+bool VolumeControllerDevice::EnqueueInitialRequests(AppId app_id, GATT_READ_OP_CB chrc_read_cb,
                                                     GATT_WRITE_OP_CB cccd_write_cb) {
   log::debug("{}", address);
 
@@ -403,7 +403,7 @@ bool VolumeControllerDevice::EnqueueInitialRequests(tGATT_IF gatt_if, GATT_READ_
 
   for (auto const& handles : hdls_to_subscribe) {
     log::debug("{}, handle={:#x}, ccc_handle={:#x}", address, handles.first, handles.second);
-    if (!subscribe_for_notifications(gatt_if, handles.first, handles.second, cccd_write_cb)) {
+    if (!subscribe_for_notifications(app_id, handles.first, handles.second, cccd_write_cb)) {
       log::error("{}, failed to subscribe for handle={:#x}, ccc_handle={:#x}", address,
                  handles.first, handles.second);
       return false;
@@ -422,7 +422,7 @@ bool VolumeControllerDevice::EnqueueInitialRequests(tGATT_IF gatt_if, GATT_READ_
  * This includes characteristics read and subscription.
  * In each case we subscribe first to be sure we do not miss any value change.
  */
-void VolumeControllerDevice::EnqueueRemainingRequests(tGATT_IF /*gatt_if*/,
+void VolumeControllerDevice::EnqueueRemainingRequests(AppId /*app_id*/,
                                                       GATT_READ_OP_CB chrc_read_cb,
                                                       GATT_READ_MULTI_OP_CB chrc_multi_read_cb,
                                                       GATT_WRITE_OP_CB /*cccd_write_cb*/) {

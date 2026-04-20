@@ -74,14 +74,14 @@ void BleScannerInterfaceShim::StopSync(uint16_t handle) {
 }
 
 void BleScannerInterfaceShim::RegisterCallbacksNative(
-        rust::Box<PeriodicAdvertisingSyncCallbacks> callback, uint8_t client_id) {
+        rust::Box<PeriodicAdvertisingSyncCallbacks> callback, uint8_t app_id) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
     return;
   }
 
   callback_shim_ = std::make_unique<ScanningCallbackShim>(std::move(callback));
-  ble_scanner_interface_->RegisterCallbacksNative(callback_shim_.get(), client_id);
+  ble_scanner_interface_->RegisterCallbacksNative(callback_shim_.get(), app_id);
 }
 
 ScanningCallbackShim::ScanningCallbackShim(rust::Box<PeriodicAdvertisingSyncCallbacks> callback)

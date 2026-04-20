@@ -133,7 +133,7 @@ typedef struct {
 } tBTA_HH_SCPP_UPDATE;
 
 typedef struct {
-  tGATT_IF client_if;
+  AppId app_id;
   RawAddress remote_bda;
 } tBTA_HH_ENC_CMPL_CB;
 
@@ -254,7 +254,7 @@ typedef struct {
                                           map to dev handle */
   uint8_t le_cb_index[BTA_HH_LE_MAX_KNOWN]; /* maintain a CB index map to LE dev
                                              handle */
-  tGATT_IF gatt_if;
+  AppId app_id;
   tBTA_HH_CBACK* p_cback; /* Application callbacks */
   uint8_t cnt_num; /* connected device number */
   bool w4_disable; /* w4 disable flag */

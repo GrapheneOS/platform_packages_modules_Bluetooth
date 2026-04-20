@@ -495,11 +495,11 @@ protected:
             })));
 
     // default action for RegisterForNotifications function call
-    ON_CALL(gatt_interface, RegisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for DeregisterForNotifications function call
-    ON_CALL(gatt_interface, DeregisterForNotifications(gatt_if, _, _))
+    ON_CALL(gatt_interface, DeregisterForNotifications(app_id, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
 
     // default action for WriteDescriptor function call
@@ -562,14 +562,14 @@ protected:
 
   void TestAppRegister(void) {
     EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+            .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
     VolumeController::Initialize(&callbacks);
     ASSERT_TRUE(gatt_callback);
     ASSERT_TRUE(VolumeController::IsRunning());
   }
 
   void TestAppUnregister(void) {
-    EXPECT_CALL(gatt_interface, AppDeregister(gatt_if));
+    EXPECT_CALL(gatt_interface, AppDeregister(app_id));
     VolumeController::CleanUp();
     ASSERT_FALSE(VolumeController::IsRunning());
     gatt_callback = nullptr;
@@ -579,13 +579,13 @@ protected:
     // by default indicate link as encrypted
     ON_CALL(mock_btm_security_, BTM_IsEncrypted(address, _)).WillByDefault(DoAll(Return(true)));
 
-    EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_OPPORTUNISTIC));
+    EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_OPPORTUNISTIC));
     VolumeController::Get()->Connect(address);
     Mock::VerifyAndClearExpectations(&gatt_interface);
   }
 
   void TestRemove(const RawAddress& address, uint16_t conn_id) {
-    EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, address, true));
+    EXPECT_CALL(gatt_interface, CancelOpen(app_id, address, true));
     if (conn_id) {
       EXPECT_CALL(gatt_interface, Close(conn_id));
     } else {
@@ -609,7 +609,7 @@ protected:
     // by default indicate link as encrypted
     ON_CALL(mock_btm_security_, BTM_IsEncrypted(address, _)).WillByDefault(DoAll(Return(true)));
 
-    EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_OPPORTUNISTIC));
+    EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_OPPORTUNISTIC));
     VolumeController::Get()->AddFromStorage(address);
   }
 
@@ -628,7 +628,7 @@ protected:
       EXPECT_CALL(gatt_queue,
                   WriteDescriptor(conn_id, handles.second, notify_value, GATT_WRITE, _, _))
               .WillOnce(DoDefault());
-      EXPECT_CALL(gatt_interface, RegisterForNotifications(gatt_if, address, handles.first))
+      EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, address, handles.first))
               .WillOnce(DoDefault());
     }
 
@@ -651,11 +651,11 @@ protected:
 
   void GetConnectedEvent(const RawAddress& address, uint16_t conn_id,
                          tGATT_STATUS status = GATT_SUCCESS) {
-    gatt_callback->p_open_cb(conn_id, status, gatt_if, address, BT_TRANSPORT_LE, 240);
+    gatt_callback->p_open_cb(conn_id, status, app_id, address, BT_TRANSPORT_LE, 240);
   }
 
   void GetDisconnectedEvent(const RawAddress& address, uint16_t conn_id) {
-    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, gatt_if, address, BT_TRANSPORT_LE,
+    gatt_callback->p_close_cb(conn_id, GATT_SUCCESS, app_id, address, BT_TRANSPORT_LE,
                               GATT_CONN_TERMINATE_PEER_USER);
   }
 
@@ -664,7 +664,7 @@ protected:
   }
 
   void GetEncryptionCompleteEvt(const RawAddress& bda) {
-    gatt_callback->p_enc_cmpl_cb(gatt_if, bda);
+    gatt_callback->p_enc_cmpl_cb(app_id, bda);
   }
 
   void SetEncryptionResult(const RawAddress& address, bool success) {
@@ -727,7 +727,7 @@ protected:
   NiceMock<MockSecurityClientInterface> mock_btm_security_;
 
   const tBTA_GATTC_CBACK* gatt_callback;
-  const uint8_t gatt_if = 0xff;
+  const uint8_t app_id = 0xff;
   std::map<uint16_t, std::list<gatt::Service>> services_map;
   bluetooth::groups::DeviceGroupsCallbacks* group_callbacks_ = nullptr;
 };
@@ -740,7 +740,7 @@ TEST_F(VolumeControlDeathTest, get_while_uninitialized) {
 
 TEST_F(VolumeControlTest, test_initialize) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   VolumeController::Initialize(&callbacks);
   ASSERT_TRUE(gatt_callback);
 
@@ -750,7 +750,7 @@ TEST_F(VolumeControlTest, test_initialize) {
 
 TEST_F(VolumeControlTest, test_initialize_twice) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   VolumeController::Initialize(&callbacks);
   VolumeController* volume_control_p = VolumeController::Get();
   VolumeController::Initialize(&callbacks);
@@ -760,7 +760,7 @@ TEST_F(VolumeControlTest, test_initialize_twice) {
 
 TEST_F(VolumeControlTest, test_cleanup_initialized) {
   EXPECT_CALL(gatt_interface, AppRegister(_, _, _))
-          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(gatt_if)));
+          .WillOnce(DoAll(SaveArg<1>(&gatt_callback), Return(app_id)));
   VolumeController::Initialize(&callbacks);
   VolumeController::CleanUp();
   ASSERT_FALSE(VolumeController::IsRunning());
@@ -856,8 +856,8 @@ TEST_F(VolumeControlTest, test_verify_opportunistic_connect_active_after_connect
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, address)).Times(1);
   TestConnect(address);
 
-  EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, address, _)).Times(0);
-  EXPECT_CALL(gatt_interface, Open(gatt_if, address, BTM_BLE_OPPORTUNISTIC)).Times(1);
+  EXPECT_CALL(gatt_interface, CancelOpen(app_id, address, _)).Times(0);
+  EXPECT_CALL(gatt_interface, Open(app_id, address, BTM_BLE_OPPORTUNISTIC)).Times(1);
 
   GetConnectedEvent(address, 1, GATT_ERROR);
   Mock::VerifyAndClearExpectations(&callbacks);
@@ -878,7 +878,7 @@ TEST_F(VolumeControlTest, test_reconnect_after_timeout) {
   // Disconnect not connected device - upper layer times out and needs a
   // disconnection event to leave the transient Connecting state
   EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, address));
-  EXPECT_CALL(gatt_interface, CancelOpen(gatt_if, address, _)).Times(0);
+  EXPECT_CALL(gatt_interface, CancelOpen(app_id, address, _)).Times(0);
   TestDisconnect(address, 0);
 
   // Above the device was not connected and we got Disconnect request from the

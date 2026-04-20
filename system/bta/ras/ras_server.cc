@@ -95,8 +95,8 @@ public:
     do_in_main_thread(base::BindOnce(&RasServerImpl::do_initialize, base::Unretained(this)));
   }
 
-  static void OnGattConnStatic(tGATT_IF /*server_if*/, const RawAddress& remote_bda,
-                               tCONN_ID conn_id, bool connected, tGATT_DISCONN_REASON /*reason*/,
+  static void OnGattConnStatic(AppId /*app_id*/, const RawAddress& remote_bda, tCONN_ID conn_id,
+                               bool connected, tGATT_DISCONN_REASON /*reason*/,
                                tBT_TRANSPORT transport) {
     if (instance) {
       if (connected) {
@@ -175,9 +175,9 @@ public:
     };
 
     server_if_ = BTA_GATTS_AppRegister(app_uuid_, "RasServer", &ras_ops, false);
-    log::info("server_if: {}", server_if_);
+    log::info("app_id: {}", server_if_);
 
-    if (server_if_ == stack::GATT_IF_INVALID) {
+    if (server_if_ == stack::APP_ID_INVALID) {
       log::warn("Register Server fail");
       return;
     }
@@ -252,7 +252,7 @@ public:
     }
 
     auto status = BTA_GATTS_AddService(server_if_, &service);
-    log::info("status: {}, server_if: {}", gatt_status_text(status), server_if_);
+    log::info("status: {}, app_id: {}", gatt_status_text(status), server_if_);
     RasCharacteristic* current_characteristic;
     for (uint16_t i = 0; i < service.size(); i++) {
       uint16_t attribute_handle = service[i].attribute_handle;

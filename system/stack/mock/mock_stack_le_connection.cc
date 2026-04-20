@@ -65,35 +65,35 @@ bool leConnectionConnect::return_value = false;
 
 namespace bluetooth::stack {
 // Mocked functions, if any
-tGATT_STATUS leConnectionUpdateSubrateConfig(tGATT_IF gatt_if, const RawAddress& bd_addr,
+tGATT_STATUS leConnectionUpdateSubrateConfig(AppId app_id, const RawAddress& bd_addr,
                                              tGATT_SUBRATE_MODE subrate_mode, uint16_t subrate_max,
                                              uint16_t subrate_min, uint16_t cont_num) {
   inc_func_call_count(__func__);
   return test::mock::stack_le_connection::leConnectionUpdateSubrateConfig(
-          gatt_if, bd_addr, subrate_mode, subrate_max, subrate_min, cont_num);
+          app_id, bd_addr, subrate_mode, subrate_max, subrate_min, cont_num);
 }
-bool leConnectionSubrateModeRequest(tGATT_IF gatt_if, const RawAddress& bd_addr,
+bool leConnectionSubrateModeRequest(AppId app_id, const RawAddress& bd_addr,
                                     tGATT_SUBRATE_MODE subrate_mode) {
   inc_func_call_count(__func__);
-  return test::mock::stack_le_connection::leConnectionSubrateModeRequest(gatt_if, bd_addr,
+  return test::mock::stack_le_connection::leConnectionSubrateModeRequest(app_id, bd_addr,
                                                                          subrate_mode);
 }
-bool leConnectionCancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct) {
+bool leConnectionCancelConnect(AppId app_id, const RawAddress& bd_addr, bool is_direct) {
   inc_func_call_count(__func__);
-  return test::mock::stack_le_connection::leConnectionCancelConnect(gatt_if, bd_addr, is_direct);
+  return test::mock::stack_le_connection::leConnectionCancelConnect(app_id, bd_addr, is_direct);
 }
-bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
+bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                          tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                          bool prefer_relax_mode, bool auto_mtu_enabled) {
   inc_func_call_count(__func__);
-  return test::mock::stack_le_connection::leConnectionConnect(gatt_if, bd_addr, addr_type,
+  return test::mock::stack_le_connection::leConnectionConnect(app_id, bd_addr, addr_type,
                                                               connection_type, preferred_mtu,
                                                               prefer_relax_mode, auto_mtu_enabled);
 }
-bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
+bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                          tBTM_BLE_CONN_TYPE connection_type) {
   inc_func_call_count(__func__);
-  return test::mock::stack_le_connection::leConnectionConnect(gatt_if, bd_addr, 0, connection_type,
+  return test::mock::stack_le_connection::leConnectionConnect(app_id, bd_addr, 0, connection_type,
                                                               0, false, false);
 }
 

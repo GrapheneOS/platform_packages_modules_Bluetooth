@@ -48,10 +48,10 @@ public:
 
   void OnTrackAdvFoundLost(AdvertisingTrackInfo advertising_track_info) override;
 
-  void OnBatchScanReports(int client_if, int status, int report_format, int num_records,
+  void OnBatchScanReports(int app_id, int status, int report_format, int num_records,
                           std::vector<uint8_t> data) override;
 
-  void OnBatchScanThresholdCrossed(int client_if) override;
+  void OnBatchScanThresholdCrossed(int app_id) override;
 
   void OnPeriodicSyncStarted(int reg_id, uint8_t status, uint16_t sync_handle,
                              uint8_t advertising_sid, uint8_t address_type, RawAddress address,

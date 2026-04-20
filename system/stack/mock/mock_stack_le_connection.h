@@ -45,71 +45,70 @@ namespace mock {
 namespace stack_le_connection {
 
 // Name: leConnectionUpdateSubrateConfig
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr,
+// Params: AppId app_id, const RawAddress& bd_addr,
 //         GATT_SUBRATE_MODE subrate_mode uint16_t subrate_max,
 //         uint16_t subrate_min, uint16_t cont_num
 // Return: tGATT_STATUS
 struct leConnectionUpdateSubrateConfig {
-  std::function<tGATT_STATUS(tGATT_IF gatt_if, const RawAddress& bd_addr,
+  std::function<tGATT_STATUS(AppId app_id, const RawAddress& bd_addr,
                              tGATT_SUBRATE_MODE subrate_mode, uint16_t subrate_max,
                              uint16_t subrate_min, uint16_t cont_num)>
-          body{[](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */,
+          body{[](AppId /* app_id */, const RawAddress& /* bd_addr */,
                   tGATT_SUBRATE_MODE /*subrate_mode*/, uint16_t /*subrate_max*/,
                   uint16_t /*subrate_min*/, uint16_t /*cont_num*/) { return GATT_SUCCESS; }};
-  tGATT_STATUS operator()(tGATT_IF gatt_if, const RawAddress& bd_addr,
-                          tGATT_SUBRATE_MODE subrate_mode, uint16_t subrate_max,
-                          uint16_t subrate_min, uint16_t cont_num) {
-    return body(gatt_if, bd_addr, subrate_mode, subrate_max, subrate_min, cont_num);
+  tGATT_STATUS operator()(AppId app_id, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode,
+                          uint16_t subrate_max, uint16_t subrate_min, uint16_t cont_num) {
+    return body(app_id, bd_addr, subrate_mode, subrate_max, subrate_min, cont_num);
   }
 };
 extern struct leConnectionUpdateSubrateConfig leConnectionUpdateSubrateConfig;
 
 // Name: leConnectionSubrateModeRequest
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode
+// Params: AppId app_id, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode
 // Return: bool
 struct leConnectionSubrateModeRequest {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode)>
-          body{[](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */,
+  std::function<bool(AppId app_id, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode)>
+          body{[](AppId /* app_id */, const RawAddress& /* bd_addr */,
                   tGATT_SUBRATE_MODE /* subrate_mode */) { return return_value; }};
-  bool operator()(tGATT_IF gatt_if, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode) {
-    return body(gatt_if, bd_addr, subrate_mode);
+  bool operator()(AppId app_id, const RawAddress& bd_addr, tGATT_SUBRATE_MODE subrate_mode) {
+    return body(app_id, bd_addr, subrate_mode);
   }
 };
 extern struct leConnectionSubrateModeRequest leConnectionSubrateModeRequest;
 
 // Name: leConnectionCancelConnect
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct
+// Params: AppId app_id, const RawAddress& bd_addr, bool is_direct
 // Return: bool
 struct leConnectionCancelConnect {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct)> body{
-          [](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */, bool /* is_direct */) {
+  std::function<bool(AppId app_id, const RawAddress& bd_addr, bool is_direct)> body{
+          [](AppId /* app_id */, const RawAddress& /* bd_addr */, bool /* is_direct */) {
             return return_value;
           }};
-  bool operator()(tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct) {
-    return body(gatt_if, bd_addr, is_direct);
+  bool operator()(AppId app_id, const RawAddress& bd_addr, bool is_direct) {
+    return body(app_id, bd_addr, is_direct);
   }
 };
 extern struct leConnectionCancelConnect leConnectionCancelConnect;
 
 // Name: leConnectionConnect
-// Params: tGATT_IF gatt_if, const RawAddress& bd_addr, bool is_direct,
+// Params: AppId app_id, const RawAddress& bd_addr, bool is_direct,
 // uint16_t preferred_mtu, bool prefer_relax_mode,
 // bool auto_mtu_enabled Return: bool
 struct leConnectionConnect {
   static bool return_value;
-  std::function<bool(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
+  std::function<bool(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                      tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                      bool prefer_relax_mode, bool auto_mtu_enabled)>
-          body{[](tGATT_IF /* gatt_if */, const RawAddress& /* bd_addr */,
+          body{[](AppId /* app_id */, const RawAddress& /* bd_addr */,
                   tBLE_ADDR_TYPE /* addr_type */, tBTM_BLE_CONN_TYPE /* connection_type */,
                   uint16_t /* preferred_mtu */, bool /* prefer_relax_mode */,
                   bool /* auto_mtu_enabled */) { return return_value; }};
-  bool operator()(tGATT_IF gatt_if, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
+  bool operator()(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE addr_type,
                   tBTM_BLE_CONN_TYPE connection_type, uint16_t preferred_mtu,
                   bool prefer_relax_mode, bool auto_mtu_enabled) {
-    return body(gatt_if, bd_addr, addr_type, connection_type, preferred_mtu, prefer_relax_mode,
+    return body(app_id, bd_addr, addr_type, connection_type, preferred_mtu, prefer_relax_mode,
                 auto_mtu_enabled);
   }
 };

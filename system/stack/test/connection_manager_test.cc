@@ -57,7 +57,7 @@ constexpr tAPP_ID CLIENT2 = 2;
 constexpr tAPP_ID CLIENT3 = 3;
 constexpr tAPP_ID CLIENT10 = 10;
 
-std::string get_client_name(uint8_t /* gatt_if */) { return ""; }
+std::string get_client_name(uint8_t /* app_id */) { return ""; }
 
 class MockConnTimeout {
 public:

@@ -41,7 +41,7 @@
 using bluetooth::le_audio::ConnectionState;
 using namespace bluetooth;
 using namespace bluetooth::ccp;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 
 namespace {
 class CcpClientImpl;
@@ -69,8 +69,8 @@ static constexpr std::size_t kMinCallListItemPayloadSize = 3;
 class CcpClientImpl : public CcpClient {
 public:
   CcpClientImpl(CcpClientCallbacks* callbacks) : callbacks_(callbacks) {
-    gatt_if_ = BTA_GATTC_AppRegister("ccp_client", &ccp_callbacks, true);
-    if (gatt_if_ == GATT_IF_INVALID) {
+    app_id_ = BTA_GATTC_AppRegister("ccp_client", &ccp_callbacks, true);
+    if (app_id_ == APP_ID_INVALID) {
       log::fatal("Failed to register CCP client app");
       return;
     }
@@ -79,8 +79,8 @@ public:
   ~CcpClientImpl() override = default;
 
   void Cleanup() {
-    if (gatt_if_ != 0) {
-      BTA_GATTC_AppDeregister(gatt_if_);
+    if (app_id_ != 0) {
+      BTA_GATTC_AppDeregister(app_id_);
     }
     for (auto& device : devices_) {
       if (device->IsConnected()) {
@@ -104,7 +104,7 @@ public:
       callbacks_->OnConnectionState(address, ConnectionState::DISCONNECTED);
       return;
     }
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_OPPORTUNISTIC);
+    BTA_GATTC_Open(app_id_, address, BTM_BLE_OPPORTUNISTIC);
   }
 
   void Disconnect(const RawAddress& address) override {
@@ -118,7 +118,7 @@ public:
     if (device->IsConnected()) {
       BTA_GATTC_Close(device->conn_id);
     } else {
-      BTA_GATTC_CancelOpen(gatt_if_, address, false);
+      BTA_GATTC_CancelOpen(app_id_, address, false);
       DoDisconnectCleanup(device);
       callbacks_->OnConnectionState(address, ConnectionState::DISCONNECTED);
     }
@@ -168,7 +168,7 @@ public:
 public:
   static constexpr uint16_t kInvalidGattHandle = 0x0000;
 
-  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF /*client_if*/,
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, AppId /*app_id*/,
                        const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                        uint16_t /*mtu*/) {
     log::info("Connected to {}, conn_id {}", remote_bda, conn_id);
@@ -206,7 +206,7 @@ public:
     }
   }
 
-  void OnGattDisconnected(tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, tGATT_IF /*client_if*/,
+  void OnGattDisconnected(tCONN_ID /*conn_id*/, tGATT_STATUS /*status*/, AppId /*app_id*/,
                           const RawAddress& remote_bda, tGATT_DISCONN_REASON /*reason*/) {
     log::info("Disconnected from {}", remote_bda);
     auto device = FindDevice(remote_bda);
@@ -349,48 +349,47 @@ public:
 private:
   void DeregisterNotifications(const std::shared_ptr<CcpDevice>& device) {
     if (device->bearer_provider_name_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->bearer_provider_name_handle);
     }
     if (device->bearer_technology_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
-                                           device->bearer_technology_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, device->bearer_technology_handle);
     }
     if (device->bearer_uri_schemes_supported_list_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->bearer_uri_schemes_supported_list_handle);
     }
     if (device->bearer_signal_strength_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->bearer_signal_strength_handle);
     }
     if (device->bearer_list_current_calls_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->bearer_list_current_calls_handle);
     }
     if (device->status_flags_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr, device->status_flags_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, device->status_flags_handle);
     }
     if (device->incoming_call_target_bearer_uri_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->incoming_call_target_bearer_uri_handle);
     }
     if (device->call_state_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr, device->call_state_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, device->call_state_handle);
     }
     if (device->call_control_point_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->call_control_point_handle);
     }
     if (device->termination_reason_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->termination_reason_handle);
     }
     if (device->incoming_call_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr, device->incoming_call_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, device->incoming_call_handle);
     }
     if (device->call_friendly_name_handle != kInvalidGattHandle) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr,
                                            device->call_friendly_name_handle);
     }
   }
@@ -409,45 +408,45 @@ private:
 
   void RegisterForNotifications(const std::shared_ptr<CcpDevice>& device) {
     if (device->bearer_provider_name_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
                                          device->bearer_provider_name_handle);
     }
     if (device->bearer_technology_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->bearer_technology_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->bearer_technology_handle);
     }
     if (device->bearer_uri_schemes_supported_list_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
                                          device->bearer_uri_schemes_supported_list_handle);
     }
     if (device->bearer_signal_strength_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
                                          device->bearer_signal_strength_handle);
     }
     if (device->bearer_list_current_calls_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
                                          device->bearer_list_current_calls_handle);
     }
     if (device->status_flags_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->status_flags_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->status_flags_handle);
     }
     if (device->incoming_call_target_bearer_uri_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr,
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr,
                                          device->incoming_call_target_bearer_uri_handle);
     }
     if (device->call_state_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->call_state_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->call_state_handle);
     }
     if (device->call_control_point_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->call_control_point_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->call_control_point_handle);
     }
     if (device->termination_reason_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->termination_reason_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->termination_reason_handle);
     }
     if (device->incoming_call_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->incoming_call_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->incoming_call_handle);
     }
     if (device->call_friendly_name_handle != kInvalidGattHandle) {
-      BTA_GATTC_RegisterForNotifications(gatt_if_, device->addr, device->call_friendly_name_handle);
+      BTA_GATTC_RegisterForNotifications(app_id_, device->addr, device->call_friendly_name_handle);
     }
   }
 
@@ -786,25 +785,24 @@ public:
 
 private:
   CcpClientCallbacks* callbacks_;
-  tGATT_IF gatt_if_ = 0;
+  AppId app_id_ = 0;
   std::list<std::shared_ptr<CcpDevice>> devices_;
 };
 
 const tBTA_GATTC_CBACK ccp_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                    instance->OnGattDisconnected(conn_id, status, app_id, remote_bda, reason);
                   }
                 },
         .p_search_cmpl_cb =
@@ -834,7 +832,7 @@ const tBTA_GATTC_CBACK ccp_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   if (instance) {
                     instance->OnEncryptionComplete(remote_bda,
                                                    get_security_client_interface().BTM_IsEncrypted(

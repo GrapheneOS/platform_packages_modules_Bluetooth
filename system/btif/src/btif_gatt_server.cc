@@ -109,30 +109,29 @@ extern const btgatt_callbacks_t* bt_gatt_callbacks;
  *  Static functions
  ******************************************************************************/
 
-static void btapp_gatts_reg_cback(tGATT_STATUS status, tGATT_IF server_if,
-                                  const bluetooth::Uuid& uuid) {
+static void btapp_gatts_reg_cback(tGATT_STATUS status, AppId app_id, const bluetooth::Uuid& uuid) {
   do_in_jni_thread(BindOnce(
-          [](tGATT_STATUS status, tGATT_IF server_if, const bluetooth::Uuid& uuid) {
-            HAL_CBACK(bt_gatt_callbacks, server->register_server_cb, status, server_if, uuid);
+          [](tGATT_STATUS status, AppId app_id, const bluetooth::Uuid& uuid) {
+            HAL_CBACK(bt_gatt_callbacks, server->register_server_cb, status, app_id, uuid);
           },
-          status, server_if, uuid));
+          status, app_id, uuid));
 }
 
-static void btapp_gatts_conn_cback(tGATT_IF server_if, const RawAddress& remote_bda,
-                                   tCONN_ID conn_id, bool connected, tGATT_DISCONN_REASON reason,
+static void btapp_gatts_conn_cback(AppId app_id, const RawAddress& remote_bda, tCONN_ID conn_id,
+                                   bool connected, tGATT_DISCONN_REASON reason,
                                    tBT_TRANSPORT transport) {
   do_in_jni_thread(BindOnce(
-          [](tGATT_IF server_if, const RawAddress& remote_bda, tCONN_ID conn_id, bool connected,
+          [](AppId app_id, const RawAddress& remote_bda, tCONN_ID conn_id, bool connected,
              tGATT_DISCONN_REASON /*reason*/, tBT_TRANSPORT transport) {
-            HAL_CBACK(bt_gatt_callbacks, server->connection_cb, conn_id, server_if,
+            HAL_CBACK(bt_gatt_callbacks, server->connection_cb, conn_id, app_id,
                       to_java_transport(transport), connected, remote_bda);
           },
-          server_if, remote_bda, conn_id, connected, reason, transport));
+          app_id, remote_bda, conn_id, connected, reason, transport));
 }
 
-static void btapp_gatts_delete_service_cback(tGATT_STATUS status, tGATT_IF server_if,
+static void btapp_gatts_delete_service_cback(tGATT_STATUS status, AppId app_id,
                                              uint16_t service_id) {
-  HAL_CBACK(bt_gatt_callbacks, server->service_deleted_cb, status, server_if, service_id);
+  HAL_CBACK(bt_gatt_callbacks, server->service_deleted_cb, status, app_id, service_id);
 }
 
 static void btapp_gatts_read_characteristic_cback(tCONN_ID conn_id, uint32_t trans_id,
@@ -237,7 +236,7 @@ static void btapp_gatts_congestion_cback(tCONN_ID conn_id, bool congested) {
           conn_id, congested));
 }
 
-static void btapp_gatts_phy_update_cback(tGATT_IF /*server_if*/, tCONN_ID conn_id, uint8_t tx_phy,
+static void btapp_gatts_phy_update_cback(AppId /*app_id*/, tCONN_ID conn_id, uint8_t tx_phy,
                                          uint8_t rx_phy, tGATT_STATUS status) {
   do_in_jni_thread(BindOnce(
           [](tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy, tGATT_STATUS status) {
@@ -246,9 +245,8 @@ static void btapp_gatts_phy_update_cback(tGATT_IF /*server_if*/, tCONN_ID conn_i
           conn_id, tx_phy, rx_phy, status));
 }
 
-static void btapp_gatts_conn_update_cback(tGATT_IF /*server_if*/, tCONN_ID conn_id,
-                                          uint16_t interval, uint16_t latency, uint16_t timeout,
-                                          tGATT_STATUS status) {
+static void btapp_gatts_conn_update_cback(AppId /*app_id*/, tCONN_ID conn_id, uint16_t interval,
+                                          uint16_t latency, uint16_t timeout, tGATT_STATUS status) {
   do_in_jni_thread(BindOnce(
           [](tCONN_ID conn_id, uint16_t interval, uint16_t latency, uint16_t timeout,
              tGATT_STATUS status) {
@@ -258,7 +256,7 @@ static void btapp_gatts_conn_update_cback(tGATT_IF /*server_if*/, tCONN_ID conn_
           conn_id, interval, latency, timeout, status));
 }
 
-static void btapp_gatts_subrate_chg_cback(tGATT_IF /*server_if*/, tCONN_ID conn_id,
+static void btapp_gatts_subrate_chg_cback(AppId /*app_id*/, tCONN_ID conn_id,
                                           uint16_t subrate_factor, uint16_t latency,
                                           uint16_t cont_num, uint16_t timeout,
                                           tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status) {
@@ -309,19 +307,19 @@ static BtStatus btif_gatts_register_app(const Uuid& bt_uuid, std::string name, b
 
   return do_in_main_thread(BindOnce(
           [](const Uuid& bt_uuid, const std::string& name, bool eatt_support) {
-            auto server_if =
+            auto app_id =
                     BTA_GATTS_AppRegister(bt_uuid, name, &btapp_gatts_callbacks, eatt_support);
-            btapp_gatts_reg_cback(server_if ? GATT_SUCCESS : GATT_ERROR, server_if, bt_uuid);
+            btapp_gatts_reg_cback(app_id ? GATT_SUCCESS : GATT_ERROR, app_id, bt_uuid);
           },
           bt_uuid, std::move(name), eatt_support));
 }
 
-static BtStatus btif_gatts_unregister_app(int server_if) {
+static BtStatus btif_gatts_unregister_app(int app_id) {
   CHECK_BTGATT_INIT();
-  return do_in_main_thread(BindOnce(&BTA_GATTS_AppDeregister, server_if));
+  return do_in_main_thread(BindOnce(&BTA_GATTS_AppDeregister, app_id));
 }
 
-static void btif_gatts_open_impl_use_address_type(int server_if, const RawAddress& address,
+static void btif_gatts_open_impl_use_address_type(int app_id, const RawAddress& address,
                                                   tBLE_ADDR_TYPE addr_type, bool is_direct,
                                                   tBT_TRANSPORT transport) {
   int device_type = BT_DEVICE_TYPE_UNKNOWN;
@@ -354,47 +352,47 @@ static void btif_gatts_open_impl_use_address_type(int server_if, const RawAddres
 
   /* should always get the connection ID */
   if (transport == BT_TRANSPORT_BR_EDR) {
-    std::ignore = GATT_BR_Connect(server_if, address);
+    std::ignore = GATT_BR_Connect(app_id, address);
   } else {
     tBTM_BLE_CONN_TYPE connection_type =
             is_direct ? BTM_BLE_DIRECT_CONNECTION : BTM_BLE_BKG_CONNECT_ALLOW_LIST;
-    std::ignore = stack::leConnectionConnect(server_if, address, addr_type, connection_type, 0,
-                                             false, false);
+    std::ignore = stack::leConnectionConnect(app_id, address, addr_type, connection_type, 0, false,
+                                             false);
   }
 }
 
-static BtStatus btif_gatts_open(int server_if, const RawAddress& bd_addr, uint8_t addr_type,
+static BtStatus btif_gatts_open(int app_id, const RawAddress& bd_addr, uint8_t addr_type,
                                 bool is_direct, int transport) {
   CHECK_BTGATT_INIT();
 
-  return do_in_main_thread(BindOnce(&btif_gatts_open_impl_use_address_type, server_if, bd_addr,
+  return do_in_main_thread(BindOnce(&btif_gatts_open_impl_use_address_type, app_id, bd_addr,
                                     addr_type, is_direct, to_bt_transport(transport)));
 }
 
-static void btif_gatts_close_impl(int server_if, const RawAddress& address, int conn_id) {
+static void btif_gatts_close_impl(int app_id, const RawAddress& address, int conn_id) {
   // Close active connection
   if (conn_id != 0) {
     std::ignore = GATT_Disconnect(static_cast<tCONN_ID>(conn_id));
   } else {
-    std::ignore = stack::leConnectionCancelConnect(server_if, address, true);
+    std::ignore = stack::leConnectionCancelConnect(app_id, address, true);
   }
 
   // Cancel pending background connections
-  std::ignore = stack::leConnectionCancelConnect(server_if, address, false);
+  std::ignore = stack::leConnectionCancelConnect(app_id, address, false);
 }
 
-static BtStatus btif_gatts_close(int server_if, const RawAddress& bd_addr, int conn_id) {
+static BtStatus btif_gatts_close(int app_id, const RawAddress& bd_addr, int conn_id) {
   CHECK_BTGATT_INIT();
-  return do_in_main_thread(BindOnce(&btif_gatts_close_impl, server_if, bd_addr, conn_id));
+  return do_in_main_thread(BindOnce(&btif_gatts_close_impl, app_id, bd_addr, conn_id));
 }
 
-static void on_service_added_cb(tGATT_STATUS status, int server_if,
+static void on_service_added_cb(tGATT_STATUS status, int app_id,
                                 vector<btgatt_db_element_t> service) {
   auto callbacks = bt_gatt_callbacks;
-  HAL_CBACK(callbacks, server->service_added_cb, status, server_if, service.data(), service.size());
+  HAL_CBACK(callbacks, server->service_added_cb, status, app_id, service.data(), service.size());
 }
 
-static void add_service_impl(int server_if, vector<btgatt_db_element_t> service) {
+static void add_service_impl(int app_id, vector<btgatt_db_element_t> service) {
   // TODO(jpawlowski): btif should be a pass through layer, and no checks should
   // be made here. This exception is added only until GATT server code is
   // refactored, and one can distinguish stack-internal aps from external apps
@@ -402,41 +400,40 @@ static void add_service_impl(int server_if, vector<btgatt_db_element_t> service)
       service[0].uuid == Uuid::From16Bit(UUID_SERVCLASS_GAP_SERVER)) {
     log::error("Attempt to register restricted service");
     auto callbacks = bt_gatt_callbacks;
-    HAL_CBACK(callbacks, server->service_added_cb, BtifStatus(AUTH_REJECTED), server_if,
+    HAL_CBACK(callbacks, server->service_added_cb, BtifStatus(AUTH_REJECTED), app_id,
               service.data(), service.size());
     return;
   }
 
   do_in_main_thread(BindOnce(
-          [](int server_if, vector<btgatt_db_element_t> service) {
-            tGATT_STATUS status = BTA_GATTS_AddService(server_if, &service);
+          [](int app_id, vector<btgatt_db_element_t> service) {
+            tGATT_STATUS status = BTA_GATTS_AddService(app_id, &service);
             status = (status == GATT_SERVICE_STARTED) ? GATT_SUCCESS : GATT_ERROR;
             do_in_jni_thread(
-                    base::BindOnce(&on_service_added_cb, status, server_if, std::move(service)));
+                    base::BindOnce(&on_service_added_cb, status, app_id, std::move(service)));
           },
-          server_if, std::move(service)));
+          app_id, std::move(service)));
 }
 
-static BtStatus btif_gatts_add_service(int server_if, const btgatt_db_element_t* service,
+static BtStatus btif_gatts_add_service(int app_id, const btgatt_db_element_t* service,
                                        size_t service_count) {
   CHECK_BTGATT_INIT();
   return do_in_jni_thread(
-          BindOnce(&add_service_impl, server_if, std::vector(service, service + service_count)));
+          BindOnce(&add_service_impl, app_id, std::vector(service, service + service_count)));
 }
 
-static BtStatus btif_gatts_delete_service(int server_if, int service_handle) {
+static BtStatus btif_gatts_delete_service(int app_id, int service_handle) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(
-          [](int server_if, int service_handle) {
-            bool result = BTA_GATTS_DeleteService(server_if, service_handle);
+          [](int app_id, int service_handle) {
+            bool result = BTA_GATTS_DeleteService(app_id, service_handle);
             do_in_jni_thread(BindOnce(&btapp_gatts_delete_service_cback,
-                                      result ? GATT_SUCCESS : GATT_ERROR, server_if,
-                                      service_handle));
+                                      result ? GATT_SUCCESS : GATT_ERROR, app_id, service_handle));
           },
-          server_if, service_handle));
+          app_id, service_handle));
 }
 
-static BtStatus btif_gatts_send_indication(int /* server_if */, int attribute_handle, int conn_id,
+static BtStatus btif_gatts_send_indication(int /* app_id */, int attribute_handle, int conn_id,
                                            int confirm, const uint8_t* value, size_t length) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(

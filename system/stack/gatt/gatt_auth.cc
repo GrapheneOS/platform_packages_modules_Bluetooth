@@ -217,7 +217,7 @@ void gatt_notify_enc_cmpl(const RawAddress& bd_addr) {
 
   for (auto& [i, p_rcb] : gatt_cb.cl_rcb_map) {
     if (p_rcb->app_cb.p_enc_cmpl_cb) {
-      do_in_main_thread(base::BindOnce(p_rcb->app_cb.p_enc_cmpl_cb, p_rcb->gatt_if, bd_addr));
+      do_in_main_thread(base::BindOnce(p_rcb->app_cb.p_enc_cmpl_cb, p_rcb->app_id, bd_addr));
     }
   }
 

@@ -134,7 +134,7 @@ void AIS_Init(void) {
   tmp.fill(0xc5);  // any number is fine here
   Uuid app_uuid = Uuid::From128BitBE(tmp);
 
-  tGATT_IF gatt_if = stack::appRegister(app_uuid, "Ais", &ais_cback, false);
+  AppId app_id = stack::appRegister(app_uuid, "Ais", &ais_cback, false);
 
   btgatt_db_element_t android_information_service[] = {
           {
@@ -147,10 +147,10 @@ void AIS_Init(void) {
                   .properties = GATT_CHAR_PROP_BIT_READ,
                   .permissions = GATT_PERM_READ_IF_ENCRYPTED_OR_DISCOVERABLE,
           }};
-  if (GATTS_AddService(gatt_if, android_information_service,
+  if (GATTS_AddService(app_id, android_information_service,
                        sizeof(android_information_service) / sizeof(btgatt_db_element_t)) !=
       GATT_SERVICE_STARTED) {
-    error("Unable to add Android Information Server gatt_if:{}", gatt_if);
+    error("Unable to add Android Information Server app_id:{}", app_id);
   }
 
   attr_api_level_handle = android_information_service[1].attribute_handle;

@@ -80,14 +80,14 @@ void tGATT_DISC_CMPL_CB(uint16_t /*conn_id*/, tGATT_DISC_TYPE /*disc_type*/,
                         tGATT_STATUS /*status*/) {}
 void tGATT_CMPL_CBACK(uint16_t /*conn_id*/, tGATTC_OPTYPE /*op*/, tGATT_STATUS /*status*/,
                       tGATT_CL_COMPLETE* /*p_data*/) {}
-void tGATT_CONN_CBACK(tGATT_IF /*gatt_if*/, const RawAddress& /*bda*/, uint16_t /*conn_id*/,
+void tGATT_CONN_CBACK(AppId /*app_id*/, const RawAddress& /*bda*/, uint16_t /*conn_id*/,
                       bool /*connected*/, tGATT_DISCONN_REASON /*reason*/,
                       tBT_TRANSPORT /*transport*/) {}
 void tGATT_CONGESTION_CBACK(uint16_t /*conn_id*/, bool /*congested*/) {}
-void tGATT_ENC_CMPL_CB(tGATT_IF /*gatt_if*/, const RawAddress& /*bda*/) {}
-void tGATT_PHY_UPDATE_CB(tGATT_IF /*gatt_if*/, uint16_t /*conn_id*/, uint8_t /*tx_phy*/,
+void tGATT_ENC_CMPL_CB(AppId /*app_id*/, const RawAddress& /*bda*/) {}
+void tGATT_PHY_UPDATE_CB(AppId /*app_id*/, uint16_t /*conn_id*/, uint8_t /*tx_phy*/,
                          uint8_t /*rx_phy*/, tGATT_STATUS /*status*/) {}
-void tGATT_CONN_UPDATE_CB(tGATT_IF /*gatt_if*/, uint16_t /*conn_id*/, uint16_t /*interval*/,
+void tGATT_CONN_UPDATE_CB(AppId /*app_id*/, uint16_t /*conn_id*/, uint16_t /*interval*/,
                           uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS /*status*/) {}
 
 stack::tGATT_CBACK gatt_callbacks = {
@@ -113,7 +113,7 @@ TEST_F(StackGattTest, stack_AppRegister_Deregister) {
   gatt_init();
 
   // Gatt db profile always takes the first slot
-  tGATT_IF apps[GATT_MAX_APPS - 1];
+  AppId apps[GATT_MAX_APPS - 1];
 
   for (int i = 0; i < GATT_MAX_APPS - 1; i++) {
     std::string name = std::format("name{:02}", i);

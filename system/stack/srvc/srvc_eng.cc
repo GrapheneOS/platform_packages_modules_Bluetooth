@@ -30,7 +30,7 @@
 
 using namespace bluetooth;
 
-static void srvc_eng_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                    bool connected, tGATT_DISCONN_REASON reason,
                                    tBT_TRANSPORT transport);
 static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
@@ -187,7 +187,7 @@ static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STAT
  * Returns          void
  *
  ******************************************************************************/
-static void srvc_eng_connect_cback(tGATT_IF /* gatt_if */, const RawAddress& bda, tCONN_ID conn_id,
+static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tCONN_ID conn_id,
                                    bool connected, tGATT_DISCONN_REASON /* reason */,
                                    tBT_TRANSPORT /* transport */) {
   log::verbose("from {} connected:{} conn_id={}", bda, connected, conn_id);
@@ -270,10 +270,9 @@ tGATT_STATUS srvc_eng_init(void) {
 
     /* Create a GATT profile service */
     bluetooth::Uuid app_uuid = bluetooth::Uuid::From16Bit(UUID_SERVCLASS_DEVICE_INFO);
-    srvc_eng_cb.gatt_if =
-            stack::appRegister(app_uuid, "GattServiceEngine", &srvc_gatt_cback, false);
+    srvc_eng_cb.app_id = stack::appRegister(app_uuid, "GattServiceEngine", &srvc_gatt_cback, false);
 
-    log::verbose("Srvc_Init:  gatt_if={}", srvc_eng_cb.gatt_if);
+    log::verbose("Srvc_Init:  app_id={}", srvc_eng_cb.app_id);
 
     srvc_eng_cb.enabled = true;
     dis_cb.dis_read_uuid_idx = 0xff;

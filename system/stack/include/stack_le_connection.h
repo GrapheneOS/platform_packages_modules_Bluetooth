@@ -33,7 +33,7 @@ namespace bluetooth::stack {
  * Description      This function initiate a connection to a remote device on
  *                  GATT channel.
  *
- * Parameters       gatt_if: application interface
+ * Parameters       app_id: application interface
  *                  bd_addr: peer device address
  *                  addr_type: peer device address type
  *                  connection_type: connection type
@@ -43,12 +43,12 @@ namespace bluetooth::stack {
  * Returns          true if connection started; else false
  *
  ******************************************************************************/
-[[nodiscard]] bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
+[[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                                        tBLE_ADDR_TYPE addr_type, tBTM_BLE_CONN_TYPE connection_type,
                                        uint16_t preferred_mtu, bool prefer_relax_mode,
                                        bool auto_mtu_enabled);
 
-[[nodiscard]] bool leConnectionConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
+[[nodiscard]] bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr,
                                        tBTM_BLE_CONN_TYPE connection_type);
 
 /*******************************************************************************
@@ -58,7 +58,7 @@ namespace bluetooth::stack {
  * Description      Terminate the connection initiation to a remote device on a
  *                  GATT channel.
  *
- * Parameters       gatt_if: client interface. If 0 used as unconditionally
+ * Parameters       app_id: client interface. If 0 used as unconditionally
  *                           disconnect, typically used for direct connection
  *                           cancellation.
  *                  bd_addr: peer device address.
@@ -68,22 +68,22 @@ namespace bluetooth::stack {
  * Returns          true if connection started; else false
  *
  ******************************************************************************/
-[[nodiscard]] bool leConnectionCancelConnect(tGATT_IF gatt_if, const RawAddress& bd_addr,
+[[nodiscard]] bool leConnectionCancelConnect(AppId app_id, const RawAddress& bd_addr,
                                              bool is_direct);
 
 /*******************************************************************************
  * Function         leConnectionSubrateModeRequest
  *
- * Description      Configure subrate config for each client_if
+ * Description      Configure subrate config for each app_id
  *
- * Parameters       gatt_if: application interface
+ * Parameters       app_id: application interface
  *                  bd_addr: peer device address
  *                  subrate_mode: subrate_mode
  *
  * Returns          true if config successfully.
  *
  ******************************************************************************/
-bool leConnectionSubrateModeRequest(tGATT_IF client_if, const RawAddress& bd_addr,
+bool leConnectionSubrateModeRequest(AppId app_id, const RawAddress& bd_addr,
                                     tGATT_SUBRATE_MODE subrate_mode);
 
 /*******************************************************************************
@@ -95,7 +95,7 @@ bool leConnectionSubrateModeRequest(tGATT_IF client_if, const RawAddress& bd_add
  *                  Subrate parameters
  *
  ******************************************************************************/
-tGATT_STATUS leConnectionUpdateSubrateConfig(tGATT_IF gatt_if, const RawAddress& bd_addr,
+tGATT_STATUS leConnectionUpdateSubrateConfig(AppId app_id, const RawAddress& bd_addr,
                                              tGATT_SUBRATE_MODE subrate_mode,
                                              uint16_t subrate_max = 0, uint16_t subrate_min = 0,
                                              uint16_t cont_num = 0);

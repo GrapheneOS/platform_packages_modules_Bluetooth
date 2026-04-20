@@ -86,7 +86,7 @@ using bluetooth::csis::kCsisRankUuid;
 using bluetooth::csis::kCsisServiceUuid;
 using bluetooth::csis::kCsisSirkUuid;
 using bluetooth::csis::kCsisSizeUuid;
-using bluetooth::stack::GATT_IF_INVALID;
+using bluetooth::stack::APP_ID_INVALID;
 
 using bluetooth::groups::DeviceGroups;
 using bluetooth::groups::DeviceGroupsCallbacks;
@@ -139,9 +139,9 @@ class CsisClientImpl : public CsisClient {
 
 public:
   CsisClientImpl(bluetooth::csis::CsisClientCallbacks* callbacks)
-      : gatt_if_(0), callbacks_(callbacks) {
-    gatt_if_ = BTA_GATTC_AppRegister("csis", &csis_callbacks, true);
-    if (gatt_if_ == GATT_IF_INVALID) {
+      : app_id_(0), callbacks_(callbacks) {
+    app_id_ = BTA_GATTC_AppRegister("csis", &csis_callbacks, true);
+    if (app_id_ == APP_ID_INVALID) {
       log::fatal("Can't start Coordinated Set Service client profile - no gatt clients left!");
       return;
     }
@@ -323,7 +323,7 @@ public:
       mode = BTM_BLE_OPPORTUNISTIC;
       device->connecting_actively = true;
     }
-    BTA_GATTC_Open(gatt_if_, address, mode);
+    BTA_GATTC_Open(app_id_, address, mode);
   }
 
   void Disconnect(const RawAddress& addr) override {
@@ -341,9 +341,9 @@ public:
       BTA_GATTC_Close(device->conn_id);
     } else {
       if (com_android_bluetooth_flags_leaudio_cancel_open_with_direct_flag_when_connecting()) {
-        BTA_GATTC_CancelOpen(gatt_if_, addr, true);
+        BTA_GATTC_CancelOpen(app_id_, addr, true);
       } else {
-        BTA_GATTC_CancelOpen(gatt_if_, addr, false);
+        BTA_GATTC_CancelOpen(app_id_, addr, false);
       }
       DoDisconnectCleanUp(device);
       callbacks_->OnConnectionState(addr, ConnectionState::DISCONNECTED);
@@ -763,7 +763,7 @@ public:
 
   void StartOpportunisticConnect(const RawAddress& address) {
     log::info(": {}", address);
-    BTA_GATTC_Open(gatt_if_, address, BTM_BLE_OPPORTUNISTIC);
+    BTA_GATTC_Open(app_id_, address, BTM_BLE_OPPORTUNISTIC);
   }
 
   void AddFromStorage(const RawAddress& addr, const std::vector<uint8_t>& in) {
@@ -814,7 +814,7 @@ public:
   void CleanUp() {
     log::debug("");
 
-    BTA_GATTC_AppDeregister(gatt_if_);
+    BTA_GATTC_AppDeregister(app_id_);
     for (auto& device : devices_) {
       if (device->IsConnected()) {
         BTA_GATTC_Close(device->conn_id);
@@ -832,7 +832,7 @@ public:
   void Dump(int fd) {
     std::stringstream stream;
 
-    stream << "  APP ID: " << +gatt_if_ << "\n"
+    stream << "  APP ID: " << +app_id_ << "\n"
            << "  Groups:\n";
     for (const auto& g : csis_groups_) {
       stream << "    == id: " << g->GetGroupId() << " ==\n"
@@ -1082,7 +1082,7 @@ private:
     }
 
     if (val_handle != GAP_INVALID_HANDLE) {
-      BTA_GATTC_DeregisterForNotifications(gatt_if_, device->addr, val_handle);
+      BTA_GATTC_DeregisterForNotifications(app_id_, device->addr, val_handle);
     }
   }
 
@@ -1682,7 +1682,7 @@ private:
         BTA_GATTC_Close(dev->conn_id);
       } else {
         log::info("Removing {} from opportunistic connect due to group being disabled", dev->addr);
-        BTA_GATTC_CancelOpen(gatt_if_, dev->addr, true);
+        BTA_GATTC_CancelOpen(app_id_, dev->addr, true);
       }
 
       DoDisconnectCleanUp(dev);
@@ -2030,7 +2030,7 @@ private:
   }
 
 public:
-  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] tGATT_IF client_if,
+  void OnGattConnected(tCONN_ID conn_id, tGATT_STATUS status, [[maybe_unused]] AppId app_id,
                        const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t /*mtu*/) {
     log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", remote_bda, conn_id,
               bt_transport_text(transport), gatt_status_text(status), status);
@@ -2086,7 +2086,7 @@ public:
   }
 
   void OnGattDisconnected(tCONN_ID conn_id, [[maybe_unused]] tGATT_STATUS status,
-                          [[maybe_unused]] tGATT_IF client_if, const RawAddress& remote_bda,
+                          [[maybe_unused]] AppId app_id, const RawAddress& remote_bda,
                           tGATT_DISCONN_REASON reason) {
     auto device = FindDeviceByAddress(remote_bda);
     if (device == nullptr) {
@@ -2299,7 +2299,7 @@ public:
                                  uint16_t ccc_handle) {
     if (value_handle != GAP_INVALID_HANDLE) {
       tGATT_STATUS register_status =
-              BTA_GATTC_RegisterForNotifications(gatt_if_, address, value_handle);
+              BTA_GATTC_RegisterForNotifications(app_id_, address, value_handle);
       log::debug("BTA_GATTC_RegisterForNotifications, status=0x{:02x}, value=0x{:x}, ccc=0x{:04x}",
                  register_status, value_handle, ccc_handle);
 
@@ -2326,7 +2326,7 @@ public:
                                uint16_t value_handle) {
     if (value_handle != GAP_INVALID_HANDLE) {
       tGATT_STATUS register_status =
-              BTA_GATTC_DeregisterForNotifications(gatt_if_, address, value_handle);
+              BTA_GATTC_DeregisterForNotifications(app_id_, address, value_handle);
       log::debug("DisableGattNotification, status=0x{:02x}, value_handle=0x{:04x}", register_status,
                  value_handle);
 
@@ -2434,7 +2434,7 @@ public:
     device->SetPairingSirkReadFlag(true);
   }
 
-  uint8_t gatt_if_;
+  uint8_t app_id_;
   bluetooth::csis::CsisClientCallbacks* callbacks_;
   std::list<std::shared_ptr<CsisDevice>> devices_;
   std::list<std::shared_ptr<CsisGroup>> csis_groups_;
@@ -2486,19 +2486,18 @@ DeviceGroupsCallbacksImpl deviceGroupsCallbacksImpl;
 
 const tBTA_GATTC_CBACK csis_callbacks = {
         .p_open_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   if (instance) {
-                    instance->OnGattConnected(conn_id, status, client_if, remote_bda, transport,
-                                              mtu);
+                    instance->OnGattConnected(conn_id, status, app_id, remote_bda, transport, mtu);
                   }
                 },
         .p_close_cb =
-                [](tCONN_ID conn_id, tGATT_STATUS status, tGATT_IF client_if,
+                [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
                    const RawAddress& remote_bda, tBT_TRANSPORT /*transport*/,
                    tGATT_DISCONN_REASON reason) {
                   if (instance) {
-                    instance->OnGattDisconnected(conn_id, status, client_if, remote_bda, reason);
+                    instance->OnGattDisconnected(conn_id, status, app_id, remote_bda, reason);
                   }
                 },
         .p_search_cmpl_cb =
@@ -2528,7 +2527,7 @@ const tBTA_GATTC_CBACK csis_callbacks = {
                   }
                 },
         .p_enc_cmpl_cb =
-                [](tGATT_IF /*client_if*/, const RawAddress& remote_bda) {
+                [](AppId /*app_id*/, const RawAddress& remote_bda) {
                   if (instance) {
                     tBTM_STATUS encryption_status = get_security_client_interface().BTM_IsEncrypted(
                                                             remote_bda, BT_TRANSPORT_LE)

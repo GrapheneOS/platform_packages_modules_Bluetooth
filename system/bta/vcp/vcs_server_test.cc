@@ -133,7 +133,7 @@ class VcsTest : public VcsTestBase {
 public:
   const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
-  tGATT_IF server_if_;
+  AppId server_if_;
 
   uint32_t gatt_trans_id_ = 0x00000001;
   VcsServer::ServiceDescriptor svc_desc_{
@@ -153,18 +153,17 @@ public:
 
     // Mock GATT service registration success
     EXPECT_CALL(gatt_server_interface_, AddService(0xDE, _))
-            .WillOnce(DoAll(
-                    SaveArg<0>(&server_if_),
-                    [this](tGATT_IF /*server_if*/, std::vector<btgatt_db_element_t>* service) {
-                      // Assign some ATT handles
-                      uint16_t handle_idx = 0x2000;
-                      for (auto& el : *service) {
-                        el.attribute_handle = handle_idx++;
-                      }
-                      service_db_ = *service;  // Store for using it by mock GATT layer
-                      return service->empty() ? tGATT_STATUS::GATT_ERROR
-                                              : tGATT_STATUS::GATT_SERVICE_STARTED;
-                    }));
+            .WillOnce(DoAll(SaveArg<0>(&server_if_),
+                            [this](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
+                              // Assign some ATT handles
+                              uint16_t handle_idx = 0x2000;
+                              for (auto& el : *service) {
+                                el.attribute_handle = handle_idx++;
+                              }
+                              service_db_ = *service;  // Store for using it by mock GATT layer
+                              return service->empty() ? tGATT_STATUS::GATT_ERROR
+                                                      : tGATT_STATUS::GATT_SERVICE_STARTED;
+                            }));
 
     // Register GATT service instance
     EXPECT_CALL(vcs_callbacks_, OnVcsServerRegistered());

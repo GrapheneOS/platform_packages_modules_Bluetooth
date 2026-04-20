@@ -160,7 +160,7 @@ protected:
             .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
 
     EXPECT_CALL(mock_gatt_server_interface_, AddService(_, _))
-            .WillOnce([](tGATT_IF /*server_if*/, std::vector<btgatt_db_element_t>* service) {
+            .WillOnce([](AppId /*app_id*/, std::vector<btgatt_db_element_t>* service) {
               // Update handle for testing
               UpdateTestServiceHandle(service);
               return GATT_SERVICE_STARTED;
@@ -188,7 +188,7 @@ protected:
 
 TEST_F(RasServerTestNoInit, InitializationSuccessful) {
   // AppRegister should be triggered when Initialize
-  void (*p_reg_cb)(tGATT_STATUS status, tGATT_IF server_if, const bluetooth::Uuid& uuid);
+  void (*p_reg_cb)(tGATT_STATUS status, AppId app_id, const bluetooth::Uuid& uuid);
   EXPECT_CALL(mock_gatt_server_interface_, AppRegister(_, _, _, _))
           .WillOnce(DoAll(testing::SaveArg<2>(&captured_gatt_callback_), Return(1)));
 

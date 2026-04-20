@@ -130,10 +130,10 @@ static void update_pending_queue_to_config_map(const RawAddress& bd_addr) {
         if (req.request_type == GATT_SUBRATE_REQ_TYPE_NEW_REQ) {
             for (auto i = gatt_cb.subrate_info[bd_addr].config_map.begin();
                       i != gatt_cb.subrate_info[bd_addr].config_map.end(); i++) {
-                i->second.remove(req.client_if);
+              i->second.remove(req.app_id);
             }
             if (req.mode != GATT_SUBRATE_MODE_OFF) {
-               gatt_cb.subrate_info[bd_addr].config_map[req.mode].push_back(req.client_if);
+              gatt_cb.subrate_info[bd_addr].config_map[req.mode].push_back(req.app_id);
             }
             contains_new_request = true;
         }
@@ -238,22 +238,20 @@ static void process_subrate_request(const RawAddress& bd_addr) {
     }
 
     if (!updated) {
-        // Notify new client_if but no require to update subrate
-        if (gatt_cb.subrate_info[bd_addr].has_new_request) {
-            gatt_cb.subrate_info[bd_addr].has_new_request = false;
-            const BtmDevice* p_device = btm_find_dev(bd_addr);
+      // Notify new app_id but no require to update subrate
+      if (gatt_cb.subrate_info[bd_addr].has_new_request) {
+        gatt_cb.subrate_info[bd_addr].has_new_request = false;
+        const BtmDevice* p_device = btm_find_dev(bd_addr);
 
-            if (p_device == nullptr) {
-                log::warn("No matching known device in record");
-                return;
-            }
-
-            gatt_notify_subrate_change(p_device->ble_hci_handle,
-                                       current_config.subrate_factor,
-                                       current_config.max_latency,
-                                       current_config.cont_num,
-                                       current_config.timeout, HCI_SUCCESS);
+        if (p_device == nullptr) {
+          log::warn("No matching known device in record");
+          return;
         }
+
+        gatt_notify_subrate_change(p_device->ble_hci_handle, current_config.subrate_factor,
+                                   current_config.max_latency, current_config.cont_num,
+                                   current_config.timeout, HCI_SUCCESS);
+      }
         return;
     }
 
@@ -308,57 +306,59 @@ void gatt_release_subrate_cb(const RawAddress& bd_addr) {
     return;
 }
 
-bool gatt_register_subrate_config(tGATT_IF client_if, const RawAddress& bd_addr,
+bool gatt_register_subrate_config(AppId app_id, const RawAddress& bd_addr,
                                   tGATT_SUBRATE_MODE subrate_mode) {
-    log::info("client_if:{} addr:{}, subrate_mode:{}", client_if, bd_addr, subrate_mode);
+  log::info("app_id:{} addr:{}, subrate_mode:{}", app_id, bd_addr, subrate_mode);
 
-    // add to pending queue and trigger handle subrate
-    tGATT_SUBRATE_REQ req = {
-        .request_type = GATT_SUBRATE_REQ_TYPE_NEW_REQ,
-        .client_if = client_if,
-        .bda = bd_addr,
-        .mode = subrate_mode,
-    };
+  // add to pending queue and trigger handle subrate
+  tGATT_SUBRATE_REQ req = {
+          .request_type = GATT_SUBRATE_REQ_TYPE_NEW_REQ,
+          .app_id = app_id,
+          .bda = bd_addr,
+          .mode = subrate_mode,
+  };
 
-    if (!gatt_cb.subrate_info.contains(bd_addr)) {
-        log::error("{} is disconnected which does not exist in gatt_cb.subrate_info", bd_addr);
-        return false;
-    }
+  if (!gatt_cb.subrate_info.contains(bd_addr)) {
+    log::error("{} is disconnected which does not exist in gatt_cb.subrate_info", bd_addr);
+    return false;
+  }
 
-    if (acl_link_is_disconnecting(bd_addr, BT_TRANSPORT_LE)) {
-        log::error("{} is disconnecting", bd_addr);
-        return false;
-    }
+  if (acl_link_is_disconnecting(bd_addr, BT_TRANSPORT_LE)) {
+    log::error("{} is disconnecting", bd_addr);
+    return false;
+  }
 
-    auto it = std::find(subrate_mode_priority_list.begin(),
-                   subrate_mode_priority_list.end(), subrate_mode);
-    if (it == subrate_mode_priority_list.end()) {
-        log::error("{} is unknown subrate mode", subrate_mode);
-        return false;
-    }
+  auto it = std::find(subrate_mode_priority_list.begin(), subrate_mode_priority_list.end(),
+                      subrate_mode);
+  if (it == subrate_mode_priority_list.end()) {
+    log::error("{} is unknown subrate mode", subrate_mode);
+    return false;
+  }
 
-    gatt_cb.subrate_info[bd_addr].pending_queue.push_back(req);
-    process_subrate_request(bd_addr);
-    return true;
+  gatt_cb.subrate_info[bd_addr].pending_queue.push_back(req);
+  process_subrate_request(bd_addr);
+  return true;
 }
 
-bool gatt_is_client_in_subrate_config(const RawAddress& bd_addr, tGATT_IF client_if) {
-    auto it = gatt_cb.subrate_info.find(bd_addr);
-    if (it == gatt_cb.subrate_info.end()) {
-        return false;
-    }
-
-    for (tGATT_SUBRATE_MODE mode : subrate_mode_priority_list) {
-        if (mode == GATT_SUBRATE_MODE_OFF) continue;
-        auto map_it = it->second.config_map.find(mode);
-        if (map_it != it->second.config_map.end()) {
-            const auto& clients = map_it->second;
-            if (std::find(clients.begin(), clients.end(), client_if) != clients.end()) {
-                return true;
-            }
-        }
-    }
+bool gatt_is_client_in_subrate_config(const RawAddress& bd_addr, AppId app_id) {
+  auto it = gatt_cb.subrate_info.find(bd_addr);
+  if (it == gatt_cb.subrate_info.end()) {
     return false;
+  }
+
+  for (tGATT_SUBRATE_MODE mode : subrate_mode_priority_list) {
+    if (mode == GATT_SUBRATE_MODE_OFF) {
+      continue;
+    }
+    auto map_it = it->second.config_map.find(mode);
+    if (map_it != it->second.config_map.end()) {
+      const auto& clients = map_it->second;
+      if (std::find(clients.begin(), clients.end(), app_id) != clients.end()) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 bool gatt_handle_subrate_cback_status(const RawAddress& bd_addr, uint16_t subrate_factor,

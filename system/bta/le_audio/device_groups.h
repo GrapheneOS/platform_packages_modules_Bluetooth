@@ -255,10 +255,10 @@ public:
   void InvalidateCachedConfigurations(types::LeAudioContextType context_type);
   void SetPendingConfiguration(void);
   void ClearPendingConfiguration(void);
-  void AddToAllowListNotConnectedGroupMembers(int gatt_if);
-  void ApplyReconnectionMode(int gatt_if);
-  void Disable(int gatt_if);
-  void Enable(int gatt_if);
+  void AddToAllowListNotConnectedGroupMembers(int app_id);
+  void ApplyReconnectionMode(int app_id);
+  void Disable(int app_id);
+  void Enable(int app_id);
   bool IsEnabled(void) const;
   void UpdateMetadataForActiveAndNotStreamingAses(
           const types::BidirectionalPair<std::vector<uint8_t>>& ccid_lists);

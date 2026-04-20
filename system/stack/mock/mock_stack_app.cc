@@ -49,7 +49,7 @@ namespace test {
 namespace mock {
 namespace stack_app {
 
-tGATT_IF appRegister::return_value = 0;
+AppId appRegister::return_value = 0;
 
 }  // namespace stack_app
 }  // namespace mock
@@ -57,14 +57,14 @@ tGATT_IF appRegister::return_value = 0;
 
 // Mocked functions, if any
 namespace bluetooth::stack {
-tGATT_IF appRegister(const Uuid& app_uuid128, const std::string& name, const tGATT_CBACK* p_cb_info,
-                     bool eatt_support) {
+AppId appRegister(const Uuid& app_uuid128, const std::string& name, const tGATT_CBACK* p_cb_info,
+                  bool eatt_support) {
   inc_func_call_count(__func__);
   return test::mock::stack_app::appRegister(app_uuid128, name, p_cb_info, eatt_support);
 }
-void appDeregister(tGATT_IF gatt_if) {
+void appDeregister(AppId app_id) {
   inc_func_call_count(__func__);
-  test::mock::stack_app::appDeregister(gatt_if);
+  test::mock::stack_app::appDeregister(app_id);
 }
 }  // namespace bluetooth::stack
 // END mockcify generation

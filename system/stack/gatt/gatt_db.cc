@@ -697,11 +697,11 @@ static tGATT_STATUS gatts_send_app_read_request(tGATT_TCB& tcb, uint16_t cid, ui
                                                 uint16_t handle, uint16_t offset, uint32_t trans_id,
                                                 bt_gatt_db_attribute_type_t gatt_type) {
   tGATT_SRV_LIST_ELEM& el = *gatt_sr_find_i_rcb_by_handle(handle);
-  tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, el.gatt_if);
+  tCONN_ID conn_id = gatt_create_conn_id(tcb.tcb_idx, el.app_id);
 
   if (trans_id == GATT_TRANS_ID_INVALID) {
     trans_id = gatt_sr_enqueue_cmd(tcb, cid, op_code, handle);
-    gatt_sr_update_cback_cnt(tcb, cid, el.gatt_if, true, true);
+    gatt_sr_update_cback_cnt(tcb, cid, el.app_id, true, true);
 
     if (trans_id == GATT_TRANS_ID_INVALID) {
       return (tGATT_STATUS)GATT_BUSY; /* max pending command, application error */
@@ -711,7 +711,7 @@ static tGATT_STATUS gatts_send_app_read_request(tGATT_TCB& tcb, uint16_t cid, ui
   bool is_long = (bool)(op_code == GATT_REQ_READ_BLOB);
 
   if (gatt_type == BTGATT_DB_DESCRIPTOR) {
-    tGATT_REG* p_reg = gatt_get_regcb(el.gatt_if);
+    tGATT_REG* p_reg = gatt_get_regcb(el.app_id);
     if (!p_reg || !p_reg->app_cb.p_req_cb) {
       log::warn("Call back not found for application conn_id={}", conn_id);
     } else {
@@ -720,7 +720,7 @@ static tGATT_STATUS gatts_send_app_read_request(tGATT_TCB& tcb, uint16_t cid, ui
     }
     return (tGATT_STATUS)GATT_PENDING;
   } else if (gatt_type == BTGATT_DB_CHARACTERISTIC) {
-    tGATT_REG* p_reg = gatt_get_regcb(el.gatt_if);
+    tGATT_REG* p_reg = gatt_get_regcb(el.app_id);
     if (!p_reg || !p_reg->app_cb.p_req_cb) {
       log::warn("Call back not found for application conn_id={}", conn_id);
     } else {

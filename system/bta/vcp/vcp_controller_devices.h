@@ -114,9 +114,9 @@ public:
 
   bool IsConnected() { return connection_id != GATT_INVALID_CONN_ID; }
 
-  void Disconnect(tGATT_IF gatt_if);
+  void Disconnect(AppId app_id);
 
-  void DeregisterNotifications(tGATT_IF gatt_if);
+  void DeregisterNotifications(AppId app_id);
 
   bool UpdateHandles(void);
 
@@ -147,9 +147,9 @@ public:
 
   bool EnableEncryption();
 
-  bool EnqueueInitialRequests(tGATT_IF gatt_if, GATT_READ_OP_CB chrc_read_cb,
+  bool EnqueueInitialRequests(AppId app_id, GATT_READ_OP_CB chrc_read_cb,
                               GATT_WRITE_OP_CB cccd_write_cb);
-  void EnqueueRemainingRequests(tGATT_IF gatt_if, GATT_READ_OP_CB chrc_read_cb,
+  void EnqueueRemainingRequests(AppId app_id, GATT_READ_OP_CB chrc_read_cb,
                                 GATT_READ_MULTI_OP_CB chrc_multi_read,
                                 GATT_WRITE_OP_CB cccd_write_cb);
   bool VerifyReady();
@@ -169,7 +169,7 @@ private:
   bool set_volume_control_service_handles(const gatt::Service& service);
   void set_volume_offset_control_service_handles(const gatt::Service& service);
   void set_audio_input_control_service_handles(const gatt::Service& service);
-  bool subscribe_for_notifications(tGATT_IF gatt_if, uint16_t handle, uint16_t ccc_handle,
+  bool subscribe_for_notifications(AppId app_id, uint16_t handle, uint16_t ccc_handle,
                                    GATT_WRITE_OP_CB cb);
 };
 
@@ -245,9 +245,9 @@ public:
     }
   }
 
-  void Disconnect(tGATT_IF gatt_if) {
+  void Disconnect(AppId app_id) {
     for (auto& device : devices_) {
-      device.Disconnect(gatt_if);
+      device.Disconnect(app_id);
     }
   }
 
