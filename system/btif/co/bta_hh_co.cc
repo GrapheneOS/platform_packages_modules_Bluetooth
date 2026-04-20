@@ -573,8 +573,8 @@ static bool uhid_configure_thread(btif_hh_uhid_t* p_uhid) {
 
   // Change the name of thread
   char thread_name[16] = {};
-  sprintf(thread_name, BT_HH_THREAD_PREFIX "%02x:%02x", p_uhid->link_spec.addrt.bda.address[4],
-          p_uhid->link_spec.addrt.bda.address[5]);
+  snprintf(thread_name, sizeof(thread_name), BT_HH_THREAD_PREFIX "%02x:%02x",
+           p_uhid->link_spec.addrt.bda.address[4], p_uhid->link_spec.addrt.bda.address[5]);
   pthread_setname_np(pthread_self(), thread_name);
   log::debug("Host hid polling thread created name:{} pid:{} fd:{}", thread_name, pid, p_uhid->fd);
 
