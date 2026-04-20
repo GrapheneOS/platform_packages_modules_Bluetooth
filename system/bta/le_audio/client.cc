@@ -34,7 +34,6 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
-#include <span>
 #include <functional>
 #include <list>
 #include <map>
@@ -42,6 +41,7 @@
 #include <mutex>
 #include <optional>
 #include <ostream>
+#include <span>
 #include <sstream>
 #include <tuple>
 #include <utility>
