@@ -171,6 +171,5 @@ class AdvertiserMap {
             }
         }
         sb.append("\n")
-        Log.d(TAG, sb.toString())
     }
 }

@@ -232,7 +232,7 @@ public:
   void OnAdvertisingSetStarted(int reg_id, uint8_t advertiser_id, int8_t tx_power,
                                AdvertisingCallback::AdvertisingStatus status) override {
     if (status != AdvertisingCallback::AdvertisingStatus::SUCCESS) {
-      log::info("Failed to start advertiser {}. Removing it.", advertiser_id);
+      log::warn("Failed to start advertiser {}. Removing it.", advertiser_id);
       bluetooth::shim::GetAdvertising()->RemoveAdvertiser(advertiser_id);
     }
 

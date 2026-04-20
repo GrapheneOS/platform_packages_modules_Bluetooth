@@ -278,7 +278,8 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
         handle_set_terminated(LeAdvertisingSetTerminatedView::Create(event));
         break;
       default:
-        log::info("Unknown subevent in scanner {}", hci::SubeventCodeText(event.GetSubeventCode()));
+        log::warn("Unknown subevent in advertiser {}",
+                  hci::SubeventCodeText(event.GetSubeventCode()));
     }
   }
 
@@ -1556,7 +1557,7 @@ struct LeAdvertisingManagerImpl::impl : public bluetooth::hci::LeAddressManagerC
       auto payload = view.GetPayload();
       if (payload.size() == 1 &&
           payload[0] == static_cast<uint8_t>(ErrorCode::UNKNOWN_HCI_COMMAND)) {
-        log::info("Unknown command, not setting tx power");
+        log::warn("Unknown command, not setting tx power");
         return;
       }
     }

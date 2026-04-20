@@ -85,7 +85,6 @@ public class AdvertiseManager {
             AdvertiseManagerNativeInterface nativeInterface,
             Looper advertiseLooper,
             AdvertiserMap advertiserMap) {
-        Log.d(TAG, "Created");
         mAdapterService = adapterService;
         mGattService = gattService;
         var nativeCallback = new AdvertiseManagerNativeCallback(mAdapterService, this);
@@ -115,7 +114,7 @@ public class AdvertiseManager {
     }
 
     void cleanup() {
-        Log.i(TAG, "cleanup()");
+        Log.d(TAG, "cleanup()");
         if (Flags.gattThread()) {
             enforceThread();
 
@@ -157,7 +156,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(regId);
         if (entry == null) {
-            Log.i(TAG, "onAdvertisingSetStarted(): No callback found for regId " + regId);
+            Log.w(TAG, "onAdvertisingSetStarted(): No callback found for regId " + regId);
             // Advertising set was stopped before it was properly registered.
             mAdvertiseSuspendManager.ifPresent(
                     manager -> {
@@ -203,7 +202,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(
+            Log.w(
                     TAG,
                     "onAdvertisingSetEnable(): No callback found for advertiserId=" + advertiserId);
             return;
@@ -390,7 +389,7 @@ public class AdvertiseManager {
         binder.unlinkToDeath(advertiserInfo.getDeathRecipient(), 0);
 
         if (advertiserId < 0) {
-            Log.i(TAG, "stopAdvertisingSet(): Advertiser not finished registration yet");
+            Log.w(TAG, "stopAdvertisingSet(): Advertiser not finished registration yet");
             // Advertiser will be freed once initiated in onAdvertisingSetStarted()
             return;
         }
@@ -398,12 +397,7 @@ public class AdvertiseManager {
         mAdvertiseSuspendManager.ifPresent(manager -> manager.onStopAdvertisingSet(advertiserId));
         mNativeInterface.stopAdvertisingSet(advertiserId);
 
-        try {
-            callback.onAdvertisingSetStopped(advertiserId);
-        } catch (RemoteException e) {
-            Log.i(TAG, "Error calling callback.onAdvertisingSetStopped(" + advertiserId + ")", e);
-        }
-
+        callbackToApp(() -> callback.onAdvertisingSetStopped(advertiserId));
         mAdvertiserMap.recordAdvertiseStop(advertiserId);
     }
 
@@ -574,7 +568,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(TAG, "onAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
+            Log.w(TAG, "onAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
             return;
         }
 
@@ -588,7 +582,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(TAG, "onScanResponseDataSet(): Bad advertiserId=" + advertiserId);
+            Log.w(TAG, "onScanResponseDataSet(): Bad advertiserId=" + advertiserId);
             return;
         }
 
@@ -605,7 +599,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(TAG, "onAdvertisingParametersUpdated(): Bad advertiserId=" + advertiserId);
+            Log.w(TAG, "onAdvertisingParametersUpdated(): Bad advertiserId=" + advertiserId);
             return;
         }
 
@@ -622,7 +616,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(
+            Log.w(
                     TAG,
                     "onPeriodicAdvertisingParametersUpdated(): Bad advertiserId=" + advertiserId);
             return;
@@ -641,7 +635,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(TAG, "onPeriodicAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
+            Log.w(TAG, "onPeriodicAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
             return;
         }
 
@@ -658,7 +652,7 @@ public class AdvertiseManager {
 
         final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
-            Log.i(TAG, "onAdvertisingSetEnable(): Bad advertiserId " + advertiserId);
+            Log.w(TAG, "onAdvertisingSetEnable(): Bad advertiserId " + advertiserId);
             return;
         }
 
@@ -701,9 +695,9 @@ public class AdvertiseManager {
         for (String packageName : packages) {
             importance = Math.min(importance, mActivityManager.getPackageImportance(packageName));
         }
-        AppAdvertiseStats stats = mAdvertiserMap.getAppAdvertiseStatsById(id);
-        if (stats != null) {
-            stats.setAppImportance(importance);
+        var appAdvertiseStats = mAdvertiserMap.getAppAdvertiseStatsById(id);
+        if (appAdvertiseStats != null) {
+            appAdvertiseStats.setAppImportance(importance);
         }
     }
 
