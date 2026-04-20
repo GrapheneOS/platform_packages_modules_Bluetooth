@@ -245,11 +245,11 @@ private:
 class BtifAvPeer {
 public:
   enum {
-    kFlagLocalSuspendPending = 0x1,
-    kFlagRemoteSuspend = 0x2,
-    kFlagPendingStart = 0x4,
-    kFlagPendingStop = 0x8,
-    kFlagPendingReconfigure = 0x10,
+    kFlagSuspending = 0x1,          // Local SUSPEND in progress; stack is waiting for response.
+    kFlagRemoteSuspended = 0x2,     // Stream suspended by the remote device.
+    kFlagStarting = 0x4,            // Local START in progress; stack is waiting for response.
+    kFlagStopping = 0x8,            // Local STOP/CLOSE in progress; stack is waiting for response.
+    kFlagPendingReconfigure = 0x10, // Reconfig pending, waiting for START process to finished.
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
@@ -507,7 +507,7 @@ public:
 
     if (!peer_address.IsEmpty() && peer && (peer->IsSink() && AllowedToConnect(peer_address)) &&
         !active_peer_.IsEmpty() && active_peer &&
-        active_peer->CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+        active_peer->CheckFlags(BtifAvPeer::kFlagStarting)) {
       log::error("Pending Start Response on {}, Return Fail",
                  peer_address.ToRedactedStringForLogging());
       return false;
@@ -1019,29 +1019,29 @@ BtifAvPeer::~BtifAvPeer() { alarm_free(av_open_on_rc_timer_); }
 std::string BtifAvPeer::FlagsToString() const {
   std::string result;
 
-  if (flags_ & BtifAvPeer::kFlagLocalSuspendPending) {
+  if (flags_ & BtifAvPeer::kFlagSuspending) {
     if (!result.empty()) {
       result += "|";
     }
-    result += "LOCAL_SUSPEND_PENDING";
+    result += "SUSPENDING";
   }
-  if (flags_ & BtifAvPeer::kFlagRemoteSuspend) {
+  if (flags_ & BtifAvPeer::kFlagRemoteSuspended) {
     if (!result.empty()) {
       result += "|";
     }
-    result += "REMOTE_SUSPEND";
+    result += "REMOTE_SUSPENDED";
   }
-  if (flags_ & BtifAvPeer::kFlagPendingStart) {
+  if (flags_ & BtifAvPeer::kFlagStarting) {
     if (!result.empty()) {
       result += "|";
     }
-    result += "PENDING_START";
+    result += "STARTING";
   }
-  if (flags_ & BtifAvPeer::kFlagPendingStop) {
+  if (flags_ & BtifAvPeer::kFlagStopping) {
     if (!result.empty()) {
       result += "|";
     }
-    result += "PENDING_STOP";
+    result += "STOPPING";
   }
   if (flags_ & BtifAvPeer::kFlagPendingReconfigure) {
     if (!result.empty()) {
@@ -2169,8 +2169,8 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
 void BtifAvStateMachine::StateOpened::OnEnter() {
   log::info("state=Opened peer={}", peer_.PeerAddress());
 
-  peer_.ClearFlags(BtifAvPeer::kFlagLocalSuspendPending | BtifAvPeer::kFlagPendingStart |
-                   BtifAvPeer::kFlagPendingStop);
+  peer_.ClearFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagStarting |
+                   BtifAvPeer::kFlagStopping);
 
   // Set the active peer if the first connected device.
   // NOTE: This should be done only if we are A2DP Sink, because the A2DP Sink
@@ -2188,7 +2188,7 @@ void BtifAvStateMachine::StateOpened::OnEnter() {
 void BtifAvStateMachine::StateOpened::OnExit() {
   log::info("state=Opened peer={}", peer_.PeerAddress());
 
-  peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+  peer_.ClearFlags(BtifAvPeer::kFlagStarting);
 }
 
 bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_data) {
@@ -2197,10 +2197,10 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
   log::info("state=Opened peer={} event={} flags={} active_peer={}", peer_.PeerAddress(), event,
             peer_.FlagsToString(), peer_.IsActivePeer());
 
-  if ((event == BTA_AV_REMOTE_CMD_EVT) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspend) &&
+  if ((event == BTA_AV_REMOTE_CMD_EVT) && peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended) &&
       (p_av->remote_cmd.rc_id == AVRC_ID_PLAY)) {
     log::debug("Peer {} : Resetting remote suspend flag on RC PLAY", peer_.PeerAddress());
-    peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspend);
+    peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
   }
 
   switch (event) {
@@ -2222,7 +2222,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       }
 
       BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
-      peer_.SetFlags(BtifAvPeer::kFlagPendingStart);
+      peer_.SetFlags(BtifAvPeer::kFlagStarting);
     } break;
 
     // Event sent by lower layer to indicate that the AVDTP stream is started.
@@ -2243,7 +2243,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       // channel.
       bool should_suspend = false;
       if (peer_.IsSink()) {
-        if (!peer_.CheckFlags(BtifAvPeer::kFlagPendingStart | BtifAvPeer::kFlagRemoteSuspend)) {
+        if (!peer_.CheckFlags(BtifAvPeer::kFlagStarting | BtifAvPeer::kFlagRemoteSuspended)) {
           log::warn("Peer {} : trigger Suspend as remote initiated", peer_.PeerAddress());
           should_suspend = true;
         } else if (!peer_.IsActivePeer()) {
@@ -2259,7 +2259,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       if (p_av->start.status != BTA_AV_SUCCESS) {
         if (peer_.IsSink() && !should_suspend &&
             btif_a2dp_on_started(peer_.PeerAddress(), &p_av->start, A2dpType::kSource)) {
-          peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+          peer_.ClearFlags(BtifAvPeer::kFlagStarting);
         }
         return false;
       }
@@ -2312,7 +2312,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
                                    BtifStatus(), BTA_AV_SUCCESS,
                                    peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
       // Change state to Idle, send acknowledgement if start is pending
-      if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
         log::warn("Peer {} : failed pending start request", peer_.PeerAddress());
         tBTA_AV_START av_start = {.chnl = p_av->close.chnl,
                                   .hndl = p_av->close.hndl,
@@ -2336,9 +2336,9 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
     case BTA_AV_RECONFIG_EVT:
       if (p_av->reconfig.status != BTA_AV_SUCCESS) {
         log::warn("Peer {} : failed reconfiguration", peer_.PeerAddress());
-        if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+        if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
           log::error("Peer {} : cannot proceed to do AvStart", peer_.PeerAddress());
-          peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+          peer_.ClearFlags(BtifAvPeer::kFlagStarting);
           bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
         }
         if (peer_.IsSink()) {
@@ -2358,11 +2358,11 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
         // The stream may not be restarted without an explicit request from the
         // Bluetooth Audio HAL. Any start request that was pending before the
         // reconfiguration is invalidated when the session is ended.
-        peer_.ClearFlags(BtifAvPeer::kFlagPendingStart);
+        peer_.ClearFlags(BtifAvPeer::kFlagStarting);
 
         btif_a2dp_source_start_session(peer_.PeerAddress(), std::move(peer_ready_promise));
       }
-      if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
         log::info("Peer {} : Reconfig done - calling BTA_AvStart(0x{:x})", peer_.PeerAddress(),
                   peer_.BtaHandle());
         BTA_AvStart(peer_.BtaHandle(), peer_.UseLatencyMode());
@@ -2380,9 +2380,9 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       break;
 
     case BTIF_AV_AVRCP_REMOTE_PLAY_EVT:
-      if (peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspend)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagRemoteSuspended)) {
         log::debug("Peer {} : Resetting remote suspend flag on RC PLAY", peer_.PeerAddress());
-        peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspend);
+        peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
       }
       break;
 
@@ -2436,7 +2436,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
         break;
       }
 
-      if (peer_.CheckFlags(BtifAvPeer::kFlagPendingStart)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
         // The start stream request was sent but we wait for response.
         // Enable the reconfigure pending flag to schedule reconfiguration
         // after start stream response.
@@ -2466,7 +2466,7 @@ void BtifAvStateMachine::StateStarted::OnEnter() {
   log::info("state=Started peer={}", peer_.PeerAddress());
 
   // We are again in started state, clear any remote suspend flags
-  peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspend);
+  peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
 
   btif_a2dp_sink_set_rx_flush(false);
 
@@ -2505,17 +2505,17 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       log::info("Peer {} : event={} flags={}", peer_.PeerAddress(), event, peer_.FlagsToString());
 
       // There is a pending LocalSuspend already, ignore.
-      if (peer_.CheckFlags(BtifAvPeer::kFlagLocalSuspendPending)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagSuspending)) {
         break;
       }
 
       // Set pending flag to ensure the BTIF task is not trying to restart
       // the stream while suspend is in progress.
-      peer_.SetFlags(BtifAvPeer::kFlagLocalSuspendPending);
+      peer_.SetFlags(BtifAvPeer::kFlagSuspending);
 
       // If we were remotely suspended but suspend locally, local suspend
       // always overrides.
-      peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspend);
+      peer_.ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
 
       if (peer_.IsSink() &&
           (peer_.IsActivePeer() || !btif_av_stream_started_ready(A2dpType::kSource))) {
@@ -2568,7 +2568,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
       // If not successful, remain in current state
       if (p_av->suspend.status != BTA_AV_SUCCESS) {
-        peer_.ClearFlags(BtifAvPeer::kFlagLocalSuspendPending);
+        peer_.ClearFlags(BtifAvPeer::kFlagSuspending);
 
         if (peer_.IsSink() && peer_.IsActivePeer()) {
           // Suspend failed, reset back tx flush state
@@ -2584,8 +2584,8 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
         //
         // Set remote suspend flag to block media task from restarting
         // stream only if we did not already initiate a local suspend.
-        if (!peer_.CheckFlags(BtifAvPeer::kFlagLocalSuspendPending)) {
-          peer_.SetFlags(BtifAvPeer::kFlagRemoteSuspend);
+        if (!peer_.CheckFlags(BtifAvPeer::kFlagSuspending)) {
+          peer_.SetFlags(BtifAvPeer::kFlagRemoteSuspended);
         }
       } else {
         state = BTAV_AUDIO_STATE_STOPPED;
@@ -2600,8 +2600,8 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
     case BTA_AV_STOP_EVT:
       log::info("Peer {} : event={} flags={}", peer_.PeerAddress(), event, peer_.FlagsToString());
 
-      peer_.SetFlags(BtifAvPeer::kFlagPendingStop);
-      peer_.ClearFlags(BtifAvPeer::kFlagLocalSuspendPending);
+      peer_.SetFlags(BtifAvPeer::kFlagStopping);
+      peer_.ClearFlags(BtifAvPeer::kFlagSuspending);
 
       // Don't change the encoder and audio provider state by a non-active
       // peer since they are shared between peers
@@ -2628,7 +2628,7 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
                                    BtifStatus(), BTA_AV_SUCCESS,
                                    peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
 
-      peer_.SetFlags(BtifAvPeer::kFlagPendingStop);
+      peer_.SetFlags(BtifAvPeer::kFlagStopping);
 
       // AVDTP link is closed
       if (peer_.IsActivePeer()) {
@@ -2644,8 +2644,8 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       break;
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
-      if (peer_.CheckFlags(BtifAvPeer::kFlagLocalSuspendPending | BtifAvPeer::kFlagRemoteSuspend |
-                           BtifAvPeer::kFlagPendingStop)) {
+      if (peer_.CheckFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagRemoteSuspended |
+                           BtifAvPeer::kFlagStopping)) {
         log::warn("Peer {} : event={} flags={}: stream is Suspending", peer_.PeerAddress(), event,
                   peer_.FlagsToString());
         btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
@@ -3751,7 +3751,7 @@ bool btif_av_stream_ready(const A2dpType local_a2dp_type) {
   log::info("active_peer={} state={} flags={}", peer->PeerAddress(), state, peer->FlagsToString());
 
   // check if we are remotely suspended or stop is pending
-  if (peer->CheckFlags(BtifAvPeer::kFlagRemoteSuspend | BtifAvPeer::kFlagPendingStop)) {
+  if (peer->CheckFlags(BtifAvPeer::kFlagRemoteSuspended | BtifAvPeer::kFlagStopping)) {
     return false;
   }
 
@@ -3767,8 +3767,8 @@ bool btif_av_stream_started_ready(const A2dpType local_a2dp_type) {
 
   int state = peer->StateMachine().StateId();
   bool ready = false;
-  if (peer->CheckFlags(BtifAvPeer::kFlagLocalSuspendPending | BtifAvPeer::kFlagRemoteSuspend |
-                       BtifAvPeer::kFlagPendingStop)) {
+  if (peer->CheckFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagRemoteSuspended |
+                       BtifAvPeer::kFlagStopping)) {
     // Disallow media task to start if we have pending actions
     ready = false;
   } else {
@@ -3908,7 +3908,7 @@ void btif_av_clear_remote_suspend_flag(const A2dpType local_a2dp_type) {
       return;
     }
     log::debug("active_peer={} flags={}", peer->PeerAddress(), peer->FlagsToString());
-    peer->ClearFlags(BtifAvPeer::kFlagRemoteSuspend);
+    peer->ClearFlags(BtifAvPeer::kFlagRemoteSuspended);
   };
   // switch to main thread to prevent a race condition of accessing peers
   do_in_main_thread(base::BindOnce(clear_remote_suspend_flag, local_a2dp_type));
