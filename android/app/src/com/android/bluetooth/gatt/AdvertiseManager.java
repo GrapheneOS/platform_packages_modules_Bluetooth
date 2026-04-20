@@ -148,13 +148,6 @@ public class AdvertiseManager {
         return mAdvertiseBinder;
     }
 
-    private Map.Entry<IBinder, AdvertiserInfo> findAdvertiser(int advertiserId) {
-        return mAdvertisers.entrySet().stream()
-                .filter(e -> e.getValue().getId() == advertiserId)
-                .findFirst()
-                .orElse(null);
-    }
-
     void onAdvertisingSetStarted(int regId, int advertiserId, int txPower, int status) {
         Log.d(
                 TAG,
@@ -162,7 +155,7 @@ public class AdvertiseManager {
                         + (", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(regId);
+        final var entry = findAdvertiser(regId);
         if (entry == null) {
             Log.i(TAG, "onAdvertisingSetStarted(): No callback found for regId " + regId);
             // Advertising set was stopped before it was properly registered.
@@ -208,7 +201,7 @@ public class AdvertiseManager {
                         + (", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(
                     TAG,
@@ -231,35 +224,6 @@ public class AdvertiseManager {
             final var callback = entry.getValue().getCallback();
             callbackToApp(() -> callback.onAdvertisingEnabled(advertiserId, enable, status));
         }
-    }
-
-    private void fetchAppForegroundState(int uid, int id) {
-        final var packageManager = mAdapterService.getPackageManager();
-        if (mActivityManager == null || packageManager == null) {
-            return;
-        }
-        String[] packages = packageManager.getPackagesForUid(uid);
-        if (packages == null || packages.length == 0) {
-            return;
-        }
-        int importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED;
-        for (String packageName : packages) {
-            importance = Math.min(importance, mActivityManager.getPackageImportance(packageName));
-        }
-        AppAdvertiseStats stats = mAdvertiserMap.getAppAdvertiseStatsById(id);
-        if (stats != null) {
-            stats.setAppImportance(importance);
-        }
-    }
-
-    private boolean shouldQueueCommand(String cmdName) {
-        if (mAdvertiseSuspendManager
-                .filter(AdvertiseSuspendManager::shouldQueueCommand)
-                .isPresent()) {
-            Log.i(TAG, "Suspending! Queue command [" + cmdName + "] and return early.");
-            return true;
-        }
-        return false;
     }
 
     void startAdvertisingSet(
@@ -327,7 +291,7 @@ public class AdvertiseManager {
             throw new IllegalArgumentException("Can't link to advertiser's death");
         }
 
-        final String deviceName = mAdapterService.getName();
+        final var deviceName = mAdapterService.getName();
         try {
             final byte[] advDataBytes = advertiseDataToBytes(advertiseData, deviceName);
             final byte[] scanResponseBytes = advertiseDataToBytes(scanResponse, deviceName);
@@ -381,7 +345,7 @@ public class AdvertiseManager {
         Log.d(TAG, "onOwnAddressRead(): advertiserId=" + advertiserId);
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "onOwnAddressRead(): Bad advertiserId=" + advertiserId);
             return;
@@ -398,7 +362,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "getOwnAddress(): Bad advertiserId=" + advertiserId);
             return;
@@ -458,7 +422,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "enableAdvertisingSet(): Bad advertiserId=" + advertiserId);
             return;
@@ -479,12 +443,12 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setAdvertisingData(): Bad advertiserId=" + advertiserId);
             return;
         }
-        final String deviceName = mAdapterService.getName();
+        final var deviceName = mAdapterService.getName();
         try {
             mNativeInterface.setAdvertisingData(
                     advertiserId, advertiseDataToBytes(data, deviceName));
@@ -506,12 +470,12 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setScanResponseData(): Bad advertiserId=" + advertiserId);
             return;
         }
-        final String deviceName = mAdapterService.getName();
+        final var deviceName = mAdapterService.getName();
         try {
             mNativeInterface.setScanResponseData(
                     advertiserId, advertiseDataToBytes(data, deviceName));
@@ -533,14 +497,14 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setAdvertisingParameters(): Bad advertiserId=" + advertiserId);
             return;
         }
-        parameters = AdvertiseUtil.adjustTxPower(parameters);
-        mNativeInterface.setAdvertisingParameters(advertiserId, parameters);
-        mAdvertiserMap.setAdvertisingParameters(advertiserId, parameters);
+        final var parametersFinal = AdvertiseUtil.adjustTxPower(parameters);
+        mNativeInterface.setAdvertisingParameters(advertiserId, parametersFinal);
+        mAdvertiserMap.setAdvertisingParameters(advertiserId, parametersFinal);
     }
 
     void setPeriodicAdvertisingParameters(
@@ -553,7 +517,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setPeriodicAdvertisingParameters(): Bad advertiserId=" + advertiserId);
             return;
@@ -569,12 +533,12 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setPeriodicAdvertisingData(): Bad advertiserId=" + advertiserId);
             return;
         }
-        final String deviceName = mAdapterService.getName();
+        final var deviceName = mAdapterService.getName();
         try {
             mNativeInterface.setPeriodicAdvertisingData(
                     advertiserId, advertiseDataToBytes(data, deviceName));
@@ -596,7 +560,7 @@ public class AdvertiseManager {
             return;
         }
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.w(TAG, "setPeriodicAdvertisingEnable(): Bad advertiserId=" + advertiserId);
             return;
@@ -608,7 +572,7 @@ public class AdvertiseManager {
         enforceThread();
         Log.d(TAG, "onAdvertisingDataSet(): advertiserId=" + advertiserId + ", status=" + status);
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(TAG, "onAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
             return;
@@ -622,7 +586,7 @@ public class AdvertiseManager {
         enforceThread();
         Log.d(TAG, "onScanResponseDataSet(): advertiserId=" + advertiserId + ", status=" + status);
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(TAG, "onScanResponseDataSet(): Bad advertiserId=" + advertiserId);
             return;
@@ -639,7 +603,7 @@ public class AdvertiseManager {
                         + (", txPower=" + txPower + ", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(TAG, "onAdvertisingParametersUpdated(): Bad advertiserId=" + advertiserId);
             return;
@@ -656,7 +620,7 @@ public class AdvertiseManager {
                         + (", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(
                     TAG,
@@ -675,7 +639,7 @@ public class AdvertiseManager {
                         + (", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(TAG, "onPeriodicAdvertisingDataSet(): Bad advertiserId=" + advertiserId);
             return;
@@ -692,7 +656,7 @@ public class AdvertiseManager {
                         + (", status=" + status));
         enforceThread();
 
-        final Map.Entry<IBinder, AdvertiserInfo> entry = findAdvertiser(advertiserId);
+        final var entry = findAdvertiser(advertiserId);
         if (entry == null) {
             Log.i(TAG, "onAdvertisingSetEnable(): Bad advertiserId " + advertiserId);
             return;
@@ -706,6 +670,46 @@ public class AdvertiseManager {
             appAdvertiseStats.onPeriodicAdvertiseEnabled(enable);
         }
     }
+
+    private Map.Entry<IBinder, AdvertiserInfo> findAdvertiser(int advertiserId) {
+        return mAdvertisers.entrySet().stream()
+                .filter(e -> e.getValue().getId() == advertiserId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean shouldQueueCommand(String cmdName) {
+        if (mAdvertiseSuspendManager
+                .filter(AdvertiseSuspendManager::shouldQueueCommand)
+                .isPresent()) {
+            Log.i(TAG, "Suspending! Queue command [" + cmdName + "] and return early");
+            return true;
+        }
+        return false;
+    }
+
+    private void fetchAppForegroundState(int uid, int id) {
+        final var packageManager = mAdapterService.getPackageManager();
+        if (mActivityManager == null || packageManager == null) {
+            return;
+        }
+        String[] packages = packageManager.getPackagesForUid(uid);
+        if (packages == null || packages.length == 0) {
+            return;
+        }
+        int importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED;
+        for (String packageName : packages) {
+            importance = Math.min(importance, mActivityManager.getPackageImportance(packageName));
+        }
+        AppAdvertiseStats stats = mAdvertiserMap.getAppAdvertiseStatsById(id);
+        if (stats != null) {
+            stats.setAppImportance(importance);
+        }
+    }
+
+    /**************************************************************************
+     * THREADING
+     *************************************************************************/
 
     void doOnAdvertiseThread(Runnable r) {
         if (!mIsAvailable) return;
