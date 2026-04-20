@@ -509,6 +509,13 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
             if (mHandlerThread != null) {
                 mHandlerThread.quit();
                 mHandlerThread.interrupt();
+                if (Flags.fixOppBatchCancelIssues()) {
+                    try {
+                        mHandlerThread.join();
+                    } catch (InterruptedException e) {
+                        Log.v(TAG, "Interrupted waiting for handler thread to join");
+                    }
+                }
                 mHandlerThread = null;
             }
         }

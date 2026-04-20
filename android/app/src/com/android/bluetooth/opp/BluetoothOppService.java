@@ -1070,6 +1070,11 @@ public class BluetoothOppService extends ProfileService
             if (nextBatch.mStatus == Constants.BATCH_STATUS_RUNNING) {
                 return;
             }
+            if (Flags.fixOppBatchCancelIssues()) {
+                if (nextBatch.mStatus != Constants.BATCH_STATUS_PENDING) {
+                    continue;
+                }
+            }
             // just finish a transfer, start pending outbound transfer
             if (nextBatch.mDirection == BluetoothShare.DIRECTION_OUTBOUND) {
                 Log.v(TAG, "Start pending outbound batch " + nextBatch.mId);
