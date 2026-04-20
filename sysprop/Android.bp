@@ -46,7 +46,6 @@ cc_library_static {
         "include",
     ],
     static_libs: [
-        "libbase",
         "libbluetooth_log",
         "libbluetooth_types",
     ],
@@ -68,7 +67,6 @@ cc_library_static {
         "include",
     ],
     static_libs: [
-        "libbase",
         "libbluetooth_log",
         "libbluetooth_types",
     ],
