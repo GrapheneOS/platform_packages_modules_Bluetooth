@@ -138,6 +138,9 @@ public:
 
     switch (type) {
       case LeAudioHealthGroupStatType::STREAM_CREATE_SUCCESS:
+        if (com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change()) {
+          group->stream_context_not_avail_cnt_ = 0;
+        }
         group->stream_success_cnt_++;
         if (group->latest_recommendation_ == LeAudioHealthBasedAction::NONE) {
           return;
@@ -157,24 +160,45 @@ public:
     }
 
     LeAudioHealthBasedAction action = LeAudioHealthBasedAction::NONE;
-    if (group->stream_success_cnt_ == 0) {
-      /* Never succeed in stream creation */
-      if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::DISABLE;
-      } else if (group->stream_context_not_avail_cnt_ >=
-                 MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
-        group->stream_context_not_avail_cnt_ = 0;
+    if (com_android_bluetooth_flags_leaudio_health_status_allow_recommendations_change()) {
+      if (group->stream_success_cnt_ == 0) {
+        /* Never succeed in stream creation */
+        if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::DISABLE;
+        }
+        if (group->stream_context_not_avail_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+        }
+      } else {
+        /* Had some success before */
+        if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
+            THRESHOLD_FOR_DISABLE_CONSIDERATION) {
+          action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
+        }
+        if (group->stream_context_not_avail_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+        }
       }
     } else {
-      /* Had some success before */
-      if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
-          THRESHOLD_FOR_DISABLE_CONSIDERATION) {
-        action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
-      } else if (group->stream_context_not_avail_cnt_ >=
-                 MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
-        action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
-        group->stream_context_not_avail_cnt_ = 0;
+      if (group->stream_success_cnt_ == 0) {
+        /* Never succeed in stream creation */
+        if (group->stream_failures_cnt_ >= MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::DISABLE;
+        } else if (group->stream_context_not_avail_cnt_ >=
+                   MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+          group->stream_context_not_avail_cnt_ = 0;
+        }
+      } else {
+        /* Had some success before */
+        if ((100 * group->stream_failures_cnt_ / group->stream_success_cnt_) >=
+            THRESHOLD_FOR_DISABLE_CONSIDERATION) {
+          action = LeAudioHealthBasedAction::CONSIDER_DISABLING;
+        } else if (group->stream_context_not_avail_cnt_ >=
+                   MAX_ALLOWED_FAILURES_IN_A_ROW_WITHOUT_SUCCESS) {
+          action = LeAudioHealthBasedAction::INACTIVATE_GROUP;
+          group->stream_context_not_avail_cnt_ = 0;
+        }
       }
     }
 
