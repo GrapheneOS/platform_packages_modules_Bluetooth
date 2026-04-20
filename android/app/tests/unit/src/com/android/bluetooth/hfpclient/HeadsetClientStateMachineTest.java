@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.hfpclient;
 
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
 import static android.bluetooth.BluetoothProfile.EXTRA_PREVIOUS_STATE;
 import static android.bluetooth.BluetoothProfile.EXTRA_STATE;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
@@ -62,6 +60,7 @@ import android.content.res.Resources;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.SystemProperties;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -93,6 +92,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientStateMachine}. */
 @SmallTest
@@ -744,6 +744,226 @@ public class HeadsetClientStateMachineTest {
 
         verify(mNativeInterface)
                 .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_4, -1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_eccAndChld1xSupported_specificCallTerminated() {
+        // ECS is mandatory for the connection to persist
+        int peerFeatures =
+                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
+        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+
+        HfpClientCall call1 =
+                new HfpClientCall(
+                        mDevice, 1, HfpClientCall.CALL_STATE_ACTIVE, "1", false, false, false);
+        HfpClientCall call2 =
+                new HfpClientCall(
+                        mDevice, 2, HfpClientCall.CALL_STATE_HELD, "2", false, false, false);
+        addCalls(call1, call2);
+
+        // Retrieve the actual call object managed by the State Machine to get the correct UUID
+        HfpClientCall actualCall =
+                mHeadsetClientStateMachine.getCurrentCalls().stream()
+                        .filter(c -> c.getId() == call2.getId())
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Call not found in State Machine"));
+
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(
+                        mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_1X, actualCall.getId());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_eccNotSupported_fallsBack() {
+        int peerFeatures = HeadsetClientHalConstants.PEER_FEAT_ECS; // ECC not supported
+        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+
+        HfpClientCall call1 =
+                new HfpClientCall(
+                        mDevice, 1, HfpClientCall.CALL_STATE_ACTIVE, "1", false, false, false);
+        addCalls(call1);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHUP, 0);
+        verify(mNativeInterface, never())
+                .handleCallAction(
+                        eq(mDevice), eq(HeadsetClientHalConstants.CALL_ACTION_CHLD_1X), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_chld1xNotSupported_fallsBack() {
+        int peerFeatures =
+                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
+        int chldFeatures = 0; // CHLD_FEAT_REL_X not supported
+        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+
+        HfpClientCall call1 =
+                new HfpClientCall(
+                        mDevice, 1, HfpClientCall.CALL_STATE_ACTIVE, "1", false, false, false);
+        addCalls(call1);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHUP, 0);
+        verify(mNativeInterface, never())
+                .handleCallAction(
+                        eq(mDevice), eq(HeadsetClientHalConstants.CALL_ACTION_CHLD_1X), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_uuidNotFound_fallsBack() {
+        int peerFeatures =
+                HeadsetClientHalConstants.PEER_FEAT_ECC | HeadsetClientHalConstants.PEER_FEAT_ECS;
+        int chldFeatures = HeadsetClientHalConstants.CHLD_FEAT_REL_X;
+        setUpServiceLevelConnection(peerFeatures, chldFeatures, false);
+
+        HfpClientCall call1 =
+                new HfpClientCall(
+                        mDevice, 1, HfpClientCall.CALL_STATE_ACTIVE, "1", false, false, false);
+        addCalls(call1);
+        mTestLooper.dispatchAll();
+
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(UUID.randomUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHUP, 0);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_activeCall_chupSent() {
+        setUpServiceLevelConnection();
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, 0, HfpClientCall.CALL_STATE_ACTIVE, "1", true, false, false);
+        addCalls(call);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHUP, 0);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_heldCall_chld0Sent() {
+        setUpServiceLevelConnection();
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, 0, HfpClientCall.CALL_STATE_HELD, "1", true, false, false);
+        addCalls(call);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_0, 0);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_HFP_CLIENT_TERMINATE_SPECIFIC_CALL)
+    public void testTerminateCall_noRelevantCall_noCommandSent() {
+        setUpServiceLevelConnection();
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, 0, HfpClientCall.CALL_STATE_INCOMING, "1", true, false, false);
+        addCalls(call);
+        mTestLooper.dispatchAll();
+
+        clearInvocations(mNativeInterface);
+
+        mHeadsetClientStateMachine.terminateCall(call.getUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testTerminateCall_cmdResultOk_queriesCalls() {
+        setUpServiceLevelConnection();
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, 0, HfpClientCall.CALL_STATE_ACTIVE, "1", true, false, false);
+        addCalls(call);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        doReturn(true).when(mNativeInterface).handleCallAction(any(), anyInt(), anyInt());
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_OK;
+        event.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface).queryCurrentCalls(mDevice);
+    }
+
+    @Test
+    public void testTerminateCall_cmdResultError_doesNotQueryCalls() {
+        setUpServiceLevelConnection();
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice, 0, HfpClientCall.CALL_STATE_ACTIVE, "1", true, false, false);
+        addCalls(call);
+        mTestLooper.dispatchAll();
+
+        HfpClientCall actualCall = mHeadsetClientStateMachine.getCurrentCalls().get(0);
+        clearInvocations(mNativeInterface);
+
+        doReturn(true).when(mNativeInterface).handleCallAction(any(), anyInt(), anyInt());
+
+        mHeadsetClientStateMachine.terminateCall(actualCall.getUUID());
+        mTestLooper.dispatchAll();
+
+        StackEvent event = new StackEvent(StackEvent.EVENT_TYPE_CMD_RESULT);
+        event.valueInt = StackEvent.CMD_RESULT_TYPE_CME_ERROR;
+        event.device = mDevice;
+        mHeadsetClientStateMachine.onStackEvent(event);
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).queryCurrentCalls(mDevice);
     }
 
     // Case 1: if remote is not supported
