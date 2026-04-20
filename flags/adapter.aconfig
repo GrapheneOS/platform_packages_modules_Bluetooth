@@ -65,3 +65,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "limit_quiet_mode_to_autoconnect"
+    namespace: "bluetooth"
+    description: "Limit the effect of quiet mode to auto connection policy"
+    bug: "504510926"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
