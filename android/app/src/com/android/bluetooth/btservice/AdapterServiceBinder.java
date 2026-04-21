@@ -236,7 +236,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         String logCaller = getUidPidString() + " packageName=" + source.getPackageName();
         CompletableFuture<Boolean> future = new CompletableFuture<>();
-        mService.getHandler()
+        service.getHandler()
                 .post(
                         () ->
                                 future.complete(
@@ -382,10 +382,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "createBond:"
-                        + (" device=" + device)
-                        + (" transport=" + transport)
-                        + (" from " + getUidPidString()));
+                ("createBond: device=" + device)
+                        + (" transport=" + transport + " from " + getUidPidString()));
         return service.createBond(device, transport, null, null, source.getPackageName());
     }
 
@@ -406,26 +404,19 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "createBondOutOfBand:"
-                        + (" device=" + device)
-                        + (" transport=" + transport)
-                        + (" from " + getUidPidString()));
+                ("createBondOutOfBand: device=" + device)
+                        + (" transport=" + transport + " from " + getUidPidString()));
         return service.createBond(
                 device, transport, remoteP192Data, remoteP256Data, source.getPackageName());
     }
 
-    private boolean bondingInitiator(DeviceProperties deviceProp, AttributionSource source) {
-        AdapterService service = getService();
-
-        if (service == null) return false;
-
+    private static boolean bondingInitiator(
+            AdapterService service, DeviceProperties deviceProp, AttributionSource source) {
         if (deviceProp == null) {
             return false;
         }
 
-        Optional<String> packageName =
-                service.getCallingPackageName(deviceProp.getDevice().getAddress());
-
+        var packageName = service.getCallingPackageName(deviceProp.getDevice().getAddress());
         if (packageName.isEmpty()) {
             return false;
         }
@@ -449,16 +440,13 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                 .logi(
                         TAG,
                         device,
-                        "cancelBondProcess: app="
-                                + source.getPackageName()
-                                + " uid="
-                                + source.getUid()
-                                + " pid="
-                                + source.getPid());
+                        ("cancelBondProcess: app=" + source.getPackageName())
+                                + (" uid=" + source.getUid() + " pid=" + source.getPid()));
 
         DeviceProperties deviceProp = service.getRemoteDevices().getDeviceProperties(device);
 
-        if (!isBluetoothPairingHardeningSupported() || !bondingInitiator(deviceProp, source)) {
+        if (!isBluetoothPairingHardeningSupported()
+                || !bondingInitiator(service, deviceProp, source)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
 
@@ -628,12 +616,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "setActiveDevice: device="
-                        + device
-                        + ", profiles="
-                        + profiles
-                        + ", from "
-                        + getUidPidString());
+                ("setActiveDevice: device=" + device + ", profiles=" + profiles)
+                        + (", from " + getUidPidString()));
 
         return service.setActiveDevice(device, profiles);
     }
@@ -721,12 +705,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "disconnectAllEnabledProfiles: device="
-                        + device
-                        + ", from "
-                        + getUidPidString()
-                        + " packageName:"
-                        + source.getPackageName());
+                ("disconnectAllEnabledProfiles: device=" + device + ", from " + getUidPidString())
+                        + (" packageName:" + source.getPackageName()));
 
         if (Flags.hapOnMainLooper()) {
             return service.syncPost(
@@ -769,12 +749,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "disconnectAllAcl: device="
-                        + device
-                        + ", from "
-                        + getUidPidString()
-                        + " packageName:"
-                        + source.getPackageName());
+                ("disconnectAllAcl: device=" + device + ", from " + getUidPidString())
+                        + (" packageName:" + source.getPackageName()));
 
         return service.disconnectAllAcl(
                 device, BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST);
@@ -885,12 +861,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "fetchRemoteUuidsWithSdp: device="
-                        + device
-                        + ", transport="
-                        + transport
-                        + ", from "
-                        + getUidPidString());
+                ("fetchRemoteUuidsWithSdp: device=" + device)
+                        + (", transport=" + transport + ", from " + getUidPidString()));
 
         service.addAssociatedPackage(device, source.getPackageName());
         service.getRemoteDevices().fetchUuids(device, transport);
@@ -914,12 +886,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                "fetchRemoteUuids: device="
-                        + device
-                        + ", transport="
-                        + transport
-                        + ", from "
-                        + getUidPidString());
+                ("fetchRemoteUuids: device=" + device + ", transport=" + transport)
+                        + (", from " + getUidPidString()));
 
         service.addAssociatedPackage(device, source.getPackageName());
         service.getRemoteDevices().fetchUuids(device, transport);
@@ -944,14 +912,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                 .logi(
                         TAG,
                         device,
-                        "setPin: accept="
-                                + accept
-                                + ", app="
-                                + source.getPackageName()
-                                + " uid="
-                                + source.getUid()
-                                + " pid="
-                                + source.getPid());
+                        ("setPin: accept=" + accept + ", app=" + source.getPackageName())
+                                + (" uid=" + source.getUid() + " pid=" + source.getPid()));
 
         if (isBluetoothPairingHardeningSupported()) {
             boolean checkPrivileged = false;
@@ -1003,14 +965,9 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                 .logi(
                         TAG,
                         device,
-                        "setPairingConfirmation: accept="
-                                + accept
-                                + ", app="
-                                + source.getPackageName()
-                                + " uid="
-                                + source.getUid()
-                                + " pid="
-                                + source.getPid());
+                        ("setPairingConfirmation: accept=" + accept)
+                                + (", app=" + source.getPackageName())
+                                + (" uid=" + source.getUid() + " pid=" + source.getPid()));
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
 
@@ -1022,12 +979,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         service.logUserBondResponse(device, accept, source);
         Log.i(
                 TAG,
-                "setPairingConfirmation: device="
-                        + device
-                        + ", accept="
-                        + accept
-                        + ", from "
-                        + getUidPidString());
+                ("setPairingConfirmation: device=" + device + ", accept=" + accept)
+                        + (", from " + getUidPidString()));
 
         return service.getNative()
                 .sspReply(
@@ -1723,7 +1676,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         if (!service.getPreferredAudioProfilesCallbacks().unregister(callback)) {
-            Log.e(TAG, method + "(): callback was never " + "registered");
+            Log.e(TAG, method + "(): callback was never registered");
             return BluetoothStatusCodes.ERROR_CALLBACK_NOT_REGISTERED;
         }
         return BluetoothStatusCodes.SUCCESS;
@@ -2004,10 +1957,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         deviceProp.setOnHeadDetectionEnabledState(enabledState);
         Log.d(
                 TAG,
-                "Successfully set on-head detection enabled state for device "
-                        + device
-                        + " with value: "
-                        + enabledState);
+                ("Successfully set on-head detection enabled state for device " + device)
+                        + (" with value: " + enabledState));
         return BluetoothStatusCodes.SUCCESS;
     }
 
@@ -2033,10 +1984,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         deviceProp.setOnHeadDetectionState(state);
         Log.d(
                 TAG,
-                "Successfully set on-head detection state for device "
-                        + device
-                        + " with value: "
-                        + state);
+                ("Successfully set on-head detection state for device " + device)
+                        + (" with value: " + state));
         return BluetoothStatusCodes.SUCCESS;
     }
 
