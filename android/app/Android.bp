@@ -159,7 +159,7 @@ android_library {
     ],
 
     proto: {
-        type: "lite",
+        type: "kotlin-lite",
     },
 
     libs: [
@@ -205,7 +205,7 @@ android_library {
         "com.android.sysprop.bluetooth",
         "com.android.vcard",
         "guava",
-        "libprotobuf-java-lite",
+        "libprotobuf-kotlin-lite",
         "mmslib",
         "modules-utils-backgroundthread",
         "modules-utils-bytesmatcher",

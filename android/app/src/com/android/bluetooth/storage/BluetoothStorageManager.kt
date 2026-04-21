@@ -309,7 +309,7 @@ constructor(
     fun isTetheringOn(): Boolean = currentStorage.isTetheringOn
 
     fun setTetheringOn(value: Boolean) = dataStore.blockingUpdateData { storage ->
-        storage.toBuilder().setIsTetheringOn(value).build()
+        storage.copy { isTetheringOn = value }
     }
 
     fun getPreferredAudioProfiles(device: BluetoothDevice): Bundle {
