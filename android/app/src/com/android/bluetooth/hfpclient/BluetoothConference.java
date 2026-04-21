@@ -22,13 +22,13 @@ import android.telecom.Connection;
 import android.telecom.PhoneAccountHandle;
 import android.util.Log;
 
-class HfpClientConference extends Conference {
-    private static final String TAG = HfpClientConference.class.getSimpleName();
+class BluetoothConference extends Conference {
+    private static final String TAG = BluetoothConference.class.getSimpleName();
 
     private final BluetoothDevice mDevice;
     private final HeadsetClientServiceInterface mServiceInterface;
 
-    HfpClientConference(
+    BluetoothConference(
             BluetoothDevice device,
             PhoneAccountHandle handle,
             HeadsetClientServiceInterface serviceInterface) {

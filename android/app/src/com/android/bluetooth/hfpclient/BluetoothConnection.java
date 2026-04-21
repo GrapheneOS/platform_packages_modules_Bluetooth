@@ -135,7 +135,7 @@ class BluetoothConnection extends Connection {
     }
 
     void handleCallChanged() {
-        HfpClientConference conference = (HfpClientConference) getConference();
+        BluetoothConference conference = (BluetoothConference) getConference();
         int state = mCurrentCall.getState();
 
         debug("Got call state change to " + state);

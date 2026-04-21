@@ -153,11 +153,11 @@ public class BluetoothCallingDeviceTest {
 
         mBluetoothCallingDevice.handleCall(call);
 
-        ArgumentCaptor<HfpClientConference> conferenceCaptor =
-                ArgumentCaptor.forClass(HfpClientConference.class);
+        ArgumentCaptor<BluetoothConference> conferenceCaptor =
+                ArgumentCaptor.forClass(BluetoothConference.class);
         verify(mConnServ).addConference(conferenceCaptor.capture());
 
-        HfpClientConference conference = conferenceCaptor.getValue();
+        BluetoothConference conference = conferenceCaptor.getValue();
         assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
                 .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
     }

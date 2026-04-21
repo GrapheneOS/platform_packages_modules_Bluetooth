@@ -270,7 +270,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_activeConference() {
         mBluetoothConnection = spy(createBluetoothConnectionWithExistingCall().build());
-        HfpClientConference mockConference = mock(HfpClientConference.class);
+        BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
         mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_ACTIVE);
         mBluetoothConnection.handleCallChanged();
@@ -290,7 +290,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_heldByResponseAndHoldConference() {
         mBluetoothConnection = spy(createBluetoothConnectionWithExistingCall().build());
-        HfpClientConference mockConference = mock(HfpClientConference.class);
+        BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
 
         mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD);
@@ -311,7 +311,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_heldConference() {
         mBluetoothConnection = spy(createBluetoothConnectionWithExistingCall().build());
-        HfpClientConference mockConference = mock(HfpClientConference.class);
+        BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
 
         mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD);

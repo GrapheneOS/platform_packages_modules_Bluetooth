@@ -55,7 +55,7 @@ class BluetoothCallingDevice {
     private final PhoneAccount mPhoneAccount;
     private final PhoneAccountHandle mPhoneAccountHandle;
     private final Map<UUID, BluetoothConnection> mConnections = new HashMap<>();
-    private HfpClientConference mConference;
+    private BluetoothConference mConference;
 
     private final TelecomManager mTelecomManager;
     private final HfpClientConnectionService mConnServ;
@@ -178,7 +178,7 @@ class BluetoothCallingDevice {
         debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
 
         if (mConference == null) {
-            mConference = new HfpClientConference(mDevice, mPhoneAccountHandle, mServiceInterface);
+            mConference = new BluetoothConference(mDevice, mPhoneAccountHandle, mServiceInterface);
             mConference.setExtras(mScoState);
         }
 
@@ -363,7 +363,7 @@ class BluetoothCallingDevice {
                 // If this is the first connection with conference, create the conference first.
                 if (mConference == null) {
                     mConference =
-                            new HfpClientConference(
+                            new BluetoothConference(
                                     mDevice, mPhoneAccountHandle, mServiceInterface);
                     mConference.setExtras(mScoState);
                 }
