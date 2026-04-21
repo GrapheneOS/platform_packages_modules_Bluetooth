@@ -58,7 +58,7 @@ protected:
   // callback semaphores at the end of every test
   virtual void TearDown();
 
-  friend void RegisterClientCallback(int status, int clientIf, const bluetooth::Uuid& app_uuid);
+  friend void RegisterClientCallback(int status, int app_id, const bluetooth::Uuid& app_uuid);
   friend void RegisterServerCallback(int status, int app_id, const bluetooth::Uuid& uuid);
   friend void ServiceAddedCallback(int status, int app_id, const btgatt_db_element_t* service,
                                    size_t service_count);

@@ -361,8 +361,8 @@ tGATT_STATUS BTA_GATTC_DeregisterForNotifications(AppId app_id, const RawAddress
   return GATT_ERROR;
 }
 
-void BTA_GATTC_Refresh(AppId clientIf, const RawAddress& remote_bda) {
-  do_in_main_thread(base::BindOnce(&bta_gattc_process_api_refresh, clientIf, remote_bda));
+void BTA_GATTC_Refresh(AppId app_id, const RawAddress& remote_bda) {
+  do_in_main_thread(base::BindOnce(&bta_gattc_process_api_refresh, app_id, remote_bda));
 }
 
 void BTA_GATTC_OffloadCharacteristics(tCONN_ID conn_id, std::vector<btgatt_db_element_t> service,

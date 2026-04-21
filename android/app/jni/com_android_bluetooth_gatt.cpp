@@ -174,17 +174,17 @@ static std::shared_mutex callbacks_mutex;
  * BTA client callbacks
  */
 
-static void btgattc_register_app_cb(int status, int clientIf, const Uuid& app_uuid) {
+static void btgattc_register_app_cb(int status, int app_id, const Uuid& app_uuid) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
   if (!sCallbackEnv.valid() || !mCallbacksObj) {
     return;
   }
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientRegistered, status, clientIf,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientRegistered, status, app_id,
                                app_uuid.msb(), app_uuid.lsb());
 }
 
-static void btgattc_open_cb(int conn_id, int status, int clientIf, int transport,
+static void btgattc_open_cb(int conn_id, int status, int app_id, int transport,
                             const RawAddress& bda) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -193,11 +193,11 @@ static void btgattc_open_cb(int conn_id, int status, int clientIf, int transport
   }
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onConnected, clientIf, conn_id, transport,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onConnected, app_id, conn_id, transport,
                                status, address.get());
 }
 
-static void btgattc_close_cb(int conn_id, int status, int clientIf, int transport,
+static void btgattc_close_cb(int conn_id, int status, int app_id, int transport,
                              const RawAddress& bda) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -206,7 +206,7 @@ static void btgattc_close_cb(int conn_id, int status, int clientIf, int transpor
   }
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onDisconnected, clientIf, conn_id, transport,
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onDisconnected, app_id, conn_id, transport,
                                status, address.get());
 }
 
@@ -1046,34 +1046,34 @@ static void gattClientRegisterAppNative(JNIEnv* env, jobject /* object */, jlong
   sGattIf->client->register_client(uuid, std::move(name_str), eatt_support);
 }
 
-static void gattClientUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint clientIf) {
+static void gattClientUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint app_id) {
   if (!sGattIf) {
     return;
   }
-  sGattIf->client->unregister_client(clientIf);
+  sGattIf->client->unregister_client(app_id);
 }
 
-static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint clientif,
-                                    jstring address, jint addressType, jboolean isDirect,
-                                    jint transport, jboolean opportunistic, jint preferred_mtu,
+static void gattClientConnectNative(JNIEnv* env, jobject /* object */, jint app_id, jstring address,
+                                    jint addressType, jboolean isDirect, jint transport,
+                                    jboolean opportunistic, jint preferred_mtu,
                                     jboolean prefer_relax_mode, jboolean auto_mtu_enabled) {
   if (!sGattIf) {
     return;
   }
 
-  sGattIf->client->connect(clientif, str2addr(env, address), addressType, isDirect, transport,
+  sGattIf->client->connect(app_id, str2addr(env, address), addressType, isDirect, transport,
                            opportunistic, preferred_mtu, prefer_relax_mode, auto_mtu_enabled);
 }
 
-static void gattClientDisconnectNative(JNIEnv* env, jobject /* object */, jint clientIf,
+static void gattClientDisconnectNative(JNIEnv* env, jobject /* object */, jint app_id,
                                        jstring address, jint conn_id) {
   if (!sGattIf) {
     return;
   }
-  sGattIf->client->disconnect(clientIf, str2addr(env, address), conn_id);
+  sGattIf->client->disconnect(app_id, str2addr(env, address), conn_id);
 }
 
-static void gattClientSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* clientIf */,
+static void gattClientSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
                                             jstring address, jint tx_phy, jint rx_phy,
                                             jint phy_options) {
   if (!sGattIf) {
@@ -1082,7 +1082,7 @@ static void gattClientSetPreferredPhyNative(JNIEnv* env, jobject /* object */, j
   sGattIf->client->set_preferred_phy(str2addr(env, address), tx_phy, rx_phy, phy_options);
 }
 
-static void readClientPhyCb(uint8_t clientIf, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
+static void readClientPhyCb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
                             uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -1092,27 +1092,27 @@ static void readClientPhyCb(uint8_t clientIf, RawAddress bda, uint8_t tx_phy, ui
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
 
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientPhyRead, clientIf, address.get(),
-                               tx_phy, rx_phy, status);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onClientPhyRead, app_id, address.get(), tx_phy,
+                               rx_phy, status);
 }
 
-static void gattClientReadPhyNative(JNIEnv* env, jobject /* object */, jint clientIf,
+static void gattClientReadPhyNative(JNIEnv* env, jobject /* object */, jint app_id,
                                     jstring address) {
   if (!sGattIf) {
     return;
   }
 
   RawAddress bda = str2addr(env, address);
-  sGattIf->client->read_phy(bda, base::Bind(&readClientPhyCb, clientIf, bda));
+  sGattIf->client->read_phy(bda, base::Bind(&readClientPhyCb, app_id, bda));
 }
 
-static void gattClientRefreshNative(JNIEnv* env, jobject /* object */, jint clientIf,
+static void gattClientRefreshNative(JNIEnv* env, jobject /* object */, jint app_id,
                                     jstring address) {
   if (!sGattIf) {
     return;
   }
 
-  sGattIf->client->refresh(clientIf, str2addr(env, address));
+  sGattIf->client->refresh(app_id, str2addr(env, address));
 }
 
 static void gattClientSearchServiceNative(JNIEnv* /* env */, jobject /* object */, jint conn_id,
@@ -1222,8 +1222,8 @@ static void gattClientWriteDescriptorNative(JNIEnv* env, jobject /* object */, j
   env->ReleaseByteArrayElements(value, p_value, 0);
 }
 
-static void gattClientRegisterForNotificationsNative(JNIEnv* env, jobject /* object */,
-                                                     jint clientIf, jstring address, jint handle,
+static void gattClientRegisterForNotificationsNative(JNIEnv* env, jobject /* object */, jint app_id,
+                                                     jstring address, jint handle,
                                                      jboolean enable) {
   if (!sGattIf) {
     return;
@@ -1231,19 +1231,19 @@ static void gattClientRegisterForNotificationsNative(JNIEnv* env, jobject /* obj
 
   RawAddress bd_addr = str2addr(env, address);
   if (enable) {
-    sGattIf->client->register_for_notification(clientIf, bd_addr, handle);
+    sGattIf->client->register_for_notification(app_id, bd_addr, handle);
   } else {
-    sGattIf->client->deregister_for_notification(clientIf, bd_addr, handle);
+    sGattIf->client->deregister_for_notification(app_id, bd_addr, handle);
   }
 }
 
-static void gattClientReadRemoteRssiNative(JNIEnv* env, jobject /* object */, jint clientif,
+static void gattClientReadRemoteRssiNative(JNIEnv* env, jobject /* object */, jint app_id,
                                            jstring address) {
   if (!sGattIf) {
     return;
   }
 
-  sGattIf->client->read_remote_rssi(clientif, str2addr(env, address));
+  sGattIf->client->read_remote_rssi(app_id, str2addr(env, address));
 }
 
 static void gattClientConfigureMTUNative(JNIEnv* /* env */, jobject /* object */, jint conn_id,
@@ -1317,12 +1317,12 @@ static void gattServerRegisterAppNative(JNIEnv* env, jobject /* object */, jlong
   sGattIf->server->register_server(uuid, std::move(name_str), eatt_support);
 }
 
-static void gattServerUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint serverIf) {
+static void gattServerUnregisterAppNative(JNIEnv* /* env */, jobject /* object */, jint app_id) {
   if (!sGattIf) {
     return;
   }
-  sPrivateGattServerManager->CloseServer(serverIf);
-  sGattIf->server->unregister_server(serverIf);
+  sPrivateGattServerManager->CloseServer(app_id);
+  sGattIf->server->unregister_server(app_id);
 }
 
 static void gattServerConnectNative(JNIEnv* env, jobject /* object */, jint app_id, jstring address,
@@ -1335,15 +1335,15 @@ static void gattServerConnectNative(JNIEnv* env, jobject /* object */, jint app_
   sGattIf->server->connect(app_id, bd_addr, addr_type, is_direct, transport);
 }
 
-static void gattServerDisconnectNative(JNIEnv* env, jobject /* object */, jint serverIf,
+static void gattServerDisconnectNative(JNIEnv* env, jobject /* object */, jint app_id,
                                        jstring address, jint conn_id) {
   if (!sGattIf) {
     return;
   }
-  sGattIf->server->disconnect(serverIf, str2addr(env, address), conn_id);
+  sGattIf->server->disconnect(app_id, str2addr(env, address), conn_id);
 }
 
-static void gattServerSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* serverIf */,
+static void gattServerSetPreferredPhyNative(JNIEnv* env, jobject /* object */, jint /* app_id */,
                                             jstring address, jint tx_phy, jint rx_phy,
                                             jint phy_options) {
   if (!sGattIf) {
@@ -1353,7 +1353,7 @@ static void gattServerSetPreferredPhyNative(JNIEnv* env, jobject /* object */, j
   sGattIf->server->set_preferred_phy(bda, tx_phy, rx_phy, phy_options);
 }
 
-static void readServerPhyCb(uint8_t serverIf, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
+static void readServerPhyCb(uint8_t app_id, RawAddress bda, uint8_t tx_phy, uint8_t rx_phy,
                             uint8_t status) {
   std::shared_lock<std::shared_mutex> lock(callbacks_mutex);
   CallbackEnv sCallbackEnv(__func__);
@@ -1363,18 +1363,18 @@ static void readServerPhyCb(uint8_t serverIf, RawAddress bda, uint8_t tx_phy, ui
 
   ScopedLocalRef<jstring> address = addressToJString(sCallbackEnv, bda);
 
-  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerPhyRead, serverIf, address.get(),
-                               tx_phy, rx_phy, status);
+  sCallbackEnv->CallVoidMethod(mCallbacksObj, method_onServerPhyRead, app_id, address.get(), tx_phy,
+                               rx_phy, status);
 }
 
-static void gattServerReadPhyNative(JNIEnv* env, jobject /* object */, jint serverIf,
+static void gattServerReadPhyNative(JNIEnv* env, jobject /* object */, jint app_id,
                                     jstring address) {
   if (!sGattIf) {
     return;
   }
 
   RawAddress bda = str2addr(env, address);
-  sGattIf->server->read_phy(bda, base::Bind(&readServerPhyCb, serverIf, bda));
+  sGattIf->server->read_phy(bda, base::Bind(&readServerPhyCb, app_id, bda));
 }
 
 static std::vector<btgatt_db_element_t> convertToDbElementsVector(JNIEnv* env,

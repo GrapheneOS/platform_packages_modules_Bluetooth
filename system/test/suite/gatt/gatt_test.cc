@@ -27,9 +27,9 @@ namespace bttest {
 
 static GattTest* instance = nullptr;
 
-void RegisterClientCallback(int status, int clientIf, const bluetooth::Uuid& /*app_uuid*/) {
+void RegisterClientCallback(int status, int app_id, const bluetooth::Uuid& /*app_uuid*/) {
   instance->status_ = status;
-  instance->client_interface_id_ = clientIf;
+  instance->client_interface_id_ = app_id;
   semaphore_post(instance->register_client_callback_sem_);
 }
 
