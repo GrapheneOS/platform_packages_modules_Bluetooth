@@ -55,7 +55,15 @@ public class CoverArt {
         // Create a scaled version of the image for now, as consumers don't need
         // anything larger than this at the moment. Also makes each image gathered
         // the same dimensions for hashing purposes.
-        mImage = Bitmap.createScaledBitmap(image.getImage(), THUMBNAIL_SIZE, THUMBNAIL_SIZE, false);
+        Bitmap source = image.getImage();
+        mImage = Bitmap.createScaledBitmap(source, BipPixel.MAX_PIXEL, BipPixel.MAX_PIXEL, false);
+
+        // It is necessary that the CoverArt Bitmap is not the same object as the Metadata Bitmap
+        // as the Metadata Bitmap will be recycled.
+        if (mImage == source) {
+            debug("Source image was same size as scaled, creating a copy instead.");
+            mImage = source.copy(source.getConfig(), false);
+        }
     }
 
     /**
