@@ -363,6 +363,10 @@ public:
   void SetLowLatencyMode(bool is_low_latency_mode) { is_low_latency_mode_ = is_low_latency_mode; }
 
   BtStatus SetReconfigureStreamData(btif_av_reconfig_req_t&& req) {
+    if (reconfig_req_ != std::nullopt) {
+      log::error("Reconfiguration already in progress");
+      return BtifStatus(BUSY);
+    }
     reconfig_req_ = std::make_optional<btif_av_reconfig_req_t>(std::move(req));
     return BtifStatus(SUCCESS);
   }
