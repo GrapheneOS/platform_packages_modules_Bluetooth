@@ -115,7 +115,7 @@
     <string name="transfer_menu_clear" msgid="7213491281898188730">"Ro‘yxatdan o‘chirish"</string>
     <string name="transfer_clear_dlg_title" msgid="128904516163257225">"Tozalash"</string>
     <string name="bluetooth_media_audio_app_name" msgid="2389937877819723460">"Bluetooth Audio"</string>
-    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Hozir ijro etilmoqda"</string>
+    <string name="bluetooth_media_audio_queue_name" msgid="2327164681598379428">"Hozir ijroda"</string>
     <string name="bluetooth_map_settings_app_icon" msgid="3501432663809664982">"Ilova ikonkasi"</string>
     <string name="bluetooth_disconnected" msgid="6841396291728343534">"Bluetooth orqali ovoz o‘chirildi"</string>
     <string name="bluetooth_opp_file_limit_exceeded" msgid="6612109860149473930">"4 GBdan katta hajmli videolar o‘tkazilmaydi"</string>
