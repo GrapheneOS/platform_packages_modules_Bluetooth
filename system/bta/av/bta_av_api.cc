@@ -173,12 +173,12 @@ void BTA_AvOpen(const RawAddress& bd_addr, tBTA_AV_HNDL handle, bool use_rc, uin
   if (btif_av_src_sink_coexist_enabled()) {
     if (p_buf->uuid == AVDT_TSEP_SRC) {
       p_buf->uuid = UUID_SERVCLASS_AUDIO_SOURCE;
-      p_buf->incoming = TRUE;
+      p_buf->is_peer_initiated = true;
     } else if (p_buf->uuid == AVDT_TSEP_SNK) {
       p_buf->uuid = UUID_SERVCLASS_AUDIO_SINK;
-      p_buf->incoming = TRUE;
+      p_buf->is_peer_initiated = true;
     } else {
-      p_buf->incoming = FALSE;
+      p_buf->is_peer_initiated = false;
     }
   }
 

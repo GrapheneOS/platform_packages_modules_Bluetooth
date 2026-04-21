@@ -245,7 +245,7 @@ typedef struct {
   bool use_rc;
   tBTA_AV_RS_RES switch_res;
   uint16_t uuid; /* uuid of initiator */
-  bool incoming; /* peer launch connection */
+  bool is_peer_initiated; /* peer initiated connection */
 } tBTA_AV_API_OPEN;
 
 /* data type for BTA_AV_API_SET_LATENCY_EVT */

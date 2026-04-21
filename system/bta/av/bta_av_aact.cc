@@ -1467,9 +1467,9 @@ void bta_av_disc_results(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
         }
       }
     }
-    log::debug("both_enable={}, uuid_int=0x{:x}, incoming={}", btif_av_both_enable(), uuid_int,
-               p_scb->open_api.incoming);
-    if (btif_av_both_enable() && p_scb->open_api.incoming) {
+    log::debug("both_enable={}, uuid_int=0x{:x}, is_peer_initiated={}", btif_av_both_enable(),
+               uuid_int, p_scb->open_api.is_peer_initiated);
+    if (btif_av_both_enable() && p_scb->open_api.is_peer_initiated) {
       if (uuid_int == UUID_SERVCLASS_AUDIO_SOURCE && num_snks == 0 && num_srcs > 0) {
         p_scb->uuid_int = UUID_SERVCLASS_AUDIO_SINK;
         log::debug("change UUID to 0x{:x}, num_snks={}, num_srcs={}", p_scb->uuid_int, num_snks,
