@@ -198,3 +198,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_merge_optional_codecs_enable_disable_api"
+    namespace: "bluetooth"
+    description: "Merge enable/disableOptionalCodecs with setOptionalCodecsEnabled"
+    bug: "504984773"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
