@@ -235,7 +235,7 @@ void BTA_GATTS_AppDeregister(AppId app_id) {
   gatt_server_interface->AppDeregister(app_id);
 }
 AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const bluetooth::stack::tGATT_CBACK* p_cback, bool eatt_support) {
+                            const bluetooth::stack::AppCallbacks* p_cback, bool eatt_support) {
   log::assert_that(gatt_server_interface != nullptr, "Mock GATT server interface not set!");
   return gatt_server_interface->AppRegister(app_uuid, name, p_cback, eatt_support);
 }

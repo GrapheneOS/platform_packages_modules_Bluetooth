@@ -113,7 +113,7 @@ void BTA_GATTS_Disable(void) {
 }
 
 AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const stack::tGATT_CBACK* p_cback, bool eatt_support) {
+                            const stack::AppCallbacks* p_cback, bool eatt_support) {
   CRASH_IF_NOT_ON_MAIN_THREAD();
   if (!bta_gatts_enabled) {
     bta_gatts_enable();

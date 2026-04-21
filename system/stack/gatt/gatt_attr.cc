@@ -117,7 +117,7 @@ static tGATT_STATUS gatt_sr_read_db_hash(tCONN_ID conn_id, tGATT_VALUE* p_value)
 static tGATT_STATUS gatt_sr_read_cl_supp_feat(tCONN_ID conn_id, tGATT_VALUE* p_value);
 static tGATT_STATUS gatt_sr_write_cl_supp_feat(tCONN_ID conn_id, uint8_t* value, uint16_t len);
 
-static stack::tGATT_CBACK gatt_profile_cback = {
+static stack::AppCallbacks gatt_profile_cback = {
         .p_conn_cb = gatt_connect_cback,
         .p_cmpl_cb = gatt_cl_op_cmpl_cback,
         .p_disc_res_cb = gatt_disc_res_cback,

@@ -169,7 +169,7 @@ struct Ascs::service_impl {
             .mtu_changed_cb = tGATT_REQ_CBACK::do_nothing,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
-    static const stack::tGATT_CBACK ascs_ops = {
+    static const stack::AppCallbacks ascs_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &ascs_req_cb,
     };

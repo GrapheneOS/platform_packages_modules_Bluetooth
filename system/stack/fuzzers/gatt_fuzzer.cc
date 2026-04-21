@@ -162,7 +162,7 @@ static void GattInit() {
   tmp.fill(0x82);
   Uuid app_uuid = Uuid::From128BitBE(tmp);
 
-  stack::tGATT_CBACK gap_cback = {
+  stack::AppCallbacks gap_cback = {
           .p_conn_cb = [](AppId, const RawAddress&, uint16_t conn_id, bool connected,
                           tGATT_DISCONN_REASON, tBT_TRANSPORT) { s_ConnId = conn_id; },
           .p_cmpl_cb = [](uint16_t, tGATTC_OPTYPE, tGATT_STATUS, tGATT_CL_COMPLETE*) {},

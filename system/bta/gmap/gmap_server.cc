@@ -118,7 +118,7 @@ void GmapServer::Initialize(std::bitset<8> UGG_feature) {
           .conf_cb = tGATT_REQ_CBACK::do_nothing,
   };
 
-  static const stack::tGATT_CBACK gmap_ops = {
+  static const stack::AppCallbacks gmap_ops = {
           .p_req_cb = &gmap_req_cb,
   };
 

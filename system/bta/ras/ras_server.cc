@@ -169,7 +169,7 @@ public:
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
 
-    static const stack::tGATT_CBACK ras_ops = {
+    static const stack::AppCallbacks ras_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &ras_p_req_cb,
     };

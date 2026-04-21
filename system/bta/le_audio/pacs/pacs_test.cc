@@ -108,7 +108,7 @@ TEST_F(PacsTestsBase, InstantiateRelease) {
 }
 
 TEST_F(PacsTestsBase, RegisterCallbacks) {
-  const stack::tGATT_CBACK* p_gatt_event_source_cb = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb = nullptr;
   bluetooth::Uuid uuid;
 
   // Check GATT server app registration
@@ -148,7 +148,7 @@ TEST_F(PacsTestsBase, RegisterCallbacksAppRegisterFailsDeathTest) {
 
 class PacsTests : public PacsTestsBase {
 public:
-  const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
   AppId server_if_;
 
@@ -1438,7 +1438,7 @@ TEST_F(PacsRegistrationFailureTests, AddServiceFailsDeathTest) {
 
 class PacsCustomDescriptorTests : public PacsTestsBase {
 protected:
-  const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb_ = nullptr;
   AppId server_if_ = 0xDE;
 
   void SetUp() override {

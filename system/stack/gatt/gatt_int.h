@@ -191,7 +191,7 @@ typedef struct {
 
 typedef struct {
   bluetooth::Uuid app_uuid128;
-  bluetooth::stack::tGATT_CBACK app_cb{};
+  bluetooth::stack::AppCallbacks app_cb{};
   AppId app_id{0}; /* one based */
   bool in_use{false};
   uint8_t listening{0}; /* if adv for all has been enabled */

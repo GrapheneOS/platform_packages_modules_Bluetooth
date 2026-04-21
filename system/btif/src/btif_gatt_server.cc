@@ -289,7 +289,7 @@ static bluetooth::stack::tGATT_REQ_CBACK p_req_cb = {
         .conf_cb = btapp_gatts_conf_cback,
 };
 
-static const stack::tGATT_CBACK btapp_gatts_callbacks = {
+static const stack::AppCallbacks btapp_gatts_callbacks = {
         .p_conn_cb = btapp_gatts_conn_cback,
         .p_req_cb = &p_req_cb,
         .p_congestion_cb = btapp_gatts_congestion_cback,

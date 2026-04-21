@@ -107,7 +107,7 @@ TEST_F(VcsTestBase, InstantiateRelease) {
 }
 
 TEST_F(VcsTestBase, RegisterGattService) {
-  const stack::tGATT_CBACK* p_gatt_event_source_cb = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb = nullptr;
   bluetooth::Uuid uuid;
 
   // Check GATT server app registration
@@ -136,7 +136,7 @@ TEST_F(VcsTestBase, RegisterGattService) {
 
 class VcsTest : public VcsTestBase {
 public:
-  const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
   AppId server_if_;
 

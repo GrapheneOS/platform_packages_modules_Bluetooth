@@ -122,7 +122,7 @@ struct VcsServer::service_impl {
             .mtu_changed_cb = tGATT_REQ_CBACK::do_nothing,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
-    static const stack::tGATT_CBACK vcs_ops = {
+    static const stack::AppCallbacks vcs_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &vcs_req_cb,
     };

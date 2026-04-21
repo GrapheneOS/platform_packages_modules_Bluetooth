@@ -140,7 +140,7 @@ protected:
   }
 
   RawAddress test_address_;
-  const stack::tGATT_CBACK* captured_gatt_callback_ = nullptr;
+  const stack::AppCallbacks* captured_gatt_callback_ = nullptr;
   gatt::MockBtaGattServerInterface mock_gatt_server_interface_;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
   NiceMock<MockCsisClient> mock_csis_client_;

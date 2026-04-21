@@ -585,7 +585,7 @@ void BTA_GATTS_Disable(void);
  *
  ******************************************************************************/
 AppId BTA_GATTS_AppRegister(const bluetooth::Uuid& app_uuid, const std::string& name,
-                            const bluetooth::stack::tGATT_CBACK* p_cback, bool eatt_support);
+                            const bluetooth::stack::AppCallbacks* p_cback, bool eatt_support);
 
 /*******************************************************************************
  *

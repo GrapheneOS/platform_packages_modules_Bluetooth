@@ -91,7 +91,7 @@ static stack::tGATT_REQ_CBACK gap_req_cback = {
         .conf_cb = gap_conf_cback,
 };
 
-stack::tGATT_CBACK gap_cback = {
+stack::AppCallbacks gap_cback = {
         .p_conn_cb = client_connect_cback,
         .p_cmpl_cb = client_cmpl_cback,
         .p_disc_res_cb = nullptr,

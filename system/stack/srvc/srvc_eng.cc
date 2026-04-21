@@ -36,7 +36,7 @@ static void srvc_eng_connect_cback(AppId /* app_id */, const RawAddress& bda, tC
 static void srvc_eng_c_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS status,
                                   tGATT_CL_COMPLETE* p_data);
 
-static stack::tGATT_CBACK srvc_gatt_cback = {
+static stack::AppCallbacks srvc_gatt_cback = {
         .p_conn_cb = srvc_eng_connect_cback,
         .p_cmpl_cb = srvc_eng_c_cmpl_cback,
         .p_disc_res_cb = nullptr,

@@ -147,7 +147,7 @@ AppId BTA_GATTC_AppRegister(const std::string& name, const tBTA_GATTC_CBACK* p_c
     bta_gattc_enable();
   }
 
-  stack::tGATT_CBACK local_gattc_cback = {
+  stack::AppCallbacks local_gattc_cback = {
           .p_conn_cb = bta_gattc_conn_cback,
           .p_cmpl_cb = bta_gattc_cmpl_cback,
           .p_disc_res_cb = bta_gattc_disc_res_cback,

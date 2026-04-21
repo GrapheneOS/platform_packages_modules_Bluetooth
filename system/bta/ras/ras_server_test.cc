@@ -145,7 +145,7 @@ protected:
   std::vector<VendorSpecificCharacteristic> vendor_specific_characteristics_;
   RawAddress test_address_;
   uint16_t test_conn_id_ = 0x0001;
-  const stack::tGATT_CBACK* captured_gatt_callback_ = nullptr;
+  const stack::AppCallbacks* captured_gatt_callback_ = nullptr;
   gatt::MockBtaGattServerInterface mock_gatt_server_interface_;
   NiceMock<bluetooth::manager::MockBtmInterface> btm_interface_;
   MockRasServerCallbacks mock_ras_server_callbacks_;

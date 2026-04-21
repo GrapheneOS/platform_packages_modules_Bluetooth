@@ -105,7 +105,7 @@ TEST_F(AscsTestsBase, InstantiateRelease) {
 }
 
 TEST_F(AscsTestsBase, RegisterCallbacks) {
-  const stack::tGATT_CBACK* p_gatt_event_source_cb = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb = nullptr;
   bluetooth::Uuid uuid;
 
   // Check GATT server app registration
@@ -167,7 +167,7 @@ public:
            }},
   });
 
-  const stack::tGATT_CBACK* p_gatt_event_source_cb_ = nullptr;
+  const stack::AppCallbacks* p_gatt_event_source_cb_ = nullptr;
   std::vector<btgatt_db_element_t> service_db_;
   AppId server_if_;
 

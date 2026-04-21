@@ -168,7 +168,7 @@ struct Pacs::service_impl {
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
 
-    static const stack::tGATT_CBACK pacs_ops = {
+    static const stack::AppCallbacks pacs_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &pacs_callbacks,
     };

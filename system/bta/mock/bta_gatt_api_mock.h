@@ -188,7 +188,7 @@ class BtaGattServerInterface {
 public:
   virtual void Disable() = 0;
   virtual AppId AppRegister(const bluetooth::Uuid& /* app_uuid */, const std::string& /* name */,
-                            const bluetooth::stack::tGATT_CBACK* /* p_cback */,
+                            const bluetooth::stack::AppCallbacks* /* p_cback */,
                             bool /* eatt_support */) = 0;
   virtual void AppDeregister(AppId app_id) = 0;
   virtual tGATT_STATUS AddService(AppId /* app_id */,
@@ -210,7 +210,7 @@ public:
   MOCK_METHOD((void), Disable, ());
   MOCK_METHOD((AppId), AppRegister,
               (const bluetooth::Uuid& uuid, const std::string& name,
-               const bluetooth::stack::tGATT_CBACK* cb, bool eatt_support),
+               const bluetooth::stack::AppCallbacks* cb, bool eatt_support),
               (override));
   MOCK_METHOD((void), AppDeregister, (AppId app_id), (override));
   MOCK_METHOD((tGATT_STATUS), AddService,

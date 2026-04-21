@@ -156,7 +156,7 @@ public:
             .mtu_changed_cb = OnGattMtuChangedStatic,
             .conf_cb = tGATT_REQ_CBACK::do_nothing,
     };
-    static const stack::tGATT_CBACK vap_ops = {
+    static const stack::AppCallbacks vap_ops = {
             .p_conn_cb = OnGattConnStatic,
             .p_req_cb = &vap_req_cb,
     };

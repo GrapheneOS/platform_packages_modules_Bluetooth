@@ -83,7 +83,7 @@ static void appStartIf(AppId app_id) {
  *                  with GATT
  *
  ******************************************************************************/
-AppId appRegister(const Uuid& app_uuid128, const std::string& name, const tGATT_CBACK* p_cb_info,
+AppId appRegister(const Uuid& app_uuid128, const std::string& name, const AppCallbacks* p_cb_info,
                   bool eatt_support) {
   for (auto& [app_id, p_reg] : gatt_cb.cl_rcb_map) {
     if (p_reg->app_uuid128 == app_uuid128) {

@@ -80,7 +80,7 @@ static tGATT_REQ_CBACK ais_req_cback = {
         .conf_cb = ais_conf_cback,
 };
 
-static stack::tGATT_CBACK ais_cback = {
+static stack::AppCallbacks ais_cback = {
         .p_req_cb = &ais_req_cback,
 };
 

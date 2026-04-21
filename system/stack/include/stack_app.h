@@ -97,7 +97,7 @@ typedef struct {
   tGATT_SUBRATE_CHG_CB* p_subrate_chg_cb{nullptr};
   tGATT_CHARACTERISTICS_UNOFFLOADED_CB* p_characteristics_unoffloaded_cb{nullptr};
   tGATT_OFFLOADED_SERVICE_CHG_CB* p_offloaded_service_chg_cb{nullptr};
-} tGATT_CBACK;
+} AppCallbacks;
 
 inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
 
@@ -117,7 +117,7 @@ inline constexpr AppId APP_ID_INVALID = static_cast<AppId>(0);
  *
  ******************************************************************************/
 [[nodiscard]] AppId appRegister(const bluetooth::Uuid& p_app_uuid128, const std::string& name,
-                                const tGATT_CBACK* p_cb_info, bool eatt_support);
+                                const AppCallbacks* p_cb_info, bool eatt_support);
 
 /*******************************************************************************
  *

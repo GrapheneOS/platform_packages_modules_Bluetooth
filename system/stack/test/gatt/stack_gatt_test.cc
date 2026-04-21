@@ -90,7 +90,7 @@ void tGATT_PHY_UPDATE_CB(AppId /*app_id*/, uint16_t /*conn_id*/, uint8_t /*tx_ph
 void tGATT_CONN_UPDATE_CB(AppId /*app_id*/, uint16_t /*conn_id*/, uint16_t /*interval*/,
                           uint16_t /*latency*/, uint16_t /*timeout*/, tGATT_STATUS /*status*/) {}
 
-stack::tGATT_CBACK gatt_callbacks = {
+stack::AppCallbacks gatt_callbacks = {
         .p_conn_cb = tGATT_CONN_CBACK,
         .p_cmpl_cb = tGATT_CMPL_CBACK,
         .p_disc_res_cb = tGATT_DISC_RES_CB,
