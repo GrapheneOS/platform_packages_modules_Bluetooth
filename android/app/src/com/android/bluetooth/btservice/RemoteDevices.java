@@ -1698,6 +1698,14 @@ public class RemoteDevices {
     }
 
     void deviceFoundCallback(byte[] address) {
+        if (!com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
+            deviceFoundCallbackInternal(address);
+            return;
+        }
+        mHandler.post(() -> deviceFoundCallbackInternal(address));
+    }
+
+    private void deviceFoundCallbackInternal(byte[] address) {
         // The device properties are already registered - we can send the intent
         // now
         BluetoothDevice device = getDevice(address);
