@@ -14,7 +14,41 @@
  * limitations under the License.
  */
 
-//! ISO manager traits and event definitions.
+//! High-level abstractions for Bluetooth LE Isochronous (ISO) communication.
+//!
+//! This module defines the traits and data structures used to manage isochronous
+//! resources in LE Audio. It provides a platform-agnostic interface for both
+//! **Connected Isochronous Channels (CIS)** and **Broadcast Isochronous Channels (BIS)**.
+//!
+//! ## Key Concepts
+//!
+//! ### Groups and Streams
+//! ISO resources are organized into groups, which contain one or more streams:
+//! *   **CIG (Connected Isochronous Group)**:
+//!     Contains multiple **CIS (Connected Isochronous Streams)**. These are used for
+//!     point-to-point communication (e.g., Unicast Audio).
+//! *   **BIG (Broadcast Isochronous Group)**:
+//!     Contains multiple **BIS (Broadcast Isochronous Streams)**. These are used for
+//!     one-to-many communication (e.g., Broadcast Audio).
+//!
+//! ### Resource Lifecycle
+//! The [`IsoManager`] trait acts as a factory to create or synchronize to these groups.
+//! Once a group is established, individual streams can be accessed to perform data I/O.
+//!
+//! ### Data Paths
+//! Before audio data can be transmitted or received, a **Data Path** must be configured
+//! for each stream using [`IsoDataStream::setup_iso_data_path`]. This links the Bluetooth
+//! controller's ISO endpoint to a specific host or platform-specific data source/sink
+//! (e.g., HCI, hardware offload).
+//!
+//! ## Architecture
+//!
+//! The traits in this module use an **Entity-Resource** pattern:
+//! 1.  **Manager Entity**: [`IsoManager`] handles allocation and discovery.
+//! 2.  **Group Resources**: [`Cig`], [`BigSource`], and [`BigSync`] handle group-level
+//!     configuration and lifecycle.
+//! 3.  **Stream Resources**: [`Cis`] and [`Bis`] (extending [`IsoDataStream`])
+//!     handle individual stream data transfer and link quality monitoring.
 
 use bluetooth_macros::bt_handle;
 use futures::Stream;

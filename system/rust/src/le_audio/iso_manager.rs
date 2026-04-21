@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 
-//! ISO manager module.
+//! ISO Manager module for LE Audio.
+//!
+//! This module provides the central management interface for Bluetooth LE Isochronous (ISO)
+//! resources. It facilitates the creation and synchronization of both Unicast (CIG/CIS)
+//! and Broadcast (BIG/BIS) groups, serving as the high-level factory for real-time
+//! audio data transport.
+//!
+//! ## Core Architecture
+//!
+//! *   [`traits`]: High-level abstractions and handle definitions for ISO communication.
+//! *   [`manager`]: Concrete implementation that interfaces with the native Bluetooth stack.
 
 mod ffi;
 pub mod manager;

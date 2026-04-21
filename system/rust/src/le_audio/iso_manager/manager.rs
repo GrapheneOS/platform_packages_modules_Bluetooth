@@ -14,7 +14,13 @@
  * limitations under the License.
  */
 
-//! ISO manager implementation.
+//! ISO Manager implementation.
+//!
+//! This module provides the concrete implementation of the ISO Manager, handling the
+//! underlying Bluetooth stack (via FFI shims) to manage Connected Isochronous Groups (CIGs)
+//! and Broadcast Isochronous Groups (BIGs). It translates asynchronous HCI events from
+//! the Bluetooth controller into idiomatic Rust futures and channels for the higher-level
+//! LE Audio service components.
 
 #![allow(dead_code)]
 
