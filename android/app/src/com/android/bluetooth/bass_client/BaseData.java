@@ -36,15 +36,18 @@ record BaseData(Base base) {
         int mPresentationDelay;
         List<BaseSubgroup> mSubgroups = new ArrayList<>();
 
-        void print(String prefix) {
-            Log.v(TAG, prefix + "mPresentationDelay: " + mPresentationDelay + " [us]");
-            Log.v(TAG, prefix + "mSubgroups: [");
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix)
+                    .append("presentationDelay: ")
+                    .append(mPresentationDelay)
+                    .append(" us\n");
+            sb.append(prefix).append("subgroups: [\n");
             if (mSubgroups != null && !mSubgroups.isEmpty()) {
-                mSubgroups.forEach(subgroup -> subgroup.print(prefix + "  "));
+                mSubgroups.forEach(subgroup -> subgroup.dump(sb, prefix + "  "));
             } else {
-                Log.v(TAG, prefix + "  (empty)");
+                sb.append(prefix).append("  (empty)\n");
             }
-            Log.v(TAG, prefix + "]");
+            sb.append(prefix).append("]\n");
         }
     }
 
@@ -55,28 +58,35 @@ record BaseData(Base base) {
         LtvData mLtvData;
         List<BaseBis> mBises = new ArrayList<>();
 
-        void print(String prefix) {
-            Log.v(TAG, prefix + "BaseSubgroup {");
-            Log.v(TAG, prefix + "  mCodecId: " + mCodecId);
-            Log.v(
-                    TAG,
-                    prefix
-                            + "  mCodecSpecificConfiguration: "
-                            + Arrays.toString(mCodecSpecificConfiguration));
-            Log.v(TAG, prefix + "  mMetadata: " + Arrays.toString(mMetadata));
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix).append("BaseSubgroup {\n");
+            sb.append(prefix).append("  codecId: ").append(mCodecId).append("\n");
+            sb.append(prefix)
+                    .append("  codecSpecificConfig: ")
+                    .append(Arrays.toString(mCodecSpecificConfiguration))
+                    .append("\n");
+            sb.append(prefix)
+                    .append("  metadata: ")
+                    .append(Arrays.toString(mMetadata))
+                    .append("\n");
+
             if (Flags.leaudioBroadcastExtendAudioActiveState()) {
                 if (mLtvData != null) {
-                    Log.v(TAG, prefix + "  " + mLtvData.toString());
+                    sb.append(prefix)
+                            .append("  LtvData: ")
+                            .append(mLtvData.toString())
+                            .append("\n");
                 }
             }
-            Log.v(TAG, prefix + "  mBises: [");
+
+            sb.append(prefix).append("  bises: [\n");
             if (mBises != null && !mBises.isEmpty()) {
-                mBises.forEach(bis -> bis.print(prefix + "    "));
+                mBises.forEach(bis -> bis.dump(sb, prefix + "    "));
             } else {
-                Log.v(TAG, prefix + "    (empty)");
+                sb.append(prefix).append("    (empty)\n");
             }
-            Log.v(TAG, prefix + "  ]");
-            Log.v(TAG, prefix + "}");
+            sb.append(prefix).append("  ]\n");
+            sb.append(prefix).append("}\n");
         }
     }
 
@@ -84,15 +94,14 @@ record BaseData(Base base) {
         int mIndex;
         byte[] mCodecSpecificConfiguration;
 
-        void print(String prefix) {
-            Log.v(TAG, prefix + "BaseBis {");
-            Log.v(TAG, prefix + "  mIndex: " + mIndex);
-            Log.v(
-                    TAG,
-                    prefix
-                            + "  mCodecSpecificConfiguration: "
-                            + Arrays.toString(mCodecSpecificConfiguration));
-            Log.v(TAG, prefix + "}");
+        void dump(StringBuilder sb, String prefix) {
+            sb.append(prefix).append("BaseBis {\n");
+            sb.append(prefix).append("  index: ").append(mIndex).append("\n");
+            sb.append(prefix)
+                    .append("  codecSpecificConfig: ")
+                    .append(Arrays.toString(mCodecSpecificConfiguration))
+                    .append("\n");
+            sb.append(prefix).append("}\n");
         }
     }
 
@@ -234,6 +243,10 @@ record BaseData(Base base) {
     }
 
     void print() {
-        base.print("- ");
+        StringBuilder sb = new StringBuilder();
+        sb.append("BaseData {\n");
+        base.dump(sb, "  ");
+        sb.append("}");
+        Log.v(TAG, sb.toString());
     }
 }
