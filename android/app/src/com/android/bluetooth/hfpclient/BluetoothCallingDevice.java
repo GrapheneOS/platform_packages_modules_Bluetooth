@@ -227,7 +227,7 @@ class BluetoothCallingDevice {
     synchronized void handleCall(HfpClientCall call) {
         debug("handleCall(call=" + call + ")");
 
-        BluetoothConnection connection = findConnectionKey(call);
+        BluetoothConnection connection = mConnections.get(call.getUUID());
 
         // We need to have special handling for calls that mysteriously convert from
         // DISCONNECTING -> ACTIVE/INCOMING state. This can happen for PTS (b/31159015).
@@ -274,12 +274,6 @@ class BluetoothCallingDevice {
         }
 
         updateConferenceableConnections();
-    }
-
-    /** Find the connection object associated with the given call object, if present */
-    private synchronized BluetoothConnection findConnectionKey(HfpClientCall call) {
-        debug("findConnectionKey local key set " + mConnections.toString());
-        return mConnections.get(call.getUUID());
     }
 
     /** Disconnect all calls and conferences */
