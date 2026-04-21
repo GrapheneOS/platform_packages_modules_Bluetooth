@@ -38,6 +38,7 @@ import android.os.Build;
 
 import com.android.bluetooth.PermissionUtil;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder;
 
 import java.util.Collections;
@@ -261,7 +262,12 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
         if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
-        service.enableOptionalCodecs(device);
+
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            service.setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED);
+        } else {
+            service.enableOptionalCodecs(device);
+        }
     }
 
     @Override
@@ -274,7 +280,12 @@ class A2dpServiceBinder extends IBluetoothA2dp.Stub implements IProfileServiceBi
         if (callerTargetSdk(mService, source, Build.VERSION_CODES.TIRAMISU)) {
             service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
         }
-        service.disableOptionalCodecs(device);
+
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            service.setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED);
+        } else {
+            service.disableOptionalCodecs(device);
+        }
     }
 
     @Override

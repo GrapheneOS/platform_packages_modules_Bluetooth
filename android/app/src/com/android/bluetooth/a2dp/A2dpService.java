@@ -802,7 +802,7 @@ public class A2dpService extends ConnectableProfile {
     }
 
     /**
-     * Sets the optional codecs to be set to the passed in value
+     * Save the optional codecs status for device in storage and reconfigure codec config.
      *
      * @param device is the remote bluetooth device
      * @param value is the new status for the optional codecs.
@@ -810,6 +810,16 @@ public class A2dpService extends ConnectableProfile {
     public void setOptionalCodecsEnabled(
             BluetoothDevice device, @OptionalCodecsPreferenceStatus int value) {
         getStorage().setA2dpOptionalCodecsEnabled(device, value);
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            switch (value) {
+                case BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED -> enableOptionalCodecs(device);
+                case BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED -> disableOptionalCodecs(device);
+                // OPTIONAL_CODECS_PREF_UNKNOWN Enable optional codec by default.
+                default -> {
+                    enableOptionalCodecs(device);
+                }
+            }
+        }
     }
 
     /**
@@ -1247,13 +1257,19 @@ public class A2dpService extends ConnectableProfile {
         }
         if (supportsOptional) {
             int enabled = getOptionalCodecsEnabled(device);
-            switch (enabled) {
-                case BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED -> enableOptionalCodecs(device);
-                case BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED -> disableOptionalCodecs(device);
-                // OPTIONAL_CODECS_PREF_UNKNOWN Enable optional codec by default.
-                default -> {
-                    setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED);
-                    enableOptionalCodecs(device);
+            if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+                setOptionalCodecsEnabled(device, enabled);
+            } else {
+                switch (enabled) {
+                    case BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED -> enableOptionalCodecs(device);
+                    case BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED ->
+                            disableOptionalCodecs(device);
+                    // OPTIONAL_CODECS_PREF_UNKNOWN Enable optional codec by default.
+                    default -> {
+                        setOptionalCodecsEnabled(
+                                device, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED);
+                        enableOptionalCodecs(device);
+                    }
                 }
             }
         }
