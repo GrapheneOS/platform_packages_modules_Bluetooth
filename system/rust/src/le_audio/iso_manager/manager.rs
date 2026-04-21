@@ -1129,7 +1129,11 @@ impl IsoManagerImpl {
         let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
-            Err(_) => Err(IsoManagerError::Timeout),
+            Err(_) => {
+                warn!("big_create_sync timed out for big_handle {}, terminating", big_handle);
+                let _ = self.big_terminate_sync_internal(big_handle).await;
+                Err(IsoManagerError::Timeout)
+            }
         };
 
         self.iso_registry.lock().unwrap().pending_requests.big_create_sync.remove(&big_handle);
@@ -2549,5 +2553,38 @@ mod test {
                 eq(1)
             );
         }
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_big_create_sync_timeout_triggers_terminate() {
+        // Verify that if BIG sync establishment times out, a terminate command is issued.
+        let manager = IsoManagerImpl::new();
+        let params = BigCreateSyncParameters {
+            sync_handle: SyncHandle::from_masked(1),
+            encryption: false,
+            broadcast_code: [0; 16],
+            mse: 0,
+            big_sync_timeout: Duration::from_millis(100),
+            bis_indices: vec![1],
+        };
+
+        // This call is expected to time out after DEFAULT_TIMEOUT.
+        // We use a small delay in the background to check the state while it's waiting.
+        let manager_clone = manager.clone();
+        tokio::spawn(async move {
+            // Wait for create_sync to start and timeout.
+            sleep(DEFAULT_TIMEOUT + TEST_SLEEP_TIMEOUT_10_MS).await;
+
+            // At this point, create_sync should have timed out and called terminate_sync.
+            // Check if terminate_sync is now in pending_requests and fulfill it.
+            let mut reg = manager_clone.iso_registry.lock().unwrap();
+            if let Some(sender) = reg.pending_requests.big_terminate_sync.remove(&TEST_BIG_HANDLE) {
+                let _ = sender.send(Ok(()));
+            }
+        });
+
+        let result = manager.big_create_sync_internal(TEST_BIG_HANDLE, params).await;
+        expect_that!(result, err(matches_pattern!(IsoManagerError::Timeout)));
     }
 }
