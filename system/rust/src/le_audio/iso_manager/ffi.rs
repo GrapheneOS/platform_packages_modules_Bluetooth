@@ -755,31 +755,35 @@ mod test {
     use crate::le_audio::iso_manager::traits::IsoDataPacket;
 
     const TEST_TIMEOUT: Duration = Duration::from_secs(1);
+    const TEST_ISO_CONN_HANDLE_1: IsoConnectionHandle = IsoConnectionHandle::from_masked(1);
+    const TEST_ISO_CONN_HANDLE_2: IsoConnectionHandle = IsoConnectionHandle::from_masked(2);
+    const TEST_CIG_ID: CigId = CigId::from_masked(1);
+    const TEST_BIG_HANDLE: BigHandle = BigHandle::from_masked(1);
     const SUBSCRIBER_EVENT_BUFFER: usize = 10;
 
     #[googletest::test]
     #[tokio::test]
     async fn test_on_create_cig_cmpl_fulfills_pending_request_on_success() {
         // Verify that when a CIG is successfully created, the manager fulfills the pending
-        // request with the appropriate completion event containing the allocated connection handles.
+        // request with the appropriate completion event containing the allocated connection
+        // handles.
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.create_cig.insert(cig_id, sender);
+        iso_registry.lock().unwrap().pending_requests.create_cig.insert(TEST_CIG_ID, sender);
 
-        callbacks.on_create_cig_cmpl(HciStatus::Success.into(), cig_id.into(), vec![10, 11]);
+        callbacks.on_create_cig_cmpl(
+            HciStatus::Success.into(),
+            TEST_CIG_ID.into(),
+            vec![TEST_ISO_CONN_HANDLE_1.into(), TEST_ISO_CONN_HANDLE_2.into()],
+        );
 
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(CreateCigCmplEvent {
-                cig_id: eq(&cig_id),
-                cis_conn_handles: eq(&vec![
-                    IsoConnectionHandle::try_from(10).unwrap(),
-                    IsoConnectionHandle::try_from(11).unwrap()
-                ]),
+                cig_id: eq(&TEST_CIG_ID),
+                cis_conn_handles: eq(&vec![TEST_ISO_CONN_HANDLE_1, TEST_ISO_CONN_HANDLE_2]),
             })))
         );
     }
@@ -792,12 +796,10 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(2).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.remove_cig.insert(cig_id, sender);
+        iso_registry.lock().unwrap().pending_requests.remove_cig.insert(TEST_CIG_ID, sender);
 
-        callbacks.on_remove_cig_cmpl(HciStatus::Success.into(), cig_id.into());
+        callbacks.on_remove_cig_cmpl(HciStatus::Success.into(), TEST_CIG_ID.into());
 
         expect_that!(receiver.await, ok(ok(anything())));
     }
@@ -810,16 +812,18 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(100).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.create_cis.insert(cis_conn_handle, sender);
+        iso_registry
+            .lock()
+            .unwrap()
+            .pending_requests
+            .create_cis
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_cis_established(
             HciStatus::Success.into(),
-            cig_id.into(),
-            cis_conn_handle.into(),
+            TEST_CIG_ID.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
             1000,
             1100,
             2000,
@@ -839,8 +843,8 @@ mod test {
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(&CisEstablishedEvent {
-                cig_id: eq(cig_id),
-                cis_conn_handle: eq(cis_conn_handle),
+                cig_id: eq(TEST_CIG_ID),
+                cis_conn_handle: eq(TEST_ISO_CONN_HANDLE_1),
                 cig_sync_delay: eq(1000),
                 cis_sync_delay: eq(1100),
                 transport_latency_c_to_p: eq(2000),
@@ -867,29 +871,26 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(100).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .disconnect_cis
-            .insert(cis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_cis_disconnected(
             HciStatus::RemoteUserTerminatedConnection.into(),
-            cig_id.into(),
-            cis_conn_handle.into(),
+            TEST_CIG_ID.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
         );
 
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(&CisDisconnectedEvent {
                 reason: eq(HciStatus::RemoteUserTerminatedConnection),
-                cig_id: eq(cig_id),
-                cis_conn_handle: eq(cis_conn_handle),
+                cig_id: eq(TEST_CIG_ID),
+                cis_conn_handle: eq(TEST_ISO_CONN_HANDLE_1),
             })))
         );
     }
@@ -902,12 +903,9 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(100).unwrap();
-
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(SUBSCRIBER_EVENT_BUFFER);
         let cis_inner = Arc::new(CisInner {
-            conn_handle: cis_conn_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Weak::new(),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
@@ -915,7 +913,7 @@ mod test {
         });
 
         iso_registry.lock().unwrap().cis.insert(
-            cis_conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             CisState {
                 data_subscribers: vec![subscriber_sender],
                 inner: Arc::downgrade(&cis_inner),
@@ -924,7 +922,13 @@ mod test {
         );
 
         let data = vec![0x01, 0x02, 0x03, 0x04];
-        callbacks.on_cis_data_available(cig_id.into(), cis_conn_handle.into(), 1234, 56, &data);
+        callbacks.on_cis_data_available(
+            TEST_CIG_ID.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            1234,
+            56,
+            &data,
+        );
 
         expect_that!(
             time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
@@ -944,21 +948,18 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(100).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .setup_iso_data_path
-            .insert(cis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_setup_iso_data_path_cig(
             HciStatus::Success.into(),
-            cis_conn_handle.into(),
-            cig_id.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            TEST_CIG_ID.into(),
         );
 
         expect_that!(receiver.await, ok(ok(anything())));
@@ -972,21 +973,18 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(100).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .remove_iso_data_path
-            .insert(cis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_remove_iso_data_path_cig(
             HciStatus::Success.into(),
-            cis_conn_handle.into(),
-            cig_id.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            TEST_CIG_ID.into(),
         );
 
         expect_that!(receiver.await, ok(ok(anything())));
@@ -1000,20 +998,17 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoCigCallbacks::new(iso_registry.clone());
 
-        let cig_id = CigId::try_from(1).unwrap();
-        let cis_conn_handle = IsoConnectionHandle::try_from(200).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .read_iso_link_quality
-            .insert(cis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_iso_link_quality_read(
-            cis_conn_handle.into(),
-            cig_id.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            TEST_CIG_ID.into(),
             10,
             20,
             30,
@@ -1045,14 +1040,12 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.create_big.insert(big_handle, sender);
+        iso_registry.lock().unwrap().pending_requests.create_big.insert(TEST_BIG_HANDLE, sender);
 
         callbacks.on_create_big_cmpl(
             HciStatus::Success.into(),
-            big_handle.into(),
+            TEST_BIG_HANDLE.into(),
             1000,
             2000,
             1,
@@ -1062,13 +1055,13 @@ mod test {
             1,
             128,
             10,
-            vec![200, 201],
+            vec![TEST_ISO_CONN_HANDLE_1.into(), TEST_ISO_CONN_HANDLE_2.into()],
         );
 
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(CreateBigCmplEvent {
-                big_handle: eq(&big_handle),
+                big_handle: eq(&TEST_BIG_HANDLE),
                 big_sync_delay: eq(&1000),
                 transport_latency_big: eq(&2000),
                 phy: eq(&1),
@@ -1078,10 +1071,7 @@ mod test {
                 irc: eq(&1),
                 max_pdu: eq(&128),
                 iso_interval: eq(&10),
-                bis_conn_handles: eq(&vec![
-                    IsoConnectionHandle::try_from(200).unwrap(),
-                    IsoConnectionHandle::try_from(201).unwrap()
-                ]),
+                bis_conn_handles: eq(&vec![TEST_ISO_CONN_HANDLE_1, TEST_ISO_CONN_HANDLE_2]),
             })))
         );
     }
@@ -1094,12 +1084,10 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.terminate_big.insert(big_handle, sender);
+        iso_registry.lock().unwrap().pending_requests.terminate_big.insert(TEST_BIG_HANDLE, sender);
 
-        callbacks.on_terminate_big_cmpl(1, HciStatus::Success.into());
+        callbacks.on_terminate_big_cmpl(TEST_BIG_HANDLE.into(), HciStatus::Success.into());
 
         expect_that!(receiver.await, ok(ok(anything())));
     }
@@ -1112,14 +1100,17 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.big_create_sync.insert(big_handle, sender);
+        iso_registry
+            .lock()
+            .unwrap()
+            .pending_requests
+            .big_create_sync
+            .insert(TEST_BIG_HANDLE, sender);
 
         callbacks.on_big_sync_established(
             HciStatus::Success.into(),
-            big_handle.into(),
+            TEST_BIG_HANDLE.into(),
             2000,
             2,
             1,
@@ -1127,13 +1118,13 @@ mod test {
             1,
             128,
             10,
-            vec![15, 16],
+            vec![TEST_ISO_CONN_HANDLE_1.into(), TEST_ISO_CONN_HANDLE_2.into()],
         );
 
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(BigSyncEstablishedEvent {
-                big_handle: eq(&big_handle),
+                big_handle: eq(&TEST_BIG_HANDLE),
                 transport_latency_big: eq(&2000),
                 nse: eq(&2),
                 bn: eq(&1),
@@ -1141,10 +1132,7 @@ mod test {
                 irc: eq(&1),
                 max_pdu: eq(&128),
                 iso_interval: eq(&10),
-                bis_conn_handles: eq(&vec![
-                    IsoConnectionHandle::try_from(15).unwrap(),
-                    IsoConnectionHandle::try_from(16).unwrap()
-                ]),
+                bis_conn_handles: eq(&vec![TEST_ISO_CONN_HANDLE_1, TEST_ISO_CONN_HANDLE_2]),
             })))
         );
     }
@@ -1157,11 +1145,9 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-
         let (lost_sender, mut lost_receiver) = broadcast::channel(SUBSCRIBER_EVENT_BUFFER);
         let big_inner = Arc::new(BigInner {
-            big_handle,
+            big_handle: TEST_BIG_HANDLE,
             manager: Weak::new(),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -1171,12 +1157,14 @@ mod test {
         });
 
         iso_registry.lock().unwrap().bigs.insert(
-            big_handle,
+            TEST_BIG_HANDLE,
             BigState { lost_sender: Some(lost_sender), inner: Arc::downgrade(&big_inner) },
         );
 
-        callbacks
-            .on_big_sync_lost(big_handle.into(), HciStatus::ConnectionFailedEstablishment.into());
+        callbacks.on_big_sync_lost(
+            TEST_BIG_HANDLE.into(),
+            HciStatus::ConnectionFailedEstablishment.into(),
+        );
 
         expect_that!(
             time::timeout(TEST_TIMEOUT, lost_receiver.recv()).await,
@@ -1192,12 +1180,15 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-
         let (sender, receiver) = oneshot::channel();
-        iso_registry.lock().unwrap().pending_requests.big_terminate_sync.insert(big_handle, sender);
+        iso_registry
+            .lock()
+            .unwrap()
+            .pending_requests
+            .big_terminate_sync
+            .insert(TEST_BIG_HANDLE, sender);
 
-        callbacks.on_big_terminate_sync_cmpl(HciStatus::Success.into(), big_handle.into());
+        callbacks.on_big_terminate_sync_cmpl(HciStatus::Success.into(), TEST_BIG_HANDLE.into());
 
         expect_that!(receiver.await, ok(ok(anything())));
     }
@@ -1210,17 +1201,20 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-        let bis_conn_handle = IsoConnectionHandle::try_from(200).unwrap();
-
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(SUBSCRIBER_EVENT_BUFFER);
         iso_registry.lock().unwrap().bis.insert(
-            bis_conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             BisState { data_subscribers: vec![subscriber_sender], inner: Weak::new() },
         );
 
         let data = vec![0xAA, 0xBB, 0xCC, 0xDD];
-        callbacks.on_bis_data_available(big_handle.into(), bis_conn_handle.into(), 5678, 99, &data);
+        callbacks.on_bis_data_available(
+            TEST_BIG_HANDLE.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            5678,
+            99,
+            &data,
+        );
 
         expect_that!(
             time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
@@ -1240,21 +1234,18 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-        let bis_conn_handle = IsoConnectionHandle::try_from(200).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .setup_iso_data_path
-            .insert(bis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_setup_iso_data_path_big(
             HciStatus::Success.into(),
-            bis_conn_handle.into(),
-            big_handle.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            TEST_BIG_HANDLE.into(),
         );
 
         expect_that!(receiver.await, ok(ok(anything())));
@@ -1268,21 +1259,18 @@ mod test {
         let iso_registry = Arc::new(Mutex::new(IsoRegistry::default()));
         let callbacks = IsoBigCallbacks::new(iso_registry.clone());
 
-        let big_handle = BigHandle::try_from(1).unwrap();
-        let bis_conn_handle = IsoConnectionHandle::try_from(200).unwrap();
-
         let (sender, receiver) = oneshot::channel();
         iso_registry
             .lock()
             .unwrap()
             .pending_requests
             .remove_iso_data_path
-            .insert(bis_conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         callbacks.on_remove_iso_data_path_big(
             HciStatus::Success.into(),
-            bis_conn_handle.into(),
-            big_handle.into(),
+            TEST_ISO_CONN_HANDLE_1.into(),
+            TEST_BIG_HANDLE.into(),
         );
 
         expect_that!(receiver.await, ok(ok(anything())));
