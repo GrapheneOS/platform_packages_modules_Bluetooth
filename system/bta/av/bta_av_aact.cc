@@ -1062,15 +1062,42 @@ void bta_av_security_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 }
 
-/*******************************************************************************
+/**
+ * Processes the application's response to an incoming AVDTP Set Configuration request.
  *
- * Function         bta_av_setconfig_rsp
+ * Role and Intention:
+ * This function is part of the Acceptor (ACP) flow. When a peer device proposes a
+ * stream configuration (codec, CP, etc.), the BTA layer asks the application or
+ * profile for approval. This function handles the result of that inquiry,
+ * communicating the final configuration status back to the peer via the AVDTP stack.
  *
- * Description      setconfig is OK
+ * Logic:
+ * 1. Matches the provided AVDTP handle to a local Stream Endpoint (SEP) and
+ *    synchronizes the internal SCB indices.
+ * 2. If the configuration is successful and the local role is a Sink, it notifies
+ *    the upper-layer Sink callback (via BTA_AV_SINK_MEDIA_CFG_EVT) with the
+ *    negotiated codec parameters.
+ * 3. Dispatches the actual AVDT_ConfigRsp to the stack to inform the peer of
+ *    success or failure (with appropriate error codes and categories).
+ * 4. On success:
+ *    - Transitions the SCB state to wait for peer capabilities discovery.
+ *    - Updates the AVDTP protocol version if delay reporting was negotiated.
+ *    - Sets the intended local role UUID (Source vs. Sink) for consistency.
+ *    - Triggers an AVDTP Discover request to the peer unless suppressed by
+ *      interoperability (IOP) workarounds.
+ *    - Starts the accept_open_timer to guard against peer inactivity during the
+ *      subsequent stream-open phase.
  *
- * Returns          void
+ * Application Notifications:
+ * - Sends BTA_AV_SINK_MEDIA_CFG_EVT to the Sink application if the local device
+ *   successfully accepts a configuration as a Sink.
  *
- ******************************************************************************/
+ * @param p_scb  Pointer to the Stream Control Block.
+ * @param p_data Pointer to the event data containing the configuration result
+ *               from the application (ci_setconfig).
+ *
+ * @return void
+ */
 void bta_av_setconfig_rsp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t avdt_handle = p_data->ci_setconfig.avdt_handle;
   tAVDT_TSEP local_sep;
@@ -1390,17 +1417,32 @@ void bta_av_sdp_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 }
 
-/*******************************************************************************
+/**
+ * General handler for AVDTP discovery results, typically used in the Initiator role.
  *
- * Function         bta_av_disc_results
+ * Role and Intention:
+ * This function processes the list of Stream Endpoints (SEPs) returned by a peer device.
+ * It is responsible for identifying compatible services and, in coexistence scenarios,
+ * dynamically adapting the local role (Source vs. Sink) to match the peer's capabilities.
  *
- * Description      Handle the AVDTP discover results.  Search through the
- *                  results and find the first available stream, and get
- *                  its capabilities.
+ * Logic:
+ * 1. Counts peer Sink and Source endpoints that match the local media type.
+ * 2. If Source/Sink coexistence is enabled:
+ *    - It independently tracks both peer roles.
+ *    - If the connection was peer-initiated, it may "swap" the local uuid_int (e.g.,
+ *      switching from Source to Sink if the peer only supports Source).
+ * 3. If coexistence is disabled:
+ *    - It only counts peer endpoints that are compatible with the current local role
+ *      (e.g., if local is Source, it only increments num_snks).
+ * 4. Triggers the next phase of the state machine (Get Capabilities) if SEPs were found.
  *
- * Returns          void
+ * Application Notifications:
+ * Reports discovery summary to the application via the disc_res() callout, passing
+ * the (potentially modified) intended local UUID.
  *
- ******************************************************************************/
+ * @param p_scb  Pointer to the Stream Control Block.
+ * @param p_data Pointer to the event data containing discovery confirmation.
+ */
 void bta_av_disc_results(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t num_snks = 0, num_srcs = 0, i;
   /* our uuid in case we initiate connection */
@@ -1474,17 +1516,29 @@ void bta_av_disc_results(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   }
 }
 
-/*******************************************************************************
+/**
+ * Specialized handler for AVDTP discovery results when acting as an Acceptor.
  *
- * Function         bta_av_disc_res_as_acp
+ * Role and Intention:
+ * Used when the local device has accepted a signaling connection. It operates under
+ * the assumption that the local device will function as an Audio Source and specifically
+ * searches for compatible Sink endpoints on the peer.
  *
- * Description      Handle the AVDTP discover results.  Search through the
- *                  results and find the first available stream, and get
- *                  its capabilities.
+ * Logic:
+ * 1. Iterates through peer SEPs looking exclusively for Sink types (AVDT_TSEP_SNK).
+ * 2. For each matching peer Sink, it explicitly resets the 'in_use' flag to false,
+ *    effectively claiming availability for the accepted session.
+ * 3. Hardcodes the count of peer Sources to zero, as it does not intend to
+ *    support a local Sink role in this context.
+ * 4. Triggers the next phase of the state machine (Get Capabilities) if SEPs were found.
  *
- * Returns          void
+ * Application Notifications:
+ * Reports discovery results to the application via the disc_res() callout, explicitly
+ * hardcoding the local role as UUID_SERVCLASS_AUDIO_SOURCE.
  *
- ******************************************************************************/
+ * @param p_scb  Pointer to the Stream Control Block.
+ * @param p_data Pointer to the event data containing discovery confirmation.
+ */
 void bta_av_disc_res_as_acp(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t num_snks = 0, i;
 
