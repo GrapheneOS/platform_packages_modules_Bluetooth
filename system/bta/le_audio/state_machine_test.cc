@@ -201,7 +201,9 @@ public:
               (int group_id, StateMachineInvalidStatus invalid_status), (override));
   MOCK_METHOD((void), OnIsoConfigurationUpdateCompleted, (int group_id), (override));
   MOCK_METHOD((void), OnActiveConfigUpdatedWithUpdatePacketSeqNum,
-              (int group_id, uint16_t update_packet_sequence_number), (override));
+              (int group_id, uint16_t update_packet_sequence_number,
+               std::optional<types::BidirectionalPair<uint16_t>> updated_sdu),
+              (override));
 };
 // clang-format on
 

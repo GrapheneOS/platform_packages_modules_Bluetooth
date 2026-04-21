@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "device_groups.h"
@@ -86,8 +87,9 @@ public:
     virtual uint8_t OnGetEnabledDirections(int group_id) = 0;
     virtual void OnStateMachineInvalidStatusCb(int group_id,
                                                StateMachineInvalidStatus invalid_state) = 0;
-    virtual void OnActiveConfigUpdatedWithUpdatePacketSeqNum(int group_id,
-                                                   uint16_t update_packet_sequence_number) = 0;
+    virtual void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+            int group_id, uint16_t update_packet_sequence_number,
+            std::optional<types::BidirectionalPair<uint16_t>> updated_sdu = std::nullopt) = 0;
     virtual void OnIsoConfigurationUpdateCompleted(int group_id) = 0;
   };
 

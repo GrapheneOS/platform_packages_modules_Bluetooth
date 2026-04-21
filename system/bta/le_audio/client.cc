@@ -7236,7 +7236,8 @@ public:
   }
 
   void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-          int group_id, uint16_t update_packet_sequence_number) {
+          int group_id, uint16_t update_packet_sequence_number,
+          std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu) {
     bool is_active_group_operation =
             (group_id == active_group_id_ || active_group_id_ == bluetooth::groups::kGroupUnknown);
 
@@ -7252,22 +7253,26 @@ public:
       return;
     }
 
-    log::info(
-            "group_id: {}, audio_sender_state {}, audio_receiver_state {}, "
-            "is_active_group_operation {}. Update config to HAL",
-            group_id, bluetooth::common::ToString(audio_sender_state_),
-            bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
+    log::info("group_id: {}, update_packet_sequence_number: {}", group_id,
+              update_packet_sequence_number);
+
     group->SetTargetUpdatePacketSequenceNumber(update_packet_sequence_number);
+
+    auto update_receiver = [weak_ptr = weak_factory_.GetWeakPtr()](
+                                   const bluetooth::le_audio::stream_config& config,
+                                   uint8_t remote_direction) {
+      if (weak_ptr) {
+        weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+      }
+    };
+
+    // NOTE: We currently only propagate ABR/IPU updates to the HAL for the Sink (downlink)
+    // direction, as dynamic parameter updates are primarily supported/required for the
+    // playback path in the ADSP offload implementation.
     CodecManager::GetInstance()->UpdateActiveAudioConfig(
-            group->stream_conf.stream_params,
-            [weak_ptr = weak_factory_.GetWeakPtr()](
-                    const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
-              if (weak_ptr) {
-                weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
-              }
-            },
+            group->stream_conf.stream_params, update_receiver,
             ::bluetooth::le_audio::types::kLeAudioDirectionSink, true,
-            update_packet_sequence_number);
+            update_packet_sequence_number, updated_sdu);
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {
@@ -7754,15 +7759,18 @@ public:
   }
 
   void OnActiveConfigUpdatedWithUpdatePacketSeqNum(
-          int group_id, uint16_t update_packet_sequence_number) {
+          int group_id, uint16_t update_packet_sequence_number,
+          std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu)
+          override {
     do_in_main_thread(base::BindOnce(
-            [](int group_id, uint16_t update_packet_sequence_number) {
+            [](int group_id, uint16_t update_packet_sequence_number,
+               std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>> updated_sdu) {
               if (instance) {
-                instance->OnActiveConfigUpdatedWithUpdatePacketSeqNum(group_id,
-                                                            update_packet_sequence_number);
+                instance->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
+                        group_id, update_packet_sequence_number, updated_sdu);
               }
             },
-            group_id, update_packet_sequence_number));
+            group_id, update_packet_sequence_number, updated_sdu));
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {

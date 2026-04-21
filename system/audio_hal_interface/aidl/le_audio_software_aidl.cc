@@ -29,6 +29,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "aidl/android/hardware/bluetooth/audio/ConfigurationFlags.h"
 #include "hal_version_manager.h"
 #include "le_audio_utils.h"
 
@@ -41,6 +42,7 @@ using ::aidl::android::hardware::bluetooth::audio::AudioConfiguration;
 using ::aidl::android::hardware::bluetooth::audio::AudioLocation;
 using ::aidl::android::hardware::bluetooth::audio::ChannelMode;
 using ::aidl::android::hardware::bluetooth::audio::CodecType;
+using ::aidl::android::hardware::bluetooth::audio::ConfigurationFlags;
 using ::aidl::android::hardware::bluetooth::audio::Lc3Configuration;
 using ::aidl::android::hardware::bluetooth::audio::LeAudioCodecConfiguration;
 using ::aidl::android::hardware::bluetooth::audio::LeAudioConfiguration;
@@ -868,10 +870,25 @@ AudioConfiguration stream_config_to_hal_audio_config(
             .isStreamActive = info.is_stream_active,
     };
 
+    if (offload_config.update_packet_sequence_number !=
+        ::bluetooth::le_audio::kUpdatePacketSequenceNumberUninitialized) {
+      if (!map_entry.flags.has_value()) {
+        map_entry.flags = ConfigurationFlags{.bitmask = 0};
+      }
+      map_entry.flags->bitmask |= ConfigurationFlags::ISO_PARAMETER_UPDATE;
+      if (offload_config.is_abr) {
+        map_entry.flags->bitmask |= ConfigurationFlags::ADAPTER_BIT_RATE;
+      }
+    }
+
     // Add the additional codec extensibility data fields
     if (IsUsingCodecExtensibility()) {
+      auto modified_codec_config = info.codec_config;
+      modified_codec_config.params.Add(
+              ::bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame,
+              offload_config.octets_per_codec_frame);
       map_entry.aseConfiguration = GetAidlLeAudioAseConfigurationFromStackFormat(
-              info.codec_config, info.target_latency, info.target_phy, info.metadata);
+              modified_codec_config, info.target_latency, info.target_phy, info.metadata);
       map_entry.bluetoothDeviceAddress = aidl_device_address;
     }
 

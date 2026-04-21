@@ -10103,12 +10103,14 @@ TEST_F(UnicastTestCsis, UpdateActiveAudioConfigForLocalSinkSource) {
   EXPECT_CALL(*mock_codec_manager_, UpdateSelectedCodecConfig(_)).Times(1);
 
   /* Expect one update per direction - 2 in total for voice communication usage */
-  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _))
+  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _, _))
           .WillRepeatedly([&](const types::BidirectionalPair<stream_parameters>& stream_params,
                               std::function<void(const stream_config& config, uint8_t direction)>
                                       update_receiver,
                               uint8_t directions_to_update, bool /* force_update*/,
-                              uint16_t /*update_packet_sequence_number*/) {
+                              uint16_t /*update_packet_sequence_number*/,
+                              std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>>
+                              /*updated_sdu*/) {
             bluetooth::le_audio::stream_config unicast_cfg;
             if ((directions_to_update & bluetooth::le_audio::types::kLeAudioDirectionSink) &&
                 stream_params.sink.stream_config.peer_delay_ms != 0) {
@@ -10157,12 +10159,14 @@ TEST_F(UnicastTestCsis, UpdateActiveAudioConfigForLocalSinkSourceLateJoin) {
   EXPECT_CALL(*mock_codec_manager_, UpdateSelectedCodecConfig(_)).Times(1);
 
   /* Expect one update per direction - 2 in total for voice communication usage */
-  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _))
+  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _, _))
           .WillRepeatedly([&](const types::BidirectionalPair<stream_parameters>& stream_params,
                               std::function<void(const stream_config& config, uint8_t direction)>
                                       update_receiver,
                               uint8_t directions_to_update, bool /* force_update */,
-                              uint16_t /*update_packet_sequence_number*/) {
+                              uint16_t /*update_packet_sequence_number*/,
+                              std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>>
+                              /*updated_sdu*/) {
             bluetooth::le_audio::stream_config unicast_cfg;
             if ((directions_to_update & bluetooth::le_audio::types::kLeAudioDirectionSink) &&
                 stream_params.sink.stream_config.peer_delay_ms != 0) {
@@ -10260,13 +10264,15 @@ TEST_F(UnicastTestCsis, UpdateActiveAudioConfigForLocalSource) {  // First earbu
 
   EXPECT_CALL(*mock_codec_manager_, UpdateSelectedCodecConfig(_)).Times(1);
 
-  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _))
+  EXPECT_CALL(*mock_codec_manager_, UpdateActiveAudioConfig(_, _, _, _, _, _))
           .Times(1)
           .WillOnce([](const types::BidirectionalPair<stream_parameters>& stream_params,
                        std::function<void(const stream_config& config, uint8_t direction)>
                                update_receiver,
                        uint8_t directions_to_update, bool /*force_update*/,
-                       uint16_t /*update_packet_sequence_number*/) {
+                       uint16_t /*update_packet_sequence_number*/,
+                       std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>>
+                       /*updated_sdu*/) {
             bluetooth::le_audio::stream_config unicast_cfg;
             if ((directions_to_update & bluetooth::le_audio::types::kLeAudioDirectionSink) &&
                 stream_params.sink.stream_config.peer_delay_ms != 0) {
@@ -16298,9 +16304,9 @@ TEST_F(UnicastTest, CodecFrameBlocks2) {
                              std::function<void(const stream_config& config, uint8_t direction)>
                              /*updater*/,
                              uint8_t /*directions_to_update*/, bool /* force_update */,
-                             uint16_t /*update_packet_sequence_number*/) {
-                    codec_manager_stream_params = stream_params;
-                  }));
+                             uint16_t /*update_packet_sequence_number*/,
+                             std::optional<bluetooth::le_audio::types::BidirectionalPair<uint16_t>>
+                             /*updated_sdu*/) { codec_manager_stream_params = stream_params; }));
 
   const RawAddress test_address0 = GetTestAddress(0);
   int group_id = bluetooth::groups::kGroupUnknown;

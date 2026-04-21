@@ -444,6 +444,10 @@ static ::bluetooth::le_audio::types::QosConfigSetting GetStackQosConfigSettingFr
     config.max_transport_latency = aidl_qos->maxTransportLatencyMs;
     config.maxSdu = aidl_qos->maxSdu;
     config.retransmission_number = aidl_qos->retransmissionNum;
+    if (aidl_qos->maxSduForAbrCodec.has_value()) {
+      config.max_sdu_for_abr.assign(aidl_qos->maxSduForAbrCodec->begin(),
+                                    aidl_qos->maxSduForAbrCodec->end());
+    }
   }
   config.target_latency = (uint8_t)target_latency;
 

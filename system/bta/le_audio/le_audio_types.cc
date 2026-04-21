@@ -649,6 +649,12 @@ std::ostream& operator<<(std::ostream& os, const ConfigIdEntry& entry) {
   } else {
     os << "INVALID";
   }
+  os << ", config_group_id: ";
+  if (entry.config_group_id == kInvalidConfigGroupId) {
+    os << "INVALID";
+  } else {
+    os << static_cast<int>(entry.config_group_id);
+  }
   os << ", tl_group_id: ";
   if (entry.tl_group_id == kInvalidTlGroupId) {
     os << "INVALID";
