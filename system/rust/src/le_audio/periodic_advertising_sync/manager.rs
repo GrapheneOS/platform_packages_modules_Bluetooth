@@ -23,7 +23,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::timeout;
+use tokio::time;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::le_audio::periodic_advertising_sync::ffi::{
@@ -137,7 +137,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             reg_id,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
             Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
@@ -183,8 +183,6 @@ mod test {
 
     use futures::StreamExt;
     use googletest::prelude::*;
-    use tokio::spawn;
-    use tokio::time::{sleep, timeout};
 
     use crate::Address;
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
@@ -216,14 +214,17 @@ mod test {
 
         // Verify stream1 receives it, stream2 does not
         expect_that!(
-            timeout(DEFAULT_TIMEOUT, stream1.next()).await,
+            time::timeout(DEFAULT_TIMEOUT, stream1.next()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
                     sync_handle: eq(handle1)
                 }
             )))
         );
-        expect_that!(timeout(Duration::from_millis(50), stream2.next()).await, err(anything()));
+        expect_that!(
+            time::timeout(Duration::from_millis(50), stream2.next()).await,
+            err(anything())
+        );
     }
 
     #[googletest::test]
@@ -283,7 +284,7 @@ mod test {
         };
 
         // This will timeout because we don't trigger the FFI callback.
-        let result = timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
         expect_that!(result, ok(err(anything())));
 
         // Verify pending request is removed after timeout.
@@ -302,7 +303,7 @@ mod test {
         let sync_handle = SyncHandle::from_masked(123);
         manager.sync_registry.lock().unwrap().active_handles.insert(sync_handle);
 
-        let result = timeout(DEFAULT_TIMEOUT, manager.stop_sync(sync_handle)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(sync_handle)).await;
         expect_that!(result, ok(ok(anything())));
         expect_that!(manager.sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
     }
@@ -315,7 +316,7 @@ mod test {
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
 
         let result =
-            timeout(DEFAULT_TIMEOUT, manager.stop_sync(SyncHandle::from_masked(123))).await;
+            time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(SyncHandle::from_masked(123))).await;
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::InvalidHandle))));
     }
 
@@ -334,7 +335,7 @@ mod test {
             sync_timeout: Duration::from_secs(2),
         };
 
-        let result = timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
         expect_that!(
             manager.sync_registry.lock().unwrap().pending_requests.start_sync.is_empty(),
@@ -360,15 +361,15 @@ mod test {
         let manager_clone = manager.clone();
         let params_clone = params.clone();
         // Start the first sync in a background task.
-        spawn(async move {
-            let _ = timeout(DEFAULT_TIMEOUT, manager_clone.start_sync(params_clone)).await;
+        tokio::spawn(async move {
+            let _ = time::timeout(DEFAULT_TIMEOUT, manager_clone.start_sync(params_clone)).await;
         });
 
         // Ensure the first task has enough time to acquire the lock and register.
-        sleep(Duration::from_millis(20)).await;
+        time::sleep(Duration::from_millis(20)).await;
 
         // Attempt a second sync with the same broadcast_id.
-        let second_sync_result = timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
+        let second_sync_result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
 
         expect_that!(
             second_sync_result,

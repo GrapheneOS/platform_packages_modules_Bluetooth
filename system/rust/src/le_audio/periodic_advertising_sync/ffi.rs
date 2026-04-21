@@ -238,7 +238,7 @@ mod test {
 
     use std::time::Duration;
     use tokio::sync::{mpsc, oneshot};
-    use tokio::time::timeout;
+    use tokio::time;
 
     const SUBSCRIBER_EVENT_BUFFER: usize = 10;
 
@@ -348,7 +348,7 @@ mod test {
         );
 
         expect_that!(
-            timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(PeriodicAdvertisingSyncEvent::PeriodicAdvertisingReport {
                 sync_handle: eq(&sync_handle),
                 tx_power: eq(&20),
@@ -385,7 +385,7 @@ mod test {
         expect_that!(sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
 
         expect_that!(
-            timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
                     sync_handle: eq(sync_handle)
@@ -416,7 +416,7 @@ mod test {
         callbacks.on_biginfo_advertising_report(88, true);
 
         expect_that!(
-            timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(&PeriodicAdvertisingSyncEvent::BigInfoAdvertisingReport {
                 sync_handle: eq(sync_handle),
                 encryption: eq(true)
