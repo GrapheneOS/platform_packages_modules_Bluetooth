@@ -101,7 +101,7 @@ pub trait LeAudioBroadcastSink: Send + Sync {
     fn join_source(
         &mut self,
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
     ) -> Result<()>;
 
@@ -112,7 +112,7 @@ pub trait LeAudioBroadcastSink: Send + Sync {
     fn update_source(
         &mut self,
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
     ) -> Result<()>;
 }
@@ -148,14 +148,14 @@ mockall::mock! {
         fn join_source(
             &mut self,
             broadcast_id: lea_types::BroadcastId,
-            bis_indices: lea_types::BisIndexMask,
+            bis_index_mask: lea_types::BisIndexMask,
             broadcast_code: Option<lea_types::BroadcastCode>,
         ) -> Result<()>;
         fn leave_source(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()>;
         fn update_source(
             &mut self,
             broadcast_id: lea_types::BroadcastId,
-            bis_indices: lea_types::BisIndexMask,
+            bis_index_mask: lea_types::BisIndexMask,
             broadcast_code: Option<lea_types::BroadcastCode>,
         ) -> Result<()>;
     }

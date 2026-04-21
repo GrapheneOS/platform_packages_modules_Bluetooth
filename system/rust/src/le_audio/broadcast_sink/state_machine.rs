@@ -64,7 +64,7 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
 
     // --- BIG related ---
     JoinSource {
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
@@ -72,7 +72,7 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
     UpdateSource {
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
@@ -288,12 +288,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             StateMachineMessage::PaSyncFailed => self.on_pa_sync_failed().await,
 
             // --- BIG related ---
-            StateMachineMessage::JoinSource { bis_indices, broadcast_code, responder } => {
-                self.on_join_source(bis_indices, broadcast_code, responder).await
+            StateMachineMessage::JoinSource { bis_index_mask, broadcast_code, responder } => {
+                self.on_join_source(bis_index_mask, broadcast_code, responder).await
             }
             StateMachineMessage::LeaveSource { responder } => self.on_leave_source(responder).await,
-            StateMachineMessage::UpdateSource { bis_indices, broadcast_code, responder } => {
-                self.on_update_source(bis_indices, broadcast_code, responder).await
+            StateMachineMessage::UpdateSource { bis_index_mask, broadcast_code, responder } => {
+                self.on_update_source(bis_index_mask, broadcast_code, responder).await
             }
             StateMachineMessage::JoinSourceComplete(big_sync_data) => {
                 self.on_join_source_complete(*big_sync_data).await
@@ -345,30 +345,34 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         reason: lea_types::BroadcastSinkStatusChangedReason,
         conn_handle_to_bis_index: Option<&HashMap<IsoConnectionHandle, u8>>,
     ) {
-        let (num_bis, bis_sync_state) = self
-            .get_synced_metadata()
-            .map(|metadata| {
-                metadata.base.subgroups.iter().flat_map(|subgroup| &subgroup.bis_configs).fold(
-                    (0, lea_types::BisIndexMask::from_bits(0)),
-                    |(max_idx, mut mask), bis| {
-                        let is_synced = conn_handle_to_bis_index
-                            .is_some_and(|map| map.values().any(|&v| v == bis.bis_index));
-                        if is_synced {
-                            mask = mask.with_index(bis.bis_index);
-                        }
-                        (max_idx.max(bis.bis_index), mask)
-                    },
-                )
-            })
-            .unwrap_or_default();
+        let mut subgroup_index = None;
+        let mut bis_sync_state = lea_types::BisIndexMask::from_bits(0);
+
+        if let Some(metadata) = self.get_synced_metadata() {
+            for (idx, subgroup) in metadata.base.subgroups.iter().enumerate() {
+                let mut current_subgroup_mask = lea_types::BisIndexMask::from_bits(0);
+                for bis in &subgroup.bis_configs {
+                    let is_synced = conn_handle_to_bis_index
+                        .is_some_and(|map| map.values().any(|&v| v == bis.bis_index));
+                    if is_synced {
+                        current_subgroup_mask = current_subgroup_mask.with_index(bis.bis_index);
+                    }
+                }
+                if current_subgroup_mask.count() > 0 {
+                    subgroup_index = Some(idx as u8);
+                    bis_sync_state = current_subgroup_mask;
+                    break;
+                }
+            }
+        }
 
         let status = lea_types::BroadcastSinkStatus {
             broadcast_id: self.context.broadcast_id,
             reason,
             pa_sync_state: lea_types::PeriodicAdvertisingSyncState::from(&self.pa_sync_state),
             big_sync_state: lea_types::BigSyncState::from(&self.big_sync_state),
+            subgroup_index,
             bis_sync_state,
-            num_bis,
         };
 
         info!("{self}: notify_status_changed: {status}");
@@ -607,14 +611,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     fn get_pa_sync_data_and_config(
         &self,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
     ) -> Option<(Arc<PaSyncData>, BroadcastConfiguration)> {
         let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
             warn!("{self}: Operation ignored, PA not synced.");
             return None;
         };
 
-        Self::validate_and_get_subgroup_index(&pa_sync_data.broadcast_metadata, bis_indices)
+        Self::validate_and_get_subgroup_index(&pa_sync_data.broadcast_metadata, bis_index_mask)
             .and_then(|idx| {
                 pa_sync_data
                     .broadcast_metadata
@@ -631,7 +635,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_join_source(
         &mut self,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
@@ -644,7 +648,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
-        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_indices) {
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask) {
             Some(res) => res,
             None => {
                 let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
@@ -661,7 +665,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 match Self::task_join_source(
                     context.clone(),
                     pa_sync_data,
-                    bis_indices,
+                    bis_index_mask,
                     broadcast_code,
                     config,
                     &state_name,
@@ -737,7 +741,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_update_source(
         &mut self,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
@@ -750,7 +754,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         };
 
-        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_indices) {
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask) {
             Some(res) => res,
             None => {
                 let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
@@ -769,7 +773,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     context.clone(),
                     last_big_sync_data,
                     pa_sync_data,
-                    bis_indices,
+                    bis_index_mask,
                     broadcast_code,
                     config,
                     &state_name,

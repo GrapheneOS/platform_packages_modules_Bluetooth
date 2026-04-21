@@ -72,14 +72,14 @@ impl LeAudioBroadcastSink for LeAudioBroadcastSinkHandle {
     fn join_source(
         &mut self,
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
     ) -> Result<()> {
         let (response_sender, response_receiver) = sync_mpsc::channel();
         self.send_and_wait(
             WorkerMessage::JoinSource {
                 broadcast_id,
-                bis_indices,
+                bis_index_mask,
                 broadcast_code,
                 responder: response_sender,
             },
@@ -98,14 +98,14 @@ impl LeAudioBroadcastSink for LeAudioBroadcastSinkHandle {
     fn update_source(
         &mut self,
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
     ) -> Result<()> {
         let (response_sender, response_receiver) = sync_mpsc::channel();
         self.send_and_wait(
             WorkerMessage::UpdateSource {
                 broadcast_id,
-                bis_indices,
+                bis_index_mask,
                 broadcast_code,
                 responder: response_sender,
             },
@@ -226,7 +226,7 @@ mod test {
             message,
             some(matches_pattern!(WorkerMessage::JoinSource {
                 broadcast_id: eq(&TEST_BROADCAST_ID),
-                bis_indices: eq(&TEST_BIS_INDICES),
+                bis_index_mask: eq(&TEST_BIS_INDICES),
                 broadcast_code: some(eq(&broadcast_code)),
                 ..
             }))
@@ -255,7 +255,7 @@ mod test {
             message,
             some(matches_pattern!(WorkerMessage::JoinSource {
                 broadcast_id: eq(&TEST_BROADCAST_ID),
-                bis_indices: eq(&TEST_BIS_INDICES),
+                bis_index_mask: eq(&TEST_BIS_INDICES),
                 broadcast_code: none(),
                 ..
             }))
@@ -312,7 +312,7 @@ mod test {
             message,
             some(matches_pattern!(WorkerMessage::UpdateSource {
                 broadcast_id: eq(&TEST_BROADCAST_ID),
-                bis_indices: eq(&TEST_BIS_INDICES),
+                bis_index_mask: eq(&TEST_BIS_INDICES),
                 broadcast_code: some(eq(&broadcast_code)),
                 ..
             }))
@@ -341,7 +341,7 @@ mod test {
             message,
             some(matches_pattern!(WorkerMessage::UpdateSource {
                 broadcast_id: eq(&TEST_BROADCAST_ID),
-                bis_indices: eq(&TEST_BIS_INDICES),
+                bis_index_mask: eq(&TEST_BIS_INDICES),
                 broadcast_code: none(),
                 ..
             }))

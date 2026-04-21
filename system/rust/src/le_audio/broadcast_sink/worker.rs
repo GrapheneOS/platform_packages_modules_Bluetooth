@@ -48,7 +48,7 @@ pub enum WorkerMessage {
     },
     JoinSource {
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<Result<()>>,
     },
@@ -58,7 +58,7 @@ pub enum WorkerMessage {
     },
     UpdateSource {
         broadcast_id: lea_types::BroadcastId,
-        bis_indices: lea_types::BisIndexMask,
+        bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std::sync::mpsc::Sender<Result<()>>,
     },
@@ -166,11 +166,16 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
                 }
             }
-            WorkerMessage::JoinSource { broadcast_id, bis_indices, broadcast_code, responder } => {
+            WorkerMessage::JoinSource {
+                broadcast_id,
+                bis_index_mask,
+                broadcast_code,
+                responder,
+            } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
                     if let Err(error) = sender
                         .send(StateMachineMessage::JoinSource {
-                            bis_indices,
+                            bis_index_mask,
                             broadcast_code,
                             responder,
                         })
@@ -195,14 +200,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
             }
             WorkerMessage::UpdateSource {
                 broadcast_id,
-                bis_indices,
+                bis_index_mask,
                 broadcast_code,
                 responder,
             } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
                     if let Err(error) = sender
                         .send(StateMachineMessage::UpdateSource {
-                            bis_indices,
+                            bis_index_mask,
                             broadcast_code,
                             responder,
                         })
@@ -407,7 +412,7 @@ mod test {
         worker
             .handle_worker_message(WorkerMessage::JoinSource {
                 broadcast_id: TEST_BROADCAST_ID,
-                bis_indices: lea_types::BisIndexMask::from_bits(0),
+                bis_index_mask: lea_types::BisIndexMask::from_bits(0),
                 broadcast_code: None,
                 responder: response_sender,
             })
@@ -465,7 +470,7 @@ mod test {
         worker
             .handle_worker_message(WorkerMessage::UpdateSource {
                 broadcast_id: TEST_BROADCAST_ID,
-                bis_indices: lea_types::BisIndexMask::from_bits(0),
+                bis_index_mask: lea_types::BisIndexMask::from_bits(0),
                 broadcast_code: None,
                 responder: response_sender,
             })

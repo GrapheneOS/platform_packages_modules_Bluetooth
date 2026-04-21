@@ -1953,30 +1953,24 @@ pub struct BroadcastSinkStatus {
     pub pa_sync_state: PeriodicAdvertisingSyncState,
     /// The current BIG synchronization state.
     pub big_sync_state: BigSyncState,
-    /// A bitmask of BIS indices that are currently synchronized.
+    /// The index of the synchronized subgroup, if any.
+    pub subgroup_index: Option<u8>,
+    /// A bitfield representing the synchronization state of the BISes.
     pub bis_sync_state: BisIndexMask,
-    /// The total number of BISes offered by the broadcast source across all subgroups.
-    pub num_bis: u8,
 }
 
 impl fmt::Display for BroadcastSinkStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "Broadcast ID: {}, Reason: {}, PA: {}, BIG: {}, BIS sync state: [",
+            "Broadcast ID: {}, Reason: {}, PA: {}, BIG: {}, subgroup: {:?}, bis_sync_state: {:?}",
             u32::from(self.broadcast_id),
             self.reason,
             self.pa_sync_state,
             self.big_sync_state,
-        )?;
-        (0..self.num_bis).try_for_each(|i| {
-            if i > 0 {
-                write!(f, ", ")?;
-            }
-            let synced = if self.bis_sync_state.contains(i + 1) { "1" } else { "0" };
-            write!(f, "{}", synced)
-        })?;
-        write!(f, "]")
+            self.subgroup_index,
+            self.bis_sync_state,
+        )
     }
 }
 

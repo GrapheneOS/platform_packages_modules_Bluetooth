@@ -16,7 +16,7 @@
 
 use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
-use jni::sys::jint;
+use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 use log::{error, info};
 use std::sync::Arc;
@@ -74,7 +74,7 @@ impl LeAudioBroadcastSinkCallbacks for LeAudioBroadcastSinkJniCallbacks {
 
     fn on_sync_status_changed(&mut self, status: &lea_types::BroadcastSinkStatus) {
         info!("on_sync_status_changed: {}", status);
-        execute_with_jvm(&self.jvm, |env: &mut Env<'_>| match prepare_sink_status(env, status) {
+        execute_with_jvm(&self.jvm, |env: &mut Env<'_>| match prepare_sync_status(env, status) {
             Ok(j_sink_state) => {
                 if let Err(error) = env.call_method(
                     &self.callback_obj,
@@ -240,11 +240,11 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
-    bis_indices: jint,
+    bis_index_mask: jlong,
     broadcast_code: JByteArray<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
-        let bis_mask = bis_indices as u32;
+        let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
         let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
             let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
@@ -258,7 +258,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
         if let Some(state) = state_guard.as_mut()
             && let Err(error) = state.sink.join_source(
                 (broadcast_id as u32).try_into().unwrap(),
-                lea_types::BisIndexMask::from(bis_mask),
+                bis_index_mask,
                 code,
             )
         {
@@ -277,11 +277,11 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
-    bis_indices: jint,
+    bis_index_mask: jlong,
     broadcast_code: JByteArray<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
-        let bis_mask = bis_indices as u32;
+        let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
         let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
             let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
@@ -295,7 +295,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
         if let Some(state) = state_guard.as_mut()
             && let Err(error) = state.sink.update_source(
                 (broadcast_id as u32).try_into().unwrap(),
-                lea_types::BisIndexMask::from(bis_mask),
+                bis_index_mask,
                 code,
             )
         {
@@ -325,29 +325,18 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // --- JNI Object Preparation Layered Helpers ---
 
-fn prepare_sink_status<'local>(
+fn prepare_sync_status<'local>(
     env: &mut Env<'local>,
     status: &lea_types::BroadcastSinkStatus,
 ) -> Result<JObject<'local>> {
-    let mut states = vec![0i64; status.num_bis as usize];
-    for index in status.bis_sync_state.indices() {
-        let idx = index as usize;
-        if idx > 0 && idx <= states.len() {
-            states[idx - 1] = 1;
-        }
-    }
-
-    let j_bis_sync_states = env.new_long_array(states.len())?;
-    env.set_long_array_region(&j_bis_sync_states, 0, &states)?;
-
     env.new_object(
         jni_str!("android/bluetooth/BluetoothLeBroadcastSinkSyncStatus"),
-        jni_sig!("(III[J)V"),
+        jni_sig!("(IIIJ)V"),
         &[
             JValue::Int(u32::from(status.broadcast_id) as i32),
             JValue::Int(status.pa_sync_state as i32),
             JValue::Int(status.big_sync_state as i32),
-            JValue::Object(&j_bis_sync_states.into()),
+            JValue::Long(status.bis_sync_state.bits() as i64),
         ],
     )
 }
