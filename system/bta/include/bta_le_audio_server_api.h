@@ -16,13 +16,12 @@
 
 #pragma once
 
-#include <base/functional/bind.h>
-#include <base/functional/callback.h>
-#include <base/functional/callback_forward.h>
+#include <bluetooth/types/address.h>
 #include <hardware/bt_le_audio_server.h>
 
+#include <cstdint>
+#include <functional>
 #include <memory>
-#include <vector>
 
 namespace bluetooth::audio::le_audio {
 // Dependencies forward declaration
@@ -61,9 +60,10 @@ public:
   static bool IsRunning();
   static LeAudioServer* Get(void);
   static void DebugDump(int fd);
-  static void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed);
-  static void StopStream(const RawAddress& peer_address, uint8_t stream_id);
-  static void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type);
-  static void RemoveDevice(const RawAddress& address);
+
+  virtual void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) = 0;
+  virtual void StopStream(const RawAddress& peer_address, uint8_t stream_id) = 0;
+  virtual void SetAvailableAudioContexts(const RawAddress& peer_address, uint16_t context_type) = 0;
+  virtual void RemoveDevice(const RawAddress& address) = 0;
 };
 }  // namespace bluetooth::le_audio

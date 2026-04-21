@@ -900,31 +900,6 @@ void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks* callbacks,
   instance->Initialize();
 }
 
-void LeAudioServer::ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) {
-  if (instance) {
-    instance->ConfirmStreamStartRequest(peer_address, allowed);
-  }
-}
-
-void LeAudioServer::StopStream(const RawAddress& peer_address, uint8_t ase_id) {
-  if (instance) {
-    instance->StopStream(peer_address, ase_id);
-  }
-}
-
-void LeAudioServer::SetAvailableAudioContexts(const RawAddress& peer_address,
-                                              uint16_t context_type) {
-  if (instance) {
-    instance->SetAvailableAudioContexts(peer_address, context_type);
-  }
-}
-
-void LeAudioServer::RemoveDevice(const RawAddress& peer_address) {
-  if (instance) {
-    instance->RemoveDevice(peer_address);
-  }
-}
-
 void LeAudioServer::DebugDump(int fd) {
   std::scoped_lock<std::mutex> lock(instance_mutex);
 
