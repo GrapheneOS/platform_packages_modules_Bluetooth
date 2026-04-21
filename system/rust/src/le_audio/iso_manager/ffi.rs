@@ -749,7 +749,7 @@ mod test {
     use std::sync::atomic::AtomicBool;
     use std::time::Duration;
     use tokio::sync::{broadcast, mpsc, oneshot};
-    use tokio::time::timeout;
+    use tokio::time;
 
     use crate::le_audio::iso_manager::manager::{BigInner, BigState, BisState, CisInner, CisState};
     use crate::le_audio::iso_manager::traits::IsoDataPacket;
@@ -927,7 +927,7 @@ mod test {
         callbacks.on_cis_data_available(cig_id.into(), cis_conn_handle.into(), 1234, 56, &data);
 
         expect_that!(
-            timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(IsoDataPacket {
                 time_stamp: eq(&Some(Duration::from_micros(1234))),
                 seq_nb: eq(&56),
@@ -1179,7 +1179,7 @@ mod test {
             .on_big_sync_lost(big_handle.into(), HciStatus::ConnectionFailedEstablishment.into());
 
         expect_that!(
-            timeout(TEST_TIMEOUT, lost_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, lost_receiver.recv()).await,
             ok(ok(eq(&HciStatus::ConnectionFailedEstablishment)))
         );
     }
@@ -1223,7 +1223,7 @@ mod test {
         callbacks.on_bis_data_available(big_handle.into(), bis_conn_handle.into(), 5678, 99, &data);
 
         expect_that!(
-            timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(IsoDataPacket {
                 time_stamp: eq(&Some(Duration::from_micros(5678))),
                 seq_nb: eq(&99),

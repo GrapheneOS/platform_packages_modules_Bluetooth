@@ -25,9 +25,8 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
-use tokio::spawn;
 use tokio::sync::{broadcast, mpsc, oneshot};
-use tokio::time::timeout;
+use tokio::time;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::le_audio::iso_manager::ffi::{IsoBigCallbacks, IsoCigCallbacks, inner_ffi as iso_ffi};
@@ -235,7 +234,7 @@ impl Drop for CisInner {
             return;
         };
         let conn_handle = self.conn_handle;
-        spawn(async move {
+        tokio::spawn(async move {
             info!("drop: cis_conn_handle: {}", conn_handle);
             let _ = manager
                 .disconnect_cis_internal(conn_handle, HciStatus::RemoteUserTerminatedConnection)
@@ -265,7 +264,7 @@ impl Drop for CigInner {
         };
         let cig_id = self.cig_id;
         let cis_connections = self.cis_connections.lock().unwrap().drain(..).collect::<Vec<_>>();
-        spawn(async move {
+        tokio::spawn(async move {
             info!("drop: cig_id: {}", cig_id);
             drop(cis_connections); // Triggers Drop for each CIS.
             let _ = manager.remove_cig_internal(cig_id, true).await;
@@ -301,7 +300,7 @@ impl Drop for BigInner {
         };
         let big_handle = self.big_handle;
         let is_source = self.is_source;
-        spawn(async move {
+        tokio::spawn(async move {
             info!("drop: big_handle: {}", big_handle);
             if is_source {
                 let _ = manager
@@ -856,7 +855,7 @@ impl IsoManagerImpl {
             cis_params.rtn_p_to_c,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -904,7 +903,7 @@ impl IsoManagerImpl {
             cis_params.rtn_p_to_c,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -931,7 +930,7 @@ impl IsoManagerImpl {
 
         self.shim.lock().unwrap().pin_mut().remove_cig(cig_id.into(), force);
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -979,7 +978,7 @@ impl IsoManagerImpl {
 
         let mut results: Vec<CisEstablishedEvent> = Vec::new();
         for receiver in receivers {
-            match timeout(DEFAULT_TIMEOUT, receiver).await {
+            match time::timeout(DEFAULT_TIMEOUT, receiver).await {
                 Ok(Ok(inner_res)) => {
                     results.push(inner_res?);
                 }
@@ -1011,7 +1010,7 @@ impl IsoManagerImpl {
 
         self.shim.lock().unwrap().pin_mut().disconnect_cis(cis_conn_handle.into(), reason.into());
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1057,7 +1056,7 @@ impl IsoManagerImpl {
             big_params.broadcast_code,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1084,7 +1083,7 @@ impl IsoManagerImpl {
 
         self.shim.lock().unwrap().pin_mut().terminate_big(big_handle.into(), reason.into());
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1126,7 +1125,7 @@ impl IsoManagerImpl {
             sync_params.bis_indices,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => {
@@ -1160,7 +1159,7 @@ impl IsoManagerImpl {
 
         self.shim.lock().unwrap().pin_mut().big_terminate_sync(big_handle.into());
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1200,7 +1199,7 @@ impl IsoManagerImpl {
             path_params.codec_configuration,
         );
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1235,7 +1234,7 @@ impl IsoManagerImpl {
             .pin_mut()
             .remove_iso_data_path(conn_handle.into(), data_path_dir as u8);
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1279,7 +1278,7 @@ impl IsoManagerImpl {
 
         self.shim.lock().unwrap().pin_mut().read_iso_link_quality(conn_handle.into());
 
-        let result = match timeout(DEFAULT_TIMEOUT, receiver).await {
+        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(IsoManagerError::ChannelClosed),
             Err(_) => Err(IsoManagerError::Timeout),
@@ -1461,9 +1460,6 @@ mod test {
     use super::*;
 
     use googletest::prelude::*;
-    use std::sync::atomic::AtomicBool;
-    use tokio::spawn;
-    use tokio::time::{sleep, timeout};
 
     use crate::le_audio::iso_manager::traits::{
         AclConnectionHandle, AdvertisingHandle, BigCreateSyncParameters, CigParameters, CodecId,
@@ -1506,7 +1502,7 @@ mod test {
             disconnected_sender: broadcast::channel(1).0,
             disconnect_reason: Mutex::new(None),
         }));
-        let result = timeout(DEFAULT_TIMEOUT, cis.disconnect(HciStatus::Success)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, cis.disconnect(HciStatus::Success)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::Disconnected))));
     }
 
@@ -1521,7 +1517,7 @@ mod test {
             disconnected_sender: broadcast::channel(1).0,
             disconnect_reason: Mutex::new(None),
         }));
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             cis.setup_iso_data_path(SetupIsoDataPathParameters {
                 data_path_dir: DataPathDirection::Input,
@@ -1546,7 +1542,7 @@ mod test {
             disconnected_sender: broadcast::channel(1).0,
             disconnect_reason: Mutex::new(None),
         }));
-        let result = timeout(DEFAULT_TIMEOUT, cis.read_iso_link_quality()).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, cis.read_iso_link_quality()).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::Disconnected))));
     }
 
@@ -1564,11 +1560,11 @@ mod test {
         }));
 
         let sender_clone = sender.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let _ = sender_clone.send(HciStatus::RemoteUserTerminatedConnection);
         });
-        let reason = timeout(DEFAULT_TIMEOUT, cis.on_disconnected()).await;
+        let reason = time::timeout(DEFAULT_TIMEOUT, cis.on_disconnected()).await;
         expect_that!(reason, ok(eq(&HciStatus::RemoteUserTerminatedConnection)));
     }
 
@@ -1592,7 +1588,7 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
+            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
@@ -1625,7 +1621,7 @@ mod test {
             }));
         }
 
-        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -1652,8 +1648,8 @@ mod test {
         }));
 
         let manager_clone = manager.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
@@ -1666,7 +1662,7 @@ mod test {
             }
         });
 
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             cis.setup_iso_data_path(SetupIsoDataPathParameters {
                 data_path_dir: DataPathDirection::Input,
@@ -1704,8 +1700,8 @@ mod test {
         };
 
         let manager_clone = manager.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
@@ -1718,7 +1714,7 @@ mod test {
             }
         });
 
-        let result = timeout(DEFAULT_TIMEOUT, cis.read_iso_link_quality()).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, cis.read_iso_link_quality()).await;
         expect_that!(result, ok(ok(eq(&expected_quality))));
     }
 
@@ -1768,7 +1764,7 @@ mod test {
             max_transport_latency_p_to_c: 0,
             cis_configurations: vec![],
         };
-        let result = timeout(DEFAULT_TIMEOUT, cig.reconfigure(params)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, cig.reconfigure(params)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::Disconnected))));
     }
 
@@ -1789,7 +1785,7 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
+            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
@@ -1818,8 +1814,8 @@ mod test {
         }));
 
         let manager_clone = manager.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
@@ -1832,7 +1828,7 @@ mod test {
             }
         });
 
-        let result = timeout(DEFAULT_TIMEOUT, cig.remove(true)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, cig.remove(true)).await;
         expect_that!(result, ok(ok(anything())));
     }
 
@@ -1851,7 +1847,7 @@ mod test {
             }));
         }
 
-        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -1887,7 +1883,7 @@ mod test {
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: Arc::new(AtomicBool::new(true)),
         }));
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             bis.setup_iso_data_path(SetupIsoDataPathParameters {
                 data_path_dir: DataPathDirection::Input,
@@ -1914,7 +1910,7 @@ mod test {
             lost_reason: Mutex::new(None),
             is_source: true,
         }));
-        let result = timeout(DEFAULT_TIMEOUT, big.terminate(HciStatus::Success)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, big.terminate(HciStatus::Success)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::Disconnected))));
     }
 
@@ -1938,7 +1934,7 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
+            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
@@ -1970,8 +1966,8 @@ mod test {
         }));
 
         let manager_clone = manager.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
@@ -1984,7 +1980,7 @@ mod test {
             }
         });
 
-        let result = timeout(DEFAULT_TIMEOUT, big.terminate(HciStatus::Success)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, big.terminate(HciStatus::Success)).await;
         expect_that!(result, ok(ok(anything())));
     }
 
@@ -2006,7 +2002,7 @@ mod test {
             }));
         }
 
-        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -2035,8 +2031,8 @@ mod test {
         }));
 
         let manager_clone = manager.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
@@ -2049,7 +2045,7 @@ mod test {
             }
         });
 
-        let result = timeout(DEFAULT_TIMEOUT, big.terminate()).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, big.terminate()).await;
         expect_that!(result, ok(ok(anything())));
     }
 
@@ -2069,11 +2065,11 @@ mod test {
         }));
 
         let tx_clone = sender.clone();
-        spawn(async move {
-            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+        tokio::spawn(async move {
+            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let _ = tx_clone.send(HciStatus::ConnectionTimeout);
         });
-        let reason = timeout(DEFAULT_TIMEOUT, big.on_lost()).await;
+        let reason = time::timeout(DEFAULT_TIMEOUT, big.on_lost()).await;
         expect_that!(reason, ok(eq(&HciStatus::ConnectionTimeout)));
     }
 
@@ -2097,7 +2093,7 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
+            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
@@ -2131,7 +2127,7 @@ mod test {
             }));
         }
 
-        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -2187,7 +2183,7 @@ mod test {
         expect_that!(big_inner.terminated.load(Ordering::SeqCst), is_true());
 
         // verify calling setup_path returns Disconnected error now.
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             bis.setup_iso_data_path(SetupIsoDataPathParameters {
                 data_path_dir: DataPathDirection::Input,
@@ -2222,7 +2218,7 @@ mod test {
         registry.dispatch_cis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
         expect_that!(
-            timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
+            time::timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(eq(&packet)))
         );
     }
@@ -2273,7 +2269,7 @@ mod test {
         registry.dispatch_bis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
         expect_that!(
-            timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
+            time::timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(eq(&packet)))
         );
     }
@@ -2381,8 +2377,8 @@ mod test {
         let packet = IsoDataPacket { time_stamp, seq_nb, data: data.clone() };
         registry.dispatch_cis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
-        expect_that!(timeout(DEFAULT_TIMEOUT, receiver1.recv()).await, ok(some(eq(&packet))));
-        expect_that!(timeout(DEFAULT_TIMEOUT, receiver2.recv()).await, ok(some(eq(&packet))));
+        expect_that!(time::timeout(DEFAULT_TIMEOUT, receiver1.recv()).await, ok(some(eq(&packet))));
+        expect_that!(time::timeout(DEFAULT_TIMEOUT, receiver2.recv()).await, ok(some(eq(&packet))));
     }
 
     // --- IsoManagerImpl Logic Tests ---
@@ -2398,7 +2394,7 @@ mod test {
         let (sender, _) = oneshot::channel();
         manager.iso_registry.lock().unwrap().pending_requests.create_cig.insert(id, sender);
 
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             manager.create_cig(CigParameters {
                 sdu_interval_c_to_p: 0,
@@ -2426,7 +2422,7 @@ mod test {
         let (sender, _) = oneshot::channel();
         manager.iso_registry.lock().unwrap().pending_requests.create_big.insert(big_handle, sender);
 
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             manager.create_big(CreateBigParameters {
                 advertising_handle: AdvertisingHandle::from_masked(0),
@@ -2463,7 +2459,7 @@ mod test {
             .big_create_sync
             .insert(big_handle, sender);
 
-        let result = timeout(
+        let result = time::timeout(
             DEFAULT_TIMEOUT,
             manager.big_create_sync(BigCreateSyncParameters {
                 sync_handle: SyncHandle::from_masked(1),
@@ -2495,7 +2491,7 @@ mod test {
         let params = CreateCisParameters {
             conn_handle_pairs: vec![(TEST_ISO_CONN_HANDLE_1, AclConnectionHandle::from_masked(1))],
         };
-        let result = timeout(DEFAULT_TIMEOUT, manager.create_cis_internal(params)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.create_cis_internal(params)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::AlreadyInProgress))));
     }
 
@@ -2523,7 +2519,7 @@ mod test {
             ],
         };
 
-        let result = timeout(DEFAULT_TIMEOUT, manager.create_cis_internal(params)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.create_cis_internal(params)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::AlreadyInProgress))));
 
         // Both handle_a and handle_b should have been removed from pending_requests due to
@@ -2574,7 +2570,7 @@ mod test {
         let manager_clone = manager.clone();
         tokio::spawn(async move {
             // Wait for create_sync to start and timeout.
-            sleep(DEFAULT_TIMEOUT + TEST_SLEEP_TIMEOUT_10_MS).await;
+            time::sleep(DEFAULT_TIMEOUT + TEST_SLEEP_TIMEOUT_10_MS).await;
 
             // At this point, create_sync should have timed out and called terminate_sync.
             // Check if terminate_sync is now in pending_requests and fulfill it.
