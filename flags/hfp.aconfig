@@ -224,3 +224,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "hfp_vs_command_framing_bug_fix"
+    namespace: "bluetooth"
+    description: "Bug fix to vendor specific command framing"
+    bug: "504963796"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
