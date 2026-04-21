@@ -505,18 +505,24 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
             }
         }
         // Prevent concurrent access
+        HandlerThread threadToJoin = null;
         synchronized (this) {
             if (mHandlerThread != null) {
                 mHandlerThread.quit();
                 mHandlerThread.interrupt();
-                if (Flags.fixOppBatchCancelIssues()) {
-                    try {
-                        mHandlerThread.join();
-                    } catch (InterruptedException e) {
-                        Log.v(TAG, "Interrupted waiting for handler thread to join");
-                    }
+                if (Flags.fixOppBatchCancelIssues() && (Thread.currentThread() != mHandlerThread)) {
+                    threadToJoin = mHandlerThread;
                 }
                 mHandlerThread = null;
+            }
+        }
+
+        if (Flags.fixOppBatchCancelIssues() && threadToJoin != null) {
+            try {
+                Log.v(TAG, "waiting for handler thread to terminate");
+                threadToJoin.join();
+            } catch (InterruptedException e) {
+                Log.v(TAG, "Interrupted waiting for handler thread to join");
             }
         }
     }
