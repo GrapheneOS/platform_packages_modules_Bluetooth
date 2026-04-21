@@ -14,39 +14,18 @@
  * limitations under the License.
  */
 
-#include <bluetooth/log.h>
+#include <android-base/properties.h>
 #include <bluetooth/sysprop_utils.h>
-#include <bluetooth/types/string_helpers.h>
-#include <cutils/properties.h>
 
-#include <array>
-#include <cctype>
+namespace bluetooth::os {
 
-namespace bluetooth {
-namespace os {
-
-std::optional<std::string> GetSystemProperty(const std::string& property) {
-  std::array<char, PROPERTY_VALUE_MAX> value_array{0};
-  auto value_len = property_get(property.c_str(), value_array.data(), nullptr);
-  if (value_len <= 0) {
-    return std::nullopt;
-  }
-  return std::string(value_array.data(), value_len);
+std::optional<std::string> GetSystemProperty(const std::string& key) {
+  std::string value = android::base::GetProperty(key, "");
+  return value.empty() ? std::nullopt : std::optional<std::string>(std::move(value));
 }
 
-bool SetSystemProperty(const std::string& property, const std::string& value) {
-  if (value.size() >= PROPERTY_VALUE_MAX) {
-    log::error("Property value's maximum size is {}, but {} chars were given",
-               PROPERTY_VALUE_MAX - 1, value.size());
-    return false;
-  }
-  auto ret = property_set(property.c_str(), value.c_str());
-  if (ret != 0) {
-    log::error("Set property {} failed with error code {}", property, ret);
-    return false;
-  }
-  return true;
+bool SetSystemProperty(const std::string& key, const std::string& value) {
+  return android::base::SetProperty(key, value);
 }
 
-}  // namespace os
-}  // namespace bluetooth
+}  // namespace bluetooth::os
