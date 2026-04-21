@@ -104,7 +104,7 @@ public class BluetoothCallingDeviceTest {
                         /* multiParty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true));
-        HfpClientConnection connection =
+        BluetoothConnection connection =
                 createOutgoingConnectionWithScoState(
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
@@ -123,7 +123,7 @@ public class BluetoothCallingDeviceTest {
                         /* multiParty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true));
-        HfpClientConnection connection =
+        BluetoothConnection connection =
                 createOutgoingConnectionWithScoState(
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
         assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
@@ -166,7 +166,7 @@ public class BluetoothCallingDeviceTest {
         doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
     }
 
-    private HfpClientConnection createOutgoingConnectionWithScoState(int scoState) {
+    private BluetoothConnection createOutgoingConnectionWithScoState(int scoState) {
         doReturn(scoState).when(mMockServiceInterface).getAudioState(mDevice);
         doCallRealMethod().when(mConnServ).createAccount(any());
         mBluetoothCallingDevice =

@@ -54,7 +54,7 @@ class BluetoothCallingDevice {
     private final BluetoothDevice mDevice;
     private final PhoneAccount mPhoneAccount;
     private final PhoneAccountHandle mPhoneAccountHandle;
-    private final Map<UUID, HfpClientConnection> mConnections = new HashMap<>();
+    private final Map<UUID, BluetoothConnection> mConnections = new HashMap<>();
     private HfpClientConference mConference;
 
     private final TelecomManager mTelecomManager;
@@ -117,7 +117,7 @@ class BluetoothCallingDevice {
     }
 
     /** Get the current list of calls associated with this device */
-    Map<UUID, HfpClientConnection> getCalls() {
+    Map<UUID, BluetoothConnection> getCalls() {
         return mConnections;
     }
 
@@ -129,8 +129,8 @@ class BluetoothCallingDevice {
      * Notify this device registry of a request from Telecom to get the connection associated with a
      * given incoming call.
      */
-    synchronized HfpClientConnection onCreateIncomingConnection(UUID callUuid) {
-        HfpClientConnection connection = mConnections.get(callUuid);
+    synchronized BluetoothConnection onCreateIncomingConnection(UUID callUuid) {
+        BluetoothConnection connection = mConnections.get(callUuid);
         if (connection != null) {
             connection.onAdded();
             return connection;
@@ -144,8 +144,8 @@ class BluetoothCallingDevice {
      * Notify this device registry of a request from Telecom to get the connection associated with a
      * given outgoing call.
      */
-    synchronized HfpClientConnection onCreateOutgoingConnection(Uri address) {
-        HfpClientConnection connection = createConnection(null, address);
+    synchronized BluetoothConnection onCreateOutgoingConnection(Uri address) {
+        BluetoothConnection connection = createConnection(null, address);
         if (connection != null) {
             connection.onAdded();
         }
@@ -159,8 +159,8 @@ class BluetoothCallingDevice {
      * <p>Unknown calls cannot definitively be determined to be incoming or outgoing. This can
      * happen when Bluetooth connects to a device with a call in progress.
      */
-    synchronized HfpClientConnection onCreateUnknownConnection(UUID callUuid) {
-        HfpClientConnection connection = mConnections.get(callUuid);
+    synchronized BluetoothConnection onCreateUnknownConnection(UUID callUuid) {
+        BluetoothConnection connection = mConnections.get(callUuid);
 
         if (connection != null) {
             connection.onAdded();
@@ -196,7 +196,7 @@ class BluetoothCallingDevice {
         debug("Call audio state changed " + oldState + " -> " + newState);
         mScoState.putInt(KEY_SCO_STATE, newState);
 
-        for (HfpClientConnection connection : mConnections.values()) {
+        for (BluetoothConnection connection : mConnections.values()) {
             connection.setExtras(mScoState);
         }
         if (mConference != null) {
@@ -227,7 +227,7 @@ class BluetoothCallingDevice {
     synchronized void handleCall(HfpClientCall call) {
         debug("handleCall(call=" + call + ")");
 
-        HfpClientConnection connection = findConnectionKey(call);
+        BluetoothConnection connection = findConnectionKey(call);
 
         // We need to have special handling for calls that mysteriously convert from
         // DISCONNECTING -> ACTIVE/INCOMING state. This can happen for PTS (b/31159015).
@@ -277,14 +277,14 @@ class BluetoothCallingDevice {
     }
 
     /** Find the connection object associated with the given call object, if present */
-    private synchronized HfpClientConnection findConnectionKey(HfpClientCall call) {
+    private synchronized BluetoothConnection findConnectionKey(HfpClientCall call) {
         debug("findConnectionKey local key set " + mConnections.toString());
         return mConnections.get(call.getUUID());
     }
 
     /** Disconnect all calls and conferences */
     private void disconnectAll() {
-        for (HfpClientConnection connection : mConnections.values()) {
+        for (BluetoothConnection connection : mConnections.values()) {
             connection.close(DisconnectCause.ERROR);
         }
 
@@ -296,7 +296,7 @@ class BluetoothCallingDevice {
         }
     }
 
-    private boolean isDisconnectingToActive(HfpClientConnection prevConn, HfpClientCall newCall) {
+    private boolean isDisconnectingToActive(BluetoothConnection prevConn, HfpClientCall newCall) {
         debug("prevConn " + prevConn.isClosing() + " new call " + newCall.getState());
         if (prevConn.isClosing()
                 && prevConn.getCall().getState() != newCall.getState()
@@ -307,7 +307,7 @@ class BluetoothCallingDevice {
     }
 
     /** Create a new Telecom Connection based on a given call */
-    private synchronized HfpClientConnection createConnection(HfpClientCall call, Uri number) {
+    private synchronized BluetoothConnection createConnection(HfpClientCall call, Uri number) {
         if (call == null && number == null) {
             error("Both call and number cannot be null.");
             return null;
@@ -315,10 +315,10 @@ class BluetoothCallingDevice {
 
         debug("Creating connection on " + mDevice + " for " + call + "/" + number);
 
-        HfpClientConnection connection =
+        BluetoothConnection connection =
                 (call != null
-                        ? new HfpClientConnection(mDevice, call, mConnServ, mServiceInterface)
-                        : new HfpClientConnection(mDevice, number, mConnServ, mServiceInterface));
+                        ? new BluetoothConnection(mDevice, call, mConnServ, mServiceInterface)
+                        : new BluetoothConnection(mDevice, number, mConnServ, mServiceInterface));
         connection.setExtras(mScoState);
 
         debug("Connection extras = " + connection.getExtras().toString());
@@ -348,7 +348,7 @@ class BluetoothCallingDevice {
         // connections that may have switched from conference -> non-conference.
         if (mConference != null) {
             for (Connection confConn : mConference.getConnections()) {
-                if (!((HfpClientConnection) confConn).inConference()) {
+                if (!((BluetoothConnection) confConn).inConference()) {
                     debug("Removing connection " + confConn + " from conference.");
                     mConference.removeConnection(confConn);
                 }
@@ -359,7 +359,7 @@ class BluetoothCallingDevice {
         // NOTE: addConnection takes care of duplicates (by mem addr) and the lifecycle of a
         // connection is maintained by the UUID.
         for (Connection otherConn : mConnections.values()) {
-            if (((HfpClientConnection) otherConn).inConference()) {
+            if (((BluetoothConnection) otherConn).inConference()) {
                 // If this is the first connection with conference, create the conference first.
                 if (mConference == null) {
                     mConference =
@@ -401,7 +401,7 @@ class BluetoothCallingDevice {
         sb.append(" account=").append(mPhoneAccount);
         sb.append(" connections=[");
         boolean first = true;
-        for (HfpClientConnection connection : mConnections.values()) {
+        for (BluetoothConnection connection : mConnections.values()) {
             if (!first) {
                 sb.append(", ");
             }

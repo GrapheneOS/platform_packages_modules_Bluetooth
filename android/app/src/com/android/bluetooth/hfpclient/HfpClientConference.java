@@ -58,7 +58,7 @@ class HfpClientConference extends Conference {
     @Override
     public void onSeparate(Connection connection) {
         Log.d(TAG, "onSeparate " + connection);
-        ((HfpClientConnection) connection).enterPrivateMode();
+        ((BluetoothConnection) connection).enterPrivateMode();
         removeConnection(connection);
     }
 

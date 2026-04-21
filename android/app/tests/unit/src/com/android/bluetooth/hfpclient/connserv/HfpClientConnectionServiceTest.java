@@ -398,7 +398,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        HfpClientConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
@@ -429,7 +429,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        HfpClientConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
@@ -468,7 +468,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        HfpClientConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
@@ -531,8 +531,8 @@ public class HfpClientConnectionServiceTest {
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
-        assertThat(((HfpClientConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((HfpClientConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
     }
 
     @Test
@@ -565,8 +565,8 @@ public class HfpClientConnectionServiceTest {
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
-        assertThat(((HfpClientConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((HfpClientConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
     }
 
     @Test
@@ -600,8 +600,8 @@ public class HfpClientConnectionServiceTest {
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
         assertThat(connection).isNotNull();
-        assertThat(((HfpClientConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((HfpClientConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
     }
 
     @Test
@@ -710,8 +710,8 @@ public class HfpClientConnectionServiceTest {
         // Note: No device is connected, so getCallingDevice will return null.
 
         // Create two mock connections for the same device that is not connected.
-        HfpClientConnection connection1 = mock(HfpClientConnection.class);
-        HfpClientConnection connection2 = mock(HfpClientConnection.class);
+        BluetoothConnection connection1 = mock(BluetoothConnection.class);
+        BluetoothConnection connection2 = mock(BluetoothConnection.class);
         doReturn(mDevice).when(connection1).getDevice();
         doReturn(mDevice).when(connection2).getDevice();
 

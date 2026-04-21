@@ -269,7 +269,7 @@ public class HfpClientConnectionService extends ConnectionService {
         ParcelUuid callUuid =
                 request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
         UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
-        HfpClientConnection connection = callingDevice.onCreateIncomingConnection(uuid);
+        BluetoothConnection connection = callingDevice.onCreateIncomingConnection(uuid);
         return connection;
     }
 
@@ -286,7 +286,7 @@ public class HfpClientConnectionService extends ConnectionService {
         Log.d(TAG, "onCreateOutgoingConnection(handle=" + handle + ")");
 
         Uri number = request.getAddress();
-        HfpClientConnection connection = callingDevice.onCreateOutgoingConnection(number);
+        BluetoothConnection connection = callingDevice.onCreateOutgoingConnection(number);
         return connection;
     }
 
@@ -308,14 +308,14 @@ public class HfpClientConnectionService extends ConnectionService {
         ParcelUuid callUuid =
                 request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
         UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
-        HfpClientConnection connection = callingDevice.onCreateUnknownConnection(uuid);
+        BluetoothConnection connection = callingDevice.onCreateUnknownConnection(uuid);
         return connection;
     }
 
     @Override
     public void onConference(Connection conn1, Connection conn2) {
-        BluetoothDevice bd1 = ((HfpClientConnection) conn1).getDevice();
-        BluetoothDevice bd2 = ((HfpClientConnection) conn2).getDevice();
+        BluetoothDevice bd1 = ((BluetoothConnection) conn1).getDevice();
+        BluetoothDevice bd2 = ((BluetoothConnection) conn2).getDevice();
 
         // We can only conference two connections on same device
         if (!Objects.equals(bd1, bd2)) {

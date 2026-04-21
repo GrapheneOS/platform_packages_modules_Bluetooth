@@ -29,8 +29,8 @@ import android.util.Log;
 
 import java.util.UUID;
 
-class HfpClientConnection extends Connection {
-    private static final String TAG = HfpClientConnection.class.getSimpleName();
+class BluetoothConnection extends Connection {
+    private static final String TAG = BluetoothConnection.class.getSimpleName();
 
     private static final String EVENT_SCO_CONNECT = "com.android.bluetooth.hfpclient.SCO_CONNECT";
     private static final String EVENT_SCO_DISCONNECT =
@@ -49,7 +49,7 @@ class HfpClientConnection extends Connection {
 
     // Constructor to be used when there's an existing call (such as that created on the AG or
     // when connection happens and we see calls for the first time).
-    HfpClientConnection(
+    BluetoothConnection(
             BluetoothDevice device,
             HfpClientCall call,
             HfpClientConnectionService connServ,
@@ -65,7 +65,7 @@ class HfpClientConnection extends Connection {
 
     // Constructor to be used when a call is initiated on the HF. The call handle is obtained by
     // using the dial() command.
-    HfpClientConnection(
+    BluetoothConnection(
             BluetoothDevice device,
             Uri number,
             HfpClientConnectionService connServ,
@@ -270,7 +270,7 @@ class HfpClientConnection extends Connection {
 
     @Override
     public String toString() {
-        return "HfpClientConnection{"
+        return "BluetoothConnection{"
                 + getAddress()
                 + ","
                 + stateToString(getState())
