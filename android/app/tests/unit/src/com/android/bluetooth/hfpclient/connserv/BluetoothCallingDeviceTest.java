@@ -49,10 +49,10 @@ import org.mockito.Mock;
 
 import java.util.Optional;
 
-/** Test cases for {@link HfpClientDeviceBlock}. */
+/** Test cases for {@link BluetoothCallingDevice}. */
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
-public class HfpClientDeviceBlockTest {
+public class BluetoothCallingDeviceTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
 
     @Mock private AdapterService mAdapterService;
@@ -68,13 +68,13 @@ public class HfpClientDeviceBlockTest {
 
     private final BluetoothDevice mDevice = getTestDevice(54);
 
-    private HfpClientDeviceBlock mHfpClientDeviceBlock;
+    private BluetoothCallingDevice mBluetoothCallingDevice;
 
     @Before
     public void setUp() {
         // HfpClientConnectionService.createAccount is static and can't be mocked, so the
         // application context and resources must be mocked to avoid NPE when creating an
-        // HfpClientDeviceBlock for testing.
+        // BluetoothCallingDevice for testing.
         doReturn(true)
                 .when(mResources)
                 .getBoolean(
@@ -129,7 +129,7 @@ public class HfpClientDeviceBlockTest {
         assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
                 .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
-        mHfpClientDeviceBlock.onAudioStateChange(
+        mBluetoothCallingDevice.onAudioStateChange(
                 HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED,
                 HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
@@ -151,7 +151,7 @@ public class HfpClientDeviceBlockTest {
         setUpCall(call);
         createOutgoingConnectionWithScoState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
 
-        mHfpClientDeviceBlock.handleCall(call);
+        mBluetoothCallingDevice.handleCall(call);
 
         ArgumentCaptor<HfpClientConference> conferenceCaptor =
                 ArgumentCaptor.forClass(HfpClientConference.class);
@@ -169,8 +169,9 @@ public class HfpClientDeviceBlockTest {
     private HfpClientConnection createOutgoingConnectionWithScoState(int scoState) {
         doReturn(scoState).when(mMockServiceInterface).getAudioState(mDevice);
         doCallRealMethod().when(mConnServ).createAccount(any());
-        mHfpClientDeviceBlock = new HfpClientDeviceBlock(mDevice, mConnServ, mMockServiceInterface);
-        return mHfpClientDeviceBlock.onCreateOutgoingConnection(
+        mBluetoothCallingDevice =
+                new BluetoothCallingDevice(mDevice, mConnServ, mMockServiceInterface);
+        return mBluetoothCallingDevice.onCreateOutgoingConnection(
                 Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, /* fragment= */ null));
     }
 }

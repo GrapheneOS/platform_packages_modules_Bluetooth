@@ -37,16 +37,17 @@ import java.util.UUID;
  * of the owning Connection Service. It will translate calls to Telecom connections, and ensure they
  * are added to Telecom.
  *
- * <p>A device block should be created when a device first connects, and cleaned up when the device
+ * <p>A device registry will be created when a device first connects, and cleaned up when the device
  * disconnects.
  *
  * <p>Upon creation, a phone account will be created and registered with Telecom, allowing users to
  * target this specific device when dialing calls or associate incoming calls with this device.
  *
- * <p>Any associated calls will be destroyed when this block is cleaned up, along with the account.
+ * <p>Any associated calls will be destroyed when this registry is cleaned up, along with the
+ * account.
  */
-class HfpClientDeviceBlock {
-    private static final String TAG = HfpClientDeviceBlock.class.getSimpleName();
+class BluetoothCallingDevice {
+    private static final String TAG = BluetoothCallingDevice.class.getSimpleName();
 
     private static final String KEY_SCO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
 
@@ -61,7 +62,7 @@ class HfpClientDeviceBlock {
     private final Bundle mScoState;
     private final HeadsetClientServiceInterface mServiceInterface;
 
-    HfpClientDeviceBlock(
+    BluetoothCallingDevice(
             BluetoothDevice device,
             HfpClientConnectionService connServ,
             HeadsetClientServiceInterface serviceInterface) {
@@ -72,7 +73,7 @@ class HfpClientDeviceBlock {
         mPhoneAccountHandle = mPhoneAccount.getAccountHandle();
         mTelecomManager = mConnServ.getSystemService(TelecomManager.class);
 
-        // Register the phone account since block is created only when devices are connected
+        // Register the phone account since registry is created only when devices are connected
         mTelecomManager.registerPhoneAccount(mPhoneAccount);
         mTelecomManager.enablePhoneAccount(mPhoneAccountHandle, true);
         mTelecomManager.setUserSelectedOutgoingPhoneAccount(mPhoneAccountHandle);
@@ -90,7 +91,7 @@ class HfpClientDeviceBlock {
     }
 
     /**
-     * Cleanup this device block
+     * Cleanup this device registry
      *
      * <p>This terminates existing conferences and calls associated with this device, and
      * unregisters The phone account.
@@ -102,10 +103,10 @@ class HfpClientDeviceBlock {
     }
 
     // -------------------------------------------------------------------------------------------//
-    // BLOCK STATE                                                                                //
+    // REGISTRY STATE                                                                             //
     // -------------------------------------------------------------------------------------------//
 
-    /** Get the device associated with this device block */
+    /** Get the device associated with this device registry */
     public BluetoothDevice getDevice() {
         return mDevice;
     }
@@ -125,7 +126,7 @@ class HfpClientDeviceBlock {
     // -------------------------------------------------------------------------------------------//
 
     /**
-     * Notify this device block of a request from Telecom to get the connection associated with a
+     * Notify this device registry of a request from Telecom to get the connection associated with a
      * given incoming call.
      */
     synchronized HfpClientConnection onCreateIncomingConnection(UUID callUuid) {
@@ -140,7 +141,7 @@ class HfpClientDeviceBlock {
     }
 
     /**
-     * Notify this device block of a request from Telecom to get the connection associated with a
+     * Notify this device registry of a request from Telecom to get the connection associated with a
      * given outgoing call.
      */
     synchronized HfpClientConnection onCreateOutgoingConnection(Uri address) {
@@ -152,7 +153,7 @@ class HfpClientDeviceBlock {
     }
 
     /**
-     * Notify this device block of a request from Telecom to get the connection associated with a
+     * Notify this device registry of a request from Telecom to get the connection associated with a
      * given unknown call.
      *
      * <p>Unknown calls cannot definitively be determined to be incoming or outgoing. This can
@@ -170,7 +171,9 @@ class HfpClientDeviceBlock {
         }
     }
 
-    /** Notify this device block of a request from Telecom to conference two existing connections */
+    /**
+     * Notify this device registry of a request from Telecom to conference two existing connections
+     */
     synchronized void onConference(Connection connection1, Connection connection2) {
         debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
 
@@ -188,7 +191,7 @@ class HfpClientDeviceBlock {
         }
     }
 
-    /** Notify this device block of a change in audio state */
+    /** Notify this device registry of a change in audio state */
     synchronized void onAudioStateChange(int newState, int oldState) {
         debug("Call audio state changed " + oldState + " -> " + newState);
         mScoState.putInt(KEY_SCO_STATE, newState);
@@ -220,7 +223,7 @@ class HfpClientDeviceBlock {
         handleCall(call);
     }
 
-    /** Notify this block of an update to a given call. */
+    /** Notify this calling device of an update to a given call. */
     synchronized void handleCall(HfpClientCall call) {
         debug("handleCall(call=" + call + ")");
 
@@ -393,7 +396,7 @@ class HfpClientDeviceBlock {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("<HfpClientDeviceBlock");
+        sb.append("<BluetoothCallingDevice");
         sb.append(" device=").append(mDevice);
         sb.append(" account=").append(mPhoneAccount);
         sb.append(" connections=[");

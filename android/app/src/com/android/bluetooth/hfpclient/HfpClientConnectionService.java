@@ -39,6 +39,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 public class HfpClientConnectionService extends ConnectionService {
     private static final String TAG = HfpClientConnectionService.class.getSimpleName();
@@ -50,7 +51,7 @@ public class HfpClientConnectionService extends ConnectionService {
     private final HeadsetClientServiceInterface mServiceInterface =
             new HeadsetClientServiceInterface();
 
-    private final Map<BluetoothDevice, HfpClientDeviceBlock> mDeviceBlocks = new HashMap<>();
+    private final Map<BluetoothDevice, BluetoothCallingDevice> mDevices = new HashMap<>();
 
     // -------------------------------------------------------------------------------------------//
     // SINGLETON MANAGEMENT                                                                       //
@@ -84,7 +85,7 @@ public class HfpClientConnectionService extends ConnectionService {
         List<BluetoothDevice> devices = mServiceInterface.getConnectedDevices();
         if (devices != null) {
             for (BluetoothDevice device : devices) {
-                createBlockForDevice(device);
+                createCallingDevice(device);
             }
         }
 
@@ -130,9 +131,9 @@ public class HfpClientConnectionService extends ConnectionService {
                         + ")");
 
         if (newState == STATE_CONNECTED) {
-            service.createBlockForDevice(device);
+            service.createCallingDevice(device);
         } else if (newState == STATE_DISCONNECTED) {
-            service.cleanupBlockForDevice(device);
+            service.removeCallingDevice(device);
         }
     }
 
@@ -147,18 +148,18 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
-        HfpClientDeviceBlock block = service.findBlockForDevice(device);
-        if (block == null) {
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
             Log.w(
                     TAG,
                     ("onCallAdded(device=" + device + ", call=" + call + "): ")
-                            + "No block for device");
+                            + "Device doesn't exist");
             return;
         }
 
         Log.d(TAG, "onCallAdded(device=" + device + ", call=" + call + ")");
 
-        block.onCallAdded(call);
+        callingDevice.onCallAdded(call);
     }
 
     /** Send a device call removed event to this service */
@@ -172,18 +173,18 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
-        HfpClientDeviceBlock block = service.findBlockForDevice(device);
-        if (block == null) {
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
             Log.w(
                     TAG,
                     ("onCallRemoved(device=" + device + ", call=" + call + "): ")
-                            + "No block for device");
+                            + "Device doesn't exist");
             return;
         }
 
         Log.d(TAG, "onCallRemoved(device=" + device + ", call=" + call + ")");
 
-        block.onCallRemoved(call);
+        callingDevice.onCallRemoved(call);
     }
 
     /** Send a device call state changed event to this service */
@@ -197,18 +198,18 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
-        HfpClientDeviceBlock block = service.findBlockForDevice(device);
-        if (block == null) {
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
             Log.w(
                     TAG,
                     ("onCallChanged(device=" + device + ", call=" + call + "): ")
-                            + "No block for device");
+                            + "Device doesn't exist");
             return;
         }
 
         Log.d(TAG, "onCallChanged(device=" + device + ", call=" + call + ")");
 
-        block.onCallChanged(call);
+        callingDevice.onCallChanged(call);
     }
 
     /** Send a device audio state changed event to this service */
@@ -225,15 +226,15 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
-        HfpClientDeviceBlock block = service.findBlockForDevice(device);
-        if (block == null) {
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
             Log.w(
                     TAG,
                     "onAudioStateChanged("
                             + ("device=" + device)
                             + (", oldState=" + oldState)
                             + (", newState=" + newState)
-                            + "): No block for device");
+                            + "): Device doesn't exist");
             return;
         }
 
@@ -245,7 +246,7 @@ public class HfpClientConnectionService extends ConnectionService {
                         + (", newState=" + newState)
                         + ")");
 
-        block.onAudioStateChange(newState, oldState);
+        callingDevice.onAudioStateChange(newState, oldState);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -256,9 +257,9 @@ public class HfpClientConnectionService extends ConnectionService {
     @Override
     public Connection onCreateIncomingConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
-        HfpClientDeviceBlock block = findBlockForHandle(handle);
-        if (block == null) {
-            Log.w(TAG, "onCreateIncomingConnection(handle=" + handle + "): No block for handle");
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        if (callingDevice == null) {
+            Log.w(TAG, "onCreateIncomingConnection(handle=" + handle + "): Device doesn't exist");
             return null;
         }
 
@@ -267,8 +268,8 @@ public class HfpClientConnectionService extends ConnectionService {
         // We should already have a connection by this time.
         ParcelUuid callUuid =
                 request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
-        HfpClientConnection connection =
-                block.onCreateIncomingConnection((callUuid != null ? callUuid.getUuid() : null));
+        UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
+        HfpClientConnection connection = callingDevice.onCreateIncomingConnection(uuid);
         return connection;
     }
 
@@ -276,15 +277,16 @@ public class HfpClientConnectionService extends ConnectionService {
     @Override
     public Connection onCreateOutgoingConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
-        HfpClientDeviceBlock block = findBlockForHandle(handle);
-        if (block == null) {
-            Log.w(TAG, "onCreateOutgoingConnection(handle=" + handle + "): No block for handle");
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        if (callingDevice == null) {
+            Log.w(TAG, "onCreateOutgoingConnection(handle=" + handle + "): Device doesn't exist");
             return null;
         }
 
         Log.d(TAG, "onCreateOutgoingConnection(handle=" + handle + ")");
 
-        HfpClientConnection connection = block.onCreateOutgoingConnection(request.getAddress());
+        Uri number = request.getAddress();
+        HfpClientConnection connection = callingDevice.onCreateOutgoingConnection(number);
         return connection;
     }
 
@@ -294,9 +296,9 @@ public class HfpClientConnectionService extends ConnectionService {
     @Override
     public Connection onCreateUnknownConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
-        HfpClientDeviceBlock block = findBlockForHandle(handle);
-        if (block == null) {
-            Log.w(TAG, "onCreateUnknownConnection(handle=" + handle + "): No block for handle");
+        BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        if (callingDevice == null) {
+            Log.w(TAG, "onCreateUnknownConnection(handle=" + handle + "): Device doesn't exist");
             return null;
         }
 
@@ -305,8 +307,8 @@ public class HfpClientConnectionService extends ConnectionService {
         // We should already have a connection by this time.
         ParcelUuid callUuid =
                 request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
-        HfpClientConnection connection =
-                block.onCreateUnknownConnection((callUuid != null ? callUuid.getUuid() : null));
+        UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
+        HfpClientConnection connection = callingDevice.onCreateUnknownConnection(uuid);
         return connection;
     }
 
@@ -326,19 +328,19 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
-        HfpClientDeviceBlock block = findBlockForDevice(bd1);
-        if (block == null) {
+        BluetoothCallingDevice callingDevice = getCallingDevice(bd1);
+        if (callingDevice == null) {
             Log.w(
                     TAG,
                     ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "):")
-                            + "Conference changed but no block for device="
+                            + "Conference changed but device doesn't exist, device="
                             + bd1);
             return;
         }
 
         Log.d(TAG, "onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
 
-        block.onConference(conn1, conn2);
+        callingDevice.onConference(conn1, conn2);
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -379,50 +381,51 @@ public class HfpClientConnectionService extends ConnectionService {
         return device;
     }
 
-    private Map<BluetoothDevice, HfpClientDeviceBlock> getDeviceBlocks() {
-        return mDeviceBlocks;
+    private Map<BluetoothDevice, BluetoothCallingDevice> getCallingDevices() {
+        return mDevices;
     }
 
-    synchronized HfpClientDeviceBlock findBlockForDevice(BluetoothDevice device) {
-        Log.d(TAG, "findBlockForDevice(device=" + device + ")");
-        return mDeviceBlocks.get(device);
+    synchronized BluetoothCallingDevice getCallingDevice(BluetoothDevice device) {
+        Log.d(TAG, "getCallingDevice(device=" + device + ")");
+        return mDevices.get(device);
     }
 
-    synchronized HfpClientDeviceBlock findBlockForHandle(PhoneAccountHandle handle) {
-        Log.d(TAG, "findBlockForHandle(handle=" + handle + ")");
+    synchronized BluetoothCallingDevice getCallingDevice(PhoneAccountHandle handle) {
+        Log.d(TAG, "getCallingDevice(handle=" + handle + ")");
         BluetoothDevice device = getDevice(handle);
-        return mDeviceBlocks.get(device);
+        return mDevices.get(device);
     }
 
-    synchronized HfpClientDeviceBlock createBlockForDevice(BluetoothDevice device) {
-        if (mDeviceBlocks.containsKey(device)) {
-            Log.w(TAG, "createBlockForDevice(device=" + device + "): block already exists");
+    synchronized BluetoothCallingDevice createCallingDevice(BluetoothDevice device) {
+        if (mDevices.containsKey(device)) {
+            Log.w(TAG, "createCallingDevice(device=" + device + "): device already exists");
             return null;
         }
 
-        Log.d(TAG, "createBlockForDevice(device=" + device + ")");
+        Log.d(TAG, "createCallingDevice(device=" + device + ")");
 
-        HfpClientDeviceBlock block = new HfpClientDeviceBlock(device, this, mServiceInterface);
-        mDeviceBlocks.put(device, block);
-        return block;
+        BluetoothCallingDevice callingDevice =
+                new BluetoothCallingDevice(device, this, mServiceInterface);
+        mDevices.put(device, callingDevice);
+        return callingDevice;
     }
 
-    synchronized void cleanupBlockForDevice(BluetoothDevice device) {
-        HfpClientDeviceBlock block = mDeviceBlocks.remove(device);
-        if (block == null) {
-            Log.w(TAG, "cleanupBlockForDevice(device=" + device + "): No block for device");
+    synchronized void removeCallingDevice(BluetoothDevice device) {
+        BluetoothCallingDevice callingDevice = mDevices.remove(device);
+        if (callingDevice == null) {
+            Log.w(TAG, "removeCallingDevice(device=" + device + "): Device doesn't exist");
             return;
         }
 
-        Log.d(TAG, "cleanupBlockForDevice(device=" + device + ")");
+        Log.d(TAG, "removeCallingDevice(device=" + device + ")");
 
-        block.cleanup();
+        callingDevice.cleanup();
     }
 
     private synchronized void disconnectAll() {
         Log.d(TAG, "disconnectAll()");
-        for (Iterator<Map.Entry<BluetoothDevice, HfpClientDeviceBlock>> it =
-                        mDeviceBlocks.entrySet().iterator();
+        for (Iterator<Map.Entry<BluetoothDevice, BluetoothCallingDevice>> it =
+                        mDevices.entrySet().iterator();
                 it.hasNext(); ) {
             it.next().getValue().cleanup();
             it.remove();
@@ -442,8 +445,8 @@ public class HfpClientConnectionService extends ConnectionService {
             sb.append("    null");
         } else {
             sb.append("    Devices:\n");
-            for (HfpClientDeviceBlock block : instance.getDeviceBlocks().values()) {
-                sb.append("      ").append(block.toString()).append("\n");
+            for (BluetoothCallingDevice device : instance.getCallingDevices().values()) {
+                sb.append("      ").append(device.toString()).append("\n");
             }
         }
     }
