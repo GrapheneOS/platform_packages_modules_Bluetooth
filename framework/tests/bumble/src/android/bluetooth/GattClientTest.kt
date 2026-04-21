@@ -1239,6 +1239,42 @@ class GattClientTest {
         }
     }
 
+    @Test
+    @RequiresFlagsEnabled("com.android.bluetooth.flags.fix_gatt_cmd_dequeue")
+    fun multipleClients_oneClosesWhileOperationPending() {
+        registerGattService()
+        val gattCallbackA = mock<BluetoothGattCallback>()
+        val gattCallbackB = mock<BluetoothGattCallback>()
+
+        val gattA = connectGattAndWaitConnection(gattCallbackA)
+        val gattB = connectGattAndWaitConnection(gattCallbackB)
+
+        try {
+            gattA.discoverServices()
+            gattB.discoverServices()
+            verify(gattCallbackA, timeout(10000)).onServicesDiscovered(any(), eq(GATT_SUCCESS))
+            verify(gattCallbackB, timeout(10000)).onServicesDiscovered(any(), eq(GATT_SUCCESS))
+
+            val charA =
+                gattA.getService(TEST_SERVICE_UUID).getCharacteristic(TEST_CHARACTERISTIC_UUID)
+            val charB =
+                gattB.getService(TEST_SERVICE_UUID).getCharacteristic(TEST_CHARACTERISTIC_UUID)
+
+            // Client A starts an operation
+            gattA.readCharacteristic(charA)
+            // Client A closes immediately. This triggers gatt_clcb_invalidate.
+            // If the fix is working, any pending command for gattA is removed from the queue.
+            gattA.close()
+
+            // Client B starts an operation. It should not be blocked by gattA's pending command.
+            assertThat(gattB.readCharacteristic(charB)).isTrue()
+            verify(gattCallbackB, timeout(5000))
+                .onCharacteristicRead(any(), any(), any(), any<Int>())
+        } finally {
+            gattB.close()
+        }
+    }
+
     private fun advertiseWithBumble() {
         val request =
             AdvertiseRequest.newBuilder()
