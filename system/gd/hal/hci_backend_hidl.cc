@@ -97,6 +97,7 @@ class HidlHci : public HciBackend {
                              const android::wp<::android::hidl::base::V1_0::IBase>& /*who*/) {
       log::error("The Bluetooth HAL service died. Dumping logs and crashing in 1 second.");
       common::StopWatch::DumpStopWatchLog();
+      common::Watchdog::Dump();
       // At shutdown, sometimes the HAL service gets killed before Bluetooth.
       std::this_thread::sleep_for(std::chrono::seconds(1));
       log::fatal("The Bluetooth HAL died.");
