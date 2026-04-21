@@ -54,6 +54,7 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.os.Binder;
 import android.os.ParcelUuid;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -1850,6 +1851,63 @@ public class VolumeControlServiceTest {
         // Group is broadcast primary group, AF will be notified
         generateVolumeStateChanged(null, GROUP_ID, groupVolume, 0, false, true);
         inOrderAudio.verify(mAudioManager).setStreamVolume(anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFlags(com.android.bluetooth.flags.Flags.FLAG_VCP_AICS_AVOID_REDUNDANT_RECREATION)
+    public void handleExternalInputs_doesNotRecreateDescriptorIfSizeMatches() {
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 1);
+        mService.onExtAudioInGainSettingPropertiesChanged(mDevice1, 0, 2, -60, 30);
+
+        VolumeControlInputDescriptor input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(-60);
+
+        // Call handleExternalInputs again via generateDeviceAvailableMessageFromNative
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 1);
+
+        // Verify it was NOT recreated by checking that the min gain is still -60
+        input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(-60);
+    }
+
+    @Test
+    @EnableFlags(com.android.bluetooth.flags.Flags.FLAG_VCP_AICS_AVOID_REDUNDANT_RECREATION)
+    public void handleExternalInputs_recreatesDescriptorIfSizeChanges() {
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 1);
+        mService.onExtAudioInGainSettingPropertiesChanged(mDevice1, 0, 2, -60, 30);
+
+        VolumeControlInputDescriptor input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(-60);
+
+        // Call handleExternalInputs again with DIFFERENT size
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 2);
+
+        // Verify it WAS recreated by checking that the min gain is now 0 (default)
+        input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(0);
+    }
+
+    @Test
+    @DisableFlags(com.android.bluetooth.flags.Flags.FLAG_VCP_AICS_AVOID_REDUNDANT_RECREATION)
+    public void handleExternalInputs_alwaysRecreatesDescriptorWhenFlagDisabled() {
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 1);
+        mService.onExtAudioInGainSettingPropertiesChanged(mDevice1, 0, 2, -60, 30);
+
+        VolumeControlInputDescriptor input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(-60);
+
+        // Call handleExternalInputs again with SAME size
+        generateDeviceAvailableMessageFromNative(mDevice1, GROUP_ID, 1, 1);
+
+        // Verify it WAS recreated (min gain reset to 0) because flag is disabled
+        input = mService.getAudioInputs().get(mDevice1);
+        assertThat(input).isNotNull();
+        assertThat(input.getGainSettingMin(0)).isEqualTo(0);
     }
 
     private void generateConnectionMessageFromNative(

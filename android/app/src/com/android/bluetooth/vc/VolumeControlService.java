@@ -1058,9 +1058,25 @@ public class VolumeControlService extends ConnectableProfile {
 
     void handleExternalInputs(BluetoothDevice device, int numberOfExternalInputs) {
         if (numberOfExternalInputs == 0) {
-            Log.i(TAG, "Volume offset not available");
+            Log.i(TAG, "Audio input not available");
             mAudioInputs.remove(device);
             return;
+        }
+
+        if (com.android.bluetooth.flags.Flags.vcpAicsAvoidRedundantRecreation()) {
+            VolumeControlInputDescriptor input = mAudioInputs.get(device);
+            if (input != null && input.size() == numberOfExternalInputs) {
+                Log.d(
+                        TAG,
+                        "Audio inputs already exist and size matches for "
+                                + device
+                                + ". Keep existing.");
+                return;
+            }
+
+            if (input != null) {
+                Log.i(TAG, "Number of audio inputs changed for " + device + ", recreating.");
+            }
         }
 
         mAudioInputs.put(
