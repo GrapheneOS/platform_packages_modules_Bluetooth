@@ -1468,6 +1468,13 @@ mod test {
     use crate::le_audio::periodic_advertising_sync::traits::SyncHandle;
 
     const TEST_BUFFER_SIZE: usize = 10;
+    const TEST_ISO_CONN_HANDLE_1: IsoConnectionHandle = IsoConnectionHandle::from_masked(1);
+    const TEST_ISO_CONN_HANDLE_2: IsoConnectionHandle = IsoConnectionHandle::from_masked(2);
+    const TEST_CIG_ID: CigId = CigId::from_masked(1);
+    const TEST_BIG_HANDLE: BigHandle = BigHandle::from_masked(2);
+    const TEST_SLEEP_TIMEOUT_10_MS: Duration = Duration::from_millis(10);
+    const TEST_SLEEP_TIMEOUT_50_MS: Duration = Duration::from_millis(50);
+    const TEST_SLEEP_TIMEOUT_100_MS: Duration = Duration::from_millis(100);
 
     // --- CIS / CIG Tests ---
 
@@ -1475,7 +1482,7 @@ mod test {
     fn test_cis_impl_send_data_fails_when_terminated() {
         // Verify that send_iso_data returns early without calling manager if already terminated.
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
             disconnected_sender: broadcast::channel(1).0,
@@ -1489,7 +1496,7 @@ mod test {
     async fn test_cis_impl_disconnect_fails_when_terminated() {
         // Verify that calling disconnect on an already terminated CIS returns an internal error.
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
             disconnected_sender: broadcast::channel(1).0,
@@ -1504,7 +1511,7 @@ mod test {
     async fn test_cis_impl_setup_data_path_fails_when_terminated() {
         // Verify that setup_iso_data_path fails if the CIS is terminated.
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
             disconnected_sender: broadcast::channel(1).0,
@@ -1529,7 +1536,7 @@ mod test {
     async fn test_cis_impl_read_link_quality_fails_when_terminated() {
         // Verify that read_iso_link_quality fails if the CIS is terminated.
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(true),
             disconnected_sender: broadcast::channel(1).0,
@@ -1545,7 +1552,7 @@ mod test {
         // Verify that on_disconnected future resolves correctly when the broadcast signal is sent.
         let (sender, _) = broadcast::channel(1);
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: AtomicBool::new(false),
             disconnected_sender: sender.clone(),
@@ -1554,7 +1561,7 @@ mod test {
 
         let sender_clone = sender.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let _ = sender_clone.send(HciStatus::RemoteUserTerminatedConnection);
         });
         let reason = timeout(DEFAULT_TIMEOUT, cis.on_disconnected()).await;
@@ -1566,11 +1573,10 @@ mod test {
     async fn test_cis_impl_drop_triggers_cleanup() {
         // Verify that dropping a CIS object triggers the asynchronous disconnection logic.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(50);
 
         {
             let _cis = CisImpl(Arc::new(CisInner {
-                conn_handle,
+                conn_handle: TEST_ISO_CONN_HANDLE_1,
                 manager: Arc::downgrade(&manager),
                 terminated: AtomicBool::new(false),
                 disconnected_sender: broadcast::channel(1).0,
@@ -1582,14 +1588,14 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(Duration::from_millis(50)).await;
+            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .disconnect_cis
-                .contains_key(&conn_handle)
+                .contains_key(&TEST_ISO_CONN_HANDLE_1)
             {
                 cleaned_up = true;
                 break;
@@ -1604,11 +1610,10 @@ mod test {
         // Verify that dropping a CIS object after it is already disconnected does not trigger
         // cleanup.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(51);
 
         {
             let _cis = CisImpl(Arc::new(CisInner {
-                conn_handle,
+                conn_handle: TEST_ISO_CONN_HANDLE_1,
                 manager: Arc::downgrade(&manager),
                 terminated: AtomicBool::new(true),
                 disconnected_sender: broadcast::channel(1).0,
@@ -1616,7 +1621,7 @@ mod test {
             }));
         }
 
-        sleep(Duration::from_millis(100)).await;
+        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -1624,7 +1629,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .disconnect_cis
-                .contains_key(&conn_handle),
+                .contains_key(&TEST_ISO_CONN_HANDLE_1),
             is_false()
         );
     }
@@ -1634,9 +1639,8 @@ mod test {
     async fn test_cis_impl_setup_iso_data_path_success() {
         // Verify that setup_iso_data_path fulfills correctly on success.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(1);
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
@@ -1645,14 +1649,14 @@ mod test {
 
         let manager_clone = manager.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .setup_iso_data_path
-                .remove(&conn_handle);
+                .remove(&TEST_ISO_CONN_HANDLE_1);
             if let Some(sender) = sender {
                 let _ = sender.send(Ok(()));
             }
@@ -1677,9 +1681,8 @@ mod test {
     async fn test_cis_impl_read_iso_link_quality_success() {
         // Verify that read_iso_link_quality returns correct data on success.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(1);
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
@@ -1697,16 +1700,15 @@ mod test {
         };
 
         let manager_clone = manager.clone();
-        // let quality_clone = expected_quality;
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .read_iso_link_quality
-                .remove(&conn_handle);
+                .remove(&TEST_ISO_CONN_HANDLE_1);
             if let Some(sender) = sender {
                 let _ = sender.send(Ok(expected_quality));
             }
@@ -1721,24 +1723,23 @@ mod test {
     async fn test_cig_impl_get_cis_connection_finds_correct_instance() {
         // Verify that get_cis_connection returns the matching CIS object from the group.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(10);
         let cis = CisImpl(Arc::new(CisInner {
-            conn_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
             disconnect_reason: Mutex::new(None),
         }));
         let cig = CigImpl(Arc::new(CigInner {
-            cig_id: CigId::from_masked(1),
+            cig_id: TEST_CIG_ID,
             manager: Arc::downgrade(&manager),
             cis_connections: Mutex::new(vec![cis.clone()]),
             terminated: AtomicBool::new(false),
         }));
 
         expect_that!(
-            cig.get_cis_connection(conn_handle).map(|cis| cis.conn_handle()),
-            some(eq(conn_handle))
+            cig.get_cis_connection(TEST_ISO_CONN_HANDLE_1).map(|cis| cis.conn_handle()),
+            some(eq(TEST_ISO_CONN_HANDLE_1))
         );
         expect_that!(cig.get_cis_connection(IsoConnectionHandle::from_masked(99)), none());
     }
@@ -1748,7 +1749,7 @@ mod test {
     async fn test_cig_impl_reconfigure_fails_when_terminated() {
         // Verify that reconfiguration fails if the CIG has been terminated.
         let cig = CigImpl(Arc::new(CigInner {
-            cig_id: CigId::from_masked(1),
+            cig_id: TEST_CIG_ID,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             cis_connections: Mutex::new(vec![]),
             terminated: AtomicBool::new(true),
@@ -1772,11 +1773,10 @@ mod test {
     async fn test_cig_impl_drop_triggers_cleanup() {
         // Verify that dropping a CIG object triggers removal logic.
         let manager = IsoManagerImpl::new();
-        let cig_id = CigId::from_masked(7);
 
         {
             let _cig = CigImpl(Arc::new(CigInner {
-                cig_id,
+                cig_id: TEST_CIG_ID,
                 manager: Arc::downgrade(&manager),
                 cis_connections: Mutex::new(vec![]),
                 terminated: AtomicBool::new(false),
@@ -1785,14 +1785,14 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(Duration::from_millis(50)).await;
+            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .remove_cig
-                .contains_key(&cig_id)
+                .contains_key(&TEST_CIG_ID)
             {
                 cleaned_up = true;
                 break;
@@ -1806,9 +1806,8 @@ mod test {
     async fn test_cig_impl_remove_success() {
         // Verify that remove() correctly marks the CIG as terminated.
         let manager = IsoManagerImpl::new();
-        let cig_id = CigId::from_masked(1);
         let cig = CigImpl(Arc::new(CigInner {
-            cig_id,
+            cig_id: TEST_CIG_ID,
             manager: Arc::downgrade(&manager),
             cis_connections: Mutex::new(vec![]),
             terminated: AtomicBool::new(false),
@@ -1816,14 +1815,14 @@ mod test {
 
         let manager_clone = manager.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .remove_cig
-                .remove(&cig_id);
+                .remove(&TEST_CIG_ID);
             if let Some(sender) = sender {
                 let _ = sender.send(Ok(()));
             }
@@ -1838,20 +1837,25 @@ mod test {
     async fn test_cig_impl_drop_after_remove_does_not_trigger_cleanup() {
         // Verify that dropping a CIG object after it is already removed does not trigger cleanup.
         let manager = IsoManagerImpl::new();
-        let cig_id = CigId::from_masked(77);
 
         {
             let _cig = CigImpl(Arc::new(CigInner {
-                cig_id,
+                cig_id: TEST_CIG_ID,
                 manager: Arc::downgrade(&manager),
                 cis_connections: Mutex::new(vec![]),
                 terminated: AtomicBool::new(true),
             }));
         }
 
-        sleep(Duration::from_millis(100)).await;
+        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
-            manager.iso_registry.lock().unwrap().pending_requests.remove_cig.contains_key(&cig_id),
+            manager
+                .iso_registry
+                .lock()
+                .unwrap()
+                .pending_requests
+                .remove_cig
+                .contains_key(&TEST_CIG_ID),
             is_false()
         );
     }
@@ -1863,11 +1867,11 @@ mod test {
     async fn test_bis_impl_returns_correct_handle() {
         // Verify that BisImpl accurately reports its assigned connection conn_handle.
         let bis = BisImpl(Arc::new(BisInner {
-            conn_handle: IsoConnectionHandle::from_masked(5),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: Arc::new(AtomicBool::new(false)),
         }));
-        expect_that!(bis.conn_handle(), eq(IsoConnectionHandle::from_masked(5)));
+        expect_that!(bis.conn_handle(), eq(TEST_ISO_CONN_HANDLE_1));
     }
 
     #[googletest::test]
@@ -1875,7 +1879,7 @@ mod test {
     async fn test_bis_impl_setup_path_fails_when_terminated() {
         // Verify that setup_iso_data_path for BIS fails if terminated.
         let bis = BisImpl(Arc::new(BisInner {
-            conn_handle: IsoConnectionHandle::from_masked(1),
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             terminated: Arc::new(AtomicBool::new(true)),
         }));
@@ -1898,7 +1902,7 @@ mod test {
     async fn test_big_source_impl_terminate_fails_when_terminated() {
         // Verify that terminate() returns error if already terminated.
         let big = BigSourceImpl(Arc::new(BigInner {
-            big_handle: BigHandle::from_masked(1),
+            big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(true)),
@@ -1915,11 +1919,10 @@ mod test {
     async fn test_big_source_impl_drop_triggers_cleanup() {
         // Verify that dropping a BIG Source object triggers termination.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(2);
 
         {
             let _big = BigSourceImpl(Arc::new(BigInner {
-                big_handle,
+                big_handle: TEST_BIG_HANDLE,
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(false)),
@@ -1931,14 +1934,14 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(Duration::from_millis(50)).await;
+            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .terminate_big
-                .contains_key(&big_handle)
+                .contains_key(&TEST_BIG_HANDLE)
             {
                 cleaned_up = true;
                 break;
@@ -1952,9 +1955,8 @@ mod test {
     async fn test_big_source_impl_terminate_success() {
         // Verify that terminate() correctly marks the BIG Source as terminated.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(1);
         let big = BigSourceImpl(Arc::new(BigInner {
-            big_handle,
+            big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&manager),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -1965,14 +1967,14 @@ mod test {
 
         let manager_clone = manager.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .terminate_big
-                .remove(&big_handle);
+                .remove(&TEST_BIG_HANDLE);
             if let Some(sender) = sender {
                 let _ = sender.send(Ok(()));
             }
@@ -1987,11 +1989,10 @@ mod test {
     async fn test_big_source_impl_drop_after_terminate_does_not_trigger_cleanup() {
         // Verify that dropping a BIG Source object after it is terminated does not trigger cleanup.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(12);
 
         {
             let _big = BigSourceImpl(Arc::new(BigInner {
-                big_handle,
+                big_handle: TEST_BIG_HANDLE,
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(true)),
@@ -2001,7 +2002,7 @@ mod test {
             }));
         }
 
-        sleep(Duration::from_millis(100)).await;
+        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -2009,7 +2010,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .terminate_big
-                .contains_key(&big_handle),
+                .contains_key(&TEST_BIG_HANDLE),
             is_false()
         );
     }
@@ -2019,9 +2020,8 @@ mod test {
     async fn test_big_sync_impl_terminate_success() {
         // Verify that terminate() correctly marks the BIG Sync as terminated.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(1);
         let big = BigSyncImpl(Arc::new(BigInner {
-            big_handle,
+            big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&manager),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -2032,14 +2032,14 @@ mod test {
 
         let manager_clone = manager.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let sender = manager_clone
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .big_terminate_sync
-                .remove(&big_handle);
+                .remove(&TEST_BIG_HANDLE);
             if let Some(sender) = sender {
                 let _ = sender.send(Ok(()));
             }
@@ -2055,7 +2055,7 @@ mod test {
         // Verify that BIG Sync on_lost correctly waits for the loss event signal.
         let (sender, _) = broadcast::channel(1);
         let big = BigSyncImpl(Arc::new(BigInner {
-            big_handle: BigHandle::from_masked(1),
+            big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&IsoManagerImpl::new()),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -2066,7 +2066,7 @@ mod test {
 
         let tx_clone = sender.clone();
         spawn(async move {
-            sleep(Duration::from_millis(10)).await;
+            sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
             let _ = tx_clone.send(HciStatus::ConnectionTimeout);
         });
         let reason = timeout(DEFAULT_TIMEOUT, big.on_lost()).await;
@@ -2078,11 +2078,10 @@ mod test {
     async fn test_big_sync_impl_drop_triggers_cleanup() {
         // Verify that dropping a BIG Sync object triggers termination.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(3);
 
         {
             let _big = BigSyncImpl(Arc::new(BigInner {
-                big_handle,
+                big_handle: TEST_BIG_HANDLE,
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(false)),
@@ -2094,14 +2093,14 @@ mod test {
 
         let mut cleaned_up = false;
         for _ in 0..10 {
-            sleep(Duration::from_millis(50)).await;
+            sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
             if manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .big_terminate_sync
-                .contains_key(&big_handle)
+                .contains_key(&TEST_BIG_HANDLE)
             {
                 cleaned_up = true;
                 break;
@@ -2115,11 +2114,10 @@ mod test {
     async fn test_big_sync_impl_drop_after_lost_does_not_trigger_cleanup() {
         // Verify that dropping a BIG Sync object after it is lost does not trigger cleanup.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(33);
 
         {
             let _big = BigSyncImpl(Arc::new(BigInner {
-                big_handle,
+                big_handle: TEST_BIG_HANDLE,
                 manager: Arc::downgrade(&manager),
                 bis_connections: vec![],
                 terminated: Arc::new(AtomicBool::new(true)),
@@ -2129,7 +2127,7 @@ mod test {
             }));
         }
 
-        sleep(Duration::from_millis(100)).await;
+        sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
         expect_that!(
             manager
                 .iso_registry
@@ -2137,7 +2135,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .big_terminate_sync
-                .contains_key(&big_handle),
+                .contains_key(&TEST_BIG_HANDLE),
             is_false()
         );
     }
@@ -2147,12 +2145,10 @@ mod test {
     async fn test_big_sync_loss_marks_all_bis_as_terminated() {
         // Verify that a BIG Sync loss event correctly terminates all associated BIS objects.
         let manager = IsoManagerImpl::new();
-        let big_handle = BigHandle::from_masked(10);
-        let bis_handle = IsoConnectionHandle::from_masked(101);
         let (sender, _) = broadcast::channel(1);
 
         let big_inner = Arc::new(BigInner {
-            big_handle,
+            big_handle: TEST_BIG_HANDLE,
             manager: Arc::downgrade(&manager),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -2163,14 +2159,14 @@ mod test {
 
         // Register the BIG in the registry first.
         manager.iso_registry.lock().unwrap().bigs.insert(
-            big_handle,
+            TEST_BIG_HANDLE,
             BigState { inner: Arc::downgrade(&big_inner), lost_sender: Some(sender) },
         );
 
         // Use the actual terminated flag from big_inner for the test's BIS object.
         // In reality, BIS objects would be created via manager and share this.
         let bis = BisImpl(Arc::new(BisInner {
-            conn_handle: bis_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Arc::downgrade(&manager),
             // Manually link to the same flag for validation in this unit test.
             terminated: big_inner.terminated.clone(),
@@ -2181,7 +2177,7 @@ mod test {
             .iso_registry
             .lock()
             .unwrap()
-            .dispatch_big_sync_event(big_handle, HciStatus::ConnectionTimeout);
+            .dispatch_big_sync_event(TEST_BIG_HANDLE, HciStatus::ConnectionTimeout);
 
         // Verify BIS is now terminated.
         expect_that!(big_inner.terminated.load(Ordering::SeqCst), is_true());
@@ -2209,10 +2205,9 @@ mod test {
     async fn test_registry_dispatch_cis_data_reaches_subscriber() {
         // Verify that ISO data packets are correctly delivered to CIS subscribers.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(1);
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
         registry.cis.insert(
-            conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             CisState { data_subscribers: vec![subscriber_sender], ..Default::default() },
         );
 
@@ -2220,7 +2215,7 @@ mod test {
         let seq_nb = 1;
         let data = vec![0xAA];
         let packet = IsoDataPacket { time_stamp, seq_nb, data: data.clone() };
-        registry.dispatch_cis_data(conn_handle, time_stamp, seq_nb, &data);
+        registry.dispatch_cis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
         expect_that!(
             timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
@@ -2233,21 +2228,25 @@ mod test {
     async fn test_registry_dispatch_cis_data_removes_dropped_subscribers() {
         // Verify that the registry automatically cleans up CIS subscribers that have been dropped.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(1);
 
         {
             let (sender, _rx) = mpsc::channel(TEST_BUFFER_SIZE);
             registry.cis.insert(
-                conn_handle,
+                TEST_ISO_CONN_HANDLE_1,
                 CisState { data_subscribers: vec![sender], ..Default::default() },
             );
         }
 
         let data = vec![];
-        registry.dispatch_cis_data(conn_handle, Some(Duration::from_micros(0)), 0, &data);
+        registry.dispatch_cis_data(
+            TEST_ISO_CONN_HANDLE_1,
+            Some(Duration::from_micros(0)),
+            0,
+            &data,
+        );
 
         expect_that!(
-            registry.cis.get(&conn_handle).unwrap().data_subscribers.is_empty(),
+            registry.cis.get(&TEST_ISO_CONN_HANDLE_1).unwrap().data_subscribers.is_empty(),
             is_true()
         );
     }
@@ -2257,10 +2256,9 @@ mod test {
     async fn test_registry_dispatch_bis_data_reaches_subscriber() {
         // Verify that ISO data packets are correctly delivered to BIS subscribers.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(2);
         let (subscriber_sender, mut subscriber_receiver) = mpsc::channel(TEST_BUFFER_SIZE);
         registry.bis.insert(
-            conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             BisState { data_subscribers: vec![subscriber_sender], inner: Weak::new() },
         );
 
@@ -2268,7 +2266,7 @@ mod test {
         let seq_nb = 2;
         let data = vec![0xBB];
         let packet = IsoDataPacket { time_stamp, seq_nb, data: data.clone() };
-        registry.dispatch_bis_data(conn_handle, time_stamp, seq_nb, &data);
+        registry.dispatch_bis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
         expect_that!(
             timeout(DEFAULT_TIMEOUT, subscriber_receiver.recv()).await,
@@ -2281,21 +2279,25 @@ mod test {
     async fn test_registry_dispatch_bis_data_removes_dropped_subscribers() {
         // Verify that the registry automatically cleans up BIS subscribers that have been dropped.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(2);
 
         {
             let (sender, _rx) = mpsc::channel(TEST_BUFFER_SIZE);
             registry.bis.insert(
-                conn_handle,
+                TEST_ISO_CONN_HANDLE_1,
                 BisState { data_subscribers: vec![sender], inner: Weak::new() },
             );
         }
 
         let data = vec![];
-        registry.dispatch_bis_data(conn_handle, Some(Duration::from_micros(0)), 0, &data);
+        registry.dispatch_bis_data(
+            TEST_ISO_CONN_HANDLE_1,
+            Some(Duration::from_micros(0)),
+            0,
+            &data,
+        );
 
         expect_that!(
-            registry.bis.get(&conn_handle).unwrap().data_subscribers.is_empty(),
+            registry.bis.get(&TEST_ISO_CONN_HANDLE_1).unwrap().data_subscribers.is_empty(),
             is_true()
         );
     }
@@ -2305,9 +2307,8 @@ mod test {
     async fn test_registry_dispatch_cis_disconnected_cleans_up() {
         // Verify that disconnection events mark the state as terminated and notify listeners.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(3);
         let cis_inner = Arc::new(CisInner {
-            conn_handle,
+            conn_handle: TEST_ISO_CONN_HANDLE_1,
             manager: Weak::new(),
             terminated: AtomicBool::new(false),
             disconnected_sender: broadcast::channel(1).0,
@@ -2315,7 +2316,7 @@ mod test {
         });
         let (sender, mut receiver) = broadcast::channel(1);
         registry.cis.insert(
-            conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             CisState {
                 data_subscribers: vec![],
                 inner: Arc::downgrade(&cis_inner),
@@ -2323,9 +2324,9 @@ mod test {
             },
         );
 
-        registry.dispatch_cis_disconnected(conn_handle, HciStatus::ConnectionTimeout);
+        registry.dispatch_cis_disconnected(TEST_ISO_CONN_HANDLE_1, HciStatus::ConnectionTimeout);
 
-        expect_that!(registry.cis.contains_key(&conn_handle), is_false());
+        expect_that!(registry.cis.contains_key(&TEST_ISO_CONN_HANDLE_1), is_false());
         expect_that!(cis_inner.terminated.load(Ordering::SeqCst), is_true());
         expect_that!(receiver.recv().await, ok(eq(&HciStatus::ConnectionTimeout)));
     }
@@ -2335,9 +2336,8 @@ mod test {
     async fn test_registry_dispatch_big_sync_event_cleans_up() {
         // Verify that BIG sync events notify listeners and remove the state from registry.
         let mut registry = IsoRegistry::default();
-        let conn_handle = BigHandle::from_masked(4);
         let big_inner = Arc::new(BigInner {
-            big_handle: conn_handle,
+            big_handle: TEST_BIG_HANDLE,
             manager: Weak::new(),
             bis_connections: vec![],
             terminated: Arc::new(AtomicBool::new(false)),
@@ -2347,13 +2347,13 @@ mod test {
         });
         let (sender, mut receiver) = broadcast::channel(1);
         registry.bigs.insert(
-            conn_handle,
+            TEST_BIG_HANDLE,
             BigState { inner: Arc::downgrade(&big_inner), lost_sender: Some(sender) },
         );
 
-        registry.dispatch_big_sync_event(conn_handle, HciStatus::ConnectionFailedEstablishment);
+        registry.dispatch_big_sync_event(TEST_BIG_HANDLE, HciStatus::ConnectionFailedEstablishment);
 
-        expect_that!(registry.bigs.contains_key(&conn_handle), is_false());
+        expect_that!(registry.bigs.contains_key(&TEST_BIG_HANDLE), is_false());
         expect_that!(big_inner.terminated.load(Ordering::SeqCst), is_true());
         expect_that!(receiver.recv().await, ok(eq(&HciStatus::ConnectionFailedEstablishment)));
     }
@@ -2363,12 +2363,11 @@ mod test {
     async fn test_registry_dispatch_data_to_multiple_subscribers() {
         // Verify that ISO data is delivered to all active subscribers of the same stream.
         let mut registry = IsoRegistry::default();
-        let conn_handle = IsoConnectionHandle::from_masked(1);
         let (sender1, mut receiver1) = mpsc::channel(TEST_BUFFER_SIZE);
         let (sender2, mut receiver2) = mpsc::channel(TEST_BUFFER_SIZE);
 
         registry.cis.insert(
-            conn_handle,
+            TEST_ISO_CONN_HANDLE_1,
             CisState { data_subscribers: vec![sender1, sender2], ..Default::default() },
         );
 
@@ -2376,7 +2375,7 @@ mod test {
         let seq_nb = 5;
         let data = vec![0x11, 0x22];
         let packet = IsoDataPacket { time_stamp, seq_nb, data: data.clone() };
-        registry.dispatch_cis_data(conn_handle, time_stamp, seq_nb, &data);
+        registry.dispatch_cis_data(TEST_ISO_CONN_HANDLE_1, time_stamp, seq_nb, &data);
 
         expect_that!(timeout(DEFAULT_TIMEOUT, receiver1.recv()).await, ok(some(eq(&packet))));
         expect_that!(timeout(DEFAULT_TIMEOUT, receiver2.recv()).await, ok(some(eq(&packet))));
@@ -2419,15 +2418,9 @@ mod test {
         // pending.
         let manager = IsoManagerImpl::new();
         // The first allocate_id() will likely return 0.
-        let conn_handle = BigHandle::from_masked(0);
+        let big_handle = BigHandle::from_masked(0);
         let (sender, _) = oneshot::channel();
-        manager
-            .iso_registry
-            .lock()
-            .unwrap()
-            .pending_requests
-            .create_big
-            .insert(conn_handle, sender);
+        manager.iso_registry.lock().unwrap().pending_requests.create_big.insert(big_handle, sender);
 
         let result = timeout(
             DEFAULT_TIMEOUT,
@@ -2456,7 +2449,7 @@ mod test {
         // already pending.
         let manager = IsoManagerImpl::new();
         // The first allocate_id() will likely return 0.
-        let conn_handle = BigHandle::from_masked(0);
+        let big_handle = BigHandle::from_masked(0);
         let (sender, _) = oneshot::channel();
         manager
             .iso_registry
@@ -2464,7 +2457,7 @@ mod test {
             .unwrap()
             .pending_requests
             .big_create_sync
-            .insert(conn_handle, sender);
+            .insert(big_handle, sender);
 
         let result = timeout(
             DEFAULT_TIMEOUT,
@@ -2486,7 +2479,6 @@ mod test {
     async fn test_create_cis_fails_if_handle_pending() {
         // Verify that CIS establishment fails if handles are already pending.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(100);
         let (sender, _) = oneshot::channel();
         manager
             .iso_registry
@@ -2494,10 +2486,10 @@ mod test {
             .unwrap()
             .pending_requests
             .create_cis
-            .insert(conn_handle, sender);
+            .insert(TEST_ISO_CONN_HANDLE_1, sender);
 
         let params = CreateCisParameters {
-            conn_handle_pairs: vec![(conn_handle, AclConnectionHandle::from_masked(1))],
+            conn_handle_pairs: vec![(TEST_ISO_CONN_HANDLE_1, AclConnectionHandle::from_masked(1))],
         };
         let result = timeout(DEFAULT_TIMEOUT, manager.create_cis_internal(params)).await;
         expect_that!(result, ok(err(eq(&IsoManagerError::AlreadyInProgress))));
@@ -2509,8 +2501,6 @@ mod test {
         // Verify that create_cis cleans up successfully registered handles if a later handle
         // in the same batch fails.
         let manager = IsoManagerImpl::new();
-        let conn_handle_a = IsoConnectionHandle::from_masked(101);
-        let conn_handle_b = IsoConnectionHandle::from_masked(102);
 
         // Pre-insert handle_b to cause a conflict.
         let (sender_b, _) = oneshot::channel();
@@ -2520,12 +2510,12 @@ mod test {
             .unwrap()
             .pending_requests
             .create_cis
-            .insert(conn_handle_b, sender_b);
+            .insert(TEST_ISO_CONN_HANDLE_2, sender_b);
 
         let params = CreateCisParameters {
             conn_handle_pairs: vec![
-                (conn_handle_a, AclConnectionHandle::from_masked(1)),
-                (conn_handle_b, AclConnectionHandle::from_masked(1)),
+                (TEST_ISO_CONN_HANDLE_1, AclConnectionHandle::from_masked(1)),
+                (TEST_ISO_CONN_HANDLE_2, AclConnectionHandle::from_masked(1)),
             ],
         };
 
@@ -2535,21 +2525,29 @@ mod test {
         // Both handle_a and handle_b should have been removed from pending_requests due to
         // 'clear all' cleanup.
         let reg = manager.iso_registry.lock().unwrap();
-        expect_that!(reg.pending_requests.create_cis.contains_key(&conn_handle_a), is_false());
-        expect_that!(reg.pending_requests.create_cis.contains_key(&conn_handle_b), is_false());
+        expect_that!(
+            reg.pending_requests.create_cis.contains_key(&TEST_ISO_CONN_HANDLE_1),
+            is_false()
+        );
+        expect_that!(
+            reg.pending_requests.create_cis.contains_key(&TEST_ISO_CONN_HANDLE_2),
+            is_false()
+        );
     }
 
     #[googletest::test]
     fn test_subscribe_cis_data_creates_entry_lazily() {
         // Verify that subscribing to CIS data ensures a registry entry is created.
         let manager = IsoManagerImpl::new();
-        let conn_handle = IsoConnectionHandle::from_masked(200);
 
         {
-            let _stream = manager.subscribe_cis_data(conn_handle);
+            let _stream = manager.subscribe_cis_data(TEST_ISO_CONN_HANDLE_1);
             let reg = manager.iso_registry.lock().unwrap();
-            expect_that!(reg.cis.contains_key(&conn_handle), is_true());
-            expect_that!(reg.cis.get(&conn_handle).unwrap().data_subscribers.len(), eq(1));
+            expect_that!(reg.cis.contains_key(&TEST_ISO_CONN_HANDLE_1), is_true());
+            expect_that!(
+                reg.cis.get(&TEST_ISO_CONN_HANDLE_1).unwrap().data_subscribers.len(),
+                eq(1)
+            );
         }
     }
 }
