@@ -64,9 +64,12 @@ int PORT_SetSettings(uint8_t /* handle */, PortSettings* /* p_settings */) {
   inc_func_call_count(__func__);
   return 0;
 }
-int PORT_WriteData(uint8_t /* handle */, const char* /* p_data */, uint16_t /* max_len */,
-                   uint16_t* /* p_len */) {
+int (*PORT_WriteData_Fn)(uint8_t, const char*, uint16_t, uint16_t*) = nullptr;
+int PORT_WriteData(uint8_t handle, const char* p_data, uint16_t max_len, uint16_t* p_len) {
   inc_func_call_count(__func__);
+  if (PORT_WriteData_Fn) {
+    return PORT_WriteData_Fn(handle, p_data, max_len, p_len);
+  }
   return 0;
 }
 int PORT_WriteDataCO(uint8_t /* handle */, int* /* p_len */) {

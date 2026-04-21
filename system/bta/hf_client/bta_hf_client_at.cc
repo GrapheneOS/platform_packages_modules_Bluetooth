@@ -23,6 +23,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -2173,15 +2174,21 @@ static void bta_hf_client_send_at_vendor_specific_cmd(tBTA_HF_CLIENT_CB* client_
   char buf[BTA_HF_CLIENT_AT_MAX_LEN];
 
   log::verbose("");
-
-  int at_len = snprintf(buf, sizeof(buf), "AT%s", str);
-
-  if (at_len < 1) {
-    log::error("AT command Framing error");
-    return;
+  int at_len;
+  if (com_android_bluetooth_flags_hfp_vs_command_framing_bug_fix()) {
+    at_len = snprintf(buf, sizeof(buf), "AT%s\r", str);
+    if (at_len < 1) {
+      log::error("AT command Framing error");
+      return;
+    }
+  } else {
+    at_len = snprintf(buf, sizeof(buf), "AT%s", str);
+    if (at_len < 1) {
+      log::error("AT command Framing error");
+      return;
+    }
+    buf[at_len - 1] = '\r';
   }
-
-  buf[at_len - 1] = '\r';
 
   bta_hf_client_send_at(client_cb, BTA_HF_CLIENT_AT_VENDOR_SPECIFIC, buf, at_len);
 }
