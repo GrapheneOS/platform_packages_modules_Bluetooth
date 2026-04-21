@@ -305,21 +305,23 @@ public class AdapterService extends Service {
                 }
             };
 
-    private final Looper mLooper;
-    private final AdapterState mAdapterState;
-    private final AdapterServiceHandler mHandler;
-    private final AdapterNativeInterface mNativeInterface;
-    private final BluetoothKeystoreService mBluetoothKeystoreService;
-    private final SilenceDeviceManager mSilenceDeviceManager;
-    private final BluetoothStorageManager mStorage;
+    @NonNull private final Looper mLooper;
+    @NonNull private final AdapterServiceHandler mHandler;
+    @NonNull private final AdapterState mAdapterState;
+    @NonNull private final AdapterNativeInterface mNativeInterface;
+    @NonNull private final BluetoothKeystoreService mBluetoothKeystoreService;
 
-    // These are `null` in production; strictly used for injecting mocks during unit testing
-    @Nullable
+    @NonNull
     private final BluetoothQualityReportNativeInterface mBluetoothQualityReportNativeInterface;
 
-    @Nullable
+    @NonNull
     private final BluetoothHciVendorSpecificNativeInterface
             mBluetoothHciVendorSpecificNativeInterface;
+
+    @NonNull private final SilenceDeviceManager mSilenceDeviceManager;
+    @NonNull private final BluetoothStorageManager mStorage;
+
+    // These are `null` in production; strictly used for injecting mocks during unit testing
 
     @Nullable private final ScanNativeInterface mScanNativeInterface;
     @Nullable private final PeriodicScanNativeInterface mPeriodicScanNativeInterface;
