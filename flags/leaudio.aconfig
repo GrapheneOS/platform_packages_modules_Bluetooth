@@ -489,3 +489,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_auracast_signal_resilience"
+    namespace: "bluetooth"
+    description: "Pause and resume Auracast when signal is lost and recovered"
+    bug: "504659952"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
