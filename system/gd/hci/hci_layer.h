@@ -38,6 +38,7 @@
 #include "hci/le_security_interface.h"
 #include "hci/security_interface.h"
 #include "os/handler.h"
+#include "os/timed_mutex.h"
 #include "storage/storage_module.h"
 
 namespace bluetooth {
@@ -215,7 +216,7 @@ private:
   impl* impl_;
   hal_callbacks* hal_callbacks_;
 
-  std::mutex callback_handlers_guard_;
+  os::TimedMutex callback_handlers_guard_;
   void on_connection_request(EventView event_view);
   void on_disconnection_complete(EventView event_view);
   void on_read_remote_version_complete(EventView event_view);

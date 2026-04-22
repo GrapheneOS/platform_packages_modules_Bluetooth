@@ -36,6 +36,7 @@
 #include "hci/hci_metrics_logging.h"
 #include "hci/inquiry_interface.h"
 #include "os/alarm.h"
+#include "os/asserting_timed_guard.h"
 #include "os/queue.h"
 #include "packet/raw_builder.h"
 #include "storage/storage_module.h"
@@ -905,14 +906,14 @@ void HciLayer::on_connection_request(EventView event_view) {
 }
 
 void HciLayer::Disconnect(uint16_t handle, ErrorCode reason) {
-  std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+  os::AssertingTimedGuard lock(callback_handlers_guard_);
   for (auto callback : disconnect_handlers_) {
     callback(handle, reason);
   }
 }
 
 void HciLayer::RegisterForDisconnects(ContextualCallback<void(uint16_t, ErrorCode)> on_disconnect) {
-  std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+  os::AssertingTimedGuard lock(callback_handlers_guard_);
   disconnect_handlers_.push_back(on_disconnect);
 }
 
@@ -925,7 +926,7 @@ void HciLayer::on_read_remote_version_complete(EventView event_view) {
 
 void HciLayer::ReadRemoteVersion(hci::ErrorCode hci_status, uint16_t handle, uint8_t version,
                                  uint16_t manufacturer_name, uint16_t sub_version) {
-  std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+  os::AssertingTimedGuard lock(callback_handlers_guard_);
   for (auto callback : read_remote_version_handlers_) {
     callback(hci_status, handle, version, manufacturer_name, sub_version);
   }
@@ -939,7 +940,7 @@ AclConnectionInterface* HciLayer::GetAclConnectionInterface(
                                 uint16_t manufacturer_name, uint16_t sub_version)>
                 on_read_remote_version) {
   {
-    std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+    os::AssertingTimedGuard lock(callback_handlers_guard_);
     disconnect_handlers_.push_back(on_disconnect);
     read_remote_version_handlers_.push_back(on_read_remote_version);
     on_acl_connection_request_ = on_connection_request;
@@ -955,7 +956,7 @@ void HciLayer::PutAclConnectionInterface() {
     UnregisterEventHandler(event);
   }
   {
-    std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+    os::AssertingTimedGuard lock(callback_handlers_guard_);
     disconnect_handlers_.clear();
     read_remote_version_handlers_.clear();
   }
@@ -968,7 +969,7 @@ LeAclConnectionInterface* HciLayer::GetLeAclConnectionInterface(
                                 uint16_t manufacturer_name, uint16_t sub_version)>
                 on_read_remote_version) {
   {
-    std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+    os::AssertingTimedGuard lock(callback_handlers_guard_);
     disconnect_handlers_.push_back(on_disconnect);
     read_remote_version_handlers_.push_back(on_read_remote_version);
   }
@@ -983,7 +984,7 @@ void HciLayer::PutLeAclConnectionInterface() {
     UnregisterLeEventHandler(event);
   }
   {
-    std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+    os::AssertingTimedGuard lock(callback_handlers_guard_);
     disconnect_handlers_.clear();
     read_remote_version_handlers_.clear();
   }
@@ -992,7 +993,7 @@ void HciLayer::PutLeAclConnectionInterface() {
 void HciLayer::RegisterForScoConnectionRequests(
         common::ContextualCallback<void(Address, ClassOfDevice, ConnectionRequestLinkType)>
                 on_sco_connection_request) {
-  std::unique_lock<std::mutex> lock(callback_handlers_guard_);
+  os::AssertingTimedGuard lock(callback_handlers_guard_);
   on_sco_connection_request_ = on_sco_connection_request;
 }
 
