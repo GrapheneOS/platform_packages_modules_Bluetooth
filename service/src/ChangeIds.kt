@@ -17,13 +17,19 @@
 package com.android.server.bluetooth
 
 import android.compat.annotation.ChangeId
+import android.compat.annotation.EnabledAfter
 import android.compat.annotation.EnabledSince
 import android.os.Build
 
 /** All the [ChangeId] used in the Bluetooth system server. */
 object ChangeIds {
-    /** After TIRAMISU, applications are not allowed to enable/disable Bluetooth. */
+    /** Since TIRAMISU, applications are not allowed to enable/disable Bluetooth. */
     @ChangeId
     @EnabledSince(targetSdkVersion = Build.VERSION_CODES.TIRAMISU)
     const val RESTRICT_ENABLE_DISABLE = 218493289L
+
+    /** After CINNAMON_BUN, getAddress throw a SecurityException when the permission is missing. */
+    @ChangeId
+    @EnabledAfter(targetSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    const val ENFORCE_LOCAL_MAC_ADDRESS = 505007350L
 }

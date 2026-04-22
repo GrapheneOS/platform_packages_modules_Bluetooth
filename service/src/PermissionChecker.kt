@@ -43,6 +43,7 @@ import android.os.UserManager
 import android.permission.PermissionManager
 import com.android.bluetooth.beta.flags.Flags as BetaFlags
 import com.android.bluetooth.flags.Flags
+import com.android.server.bluetooth.ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS
 import com.android.server.bluetooth.ChangeIds.RESTRICT_ENABLE_DISABLE
 
 private const val TAG = "PermissionChecker"
@@ -90,7 +91,7 @@ internal class PermissionChecker(
     fun getAddressAllowed(source: AttributionSource) {
         enforceConnect(source, "getAddress")
         if (source.uid != SYSTEM_UID) enforceCallerIsForegroundUser(source.uid)
-        enforceLocalMacAddress("getAddress")
+        enforceLocalMacAddress("getAddress", source.uid)
     }
 
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -231,8 +232,11 @@ internal class PermissionChecker(
     }
 
     @RequiresPermission(LOCAL_MAC_ADDRESS)
-    private fun enforceLocalMacAddress(apiName: String) {
-        if (BetaFlags.systemServerSimpleMacPermissionEnforcement()) {
+    private fun enforceLocalMacAddress(apiName: String, callingUid: Int) {
+        if (
+            BetaFlags.systemServerSimpleMacPermissionEnforcement() &&
+                CompatChanges.isChangeEnabled(ENFORCE_LOCAL_MAC_ADDRESS, callingUid)
+        ) {
             context.enforceCallingOrSelfPermission(LOCAL_MAC_ADDRESS, null)
             return
         }

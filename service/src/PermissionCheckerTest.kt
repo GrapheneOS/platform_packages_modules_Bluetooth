@@ -43,7 +43,6 @@ import com.android.server.bluetooth.PermissionChecker
 import com.android.server.bluetooth.PermissionChecker.BluetoothPermissionException
 import com.android.tests.bluetooth.FlagsWrapper
 import kotlin.test.assertFailsWith
-import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +55,6 @@ import org.mockito.kotlin.whenever
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
 import org.robolectric.shadows.ShadowProcess
 
@@ -217,9 +215,28 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
 
     @Test
     @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
-    fun `getAddressAllowed throw without LOCAL_MAC_ADDRESS`() {
+    // @DisableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
+    fun `getAddressAllowed fails without LOCAL_MAC_ADDRESS on older sdk`() {
         grantBluetoothConnect(permissionManager)
         denyBluetoothPrivileged()
+        DisableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS, source.uid)
+        val exception =
+            assertFailsWith<BluetoothPermissionException> {
+                permissionChecker.getAddressAllowed(source)
+            }
+        assert(
+            exception.message ==
+                "getAddress enforce android.permission.LOCAL_MAC_ADDRESS. But permission is missing"
+        )
+    }
+
+    @Test
+    @EnableFlags(betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT)
+    // @EnableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS) // Doesn't work in robolectric
+    fun `getAddressAllowed throw without LOCAL_MAC_ADDRESS on new sdk`() {
+        grantBluetoothConnect(permissionManager)
+        denyBluetoothPrivileged()
+        EnableCompatChanges(ChangeIds.ENFORCE_LOCAL_MAC_ADDRESS, source.uid)
         assertFailsWith<SecurityException> { permissionChecker.getAddressAllowed(source) }
     }
 
@@ -236,8 +253,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for system app`() {
         grantBluetoothConnect(permissionManager)
 
@@ -258,8 +273,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for privileged app`() {
         grantBluetoothConnect(permissionManager)
         shadowOf(application).grantPermissions(BLUETOOTH_PRIVILEGED)
@@ -267,8 +280,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for device owner`() {
         grantBluetoothConnect(permissionManager)
         val componentName = ComponentName(TEST_APP_PACKAGE_NAME, "DeviceAdmin")
@@ -278,8 +289,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for profile owner`() {
         grantBluetoothConnect(permissionManager)
         val componentName = ComponentName(TEST_APP_PACKAGE_NAME, "DeviceAdmin")
@@ -307,8 +316,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for updated system app`() {
         grantBluetoothConnect(permissionManager)
 
@@ -329,8 +336,6 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
     }
 
     @Test
-    @Config(sdk = [36])
-    @EnableCompatChanges(ChangeIds.RESTRICT_ENABLE_DISABLE)
     fun `enableAllowed with compat change enabled succeeds for app with system signature`() {
         grantBluetoothConnect(permissionManager)
         denyBluetoothPrivileged()
@@ -412,9 +417,38 @@ class PermissionCheckerTest(private val flags: FlagsWrapper) {
             shadowOf(application).denyPermissions(BLUETOOTH_PRIVILEGED)
         }
 
+        private fun set_isChangeEnabled_viaReflection(id: Long, uid: Int, enabled: Boolean) {
+            val compatChangesClass = Class.forName("android.app.compat.CompatChanges")
+            val field = compatChangesClass.getDeclaredField("QUERY_CACHE")
+            field.isAccessible = true
+            val cache = field.get(null)
+            val serviceField = cache.javaClass.getDeclaredField("mPlatformCompat")
+            serviceField.isAccessible = true
+            val iPlatformCompatClass = Class.forName("com.android.internal.compat.IPlatformCompat")
+            val mockPlatformCompat = org.mockito.Mockito.mock(iPlatformCompatClass)
+            serviceField.set(cache, mockPlatformCompat)
+
+            val method =
+                mockPlatformCompat.javaClass.getMethod(
+                    "isChangeEnabledByUid",
+                    Long::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                )
+            method.invoke(doReturn(enabled).whenever(mockPlatformCompat), id, uid)
+        }
+
+        fun DisableCompatChanges(id: Long, uid: Int) =
+            set_isChangeEnabled_viaReflection(id, uid, false)
+
+        fun EnableCompatChanges(id: Long, uid: Int) =
+            set_isChangeEnabled_viaReflection(id, uid, true)
+
         @JvmStatic
         @Parameters(name = "{0}")
         fun getParams() =
-            FlagsWrapper.progressionOf(Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION)
+            FlagsWrapper.progressionOf(
+                Flags.FLAG_SYSTEM_SERVER_NO_LONGER_PROVIDE_PROCESS_EXEMPTION,
+                betaFlags.FLAG_SYSTEM_SERVER_SIMPLE_MAC_PERMISSION_ENFORCEMENT,
+            )
     }
 }
