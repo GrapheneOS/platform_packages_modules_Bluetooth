@@ -14,7 +14,18 @@
  * limitations under the License.
  */
 
-//! Periodic advertising sync module.
+//! Periodic Advertising (PA) Synchronization module.
+//!
+//! This module manages the synchronization with Bluetooth LE Periodic Advertisements.
+//! In the context of LE Audio, this is a critical component for the Broadcast Sink,
+//! enabling it to identify broadcast sources, receive high-level metadata (via the
+//! BASE structure), and discover group configurations before established isochronous
+//! data streams.
+//!
+//! ## Core Architecture
+//!
+//! *   [`traits`]: Interfaces and event definitions for PA synchronization.
+//! *   [`manager`]: Concrete implementation that wraps the native BLE scanner interface.
 
 mod ffi;
 pub mod manager;

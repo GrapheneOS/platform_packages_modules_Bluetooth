@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-//! Periodic sync manager traits and event definitions.
+//! Core traits and event definitions for Periodic Advertising Synchronization.
+//!
+//! This module defines the high-level abstractions, data structures, and event types
+//! used to manage periodic advertising (PA) synchronization. It establishes the interface
+//! between the LE Audio broadcast components and the underlying Bluetooth scanner,
+//! providing strongly-typed identifiers and asynchronous event streams.
 
 use bluetooth_macros::bt_handle;
 #[cfg(test)]

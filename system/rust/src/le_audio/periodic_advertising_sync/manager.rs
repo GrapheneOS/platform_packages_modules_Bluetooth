@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
-//! Periodic sync manager implementation.
+//! Periodic Advertising Sync Manager implementation.
+//!
+//! This module provides the concrete implementation for managing periodic advertising
+//! synchronization. It interfaces with the native BLE scanner (via FFI shims) to establish,
+//! track, and terminate synchronizations with broadcast sources, converting native callbacks
+//! into Rust asynchronous streams for higher-level consumption.
 
 use cxx::UniquePtr;
 use log::{error, info, warn};
