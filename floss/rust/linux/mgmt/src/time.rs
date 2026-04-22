@@ -1,9 +1,18 @@
 //! Waking timers for Bluetooth. Implemented using timerfd, but supposed to feel similar to
 ///Tokio's time
 use nix::sys::time::TimeSpec;
-use nix::sys::timerfd::{ClockId, Expiration, TimerFd, TimerFlags, TimerSetTimeFlags};
+use nix::sys::timerfd::{ClockId, Expiration, TimerFlags, TimerSetTimeFlags};
+use std::os::fd::{AsFd, AsRawFd, RawFd};
 use std::time::Duration;
 use tokio::io::unix::AsyncFd;
+
+struct TimerFd(nix::sys::timerfd::TimerFd);
+
+impl AsRawFd for TimerFd {
+    fn as_raw_fd(&self) -> RawFd {
+        self.0.as_fd().as_raw_fd()
+    }
+}
 
 /// A single shot Alarm
 pub struct Alarm {
@@ -13,7 +22,8 @@ pub struct Alarm {
 impl Alarm {
     /// Construct a new alarm
     pub fn new() -> Self {
-        let timer = TimerFd::new(get_clock(), TimerFlags::empty()).unwrap();
+        let timer =
+            TimerFd(nix::sys::timerfd::TimerFd::new(get_clock(), TimerFlags::empty()).unwrap());
         Self { fd: AsyncFd::new(timer).unwrap() }
     }
 
@@ -21,6 +31,7 @@ impl Alarm {
     pub fn reset(&self, duration: Duration) {
         self.fd
             .get_ref()
+            .0
             .set(Expiration::OneShot(TimeSpec::from(duration)), TimerSetTimeFlags::empty())
             .unwrap();
     }
@@ -32,8 +43,8 @@ impl Alarm {
         read_ready.clear_ready();
         drop(read_ready);
         // Will not block, since we have confirmed it is readable
-        if self.fd.get_ref().get().unwrap().is_some() {
-            self.fd.get_ref().wait().unwrap();
+        if self.fd.get_ref().0.get().unwrap().is_some() {
+            self.fd.get_ref().0.wait().unwrap();
         }
     }
 }
