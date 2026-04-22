@@ -1967,9 +1967,19 @@ class HeadsetStateMachine extends StateMachine {
                             ? AudioManager.STREAM_VOICE_CALL
                             : AudioManager.STREAM_BLUETOOTH_SCO;
             int currentVol = mSystemInterface.getAudioManager().getStreamVolume(volStream);
-            if (volume != currentVol) {
+            Log.d(TAG, "Modifying speaker volume: " + volume + " currVol: " + currentVol);
+            if (Flags.ignoreVolumeDifferencesMultipleStreams()) {
+                if (volume == currentVol) {
+                    // Don't show UI if the proposed volume is the current volume
+                    if ((flag & AudioManager.FLAG_SHOW_UI) != 0) flag ^= AudioManager.FLAG_SHOW_UI;
+                }
                 log("Setting stream volume " + volume);
                 mSystemInterface.getAudioManager().setStreamVolume(volStream, volume, flag);
+            } else {
+                if (volume != currentVol) {
+                    log("Setting stream volume " + volume);
+                    mSystemInterface.getAudioManager().setStreamVolume(volStream, volume, flag);
+                }
             }
         } else if (volumeType == HeadsetHalConstants.VOLUME_TYPE_MIC) {
             if (Flags.microphoneMuteGainRetain()) {
