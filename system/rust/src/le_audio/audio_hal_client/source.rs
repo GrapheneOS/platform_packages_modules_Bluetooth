@@ -184,3 +184,104 @@ impl SourceAudioHalClient for SourceAudioHalClientImpl {
         if success { Ok(()) } else { Err(AudioHalError::StartFailed) }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+
+    use crate::le_audio::audio_hal_client::traits::MockSourceAudioHalClientCallbacks;
+
+    #[googletest::test]
+    fn start_returns_error_when_hal_client_is_null() {
+        // Verify that the start method fails with NotInitialized if the underlying HAL shim
+        // is null.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        {
+            let mut inner = client.0.lock().unwrap();
+            inner.hal_client = UniquePtr::null();
+        }
+        let config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 2,
+            sample_rate: lea_types::SamplingFrequency::Hz44100,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: Duration::from_millis(10),
+        };
+        let mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+
+        let result = client.start(config, None, Box::new(mock_callbacks));
+
+        expect_that!(result, err(matches_pattern!(AudioHalError::NotInitialized)));
+    }
+
+    #[googletest::test]
+    fn stop_does_not_panic_when_hal_client_is_null() {
+        // Verify that calling stop on a client with a null HAL shim is a safe no-op.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        {
+            let mut inner = client.0.lock().unwrap();
+            inner.hal_client = UniquePtr::null();
+        }
+
+        client.stop();
+    }
+
+    #[googletest::test]
+    fn update_remote_delay_is_safe_with_null_shim() {
+        // Verify that updating remote delay doesn't panic when the HAL client is uninitialized.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        {
+            let mut inner = client.0.lock().unwrap();
+            inner.hal_client = UniquePtr::null();
+        }
+
+        client.update_remote_delay(Duration::from_millis(100));
+        client.update_remote_delay(Duration::ZERO);
+    }
+
+    #[googletest::test]
+    fn set_codec_priority_is_safe_with_null_shim() {
+        // Verify that setting codec priority doesn't panic when the HAL client is uninitialized.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        {
+            let mut inner = client.0.lock().unwrap();
+            inner.hal_client = UniquePtr::null();
+        }
+        let codec_id = lea_types::LE_AUDIO_CODEC_ID_LC3;
+
+        client.set_codec_priority(codec_id, 100);
+    }
+
+    #[googletest::test]
+    fn reconfiguration_and_suspension_methods_are_safe_with_null_shim() {
+        // Verify that lifecycle notification methods handle the uninitialized state safely.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        {
+            let mut inner = client.0.lock().unwrap();
+            inner.hal_client = UniquePtr::null();
+        }
+
+        client.suspended_for_reconfiguration();
+        client.reconfiguration_complete();
+        client.stream_suspended();
+    }
+
+    #[googletest::test]
+    fn source_responder_handles_dropped_client_gracefully() {
+        // Verify that the responder handles the case where the client is destroyed before
+        // the response is sent.
+
+        let client = SourceAudioHalClientImpl::new_unicast();
+        let responder = SourceResponder(client.downgrade());
+
+        drop(client);
+
+        responder.confirm();
+        responder.cancel();
+    }
+}
