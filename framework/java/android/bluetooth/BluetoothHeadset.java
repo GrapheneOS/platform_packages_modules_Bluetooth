@@ -369,15 +369,29 @@ public final class BluetoothHeadset implements BluetoothProfile {
     @FlaggedApi(Flags.FLAG_HFP_GET_CODEC_API)
     public static final int CODEC_TYPE_VENDOR_SPECIFIC = 0;
 
-    /** HFP codec type CVSD */
+    /**
+     * HFP codec type CVSD.
+     *
+     * <p>Continuous Variable Slope Delta modulation (CVSD) as defined by the Bluetooth SIG in the
+     * HFP Specification.
+     */
     @FlaggedApi(Flags.FLAG_HFP_GET_CODEC_API)
     public static final int CODEC_TYPE_CVSD = 1;
 
-    /** HFP codec type mSBC */
+    /**
+     * HFP codec type mSBC.
+     *
+     * <p>Modified Sub-Band Codec (mSBC) as defined by the Bluetooth SIG in the HFP Specification.
+     */
     @FlaggedApi(Flags.FLAG_HFP_GET_CODEC_API)
     public static final int CODEC_TYPE_MSBC = 2;
 
-    /** HFP codec type LC3 SWB */
+    /**
+     * HFP codec type LC3 SWB.
+     *
+     * <p>Low Complexity Communication Codec (LC3) for Super Wideband (SWB) as defined by the
+     * Bluetooth SIG in the HFP Specification.
+     */
     @FlaggedApi(Flags.FLAG_HFP_GET_CODEC_API)
     public static final int CODEC_TYPE_LC3_SWB = 3;
 
