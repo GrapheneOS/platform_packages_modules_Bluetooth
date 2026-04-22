@@ -23,10 +23,16 @@
 #include "bta/jv/bta_jv_int.h"
 #include "bta_jv_api.h"
 #include "osi/include/allocator.h"
+#include "stack/include/port_api.h"
 #include "stack/include/sdp_status.h"
 #include "stack/mock/mock_stack_sdp_legacy_api.h"
 #include "test/common/mock_functions.h"
 #include "test/fake/fake_osi.h"
+
+extern std::function<int(uint16_t, uint8_t, bool, uint16_t, const RawAddress&, uint8_t*,
+                         tPORT_MGMT_CALLBACK*, uint16_t, RfcommCfgInfo)>
+        RFCOMM_CreateConnectionWithSecurity_Fn;
+extern std::function<int(uint8_t, uint16_t*)> PORT_GetSecurityMask_Fn;
 
 namespace {
 const RawAddress kRawAddress = RawAddress("11:22:33:44:55:66");
@@ -306,4 +312,71 @@ TEST_F(BtaJvTest, bta_jv_start_discovery__already_active) {
   ASSERT_EQ(true, bta_jv_cb.sdp_cb.sdp_active);
   ASSERT_EQ(kRawAddress, bta_jv_cb.sdp_cb.bd_addr);
   ASSERT_EQ(kUuid, bta_jv_cb.sdp_cb.uuid);
+}
+
+TEST_F(BtaJvTest, bta_jv_rfcomm_start_server__persist_cfg) {
+  uint8_t local_scn = 1;
+  uint8_t max_session = 2;
+  uint32_t rfcomm_slot_id = 0x1234;
+  RfcommCfgInfo cfg = {.init_credit_present = true, .init_credit = 10};
+  uint32_t app_uid = 5678;
+
+  tPORT_MGMT_CALLBACK* captured_mgmt_cb = nullptr;
+  uint8_t server_handle = 10;
+
+  RFCOMM_CreateConnectionWithSecurity_Fn =
+          [&](uint16_t /* uuid */, uint8_t scn, bool is_server, uint16_t /* mtu */,
+              const RawAddress& /* bd_addr */, uint8_t* p_handle,
+              tPORT_MGMT_CALLBACK* p_mgmt_callback, uint16_t /* sec_mask */, RfcommCfgInfo cfg_in) {
+            EXPECT_EQ(scn, local_scn);
+            EXPECT_TRUE(is_server);
+            EXPECT_EQ(cfg_in.init_credit_present, cfg.init_credit_present);
+            EXPECT_EQ(cfg_in.init_credit, cfg.init_credit);
+            *p_handle = server_handle;
+            captured_mgmt_cb = p_mgmt_callback;
+            return PORT_SUCCESS;
+          };
+
+  PORT_GetSecurityMask_Fn = [](uint8_t /* handle */, uint16_t* sec_mask) {
+    *sec_mask = 0;
+    return PORT_SUCCESS;
+  };
+
+  bta_jv_rfcomm_start_server(
+          0, local_scn, max_session,
+          [](tBTA_JV_EVT event, tBTA_JV* p_data, uint32_t /* id */) {
+            if (event == BTA_JV_RFCOMM_START_EVT) {
+              EXPECT_EQ(p_data->rfc_start.status, tBTA_JV_STATUS::SUCCESS);
+            }
+            return (uint32_t)0;
+          },
+          rfcomm_slot_id, cfg, app_uid);
+
+  ASSERT_NE(captured_mgmt_cb, nullptr);
+
+  // Now simulate a connection opened to trigger bta_jv_add_rfc_port
+  bool second_call_happened = false;
+  uint8_t next_handle = 11;
+  RFCOMM_CreateConnectionWithSecurity_Fn = [&](uint16_t /* uuid */, uint8_t scn, bool is_server,
+                                               uint16_t /* mtu */, const RawAddress& /* bd_addr */,
+                                               uint8_t* p_handle,
+                                               tPORT_MGMT_CALLBACK* /* p_mgmt_callback */,
+                                               uint16_t /* sec_mask */, RfcommCfgInfo cfg_in) {
+    EXPECT_EQ(scn, local_scn);
+    EXPECT_TRUE(is_server);
+    // THIS IS THE KEY CHECK: it should use the persisted cfg
+    EXPECT_EQ(cfg_in.init_credit_present, cfg.init_credit_present);
+    EXPECT_EQ(cfg_in.init_credit, cfg.init_credit);
+    *p_handle = next_handle;
+    second_call_happened = true;
+    return PORT_SUCCESS;
+  };
+
+  captured_mgmt_cb(PORT_SUCCESS, server_handle);
+
+  EXPECT_TRUE(second_call_happened);
+
+  // Cleanup
+  RFCOMM_CreateConnectionWithSecurity_Fn = {};
+  PORT_GetSecurityMask_Fn = {};
 }

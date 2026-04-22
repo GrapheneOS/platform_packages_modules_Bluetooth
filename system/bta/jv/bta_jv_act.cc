@@ -1904,8 +1904,8 @@ static BtaJvPcb* bta_jv_add_rfc_port(BtaJvRfcommCb* p_cb, BtaJvPcb* p_pcb_open) 
       }
     }
 
-    log::verbose("max_sess={}, used={}, curr_sess={}, listen={}, si={}", p_cb->max_sess, used,
-                 p_cb->curr_sess, listen, si);
+    log::verbose("max_sess={}, used={}, curr_sess={}, listen={}, si={}, init_credit_present={}",
+                 p_cb->max_sess, used, p_cb->curr_sess, listen, si, p_cb->cfg.init_credit_present);
     if (used < p_cb->max_sess && listen == 1 && si) {
       si--;
       if (PORT_GetSecurityMask(p_pcb_open->port_handle, &sec_mask) != PORT_SUCCESS) {
@@ -1914,7 +1914,7 @@ static BtaJvPcb* bta_jv_add_rfc_port(BtaJvRfcommCb* p_cb, BtaJvPcb* p_pcb_open) 
 
       port_status = RFCOMM_CreateConnectionWithSecurity(
               p_cb->sec_id, p_cb->scn, true, BTA_JV_DEF_RFC_MTU, RawAddress::kAny,
-              &(p_cb->port_hdls[si]), bta_jv_port_mgmt_sr_cback, sec_mask, RfcommCfgInfo{});
+              &(p_cb->port_hdls[si]), bta_jv_port_mgmt_sr_cback, sec_mask, p_cb->cfg);
       if (port_status == PORT_SUCCESS) {
         p_cb->curr_sess++;
         p_pcb = &bta_jv_cb.port_cb[p_cb->port_hdls[si] - 1];
@@ -2005,6 +2005,7 @@ void bta_jv_rfcomm_start_server(tBTA_SEC sec_mask, uint8_t local_scn, uint8_t ma
     p_cb->max_sess = max_session;
     p_cb->p_cback = p_cback;
     p_cb->scn = local_scn;
+    p_cb->cfg = cfg;
     p_pcb->state = BTA_JV_ST_SR_LISTEN;
     log::verbose("setting p_pcb->rfcomm_slot_id={}", rfcomm_slot_id);
     p_pcb->rfcomm_slot_id = rfcomm_slot_id;

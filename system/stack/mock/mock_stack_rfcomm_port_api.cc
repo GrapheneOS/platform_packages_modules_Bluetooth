@@ -73,12 +73,18 @@ int PORT_WriteDataCO(uint8_t /* handle */, int* /* p_len */) {
   inc_func_call_count(__func__);
   return 0;
 }
-int RFCOMM_CreateConnectionWithSecurity(uint16_t /* uuid */, uint8_t /* scn */,
-                                        bool /* is_server */, uint16_t /* mtu */,
-                                        const RawAddress& /* bd_addr */, uint8_t* /* p_handle */,
-                                        tPORT_MGMT_CALLBACK* /* p_mgmt_callback */,
-                                        uint16_t /* sec_mask */, RfcommCfgInfo /* cfg */) {
+std::function<int(uint16_t, uint8_t, bool, uint16_t, const RawAddress&, uint8_t*,
+                  tPORT_MGMT_CALLBACK*, uint16_t, RfcommCfgInfo)>
+        RFCOMM_CreateConnectionWithSecurity_Fn;
+int RFCOMM_CreateConnectionWithSecurity(uint16_t uuid, uint8_t scn, bool is_server, uint16_t mtu,
+                                        const RawAddress& bd_addr, uint8_t* p_handle,
+                                        tPORT_MGMT_CALLBACK* p_mgmt_callback, uint16_t sec_mask,
+                                        RfcommCfgInfo cfg) {
   inc_func_call_count(__func__);
+  if (RFCOMM_CreateConnectionWithSecurity_Fn) {
+    return RFCOMM_CreateConnectionWithSecurity_Fn(uuid, scn, is_server, mtu, bd_addr, p_handle,
+                                                  p_mgmt_callback, sec_mask, cfg);
+  }
   return 0;
 }
 int RFCOMM_ControlReqFromBTSOCK(uint8_t /* dlci */, const RawAddress& /* bd_addr */,
@@ -104,8 +110,12 @@ int RFCOMM_RemoveServer(uint8_t handle) {
   }
   return 0;
 }
-int PORT_GetSecurityMask(uint8_t /* handle */, uint16_t* /* sec_mask */) {
+std::function<int(uint8_t, uint16_t*)> PORT_GetSecurityMask_Fn;
+int PORT_GetSecurityMask(uint8_t handle, uint16_t* sec_mask) {
   inc_func_call_count(__func__);
+  if (PORT_GetSecurityMask_Fn) {
+    return PORT_GetSecurityMask_Fn(handle, sec_mask);
+  }
   return 0;
 }
 int PORT_GetChannelInfo(uint8_t /* handle */, uint16_t* /* local_mtu */, uint16_t* /* remote_mtu */,

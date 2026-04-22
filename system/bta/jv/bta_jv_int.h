@@ -112,6 +112,7 @@ struct BtaJvRfcommCb {
   uint8_t scn;                                    // the scn of the server
   uint8_t max_sess;                               // max sessions
   int curr_sess;                                  // current sessions count
+  RfcommCfgInfo cfg;                              // stored config
 };
 
 /* JV control block */
