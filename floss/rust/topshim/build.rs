@@ -67,8 +67,6 @@ fn main() {
         .allowlist_type("std::string")
         .formatter(bindgen::Formatter::Rustfmt)
         .derive_debug(true)
-        .derive_partialeq(true)
-        .derive_eq(true)
         .derive_default(true)
         .header("bindings/wrapper.hpp")
         .generate()

@@ -985,7 +985,7 @@ impl Bluetooth {
         // so that test programs can have a friendly name for the adapter.
         match self.local_address {
             None => "floss_0000".to_string(),
-            Some(addr) => format!("floss_{:02X}{:02X}", addr.address[4], addr.address[5]),
+            Some(addr) => format!("floss_{:02X}{:02X}", addr.address.0[4], addr.address.0[5]),
         }
     }
 

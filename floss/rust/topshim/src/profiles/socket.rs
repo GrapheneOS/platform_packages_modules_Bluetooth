@@ -400,7 +400,7 @@ mod tests {
 
         let valid_signal = bindings::sock_connect_signal_t {
             size: CONNECT_COMPLETE_SIZE as i16,
-            bd_addr: RawAddress { address: [0x1, 0x2, 0x3, 0x4, 0x5, 0x6] },
+            bd_addr: RawAddress::from_bytes(&[0x1, 0x2, 0x3, 0x4, 0x5, 0x6]).unwrap(),
             channel: 1_i32,
             status: 5_i32,
             max_tx_packet_size: 16_u16,
@@ -421,7 +421,7 @@ mod tests {
 
         if let Ok(cc) = result {
             assert_eq!(cc.size, CONNECT_COMPLETE_SIZE as u16);
-            assert_eq!(cc.addr, RawAddress { address: [0x1, 0x2, 0x3, 0x4, 0x5, 0x6] });
+            assert_eq!(cc.addr, RawAddress::from_bytes(&[0x1, 0x2, 0x3, 0x4, 0x5, 0x6]).unwrap());
             assert_eq!(cc.channel, 1_i32);
             assert_eq!(cc.status, 5_i32);
             assert_eq!(cc.max_tx_packet_size, 16_u16);

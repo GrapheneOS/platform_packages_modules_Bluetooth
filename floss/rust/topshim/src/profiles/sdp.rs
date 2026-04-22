@@ -353,7 +353,7 @@ impl BtSdpRecord {
     // TODO(b/446827362): Do not directly returns structures containing pointers, which is unsafe.
     fn get_unsafe_record(&mut self) -> bindings::bluetooth_sdp_record {
         match self {
-            BtSdpRecord::HeaderOverlay(ref mut hdr) => {
+            BtSdpRecord::HeaderOverlay(hdr) => {
                 bindings::bluetooth_sdp_record { hdr: BtSdpRecord::convert_header(hdr) }
             }
             BtSdpRecord::MapMas(mas) => bindings::bluetooth_sdp_record {

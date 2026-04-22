@@ -69,7 +69,7 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Install cargo packages required on build image.
 RUN cargo install --locked \
-    cxxbridge-cmd@1.0.94 \
+    cxxbridge-cmd@1.0.194 \
     pdl-compiler@0.1.1 \
     grpcio-compiler@0.13.0 \
     cargo-bloat@0.12.1

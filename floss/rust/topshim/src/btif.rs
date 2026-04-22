@@ -576,7 +576,7 @@ impl TryFrom<Uuid> for Vec<u8> {
     type Error = &'static str;
 
     fn try_from(value: Uuid) -> std::result::Result<Self, Self::Error> {
-        Ok(value.uu.to_vec())
+        Ok(value.uu.0.to_vec())
     }
 }
 
@@ -609,21 +609,29 @@ impl TryFrom<Vec<u8>> for Uuid {
 
 impl From<[u8; 16]> for Uuid {
     fn from(value: [u8; 16]) -> Self {
-        Self { uu: value }
+        Self { uu: bindings::__BindgenOpaqueArray::<u8, 16>(value) }
     }
 }
 
 impl From<Uuid> for [u8; 16] {
     fn from(uuid: Uuid) -> Self {
-        uuid.uu
+        uuid.uu.0
     }
 }
 
 impl Hash for Uuid {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.uu.hash(state);
+        self.uu.0.hash(state);
     }
 }
+
+impl PartialEq for Uuid {
+    fn eq(&self, other: &Self) -> bool {
+        self.uu.0 == other.uu.0
+    }
+}
+
+impl Eq for Uuid {}
 
 impl Uuid {
     const BASE_UUID_NUM: u128 = 0x0000000000001000800000805f9b34fbu128;
@@ -658,11 +666,11 @@ impl Uuid {
     /// Parses an 128-bit UUID into a byte array of shortest representation.
     pub fn get_shortest_slice(&self) -> &[u8] {
         if self.in_16bit_uuid_range() {
-            &self.uu[2..4]
+            &self.uu.0[2..4]
         } else if self.in_32bit_uuid_range() {
-            &self.uu[0..4]
+            &self.uu.0[0..4]
         } else {
-            &self.uu[..]
+            &self.uu.0[..]
         }
     }
 
@@ -671,12 +679,12 @@ impl Uuid {
         if !self.in_32bit_uuid_range() {
             return false;
         }
-        self.uu[0] == 0 && self.uu[1] == 0
+        self.uu.0[0] == 0 && self.uu.0[1] == 0
     }
 
     /// Checks whether the UUID value is in the 32-bit Bluetooth UUID range.
     fn in_32bit_uuid_range(&self) -> bool {
-        let num = u128::from_be_bytes(self.uu);
+        let num = u128::from_be_bytes(self.uu.0);
         (num & Self::BASE_UUID_MASK) == Self::BASE_UUID_NUM
     }
 }
@@ -688,11 +696,11 @@ impl Display for Uuid {
         write!(
             f,
             "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-            self.uu[0], self.uu[1], self.uu[2], self.uu[3],
-            self.uu[4], self.uu[5],
-            self.uu[6], self.uu[7],
-            self.uu[8], self.uu[9],
-            self.uu[10], self.uu[11], self.uu[12], self.uu[13], self.uu[14], self.uu[15]
+            self.uu.0[0], self.uu.0[1], self.uu.0[2], self.uu.0[3],
+            self.uu.0[4], self.uu.0[5],
+            self.uu.0[6], self.uu.0[7],
+            self.uu.0[8], self.uu.0[9],
+            self.uu.0[10], self.uu.0[11], self.uu.0[12], self.uu.0[13], self.uu.0[14], self.uu.0[15]
         )
     }
 }
@@ -704,14 +712,14 @@ impl Display for DisplayUuid<'_> {
         write!(
             f,
             "{:02x}{:02x}{:02x}{:02x}-xxxx-xxxx-xxxx-xxxx{:02x}{:02x}{:02x}{:02x}",
-            self.0.uu[0],
-            self.0.uu[1],
-            self.0.uu[2],
-            self.0.uu[3],
-            self.0.uu[12],
-            self.0.uu[13],
-            self.0.uu[14],
-            self.0.uu[15]
+            self.0.uu.0[0],
+            self.0.uu.0[1],
+            self.0.uu.0[2],
+            self.0.uu.0[3],
+            self.0.uu.0[12],
+            self.0.uu.0[13],
+            self.0.uu.0[14],
+            self.0.uu.0[15]
         )
     }
 }
@@ -921,7 +929,7 @@ pub type Uuid = bindings::bluetooth::Uuid;
 
 impl Hash for RawAddress {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.address.hash(state);
+        self.address.0.hash(state);
     }
 }
 
@@ -930,15 +938,23 @@ impl Display for RawAddress {
         write!(
             f,
             "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
-            self.address[0],
-            self.address[1],
-            self.address[2],
-            self.address[3],
-            self.address[4],
-            self.address[5]
+            self.address.0[0],
+            self.address.0[1],
+            self.address.0[2],
+            self.address.0[3],
+            self.address.0[4],
+            self.address.0[5]
         )
     }
 }
+
+impl PartialEq for RawAddress {
+    fn eq(&self, other: &Self) -> bool {
+        self.address.0 == other.address.0
+    }
+}
+
+impl Eq for RawAddress {}
 
 impl RawAddress {
     /// Constructs a RawAddress from a slice of 6 bytes.
@@ -948,7 +964,7 @@ impl RawAddress {
         }
         let mut raw: [u8; 6] = [0; 6];
         raw.copy_from_slice(raw_addr);
-        Some(RawAddress { address: raw })
+        Some(RawAddress { address: bindings::__BindgenOpaqueArray::<u8, 6>(raw) })
     }
 
     pub fn from_string<S: Into<String>>(addr: S) -> Option<RawAddress> {
@@ -969,11 +985,11 @@ impl RawAddress {
             };
         }
 
-        Some(RawAddress { address: raw })
+        Some(RawAddress { address: bindings::__BindgenOpaqueArray::<u8, 6>(raw) })
     }
 
     pub fn to_byte_arr(&self) -> [u8; 6] {
-        self.address
+        self.address.0
     }
 
     pub fn empty() -> RawAddress {
@@ -985,12 +1001,12 @@ impl RawAddress {
 pub struct DisplayAddress<'a>(pub &'a RawAddress);
 impl Display for DisplayAddress<'_> {
     fn fmt(&self, f: &mut Formatter) -> Result {
-        if self.0.address.iter().all(|&x| x == 0x00) {
+        if self.0.address.0.iter().all(|&x| x == 0x00) {
             write!(f, "00:00:00:00:00:00")
-        } else if self.0.address.iter().all(|&x| x == 0xff) {
+        } else if self.0.address.0.iter().all(|&x| x == 0xff) {
             write!(f, "ff:ff:ff:ff:ff:ff")
         } else {
-            write!(f, "xx:xx:xx:xx:{:02x}:{:02x}", &self.0.address[4], &self.0.address[5])
+            write!(f, "xx:xx:xx:xx:{:02x}:{:02x}", &self.0.address.0[4], &self.0.address.0[5])
         }
     }
 }
@@ -1256,13 +1272,6 @@ pub(crate) mod ffi {
         );
         fn bond_loss_cb(remote_addr: RawAddress, cod: u8);
     }
-}
-
-#[no_mangle]
-extern "C" fn wake_lock_noop(_: *const ::std::os::raw::c_char) -> ::std::os::raw::c_int {
-    // The wakelock mechanism is not available on this platform,
-    // so just returning success to avoid error log.
-    0
 }
 
 /// Rust wrapper around `bt_interface_t`.

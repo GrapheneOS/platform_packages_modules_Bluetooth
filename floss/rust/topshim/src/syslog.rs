@@ -37,7 +37,7 @@ impl From<Level> for u8 {
 }
 
 // Defined in syslog linkage. See |vlog_syslog.cc|.
-extern "C" {
+unsafe extern "C" {
     fn SetLogLevelForTag(tag: *const c_char, level: u8);
     fn SetDefaultLogLevel(level: u8);
 }

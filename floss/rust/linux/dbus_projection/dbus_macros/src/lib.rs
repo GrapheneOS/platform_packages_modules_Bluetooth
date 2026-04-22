@@ -398,7 +398,7 @@ pub fn generate_dbus_interface_client(attr: TokenStream, item: TokenStream) -> T
             // Iterate on every parameter of a method to build a tuple, e.g.
             // `(param1, param2, param3)`
             for input in &method.sig.inputs {
-                if let FnArg::Typed(ref typed) = input {
+                if let FnArg::Typed(typed) = input {
                     let arg_type = &typed.ty;
                     if let Pat::Ident(pat_ident) = &*typed.pat {
                         let ident = pat_ident.ident.clone();

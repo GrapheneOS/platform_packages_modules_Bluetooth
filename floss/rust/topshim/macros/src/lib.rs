@@ -120,8 +120,7 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
 
     let dispatcher_str = quote!(#dispatcher).to_string();
     let tokens = quote! {
-        #[no_mangle]
-        extern "C" fn #ident(#params) {
+        fn #ident(#params) {
             #stmts
                 (get_dispatchers()
                     .lock()

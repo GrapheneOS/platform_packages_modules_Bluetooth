@@ -194,7 +194,7 @@ pub fn log_cb_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut args = quote! {};
     let mut args_format_vec: Vec<String> = vec![];
     for arg_values in &input.sig.inputs {
-        if let FnArg::Typed(ref typed) = arg_values {
+        if let FnArg::Typed(typed) = arg_values {
             if let Pat::Ident(pat_ident) = &*typed.pat {
                 let ident = pat_ident.ident.clone();
 

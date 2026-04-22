@@ -506,7 +506,7 @@ mod tests {
 
     fn get_sorted_allowed_services(admin_helper: &BluetoothAdminPolicyHelper) -> Vec<Uuid> {
         let mut v = admin_helper.get_allowed_services();
-        v.sort_by(|lhs, rhs| lhs.uu.cmp(&rhs.uu));
+        v.sort_by(|lhs, rhs| lhs.uu.0.cmp(&rhs.uu.0));
         v
     }
 
@@ -524,7 +524,7 @@ mod tests {
         let mut allowed_services_uuid = vec![a2dp_sink_uuid, a2dp_source_uuid];
 
         allowed_services_str.sort();
-        allowed_services_uuid.sort_by(|lhs, rhs| lhs.uu.cmp(&rhs.uu));
+        allowed_services_uuid.sort_by(|lhs, rhs| lhs.uu.0.cmp(&rhs.uu.0));
 
         // Case 1: valid configuration with explicit accept_ssp_request = true
         let (services, accept_ssp) = BluetoothAdmin::get_config_from_json(&json!({

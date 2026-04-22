@@ -62,7 +62,7 @@ impl<'a> From<&'a CString> for LTCheckedPtr<'a, c_char> {
 impl<'a, T> From<&'a Option<T>> for LTCheckedPtr<'a, T> {
     fn from(val: &'a Option<T>) -> Self {
         match val {
-            Some(ref v) => Self { ptr: v, _covariant: PhantomData },
+            Some(v) => Self { ptr: v, _covariant: PhantomData },
             None => LTCheckedPtr::null(),
         }
     }
@@ -143,7 +143,7 @@ impl<'a> From<&'a mut String> for LTCheckedPtrMut<'a, u8> {
 impl<'a, T> From<&'a mut Option<T>> for LTCheckedPtrMut<'a, T> {
     fn from(val: &'a mut Option<T>) -> Self {
         match val {
-            Some(ref mut v) => Self { ptr: v, _covariant: PhantomData },
+            Some(v) => Self { ptr: v, _covariant: PhantomData },
             None => LTCheckedPtrMut::null(),
         }
     }

@@ -31,7 +31,7 @@ impl Controller {
     }
 
     pub fn read_local_addr(&mut self) -> [u8; 6] {
-        self.internal.read_local_addr().address
+        self.internal.read_local_addr().address.0
     }
 
     pub fn get_ble_supported_states(&mut self) -> u64 {

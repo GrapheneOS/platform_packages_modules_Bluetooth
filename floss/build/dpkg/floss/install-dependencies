@@ -37,7 +37,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source $HOME/.cargo/env
 ${DRY_RUN} rustup update
 
-${DRY_RUN} cargo install cxxbridge-cmd --version 1.0.42 || ctrl_c
+${DRY_RUN} cargo install cxxbridge-cmd --version 1.0.194 || ctrl_c
 ${DRY_RUN} cargo install cargo-proc-macro || ctrl_c
 
 echo "Building and installing modp-b64..."

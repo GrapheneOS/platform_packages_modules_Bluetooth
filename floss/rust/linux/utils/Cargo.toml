@@ -15,7 +15,7 @@
 [package]
 name = "bt_utils"
 version = "0.0.1"
-edition = "2021"
+edition = "2024"
 
 [features]
 chromeos = ["featured"]
