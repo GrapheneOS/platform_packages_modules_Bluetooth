@@ -123,6 +123,8 @@ public class BluetoothOppUtility {
         info.mCurrentBytes =
                 cursor.getLong(cursor.getColumnIndexOrThrow(BluetoothShare.CURRENT_BYTES));
         info.mTimeStamp = cursor.getLong(cursor.getColumnIndexOrThrow(BluetoothShare.TIMESTAMP));
+        info.mConfirm =
+                cursor.getInt(cursor.getColumnIndexOrThrow(BluetoothShare.USER_CONFIRMATION));
         info.mDestAddr = cursor.getString(cursor.getColumnIndexOrThrow(BluetoothShare.DESTINATION));
 
         info.mFileName = cursor.getString(cursor.getColumnIndexOrThrow(BluetoothShare._DATA));

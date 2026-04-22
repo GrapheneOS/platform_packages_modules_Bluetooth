@@ -33,10 +33,15 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
+import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.KeyEvent;
 
 import androidx.lifecycle.Lifecycle;
@@ -46,6 +51,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.common.base.Objects;
@@ -63,6 +69,8 @@ import org.mockito.Spy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 // Long class name cause problem with Junit4. It will raise java.lang.NoClassDefFoundError
@@ -70,6 +78,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RunWith(AndroidJUnit4.class)
 public class IncomingFileConfirmActivityTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Spy BluetoothMethodProxy mBluetoothMethodProxy;
 
@@ -232,6 +241,75 @@ public class IncomingFileConfirmActivityTest {
                     });
 
             assertThat(atomicBoolean.get()).isTrue();
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_OPP_FIX_STUCK_NOTIFICATION)
+    public void onStatusChanged_finishesActivity() throws InterruptedException {
+        // Initial state: PENDING
+        mCursorMockDataList.removeIf(
+                data -> data.mColumnName.equals(BluetoothShare.USER_CONFIRMATION));
+        mCursorMockDataList.add(
+                new BluetoothOppTestUtils.CursorMockData(
+                        BluetoothShare.USER_CONFIRMATION,
+                        11,
+                        BluetoothShare.USER_CONFIRMATION_PENDING));
+        BluetoothOppTestUtils.setUpMockCursor(mCursor, mCursorMockDataList);
+
+        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Application app = (Application) targetContext.getApplicationContext();
+        CountDownLatch incomingFileConfirmActivityDestroyedLatch = new CountDownLatch(1);
+        Application.ActivityLifecycleCallbacks callbacks =
+                new Application.ActivityLifecycleCallbacks() {
+                    @Override
+                    public void onActivityCreated(Activity a, Bundle b) {}
+
+                    @Override
+                    public void onActivityStarted(Activity a) {}
+
+                    @Override
+                    public void onActivityResumed(Activity a) {}
+
+                    @Override
+                    public void onActivityPaused(Activity a) {}
+
+                    @Override
+                    public void onActivityStopped(Activity a) {}
+
+                    @Override
+                    public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+
+                    @Override
+                    public void onActivityDestroyed(Activity a) {
+                        if (a instanceof BluetoothOppIncomingFileConfirmActivity) {
+                            incomingFileConfirmActivityDestroyedLatch.countDown();
+                        }
+                    }
+                };
+
+        app.registerActivityLifecycleCallbacks(callbacks);
+
+        try (ActivityScenario<BluetoothOppIncomingFileConfirmActivity> activityScenario =
+                ActivityScenario.launch(mIntent)) {
+            // Simulate status change to CONFIRMED (e.g. accepted from notification)
+            mCursorMockDataList.removeIf(
+                    data -> data.mColumnName.equals(BluetoothShare.USER_CONFIRMATION));
+            mCursorMockDataList.add(
+                    new BluetoothOppTestUtils.CursorMockData(
+                            BluetoothShare.USER_CONFIRMATION,
+                            11,
+                            BluetoothShare.USER_CONFIRMATION_CONFIRMED));
+            BluetoothOppTestUtils.setUpMockCursor(mCursor, mCursorMockDataList);
+
+            // Trigger the observer manually
+            sContext.getContentResolver().notifyChange(BluetoothShare.CONTENT_URI, null);
+
+            // The activity should be finished.
+            assertThat(incomingFileConfirmActivityDestroyedLatch.await(3, TimeUnit.SECONDS))
+                    .isTrue();
+        } finally {
+            app.unregisterActivityLifecycleCallbacks(callbacks);
         }
     }
 }

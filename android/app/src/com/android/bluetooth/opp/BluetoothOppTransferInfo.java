@@ -59,6 +59,8 @@ public class BluetoothOppTransferInfo {
 
     String mDeviceName; // bt device name
 
+    int mConfirm; // user confirmation status
+
     boolean mHandoverInitiated; // the transfer was initiated by connection handover (eg. NFC)
     // int mScanned;
 }

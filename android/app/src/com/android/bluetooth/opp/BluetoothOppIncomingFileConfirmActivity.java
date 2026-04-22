@@ -40,9 +40,11 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.text.format.Formatter;
 import android.util.Log;
@@ -53,6 +55,7 @@ import android.widget.Toast;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.AlertActivity;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -75,6 +78,20 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
     private boolean mTimeout = false;
 
     private BroadcastReceiver mReceiver = null;
+
+    private final ContentObserver mObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    BluetoothOppTransferInfo info =
+                            BluetoothOppUtility.queryRecord(
+                                    BluetoothOppIncomingFileConfirmActivity.this, mUri);
+                    if (info == null || info.mConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
+                        Log.d(TAG, "Confirmation status changed or record deleted. Finishing.");
+                        finish();
+                    }
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,6 +139,11 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
         IntentFilter filter = new IntentFilter(BluetoothShare.USER_CONFIRMATION_TIMEOUT_ACTION);
         filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
         registerReceiver(mReceiver, filter);
+
+        if (Flags.oppFixStuckNotification()) {
+            getContentResolver()
+                    .registerContentObserver(BluetoothShare.CONTENT_URI, true, mObserver);
+        }
     }
 
     private View createView() {
@@ -177,6 +199,9 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
         super.onDestroy();
         if (mReceiver != null) {
             unregisterReceiver(mReceiver);
+        }
+        if (Flags.oppFixStuckNotification()) {
+            getContentResolver().unregisterContentObserver(mObserver);
         }
     }
 

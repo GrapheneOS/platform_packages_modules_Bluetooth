@@ -908,9 +908,18 @@ public class BluetoothOppService extends ProfileService
 
         info.mVisibility = newVisibility;
 
-        if (info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
-                && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
-            confirmUpdated = true;
+        if (Flags.oppFixStuckNotification()) {
+            if ((info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
+                            && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING)
+                    || newConfirm == BluetoothShare.USER_CONFIRMATION_DENIED
+                    || newConfirm == BluetoothShare.USER_CONFIRMATION_TIMEOUT) {
+                confirmUpdated = true;
+            }
+        } else {
+            if (info.mConfirm == BluetoothShare.USER_CONFIRMATION_PENDING
+                    && newConfirm != BluetoothShare.USER_CONFIRMATION_PENDING) {
+                confirmUpdated = true;
+            }
         }
         info.mConfirm =
                 cursor.getInt(cursor.getColumnIndexOrThrow(BluetoothShare.USER_CONFIRMATION));

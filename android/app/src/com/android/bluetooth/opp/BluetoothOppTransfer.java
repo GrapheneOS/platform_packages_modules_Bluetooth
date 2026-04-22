@@ -597,6 +597,18 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
     /** Set transfer confirmed status. It should only be called for inbound transfer */
     @SuppressWarnings("SynchronizeOnNonFinalField")
     public void confirmStatusChanged() {
+        if (Flags.oppFixStuckNotification()) {
+            if (mCurrentShare.mConfirm == BluetoothShare.USER_CONFIRMATION_DENIED
+                    || mCurrentShare.mConfirm == BluetoothShare.USER_CONFIRMATION_TIMEOUT) {
+                Log.d(
+                        TAG,
+                        "Confirmation denied or timed out: "
+                                + mCurrentShare.mConfirm
+                                + ". Stopping.");
+                stop();
+                return;
+            }
+        }
         /* unblock server session */
         final Thread notifyThread =
                 new Thread("Server Unblock thread") {
