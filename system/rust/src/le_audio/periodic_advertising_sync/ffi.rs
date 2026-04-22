@@ -241,6 +241,8 @@ mod test {
     use tokio::time;
 
     const SUBSCRIBER_EVENT_BUFFER: usize = 10;
+    const TEST_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(1);
+    const TEST_REG_ID: i32 = 1;
 
     #[googletest::test]
     #[tokio::test]
@@ -250,17 +252,16 @@ mod test {
         // active handle registry, fulfills the pending request, and broadcasts a notification event.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
-        let sync_handle = SyncHandle::from_masked(1);
         let advertising_sid = AdvertisingSid::from_masked(2);
 
         let (sender, receiver) = oneshot::channel();
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(123, sender);
+        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, sender);
 
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
         callbacks.on_periodic_advertising_sync_started(
-            123,
+            TEST_REG_ID,
             HciStatus::Success.into(),
-            sync_handle.into(),
+            TEST_SYNC_HANDLE.into(),
             advertising_sid.into(),
             AddressType::RandomDeviceAddress.into(),
             address,
@@ -271,8 +272,8 @@ mod test {
         expect_that!(
             receiver.await,
             ok(ok(matches_pattern!(&PeriodicAdvertisingSyncInfo {
-                reg_id: eq(123),
-                sync_handle: eq(sync_handle),
+                reg_id: eq(TEST_REG_ID),
+                sync_handle: eq(TEST_SYNC_HANDLE),
                 advertising_sid: eq(advertising_sid),
                 advertiser_addr_type: eq(AddressType::RandomDeviceAddress),
                 advertiser_addr: eq(address),
@@ -283,7 +284,7 @@ mod test {
             })))
         );
         expect_that!(
-            sync_registry.lock().unwrap().active_handles.contains(&sync_handle),
+            sync_registry.lock().unwrap().active_handles.contains(&TEST_SYNC_HANDLE),
             is_true()
         );
     }
@@ -295,15 +296,14 @@ mod test {
         // requester and broadcasts a notification event without updating the active handles.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
-        let sync_handle = SyncHandle::from_masked(0);
 
         let (sender, receiver) = oneshot::channel();
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(456, sender);
+        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, sender);
 
         callbacks.on_periodic_advertising_sync_started(
-            456,
+            TEST_REG_ID,
             HciStatus::UnknownHciCommand.into(), // failure
-            sync_handle.into(),
+            TEST_SYNC_HANDLE.into(),
             0,
             AddressType::PublicDeviceAddress.into(),
             Address::default(),
@@ -327,20 +327,19 @@ mod test {
         // event containing the report's metadata and payload.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
-        let sync_handle = SyncHandle::from_masked(10);
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
         sync_registry
             .lock()
             .unwrap()
             .event_subscribers
-            .entry(sync_handle)
+            .entry(TEST_SYNC_HANDLE)
             .or_default()
             .push(subscriber_sender);
 
         let data = vec![1, 2, 3];
         callbacks.on_periodic_advertising_report(
-            sync_handle.into(),
+            TEST_SYNC_HANDLE.into(),
             20,
             -50,
             DataStatus::Complete.into(),
@@ -350,7 +349,7 @@ mod test {
         expect_that!(
             time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(PeriodicAdvertisingSyncEvent::PeriodicAdvertisingReport {
-                sync_handle: eq(&sync_handle),
+                sync_handle: eq(&TEST_SYNC_HANDLE),
                 tx_power: eq(&20),
                 rssi: eq(&-50),
                 data_status: eq(&DataStatus::Complete),
@@ -367,20 +366,18 @@ mod test {
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
 
-        let sync_handle = SyncHandle::from_masked(99);
-
-        sync_registry.lock().unwrap().active_handles.insert(sync_handle);
+        sync_registry.lock().unwrap().active_handles.insert(TEST_SYNC_HANDLE);
 
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
         sync_registry
             .lock()
             .unwrap()
             .event_subscribers
-            .entry(sync_handle)
+            .entry(TEST_SYNC_HANDLE)
             .or_default()
             .push(subscriber_sender);
 
-        callbacks.on_periodic_advertising_sync_lost(sync_handle.into());
+        callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE.into());
 
         expect_that!(sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
 
@@ -388,7 +385,7 @@ mod test {
             time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
-                    sync_handle: eq(sync_handle)
+                    sync_handle: eq(TEST_SYNC_HANDLE)
                 }
             )))
         );
@@ -402,23 +399,21 @@ mod test {
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
 
-        let sync_handle = SyncHandle::from_masked(88);
-
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
         sync_registry
             .lock()
             .unwrap()
             .event_subscribers
-            .entry(sync_handle)
+            .entry(TEST_SYNC_HANDLE)
             .or_default()
             .push(subscriber_sender);
 
-        callbacks.on_biginfo_advertising_report(88, true);
+        callbacks.on_biginfo_advertising_report(TEST_SYNC_HANDLE.into(), true);
 
         expect_that!(
             time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(&PeriodicAdvertisingSyncEvent::BigInfoAdvertisingReport {
-                sync_handle: eq(sync_handle),
+                sync_handle: eq(TEST_SYNC_HANDLE),
                 encryption: eq(true)
             })))
         );
