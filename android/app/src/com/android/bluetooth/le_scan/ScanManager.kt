@@ -482,8 +482,8 @@ class ScanManager {
     }
 
     private fun configureTimeout(client: ScanClient) {
-        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
-            // Skip scan time out when allowance based throttling is enabled
+        if (scanThrottler.isScanAllowanceThrottlingEnabled() && client.app.callback == null) {
+            // Skip scan time out for PI scan when allowance based throttling is enabled
             return
         }
         if (isExemptFromScanTimeout(client)) {
@@ -516,9 +516,8 @@ class ScanManager {
                 scanAllowanceConsumed(setOf(client.appUid))
             }
             scanThrottler.removeRecordUsageRunnable(client)
-        } else {
-            scanTimeoutRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         }
+        scanTimeoutRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         revertScanModeUpgradeRunnables.remove(client)?.let { handler.removeCallbacks(it) }
         if (regularScanClients.contains(client)) {
             stopRegularScan(client)
@@ -1307,10 +1306,11 @@ class ScanManager {
     }
 
     private fun regularScanTimeout(client: ScanClient) {
-        if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
-            // skip scan timeout when allowance based throttling is enabled
+        if (scanThrottler.isScanAllowanceThrottlingEnabled() && client.app.callback == null) {
+            // skip scan timeout for PI scan when allowance based throttling is enabled
             return
         }
+        recordAllowanceUsageAndUpdateScanClients()
         val header = "regularScanTimeout($client): "
         val isScanningTooLong = client.appScanStats.isScanningTooLong()
         if (!isExemptFromScanTimeout(client) && isScanningTooLong) {
@@ -1321,9 +1321,12 @@ class ScanManager {
                 removeScanFilters(client.scannerId)
             } else {
                 Log.w(TAG, header + "Moving filtered scan to downgraded scan")
-                val scanMode = client.settings.scanMode
-                val maxScanMode = SCAN_MODE_FORCE_DOWNGRADED
-                client.updateScanMode(minScanMode(scanMode, maxScanMode))
+                val scanMode = minScanMode(client.settings.scanMode, SCAN_MODE_FORCE_DOWNGRADED)
+                if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
+                    scanThrottler.applyAllowanceThrottling(client, scanMode)
+                } else {
+                    client.updateScanMode(scanMode)
+                }
             }
             client.appScanStats.setScanTimeout(client.scannerId)
             client.appScanStats.recordScanTimeoutCountMetrics(

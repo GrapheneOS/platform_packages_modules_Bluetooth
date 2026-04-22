@@ -22,6 +22,7 @@ import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProtoEnums
+import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
 import android.content.pm.PackageManager
@@ -86,6 +87,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
+import kotlin.time.toJavaDuration
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -419,10 +421,12 @@ class ScanManagerTest {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testUnfilteredScanTimeout() {
         // Set filtered scan flag
         val isFiltered = false
+        // Set a small 2 mins timeout so it does not run out of allowance
+        doReturn(2.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val callback = mock<IScannerCallback>()
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
@@ -432,23 +436,23 @@ class ScanManagerTest {
             // Turn on screen
             setScreenOn(true)
             // Create scan client
-            val client = createScanClient(isFiltered, scanMode)
+            val client = createScanClient(isFiltered, scanMode, callback = callback)
             // Start scan
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Wait for scan timeout
-            advanceTime(DEFAULT_SCAN_TIMEOUT)
+            advanceTime(2.minutes)
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
             // Turn off screen
-            setScreenOn(false)
+            setScreenOffAndAdvanceTime()
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Set as background app
-            setAppImportance(false, Binder.getCallingUid())
+            setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
@@ -457,10 +461,12 @@ class ScanManagerTest {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testFilteredScanTimeout() {
         // Set filtered scan flag
         val isFiltered = true
+        // Set a small 2 mins timeout so it does not run out of allowance
+        doReturn(2.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val callback = mock<IScannerCallback>()
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
@@ -470,12 +476,12 @@ class ScanManagerTest {
             // Turn on screen
             setScreenOn(true)
             // Create scan client
-            val client = createScanClient(isFiltered, scanMode)
+            val client = createScanClient(isFiltered, scanMode, callback = callback)
             // Start scan, this sends scan timeout message with delay
             startScan(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Move time forward so scan timeout message can be dispatched
-            advanceTime(DEFAULT_SCAN_TIMEOUT)
+            advanceTime(2.minutes)
             // Since we are using a TestLooper, need to mock AppScanStats.isScanningTooLong
             // to return true because no real time is elapsed
             doReturn(true).whenever(appScanStats).isScanningTooLong()
@@ -483,10 +489,10 @@ class ScanManagerTest {
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
             // Turn off screen
-            setScreenOn(false)
+            setScreenOffAndAdvanceTime()
             assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
             // Set as background app
-            setAppImportance(false, Binder.getCallingUid())
+            setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
             assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
             // Turn on screen
             setScreenOn(true)
@@ -498,14 +504,15 @@ class ScanManagerTest {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanTimeoutResetForNewScan() {
         // Set filtered scan flag
         val isFiltered = false
+        val callback = mock<IScannerCallback>()
         // Turn on screen
         setScreenOn(true)
         // Create scan client
-        val client = createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_POWER)
+        val client =
+            createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_POWER, callback = callback)
 
         // Put a timeout runnable in the map to emulate the scan being started already
         val fakeTimeoutRunnable = Runnable {}
@@ -768,6 +775,69 @@ class ScanManagerTest {
 
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_timeout_recordUsage() {
+        mockSystemPropertyGet(
+            ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
+            6.minutes.inWholeSeconds.toInt(),
+        )
+        doReturn(5.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val isFiltered = true
+        // Only callback scan has timeout job
+        val callback = mock<IScannerCallback>()
+        val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
+        startScan(client)
+
+        // Advance time to trigger timeout
+        advanceTime(5.minutes)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        expectedSpentAllowance +=
+            convertRealTimeToAllowance(client, 5.minutes.inWholeMilliseconds, scanMode)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_recordUsage_timeout() {
+        // Set a small allowance (2 mins) vs the 5 min timeout
+        val allowanceMins = 2
+        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, allowanceMins * 60)
+        doReturn(5.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_LATENCY
+        var expectedSpentAllowance = kotlin.time.Duration.ZERO
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
+        startScan(client)
+
+        // Advance 2 minutes (Allowance should hit first)
+        advanceTime(allowanceMins.minutes)
+        expectedSpentAllowance +=
+            convertRealTimeToAllowance(client, allowanceMins.minutes.inWholeMilliseconds, scanMode)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isFalse()
+        assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+
+        // Advance to 3 minutes (Timeout should trigger now)
+        advanceTime(3.minutes)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+        // Mode remains SCREEN_OFF (the more restrictive state), but timeout is now recorded
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
+        assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
+            .isEqualTo(expectedSpentAllowance)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanAllowanceForNewScan() {
         mockSystemPropertyGet(
             ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
@@ -969,12 +1039,12 @@ class ScanManagerTest {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testStopScan_removesTimeoutRunnable() {
         val isFiltered = false
         val scanMode = ScanSettings.SCAN_MODE_LOW_POWER
+        val callback = mock<IScannerCallback>()
         setScreenOn(true)
-        val client = createScanClient(isFiltered, scanMode)
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
 
         startScan(client)
 
@@ -1798,6 +1868,163 @@ class ScanManagerTest {
             this@ScanManagerTest.looper.dispatchAll()
             stopScan(client)
         }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_timeout_recordUsage_refillsAllowance() {
+        // Setup: 6 mins allowance, 5 mins timeout
+        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, 6 * 60)
+        doReturn(5.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val isFiltered = true
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        val client =
+            createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY, callback = callback)
+        startScan(client)
+
+        // Fast-forward 5 mins -> Hits Timeout
+        advanceTime(5.minutes)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+
+        // Slightly advance time, record usage job should not be triggered
+        advanceTime(1.minutes)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+
+        // Fast-forward another 9 mins -> Hits Allowance Exhaustion
+        advanceTime(9.minutes)
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+
+        // Trigger Refill (1 hour later)
+        advanceTime(ALLOWANCE_REFILL_WINDOW)
+        this@ScanManagerTest.looper.dispatchAll()
+        // Upgrades to LOW_POWER (Timeout level), NOT LOW_LATENCY (Original level)
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanAllowance_timeout_appRestart_retainsAllowanceUsage() {
+        // Setup: 6 min allowance
+        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, 6 * 60)
+        doReturn(5.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val isFiltered = true
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        // First Scan Session
+        var client =
+            createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY, callback = callback)
+        startScan(client)
+
+        // Fast-forward 5 mins -> Timeout hits
+        advanceTime(5.minutes)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+
+        // Restart Scan
+        stopScan(client)
+        client =
+            createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY, callback = callback)
+        startScan(client)
+        // New session starts at LL because Timeout reset
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+
+        // Fast-forward 1 minute
+        advanceTime(1.minutes)
+        this@ScanManagerTest.looper.dispatchAll()
+        // Allowance hits (5 previous + 1 current = 6 total)
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testSimultaneousTriggerTimeoutAllowanceExhaustion() {
+        // Allowance set exactly to 5 minutes
+        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, 5 * 60)
+        doReturn(5.minutes.toJavaDuration()).whenever(adapterService).scanTimeout
+        val isFiltered = true
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        val client =
+            createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY, callback = callback)
+
+        startScan(client)
+        // Advance 5 minutes so both Allowance and Timeout trigger at once
+        advanceTime(5.minutes)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+        // Ensure we are in the most restrictive mode (Allowance wins as it's SCREEN_OFF)
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanWithForegroundUi_timeoutJobRun() {
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_LATENCY
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
+        startScan(client)
+
+        // Move app to Foreground UI (skip allowance check)
+        setAppImportance(
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
+            Binder.getCallingUid(),
+        )
+
+        // Hit the timeout
+        advanceTime(DEFAULT_SCAN_TIMEOUT)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testScanWithPrivilegedPermission_timeoutJobRun() {
+        // Setup: Grant privileged permission and set a small allowance (2 mins)
+        adapterService.mockPrivilegedPermission(granted = true)
+        val allowanceMins = 2
+        mockSystemPropertyGet(ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY, allowanceMins * 60)
+
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_LATENCY
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
+        startScan(client)
+
+        // Hit the timeout
+        advanceTime(DEFAULT_SCAN_TIMEOUT)
+        doReturn(true).whenever(appScanStats).isScanningTooLong()
+        this@ScanManagerTest.looper.dispatchAll()
+
+        // Verify privileged apps are only subjected to the 5-minute timeout penalty
+        assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
+    fun testCleanupOnStopScan_removesTimeoutAndAllowanceJobs() {
+        val isFiltered = true
+        val scanMode = ScanSettings.SCAN_MODE_LOW_LATENCY
+        val callback = mock<IScannerCallback>()
+        setScreenOn(true)
+        val client = createScanClient(isFiltered, scanMode, callback = callback)
+        startScan(client)
+        assertThat(scanManager.scanTimeoutRunnables).containsKey(client)
+        assertThat(scanManager.scanThrottler.recordUsageRunnables).containsKey(client)
+        stopScan(client)
+        assertThat(scanManager.scanTimeoutRunnables).doesNotContainKey(client)
+        assertThat(scanManager.scanThrottler.recordUsageRunnables).doesNotContainKey(client)
     }
 
     @Test
@@ -3125,6 +3352,7 @@ class ScanManagerTest {
         scannerIdPar: Int? = null,
         phy: Int? = null,
         filterList: List<ScanFilter>? = null,
+        callback: IScannerCallback? = null,
     ): ScanClient {
         val settings =
             ScanSettings.Builder()
@@ -3157,6 +3385,7 @@ class ScanManagerTest {
                     doReturn(uid).whenever(it).uid
                     doReturn(filters).whenever(it).filters
                     doReturn(appScanStatsPar).whenever(it).appScanStats
+                    doReturn(callback).whenever(it).callback
                 },
                 settings,
                 mock<UserHandle>(),
