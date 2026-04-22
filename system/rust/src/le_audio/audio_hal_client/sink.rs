@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use crate::le_audio::audio_hal_client::ffi::{
-    SinkAudioHalClientCallbacksWrapper, inner_ffi as ahal_ffi,
+    SinkAudioHalClientCallbacksWrapper, StreamingRequestResponder, inner_ffi as ahal_ffi,
 };
 use crate::le_audio::audio_hal_client::traits::{
     AudioHalClient, AudioHalError, Result, SinkAudioHalClient, SinkAudioHalClientCallbacks,
@@ -76,17 +76,33 @@ impl SinkAudioHalClientImpl {
         Self(inner)
     }
 
-    pub(super) fn confirm_streaming_request(&self) {
+    fn confirm_streaming_request(&self) {
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_confirm_streaming_request();
         }
     }
 
-    pub(super) fn cancel_streaming_request(&self) {
+    fn cancel_streaming_request(&self) {
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().sink_cancel_streaming_request();
+        }
+    }
+}
+
+struct SinkResponder(Weak<Mutex<SinkInner>>);
+
+impl StreamingRequestResponder for SinkResponder {
+    fn confirm(&self) {
+        if let Some(inner) = self.0.upgrade() {
+            SinkAudioHalClientImpl::from_inner(inner).confirm_streaming_request();
+        }
+    }
+
+    fn cancel(&self) {
+        if let Some(inner) = self.0.upgrade() {
+            SinkAudioHalClientImpl::from_inner(inner).cancel_streaming_request();
         }
     }
 }
@@ -147,8 +163,9 @@ impl SinkAudioHalClient for SinkAudioHalClientImpl {
             return Err(AudioHalError::NotInitialized);
         }
 
+        let responder = Arc::new(SinkResponder(Arc::downgrade(&self.0)));
         let callbacks_wrapper =
-            Box::new(SinkAudioHalClientCallbacksWrapper::new(callbacks, self.clone()));
+            Box::new(SinkAudioHalClientCallbacksWrapper::new(callbacks, responder));
 
         let dsa_vec = dsa_modes.unwrap_or_default();
         let success = inner.hal_client.pin_mut().start_sink_client(

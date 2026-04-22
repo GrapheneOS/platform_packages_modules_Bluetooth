@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use crate::le_audio::audio_hal_client::ffi::{
-    SourceAudioHalClientCallbacksWrapper, inner_ffi as ahal_ffi,
+    SourceAudioHalClientCallbacksWrapper, StreamingRequestResponder, inner_ffi as ahal_ffi,
 };
 use crate::le_audio::audio_hal_client::traits::{
     AudioHalClient, AudioHalError, Result, SourceAudioHalClient, SourceAudioHalClientCallbacks,
@@ -80,17 +80,33 @@ impl SourceAudioHalClientImpl {
         Self(inner)
     }
 
-    pub(super) fn confirm_streaming_request(&self) {
+    fn confirm_streaming_request(&self) {
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_confirm_streaming_request();
         }
     }
 
-    pub(super) fn cancel_streaming_request(&self) {
+    fn cancel_streaming_request(&self) {
         let mut inner = self.0.lock().unwrap();
         if !inner.hal_client.is_null() {
             inner.hal_client.pin_mut().source_cancel_streaming_request();
+        }
+    }
+}
+
+struct SourceResponder(Weak<Mutex<SourceInner>>);
+
+impl StreamingRequestResponder for SourceResponder {
+    fn confirm(&self) {
+        if let Some(inner) = self.0.upgrade() {
+            SourceAudioHalClientImpl::from_inner(inner).confirm_streaming_request();
+        }
+    }
+
+    fn cancel(&self) {
+        if let Some(inner) = self.0.upgrade() {
+            SourceAudioHalClientImpl::from_inner(inner).cancel_streaming_request();
         }
     }
 }
@@ -151,8 +167,9 @@ impl SourceAudioHalClient for SourceAudioHalClientImpl {
             return Err(AudioHalError::NotInitialized);
         }
 
+        let responder = Arc::new(SourceResponder(Arc::downgrade(&self.0)));
         let callbacks_wrapper =
-            Box::new(SourceAudioHalClientCallbacksWrapper::new(callbacks, self.clone()));
+            Box::new(SourceAudioHalClientCallbacksWrapper::new(callbacks, responder));
 
         let dsa_vec = dsa_modes.unwrap_or_default();
         let success = inner.hal_client.pin_mut().start_source_client(

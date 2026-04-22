@@ -16,10 +16,8 @@
 
 #![allow(dead_code)]
 
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::Arc;
 
-use crate::le_audio::audio_hal_client::sink::{SinkAudioHalClientImpl, SinkInner};
-use crate::le_audio::audio_hal_client::source::{SourceAudioHalClientImpl, SourceInner};
 use crate::le_audio::audio_hal_client::traits::{
     AudioBuffer, SinkAudioHalClientCallbacks, SourceAudioHalClientCallbacks,
 };
@@ -164,17 +162,32 @@ unsafe impl Send for inner_ffi::SourceAudioHalClientShim {}
 // SAFETY: SourceAudioHalClientShim is a C++ object that is managed by a UniquePtr and is thread-safe.
 unsafe impl Sync for inner_ffi::SourceAudioHalClientShim {}
 
+pub trait StreamingRequestResponder: Send + Sync {
+    fn confirm(&self);
+    fn cancel(&self);
+}
+
+#[cfg(test)]
+mockall::mock! {
+    pub StreamingRequestResponder {}
+
+    impl StreamingRequestResponder for StreamingRequestResponder {
+        fn confirm(&self);
+        fn cancel(&self);
+    }
+}
+
 pub struct SinkAudioHalClientCallbacksWrapper {
     callbacks: Box<dyn SinkAudioHalClientCallbacks>,
-    weak_client: Weak<Mutex<SinkInner>>,
+    responder: Arc<dyn StreamingRequestResponder>,
 }
 
 impl SinkAudioHalClientCallbacksWrapper {
     pub fn new(
         callbacks: Box<dyn SinkAudioHalClientCallbacks>,
-        client: SinkAudioHalClientImpl,
+        responder: Arc<dyn StreamingRequestResponder>,
     ) -> Self {
-        Self { callbacks, weak_client: client.downgrade() }
+        Self { callbacks, responder }
     }
 
     fn on_sink_audio_suspend(&self) {
@@ -182,17 +195,13 @@ impl SinkAudioHalClientCallbacksWrapper {
     }
 
     fn on_sink_audio_resume(&self) {
-        let weak_client = self.weak_client.clone();
+        let responder = self.responder.clone();
         let future = self.callbacks.on_resume();
         TASK_EXECUTOR.spawn(async move {
-            let res = future.await;
-            if let Some(inner) = weak_client.upgrade() {
-                let client = SinkAudioHalClientImpl::from_inner(inner);
-                if res.is_ok() {
-                    client.confirm_streaming_request();
-                } else {
-                    client.cancel_streaming_request();
-                }
+            if future.await.is_ok() {
+                responder.confirm();
+            } else {
+                responder.cancel();
             }
         });
     }
@@ -204,16 +213,16 @@ impl SinkAudioHalClientCallbacksWrapper {
 
 pub struct SourceAudioHalClientCallbacksWrapper {
     callbacks: Box<dyn SourceAudioHalClientCallbacks>,
-    weak_client: Weak<Mutex<SourceInner>>,
+    responder: Arc<dyn StreamingRequestResponder>,
     buffer_pool: Arc<Pool<Vec<u8>>>,
 }
 
 impl SourceAudioHalClientCallbacksWrapper {
     pub fn new(
         callbacks: Box<dyn SourceAudioHalClientCallbacks>,
-        client: SourceAudioHalClientImpl,
+        responder: Arc<dyn StreamingRequestResponder>,
     ) -> Self {
-        Self { callbacks, weak_client: client.downgrade(), buffer_pool: Pool::new() }
+        Self { callbacks, responder, buffer_pool: Pool::new() }
     }
 
     fn on_source_audio_data_ready(&self, data: &[u8]) {
@@ -230,22 +239,220 @@ impl SourceAudioHalClientCallbacksWrapper {
     }
 
     fn on_source_audio_resume(&self) {
-        let weak_client = self.weak_client.clone();
+        let responder = self.responder.clone();
         let future = self.callbacks.on_resume();
         TASK_EXECUTOR.spawn(async move {
-            let res = future.await;
-            if let Some(inner) = weak_client.upgrade() {
-                let client = SourceAudioHalClientImpl::from_inner(inner);
-                if res.is_ok() {
-                    client.confirm_streaming_request();
-                } else {
-                    client.cancel_streaming_request();
-                }
+            if future.await.is_ok() {
+                responder.confirm();
+            } else {
+                responder.cancel();
             }
         });
     }
 
     fn on_source_audio_metadata_update(&self, dsa_mode: lea_types::DsaMode) {
         self.callbacks.on_metadata_update(dsa_mode);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use futures::future::FutureExt;
+    use googletest::prelude::*;
+    use mockall::predicate;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use crate::le_audio::audio_hal_client::traits::{
+        MockSinkAudioHalClientCallbacks, MockSourceAudioHalClientCallbacks,
+    };
+
+    const TEST_TIME_OUT: Duration = Duration::from_millis(200);
+
+    #[googletest::test]
+    fn on_sink_audio_resume_notifies_callbacks_and_confirms_on_success() {
+        // Verify that a successful resume request results in a confirmation sent to the client.
+
+        let (resume_sender, resume_receiver) = mpsc::channel();
+        let mut mock_callbacks = MockSinkAudioHalClientCallbacks::new();
+        mock_callbacks.expect_on_resume().times(1).returning(move || {
+            let sender = resume_sender.clone();
+            async move {
+                let _ = sender.send(());
+                Ok(())
+            }
+            .boxed()
+        });
+
+        let mut mock_responder = MockStreamingRequestResponder::new();
+        let (done_sender, done_receiver) = mpsc::channel();
+        mock_responder.expect_confirm().times(1).returning(move || {
+            let _ = done_sender.send(());
+        });
+
+        let wrapper = SinkAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(mock_responder),
+        );
+
+        wrapper.on_sink_audio_resume();
+
+        let _ = resume_receiver.recv_timeout(TEST_TIME_OUT);
+        let result = done_receiver.recv_timeout(TEST_TIME_OUT);
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    fn on_sink_audio_resume_handles_callback_error_gracefully() {
+        // Verify that a failed resume request follows the error path (cancellation).
+
+        let (resume_sender, resume_receiver) = mpsc::channel();
+        let mut mock_callbacks = MockSinkAudioHalClientCallbacks::new();
+        mock_callbacks.expect_on_resume().times(1).returning(move || {
+            let sender = resume_sender.clone();
+            async move {
+                let _ = sender.send(());
+                Err(crate::le_audio::audio_hal_client::traits::AudioHalError::Internal)
+            }
+            .boxed()
+        });
+
+        let mut mock_responder = MockStreamingRequestResponder::new();
+        let (done_sender, done_receiver) = mpsc::channel();
+        mock_responder.expect_cancel().times(1).returning(move || {
+            let _ = done_sender.send(());
+        });
+
+        let wrapper = SinkAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(mock_responder),
+        );
+
+        wrapper.on_sink_audio_resume();
+
+        let _ = resume_receiver.recv_timeout(TEST_TIME_OUT);
+        let result = done_receiver.recv_timeout(TEST_TIME_OUT);
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    fn on_sink_audio_metadata_update_notifies_callbacks() {
+        // Verify that metadata updates are passed through to the callback implementation.
+
+        let mut mock_callbacks = MockSinkAudioHalClientCallbacks::new();
+        mock_callbacks.expect_on_metadata_update().times(1).return_const(());
+        let wrapper = SinkAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(MockStreamingRequestResponder::new()),
+        );
+
+        wrapper.on_sink_audio_metadata_update();
+    }
+
+    #[googletest::test]
+    fn on_source_audio_data_ready_populates_buffer_and_notifies_callbacks() {
+        // Verify that incoming audio data is copied into a pooled buffer before being sent to the
+        // callback.
+
+        let data_to_send = vec![1, 2, 3, 4];
+        let mut mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+        mock_callbacks
+            .expect_on_data_ready()
+            .times(1)
+            .withf(move |buf| **buf == [1, 2, 3, 4])
+            .return_const(());
+        let wrapper = SourceAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(MockStreamingRequestResponder::new()),
+        );
+
+        wrapper.on_source_audio_data_ready(&data_to_send);
+    }
+
+    #[googletest::test]
+    fn on_source_audio_data_ready_handles_empty_data() {
+        // Verify that receiving empty data is handled correctly and passed to the callback.
+
+        let empty_data = vec![];
+        let mut mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+        mock_callbacks
+            .expect_on_data_ready()
+            .times(1)
+            .withf(move |buf| buf.is_empty())
+            .return_const(());
+        let wrapper = SourceAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(MockStreamingRequestResponder::new()),
+        );
+
+        wrapper.on_source_audio_data_ready(&empty_data);
+    }
+
+    #[googletest::test]
+    fn on_source_audio_suspend_notifies_callbacks() {
+        // Verify that the source suspend notification is correctly propagated.
+
+        let mut mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+        mock_callbacks.expect_on_suspend().times(1).return_const(());
+        let wrapper = SourceAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(MockStreamingRequestResponder::new()),
+        );
+
+        wrapper.on_source_audio_suspend();
+    }
+
+    #[googletest::test]
+    fn on_source_audio_resume_notifies_callbacks() {
+        // Verify that the source resume request triggers the asynchronous callback.
+
+        let (sender, receiver) = mpsc::channel();
+        let mut mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+        mock_callbacks.expect_on_resume().times(1).returning(move || {
+            let sender = sender.clone();
+            async move {
+                let _ = sender.send(());
+                Ok(())
+            }
+            .boxed()
+        });
+
+        let mut mock_responder = MockStreamingRequestResponder::new();
+        let (done_sender, done_receiver) = mpsc::channel();
+        mock_responder.expect_confirm().times(1).returning(move || {
+            let _ = done_sender.send(());
+        });
+
+        let wrapper = SourceAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(mock_responder),
+        );
+
+        wrapper.on_source_audio_resume();
+
+        let _ = receiver.recv_timeout(TEST_TIME_OUT);
+        let result = done_receiver.recv_timeout(TEST_TIME_OUT);
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    fn on_source_audio_metadata_update_notifies_callbacks() {
+        // Verify that source metadata updates are passed through with the correct DSA mode.
+
+        let mut mock_callbacks = MockSourceAudioHalClientCallbacks::new();
+        let expected_mode = lea_types::DsaMode::Disabled;
+        mock_callbacks
+            .expect_on_metadata_update()
+            .times(1)
+            .with(predicate::eq(expected_mode))
+            .return_const(());
+        let wrapper = SourceAudioHalClientCallbacksWrapper::new(
+            Box::new(mock_callbacks),
+            Arc::new(MockStreamingRequestResponder::new()),
+        );
+
+        wrapper.on_source_audio_metadata_update(expected_mode);
     }
 }

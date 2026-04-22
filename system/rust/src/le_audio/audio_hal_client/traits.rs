@@ -154,6 +154,17 @@ pub trait SourceAudioHalClient: AudioHalClient {
 
 #[cfg(test)]
 mockall::mock! {
+    pub SinkAudioHalClientCallbacks {}
+
+    impl SinkAudioHalClientCallbacks for SinkAudioHalClientCallbacks {
+        fn on_resume(&self) -> BoxFuture<'static, Result<()>>;
+        fn on_suspend(&self);
+        fn on_metadata_update(&self);
+    }
+}
+
+#[cfg(test)]
+mockall::mock! {
     pub SinkAudioHalClient {}
 
     impl AudioHalClient for SinkAudioHalClient {
@@ -181,6 +192,18 @@ mockall::mock! {
 
     impl fmt::Debug for SinkAudioHalClient {
         fn fmt<'a>(&self, f: &mut fmt::Formatter<'a>) -> fmt::Result;
+    }
+}
+
+#[cfg(test)]
+mockall::mock! {
+    pub SourceAudioHalClientCallbacks {}
+
+    impl SourceAudioHalClientCallbacks for SourceAudioHalClientCallbacks {
+        fn on_data_ready(&self, data: AudioBuffer);
+        fn on_resume(&self) -> BoxFuture<'static, Result<()>>;
+        fn on_suspend(&self);
+        fn on_metadata_update(&self, dsa_mode: lea_types::DsaMode);
     }
 }
 
