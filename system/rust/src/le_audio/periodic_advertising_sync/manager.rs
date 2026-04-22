@@ -189,6 +189,11 @@ mod test {
     use crate::le_audio::types::BroadcastId;
     use crate::pdl::hci::AddressType;
 
+    const TEST_SYNC_HANDLE_1: SyncHandle = SyncHandle::from_masked(1);
+    const TEST_SYNC_HANDLE_2: SyncHandle = SyncHandle::from_masked(2);
+    const TEST_BROADCAST_ID: BroadcastId = BroadcastId::from_masked(1);
+    const TEST_ADVERTISING_SID: AdvertisingSid = AdvertisingSid::from_masked(1);
+
     #[googletest::test]
     fn test_new_initializes_manager_with_valid_shim() {
         // Verify that creating a new manager correctly initializes the underlying FFI shim.
@@ -201,15 +206,14 @@ mod test {
     async fn test_broadcast_event_reaches_relevant_subscribers_only() {
         // Verify that events are only delivered to subscribers of the specific handle.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let handle1 = SyncHandle::from_masked(42);
-        let handle2 = SyncHandle::from_masked(43);
 
-        let mut stream1 = manager.subscribe_events(handle1);
-        let mut stream2 = manager.subscribe_events(handle2);
+        let mut stream1 = manager.subscribe_events(TEST_SYNC_HANDLE_1);
+        let mut stream2 = manager.subscribe_events(TEST_SYNC_HANDLE_2);
 
         // Broadcast event for handle1
-        let event =
-            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost { sync_handle: handle1 };
+        let event = PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
+            sync_handle: TEST_SYNC_HANDLE_1,
+        };
         manager.sync_registry.lock().unwrap().broadcast_event(event);
 
         // Verify stream1 receives it, stream2 does not
@@ -217,7 +221,7 @@ mod test {
             time::timeout(DEFAULT_TIMEOUT, stream1.next()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
-                    sync_handle: eq(handle1)
+                    sync_handle: eq(TEST_SYNC_HANDLE_1)
                 }
             )))
         );
@@ -233,17 +237,16 @@ mod test {
         // Verify that the manager automatically cleans up and removes event subscribers that have
         // been dropped.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let handle = SyncHandle::from_masked(10);
 
         {
-            let _stream = manager.subscribe_events(handle);
+            let _stream = manager.subscribe_events(TEST_SYNC_HANDLE_1);
             expect_that!(
                 manager
                     .sync_registry
                     .lock()
                     .unwrap()
                     .event_subscribers
-                    .get(&handle)
+                    .get(&TEST_SYNC_HANDLE_1)
                     .map(|v| v.len()),
                 some(eq(1))
             );
@@ -252,7 +255,9 @@ mod test {
 
         // Broadcast to trigger cleanup logic.
         manager.sync_registry.lock().unwrap().broadcast_event(
-            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost { sync_handle: handle },
+            PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
+                sync_handle: TEST_SYNC_HANDLE_1,
+            },
         );
 
         // Verify dead subscriber list is empty (or removed from map if empty)
@@ -262,7 +267,7 @@ mod test {
                 .lock()
                 .unwrap()
                 .event_subscribers
-                .get(&handle)
+                .get(&TEST_SYNC_HANDLE_1)
                 .map(|v| v.is_empty()),
             any!(none(), some(eq(true)))
         );
@@ -275,8 +280,8 @@ mod test {
         // pending requests registry.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: BroadcastId::try_from(99).unwrap(),
-            advertising_sid: AdvertisingSid::from_masked(1),
+            broadcast_id: TEST_BROADCAST_ID,
+            advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::default(),
             skip: 0,
@@ -300,10 +305,9 @@ mod test {
         // Verify that stopping a synchronization with a valid handle successfully removes it from
         // the active handles set.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let sync_handle = SyncHandle::from_masked(123);
-        manager.sync_registry.lock().unwrap().active_handles.insert(sync_handle);
+        manager.sync_registry.lock().unwrap().active_handles.insert(TEST_SYNC_HANDLE_1);
 
-        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(sync_handle)).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(TEST_SYNC_HANDLE_1)).await;
         expect_that!(result, ok(ok(anything())));
         expect_that!(manager.sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
     }
@@ -315,8 +319,7 @@ mod test {
         // an invalid handle error.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
 
-        let result =
-            time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(SyncHandle::from_masked(123))).await;
+        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(TEST_SYNC_HANDLE_1)).await;
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::InvalidHandle))));
     }
 
@@ -327,8 +330,8 @@ mod test {
         // within the expected duration.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: BroadcastId::try_from(1).unwrap(),
-            advertising_sid: AdvertisingSid::from_masked(1),
+            broadcast_id: TEST_BROADCAST_ID,
+            advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
             skip: 0,
@@ -350,8 +353,8 @@ mod test {
         // while one is already in progress returns an `AlreadyInProgress` error.
         let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: BroadcastId::try_from(1).unwrap(),
-            advertising_sid: AdvertisingSid::from_masked(1),
+            broadcast_id: TEST_BROADCAST_ID,
+            advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
             skip: 0,
