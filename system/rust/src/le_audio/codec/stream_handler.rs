@@ -24,7 +24,6 @@ use log::{error, info};
 use std::cmp;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tokio::select;
 use tokio::sync::{mpsc, oneshot};
 use zerocopy::{FromBytes, IntoBytes};
 
@@ -511,7 +510,7 @@ pub async fn run_data_path_task<T>(
     let mut iso_data_packets = stream::select_all(streams);
 
     loop {
-        let event = select! {
+        let event = tokio::select! {
             Some(command) = control_receiver.recv() => DataPathEvent::Control(command),
             Some((conn_handle, packet)) = iso_data_packets.next() => {
                 DataPathEvent::IsoData {
