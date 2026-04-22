@@ -34,6 +34,7 @@ bluetooth::common::MessageLoopThread* get_main_thread() { return nullptr; }
 
 // TODO: remove dependency on BTA symbols.
 int BTA_AvObtainPeerChannelIndex(RawAddress const&) { return 0; }
+bool bta_av_optional_codecs_enabled(const RawAddress&) { return false; }
 
 class StackAvdtpTest : public ::testing::Test {
 protected:

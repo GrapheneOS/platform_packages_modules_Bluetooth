@@ -805,4 +805,12 @@ void bta_debug_av_dump(int fd);
  */
 void BTA_AvSetPeerSep(const RawAddress& bdaddr, tAVDT_TSEP sep);
 
+/**
+ * Check if optional codecs are enabled for device.
+ *
+ * @param peer_address device address
+ * @return true if optional codecs are enabled for device
+ */
+bool bta_av_optional_codecs_enabled(const RawAddress& peer_address);
+
 #endif /* BTA_AV_API_H */

@@ -1047,6 +1047,19 @@ void bta_av_dup_audio_buf(tBTA_AV_SCB* p_scb, BT_HDR* p_buf) {
   }
 }
 
+/*******************************************************************************
+ *
+ * Function         bta_av_optional_codecs_enabled
+ *
+ * Description      Check if optional codecs are enabled for device.
+ *
+ * Returns          bool
+ *
+ ******************************************************************************/
+bool bta_av_optional_codecs_enabled(const RawAddress& peer_address) {
+  return bta_av_co_optional_codecs_enabled(peer_address);
+}
+
 static void bta_av_non_state_machine_event(uint16_t event, tBTA_AV_DATA* p_data) {
   if (event == BTA_AV_CI_SRC_DATA_READY_EVT) {
     log::verbose("AV nsm event=0x{:x}({})", event, bta_av_evt_code(event));
