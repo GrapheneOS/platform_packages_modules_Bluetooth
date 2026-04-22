@@ -24,6 +24,7 @@
 #include <ctime>
 #include <source_location>
 
+#include "os/handler.h"
 #include "os/timed_mutex.h"
 
 namespace bluetooth {
@@ -31,11 +32,12 @@ namespace os {
 
 // A RAII wrapper, which wraps `TimedMutex`.
 // This will `assert` if the mutex is not locked within the given timeout.
+// TODO(b/463529518) : Add system property to configure the timeout duration.
 class AssertingTimedGuard {
 public:
-  template <typename Rep, typename Period>
   AssertingTimedGuard(
-          TimedMutex& mutex, const std::chrono::duration<Rep, Period>& timeout_duration,
+          TimedMutex& mutex,
+          const std::chrono::milliseconds& timeout_duration = bluetooth::kHandlerStopTimeout,
           const std::source_location requesting_location = std::source_location::current())
       : mutex_(mutex) {
     // Assert if the mutex is not locked within the given timeout.
