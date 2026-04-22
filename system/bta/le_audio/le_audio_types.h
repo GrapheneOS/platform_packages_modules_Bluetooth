@@ -1444,6 +1444,7 @@ struct stream_parameters {
   int num_of_devices;
 
   void clear() {
+    audio_channel_allocation = 0;
     num_of_channels = 0;
     num_of_devices = 0;
     stream_config.clear();
