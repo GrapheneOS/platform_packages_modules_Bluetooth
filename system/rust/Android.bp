@@ -32,6 +32,7 @@ rust_defaults {
     rustlibs: [
         "libbitflags",
         "libbytes",
+        "libcrossbeam_queue",
         "libcxx",
         "libfutures",
         "libjni",

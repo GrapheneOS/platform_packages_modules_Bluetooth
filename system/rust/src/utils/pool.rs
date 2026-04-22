@@ -32,27 +32,28 @@
 
 use std::fmt;
 use std::ops::{Deref, DerefMut};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use crossbeam_queue::SegQueue;
 
 // A simple thread-safe object pool.
 pub struct Pool<T> {
-    // TODO: b/504464274 - Use libbcrossbeam_queue to get rid of mutex once it supports bluetooth.
-    queue: Mutex<Vec<T>>,
+    queue: SegQueue<T>,
 }
 
 impl<T> Pool<T> {
     pub fn new() -> Arc<Self> {
-        Arc::new(Self { queue: Mutex::new(Vec::new()) })
+        Arc::new(Self { queue: SegQueue::new() })
     }
 
     /// Pulls an item from the pool, or None if the pool is empty.
     pub fn pull(&self) -> Option<T> {
-        self.queue.lock().unwrap().pop()
+        self.queue.pop()
     }
 
     /// Returns an item to the pool.
     pub fn push(&self, item: T) {
-        self.queue.lock().unwrap().push(item);
+        self.queue.push(item);
     }
 }
 
@@ -92,5 +93,46 @@ impl<T> Drop for Pooled<T> {
 impl<T: fmt::Debug> fmt::Debug for Pooled<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Pooled").field("data", &self.data).finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+
+    #[googletest::test]
+    fn pull_returns_none_when_pool_is_empty() {
+        // Verify that pulling from a newly created pool returns None.
+        let pool = Pool::<i32>::new();
+        expect_that!(pool.pull(), none());
+    }
+
+    #[googletest::test]
+    fn pull_returns_pushed_item() {
+        // Verify that an item pushed to the pool can be pulled back.
+        let pool = Pool::<i32>::new();
+        pool.push(42);
+        expect_that!(pool.pull(), some(eq(42)));
+    }
+
+    #[googletest::test]
+    fn pooled_returns_to_pool_on_drop() {
+        // Verify that a Pooled object returns its item to the pool when it is dropped.
+        let pool = Pool::<i32>::new();
+        {
+            let _pooled = Pooled::new(42, pool.clone());
+        }
+        expect_that!(pool.pull(), some(eq(42)));
+    }
+
+    #[googletest::test]
+    fn pooled_deref_accesses_data() {
+        // Verify that Deref and DerefMut provide access to the inner data of a Pooled object.
+        let pool = Pool::<i32>::new();
+        let mut pooled = Pooled::new(42, pool);
+        expect_that!(*pooled, eq(42));
+        *pooled = 100;
+        expect_that!(*pooled, eq(100));
     }
 }
