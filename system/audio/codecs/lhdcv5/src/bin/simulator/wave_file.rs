@@ -19,7 +19,7 @@ use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 pub struct WavFile {
     pub f: File,
-    pub data_size: libc::c_uint,
+    pub data_size: u32,
 }
 
 #[derive(Copy, Clone, IntoBytes, FromBytes, Immutable)]
@@ -51,36 +51,52 @@ pub enum Error {
 }
 
 impl WavFile {
+    const RIFF: u32 = 0x46464952;
+    const FMT: u32 = 0x20746d66;
+    const DATA: u32 = 0x61746164;
+
     pub fn open(fmt: &mut wav_chunk_fmt_t, fname: &str) -> Result<Self> {
-        let mut u32: libc::c_uint = 0;
-        let mut chunk_hdr: wav_chunk_hdr_t = wav_chunk_hdr_t { id: 0, size: 0 };
+        let mut u32 = 0;
+        let mut chunk_hdr = wav_chunk_hdr_t { id: 0, size: 0 };
         let mut file = std::fs::File::open(fname)?;
+
         file.read_exact(u32.as_mut_bytes())?;
-        if u32 == 0x46464952 {
-            file.read_exact(u32.as_mut_bytes())?;
-            file.read_exact(u32.as_mut_bytes())?;
-            file.read_exact(chunk_hdr.as_mut_bytes())?;
-            if chunk_hdr.id == 0x20746d66 {
-                file.read_exact(fmt.as_mut_bytes())?;
-                if chunk_hdr.size as libc::c_ulong
-                    > ::core::mem::size_of::<wav_chunk_fmt_t>() as libc::c_ulong
-                {
-                    file.seek(SeekFrom::Current(chunk_hdr.size as _))?;
-                }
-                loop {
-                    file.read_exact(chunk_hdr.as_mut_bytes())?;
-                    if chunk_hdr.id == 0x61746164 {
-                        break;
-                    }
-                    file.seek(SeekFrom::Current(chunk_hdr.size as _))?;
-                }
-                return Ok(WavFile { data_size: chunk_hdr.size, f: file });
-            }
+
+        if u32 != Self::RIFF {
+            return Err(Error::BadMagic);
         }
-        Err(Error::BadMagic)
+
+        file.read_exact(u32.as_mut_bytes())?; // File Size
+        file.read_exact(u32.as_mut_bytes())?; // "WAVE"
+        file.read_exact(chunk_hdr.as_mut_bytes())?;
+
+        if chunk_hdr.id != Self::FMT {
+            return Err(Error::BadMagic);
+        }
+
+        file.read_exact(fmt.as_mut_bytes())?;
+
+        // Skip extra bytes in the "fmt" chunk.
+        if chunk_hdr.size as usize > std::mem::size_of::<wav_chunk_fmt_t>() {
+            let remain = chunk_hdr.size as usize - std::mem::size_of::<wav_chunk_fmt_t>();
+            file.seek(SeekFrom::Current(remain as i64))?;
+        }
+
+        // Search for the "data" chunk.
+        loop {
+            file.read_exact(chunk_hdr.as_mut_bytes())?;
+            if chunk_hdr.id == Self::DATA {
+                break;
+            }
+
+            // Skip to the next chunk.
+            file.seek(SeekFrom::Current(chunk_hdr.size as _))?;
+        }
+
+        return Ok(WavFile { data_size: chunk_hdr.size, f: file });
     }
 
-    pub fn read(&mut self, dat: &mut [libc::c_uchar], len: libc::c_int) -> libc::c_int {
-        self.f.read(&mut dat[..len as usize]).unwrap() as _
+    pub fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        self.f.read(out)
     }
 }

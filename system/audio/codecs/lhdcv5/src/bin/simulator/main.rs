@@ -354,7 +354,7 @@ fn encode_main(in_0: &str, bitrate: u32) -> i32 {
     info!("encoder ready, press any key to encode...");
     info!("START TO ENCODE: _total_samples:{_total_samples} _total_frm_num:{_total_frm_num}");
     for frm in 0.._total_frm_num {
-        win.read(&mut read_buffer, _byte_of_frame as libc::c_int);
+        let _ = win.read(&mut read_buffer[.._byte_of_frame as usize]);
         func_ret =
             encode(abr.handle, &read_buffer, &mut write_buffer, &mut byte_written, &mut out_frames);
         if func_ret != LHDC_FRET_SUCCESS {
