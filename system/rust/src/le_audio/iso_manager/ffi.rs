@@ -341,12 +341,7 @@ impl IsoCigCallbacks {
         Self { iso_registry }
     }
 
-    pub fn on_create_cig_cmpl(
-        &self,
-        status_raw: u8,
-        cig_id_raw: u8,
-        cis_conn_handles_raw: Vec<u16>,
-    ) {
+    fn on_create_cig_cmpl(&self, status_raw: u8, cig_id_raw: u8, cis_conn_handles_raw: Vec<u16>) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let cig_id = CigId::try_from(cig_id_raw).unwrap();
 
@@ -367,7 +362,7 @@ impl IsoCigCallbacks {
         }
     }
 
-    pub fn on_remove_cig_cmpl(&self, status_raw: u8, cig_id_raw: u8) {
+    fn on_remove_cig_cmpl(&self, status_raw: u8, cig_id_raw: u8) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let cig_id = CigId::try_from(cig_id_raw).unwrap();
 
@@ -379,7 +374,7 @@ impl IsoCigCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_cis_established(
+    fn on_cis_established(
         &self,
         status_raw: u8,
         cig_id: u8,
@@ -428,7 +423,7 @@ impl IsoCigCallbacks {
             );
         }
     }
-    pub fn on_cis_disconnected(&self, reason_raw: u8, cig_id: u8, cis_conn_handle_raw: u16) {
+    fn on_cis_disconnected(&self, reason_raw: u8, cig_id: u8, cis_conn_handle_raw: u16) {
         let reason = HciStatus::try_from(reason_raw).unwrap_or(HciStatus::StatusUnknown);
         let cis_conn_handle = IsoConnectionHandle::try_from(cis_conn_handle_raw).unwrap();
 
@@ -444,7 +439,7 @@ impl IsoCigCallbacks {
         }
     }
 
-    pub fn on_cis_data_available(
+    fn on_cis_data_available(
         &self,
         _cig_id: u8,
         cis_conn_handle_raw: u16,
@@ -467,12 +462,7 @@ impl IsoCigCallbacks {
         }
     }
 
-    pub fn on_setup_iso_data_path_cig(
-        &self,
-        status_raw: u8,
-        cis_conn_handle_raw: u16,
-        _cig_id: u8,
-    ) {
+    fn on_setup_iso_data_path_cig(&self, status_raw: u8, cis_conn_handle_raw: u16, _cig_id: u8) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let cis_conn_handle = IsoConnectionHandle::try_from(cis_conn_handle_raw).unwrap();
 
@@ -488,12 +478,7 @@ impl IsoCigCallbacks {
         }
     }
 
-    pub fn on_remove_iso_data_path_cig(
-        &self,
-        status_raw: u8,
-        cis_conn_handle_raw: u16,
-        _cig_id: u8,
-    ) {
+    fn on_remove_iso_data_path_cig(&self, status_raw: u8, cis_conn_handle_raw: u16, _cig_id: u8) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let cis_conn_handle = IsoConnectionHandle::try_from(cis_conn_handle_raw).unwrap();
 
@@ -510,7 +495,7 @@ impl IsoCigCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_iso_link_quality_read(
+    fn on_iso_link_quality_read(
         &self,
         cis_conn_handle_raw: u16,
         _cig_id: u8,
@@ -554,7 +539,7 @@ impl IsoBigCallbacks {
         Self { iso_registry }
     }
 
-    pub fn on_setup_iso_data_path_big(
+    fn on_setup_iso_data_path_big(
         &self,
         status_raw: u8,
         bis_conn_handle_raw: u16,
@@ -575,7 +560,7 @@ impl IsoBigCallbacks {
         }
     }
 
-    pub fn on_remove_iso_data_path_big(
+    fn on_remove_iso_data_path_big(
         &self,
         status_raw: u8,
         bis_conn_handle_raw: u16,
@@ -596,7 +581,7 @@ impl IsoBigCallbacks {
         }
     }
 
-    pub fn on_bis_data_available(
+    fn on_bis_data_available(
         &self,
         _big_handle: u8,
         bis_conn_handle_raw: u16,
@@ -620,7 +605,7 @@ impl IsoBigCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_create_big_cmpl(
+    fn on_create_big_cmpl(
         &self,
         status_raw: u8,
         big_handle_raw: u8,
@@ -663,7 +648,7 @@ impl IsoBigCallbacks {
         }
     }
 
-    pub fn on_terminate_big_cmpl(&self, big_handle_raw: u8, status_raw: u8) {
+    fn on_terminate_big_cmpl(&self, big_handle_raw: u8, status_raw: u8) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let big_handle = BigHandle::try_from(big_handle_raw).unwrap();
 
@@ -675,7 +660,7 @@ impl IsoBigCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_big_sync_established(
+    fn on_big_sync_established(
         &self,
         status_raw: u8,
         big_handle_raw: u8,
@@ -715,7 +700,7 @@ impl IsoBigCallbacks {
         }
     }
 
-    pub fn on_big_sync_lost(&self, big_handle_raw: u8, reason_raw: u8) {
+    fn on_big_sync_lost(&self, big_handle_raw: u8, reason_raw: u8) {
         let reason = HciStatus::try_from(reason_raw).unwrap_or(HciStatus::StatusUnknown);
         self.iso_registry
             .lock()
@@ -723,7 +708,7 @@ impl IsoBigCallbacks {
             .dispatch_big_sync_event(BigHandle::try_from(big_handle_raw).unwrap(), reason);
     }
 
-    pub fn on_big_terminate_sync_cmpl(&self, status_raw: u8, big_handle_raw: u8) {
+    fn on_big_terminate_sync_cmpl(&self, status_raw: u8, big_handle_raw: u8) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         let big_handle = BigHandle::try_from(big_handle_raw).unwrap();
 

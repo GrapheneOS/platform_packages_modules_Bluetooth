@@ -123,7 +123,7 @@ impl PeriodicAdvertisingSyncCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_periodic_advertising_sync_started(
+    fn on_periodic_advertising_sync_started(
         &self,
         reg_id: i32,
         status_raw: u8,
@@ -167,7 +167,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         }
     }
 
-    pub fn on_periodic_advertising_report(
+    fn on_periodic_advertising_report(
         &self,
         sync_handle_raw: u16,
         tx_power: i8,
@@ -196,7 +196,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         });
     }
 
-    pub fn on_periodic_advertising_sync_lost(&self, sync_handle_raw: u16) {
+    fn on_periodic_advertising_sync_lost(&self, sync_handle_raw: u16) {
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
             Err(_) => {
@@ -211,7 +211,7 @@ impl PeriodicAdvertisingSyncCallbacks {
         });
     }
 
-    pub fn on_biginfo_advertising_report(&self, sync_handle_raw: u16, encryption: bool) {
+    fn on_biginfo_advertising_report(&self, sync_handle_raw: u16, encryption: bool) {
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
             Err(_) => {
