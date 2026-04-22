@@ -33,8 +33,10 @@
 #include "stack/include/stack_le_connection.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_dev.h"
+#include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_l2cap_ble.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
 
@@ -69,6 +71,8 @@ BtmDevice btm_device;
 
 class FakeBtStack {
   NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_l2cap_interface;
+  NiceMock<MockSecurityClientInterface> mock_security_client_interface;
+  NiceMock<MockBtmClientInterface> mock_btm_client_interface;
 
 public:
   FakeBtStack() {
@@ -118,7 +122,10 @@ public:
     ON_CALL(mock_l2cap_interface, L2CA_SetLeGattTimeout).WillByDefault([](Unused, Unused) {
       return true;
     });
+
     bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap_interface);
+    set_security_client_interface(mock_security_client_interface);
+    set_mock_btm_client_interface(&mock_btm_client_interface);
   }
 
   ~FakeBtStack() {
@@ -128,6 +135,8 @@ public:
     test::mock::stack_l2cap_ble::L2CA_GetBleConnRole = {};
 
     bluetooth::testing::stack::l2cap::reset_interface();
+    reset_mock_security_client_interface();
+    reset_mock_btm_client_interface();
   }
 };
 
