@@ -1469,11 +1469,6 @@ tL2C_CCB* l2cu_allocate_ccb(tL2C_LCB* p_lcb, uint16_t cid, bool is_eatt) {
   p_ccb->sent_not_acked_for_connection_rsp = 0;
   p_ccb->tx_packet_complete_cb = nullptr;
 
-#if (L2CAP_CONFORMANCE_TESTING == TRUE)
-  alarm_free(p_ccb->pts_config_delay_timer);
-  p_ccb->pts_config_delay_timer = alarm_new("pts.delay");
-#endif
-
   l2c_link_adjust_chnl_allocation();
 
   if (p_lcb != NULL) {
@@ -1585,11 +1580,6 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
 
   p_ccb->sent_not_acked_for_connection_rsp = 0;
   p_ccb->tx_packet_complete_cb = nullptr;
-
-#if (L2CAP_CONFORMANCE_TESTING == TRUE)
-  alarm_free(p_ccb->pts_config_delay_timer);
-  p_ccb->pts_config_delay_timer = NULL;
-#endif
 
   fixed_queue_free(p_ccb->xmit_hold_q, osi_free);
   p_ccb->xmit_hold_q = NULL;
