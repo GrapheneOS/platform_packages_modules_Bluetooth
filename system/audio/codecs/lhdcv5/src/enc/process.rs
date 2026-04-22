@@ -380,7 +380,7 @@ pub fn lhdc_enc_freq_shift(
         }
         *elem = ((*elem as libc::c_longlong * segment.segment_scale[s] as libc::c_longlong)
             >> segment.segment_scale_jump) as i32;
-        dirty_bottom += *elem;
+        dirty_bottom = dirty_bottom.wrapping_add(*elem);
     }
     data_sft[segment.segment_num - 2] = (((644245094_i32 as libc::c_longlong
         * se[segment.segment_num - 1] as libc::c_longlong)
@@ -454,7 +454,7 @@ pub fn lhdc_enc_freq_shift(
         } else {
             (tmp + 31_i32 * ((1 as libc::c_int) << 8 as libc::c_int)) >> 1 as libc::c_int
         };
-        avg += se[s];
+        avg = avg.wrapping_add(se[s]);
     }
     avg = ((avg as libc::c_longlong * segment.segment_num_inv as libc::c_longlong) >> 31)
         as libc::c_int;
@@ -519,12 +519,12 @@ pub fn lhdc_enc_freq_shift(
         8_i32 + ((1 as libc::c_int) << 4 as libc::c_int) - 2 as libc::c_int,
     );
     for i in 1..segment.segment_num {
-        se[0] += se[i];
+        se[0] = se[0].wrapping_add(se[i]);
     }
     se[0] = ((-se[0] as libc::c_longlong * segment.segment_num_inv as libc::c_longlong) >> 31)
         as libc::c_int;
     for i in 1..segment.segment_num {
-        se[i] += se[0];
+        se[i] = se[i].wrapping_add(se[0]);
     }
     moving_average(se, data_sft);
     for sft in &mut data_sft[..segment.segment_num] {
