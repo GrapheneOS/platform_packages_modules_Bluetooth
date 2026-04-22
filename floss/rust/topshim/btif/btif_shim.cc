@@ -36,9 +36,6 @@ namespace internal {
 // Singleton instance of BtIntf
 static BtIntf* g_bt_if;
 
-// Callbacks for bt_callbacks_t
-static void adapter_state_cb(bt_state_t state) { rusty::adapter_state_cb(state); }
-
 static void adapter_properties_cb(bt_status_t status, int num_properties,
                                   bt_property_t* properties) {
   rusty::adapter_properties_cb(status, toRustSlice(num_properties, properties));
@@ -112,7 +109,6 @@ static void encryption_change_cb(const bt_encryption_change_evt encryption_chang
 
 bt_callbacks_t bt_callbacks = {
         sizeof(bt_callbacks_t),
-        adapter_state_cb,
         adapter_properties_cb,
         remote_device_properties_cb,
         device_found_cb,

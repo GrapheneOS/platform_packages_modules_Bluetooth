@@ -1,6 +1,6 @@
 use crate::btif::{
-    BtAclState, BtBondState, BtConnectionDirection, BtDeviceType, BtHciErrorCode, BtState,
-    BtStatus, BtTransport, RawAddress,
+    BtAclState, BtBondState, BtConnectionDirection, BtDeviceType, BtHciErrorCode, BtStatus,
+    BtTransport, RawAddress,
 };
 
 #[cxx::bridge(namespace = bluetooth::topshim::rust)]
@@ -54,8 +54,8 @@ mod ffi {
     }
 }
 
-pub fn adapter_state_changed(state: BtState) {
-    ffi::adapter_state_changed(state as u32);
+pub fn adapter_state_changed(is_state_on: bool) {
+    ffi::adapter_state_changed(if is_state_on { 1 } else { 0 });
 }
 
 pub fn bond_create_attempt(addr: RawAddress, device_type: BtDeviceType) {

@@ -3,9 +3,9 @@
 use bt_topshim::btif::{
     AclLinkSpec, BaseCallbacks, BaseCallbacksDispatcher, BluetoothInterface, BluetoothProperty,
     BtAclState, BtAddrType, BtBondState, BtConnectionDirection, BtConnectionState, BtDeviceType,
-    BtDiscMode, BtDiscoveryState, BtHciErrorCode, BtPinCode, BtPropertyType, BtScanMode, BtState,
-    BtStatus, BtThreadEvent, BtTransport, BtVendorProductInfo, DisplayAddress, DisplayUuid,
-    INVALID_RSSI, PairingVariant, RawAddress, ToggleableProfile, Uuid,
+    BtDiscMode, BtDiscoveryState, BtHciErrorCode, BtPinCode, BtPropertyType, BtScanMode, BtStatus,
+    BtThreadEvent, BtTransport, BtVendorProductInfo, DisplayAddress, DisplayUuid, INVALID_RSSI,
+    PairingVariant, RawAddress, ToggleableProfile, Uuid,
 };
 use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::gatt::GattStatus;
@@ -618,8 +618,7 @@ pub struct Bluetooth {
     profiles_ready: bool,
     freshness_check: Option<JoinHandle<()>>,
     sdp: Option<Sdp>,
-    state: BtState,
-    disabling: bool,
+    is_state_on: bool,
     tx: Sender<Message>,
     api_tx: Sender<APIMessage>,
     // Internal API members
@@ -680,8 +679,7 @@ impl Bluetooth {
             profiles_ready: false,
             freshness_check: None,
             sdp: None,
-            state: BtState::Off,
-            disabling: false,
+            is_state_on: false,
             tx,
             api_tx,
             // Internal API members
@@ -717,7 +715,7 @@ impl Bluetooth {
 
     fn update_connectable_mode(&mut self) {
         // Don't bother if we are disabling. See b/361510982
-        if self.disabling {
+        if !self.is_state_on {
             return;
         }
         if self.get_scan_suspend_mode() != SuspendMode::Normal {
@@ -834,8 +832,9 @@ impl Bluetooth {
     }
 
     pub fn shutdown_adapter(&mut self, abort: bool) -> bool {
-        self.disabling = true;
-
+        if !self.is_state_on {
+            return true;
+        }
         if !abort {
             if !self.set_discoverable(BtDiscMode::NonDiscoverable, 0) {
                 warn!("set_discoverable failed on disabling");
@@ -846,6 +845,20 @@ impl Bluetooth {
         }
 
         self.intf.lock().unwrap().disable();
+        self.is_state_on = false;
+        metrics::adapter_state_changed(self.is_state_on);
+
+        self.properties.clear();
+        if let Err(err) = self.remove_pid_file() {
+            warn!("remove_pid_file() error: {}", err);
+        }
+
+        self.clear_uhid();
+
+        // Let the signal notifier know we are turned off.
+        *self.sig_notifier.enabled.lock().unwrap() = false;
+        self.sig_notifier.enabled_notify.notify_all();
+
         true
     }
 
@@ -1549,9 +1562,6 @@ impl Bluetooth {
 #[btif_callbacks_dispatcher(dispatch_base_callbacks, BaseCallbacks)]
 #[allow(unused_variables)]
 pub(crate) trait BtifBluetoothCallbacks {
-    #[btif_callback(AdapterState)]
-    fn adapter_state_changed(&mut self, state: BtState) {}
-
     #[btif_callback(AdapterProperties)]
     fn adapter_properties_changed(&mut self, status: BtStatus, properties: Vec<BluetoothProperty>) {
     }
@@ -1693,97 +1703,6 @@ pub fn get_bt_dispatcher(tx: Sender<Message>) -> BaseCallbacksDispatcher {
 }
 
 impl BtifBluetoothCallbacks for Bluetooth {
-    #[log_cb_args]
-    fn adapter_state_changed(&mut self, state: BtState) {
-        let prev_state = self.state.clone();
-        self.state = state;
-        metrics::adapter_state_changed(self.state.clone());
-
-        // If it's the same state as before, no further action
-        if self.state == prev_state {
-            return;
-        }
-
-        match self.state {
-            BtState::Off => {
-                self.properties.clear();
-                if let Err(err) = self.remove_pid_file() {
-                    warn!("remove_pid_file() error: {}", err);
-                }
-
-                self.clear_uhid();
-
-                // Let the signal notifier know we are turned off.
-                *self.sig_notifier.enabled.lock().unwrap() = false;
-                self.sig_notifier.enabled_notify.notify_all();
-            }
-
-            BtState::On => {
-                // Initialize core profiles
-                self.init_profiles();
-
-                // Fetch the properties that LibBluetooth doesn't automatically tell
-                self.intf.lock().unwrap().get_adapter_property(BtPropertyType::BdAddr);
-                self.intf.lock().unwrap().get_adapter_property(BtPropertyType::ClassOfDevice);
-
-                let mut controller = controller::Controller::new();
-                self.le_supported_states = controller.get_ble_supported_states();
-                self.le_local_supported_features = controller.get_ble_local_supported_features();
-
-                // Update connectable mode so that disconnected bonded classic device can reconnect
-                self.update_connectable_mode();
-
-                // Spawn a freshness check job in the background.
-                if let Some(h) = self.freshness_check.take() {
-                    h.abort()
-                }
-                let txl = self.tx.clone();
-                self.freshness_check = Some(tokio::spawn(async move {
-                    loop {
-                        time::sleep(FOUND_DEVICE_FRESHNESS).await;
-                        let _ = txl
-                            .send(Message::AdapterActions(AdapterActions::DeviceFreshnessCheck))
-                            .await;
-                    }
-                }));
-
-                if self.get_wake_allowed_device_bonded() {
-                    self.create_uhid_for_suspend_wakesource();
-                }
-                // Notify the signal notifier that we are turned on.
-                *self.sig_notifier.enabled.lock().unwrap() = true;
-                self.sig_notifier.enabled_notify.notify_all();
-
-                // Signal that the stack is up and running.
-                if let Err(err) = self.create_pid_file() {
-                    warn!("create_pid_file() error: {}", err);
-                }
-
-                // Inform the rest of the stack we're ready.
-                let txl = self.tx.clone();
-                let api_txl = self.api_tx.clone();
-                tokio::spawn(async move {
-                    let _ = txl.send(Message::AdapterReady).await;
-                });
-                tokio::spawn(async move {
-                    let _ = api_txl.send(APIMessage::IsReady(BluetoothAPI::Adapter)).await;
-                });
-                // Log LL privacy states.
-                // LL privacy is set according to feature flag when initializing chrome. When the
-                // sysprop override file is updated, the adapter is powered off/on to read the new
-                // settings. As a result, log the LL privacy state at adapter on.
-                // Multiple users may have different LL privacy settings, and the user setting is
-                // applied at user login.
-                let llp_state =
-                    u32::from(sysprop::get_bool(sysprop::PropertyBool::LePrivacyEnabled));
-                let rpa_state = u32::from(sysprop::get_bool(
-                    sysprop::PropertyBool::LePrivacyOwnAddressTypeEnabled,
-                ));
-                metrics::ll_privacy_state(llp_state, rpa_state);
-            }
-        }
-    }
-
     #[log_cb_args]
     fn adapter_properties_changed(&mut self, status: BtStatus, properties: Vec<BluetoothProperty>) {
         if status != BtStatus::Success {
@@ -2293,9 +2212,73 @@ impl IBluetooth for Bluetooth {
     }
 
     fn enable(&mut self) -> bool {
-        self.disabling = false;
+        if self.is_state_on {
+            return true;
+        }
         self.local_name = String::from(DEFAULT_LOCAL_NAME);
         self.intf.lock().unwrap().enable(self.local_name.clone());
+        self.is_state_on = true;
+        metrics::adapter_state_changed(self.is_state_on);
+
+        // Initialize core profiles
+        self.init_profiles();
+
+        // Fetch the properties that LibBluetooth doesn't automatically tell
+        self.intf.lock().unwrap().get_adapter_property(BtPropertyType::BdAddr);
+        self.intf.lock().unwrap().get_adapter_property(BtPropertyType::ClassOfDevice);
+
+        let mut controller = controller::Controller::new();
+        self.le_supported_states = controller.get_ble_supported_states();
+        self.le_local_supported_features = controller.get_ble_local_supported_features();
+
+        // Update connectable mode so that disconnected bonded classic device can reconnect
+        self.update_connectable_mode();
+
+        // Spawn a freshness check job in the background.
+        if let Some(h) = self.freshness_check.take() {
+            h.abort()
+        }
+        let txl = self.tx.clone();
+        self.freshness_check = Some(tokio::spawn(async move {
+            loop {
+                time::sleep(FOUND_DEVICE_FRESHNESS).await;
+                let _ =
+                    txl.send(Message::AdapterActions(AdapterActions::DeviceFreshnessCheck)).await;
+            }
+        }));
+
+        if self.get_wake_allowed_device_bonded() {
+            self.create_uhid_for_suspend_wakesource();
+        }
+        // Notify the signal notifier that we are turned on.
+        *self.sig_notifier.enabled.lock().unwrap() = true;
+        self.sig_notifier.enabled_notify.notify_all();
+
+        // Signal that the stack is up and running.
+        if let Err(err) = self.create_pid_file() {
+            warn!("create_pid_file() error: {}", err);
+        }
+
+        // Inform the rest of the stack we're ready.
+        let txl = self.tx.clone();
+        let api_txl = self.api_tx.clone();
+        tokio::spawn(async move {
+            let _ = txl.send(Message::AdapterReady).await;
+        });
+        tokio::spawn(async move {
+            let _ = api_txl.send(APIMessage::IsReady(BluetoothAPI::Adapter)).await;
+        });
+        // Log LL privacy states.
+        // LL privacy is set according to feature flag when initializing chrome. When the
+        // sysprop override file is updated, the adapter is powered off/on to read the new
+        // settings. As a result, log the LL privacy state at adapter on.
+        // Multiple users may have different LL privacy settings, and the user setting is
+        // applied at user login.
+        let llp_state = u32::from(sysprop::get_bool(sysprop::PropertyBool::LePrivacyEnabled));
+        let rpa_state =
+            u32::from(sysprop::get_bool(sysprop::PropertyBool::LePrivacyOwnAddressTypeEnabled));
+        metrics::ll_privacy_state(llp_state, rpa_state);
+
         true
     }
 
