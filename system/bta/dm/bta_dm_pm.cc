@@ -71,12 +71,6 @@ tBTA_DM_CONNECTED_SRVCS bta_dm_conn_srvcs;
 static std::recursive_mutex pm_timer_schedule_mutex;
 static std::recursive_mutex pm_timer_state_mutex;
 
-/* Sysprop paths for sniff parameters */
-static const char kPropertySniffMaxIntervals[] = "bluetooth.core.classic.sniff_max_intervals";
-static const char kPropertySniffMinIntervals[] = "bluetooth.core.classic.sniff_min_intervals";
-static const char kPropertySniffAttempts[] = "bluetooth.core.classic.sniff_attempts";
-static const char kPropertySniffTimeouts[] = "bluetooth.core.classic.sniff_timeouts";
-
 /*******************************************************************************
  *
  * Function         bta_dm_init_pm
@@ -752,31 +746,31 @@ tBTM_PM_PWR_MD bta_dm_pm_get_sniff_entry(size_t index) {
     return pwr_mds_cache[index];
   }
 
-  std::vector<uint32_t> invalid_list(BTA_DM_PM_NUM_ENTRIES, 0);
-  std::vector<uint32_t> max =
-          bluetooth::os::GetSystemPropertyUintList(kPropertySniffMaxIntervals, invalid_list);
-  std::vector<uint32_t> min =
-          bluetooth::os::GetSystemPropertyUintList(kPropertySniffMinIntervals, invalid_list);
-  std::vector<uint32_t> attempt =
-          bluetooth::os::GetSystemPropertyUintList(kPropertySniffAttempts, invalid_list);
-  std::vector<uint32_t> timeout =
-          bluetooth::os::GetSystemPropertyUintList(kPropertySniffTimeouts, invalid_list);
+  auto max = android::sysprop::bluetooth::Core::getClassicSniffMaxIntervals();
+  auto min = android::sysprop::bluetooth::Core::getClassicSniffMinIntervals();
+  auto attempt = android::sysprop::bluetooth::Core::getClassicSniffAttempts();
+  auto timeout = android::sysprop::bluetooth::Core::getClassicSniffTimeouts();
 
-  // If any of the sysprops are malformed or don't exist, use default table
-  // value
-  bool use_defaults = (max.size() < BTA_DM_PM_NUM_ENTRIES || max == invalid_list ||
-                       min.size() < BTA_DM_PM_NUM_ENTRIES || min == invalid_list ||
-                       attempt.size() < BTA_DM_PM_NUM_ENTRIES || attempt == invalid_list ||
-                       timeout.size() < BTA_DM_PM_NUM_ENTRIES || timeout == invalid_list);
+  // If any of the sysprops are malformed or don't exist, use default table value
+  bool use_defaults =
+          (max.size() < BTA_DM_PM_NUM_ENTRIES || min.size() < BTA_DM_PM_NUM_ENTRIES ||
+           attempt.size() < BTA_DM_PM_NUM_ENTRIES || timeout.size() < BTA_DM_PM_NUM_ENTRIES);
+
+  for (auto i = 0; i < BTA_DM_PM_NUM_ENTRIES && !use_defaults; i++) {
+    use_defaults |= !max[i].has_value() || max[i].value() > UINT16_MAX;
+    use_defaults |= !min[i].has_value() || min[i].value() > UINT16_MAX;
+    use_defaults |= !attempt[i].has_value() || attempt[i].value() > UINT16_MAX;
+    use_defaults |= !timeout[i].has_value() || timeout[i].value() > UINT16_MAX;
+  }
 
   for (auto i = 0; i < BTA_DM_PM_NUM_ENTRIES; i++) {
     if (use_defaults) {
       pwr_mds_cache.push_back(p_bta_dm_pm_md[i]);
     } else {
-      pwr_mds_cache.push_back(tBTM_PM_PWR_MD{static_cast<uint16_t>(max[i]),
-                                             static_cast<uint16_t>(min[i]),
-                                             static_cast<uint16_t>(attempt[i]),
-                                             static_cast<uint16_t>(timeout[i]), BTM_PM_MD_SNIFF});
+      pwr_mds_cache.push_back(tBTM_PM_PWR_MD{
+              static_cast<uint16_t>(max[i].value()), static_cast<uint16_t>(min[i].value()),
+              static_cast<uint16_t>(attempt[i].value()), static_cast<uint16_t>(timeout[i].value()),
+              BTM_PM_MD_SNIFF});
     }
   }
 

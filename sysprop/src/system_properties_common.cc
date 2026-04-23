@@ -47,36 +47,5 @@ bool GetSystemPropertyBool(const std::string& property, bool default_value) {
   return default_value;
 }
 
-std::vector<uint32_t> GetSystemPropertyUintList(const std::string& property,
-                                                const std::vector<uint32_t>& default_value) {
-  std::optional<std::string> result = GetSystemProperty(property);
-  if (!result || result->empty()) {
-    return default_value;
-  }
-
-  std::vector<uint32_t> list;
-  for (size_t i = 0; i < result->size(); i++) {
-    // Build a string of all the chars until the next comma or end of the
-    // string is reached. If any char is not a digit, then return the default.
-    std::string value;
-    while (i < result->size() && (*result)[i] != ',') {
-      char c = (*result)[i];
-      if (!std::isdigit(c)) {
-        return default_value;
-      }
-      value += c;
-      i++;
-    }
-
-    // grab value
-    if (value.empty()) {
-      return default_value;
-    }
-    list.push_back(static_cast<uint32_t>(std::stoul(value)));
-  }
-
-  return list;
-}
-
 }  // namespace os
 }  // namespace bluetooth
