@@ -136,12 +136,12 @@ void AVCT_Deregister(void) {
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr) {
+AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr) {
   if (p_handle == nullptr || p_cc == nullptr) {
-    return AVCT_RESULT_FAIL;
+    return kAvctResultFail;
   }
 
   log::verbose("AVCT_CreateConn:{}, control:0x{:x} peer:{}", avct_role_text(p_cc->role),
@@ -150,7 +150,7 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
   /* Allocate ccb; if no ccbs, return failure */
   tAVCT_CCB* p_ccb = avct_ccb_alloc(p_cc);
   if (p_ccb == nullptr) {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
 
   /* get handle */
@@ -158,7 +158,7 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
 
   /* if acceptor connection, we are done */
   if (p_cc->role != AVCT_ROLE_INITIATOR) {
-    return AVCT_SUCCESS;
+    return kAvctSuccess;
   }
 
   /* find link; if none allocate a new one */
@@ -168,12 +168,12 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
     if (p_lcb == nullptr) {
       /* no link resources; free ccb as well */
       avct_ccb_dealloc(p_ccb);
-      return AVCT_NO_RESOURCES;
+      return kAvctNoResources;
     }
   } else if (avct_lcb_has_pid(p_lcb, p_cc->pid)) {
     /* check if PID already in use */
     avct_ccb_dealloc(p_ccb);
-    return AVCT_PID_IN_USE;
+    return kAvctPidInUse;
   }
 
   /* bind lcb to ccb */
@@ -184,7 +184,7 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
   };
   avct_lcb_event(p_lcb, AVCT_LCB_UL_BIND_EVT, &avct_lcb_evt);
 
-  return AVCT_SUCCESS;
+  return kAvctSuccess;
 }
 
 /*******************************************************************************
@@ -197,16 +197,16 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
  *                  will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveConn(uint8_t handle) {
+AvctResult AVCT_RemoveConn(uint8_t handle) {
   log::verbose("AVCT_RemoveConn");
 
   /* map handle to ccb */
   tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    return AVCT_BAD_HANDLE;
+    return kAvctBadHandle;
   }
 
   /* if connection not bound to lcb, dealloc */
@@ -219,7 +219,7 @@ uint16_t AVCT_RemoveConn(uint8_t handle) {
     };
     avct_lcb_event(p_ccb->p_lcb, AVCT_LCB_UL_UNBIND_EVT, &avct_lcb_evt);
   }
-  return AVCT_SUCCESS;
+  return kAvctSuccess;
 }
 
 /*******************************************************************************
@@ -236,11 +236,11 @@ uint16_t AVCT_RemoveConn(uint8_t handle) {
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
-  uint16_t result = AVCT_SUCCESS;
+AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
+  AvctResult result = kAvctSuccess;
   tAVCT_CCB* p_ccb;
   tAVCT_BCB* p_bcb;
   tL2C_LCB* p_l2c_lcb;
@@ -251,7 +251,7 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
   /* map handle to ccb */
   p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    return AVCT_BAD_HANDLE;
+    return kAvctBadHandle;
   } else {
     /* mark this CCB as supporting browsing channel */
     if ((p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
@@ -265,30 +265,30 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
      */
 
     if (p_ccb->p_lcb == nullptr) {
-      return AVCT_NOT_OPEN;
+      return kAvctNotOpen;
     }
     p_l2c_lcb = l2cu_find_lcb_by_bd_addr(p_ccb->p_lcb->peer_addr, BT_TRANSPORT_BR_EDR);
     if (p_l2c_lcb == nullptr) {
       log::warn("AVCT_CreateBrowse: l2cap lcb for peer does not exist");
-      return AVCT_BAD_HANDLE;
+      return kAvctBadHandle;
     } else if (!(p_l2c_lcb->peer_ext_fea & L2CAP_EXTFEA_ENH_RETRANS)) {
       log::warn("AVCT_CreateBrowse: peer did not support ENH_RETRANS");
-      return AVCT_BAD_HANDLE;
+      return kAvctBadHandle;
     }
     if (p_ccb->p_lcb->allocated == 0) {
-      result = AVCT_NOT_OPEN;
+      result = kAvctNotOpen;
     } else {
       /* find link; if none allocate a new one */
       index = p_ccb->p_lcb->allocated;
       if (index > AVCT_NUM_LINKS) {
-        result = AVCT_BAD_HANDLE;
+        result = kAvctBadHandle;
       } else {
         p_bcb = &avct_cb.bcb[index - 1];
         p_bcb->allocated = index;
       }
     }
 
-    if (result == AVCT_SUCCESS) {
+    if (result == kAvctSuccess) {
       /* bind bcb to ccb */
       p_ccb->p_bcb = p_bcb;
       p_bcb->peer_addr = p_ccb->p_lcb->peer_addr;
@@ -312,16 +312,16 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
  *                  AVCTP will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveBrowse(uint8_t handle) {
+AvctResult AVCT_RemoveBrowse(uint8_t handle) {
   log::verbose("AVCT_RemoveBrowse");
 
   /* map handle to ccb */
   tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    return AVCT_BAD_HANDLE;
+    return kAvctBadHandle;
   }
 
   if (p_ccb->p_bcb != nullptr) {
@@ -331,7 +331,7 @@ uint16_t AVCT_RemoveBrowse(uint8_t handle) {
     };
     avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_UNBIND_EVT, &avct_lcb_evt);
   }
-  return AVCT_SUCCESS;
+  return kAvctSuccess;
 }
 
 /*******************************************************************************
@@ -400,11 +400,11 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle) {
  *                  AVCT_DATA_CTRL for control channel traffic;
  *                  AVCT_DATA_BROWSE for for browse channel traffic.
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
-  uint16_t result = AVCT_SUCCESS;
+AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
+  AvctResult result = kAvctSuccess;
   tAVCT_CCB* p_ccb;
   tAVCT_UL_MSG ul_msg;
 
@@ -412,22 +412,22 @@ uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
 
   /* verify p_msg parameter */
   if (p_msg == nullptr) {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
   log::verbose("msg_len:{} msg_layer_specific:{}", p_msg->len, p_msg->layer_specific);
 
   /* map handle to ccb */
   p_ccb = avct_ccb_by_idx(handle);
   if (p_ccb == nullptr) {
-    result = AVCT_BAD_HANDLE;
+    result = kAvctBadHandle;
     osi_free(p_msg);
   } else if (p_ccb->p_lcb == nullptr) {
     /* verify channel is bound to link */
-    result = AVCT_NOT_OPEN;
+    result = kAvctNotOpen;
     osi_free(p_msg);
   }
 
-  if (result == AVCT_SUCCESS) {
+  if (result == kAvctSuccess) {
     ul_msg.p_buf = p_msg;
     ul_msg.p_ccb = p_ccb;
     ul_msg.label = label;
@@ -437,7 +437,7 @@ uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
     if (p_msg->layer_specific == AVCT_DATA_BROWSE) {
       if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
         /* BCB channel is not open and not allocated */
-        result = AVCT_BAD_HANDLE;
+        result = kAvctBadHandle;
         osi_free(p_msg);
       } else {
         p_ccb->p_bcb = avct_bcb_by_lcb(p_ccb->p_lcb);

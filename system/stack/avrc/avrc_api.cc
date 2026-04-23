@@ -153,14 +153,14 @@ bool avrcp_target_absolute_volume_enabled() {
  * Returns          Nothing.
  *
  *****************************************************************************/
-static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, uint16_t result,
+static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result,
                             const RawAddress* peer_addr) {
   tAVRC_EVENT avrc_event;
 
   if (event <= AVCT_EVENT_MAX && avrc_cb.ccb[handle].ctrl_cback) {
     avrc_event = avrc_ctrl_event_map[event];
     if (event == AVCT_CONNECT_CFM_EVT) {
-      if (result != 0) { /* failed */
+      if (result != kAvctSuccess) { /* failed */
         avrc_event = AVRC_CLOSE_IND_EVT;
       }
     }
@@ -209,8 +209,8 @@ static void avrc_process_timeout(void* data) {
 
   /* Notify app */
   if (avrc_cb.ccb[param->handle].ctrl_cback) {
-    avrc_cb.ccb[param->handle].ctrl_cback.Run(param->handle, AVRC_CMD_TIMEOUT_EVT, param->label,
-                                              NULL);
+    avrc_cb.ccb[param->handle].ctrl_cback.Run(param->handle, AVRC_CMD_TIMEOUT_EVT, kAvctResultFail,
+                                              nullptr);
   }
 
   /* If vendor command timed-out, then send next command in the queue */
@@ -242,7 +242,7 @@ void avrc_send_next_vendor_cmd(uint8_t handle) {
                  std::format_ptr(p_next_cmd), handle, next_label);
 
     /* Send the message */
-    if ((AVCT_MsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == AVCT_SUCCESS) {
+    if ((AVCT_MsgReq(handle, next_label, AVCT_CMD, p_next_cmd)) == kAvctSuccess) {
       /* Start command timer to wait for response */
       avrc_start_cmd_timer(handle, next_label, AVRC_MSG_MASK_IS_VENDOR_CMD);
       return;
@@ -1121,8 +1121,8 @@ uint16_t AVRC_Open(uint8_t* p_handle, tAVRC_CONN_CB* p_ccb, const RawAddress& pe
           .control = p_ccb->control,               /* Control role (Control/Target) */
   };
 
-  uint16_t status = AVCT_CreateConn(p_handle, &cc, peer_addr);
-  if (status == AVCT_SUCCESS) {
+  AvctResult status = AVCT_CreateConn(p_handle, &cc, peer_addr);
+  if (status == kAvctSuccess) {
     avrc_cb.ccb[*p_handle] = *p_ccb;
     memset(&avrc_cb.ccb_int[*p_handle], 0, sizeof(tAVRC_CONN_INT_CB));
     memset(&avrc_cb.fcb[*p_handle], 0, sizeof(tAVRC_FRAG_CB));
@@ -1220,7 +1220,7 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
   uint8_t* p_start = NULL;
   tAVRC_FRAG_CB* p_fcb;
   uint16_t len;
-  uint16_t status;
+  AvctResult status;
   uint8_t msg_mask = 0;
   uint16_t peer_mtu;
 
@@ -1360,7 +1360,7 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
 
   /* Send the message */
   status = AVCT_MsgReq(handle, label, cr, p_pkt);
-  if ((status == AVCT_SUCCESS) && (cr == AVCT_CMD)) {
+  if ((status == kAvctSuccess) && (cr == AVCT_CMD)) {
     /* If a command was successfully sent, indicate that a response is pending
      */
     avrc_cb.ccb_int[handle].flags |= AVRC_CB_FLAGS_RSP_PENDING;
@@ -1397,7 +1397,7 @@ uint16_t AVRC_MsgReq(uint8_t handle, uint8_t label, uint8_t ctype, BT_HDR* p_pkt
  *****************************************************************************/
 uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   BT_HDR* p_buf;
-  uint16_t status = AVRC_NO_RESOURCES;
+  AvctResult status = kAvctNoResources;
   if (!p_msg) {
     return AVRC_BAD_PARAM;
   }
@@ -1406,7 +1406,7 @@ uint16_t AVRC_PassCmd(uint8_t handle, uint8_t label, tAVRC_MSG_PASS* p_msg) {
   p_buf = avrc_pass_msg(p_msg);
   if (p_buf) {
     status = AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
-    if (status == AVCT_SUCCESS) {
+    if (status == kAvctSuccess) {
       /* Start command timer to wait for response */
       avrc_start_cmd_timer(handle, label, 0);
     }
@@ -1492,7 +1492,7 @@ void AVRC_UpdateCcb(RawAddress addr, uint32_t company_id) {
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++) {
     log::info("handle:{}, update cback:0x{:0x}", i, company_id);
     if (avrc_cb.ccb[i].company_id == company_id) {
-      avrc_cb.ccb[i].ctrl_cback.Run(i, AVRC_CLOSE_IND_EVT, 0, &addr);
+      avrc_cb.ccb[i].ctrl_cback.Run(i, AVRC_CLOSE_IND_EVT, kAvctSuccess, &addr);
     }
   }
 }

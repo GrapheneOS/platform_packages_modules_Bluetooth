@@ -113,7 +113,7 @@ uint16_t AVRC_VendorCmd(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) 
   if (p_buf) {
     return AVCT_MsgReq(handle, label, AVCT_CMD, p_buf);
   } else {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
 }
 
@@ -148,6 +148,6 @@ uint16_t AVRC_VendorRsp(uint8_t handle, uint8_t label, tAVRC_MSG_VENDOR* p_msg) 
   if (p_buf) {
     return AVCT_MsgReq(handle, label, AVCT_RSP, p_buf);
   } else {
-    return AVCT_NO_RESOURCES;
+    return kAvctNoResources;
   }
 }

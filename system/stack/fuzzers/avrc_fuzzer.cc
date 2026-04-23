@@ -140,7 +140,7 @@ std::optional<bool> nap() { return false; }
 }  // namespace android
 #endif
 
-static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, uint16_t result,
+static void ctrl_cb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                     const RawAddress* peer_addr) {}
 
 static void msg_cb(uint8_t handle, uint8_t label, uint8_t opcode, tAVRC_MSG* p_msg) {
@@ -204,7 +204,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
   appl_info->pL2CA_ConnectInd_Cb(kDummyRemoteAddr, kDummyCid, 0, kDummyId);
 
   uint8_t handle;
-  if (AVCT_SUCCESS != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
+  if (kAvctSuccess != AVRC_Open(&handle, &ccb, kDummyRemoteAddr)) {
     return;
   }
 

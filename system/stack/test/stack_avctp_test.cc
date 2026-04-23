@@ -94,7 +94,7 @@ TEST_F(StackAvctpTest, AVCT_CreateConn) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
@@ -102,8 +102,8 @@ TEST_F(StackAvctpTest, AVCT_CreateConn) {
           .role = AVCT_ROLE_INITIATOR,
           .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
@@ -113,7 +113,7 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
@@ -121,12 +121,12 @@ TEST_F(StackAvctpTest, AVCT_CreateBrowse) {
           .role = AVCT_ROLE_INITIATOR,
           .control = AVRC_CT_TARGET,
   };
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
 
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
 
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }
 
 TEST_F(StackAvctpTest, AVCT_RemoteInitiatesControl) {
@@ -169,7 +169,7 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   uint8_t handle;
   tAVCT_CC cc = {
-          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, uint16_t /* result */,
+          .p_ctrl_cback = [](uint8_t /* handle */, tAVCT_EVENT /* event */, AvctResult /* result */,
                              const RawAddress* /* peer_addr */) {},
           .p_msg_cback = [](uint8_t /* handle */, uint8_t /* label */, uint8_t /* cr */,
                             BT_HDR* /* p_pkt */) {},
@@ -179,8 +179,8 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
   };
 
   // Initiate the creation of both control and browse AVCT connections
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateConn(&handle, &cc, kRawAddress));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateConn(&handle, &cc, kRawAddress));
+  ASSERT_EQ(kAvctSuccess, AVCT_CreateBrowse(handle, AVCT_ROLE_INITIATOR));
 
   // Provide appropriate l2cap remote responses to open both channels
   tL2CAP_CFG_INFO l2cap_cfg{};
@@ -196,6 +196,6 @@ TEST_F(StackAvctpWithMocksTest, AVCT_Lifecycle) {
 
   // Ensure that API calls with a cached handle value or any run from a reactor
   // thread or message loop do not fail
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveBrowse(handle));
-  ASSERT_EQ(AVCT_SUCCESS, AVCT_RemoveConn(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveBrowse(handle));
+  ASSERT_EQ(kAvctSuccess, AVCT_RemoveConn(handle));
 }

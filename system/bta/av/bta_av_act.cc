@@ -228,7 +228,7 @@ static void bta_av_avrc_sdp_cback(tSDP_STATUS /* status */) {
  * Returns          void
  *
  ******************************************************************************/
-static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, uint16_t /* result */,
+static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, AvctResult /* result */,
                                  const RawAddress* peer_addr) {
   uint16_t msg_event = 0;
 

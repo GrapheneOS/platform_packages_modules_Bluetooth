@@ -37,12 +37,34 @@
  *  Constants
  ****************************************************************************/
 
-/* API function return value result codes. */
-#define AVCT_SUCCESS 0      /* Function successful */
-#define AVCT_NO_RESOURCES 1 /* Not enough resources */
-#define AVCT_BAD_HANDLE 2   /* Bad handle */
-#define AVCT_PID_IN_USE 3   /* PID already in use */
-#define AVCT_NOT_OPEN 4     /* Connection not open */
+// API function return value result codes
+enum AvctResult : uint16_t {
+  kAvctSuccess = 0,      // Function successful
+  kAvctNoResources = 1,  // Not enough resources
+  kAvctBadHandle = 2,    // Bad handle
+  kAvctPidInUse = 3,     // PID already in use
+  kAvctNotOpen = 4,      // Connection not open
+  kAvctResultFail = 5,   // General purpose failure
+};
+
+inline std::string avct_result_text(const AvctResult& result) {
+  switch (result) {
+    CASE_RETURN_TEXT(kAvctSuccess);
+    CASE_RETURN_TEXT(kAvctNoResources);
+    CASE_RETURN_TEXT(kAvctBadHandle);
+    CASE_RETURN_TEXT(kAvctPidInUse);
+    CASE_RETURN_TEXT(kAvctNotOpen);
+    CASE_RETURN_TEXT(kAvctResultFail);
+    default:
+      break;
+  }
+  RETURN_UNKNOWN_TYPE_STRING(AvctResult, result);
+}
+
+namespace std {
+template <>
+struct formatter<AvctResult> : string_formatter<AvctResult, avct_result_text> {};
+}  // namespace std
 
 /* Protocol revision numbers */
 #define AVCT_REV_1_0 0x0100
@@ -107,15 +129,12 @@ enum tAVCT_EVENT : uint8_t {
   AVCT_EVENT_MAX = AVCT_BROWSE_UNCONG_IND_EVT,
 };
 
-/* General purpose failure result code for callback events. */
-#define AVCT_RESULT_FAIL 5
-
 /*****************************************************************************
  *  Type Definitions
  ****************************************************************************/
 
 /* Control callback function. */
-typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, tAVCT_EVENT event, uint16_t result,
+typedef void(tAVCT_CTRL_CBACK)(uint8_t handle, tAVCT_EVENT event, AvctResult result,
                                const RawAddress* peer_addr);
 
 /* Message callback function */
@@ -181,10 +200,10 @@ void AVCT_Deregister(void);
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
+AvctResult AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& peer_addr);
 
 /*******************************************************************************
  *
@@ -196,10 +215,10 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
  *                  will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveConn(uint8_t handle);
+AvctResult AVCT_RemoveConn(uint8_t handle);
 
 /*******************************************************************************
  *
@@ -215,10 +234,10 @@ uint16_t AVCT_RemoveConn(uint8_t handle);
  *                  device.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
+AvctResult AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
 
 /*******************************************************************************
  *
@@ -230,10 +249,10 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role);
  *                  will be closed.
  *
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_RemoveBrowse(uint8_t handle);
+AvctResult AVCT_RemoveBrowse(uint8_t handle);
 
 /*******************************************************************************
  *
@@ -279,10 +298,10 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle);
  *                  AVCT_DATA_CTRL for control channel traffic;
  *                  AVCT_DATA_BROWSE for for browse channel traffic.
  *
- * Returns          AVCT_SUCCESS if successful, otherwise error.
+ * Returns          kAvctSuccess if successful, otherwise error.
  *
  ******************************************************************************/
-uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
+AvctResult AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg);
 
 /*******************************************************************************
 **

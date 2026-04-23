@@ -45,15 +45,15 @@
 
 /* API function return value result codes. */
 /* 0 Function successful */
-#define AVRC_SUCCESS AVCT_SUCCESS
+#define AVRC_SUCCESS kAvctSuccess
 /* 1 Not enough resources */
-#define AVRC_NO_RESOURCES AVCT_NO_RESOURCES
+#define AVRC_NO_RESOURCES kAvctNoResources
 /* 2 Bad handle */
-#define AVRC_BAD_HANDLE AVCT_BAD_HANDLE
+#define AVRC_BAD_HANDLE kAvctBadHandle
 /* 3 PID already in use */
-#define AVRC_PID_IN_USE AVCT_PID_IN_USE
+#define AVRC_PID_IN_USE kAvctPidInUse
 /* 4 Connection not open */
-#define AVRC_NOT_OPEN AVCT_NOT_OPEN
+#define AVRC_NOT_OPEN kAvctNotOpen
 /* 5 the message length exceed the MTU of the browsing channel */
 #define AVRC_MSG_TOO_BIG 5
 /* 0x10 generic failure */
@@ -194,7 +194,7 @@ using tAVRC_FIND_CBACK = base::Callback<void(tSDP_STATUS status)>;
 
 /* This is the control callback function.  This function passes events
  * listed in Table 20 to the application. */
-using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, tAVRC_EVENT event, uint16_t result,
+using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                              const RawAddress* peer_addr)>;
 
 /* This is the message callback function.  It is executed when AVCTP has

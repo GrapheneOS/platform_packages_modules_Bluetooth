@@ -33,6 +33,7 @@
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
 #include "packet/avrcp/avrcp_packet.h"
+#include "stack/include/avrc_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
@@ -271,11 +272,11 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   return status == AVRC_SUCCESS;
 }
 
-void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, uint16_t result,
+void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                            const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
-  log::info("handle=0x{:x} result=0x{:x} addr={}", handle, result,
+  log::info("handle=0x{:x} result={} addr={}", handle, result,
             peer_addr ? peer_addr->ToRedactedStringForLogging() : "none");
 
   switch (event) {
@@ -367,11 +368,11 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, ui
   }
 }
 
-void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, uint16_t result,
+void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, AvctResult result,
                                           const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
-  log::info("handle=0x{:x} result=0x{:x} addr={}", handle, result,
+  log::info("handle=0x{:x} result={} addr={}", handle, result,
             peer_addr ? peer_addr->ToRedactedStringForLogging() : "none");
 
   switch (event) {
