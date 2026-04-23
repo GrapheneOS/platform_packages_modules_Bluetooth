@@ -39,6 +39,7 @@
 #include "stack/include/bt_dev_class.h"
 #include "stack/include/btm_ble_api_types.h"
 #include "stack/include/hci_error_code.h"
+#include "stack/include/main_thread.h"
 #include "storage/storage_module.h"
 #include "test/common/mock_functions.h"
 #include "test/fake/fake_osi.h"
@@ -316,4 +317,46 @@ TEST_F_WITH_FLAGS(BtifDmWithStackTest, btif_is_interesting_le_service_gmcs,
 
   auto uuid_random = bluetooth::Uuid::From16Bit(0x9999);
   EXPECT_FALSE(btif_is_interesting_le_service(uuid_random));
+}
+
+TEST_F(BtifDmWithStackTest, le_auth_cmpl_evt_ctkd_variant) {
+  set_com_android_bluetooth_flags_incoming_ctkd_requirements(true);
+
+  main_thread_start_up();
+
+  // Store BR/EDR pairing type in storage
+  PairingType stored_bredr_pairing_type = {
+          .algorithm = PairingAlgorithm::SC,
+          .variant = PairingVariant::PASSKEY_NOTIFICATION,
+  };
+  btif_storage_add_bredr_keys(kRawAddress, stored_bredr_pairing_type, SAMPLE_LTK, 0, 0);
+
+  // Mock the bond state callback to capture the pairing type
+  static PairingType latest_pairing_type;
+  latest_pairing_type = PairingType{.algorithm = PairingAlgorithm::NONE,
+                                    .variant = PairingVariant::PASSKEY_CONFIRMATION};
+  bluetooth::core::testing::mock_event_callbacks.invoke_bond_state_changed_cb =
+          [](bt_status_t, RawAddress, tBT_TRANSPORT, bt_bond_state_t, PairingType pairing_type, int,
+             PairingInitiator) { latest_pairing_type = pairing_type; };
+
+  // Simulate authentication complete event with is_ctkd = true
+  tBTA_DM_SEC auth_cmpl_evt{};
+  auth_cmpl_evt.auth_cmpl.bd_addr = kRawAddress;
+  auth_cmpl_evt.auth_cmpl.is_ctkd = true;
+  auth_cmpl_evt.auth_cmpl.key_present = true;
+  auth_cmpl_evt.auth_cmpl.addr_type = BLE_ADDR_PUBLIC;
+
+  // Success case requires more setup to be mocked. Using this specific failure circumvents that.
+  auth_cmpl_evt.auth_cmpl.success = false;
+  auth_cmpl_evt.auth_cmpl.fail_reason = static_cast<tHCI_REASON>(BTA_DM_AUTH_SMP_PAIR_NOT_SUPPORT);
+
+  btif_dm_sec_evt(BTA_DM_BLE_AUTH_CMPL_EVT, &auth_cmpl_evt);
+
+  // Assert that the pairing algorithm is SC
+  ASSERT_EQ(latest_pairing_type.algorithm, PairingAlgorithm::SC);
+  // Assert that the variant from BR/EDR pairing type was applied to the pairing type passed to
+  // callback
+  ASSERT_EQ(latest_pairing_type.variant, stored_bredr_pairing_type.variant);
+
+  main_thread_shut_down();
 }
