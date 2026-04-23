@@ -609,6 +609,27 @@ pub enum BitsPerSample {
     Bits32 = 32,
 }
 
+impl BitsPerSample {
+    /// Returns the number of bytes per sample.
+    pub fn to_bytes(&self) -> u8 {
+        match self {
+            BitsPerSample::Bits16 => 2,
+            BitsPerSample::Bits24 => 3,
+            BitsPerSample::Bits32 => 4,
+        }
+    }
+
+    /// Returns the BitsPerSample for the given number of bytes per sample.
+    pub fn from_bytes(bytes: u8) -> Option<Self> {
+        match bytes {
+            2 => Some(BitsPerSample::Bits16),
+            3 => Some(BitsPerSample::Bits24),
+            4 => Some(BitsPerSample::Bits32),
+            _ => None,
+        }
+    }
+}
+
 impl From<BitsPerSample> for u8 {
     fn from(val: BitsPerSample) -> Self {
         val as u8

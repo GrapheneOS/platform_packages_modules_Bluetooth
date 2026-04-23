@@ -166,8 +166,8 @@ struct AudioParams {
     pcm_config: lea_types::LeAudioCodecConfiguration,
     // Expected number of PCM samples per frame.
     samples_per_frame: usize,
-    // Expected number of bytes per PCM sample.
-    bytes_per_sample: usize,
+    // Expected bits per PCM sample.
+    bits_per_sample: lea_types::BitsPerSample,
     // Number of octets per compressed frame.
     octets_per_frame: usize,
 }
@@ -252,7 +252,7 @@ where
         self.transport.receivers.retain(|key, _| handles.contains(key));
 
         let mut samples_per_frame = 0;
-        let mut bytes_per_sample = 2;
+        let mut bits_per_sample = lea_types::BitsPerSample::Bits16;
 
         match &mut self.mode {
             StreamMode::Sink { decoders, mixed_pcm, .. } => {
@@ -272,7 +272,18 @@ where
                         return false;
                     }
                     samples_per_frame = decoder.get_num_samples_per_channel() as usize;
-                    bytes_per_sample = decoder.get_num_bytes_per_sample() as usize;
+                    bits_per_sample = match lea_types::BitsPerSample::from_bytes(
+                        decoder.get_num_bytes_per_sample(),
+                    ) {
+                        Some(val) => val,
+                        None => {
+                            error!(
+                                "setup_codecs: decoder returned unsupported bit depth: {}",
+                                decoder.get_num_bytes_per_sample()
+                            );
+                            return false;
+                        }
+                    };
                     decoders.insert(conn_handle, Box::new(decoder));
                 }
                 let pcm_channels = pcm_config.num_channels;
@@ -296,7 +307,18 @@ where
                         return false;
                     }
                     samples_per_frame = encoder.get_num_samples_per_channel() as usize;
-                    bytes_per_sample = encoder.get_num_bytes_per_sample() as usize;
+                    bits_per_sample = match lea_types::BitsPerSample::from_bytes(
+                        encoder.get_num_bytes_per_sample(),
+                    ) {
+                        Some(val) => val,
+                        None => {
+                            error!(
+                                "setup_codecs: encoder returned unsupported bit depth: {}",
+                                encoder.get_num_bytes_per_sample()
+                            );
+                            return false;
+                        }
+                    };
                     encoders.insert(conn_handle, Box::new(encoder));
                     scratch_buffers.insert(conn_handle, vec![0i16; samples_per_frame]);
                 }
@@ -308,7 +330,7 @@ where
             codec_config: codec_config.clone(),
             pcm_config: pcm_config.clone(),
             samples_per_frame,
-            bytes_per_sample,
+            bits_per_sample,
             octets_per_frame,
         });
 
@@ -322,7 +344,7 @@ where
         data: &[u8],
     ) {
         let Some(params) = &self.params else { return };
-        if !self.is_streaming || params.bytes_per_sample != 2 {
+        if !self.is_streaming || params.bits_per_sample != lea_types::BitsPerSample::Bits16 {
             return;
         }
 
@@ -409,7 +431,7 @@ where
 
     fn process_outgoing_from_hal(&mut self, data: &[u8]) {
         let Some(params) = &self.params else { return };
-        if !self.is_streaming || params.bytes_per_sample != 2 {
+        if !self.is_streaming || params.bits_per_sample != lea_types::BitsPerSample::Bits16 {
             return;
         }
 
@@ -589,7 +611,7 @@ mod test {
 
     const TEST_DATA_INTERVAL: Duration = Duration::from_micros(10000);
     const TEST_SAMPLES_PER_FRAME: usize = 160;
-    const TEST_BYTES_PER_SAMPLE: usize = 2;
+    const TEST_BITS_PER_SAMPLE: lea_types::BitsPerSample = lea_types::BitsPerSample::Bits16;
     const TEST_OCTETS_PER_FRAME: usize = 40;
     const TEST_ISO_CONN_HANDLE_10: IsoConnectionHandle = IsoConnectionHandle::from_masked(10);
     const TEST_ISO_CONN_HANDLE_11: IsoConnectionHandle = IsoConnectionHandle::from_masked(11);
@@ -629,7 +651,7 @@ mod test {
                 .return_const(TEST_SAMPLES_PER_FRAME as u16);
             mock_decoder
                 .expect_get_num_bytes_per_sample()
-                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+                .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
             let val = samples[i];
             mock_decoder.expect_decode().returning(move |_| Ok(vec![val; TEST_SAMPLES_PER_FRAME]));
 
@@ -645,9 +667,9 @@ mod test {
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
-            pcm_config: config,
+            pcm_config: config.clone(),
             samples_per_frame: TEST_SAMPLES_PER_FRAME,
-            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_streaming = true;
@@ -696,7 +718,7 @@ mod test {
                 .return_const(TEST_SAMPLES_PER_FRAME as u16);
             mock_decoder
                 .expect_get_num_bytes_per_sample()
-                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+                .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
             let val = samples[i];
             mock_decoder.expect_decode().returning(move |_| Ok(vec![val; TEST_SAMPLES_PER_FRAME]));
 
@@ -712,9 +734,9 @@ mod test {
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
-            pcm_config: config,
+            pcm_config: config.clone(),
             samples_per_frame: TEST_SAMPLES_PER_FRAME,
-            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_streaming = true;
@@ -759,7 +781,9 @@ mod test {
         mock_decoder
             .expect_get_num_samples_per_channel()
             .return_const(TEST_SAMPLES_PER_FRAME as u16);
-        mock_decoder.expect_get_num_bytes_per_sample().return_const(TEST_BYTES_PER_SAMPLE as u8);
+        mock_decoder
+            .expect_get_num_bytes_per_sample()
+            .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
         mock_decoder.expect_decode().returning(|_| Ok(vec![0x1010; TEST_SAMPLES_PER_FRAME]));
 
         if let StreamMode::Sink { decoders, .. } = &mut handler.mode {
@@ -773,9 +797,9 @@ mod test {
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
-            pcm_config: config,
+            pcm_config: config.clone(),
             samples_per_frame: TEST_SAMPLES_PER_FRAME,
-            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_streaming = true;
@@ -827,7 +851,7 @@ mod test {
                 .return_const(TEST_SAMPLES_PER_FRAME as u16);
             mock_encoder
                 .expect_get_num_bytes_per_sample()
-                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+                .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
             mock_encoder.expect_encode().returning(|pcm_data: &[i16], _, out_size, _, _| {
                 let fill_val = if !pcm_data.is_empty() { (pcm_data[0] & 0xFF) as u8 } else { 0 };
                 Ok(vec![fill_val; out_size as usize])
@@ -841,14 +865,19 @@ mod test {
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
-            pcm_config: config,
+            pcm_config: config.clone(),
             samples_per_frame: TEST_SAMPLES_PER_FRAME,
-            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_streaming = true;
 
-        let test_pcm = vec![0xCCu8; TEST_SAMPLES_PER_FRAME * 2]; // 160 samples * 2 bytes.
+        let test_pcm = vec![
+            0xCCu8;
+            TEST_SAMPLES_PER_FRAME
+                * config.num_channels as usize
+                * TEST_BITS_PER_SAMPLE.to_bytes() as usize
+        ];
         handler.process_outgoing_from_hal(&test_pcm);
 
         for _ in 0..2 {
@@ -895,7 +924,7 @@ mod test {
                 .return_const(TEST_SAMPLES_PER_FRAME as u16);
             mock_encoder
                 .expect_get_num_bytes_per_sample()
-                .return_const(TEST_BYTES_PER_SAMPLE as u8);
+                .return_const(TEST_BITS_PER_SAMPLE.to_bytes());
             mock_encoder.expect_encode().returning(|pcm_data: &[i16], _, out_size, _, _| {
                 let fill_val = if !pcm_data.is_empty() { (pcm_data[0] & 0xFF) as u8 } else { 0 };
                 Ok(vec![fill_val; out_size as usize])
@@ -909,15 +938,19 @@ mod test {
 
         handler.params = Some(AudioParams {
             codec_config: config.clone(),
-            pcm_config: config,
+            pcm_config: config.clone(),
             samples_per_frame: TEST_SAMPLES_PER_FRAME,
-            bytes_per_sample: TEST_BYTES_PER_SAMPLE,
+            bits_per_sample: TEST_BITS_PER_SAMPLE,
             octets_per_frame: TEST_OCTETS_PER_FRAME,
         });
         handler.is_streaming = true;
 
         // Stereo interleaved: L=0xDD, R=0xEE.
-        let mut test_pcm = Vec::with_capacity(TEST_SAMPLES_PER_FRAME * 4);
+        let mut test_pcm = Vec::with_capacity(
+            TEST_SAMPLES_PER_FRAME
+                * config.num_channels as usize
+                * TEST_BITS_PER_SAMPLE.to_bytes() as usize,
+        );
         for _ in 0..TEST_SAMPLES_PER_FRAME {
             test_pcm.extend_from_slice(&[0xDD, 0x00, 0xEE, 0x00]);
         }
