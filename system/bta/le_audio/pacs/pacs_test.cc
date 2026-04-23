@@ -1682,4 +1682,54 @@ TEST_F(PacsTests, VerifyPersistentStorage) {
                                                            int) { return false; };
 }
 
+TEST_F(PacsTests, ConnectBondedWithChangedPacsState) {
+  auto test_dev1 = GetTestAddress(0x10);
+
+  // Mock device as bonded
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(test_dev1, BT_TRANSPORT_LE)).WillOnce(Return(true));
+
+  // Mock stored CCCD values and last notified values
+  std::map<std::string, int> mock_storage;
+  mock_storage["Pacs_AvailableAudioContextsCccd"] = GATT_CLT_CONFIG_NOTIFICATION;
+  mock_storage["Pacs_SinkAudioLocationCccd"] = GATT_CLT_CONFIG_NOTIFICATION;
+
+  // Old values stored in config
+  // Available contexts: old was MEDIA only (0x0004 sink, 0x0004 source)
+  // Encoded as (sink << 16) | source = (0x0004 << 16) | 0x0004 = 0x00040004
+  mock_storage["Pacs_LastNotified_AvailableContexts"] = 0x00040004;
+  // Sink locations: old was FrontLeft (0x00000001)
+  mock_storage["Pacs_LastNotified_SinkAudioLocations"] = 0x00000001;
+
+  ::test::mock::btif_config::btif_config_get_int.body =
+          [&mock_storage](const std::string& /*section*/, const std::string& key, int* val) {
+            if (mock_storage.count(key)) {
+              *val = mock_storage[key];
+              return true;
+            }
+            return false;
+          };
+
+  // Current values (what callbacks/globals will return)
+  auto new_contexts = types::BidirectionalPair<types::AudioContexts>(
+          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL),
+          types::AudioContexts(types::LeAudioContextType::CONVERSATIONAL));
+
+  EXPECT_CALL(pac_callbacks_, OnGetAvailableAudioContexts(test_dev1))
+          .WillRepeatedly(Return(new_contexts));
+
+  // Expect notifications upon connection
+  // 1 for Available Contexts, 1 for Sink Audio Locations
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(2);
+
+  // Connect device
+  EXPECT_CALL(pac_callbacks_, OnDeviceConnected(test_dev1));
+  InjectGattConnectedEvent(test_dev1);
+  Mock::VerifyAndClearExpectations(&pac_callbacks_);
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Reset mock body
+  ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
+                                                           int*) { return false; };
+}
+
 }  // namespace bluetooth::le_audio::test

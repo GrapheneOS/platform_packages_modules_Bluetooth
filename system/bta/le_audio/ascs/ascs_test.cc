@@ -940,6 +940,68 @@ TEST_F(AscsTests, VerifyPersistentStorage) {
 
   InjectGattConnectedEvent(test_dev);
 
+  ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
+                                                           int*) { return false; };
+  reset_mock_security_client_interface();
+}
+
+TEST_F(AscsTests, ConnectBondedWithChangedAseState) {
+  auto test_dev = GetTestAddress(0x10);
+  const uint8_t ase_id = 0x01;
+
+  NiceMock<MockSecurityClientInterface> mock_btm_security;
+  set_security_client_interface(mock_btm_security);
+  EXPECT_CALL(mock_btm_security, BTM_IsBonded(test_dev, BT_TRANSPORT_LE)).WillOnce(Return(true));
+
+  std::map<std::string, int> mock_int_storage;
+  mock_int_storage[std::string("Ascs_") + Ascs::kAseCtpCccd] = GATT_CLT_CONFIG_NOTIFICATION;
+  mock_int_storage[std::string("Ascs_") + Ascs::kSinkAseCccdPrefix + std::to_string(ase_id)] =
+          GATT_CLT_CONFIG_NOTIFICATION;
+
+  ::test::mock::btif_config::btif_config_get_int.body =
+          [&mock_int_storage](const std::string& /*section*/, const std::string& key, int* value) {
+            if (mock_int_storage.count(key)) {
+              *value = mock_int_storage[key];
+              return true;
+            }
+            return false;
+          };
+
+  std::map<std::string, std::vector<uint8_t>> mock_storage;
+  Ascs::AseState old_state = {.state = ascs::AseState::IDLE};
+  mock_storage[std::string("Ascs_") + Ascs::kLastNotifiedAseStatePrefix + std::to_string(ase_id)] =
+          ::bluetooth::ascs::AseIdleCharValueBuilder::Create(ase_id)->SerializeToBytes();
+
+  ::test::mock::btif_config::btif_config_get_bin_length.body =
+          [&mock_storage](const std::string& /*section*/, const std::string& key) -> size_t {
+    if (mock_storage.count(key)) {
+      return mock_storage[key].size();
+    }
+    return 0;
+  };
+  ::test::mock::btif_config::btif_config_get_bin.body =
+          [&mock_storage](const std::string& /*section*/, const std::string& key, uint8_t* val,
+                          size_t* length) {
+            if (mock_storage.count(key)) {
+              *length = mock_storage[key].size();
+              std::copy(mock_storage[key].begin(), mock_storage[key].end(), val);
+              return true;
+            }
+            return false;
+          };
+
+  Ascs::AseState new_state = {.state = ascs::AseState::CODEC_CONFIGURED,
+                              .state_params = kStackCodecVendor1Configuration};
+  EXPECT_CALL(asc_callbacks_, OnGetAseState(test_dev, _))
+          .WillRepeatedly(Return(Ascs::AseState{.state = ascs::AseState::IDLE}));
+  EXPECT_CALL(asc_callbacks_, OnGetAseState(test_dev, ase_id)).WillOnce(Return(new_state));
+
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(testing::AnyNumber());
+
+  InjectGattConnectedEvent(test_dev);
+
+  ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
+                                                           int*) { return false; };
   reset_mock_security_client_interface();
 }
 

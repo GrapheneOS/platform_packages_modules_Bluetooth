@@ -38,6 +38,7 @@
 #include "mock_btif_config.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/mock/mock_btif_profile_storage.h"
 #include "test/mock/mock_main_shim_entry.h"
 
@@ -159,6 +160,7 @@ public:
 class LeAudioServerTest : public Test {
 protected:
   void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
     mock_pacs_ = std::make_shared<le_audio::MockPacs>();
     mock_ascs_ = std::make_shared<le_audio::MockAscs>();
 
