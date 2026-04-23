@@ -319,6 +319,19 @@ mod test {
     const CHANNEL_CAPACITY: usize = 1;
     const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
 
+    fn create_test_pa_sync_params(
+        broadcast_id: lea_types::BroadcastId,
+    ) -> PeriodicAdvertisingCreateSyncParameters {
+        PeriodicAdvertisingCreateSyncParameters {
+            broadcast_id,
+            advertising_sid: Default::default(),
+            advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
+            advertiser_addr: crate::Address::default(),
+            skip: 0,
+            sync_timeout: Duration::from_secs(1),
+        }
+    }
+
     #[googletest::test]
     #[tokio::test]
     async fn worker_terminates_on_cleanup_message() {
@@ -497,18 +510,9 @@ mod test {
 
         let (response_sender, _response_receiver) = std::sync::mpsc::channel();
 
-        let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
-            advertising_sid: Default::default(),
-            advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
-            advertiser_addr: crate::Address::default(),
-            skip: 0,
-            sync_timeout: Duration::from_secs(1),
-        };
-
         worker
             .handle_worker_message(WorkerMessage::StartPaSync {
-                params,
+                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: response_sender,
             })
             .await;
@@ -543,5 +547,184 @@ mod test {
 
         let result = worker.handle_worker_message(WorkerMessage::Cleanup).await;
         expect_that!(result, is_false());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn start_pa_sync_does_not_duplicate_state_machine_for_same_id() {
+        // Verify that multiple StartPaSync requests for the same broadcast ID do not create
+        // multiple state machine instances in the registry.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+
+        // Act
+        for _ in 0..3 {
+            worker
+                .handle_worker_message(WorkerMessage::StartPaSync {
+                    params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                    responder: resp_sender.clone(),
+                })
+                .await;
+        }
+
+        // Assert
+        expect_that!(worker.sources.state_machines.len(), eq(1));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn stop_pa_sync_forwards_message_when_id_is_registered() {
+        // Verify that StopPaSync is correctly forwarded to the state machine when the broadcast ID
+        // is registered.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StartPaSync {
+                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                responder: resp_sender,
+            })
+            .await;
+
+        // Act
+        let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StopPaSync {
+                broadcast_id: TEST_BROADCAST_ID,
+                responder: response_sender2,
+            })
+            .await;
+
+        // Assert
+        // Success means it didn't return UnknownBroadcastId error immediately.
+        let result = response_receiver2.try_recv();
+        expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_forwards_message_when_id_is_registered() {
+        // Verify that JoinSource is correctly forwarded to the state machine when the broadcast ID
+        // is registered.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StartPaSync {
+                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                responder: resp_sender,
+            })
+            .await;
+
+        // Act
+        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::JoinSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                bis_index_mask: lea_types::BisIndexMask::from_bits(0),
+                broadcast_code: None,
+                responder: resp_sender2,
+            })
+            .await;
+
+        // Assert
+        let result = resp_receiver2.try_recv();
+        expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_forwards_message_when_id_is_registered() {
+        // Verify that LeaveSource is correctly forwarded to the state machine when the broadcast ID
+        // is registered.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StartPaSync {
+                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                responder: resp_sender,
+            })
+            .await;
+
+        // Act
+        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::LeaveSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                responder: resp_sender2,
+            })
+            .await;
+
+        // Assert
+        let result = resp_receiver2.try_recv();
+        expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_forwards_message_when_id_is_registered() {
+        // Verify that UpdateSource is correctly forwarded to the state machine when the broadcast
+        // ID is registered.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::StartPaSync {
+                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                responder: resp_sender,
+            })
+            .await;
+
+        // Act
+        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        worker
+            .handle_worker_message(WorkerMessage::UpdateSource {
+                broadcast_id: TEST_BROADCAST_ID,
+                bis_index_mask: lea_types::BisIndexMask::from_bits(0),
+                broadcast_code: None,
+                responder: resp_sender2,
+            })
+            .await;
+
+        // Assert
+        let result = resp_receiver2.try_recv();
+        expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
     }
 }
