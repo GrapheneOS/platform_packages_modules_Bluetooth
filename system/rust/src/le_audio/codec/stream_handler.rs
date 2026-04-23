@@ -15,6 +15,51 @@
  */
 
 //! Audio data stream handler for LE Audio.
+//!
+//! This module implements the core data routing and processing logic for LE Audio streams.
+//! It acts as the bridge between the Bluetooth Isochronous (ISO) transport layer and the
+//! Android Audio HAL (Hardware Abstraction Layer).
+//!
+//! ## Core Responsibility
+//!
+//! The [`StreamHandler`] is responsible for:
+//! *   **Lifecycle Management**: Starting and stopping the audio data path based on HAL requests.
+//! *   **Data Routing**:
+//!     *   **Sink (Remote-to-Local)**: Receiving compressed audio packets from ISO streams,
+//!         decoding them (in Host mode), mixing multiple channels if necessary, and pushing
+//!         PCM data to the Audio HAL Sink.
+//!     *   **Source (Local-to-Remote)**: Receiving PCM data from the Audio HAL Source,
+//!         encoding it (in Host mode), and distributing it to the appropriate ISO streams.
+//! *   **Mixing and De-interleaving**: Handling multi-channel audio by mapping ISO handles
+//!     to specific HAL channels or mixing multiple ISO streams into a single HAL channel.
+//!
+//! ## Execution Model
+//!
+//! The data path runs in a dedicated asynchronous task ([`run_data_path_task`]). This task
+//! uses an event-driven loop ([`tokio::select`]) to process:
+//! 1.  Incoming packets from the ISO transport.
+//! 2.  Outgoing PCM data triggers from the Audio HAL.
+//! 3.  Control commands and lifecycle events (Resume/Suspend/Stop).
+//!
+//! ## Codec Locations
+//!
+//! The handler supports two primary codec locations:
+//! *   **Host Mode**: Software encoding and decoding is performed within the Bluetooth stack
+//!     using the [`Decoder`] and [`Encoder`] interfaces.
+//! *   **Offloaded Mode**: Encoding/decoding is offloaded to specialized hardware (e.g., ADSP).
+//!     In this mode, the handler primarily manages the HAL lifecycle while the hardware
+//!     handles the data transport directly.
+//!
+//! ## Performance Optimizations
+//!
+//! To support high-frequency audio streaming (e.g., 10ms intervals) with minimal latency and
+//! jitter, the handler utilizes:
+//! *   **Buffer Pooling**: Recycles PCM buffers ([`Pool`]/[`Pooled`]) to avoid frequent
+//!     memory allocations.
+//! *   **Zero-copy Traits**: Uses `zerocopy` for safe and efficient conversion between byte
+//!     slices and typed samples.
+//! *   **Asynchronous I/O**: Leverages `tokio` for non-blocking communication with the transport
+//!     and HAL layers.
 
 #![allow(dead_code)]
 
