@@ -29,6 +29,7 @@
 #include <com_android_bluetooth_flags.h>
 #include <string.h>
 
+#include <array>
 #include <cstdint>
 
 #include "avrc_int.h"
@@ -56,21 +57,6 @@ using namespace bluetooth;
 #ifndef MAX
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
-
-static const tAVRC_EVENT avrc_ctrl_event_map[] = {
-        AVRC_OPEN_IND_EVT,          // AVCT_CONNECT_CFM_EVT
-        AVRC_OPEN_IND_EVT,          // AVCT_CONNECT_IND_EVT
-        AVRC_CLOSE_IND_EVT,         // AVCT_DISCONNECT_CFM_EVT
-        AVRC_CLOSE_IND_EVT,         // AVCT_DISCONNECT_IND_EVT
-        AVRC_CONG_IND_EVT,          // AVCT_CONG_IND_EVT
-        AVRC_UNCONG_IND_EVT,        // AVCT_UNCONG_IND_EVT
-        AVRC_BROWSE_OPEN_IND_EVT,   // AVCT_BROWSE_CONN_CFM_EVT
-        AVRC_BROWSE_OPEN_IND_EVT,   // AVCT_BROWSE_CONN_IND_EVT
-        AVRC_BROWSE_CLOSE_IND_EVT,  // AVCT_BROWSE_DISCONN_CFM_EVT
-        AVRC_BROWSE_CLOSE_IND_EVT,  // AVCT_BROWSE_DISCONN_IND_EVT
-        AVRC_BROWSE_CONG_IND_EVT,   // AVCT_BROWSE_CONG_IND_EVT
-        AVRC_BROWSE_UNCONG_IND_EVT  // AVCT_BROWSE_UNCONG_IND_EVT
-};
 
 /* use this unused opcode to indication no need to call the callback function */
 #define AVRC_OP_DROP 0xFE
@@ -143,6 +129,21 @@ bool avrcp_target_absolute_volume_enabled() {
   return android::sysprop::bluetooth::AvrcpTarget::IsAbsoluteVolumeEnabled();
 }
 
+static const std::array<tAVRC_EVENT, 12> avrc_ctrl_event_map = {
+        AVRC_OPEN_IND_EVT,          // tAVCT_EVENT::CONNECT_CFM
+        AVRC_OPEN_IND_EVT,          // tAVCT_EVENT::CONNECT_IND
+        AVRC_CLOSE_IND_EVT,         // tAVCT_EVENT::DISCONNECT_CFM
+        AVRC_CLOSE_IND_EVT,         // tAVCT_EVENT::DISCONNECT_IND
+        AVRC_CONG_IND_EVT,          // tAVCT_EVENT::CONG_IND
+        AVRC_UNCONG_IND_EVT,        // tAVCT_EVENT::UNCONG_IND
+        AVRC_BROWSE_OPEN_IND_EVT,   // tAVCT_EVENT::BROWSE_CONN_CFM
+        AVRC_BROWSE_OPEN_IND_EVT,   // tAVCT_EVENT::BROWSE_CONN_IND
+        AVRC_BROWSE_CLOSE_IND_EVT,  // tAVCT_EVENT::BROWSE_DISCONN_CFM
+        AVRC_BROWSE_CLOSE_IND_EVT,  // tAVCT_EVENT::BROWSE_DISCONN_IND
+        AVRC_BROWSE_CONG_IND_EVT,   // tAVCT_EVENT::BROWSE_CONG_IND
+        AVRC_BROWSE_UNCONG_IND_EVT  // tAVCT_EVENT::BROWSE_UNCONG_IND
+};
+
 /******************************************************************************
  *
  * Function         avrc_ctrl_cback
@@ -155,11 +156,15 @@ bool avrcp_target_absolute_volume_enabled() {
  *****************************************************************************/
 static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result,
                             const RawAddress* peer_addr) {
-  tAVRC_EVENT avrc_event;
+  size_t event_idx = static_cast<size_t>(event);
+  if (event_idx >= avrc_ctrl_event_map.size()) {
+    log::warn("Received unknown avct event:{}", event);
+    return;
+  }
+  tAVRC_EVENT avrc_event = avrc_ctrl_event_map[event_idx];
 
-  if (event <= AVCT_EVENT_MAX && avrc_cb.ccb[handle].ctrl_cback) {
-    avrc_event = avrc_ctrl_event_map[event];
-    if (event == AVCT_CONNECT_CFM_EVT) {
+  if (avrc_cb.ccb[handle].ctrl_cback) {
+    if (event == tAVCT_EVENT::CONNECT_CFM) {
       if (result != kAvctSuccess) { /* failed */
         avrc_event = AVRC_CLOSE_IND_EVT;
       }
@@ -167,7 +172,7 @@ static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, AvctResult result
     avrc_cb.ccb[handle].ctrl_cback.Run(handle, avrc_event, result, peer_addr);
   }
 
-  if ((event == AVCT_DISCONNECT_CFM_EVT) || (event == AVCT_DISCONNECT_IND_EVT)) {
+  if ((event == tAVCT_EVENT::DISCONNECT_CFM) || (event == tAVCT_EVENT::DISCONNECT_IND)) {
     avrc_flush_cmd_q(handle);
     alarm_free(avrc_cb.ccb_int[handle].tle);
     avrc_cb.ccb_int[handle].tle = NULL;

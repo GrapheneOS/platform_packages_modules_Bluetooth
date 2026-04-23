@@ -215,7 +215,7 @@ void avct_lcb_unbind_disc(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
   tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
   uint8_t idx = avct_ccb_to_idx(p_ccb);
   avct_ccb_dealloc(p_ccb);
-  (*p_cback)(idx, AVCT_DISCONNECT_CFM_EVT, kAvctSuccess, nullptr);
+  (*p_cback)(idx, tAVCT_EVENT::DISCONNECT_CFM, kAvctSuccess, nullptr);
 }
 
 /*******************************************************************************
@@ -264,7 +264,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_CFM_EVT, kAvctSuccess, &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_CFM, kAvctSuccess, &p_lcb->peer_addr);
         } else if ((p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
                    avct_lcb_has_pid(p_lcb, p_ccb->cc.pid)) {
           /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
@@ -281,7 +281,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
               log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                         p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
             }
-            p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_IND_EVT, kAvctSuccess, &p_lcb->peer_addr);
+            p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_IND, kAvctSuccess, &p_lcb->peer_addr);
           }
         }
       }
@@ -298,7 +298,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_CFM_EVT, kAvctSuccess, &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_CFM, kAvctSuccess, &p_lcb->peer_addr);
         } else if ((p_ccb->p_lcb == nullptr) && (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
                    (avct_lcb_has_pid(p_lcb, p_ccb->cc.pid) == nullptr)) {
           /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
@@ -310,7 +310,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_IND_EVT, kAvctSuccess, &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, tAVCT_EVENT::CONNECT_IND, kAvctSuccess, &p_lcb->peer_addr);
         }
       }
     }
@@ -341,7 +341,8 @@ void avct_lcb_open_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       avct_ccb_dealloc(p_ccb);
-      (*p_cback)(i, AVCT_CONNECT_CFM_EVT, l2cap_to_avct_result(p_data->result), &p_lcb->peer_addr);
+      (*p_cback)(i, tAVCT_EVENT::CONNECT_CFM, l2cap_to_avct_result(p_data->result),
+                 &p_lcb->peer_addr);
       DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
     }
   }
@@ -369,7 +370,7 @@ void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
       } else {
         p_ccb->p_lcb = nullptr;
       }
-      (*p_cback)(i, AVCT_DISCONNECT_IND_EVT, kAvctSuccess, &p_lcb->peer_addr);
+      (*p_cback)(i, tAVCT_EVENT::DISCONNECT_IND, kAvctSuccess, &p_lcb->peer_addr);
     }
   }
 }
@@ -388,16 +389,15 @@ void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
 void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
 
-  tAVCT_EVENT event;
-
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      /* if this ccb initiated close send disconnect cfm otherwise ind */
+      tAVCT_EVENT event;
+      // if this ccb initiated close send disconnect cfm otherwise ind
       if (p_ccb->ch_close) {
         p_ccb->ch_close = false;
-        event = AVCT_DISCONNECT_CFM_EVT;
+        event = tAVCT_EVENT::DISCONNECT_CFM;
       } else {
-        event = AVCT_DISCONNECT_IND_EVT;
+        event = tAVCT_EVENT::DISCONNECT_IND;
       }
 
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
@@ -423,7 +423,7 @@ void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  ******************************************************************************/
 void avct_lcb_bind_conn(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   p_data->p_ccb->p_lcb = p_lcb;
-  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_CONNECT_CFM_EVT,
+  (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), tAVCT_EVENT::CONNECT_CFM,
                                     kAvctSuccess, &p_lcb->peer_addr);
 }
 
@@ -480,7 +480,7 @@ void avct_lcb_bind_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
   uint8_t idx = avct_ccb_to_idx(p_ccb);
   avct_ccb_dealloc(p_ccb);
-  (*p_cback)(idx, AVCT_CONNECT_CFM_EVT, kAvctResultFail, nullptr);
+  (*p_cback)(idx, tAVCT_EVENT::CONNECT_CFM, kAvctResultFail, nullptr);
   DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
 }
 
@@ -497,11 +497,9 @@ void avct_lcb_bind_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
 void avct_lcb_cong_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
 
-  tAVCT_EVENT event;
   BT_HDR* p_buf;
 
-  /* set event */
-  event = (p_data->cong) ? AVCT_CONG_IND_EVT : AVCT_UNCONG_IND_EVT;
+  tAVCT_EVENT event = (p_data->cong) ? tAVCT_EVENT::CONG_IND : tAVCT_EVENT::UNCONG_IND;
   p_lcb->cong = p_data->cong;
   if (!p_lcb->cong && !fixed_queue_is_empty(p_lcb->tx_q)) {
     while (!p_lcb->cong && (p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_lcb->tx_q)) != nullptr) {
