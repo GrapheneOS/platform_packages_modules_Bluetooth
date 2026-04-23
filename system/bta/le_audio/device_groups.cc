@@ -394,15 +394,15 @@ bool LeAudioDeviceGroup::IsDirectionAvailableForConfiguration(
   auto current_config = IsUsingPreferredAudioSetConfiguration(configuration_context_type)
                                 ? GetCachedPreferredConfiguration(configuration_context_type)
                                 : GetCachedConfiguration(configuration_context_type);
-  log::debug("configuration_context_type_ = {}, group_id: {}, remote_direction: {}",
+  log::verbose("configuration_context_type_ = {}, group_id: {}, remote_direction: {}",
              common::ToString(configuration_context_type), group_id_,
              remote_direction == types::kLeAudioDirectionSink ? "Sink" : "Source");
   if (current_config) {
-    log::debug("name: {}, size: {}", current_config->name,
+    log::verbose("name: {}, size: {}", current_config->name,
                current_config->confs.get(remote_direction).size());
     return current_config->confs.get(remote_direction).size() != 0;
   }
-  log::debug("no cached configuration");
+  log::verbose("no cached configuration");
   return false;
 }
 
@@ -432,7 +432,7 @@ bool LeAudioDeviceGroup::HaveAnyActiveDeviceInUnconfiguredState() const {
 
 uint8_t LeAudioDeviceGroup::GetActiveQoSConfiguredDirections(void) {
   if (in_transition_ || GetTargetState() != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-    log::debug("group_id: {} is not in Streaming state", group_id_);
+    log::verbose("group_id: {} is not in Streaming state", group_id_);
     return 0;
   }
 
@@ -444,7 +444,7 @@ uint8_t LeAudioDeviceGroup::GetActiveQoSConfiguredDirections(void) {
     }
     enabled_remote_directions |= device->GetActiveQoSConfiguredDirections();
   }
-  log::debug("group_id: {}, enabled_remote_directions: {}", group_id_, enabled_remote_directions);
+  log::verbose("group_id: {}, enabled_remote_directions: {}", group_id_, enabled_remote_directions);
   return enabled_remote_directions;
 }
 
@@ -457,7 +457,7 @@ uint8_t LeAudioDeviceGroup::GetActiveEnabledDirections(void) {
     }
     enabled_remote_directions |= device->GetActiveEnabledDirections();
   }
-  log::debug("group_id: {}, enabled_remote_directions: {}", group_id_, enabled_remote_directions);
+  log::verbose("group_id: {}, enabled_remote_directions: {}", group_id_, enabled_remote_directions);
   return enabled_remote_directions;
 }
 

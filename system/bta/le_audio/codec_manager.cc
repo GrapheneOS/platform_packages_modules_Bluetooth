@@ -126,10 +126,10 @@ public:
       return;
     }
 
-    log::info("LeAudioCodecManagerImpl: configure_data_path for encode");
+    log::debug("LeAudioCodecManagerImpl: configure_data_path for encode");
     ConfigureDataPath(hci_data_direction_t::HOST_TO_CONTROLLER, kIsoDataPathPlatformDefault, {});
 
-    log::info("LeAudioCodecManagerImpl: configure_data_path for decode");
+    log::debug("LeAudioCodecManagerImpl: configure_data_path for decode");
     ConfigureDataPath(hci_data_direction_t::CONTROLLER_TO_HOST, kIsoDataPathPlatformDefault, {});
 
     SetCodecLocation(CodecLocation::ADSP);
@@ -565,7 +565,7 @@ public:
         }
         os << "}";
       }
-      log::info("Offload configs for {}", os.str());
+      log::debug("Offload configs for {}", os.str());
     }
   }
 
@@ -607,7 +607,7 @@ public:
   }
 
   void UpdateSupportedBroadcastConfig(const std::vector<AudioSetConfiguration>& adsp_capabilities) {
-    log::info("UpdateSupportedBroadcastConfig");
+    log::debug("UpdateSupportedBroadcastConfig");
 
     for (const auto& adsp_audio_set_conf : adsp_capabilities) {
       if (adsp_audio_set_conf.confs.sink.empty()) {
@@ -654,7 +654,7 @@ public:
                 sample_rate, frame_duration);
       }
 
-      log::info("broadcast_config sampling_rate: {}, {}", broadcast_config.sampling_rate,
+      log::debug("broadcast_config sampling_rate: {}, {}", broadcast_config.sampling_rate,
                 broadcast_config.stream_map.size() == 1 ? "MONO" : "STEREO");
     }
   }

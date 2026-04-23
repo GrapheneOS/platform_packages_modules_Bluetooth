@@ -478,7 +478,7 @@ public:
       }
     }
 
-    log::debug("new_configuration_context= {}", ToString(new_configuration_context));
+    log::verbose("new_configuration_context= {}", ToString(new_configuration_context));
     ReconfigureOrUpdateMetadata(group, new_configuration_context, remote_metadata);
   }
 
@@ -513,7 +513,7 @@ public:
   bool IsReconfigurationTimeoutRunning(
           int group_id, uint8_t direction = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
     if (alarm_is_scheduled(reconfiguration_timeout_)) {
-      log::debug(" is {} group_id: {}, to check: {}, scheduled: {}",
+      log::verbose(" is {} group_id: {}, to check: {}, scheduled: {}",
                  group_id == reconfiguration_group_ ? "running" : " not running", group_id,
                  direction, reconfiguration_local_directions_);
       return group_id == reconfiguration_group_ && (direction & reconfiguration_local_directions_);
@@ -551,7 +551,7 @@ public:
       reconfiguration_local_directions_ |= bluetooth::le_audio::types::kLeAudioDirectionSink;
     }
 
-    log::debug("reconfiguration_local_directions_ : {}", reconfiguration_local_directions_);
+    log::verbose("reconfiguration_local_directions_ : {}", reconfiguration_local_directions_);
 
     reconfiguration_group_ = group_id;
     alarm_set_on_mloop(
@@ -572,7 +572,7 @@ public:
     reconfiguration_local_directions_ &= ~local_direction;
 
     if (reconfiguration_local_directions_ != 0) {
-      log::debug("Wait for remaining directions: {} ", reconfiguration_local_directions_);
+      log::verbose("Wait for remaining directions: {} ", reconfiguration_local_directions_);
       return;
     }
 
@@ -1054,10 +1054,10 @@ public:
 
   void remove_group_if_possible(LeAudioDeviceGroup* group) {
     if (!group) {
-      log::debug("group is null");
+      log::verbose("group is null");
       return;
     }
-    log::debug("Group {}, id: {}, size: {}, is cig_state {}", std::format_ptr(group),
+    log::verbose("Group {}, id: {}, size: {}, is cig_state {}", std::format_ptr(group),
                group->group_id_, group->Size(), ToString(group->cig.GetState()));
     if (group->IsEmpty() && (group->cig.GetState() == bluetooth::le_audio::types::CigState::NONE)) {
       lastNotifiedGroupStreamStatusMap_.erase(group->group_id_);
@@ -1133,7 +1133,7 @@ public:
                    BidirectionalPair<AudioContexts> remote_contexts) {
     log::assert_that(group != nullptr, "Group shall not be null");
 
-    log::debug(
+    log::verbose(
             "configuration_context_type= {}, remote sink contexts= {}, remote source contexts= {}",
             ToString(configuration_context_type), ToString(remote_contexts.sink),
             ToString(remote_contexts.source));
@@ -1144,7 +1144,7 @@ public:
       return false;
     }
 
-    log::debug("group state={}, target_state={}", ToString(group->GetState()),
+    log::info("group state={}, target_state={}", ToString(group->GetState()),
                ToString(group->GetTargetState()));
 
     if (!group->IsAnyDeviceConnected()) {
@@ -4456,16 +4456,16 @@ public:
       return;
     }
 
-    log::debug("Sink stream config (#{}):\n",
+    log::verbose("Sink stream config (#{}):\n",
                static_cast<int>(stream_conf->stream_params.sink.stream_config.stream_map.size()));
     for (auto info : stream_conf->stream_params.sink.stream_config.stream_map) {
-      log::debug("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
+      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
                  info.audio_channel_allocation);
     }
-    log::debug("Source stream config (#{}):\n",
+    log::verbose("Source stream config (#{}):\n",
                static_cast<int>(stream_conf->stream_params.source.stream_config.stream_map.size()));
     for (auto info : stream_conf->stream_params.source.stream_config.stream_map) {
-      log::debug("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
+      log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
                  info.audio_channel_allocation);
     }
 
@@ -4735,7 +4735,7 @@ public:
 
   AudioReconfigurationResult UpdateConfigAndCheckIfReconfigurationIsNeeded(
           LeAudioDeviceGroup* group, LeAudioContextType context_type) {
-    log::debug("Checking whether to reconfigure from {} to {}",
+    log::verbose("Checking whether to reconfigure from {} to {}",
                ToString(configuration_context_type_), ToString(context_type));
 
     auto audio_set_conf = group->GetConfiguration(context_type);
@@ -5581,12 +5581,12 @@ public:
    * the metadata context types.
    */
   LeAudioContextType ChooseConfigurationContextType(AudioContexts available_remote_contexts) {
-    log::debug("Got contexts={} in config_context={}",
+    log::verbose("Got contexts={} in config_context={}",
                bluetooth::common::ToString(available_remote_contexts),
                bluetooth::common::ToString(configuration_context_type_));
 
     if (IsInCall()) {
-      log::debug("In Call preference used.");
+      log::verbose("In Call preference used.");
       return LeAudioContextType::CONVERSATIONAL;
     }
 
@@ -5605,7 +5605,7 @@ public:
       };
       for (auto ct : context_priority_list) {
         if (available_remote_contexts.test(ct)) {
-          log::debug("Selecting configuration context type: {}", ToString(ct));
+          log::verbose("Selecting configuration context type: {}", ToString(ct));
           return ct;
         }
       }
@@ -5619,7 +5619,7 @@ public:
       fallback_config = configuration_context_type_;
     }
 
-    log::debug("Selecting configuration context type: {}", ToString(fallback_config));
+    log::verbose("Selecting configuration context type: {}", ToString(fallback_config));
     return fallback_config;
   }
 

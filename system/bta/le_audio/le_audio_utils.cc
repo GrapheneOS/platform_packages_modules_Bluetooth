@@ -56,7 +56,7 @@ size_t GetConfigurationHash(const bluetooth::le_audio::types::AudioSetConfigurat
   auto hash = std::hash<std::string_view>{}(
           {reinterpret_cast<const char*>(value_to_hash.data()), value_to_hash.size()});
 
-  log::info("{}, hash: {:#x}", conf.name, hash);
+  log::verbose("{}, hash: {:#x}", conf.name, hash);
   return hash;
 }
 
@@ -122,9 +122,9 @@ AudioContexts GetAudioContextsFromSourceMetadata(
       continue;
     }
 
-    log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}", usageToString(track.usage),
-              track.usage, contentTypeToString(track.content_type), track.content_type, track.gain,
-              entry.tags);
+    log::verbose("usage={}({}), content_type={}({}), gain={:f}, tag:{}", usageToString(track.usage),
+                 track.usage, contentTypeToString(track.content_type), track.content_type,
+                 track.gain, entry.tags);
 
     if (isMetadataTagPresent(entry.tags, "VX_AOSP_SAMPLESOUND")) {
       track_contexts.set(LeAudioContextType::SOUNDEFFECTS);
@@ -169,7 +169,7 @@ types::LeAudioCodecId translateCodecTypeToLeAudioCodecId(btle_audio_codec_index_
 }
 bluetooth::le_audio::btle_audio_sample_rate_index_t translateToBtLeAudioCodecConfigSampleRate(
         uint32_t sample_rate) {
-  log::info("{}", sample_rate);
+  log::verbose("{}", sample_rate);
   switch (sample_rate) {
     case LeAudioCodecConfiguration::kSampleRate8000:
       return LE_AUDIO_SAMPLE_RATE_INDEX_8000HZ;
@@ -362,48 +362,48 @@ static bool IsCodecConfigSupported(const types::LeAudioLtvMap& pacs,
 
   /* Sampling frequency */
   if (!caps.HasSupportedSamplingFrequencies() || !config.sampling_frequency) {
-    log::debug("Missing supported sampling frequencies capability");
+    log::verbose("Missing supported sampling frequencies capability");
     return false;
   }
   if (!caps.IsSamplingFrequencyConfigSupported(config.sampling_frequency.value())) {
-    log::debug("Cfg: SamplingFrequency= {:#x}", config.sampling_frequency.value());
-    log::debug("Cap: SupportedSamplingFrequencies= {:#x}",
+    log::verbose("Cfg: SamplingFrequency= {:#x}", config.sampling_frequency.value());
+    log::verbose("Cap: SupportedSamplingFrequencies= {:#x}",
                caps.supported_sampling_frequencies.value());
-    log::debug("Sampling frequency not supported");
+    log::verbose("Sampling frequency not supported");
     return false;
   }
 
   /* Channel counts */
   if (!caps.IsAudioChannelCountsSupported(channel_cnt_per_ase)) {
-    log::debug("Cfg: Allocated channel count= {:#x}", channel_cnt_per_ase);
-    log::debug("Cap: Supported channel counts= {:#x}",
+    log::verbose("Cfg: Allocated channel count= {:#x}", channel_cnt_per_ase);
+    log::verbose("Cap: Supported channel counts= {:#x}",
                caps.supported_audio_channel_counts.value_or(1));
-    log::debug("Channel count not supported");
+    log::verbose("Channel count not supported");
     return false;
   }
 
   /* Frame duration */
   if (!caps.HasSupportedFrameDurations() || !config.frame_duration) {
-    log::debug("Missing supported frame durations capability");
+    log::verbose("Missing supported frame durations capability");
     return false;
   }
   if (!caps.IsFrameDurationConfigSupported(config.frame_duration.value())) {
-    log::debug("Cfg: FrameDuration= {:#x}", config.frame_duration.value());
-    log::debug("Cap: SupportedFrameDurations= {:#x}", caps.supported_frame_durations.value());
-    log::debug("Frame duration not supported");
+    log::verbose("Cfg: FrameDuration= {:#x}", config.frame_duration.value());
+    log::verbose("Cap: SupportedFrameDurations= {:#x}", caps.supported_frame_durations.value());
+    log::verbose("Frame duration not supported");
     return false;
   }
 
   /* Octets per frame */
   if (!caps.HasSupportedOctetsPerCodecFrame() || !config.octets_per_codec_frame) {
-    log::debug("Missing supported octets per codec frame");
+    log::verbose("Missing supported octets per codec frame");
     return false;
   }
   if (!caps.IsOctetsPerCodecFrameConfigSupported(config.octets_per_codec_frame.value())) {
-    log::debug("Cfg: Octets per frame={}", config.octets_per_codec_frame.value());
-    log::debug("Cap: Min octets per frame={}", caps.supported_min_octets_per_codec_frame.value());
-    log::debug("Cap: Max octets per frame={}", caps.supported_max_octets_per_codec_frame.value());
-    log::debug("Octets per codec frame outside the capabilities");
+    log::verbose("Cfg: Octets per frame={}", config.octets_per_codec_frame.value());
+    log::verbose("Cap: Min octets per frame={}", caps.supported_min_octets_per_codec_frame.value());
+    log::verbose("Cap: Max octets per frame={}", caps.supported_max_octets_per_codec_frame.value());
+    log::verbose("Octets per codec frame outside the capabilities");
     return false;
   }
 
@@ -417,7 +417,7 @@ static bool IsCodecConfigSettingSupported(const types::acs_ac_record& pac,
     return false;
   }
 
-  log::debug("Verifying coding format: {:#02x} ", codec_id.coding_format);
+  log::verbose("Verifying coding format: {:#02x} ", codec_id.coding_format);
 
   if (utils::IsCodecUsingLtvFormat(codec_id)) {
     log::assert_that(!pac.codec_spec_caps.IsEmpty(),
@@ -464,45 +464,45 @@ bool IsAseConfigMatchedWithPreferredRequirements(
 
     /* Sampling frequency */
     if (!ase_config.sampling_frequency || !req_config.sampling_frequency) {
-      log::debug("Missing sampling frequencies capability");
+      log::verbose("Missing sampling frequencies capability");
       return false;
     }
     if (ase_config.sampling_frequency.value() != req_config.sampling_frequency.value()) {
-      log::debug("Ase cfg: SamplingFrequency= {:#x}", ase_config.sampling_frequency.value());
-      log::debug("Req cfg: SamplingFrequency= {:#x}", req_config.sampling_frequency.value());
-      log::debug("Sampling frequency not supported");
+      log::verbose("Ase cfg: SamplingFrequency= {:#x}", ase_config.sampling_frequency.value());
+      log::verbose("Req cfg: SamplingFrequency= {:#x}", req_config.sampling_frequency.value());
+      log::verbose("Sampling frequency not supported");
       return false;
     }
 
     /* Channel counts */
     if (ase_confs.at(i).codec.GetChannelCountPerIsoStream() != channel_cnt_per_ase) {
-      log::debug("Ase cfg: Allocated channel count= {:#x}",
+      log::verbose("Ase cfg: Allocated channel count= {:#x}",
                  ase_confs.at(i).codec.GetChannelCountPerIsoStream());
-      log::debug("Req cfg: Allocated channel counts= {:#x}", channel_cnt_per_ase);
-      log::debug("Channel count not supported");
+      log::verbose("Req cfg: Allocated channel counts= {:#x}", channel_cnt_per_ase);
+      log::verbose("Channel count not supported");
       return false;
     }
 
     /* Frame duration */
     if (!ase_config.frame_duration || !req_config.frame_duration) {
-      log::debug("Missing frame duration capability");
+      log::verbose("Missing frame duration capability");
       return false;
     }
     if (ase_config.frame_duration.value() != ase_config.frame_duration.value()) {
-      log::debug("Ase cfg: FrameDuration= {:#x}", ase_config.frame_duration.value());
-      log::debug("Req cfg: FrameDuration= {:#x}", req_config.frame_duration.value());
-      log::debug("Frame duration not supported");
+      log::verbose("Ase cfg: FrameDuration= {:#x}", ase_config.frame_duration.value());
+      log::verbose("Req cfg: FrameDuration= {:#x}", req_config.frame_duration.value());
+      log::verbose("Frame duration not supported");
       return false;
     }
 
     /* Octets per frame */
     if (!ase_config.octets_per_codec_frame || !req_config.octets_per_codec_frame) {
-      log::debug("Missing octets per codec frame");
+      log::verbose("Missing octets per codec frame");
       return false;
     }
     if (ase_config.octets_per_codec_frame.value() != req_config.octets_per_codec_frame.value()) {
-      log::debug("Ase cfg: Octets per frame={}", ase_config.octets_per_codec_frame.value());
-      log::debug("Req cfg: Octets per frame={}", req_config.octets_per_codec_frame.value());
+      log::verbose("Ase cfg: Octets per frame={}", ase_config.octets_per_codec_frame.value());
+      log::verbose("Req cfg: Octets per frame={}", req_config.octets_per_codec_frame.value());
       return false;
     }
   }

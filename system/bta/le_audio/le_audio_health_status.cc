@@ -45,7 +45,7 @@ static LeAudioHealthStatusImpl* instance;
 
 class LeAudioHealthStatusImpl : public LeAudioHealthStatus {
 public:
-  LeAudioHealthStatusImpl(void) { log::debug("Initiated"); }
+  LeAudioHealthStatusImpl(void) { log::verbose("Initiated"); }
 
   ~LeAudioHealthStatusImpl(void) { clear_module(); }
 
@@ -54,7 +54,7 @@ public:
   }
 
   void RemoveStatistics(const RawAddress& address, int group_id) override {
-    log::debug("{}, group_id: {}", address, group_id);
+    log::verbose("{}, group_id: {}", address, group_id);
     remove_device(address);
     remove_group(group_id);
   }
@@ -67,7 +67,7 @@ public:
     }
 
     const RawAddress& address = device->address_;
-    log::debug("{}, {}", address, ToString(type));
+    log::verbose("{}, {}", address, ToString(type));
 
     auto dev = find_device(address);
     if (dev == nullptr) {
@@ -116,7 +116,7 @@ public:
     }
 
     int group_id = device_group->group_id_;
-    log::debug("group_id: {}, {}", group_id, ToString(type));
+    log::verbose("group_id: {}, {}", group_id, ToString(type));
 
     auto group = find_group(group_id);
     if (group == nullptr) {
@@ -236,7 +236,7 @@ private:
 
   void send_recommendation_for_device(const RawAddress& address,
                                       LeAudioHealthBasedAction recommendation) {
-    log::debug("{}, {}", address, ToString(recommendation));
+    log::verbose("{}, {}", address, ToString(recommendation));
     /* Notify new user about known groups */
     for (auto& cb : callbacks_) {
       cb.Run(address, kGroupUnknown, recommendation);
@@ -244,7 +244,7 @@ private:
   }
 
   void send_recommendation_for_group(int group_id, const LeAudioHealthBasedAction recommendation) {
-    log::debug("group_id: {}, {}", group_id, ToString(recommendation));
+    log::verbose("group_id: {}, {}", group_id, ToString(recommendation));
     /* Notify new user about known groups */
     for (auto& cb : callbacks_) {
       cb.Run(RawAddress::kEmpty, group_id, recommendation);
@@ -297,7 +297,7 @@ private:
   }
 
   void log_counter_metrics_for_device(LeAudioHealthDeviceStatType type, bool in_allowlist) {
-    log::debug("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
+    log::verbose("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
     bluetooth::metrics::CounterKey key;
     if (in_allowlist) {
       switch (type) {
@@ -340,7 +340,7 @@ private:
   }
 
   void log_counter_metrics_for_group(LeAudioHealthGroupStatType type, bool in_allowlist) {
-    log::debug("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
+    log::verbose("in_allowlist: {}, type: {}", in_allowlist, ToString(type));
     bluetooth::metrics::CounterKey key;
     if (in_allowlist) {
       switch (type) {

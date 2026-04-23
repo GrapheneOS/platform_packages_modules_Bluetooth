@@ -292,9 +292,8 @@ private:
       }
     }
 
-    log::info("Audio set config {}: codec config {}, qos_sink {}, qos_source {}",
-              flat_cfg->name()->c_str(), codec_config_key, qos_sink_key, qos_source_key);
-
+    log::verbose("Audio set config {}: codec config {}, qos_sink {}, qos_source {}",
+               flat_cfg->name()->c_str(), codec_config_key, qos_sink_key, qos_source_key);
     const fbs::le_audio::QosConfiguration* qos_sink_cfg = nullptr;
     for (auto i = qos_cfgs->begin(); i != qos_cfgs->end(); ++i) {
       if ((*i)->name()->str() == qos_sink_key) {
@@ -424,7 +423,7 @@ private:
       return false;
     }
 
-    log::debug(": Updating {} qos config entries.", flat_qos_configs->size());
+    log::verbose(": Updating {} qos config entries.", flat_qos_configs->size());
     std::vector<const fbs::le_audio::QosConfiguration*> qos_cfgs;
     for (auto const& flat_qos_cfg : *flat_qos_configs) {
       qos_cfgs.push_back(flat_qos_cfg);
@@ -435,7 +434,7 @@ private:
       return false;
     }
 
-    log::debug(": Updating {} codec config entries.", flat_codec_configs->size());
+    log::verbose(": Updating {} codec config entries.", flat_codec_configs->size());
     std::vector<const fbs::le_audio::CodecConfiguration*> codec_cfgs;
     for (auto const& flat_codec_cfg : *flat_codec_configs) {
       codec_cfgs.push_back(flat_codec_cfg);
@@ -446,7 +445,7 @@ private:
       return false;
     }
 
-    log::debug(": Updating {} config entries.", flat_configs->size());
+    log::verbose(": Updating {} config entries.", flat_configs->size());
     for (auto const& flat_cfg : *flat_configs) {
       auto configuration =
               AudioSetConfigurationFromFlat(flat_cfg, &codec_cfgs, &qos_cfgs, location);
@@ -478,7 +477,7 @@ private:
   }
 
   bool LoadScenariosFromFiles(const char* schema_file, const char* content_file) {
-    log::debug(": Loading scenarios from file: {}, {}", content_file, schema_file);
+    log::verbose(": Loading scenarios from file: {}, {}", content_file, schema_file);
     flatbuffers::Parser scenarios_parser_;
     std::string scenarios_schema_binary_content;
     bool ok = flatbuffers::LoadFile(schema_file, true, &scenarios_schema_binary_content);
@@ -518,12 +517,12 @@ private:
       return false;
     }
 
-    log::debug(": Updating {} scenarios.", flat_scenarios->size());
+    log::verbose(": Updating {} scenarios.", flat_scenarios->size());
     for (auto const& scenario : *flat_scenarios) {
-      log::debug("Scenario {} configs:", scenario->name()->c_str());
+      log::verbose("Scenario {} configs:", scenario->name()->c_str());
       auto configs = AudioSetConfigurationsFromFlatScenario(scenario);
       for (auto& config : configs) {
-        log::debug("\t\t Audio set config: {}", config->name);
+        log::verbose("\t\t Audio set config: {}", config->name);
       }
 
       auto [it_begin, it_end] = ScenarioToContextTypes(scenario->name()->c_str());
@@ -541,7 +540,7 @@ private:
           std::vector<std::pair<const char* /*schema*/, const char* /*content*/>> scenario_files,
           types::CodecLocation location) {
     for (auto [schema, content] : config_files) {
-      log::debug("Loading configs from files. Schema: {}, content: {}.", schema, content);
+      log::verbose("Loading configs from files. Schema: {}, content: {}.", schema, content);
       if (!LoadConfigurationsFromFiles(schema, content, location)) {
         log::error("Error loading configs. Schema: {}, content: {}.", schema, content);
         return false;
@@ -549,7 +548,7 @@ private:
     }
 
     for (auto [schema, content] : scenario_files) {
-      log::debug("Loading scenarios from files. Schema: {}, content: {}.", schema, content);
+      log::verbose("Loading scenarios from files. Schema: {}, content: {}.", schema, content);
       if (!LoadScenariosFromFiles(schema, content)) {
         log::error("Error loading scenarios. Schema: {}, content: {}.", schema, content);
         return false;

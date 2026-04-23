@@ -245,8 +245,8 @@ static uint32_t PickAudioLocation(
   }
   auto const device_locations = device_audio_locations.get(direction)->value;
 
-  log::debug("strategy: {}, locations: 0x{:x}, input group locations: 0x{:x}", (int)strategy,
-             device_locations.to_ulong(), group_locations.to_ulong());
+  log::verbose("strategy: {}, locations: 0x{:x}, input group locations: 0x{:x}", (int)strategy,
+               device_locations.to_ulong(), group_locations.to_ulong());
 
   auto is_left_not_yet_assigned =
           !(group_locations.to_ulong() & codec_spec_conf::kLeAudioLocationAnyLeft);
@@ -413,9 +413,8 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
   uint8_t max_required_ase_per_dev =
           ase_configs.size() / num_of_devices + (ase_configs.size() % num_of_devices);
   int needed_ase = std::min((int)(max_required_ase_per_dev), (int)(ase_configs.size()));
-  log::debug("{}, {} {} ASE(s) required for this configuration.", address_, needed_ase,
-             direction_str);
-
+  log::verbose("{}, {} {} ASE(s) required for this configuration.", address_, needed_ase,
+               direction_str);
   for (int i = 0; i < needed_ase; ++i) {
     auto const& ase_cfg = ase_configs.at(i);
     if (utils::IsCodecUsingLtvFormat(ase_cfg.codec.id) &&
@@ -531,7 +530,7 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
 
 /* LeAudioDevice Class methods implementation */
 void LeAudioDevice::SetConnectionState(DeviceConnectState state) {
-  log::debug("{}, {} --> {}", address_, bluetooth::common::ToString(connection_state_),
+  log::info("{}, {} --> {}", address_, bluetooth::common::ToString(connection_state_),
              bluetooth::common::ToString(state));
   LeAudioLogHistory::Get()->AddLogHistory(kLogConnectionTag, group_id_, address_,
                                           bluetooth::common::ToString(connection_state_) + " -> ",
@@ -544,7 +543,7 @@ DeviceConnectState LeAudioDevice::GetConnectionState(void) { return connection_s
 SubrateState LeAudioDevice::GetSubrateState(void) { return subrate_state_; }
 
 void LeAudioDevice::SetSubrateState(SubrateState state) {
-  log::debug("{}, {} --> {}", address_, bluetooth::common::ToString(subrate_state_),
+  log::info("{}, {} --> {}", address_, bluetooth::common::ToString(subrate_state_),
              bluetooth::common::ToString(state));
   subrate_state_ = state;
 }
@@ -624,7 +623,7 @@ void LeAudioDevice::RegisterPACs(std::vector<struct types::acs_ac_record>* pac_d
                                  std::vector<struct types::acs_ac_record>* pac_recs) {
   /* Clear PAC database for characteristic in case if re-read, indicated */
   if (!pac_db->empty()) {
-    log::debug("{}, upgrade PACs for characteristic", address_);
+    log::verbose("{}, upgrade PACs for characteristic", address_);
     pac_db->clear();
   }
 

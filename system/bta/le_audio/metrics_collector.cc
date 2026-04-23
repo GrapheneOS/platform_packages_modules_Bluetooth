@@ -413,7 +413,7 @@ void MetricsCollector::OnBroadcastStateChanged(bool started) {
 }
 
 void MetricsCollector::Flush() {
-  log::info("");
+  log::verbose("");
   for (auto& p : opened_groups_) {
     p.second->Flush();
   }

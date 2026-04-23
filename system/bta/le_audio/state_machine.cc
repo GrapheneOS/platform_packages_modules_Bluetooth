@@ -481,12 +481,12 @@ public:
               return false;
             }
           } else {
-            log::debug("CIG can stay, just reconfigure ASEs on remote device(s)");
+            log::verbose("CIG can stay, just reconfigure ASEs on remote device(s)");
             send_codec_config = true;
           }
         }
 
-        log::debug("group_id: {}, wait_for_cig_removal: {}, send_codec_config: {}",
+        log::verbose("group_id: {}, wait_for_cig_removal: {}, send_codec_config: {}",
                    group->group_id_, wait_for_cig_removal, send_codec_config);
 
         // Even stream is already configured for the context, update the metadata.
@@ -494,7 +494,7 @@ public:
         group->UpdateMetadataForActiveAndNotStreamingAses(ccid_lists);
 
         if (wait_for_cig_removal) {
-          log::debug("Continue after CIG is removed");
+          log::verbose("Continue after CIG is removed");
           return true;
         }
 
@@ -759,12 +759,12 @@ public:
       }
     }
 
-    log::debug("Ctp result OK for group {} inTransition: {} , targetState: {}, currentState: {}",
+    log::info("Ctp result OK for group {} inTransition: {} , targetState: {}, currentState: {}",
                group->group_id_, in_transition, ToString(target_state), ToString(current_state));
   }
 
   static void set_ase_data_path(const RawAddress& addr, struct ase* ase, DataPathState state) {
-    log::debug("{}, ase_id: {}: {} -> {}", addr, ase->id,
+    log::verbose("{}, ase_id: {}: {} -> {}", addr, ase->id,
                bluetooth::common::ToString(ase->data_path_state),
                bluetooth::common::ToString(state));
     ase->data_path_state = state;
@@ -969,8 +969,8 @@ public:
     log_history_->AddLogHistory(kLogHciEvent, group->group_id_, RawAddress::kEmpty,
                                 kLogCigRemoveOp + " STATUS=" + loghex(status));
     CigState cig_state = group->cig.GetState();
-    log::debug("group_id: {}, cig state: {}, status: {:#x}", group->group_id_, ToString(cig_state),
-               status);
+    log::verbose("group_id: {}, cig state: {}, status: {:#x}", group->group_id_,
+                 ToString(cig_state), status);
 
     switch (cig_state) {
       case CigState::RECOVERING:
@@ -1122,10 +1122,10 @@ public:
 
   void ReleaseCisIds(LeAudioDeviceGroup* group) {
     if (group == nullptr) {
-      log::debug("Group is null.");
+      log::warn("Group is null.");
       return;
     }
-    log::debug("Releasing CIS is for group {}", group->group_id_);
+    log::verbose("Releasing CIS IDs for group {}", group->group_id_);
 
     LeAudioDevice* leAudioDevice = group->GetFirstDevice();
     while (leAudioDevice != nullptr) {

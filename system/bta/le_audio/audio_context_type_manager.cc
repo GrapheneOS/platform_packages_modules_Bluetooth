@@ -74,9 +74,9 @@ public:
         continue;
       }
 
-      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}", usageToString(track.usage),
-                track.usage, contentTypeToString(track.content_type), track.content_type,
-                track.gain, entry.tags);
+      log::info("usage={}({}), content_type={}({}), gain={:f}, tag:{}",
+                   usageToString(track.usage), track.usage, contentTypeToString(track.content_type),
+                   track.content_type, track.gain, entry.tags);
 
       auto context_type = AudioContentToLeAudioContext(track.content_type, track.usage);
       if (isMetadataTagPresent(entry.tags, "VX_AOSP_SAMPLESOUND")) {
@@ -163,7 +163,7 @@ public:
   }
 
   void SetInCall(bool in_call) {
-    log::info("{}", in_call);
+    log::verbose("{}", in_call);
     in_call_ = in_call;
     printCurrentState("SetInCall");
   }
@@ -174,7 +174,7 @@ public:
   bool IsGameInBackground(void) override { return in_game_background_; }
 
   void SetInGame(bool in_game, bool is_background) override {
-    log::info("in_game: {}, is_background: {}", in_game, is_background);
+    log::verbose("in_game: {}, is_background: {}", in_game, is_background);
     in_game_ = in_game;
     in_game_background_ = is_background;
     printCurrentState("SetInGame");
@@ -182,7 +182,7 @@ public:
 
   bool IsAnyMetadataSet(
           uint8_t local_directions = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
-    log::info("local_direcions: {:#x}", local_directions);
+    log::verbose("local_directions: {:#x}", local_directions);
 
     if (local_directions == bluetooth::le_audio::types::kLeAudioDirectionBoth) {
       return !(local_decoding_context_types_.none() && local_encoding_contexts_types_.sink.none() &&
