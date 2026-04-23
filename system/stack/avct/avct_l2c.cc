@@ -184,7 +184,7 @@ static void avct_on_l2cap_error(uint16_t lcid, uint16_t result) {
   } else if (p_lcb->ch_state == AVCT_CH_CFG) {
     log::verbose("ERROR avct_l2c_config_cfm_cback L2CA_DisconnectReq {}", p_lcb->ch_state);
     /* store result value */
-    p_lcb->ch_result = result;
+    p_lcb->ch_result = to_l2cap_result_code(result);
 
     /* Send L2CAP disconnect req */
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
@@ -333,20 +333,20 @@ void avct_l2c_disconnect(uint16_t lcid, uint16_t result) {
     log::warn("Unable to send L2CAP disconnect request cid:{}", lcid);
   }
 
-  tAVCT_LCB* p_lcb;
-  uint16_t res;
-
   /* look up lcb for this channel */
-  p_lcb = avct_lcb_by_lcid(lcid);
+  tAVCT_LCB* p_lcb = avct_lcb_by_lcid(lcid);
   if (p_lcb != nullptr) {
     log::verbose("avct_l2c_disconnect_cfm_cback: 0x{:x}, ch_state: {}, res: {}", lcid,
                  p_lcb->ch_state, result);
     /* result value may be previously stored */
-    res = (p_lcb->ch_result != 0) ? p_lcb->ch_result : result;
-    p_lcb->ch_result = 0;
+    uint16_t res = (p_lcb->ch_result != tL2CAP_CONN::L2CAP_CONN_OK)
+                           ? static_cast<uint16_t>(p_lcb->ch_result)
+                           : result;
+    p_lcb->ch_result = tL2CAP_CONN::L2CAP_CONN_OK;
 
-    tAVCT_LCB_EVT avct_lcb_evt;
-    avct_lcb_evt.result = res;
+    tAVCT_LCB_EVT avct_lcb_evt = {
+            .result = res,
+    };
     avct_lcb_event(p_lcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
     log::verbose("ch_state:{}", p_lcb->ch_state);
   }

@@ -78,7 +78,7 @@ inline std::string avct_ch_state_text(const int& state) {
 /* link control block type */
 typedef struct {
   uint16_t peer_mtu;      /* peer l2c mtu */
-  uint16_t ch_result;     /* L2CAP connection result value */
+  tL2CAP_CONN ch_result;  /* L2CAP connection result value */
   uint16_t ch_lcid;       /* L2CAP channel LCID */
   uint8_t allocated;      /* 0, not allocated. index+1, otherwise. */
   uint8_t state;          /* The state machine state */
@@ -93,7 +93,7 @@ typedef struct {
 /* browse control block type */
 typedef struct {
   uint16_t peer_mtu;      /* peer l2c mtu */
-  uint16_t ch_result;     /* L2CAP connection result value */
+  tL2CAP_CONN ch_result;  /* L2CAP connection result value */
   uint16_t ch_lcid;       /* L2CAP channel LCID */
   uint8_t allocated;      // 0: no link allocated. otherwise link index+1
   uint8_t state;          /* The state machine state */

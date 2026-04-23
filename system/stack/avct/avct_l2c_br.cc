@@ -165,7 +165,7 @@ void avct_br_on_l2cap_error(uint16_t lcid, uint16_t result) {
     return;
   }
   /* store result value */
-  p_bcb->ch_result = result;
+  p_bcb->ch_result = to_l2cap_result_code(result);
 
   /* Send L2CAP disconnect req */
   avct_l2c_br_disconnect(lcid, 0 /* is_ack_needed */);
@@ -315,11 +315,14 @@ void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
   }
 
   /* result value may be previously stored */
-  uint16_t res = (p_bcb->ch_result != 0) ? p_bcb->ch_result : result;
-  p_bcb->ch_result = 0;
+  uint16_t res = (p_bcb->ch_result != tL2CAP_CONN::L2CAP_CONN_OK)
+                         ? static_cast<uint16_t>(p_bcb->ch_result)
+                         : result;
+  p_bcb->ch_result = tL2CAP_CONN::L2CAP_CONN_OK;
 
-  tAVCT_LCB_EVT avct_lcb_evt;
-  avct_lcb_evt.result = res;
+  tAVCT_LCB_EVT avct_lcb_evt = {
+          .result = res,
+  };
   avct_bcb_event(p_bcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
 }
 
