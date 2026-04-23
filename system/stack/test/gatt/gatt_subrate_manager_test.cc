@@ -145,11 +145,11 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_TriggersLowRequest) {
     EXPECT_CALL(mock_stack_l2cap_interface_,
         L2CA_GetBleSupervisionTimeout(_)).WillRepeatedly(Return(500));
 
-    // The target_latency is 10 * (4 + 1) = 50.
-    // subrate_max = ceil(50 / 10) = 5. subrate_min = 5 - 2 = 3.
-    // cont_num for LOW (ratio 25) = 3 * 25 / 100 = 1.
+    // peripheral_latency is 4.
+    // subrate_max = 4 + 2 = 6. subrate_min = 6 - 2 = 4.
+    // cont_num for LOW (ratio 25) = 4 * 25 / 100 = 1.
     EXPECT_CALL(mock_stack_l2cap_interface_,
-        L2CA_SubrateRequest(Eq(test_addr_), Eq(3), Eq(5), Eq(0), Eq(1), Eq(500)))
+        L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(1), Eq(500)))
             .Times(1).WillOnce(Return(true));
 
     // Action: Register a LOW mode request
@@ -180,11 +180,11 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_TriggersBalancedRequest) {
     EXPECT_CALL(mock_stack_l2cap_interface_,
         L2CA_GetBleSupervisionTimeout(_)).WillRepeatedly(Return(500));
 
-    // The target_latency is 10 * (4 + 1) = 50.
-    // subrate_max = ceil(50 / 10) = 5. subrate_min = 5 - 2 = 3.
-    // cont_num for BALANCED (ratio 50) = 3 * 50 / 100 = 2.
+    // peripheral_latency is 4.
+    // subrate_max = 4 + 2 = 6. subrate_min = 6 - 2 = 4.
+    // cont_num for BALANCED (ratio 50) = 4 * 50 / 100 = 2.
     EXPECT_CALL(mock_stack_l2cap_interface_,
-        L2CA_SubrateRequest(Eq(test_addr_), Eq(3), Eq(5), Eq(0), Eq(2), Eq(500)))
+        L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(2), Eq(500)))
             .Times(1).WillOnce(Return(true));
 
     // Action: Register a BALANCED mode request
@@ -215,11 +215,11 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_TriggersHighRequest) {
     EXPECT_CALL(mock_stack_l2cap_interface_,
         L2CA_GetBleSupervisionTimeout(_)).WillRepeatedly(Return(500));
 
-    // The target_latency is 10 * (4 + 1) = 50.
-    // subrate_max = ceil(50 / 10) = 5. subrate_min = 5 - 2 = 3.
-    // cont_num for HIGH (ratio 75) = 3 * 75 / 100 = 2.
+    // peripheral_latency is 4.
+    // subrate_max = 4 + 2 = 6. subrate_min = 6 - 2 = 4.
+    // cont_num for HIGH (ratio 75) = 4 * 75 / 100 = 3.
     EXPECT_CALL(mock_stack_l2cap_interface_,
-        L2CA_SubrateRequest(Eq(test_addr_), Eq(3), Eq(5), Eq(0), Eq(2), Eq(500)))
+        L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(3), Eq(500)))
             .Times(1).WillOnce(Return(true));
 
     // Action: Register a HIGH mode request
@@ -298,9 +298,9 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_PriorityHandling) {
 
     EXPECT_FALSE(gatt_cb.subrate_info.at(test_addr_).pending_queue.empty());
 
-    // Expect the highest priority mode (HIGH) to be sent: subrate_min=3, subrate_max=5, cont_num=2
+    // Expect the highest priority mode (HIGH) to be sent: subrate_min=4, subrate_max=6, cont_num=3
     EXPECT_CALL(mock_stack_l2cap_interface_,
-        L2CA_SubrateRequest(Eq(test_addr_), Eq(3), Eq(5), Eq(0), Eq(2), Eq(500)))
+        L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(3), Eq(500)))
             .Times(1).WillOnce(Return(true));
 
     // Register a LOW mode request (LOW priority)
@@ -319,10 +319,10 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_OffModeRemovesFromMap) {
     gatt_cb.subrate_info.at(test_addr_).config_map[GATT_SUBRATE_MODE_HIGH].push_back(1);
     gatt_cb.subrate_info.at(test_addr_).current_config = {
         .mode = GATT_SUBRATE_MODE_HIGH,
-        .subrate_min = 3,
-        .subrate_max = 5,
-        .cont_num = 2,
-        .subrate_factor = 4, // Factor is within [3, 5]
+        .subrate_min = 4,
+        .subrate_max = 6,
+        .cont_num = 3,
+        .subrate_factor = 5,
     };
 
     // Mock L2CAP parameters (prevent logs)
@@ -357,14 +357,14 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_NoUpdateNeeded) {
     // Pre-populate the current config to match the target config
     gatt_cb.subrate_info.at(test_addr_).current_config = {
         .mode = GATT_SUBRATE_MODE_HIGH,
-        .subrate_min = 3,
-        .subrate_max = 5,
-        .cont_num = 2,
-        .subrate_factor = 4, // Factor is within [3, 5]
+        .subrate_min = 4,
+        .subrate_max = 6,
+        .cont_num = 3,
+        .subrate_factor = 5,
     };
 
     // Mock L2CAP parameters for calculation:
-    // Conn Interval = 8, Latency = 4, resulting in target [2, 4]
+    // Conn Interval = 8, Latency = 4, resulting in target [4, 6]
     EXPECT_CALL(mock_stack_l2cap_interface_,
         L2CA_GetBleConnInterval(_)).WillRepeatedly(Return(8));
     EXPECT_CALL(mock_stack_l2cap_interface_,
@@ -446,10 +446,10 @@ TEST_F(GattSubrateManagerTest, HandleSubrateCallback_FailureAndRetry) {
     gatt_cb.subrate_info.at(test_addr_).pending_config = {
         .mode = GATT_SUBRATE_MODE_HIGH,
         .conn_interval = 10,
-        .subrate_min = 3,
-        .subrate_max = 5,
+        .subrate_min = 4,
+        .subrate_max = 6,
         .max_latency = 0,
-        .cont_num = 2,
+        .cont_num = 3,
         .timeout = 500,
     };
 
@@ -556,10 +556,10 @@ TEST_F(GattSubrateManagerTest, HandleConnUpdateCallback_SameFactorWithNonIdleMod
     // Pre-populate the current config to match the target config
     gatt_cb.subrate_info.at(test_addr_).current_config = {
         .mode = GATT_SUBRATE_MODE_HIGH,
-        .subrate_min = 3,
-        .subrate_max = 5,
-        .cont_num = 2,
-        .subrate_factor = 4, // Factor is within [3, 5]
+        .subrate_min = 4,
+        .subrate_max = 6,
+        .cont_num = 3,
+        .subrate_factor = 5,
     };
 
     EXPECT_CALL(mock_stack_l2cap_interface_,
@@ -571,7 +571,7 @@ TEST_F(GattSubrateManagerTest, HandleConnUpdateCallback_SameFactorWithNonIdleMod
 
     // Expect: Subrate request is sent
     EXPECT_CALL(mock_stack_l2cap_interface_,
-                L2CA_SubrateRequest(Eq(test_addr_), Eq(3), Eq(5), Eq(0), Eq(2),
+                L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(3),
                                     Eq(500)))
         .Times(1);
 
@@ -596,10 +596,10 @@ TEST_F(GattSubrateManagerTest, HandleConnUpdateCallback_UpdateFactorWithNonIdleM
     // Pre-populate the current config to match the target config
     gatt_cb.subrate_info.at(test_addr_).current_config = {
         .mode = GATT_SUBRATE_MODE_HIGH,
-        .subrate_min = 3,
-        .subrate_max = 5,
-        .cont_num = 2,
-        .subrate_factor = 4, // Factor is within [3, 5]
+        .subrate_min = 4,
+        .subrate_max = 6,
+        .cont_num = 3,
+        .subrate_factor = 5,
     };
 
     EXPECT_CALL(mock_stack_l2cap_interface_,
@@ -611,7 +611,7 @@ TEST_F(GattSubrateManagerTest, HandleConnUpdateCallback_UpdateFactorWithNonIdleM
 
     // Expect: Subrate request is sent
     EXPECT_CALL(mock_stack_l2cap_interface_,
-                L2CA_SubrateRequest(Eq(test_addr_), Eq(4), Eq(6), Eq(0), Eq(3),
+                L2CA_SubrateRequest(Eq(test_addr_), Eq(5), Eq(7), Eq(0), Eq(4),
                                     Eq(500)))
         .Times(1);
 

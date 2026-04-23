@@ -72,16 +72,20 @@ static uint16_t get_cont_num_by_mode(tGATT_SUBRATE_MODE mode, uint16_t subrate_m
 static std::pair<uint16_t, uint16_t> get_subrate_factor_by_mode(tGATT_SUBRATE_MODE mode,
                                                                 const RawAddress& bd_addr) {
 
-    uint16_t conn_interval = 1.25 * stack::l2cap::get_interface().L2CA_GetBleConnInterval(bd_addr);
+    /*
+     * Target idle latency is conn_int * (periph_latency + 1).
+     * When subrate mode is enabled, the subrate max_latency is set to 0.
+     *
+     * To maintain the original effective latency, the target subrate factor should
+     * be periph_latency + 1. We provide a range centered on this target, or [1, 1] if
+     * periph_latency is 0 to avoid increasing latency.
+     */
+
     uint16_t periph_latency = stack::l2cap::get_interface().L2CA_GetBlePeriphLatency(bd_addr);
-    uint16_t target_latency = conn_interval * (periph_latency + 1);
 
-    uint16_t subrate_min = 1;
-    uint16_t subrate_max = 1;
+    uint16_t subrate_max = (periph_latency == 0) ? 1 : std::min<uint16_t>(periph_latency + 2, 500);
+    uint16_t subrate_min = (periph_latency == 0) ? 1 : periph_latency;
 
-    subrate_max = target_latency / conn_interval;
-    if (target_latency % conn_interval > 0) subrate_max++;
-    subrate_min = (subrate_max > 2 ) ? subrate_max - 2 : 1;
 
     if (gatt_cb.subrate_mode_config[mode].fixed_config) {
         subrate_min = gatt_cb.subrate_mode_config[mode].subrate_min;
