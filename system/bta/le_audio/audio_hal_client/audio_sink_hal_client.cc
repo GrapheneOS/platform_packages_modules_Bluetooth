@@ -112,7 +112,7 @@ bool SinkImpl::Acquire() {
     return false;
   }
 
-  log::info("");
+  log::debug("");
   le_audio_source_hal_state = HAL_STOPPED;
   return true;
 }
@@ -123,7 +123,7 @@ void SinkImpl::Release() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   if (halSourceInterface_) {
     if (le_audio_source_hal_state == HAL_STARTED) {
       halSourceInterface_->StopSession();
@@ -210,7 +210,7 @@ bool SinkImpl::Start(const LeAudioCodecConfiguration& codec_configuration,
     return false;
   }
 
-  log::info("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
+  log::debug("bit rate: {}, num channels: {}, sample rate: {}, data interval: {}",
             codec_configuration.bits_per_sample, codec_configuration.num_channels,
             codec_configuration.sample_rate, codec_configuration.data_interval_us);
 
@@ -240,7 +240,7 @@ void SinkImpl::Stop() {
     return;
   }
 
-  log::info("");
+  log::debug("");
 
   halSourceInterface_->StopSession();
   le_audio_source_hal_state = HAL_STOPPED;
@@ -274,7 +274,7 @@ void SinkImpl::ConfirmStreamingRequest() {
     log::error("Audio HAL Audio source was not started!");
     return;
   }
-  log::info("");
+  log::debug("");
   halSourceInterface_->ConfirmStreamingRequest();
 }
 
@@ -284,7 +284,7 @@ void SinkImpl::SuspendedForReconfiguration() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SuspendedForReconfiguration();
 }
 
@@ -294,7 +294,7 @@ void SinkImpl::ReconfigurationComplete() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->ReconfigurationComplete();
 }
 
@@ -304,7 +304,7 @@ void SinkImpl::StreamSuspended() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->StreamSuspended();
 }
 
@@ -314,7 +314,7 @@ void SinkImpl::CancelStreamingRequest() {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->CancelStreamingRequest();
 }
 
@@ -325,7 +325,7 @@ void SinkImpl::SetCodecPriority(const ::bluetooth::le_audio::types::LeAudioCodec
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SetCodecPriority(codecId, priority);
 }
 
@@ -335,7 +335,7 @@ void SinkImpl::UpdateRemoteDelay(uint16_t remote_delay_ms) {
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->SetRemoteDelay(remote_delay_ms);
 }
 
@@ -345,7 +345,7 @@ void SinkImpl::UpdateAudioConfigToHal(const ::bluetooth::le_audio::stream_config
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->UpdateAudioConfigToHal(config);
 }
 
@@ -357,7 +357,7 @@ std::optional<broadcaster::BroadcastConfiguration> SinkImpl::GetBroadcastConfig(
     return std::nullopt;
   }
 
-  log::info("");
+  log::debug("");
   return halSourceInterface_->GetBroadcastConfig(subgroup_quality, pacs);
 }
 
@@ -374,7 +374,7 @@ void SinkImpl::UpdateBroadcastAudioConfigToHal(
     return;
   }
 
-  log::info("");
+  log::debug("");
   halSourceInterface_->UpdateBroadcastAudioConfigToHal(config);
 }
 }  // namespace
@@ -387,7 +387,7 @@ std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireUni
     return nullptr;
   }
 
-  log::info("");
+  log::debug("");
   return std::move(impl);
 }
 
@@ -399,7 +399,7 @@ std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireBro
     return nullptr;
   }
 
-  log::info("");
+  log::debug("");
   return std::move(impl);
 }
 
