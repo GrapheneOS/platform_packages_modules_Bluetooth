@@ -1104,6 +1104,102 @@ TEST_F(LeScanningManagerExtendedTest,
   test_hci_layer_->AssertNoQueuedCommand();
 }
 
+TEST_F(LeScanningManagerExtendedTest,
+       scan_multiplexing_discovery_and_csis_scan_ongoing_start_java_scan) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start discovery
+  start_discovery();
+
+  // 2. Second scan: Start CSIS scan
+  le_scanning_manager->StartCsisScan(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Check there are no extra commands, and the previous 1m low latency scan was left as it was
+  test_hci_layer_->AssertNoQueuedCommand();
+
+  // 3. Third scan: Start Java scan with coded phy configured
+  le_scanning_manager->SetScanParameters(TEST_JAVA_SCAN_TYPE, TEST_JAVA_SCANNER_ID,
+                                         TEST_JAVA_SCAN_INTERVAL_1M, TEST_JAVA_SCAN_WINDOW_1M,
+                                         TEST_JAVA_SCANNER_ID, TEST_JAVA_SCAN_INTERVAL_CODED,
+                                         TEST_JAVA_SCAN_WINDOW_CODED, TEST_MULTI_PHY_MASK);
+  le_scanning_manager->Scan(true);
+  sync_client_handler();
+
+  // Capture the scan disable command, since when we start a new scan with new parameters we need to
+  // stop the ongoing scan
+  auto disable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, disable_command.GetOpCode());
+
+  // Check if coded Java scan parameters were set successfully, while keeping 1m low latency scan
+  // for discovery and CSIS scan alive
+  auto parameter_command = test_hci_layer_->GetCommand();
+  auto parameter_command_view =
+          LeSetExtendedScanParametersView::Create(LeScanningCommandView::Create(parameter_command));
+  ASSERT_TRUE(parameter_command_view.IsValid());
+  ASSERT_EQ(parameter_command_view.GetScanningPhys(), TEST_MULTI_PHY_MASK);
+  auto scan_parameters = parameter_command_view.GetParameters();
+  ASSERT_EQ(scan_parameters.size(), static_cast<size_t>(2));
+
+  ASSERT_EQ(scan_parameters[0].le_scan_type_, LeScanType::ACTIVE);
+  ASSERT_EQ(scan_parameters[0].le_scan_interval_, LeScanningManagerImpl::kLeScanIntervalLowLatency);
+  ASSERT_EQ(scan_parameters[0].le_scan_window_, LeScanningManagerImpl::kLeScanWindowLowLatency);
+
+  ASSERT_EQ(scan_parameters[1].le_scan_type_, TEST_JAVA_SCAN_TYPE);
+  ASSERT_EQ(scan_parameters[1].le_scan_interval_, TEST_JAVA_SCAN_INTERVAL_CODED);
+  ASSERT_EQ(scan_parameters[1].le_scan_window_, TEST_JAVA_SCAN_WINDOW_CODED);
+
+  // Capture the scan enable command
+  auto enable_command = test_hci_layer_->GetCommand();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, enable_command.GetOpCode());
+}
+
+TEST_F(LeScanningManagerExtendedTest,
+       scan_multiplexing_discovery_and_csis_scan_ongoing_start_discovery) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start CSIS scan
+  start_csis_scan();
+
+  // 2. Second scan: Start discovery
+  le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Check there are no extra commands, and the previous 1m low latency scan was left as it was
+  test_hci_layer_->AssertNoQueuedCommand();
+
+  // 3. Third scan: Start discovery again
+  le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Again check there are no extra commands, and the previous 1m low latency scan was left as it
+  // was
+  test_hci_layer_->AssertNoQueuedCommand();
+}
+
+TEST_F(LeScanningManagerExtendedTest,
+       scan_multiplexing_discovery_and_csis_scan_ongoing_start_csis_scan) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+
+  // 1. First scan: Start CSIS scan
+  start_csis_scan();
+
+  // 2. Second scan: Start discovery
+  le_scanning_manager->StartDiscovery(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Check there are no extra commands, and the previous 1m low latency scan was left as it was
+  test_hci_layer_->AssertNoQueuedCommand();
+
+  // 3. Third scan: Start CSIS scan again
+  le_scanning_manager->StartCsisScan(TEST_SCAN_DURATION);
+  sync_client_handler();
+
+  // Again check there are no extra commands, and the previous 1m low latency scan was left as it
+  // was
+  test_hci_layer_->AssertNoQueuedCommand();
+}
+
 TEST_F(LeScanningManagerAndroidHciTest, startup_teardown) {}
 
 TEST_F(LeScanningManagerAndroidHciTest, start_scan_test) {
