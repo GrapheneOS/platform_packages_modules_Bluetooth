@@ -1421,6 +1421,10 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
       log::warn("Batch scan is not supported");
       return;
     }
+    if (batch_scan_config_.current_state == BatchScanState::DISABLED_STATE) {
+      log::info("Batch scan is already disabled");
+      return;
+    }
     batch_scan_config_.current_state = BatchScanState::DISABLE_CALLED;
     batch_scan_set_scan_parameter(BatchScanMode::DISABLE, batch_scan_config_.scan_window,
                                   batch_scan_config_.scan_interval,

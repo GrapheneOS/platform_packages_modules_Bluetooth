@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -38,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include "btif/include/btif_common.h"
 #include "com_android_bluetooth.h"
 #include "com_android_bluetooth_flags.h"
 #include "hardware/ble_scanner.h"
@@ -858,6 +860,18 @@ static void scanInitializeNative(JNIEnv* env, jobject object) {
 }
 
 static void scanCleanupNative(JNIEnv* env, jobject /* object */) {
+  if (sScanner != nullptr) {
+    sScanner->Scan(false);                                                    // Stop scan
+    sScanner->BatchScanDisable(base::BindOnce([](uint8_t /* status */) {}));  // Disable batch scan
+
+    // Flush JNI thread message loop
+    std::promise<void> flush_promise;
+    std::future<void> flush_future = flush_promise.get_future();
+    do_in_jni_thread(
+            base::BindOnce([](std::promise<void> p) { p.set_value(); }, std::move(flush_promise)));
+    flush_future.wait();
+  }
+
   std::unique_lock<std::shared_mutex> lock(callbacks_mutex);
   if (mScanCallbacksObj != NULL) {
     env->DeleteGlobalRef(mScanCallbacksObj);

@@ -1565,7 +1565,32 @@ TEST_F(LeScanningManagerAndroidHciTest, on_advertisement_tracking_with_info) {
   sync_client_handler();
 }
 
-TEST_F(LeScanningManagerAndroidHciTest, on_batch_scan_disable_complete_test) {
+TEST_F(LeScanningManagerAndroidHciTest, batch_scan_disable__when_not_running__do_nothing) {
+  le_scanning_manager->BatchScanDisable();
+  test_hci_layer_->AssertNoQueuedCommand();
+  sync_client_handler();
+  test_hci_layer_->AssertNoQueuedCommand();
+}
+
+TEST_F(LeScanningManagerTest, on_batch_scan_disable_complete_test) {
+  test_controller_->AddSupported(OpCode::LE_BATCH_SCAN);
+  start_le_scanning_manager();
+  le_scanning_manager->BatchScanConfigStorage(100, 0, 95, 0x01);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanSetStorageParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
+  le_scanning_manager->BatchScanEnable(BatchScanMode::FULL, 2400, 2400,
+                                       BatchScanDiscardRule::OLDEST);
+  sync_client_handler();
+  ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeBatchScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+
   le_scanning_manager->BatchScanDisable();
   sync_client_handler();
   ASSERT_EQ(OpCode::LE_BATCH_SCAN, test_hci_layer_->GetCommand().GetOpCode());
