@@ -1398,7 +1398,7 @@ class ScanManager {
             for (filter in client.filters) {
                 val queue = ScanFilterQueue()
                 queue.addScanFilter(filter)
-                val featureSelection = queue.featureSelection
+                val featureSelection = queue.getFeatureSelection()
                 val filterIndex = filterIndexStack.pop()
 
                 nativeInterface.scanFilterAdd(scannerId, queue.toArray(), filterIndex)
