@@ -93,6 +93,7 @@ struct Pacs::service_impl {
   struct GattCharacteristicMetadata {
     uint16_t uuid;
     uint16_t cccd_handle = kGattInvalidHandle;
+    std::string logical_key;
   };
   std::map<uint16_t, GattCharacteristicMetadata> char_metadata_by_value_handle_;
 
@@ -112,7 +113,7 @@ struct Pacs::service_impl {
   // variable's destructors are executed, rendering them invalid.
   base::WeakPtrFactory<Pacs::service_impl> weak_factory_{this};
 
-  service_impl() = default;
+  service_impl() : device_tracker_("Pacs") {}
   ~service_impl() {
     if (server_if_ != 0) {
       BTA_GATTS_AppDeregister(server_if_);
@@ -204,25 +205,32 @@ struct Pacs::service_impl {
         // Store the PAC set for this particular PAC characteristic, there is an equal
         // number of both since each PAC set maps to one PAC characteristic.
         if (element.uuid == uuid::kSinkPublishedAudioCapabilityCharacteristicUuid) {
+          int index = global_char_values_.pac_sets_by_char_handle.sink.size();
+          last_char_metadata->logical_key = std::string(kSinkPacCccdPrefix) + std::to_string(index);
           global_char_values_.pac_sets_by_char_handle.sink[element.attribute_handle] =
-                  pending_gatt_svc_descriptor_->pac_sets.sink.at(
-                          global_char_values_.pac_sets_by_char_handle.sink.size());
+                  pending_gatt_svc_descriptor_->pac_sets.sink.at(index);
         } else if (element.uuid == uuid::kSourcePublishedAudioCapabilityCharacteristicUuid) {
+          int index = global_char_values_.pac_sets_by_char_handle.source.size();
+          last_char_metadata->logical_key =
+                  std::string(kSourcePacCccdPrefix) + std::to_string(index);
           global_char_values_.pac_sets_by_char_handle.source[element.attribute_handle] =
-                  pending_gatt_svc_descriptor_->pac_sets.source.at(
-                          global_char_values_.pac_sets_by_char_handle.source.size());
+                  pending_gatt_svc_descriptor_->pac_sets.source.at(index);
         } else if (element.uuid == uuid::kAvailableAudioContextsCharacteristicUuid) {
+          last_char_metadata->logical_key = kAvailableAudioContextsCccd;
           // Note: The value will be provided dynamically for each remote device -
           //       we need to keep the ATT handle for that.
           available_audio_context_handle_ = element.attribute_handle;
         } else if (element.uuid == uuid::kSupportedAudioContextsCharacteristicUuid) {
+          last_char_metadata->logical_key = kSupportedAudioContextsCccd;
           global_char_values_.supported_audio_contexts =
                   pending_gatt_svc_descriptor_->supported_audio_contexts;
         } else if (element.uuid == uuid::kSinkAudioLocationCharacteristicUuid) {
+          last_char_metadata->logical_key = kSinkAudioLocationCccd;
           audio_channel_allocation_handle_.sink = element.attribute_handle;
           global_char_values_.audio_locations.sink =
                   pending_gatt_svc_descriptor_->audio_locations.sink;
         } else if (element.uuid == uuid::kSourceAudioLocationCharacteristicUuid) {
+          last_char_metadata->logical_key = kSourceAudioLocationCccd;
           audio_channel_allocation_handle_.source = element.attribute_handle;
           global_char_values_.audio_locations.source =
                   pending_gatt_svc_descriptor_->audio_locations.source;
@@ -238,6 +246,10 @@ struct Pacs::service_impl {
         // Match the descriptor with the previous characteristic declaration
         log::assert_that(last_char_metadata, "No known characteristic for the added descriptor");
         last_char_metadata->cccd_handle = element.attribute_handle;
+        if (com_android_bluetooth_flags_leaudio_peripheral_persistent_storage()) {
+          device_tracker_.EnablePersistence(element.attribute_handle,
+                                            last_char_metadata->logical_key);
+        }
 
       } else if (element.type == BTGATT_DB_PRIMARY_SERVICE) {
         log::info("Service handle:0x{:04x}, UUID: {}", element.attribute_handle,

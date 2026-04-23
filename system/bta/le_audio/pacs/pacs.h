@@ -43,6 +43,13 @@ class Pacs {
 public:
   static constexpr uint16_t kInvalidContextType = 0xFFFF;
 
+  static constexpr char const* kSinkPacCccdPrefix = "SinkPacCccd_";
+  static constexpr char const* kSourcePacCccdPrefix = "SourcePacCccd_";
+  static constexpr char const* kAvailableAudioContextsCccd = "AvailableAudioContextsCccd";
+  static constexpr char const* kSupportedAudioContextsCccd = "SupportedAudioContextsCccd";
+  static constexpr char const* kSinkAudioLocationCccd = "SinkAudioLocationCccd";
+  static constexpr char const* kSourceAudioLocationCccd = "SourceAudioLocationCccd";
+
   /**
    * @brief Represents a single Published Audio Capability (PAC) record.
    */

@@ -68,6 +68,7 @@ protected:
   void TearDown() override {
     gatt::SetMockBtaGattQueue(nullptr);
     gatt::SetMockBtaGattInterface(nullptr);
+    reset_mock_security_client_interface();
     delete devices_;
   }
 
@@ -261,6 +262,7 @@ protected:
 
   void TearDown() override {
     reset_mock_btm_client_interface();
+    reset_mock_security_client_interface();
     gatt::SetMockBtaGattQueue(nullptr);
     gatt::SetMockBtaGattInterface(nullptr);
     delete device;

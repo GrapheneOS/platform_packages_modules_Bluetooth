@@ -555,6 +555,7 @@ protected:
   void TearDown(void) override {
     services_map.clear();
     reset_mock_btm_client_interface();
+    reset_mock_security_client_interface();
     gatt::SetMockBtaGattQueue(nullptr);
     gatt::SetMockBtaGattInterface(nullptr);
     AlarmMock::Reset();

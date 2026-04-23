@@ -679,6 +679,7 @@ TEST_F(LeAudioServerTest, OnGetAvailableAudioContexts) {
 }
 
 TEST_F(LeAudioServerTest, SetAvailableAudioContexts) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   uint16_t context_type = 0x0004;  // MEDIA
@@ -712,6 +713,7 @@ TEST_F(LeAudioServerTest, SetAvailableAudioContexts) {
 }
 
 TEST_F(LeAudioServerTest, RemoveDevice) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
@@ -732,6 +734,7 @@ TEST_F(LeAudioServerTest, RemoveDevice) {
 }
 
 TEST_F(LeAudioServerTest, RestoreAvailableAudioContexts) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   uint16_t sink_context = 0x0001;  // CONVERSATIONAL
   uint16_t source_context = 0x0001;

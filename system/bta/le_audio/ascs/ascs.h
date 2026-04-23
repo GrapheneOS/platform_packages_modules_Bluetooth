@@ -41,6 +41,10 @@ namespace bluetooth::le_audio {
  */
 class Ascs {
 public:
+  static constexpr char const* kAseCtpCccd = "AseCtpCccd";
+  static constexpr char const* kSinkAseCccdPrefix = "SinkAseCccd_";
+  static constexpr char const* kSourceAseCccdPrefix = "SourceAseCccd_";
+
   /**
    * @brief Represents the state of a single Audio Stream Endpoint (ASE).
    */

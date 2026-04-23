@@ -27,6 +27,8 @@
 #include "pacs/pacs_packets.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
+#include "test/mock/mock_btif_config.h"
 
 using ::testing::_;
 using ::testing::DoAll;
@@ -65,10 +67,13 @@ public:
 
   NiceMock<gatt::MockBtaGattServerInterface> gatt_server_interface_;
   NiceMock<MockBtmClientInterface> mock_btm_interface_;
+  NiceMock<MockSecurityClientInterface> mock_btm_security_;
   MockPacsCallbacks pac_callbacks_;
 
   virtual void SetUp(void) override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
+    set_security_client_interface(mock_btm_security_);
+    ON_CALL(mock_btm_security_, BTM_IsBonded(_, _)).WillByDefault(Return(false));
     com_android_bluetooth_flags_reset_flags();
 
     set_mock_btm_client_interface(&mock_btm_interface_);
@@ -87,6 +92,7 @@ public:
   }
 
   virtual void TearDown(void) override {
+    reset_mock_security_client_interface();
     ReleasePacs(std::move(pacs_));
     reset_mock_btm_client_interface();
     gatt::SetMockBtaGattServerInterface(nullptr);
@@ -270,6 +276,7 @@ protected:
 public:
   void SetUp(void) final {
     PacsTestsBase::SetUp();
+    set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
     auto desc = GetServiceDescriptorForTest();
     RegisterService(desc);
   }
@@ -1615,7 +1622,64 @@ TEST_F(PacsTests, RemoteReadWithInvalidOffset) {
 }
 
 TEST_F(PacsTests, VerifyPersistentStorage) {
-  GTEST_SKIP() << "TODO: Persistent storage is not yet implemented";
+  set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
+  auto test_dev1 = GetTestAddress(0x10);
+
+  // Mock device as bonded
+  EXPECT_CALL(mock_btm_security_, BTM_IsBonded(test_dev1, BT_TRANSPORT_LE)).WillOnce(Return(true));
+
+  // Mock stored CCCD value for Available Audio Contexts
+  int stored_cccd = GATT_CLT_CONFIG_NOTIFICATION;
+  bool get_int_called = false;
+  ::test::mock::btif_config::btif_config_get_int.body = [&](const std::string& section,
+                                                            const std::string& key, int* val) {
+    if (section == test_dev1.ToString() && key == "Pacs_AvailableAudioContextsCccd") {
+      get_int_called = true;
+      *val = stored_cccd;
+      return true;
+    }
+    return false;
+  };
+
+  // Connect device
+  EXPECT_CALL(pac_callbacks_, OnDeviceConnected(test_dev1));
+  InjectGattConnectedEvent(test_dev1);
+  Mock::VerifyAndClearExpectations(&pac_callbacks_);
+
+  ASSERT_TRUE(get_int_called);
+
+  // Now update available contexts and expect a notification (because CCCD was restored as
+  // NOTIFICATION)
+  EXPECT_CALL(gatt_server_interface_, HandleValueNotification(_, _, _)).Times(1);
+
+  pacs_->UpdateAvailableAudioContexts(
+          test_dev1, types::BidirectionalPair<types::AudioContexts>(
+                             types::AudioContexts(types::LeAudioContextType::MEDIA),
+                             types::AudioContexts(types::LeAudioContextType::MEDIA)));
+
+  Mock::VerifyAndClearExpectations(&gatt_server_interface_);
+
+  // Test persistence on write
+  bool set_int_called = false;
+  ::test::mock::btif_config::btif_config_set_int.body = [&](const std::string& section,
+                                                            const std::string& key, int val) {
+    if (section == test_dev1.ToString() && key == "Pacs_AvailableAudioContextsCccd") {
+      set_int_called = true;
+      EXPECT_EQ(val, GATT_CLT_CONFIG_INDICATION);
+    }
+    return true;
+  };
+
+  InjectCccDescriptorWriteRequest(test_dev1, uuid::kAvailableAudioContextsCharacteristicUuid,
+                                  GATT_CLT_CONFIG_INDICATION);
+
+  ASSERT_TRUE(set_int_called);
+
+  // Reset mock bodies
+  ::test::mock::btif_config::btif_config_get_int.body = [](const std::string&, const std::string&,
+                                                           int*) { return false; };
+  ::test::mock::btif_config::btif_config_set_int.body = [](const std::string&, const std::string&,
+                                                           int) { return false; };
 }
 
 }  // namespace bluetooth::le_audio::test

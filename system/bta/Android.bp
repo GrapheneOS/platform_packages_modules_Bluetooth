@@ -606,6 +606,7 @@ cc_test {
     ],
     srcs: [
         ":TestCommonMockFunctions",
+        ":TestMockBtif",
         "gatt/database.cc",
         "gatt/database_builder.cc",
         "mock/bta_gatt_api_mock.cc",

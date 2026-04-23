@@ -21,6 +21,7 @@
 #include <base/memory/weak_ptr.h>
 #include <base/strings/string_number_conversions.h>
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <map>
 
@@ -104,6 +105,7 @@ struct Ascs::service_impl {
   struct GattCharacteristicMetadata {
     Uuid uuid;
     uint16_t cccd_handle = kGattInvalidHandle;
+    std::string logical_key;
     T svc_data;
   };
   struct AscsData {
@@ -136,7 +138,9 @@ struct Ascs::service_impl {
   // variable's destructors are executed, rendering them invalid.
   base::WeakPtrFactory<Ascs::service_impl> weak_factory_{this};
 
-  service_impl() { event_tracker_ = LeAudioEventTracker::GetLeAudioSinkInstance(); }
+  service_impl() : device_tracker_("Ascs") {
+    event_tracker_ = LeAudioEventTracker::GetLeAudioSinkInstance();
+  }
   ~service_impl() {
     if (server_if_ != 0) {
       BTA_GATTS_AppDeregister(server_if_);
@@ -209,17 +213,22 @@ struct Ascs::service_impl {
 
         if (element.uuid == uuid::kAudioStreamEndpointControlPointCharacteristicUuid) {
           ase_ctp_characteristic_handle_ = element.attribute_handle;
+          last_char_metadata->logical_key = kAseCtpCccd;
 
         } else {
           // Assign ASE IDs
           if (element.uuid == uuid::kSinkAudioStreamEndpointUuid) {
             sink_ases.insert(ase_id);
             last_char_metadata->svc_data.ase_id = ase_id++;
+            last_char_metadata->logical_key = std::string(kSinkAseCccdPrefix) +
+                                              std::to_string(last_char_metadata->svc_data.ase_id);
             ase_char_handle_by_id_[last_char_metadata->svc_data.ase_id] = element.attribute_handle;
 
           } else if (element.uuid == uuid::kSourceAudioStreamEndpointUuid) {
             source_ases.insert(ase_id);
             last_char_metadata->svc_data.ase_id = ase_id++;
+            last_char_metadata->logical_key = std::string(kSourceAseCccdPrefix) +
+                                              std::to_string(last_char_metadata->svc_data.ase_id);
             ase_char_handle_by_id_[last_char_metadata->svc_data.ase_id] = element.attribute_handle;
 
           } else {
@@ -237,6 +246,10 @@ struct Ascs::service_impl {
         // Match the descriptor with the previous characteristic declaration
         log::assert_that(last_char_metadata, "No known characteristic for the added descriptor");
         last_char_metadata->cccd_handle = element.attribute_handle;
+        if (com_android_bluetooth_flags_leaudio_peripheral_persistent_storage()) {
+          device_tracker_.EnablePersistence(element.attribute_handle,
+                                            last_char_metadata->logical_key);
+        }
 
       } else if (element.type == BTGATT_DB_PRIMARY_SERVICE) {
         log::info("Service handle:0x{:04x}, UUID: {}", element.attribute_handle,
@@ -681,7 +694,6 @@ struct Ascs::service_impl {
       return;
     }
 
-    /* TODO check here if subscribed for all required CCC then send Connected native event */
     if (need_rsp) {
       log::debug("Sending Ctp write response to transaction: {}!", trans_id);
       BTA_GATTS_SendRsp(conn_id, trans_id, GATT_SUCCESS, nullptr);

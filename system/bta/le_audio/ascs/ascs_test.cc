@@ -28,6 +28,8 @@
 #include "btm_api_mock.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/mock/mock_stack_btm_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
+#include "test/mock/mock_btif_config.h"
 
 using ::testing::_;
 using ::testing::DoAll;
@@ -188,6 +190,7 @@ public:
 
   virtual void SetUp(void) override {
     AscsTestsBase::SetUp();
+    set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
 
     // Mock GATT application registration success
     EXPECT_CALL(gatt_server_interface_, AppRegister(uuid::kAudioStreamControlServiceUuid, _, _, _))
@@ -915,7 +918,29 @@ TEST_F(AscsTests, UpdateAseStateTwice) {
 }
 
 TEST_F(AscsTests, VerifyPersistentStorage) {
-  GTEST_SKIP() << "TODO: Persistent storage of CCCD values is not yet implemented";
+  set_com_android_bluetooth_flags_leaudio_peripheral_persistent_storage(true);
+  auto test_dev = GetTestAddress(0x10);
+
+  NiceMock<MockSecurityClientInterface> mock_btm_security;
+  set_security_client_interface(mock_btm_security);
+
+  EXPECT_CALL(mock_btm_security, BTM_IsBonded(test_dev, BT_TRANSPORT_LE)).WillOnce(Return(true));
+
+  int stored_cccd_value = GATT_CLT_CONFIG_NOTIFICATION;
+  ::test::mock::btif_config::btif_config_get_int.body = [&](const std::string& section,
+                                                            const std::string& key, int* value) {
+    if (section == test_dev.ToString() && key == (std::string("Ascs_") + Ascs::kAseCtpCccd)) {
+      *value = stored_cccd_value;
+      return true;
+    }
+    return false;
+  };
+
+  EXPECT_CALL(asc_callbacks_, OnDeviceConnected(test_dev));
+
+  InjectGattConnectedEvent(test_dev);
+
+  reset_mock_security_client_interface();
 }
 
 }  // namespace bluetooth::le_audio::test
