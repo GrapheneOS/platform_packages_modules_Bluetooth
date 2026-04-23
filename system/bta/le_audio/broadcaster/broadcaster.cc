@@ -924,7 +924,7 @@ public:
 
   void IsoTrafficEventCb(bool is_active) {
     is_iso_running_ = is_active;
-    log::info("is_iso_running: {}", is_iso_running_);
+    log::debug("is_iso_running: {}", is_iso_running_);
     if (!is_iso_running_) {
       // If audio resumes before ISO release, trigger broadcast start
       if (audio_state_ == AudioState::ACTIVE) {

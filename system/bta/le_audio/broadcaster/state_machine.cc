@@ -476,7 +476,7 @@ private:
     } else {
       /* Note: We would feed a watchdog here if we had one */
       /* There are more BISes to set up data path for */
-      log::info("There is more data paths to set up.");
+      log::verbose("There are more data paths to set up.");
       TriggerIsoDatapathSetup(*handle_it);
     }
   }
@@ -505,7 +505,7 @@ private:
     } else {
       /* Note: We would feed a watchdog here if we had one */
       /* There are more BISes to tear down data path for */
-      log::info("There is more data paths to tear down.");
+      log::verbose("There are more data paths to tear down.");
       TriggerIsoDatapathTeardown(*handle_it);
     }
   }
@@ -517,7 +517,7 @@ private:
   }
 
   void TriggerIsoDatapathSetup(uint16_t conn_handle) {
-    log::info("conn_hdl={}", conn_handle);
+    log::verbose("conn_hdl={}", conn_handle);
     log::assert_that(active_config_ != std::nullopt,
                      "assert failed: active_config_ != std::nullopt");
 
@@ -550,7 +550,7 @@ private:
   }
 
   void TriggerIsoDatapathTeardown(uint16_t conn_handle) {
-    log::info("conn_hdl={}", conn_handle);
+    log::verbose("conn_hdl={}", conn_handle);
     log::assert_that(active_config_ != std::nullopt,
                      "assert failed: active_config_ != std::nullopt");
 
