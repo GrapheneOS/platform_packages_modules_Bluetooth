@@ -114,6 +114,7 @@ cc_test {
         "aics",
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -128,7 +129,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder",
         "server_configurable_flags",
     ],

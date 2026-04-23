@@ -54,10 +54,10 @@ cc_test {
         "test/interop_test.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",
@@ -91,10 +91,10 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",

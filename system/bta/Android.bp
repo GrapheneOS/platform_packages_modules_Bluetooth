@@ -378,13 +378,13 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -422,7 +422,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libevent",
@@ -432,6 +431,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -476,7 +476,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
@@ -484,6 +483,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics",
@@ -543,13 +543,13 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -595,11 +595,11 @@ cc_test {
         "groups/groups_test.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcrypto",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -658,7 +658,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
@@ -667,6 +666,7 @@ cc_test {
         "aics",
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -716,7 +716,6 @@ cc_test {
         "test/common/btm_api_mock.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
@@ -725,6 +724,7 @@ cc_test {
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -767,7 +767,6 @@ cc_test {
         "test/common/btm_api_mock.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
@@ -776,6 +775,7 @@ cc_test {
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -927,7 +927,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libhidlbase",
@@ -935,6 +934,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1035,7 +1035,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libhidlbase",
@@ -1044,6 +1043,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1124,7 +1124,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libhidlbase",
@@ -1132,6 +1131,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1231,7 +1231,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libhidlbase",
@@ -1239,6 +1238,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1317,13 +1317,13 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1387,7 +1387,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "libcutils",
@@ -1398,6 +1397,7 @@ cc_test {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
@@ -1475,12 +1475,12 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1533,13 +1533,13 @@ cc_test {
         "test/common/btm_api_mock.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcrypto",
         "liblog",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1599,7 +1599,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
@@ -1674,13 +1673,13 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -1738,13 +1737,13 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
         "server_configurable_flags",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -1874,12 +1873,12 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "liblog",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_ascs_pdl",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",

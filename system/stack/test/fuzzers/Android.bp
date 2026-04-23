@@ -38,6 +38,7 @@ cc_defaults {
         "bluetooth_flags_c_lib_for_test",
         "libFraunhoferAAC",
         "libPlatformProperties",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -70,7 +71,6 @@ cc_defaults {
     shared_libs: [
         "libaaudio",
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "libcutils",

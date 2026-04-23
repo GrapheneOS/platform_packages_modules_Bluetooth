@@ -15,7 +15,6 @@ cc_fuzz {
         "fuzz_alarm.cc",
     ],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
         "libprotobuf-cpp-lite",
@@ -24,6 +23,7 @@ cc_fuzz {
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_gd_os",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",

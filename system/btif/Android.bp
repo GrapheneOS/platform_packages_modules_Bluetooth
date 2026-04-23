@@ -176,7 +176,6 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libhidlbase",
@@ -270,6 +269,7 @@ cc_test {
     ],
     header_libs: ["libbluetooth_headers"],
     static_libs: [
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",
@@ -278,7 +278,6 @@ cc_test {
         "libosi",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }
@@ -303,6 +302,7 @@ cc_test {
     ],
     header_libs: ["libbluetooth_headers"],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
         "libbluetooth_sysprop_mock",
         "libbluetooth_types",
@@ -310,7 +310,6 @@ cc_test {
         "libosi",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }
@@ -338,13 +337,13 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "liblog",
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_gd_os",
@@ -382,11 +381,11 @@ cc_test {
     ],
     header_libs: ["libbluetooth_headers"],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_private_gatt_rs_bridge",
@@ -428,7 +427,6 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libfmq",
@@ -447,6 +445,7 @@ cc_test {
         "lib-bt-packets",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
@@ -525,7 +524,6 @@ cc_test {
     header_libs: ["libbluetooth_headers"],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libfmq",
@@ -544,6 +542,7 @@ cc_test {
         "lib-bt-packets",
         "lib-bt-packets-avrcp",
         "lib-bt-packets-base",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",

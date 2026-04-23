@@ -7,8 +7,10 @@ cc_library {
         "include",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
+    ],
+    static_libs: [
+        "libbase",
     ],
     srcs: [
         "src/vlog_android.cc",
@@ -41,10 +43,10 @@ cc_test {
         "src/vlog_test.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }

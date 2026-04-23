@@ -49,8 +49,10 @@ cc_library_static {
     whole_static_libs: [
         "liblhdcv5_encoder_rust",
     ],
-    shared_libs: [
+    static_libs: [
         "libbase",
+    ],
+    shared_libs: [
         "liblog",
     ],
     min_sdk_version: "36",

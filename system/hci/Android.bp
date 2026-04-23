@@ -56,10 +56,10 @@ cc_test {
         "test/packet_fragmenter_test.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",

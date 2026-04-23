@@ -274,12 +274,12 @@ cc_defaults {
         "packages/modules/Bluetooth/system/test/common",
     ],
     static_libs: [
+        "libbase",
         "libchrome",
         "libgmock",
         "libgtest",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     target: {
@@ -655,6 +655,7 @@ cc_defaults {
     ],
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
@@ -666,7 +667,6 @@ cc_defaults {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "liblog",
         "server_configurable_flags",
     ],
@@ -713,7 +713,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libcutils",
         "libevent",
@@ -736,6 +735,7 @@ cc_test {
         "lib-bt-packets-base",
         "libFraunhoferAAC",
         "libPlatformProperties",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd",
         "libbluetooth_log",
@@ -1896,7 +1896,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "libcutils",
@@ -2069,7 +2068,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "libcutils",
@@ -2128,6 +2126,7 @@ cc_test {
     static_libs: [
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_log",
         "libbluetooth_metrics_mock",
@@ -2145,7 +2144,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "libcutils",
@@ -2205,6 +2203,7 @@ cc_test {
     static_libs: [
         "bluetooth_constants-cpp",
         "bluetooth_flags_c_lib_for_test",
+        "libbase",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
@@ -2225,7 +2224,6 @@ cc_test {
     ],
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libbinder_ndk",
         "libcrypto",
         "server_configurable_flags",

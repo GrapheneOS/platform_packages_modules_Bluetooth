@@ -69,6 +69,7 @@ cc_library {
         "src/metric_id_manager.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
@@ -76,7 +77,6 @@ cc_library {
         "libchrome",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     target: {
@@ -130,6 +130,7 @@ cc_library {
         "src/metric_id_manager.cc",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libbluetooth_types",
@@ -139,7 +140,6 @@ cc_library {
         "libgtest",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }
@@ -156,10 +156,10 @@ cc_test {
         "test/metric_id_manager_unittest.cc",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_hci_pdl",
         "libbluetooth_log",
         "libchrome",

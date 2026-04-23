@@ -325,6 +325,7 @@ cc_test {
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libaconfig_storage_read_api_cc",
+        "libbase",
         "libbluetooth_log",
         "libbluetooth_types",
         "libchrome",
@@ -332,7 +333,6 @@ cc_test {
         "server_configurable_flags",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
     min_sdk_version: "36",
@@ -613,6 +613,7 @@ cc_defaults {
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libPlatformProperties",
+        "libbase",
         "libbluetooth_crypto_toolbox",
         "libbluetooth_gd_fuzzing",
         "libbluetooth_log",
@@ -628,7 +629,6 @@ cc_defaults {
     host_supported: true,
     shared_libs: [
         "libaconfig_storage_read_api_cc",
-        "libbase",
         "libcrypto",
         "libgrpc++",
         "libgrpc_wrap",

@@ -165,11 +165,11 @@ cc_library {
     srcs: ["common/gtest_logger.cc"],
     host_supported: true,
     static_libs: [
+        "libbase",
         "libbluetooth_log",
         "libgtest",
     ],
     shared_libs: [
-        "libbase",
         "liblog",
     ],
 }
@@ -187,8 +187,10 @@ cc_defaults {
         "bluetooth_gtest_logger",
         "libbluetooth_log",
     ],
-    shared_libs: [
+    static_libs: [
         "libbase",
+    ],
+    shared_libs: [
         "liblog",
     ],
     target: {
@@ -218,7 +220,6 @@ cc_test {
         "mts_defaults",
     ],
     shared_libs: [
-        "libbase",
         "libbinder_ndk",
         "libchrome",
         "libcutils",
@@ -234,6 +235,7 @@ cc_test {
         "android.hardware.bluetooth.audio@2.1",
         "android.hardware.common-V2-ndk",
         "android.hardware.common.fmq-V1-ndk",
+        "libbase",
         "libbluetooth_log",
         "libbt-audio-hal-interface",
     ],

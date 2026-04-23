@@ -19,11 +19,11 @@ cc_library {
         "packages/modules/Bluetooth/system/types/include",
     ],
     shared_libs: [
-        "libbase",
         "libcutils",
         "liblog",
     ],
     static_libs: [
+        "libbase",
         "libbluetooth_log",
     ],
     srcs: [
