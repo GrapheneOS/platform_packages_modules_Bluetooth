@@ -19,6 +19,8 @@
 
 #define LOG_TAG "bt_hf_client"
 
+#include "bta/hf_client/bta_hf_client_at.h"
+
 #include <bluetooth/log.h>
 #include <bluetooth/sysprop.h>
 
@@ -1848,7 +1850,7 @@ void bta_hf_client_send_at_bind(tBTA_HF_CLIENT_CB* client_cb, int step) {
 
 void bta_hf_client_send_at_biev(tBTA_HF_CLIENT_CB* client_cb, int indicator_id,
                                 int indicator_value) {
-  char buf[32];
+  char buf[BTA_HF_CLIENT_AT_MAX_LEN];
   tBTA_HF_CLIENT_AT_CMD cmd = BTA_HF_CLIENT_AT_BIEV;
 
   if ((client_cb->peer_features & BTA_HF_CLIENT_PEER_HF_IND) == 0) {
@@ -1863,9 +1865,13 @@ void bta_hf_client_send_at_biev(tBTA_HF_CLIENT_CB* client_cb, int indicator_id,
 
   log::verbose("");
 
-  int len = sprintf(buf, "AT+BIEV=%d,%d\r", indicator_id, indicator_value);
+  int at_len = snprintf(buf, sizeof(buf), "AT+BIEV=%d,%d\r", indicator_id, indicator_value);
+  if (at_len < 0) {
+    log::error("AT command Framing error");
+    return;
+  }
 
-  bta_hf_client_send_at(client_cb, cmd, buf, len);
+  bta_hf_client_send_at(client_cb, cmd, buf, at_len);
 }
 
 void bta_hf_client_send_at_clip(tBTA_HF_CLIENT_CB* client_cb, bool activate) {
