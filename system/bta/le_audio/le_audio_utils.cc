@@ -488,7 +488,7 @@ bool IsAseConfigMatchedWithPreferredRequirements(
       log::verbose("Missing frame duration capability");
       return false;
     }
-    if (ase_config.frame_duration.value() != ase_config.frame_duration.value()) {
+    if (ase_config.frame_duration.value() != req_config.frame_duration.value()) {
       log::verbose("Ase cfg: FrameDuration= {:#x}", ase_config.frame_duration.value());
       log::verbose("Req cfg: FrameDuration= {:#x}", req_config.frame_duration.value());
       log::verbose("Frame duration not supported");
