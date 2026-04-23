@@ -136,3 +136,23 @@ impl AudioEncoder for Encoder {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+
+    #[googletest::test]
+    fn as_any_mut_allows_downcasting_to_encoder() {
+        // Verify that as_any_mut returns a reference that can be successfully downcast to Encoder.
+        // Arrange
+        let codec_id = lea_types::LE_AUDIO_CODEC_ID_LC3;
+        let encoder_result = Encoder::new(codec_id);
+        expect_that!(&encoder_result, ok(anything()));
+
+        if let Ok(mut encoder) = encoder_result {
+            let any = encoder.as_any_mut();
+            expect_that!(any.downcast_mut::<Encoder>(), some(anything()));
+        }
+    }
+}

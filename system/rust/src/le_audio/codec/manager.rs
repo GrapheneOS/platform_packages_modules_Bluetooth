@@ -63,3 +63,18 @@ impl Default for CodecManager {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+
+    #[googletest::test]
+    fn get_location_returns_host_when_shim_is_null() {
+        // Verify that get_location defaults to Host mode when the underlying FFI shim is null.
+
+        let manager = CodecManager(Arc::new(CodecManagerInner { shim: UniquePtr::null() }));
+        let location = manager.get_location();
+        expect_that!(location, eq(lea_types::CodecLocation::Host));
+    }
+}
