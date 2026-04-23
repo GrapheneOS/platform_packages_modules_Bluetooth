@@ -38,7 +38,7 @@ pub mod inner_ffi {
         // Dynamic Spatial Audio (DSA) mode.
         type DsaMode = crate::le_audio::types::DsaMode;
 
-        include!("audio_hal_client/audio_hal_client_shim.h");
+        include!("audio_hal_client/shim.h");
 
         // --- Sink Client ---
         type SinkAudioHalClientShim;

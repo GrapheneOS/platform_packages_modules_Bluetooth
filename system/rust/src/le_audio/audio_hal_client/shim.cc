@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "audio_hal_client/audio_hal_client_shim.h"
+#include "audio_hal_client/shim.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -28,7 +28,7 @@ pub mod inner_ffi {
         #[namespace = "bluetooth::le_audio::types"]
         type CodecLocation = crate::le_audio::types::CodecLocation;
 
-        include!("codec/manager/codec_manager_shim.h");
+        include!("codec/manager/shim.h");
 
         /// C++ CodecManagerShim class.
         type CodecManagerShim;

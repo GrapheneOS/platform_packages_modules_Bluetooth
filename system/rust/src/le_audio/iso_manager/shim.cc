@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "iso_manager/iso_manager_shim.h"
+#include "iso_manager/shim.h"
 
 #include <bluetooth/log.h>
 #include <rust/cxx.h>

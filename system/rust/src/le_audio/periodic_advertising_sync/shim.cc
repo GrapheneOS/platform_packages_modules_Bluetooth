@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "periodic_advertising_sync/periodic_advertising_sync_shim.h"
+#include "periodic_advertising_sync/shim.h"
 
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>

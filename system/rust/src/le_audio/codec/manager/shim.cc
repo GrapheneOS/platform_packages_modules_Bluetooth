@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "codec/manager/codec_manager_shim.h"
+#include "codec/manager/shim.h"
 
 #include <memory>
 

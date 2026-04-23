@@ -26,7 +26,7 @@ pub mod inner_ffi {
         #[namespace = "bluetooth::le_audio::types"]
         type LeAudioCodecId = crate::le_audio::iso_manager::traits::CodecId;
 
-        include!("codec/interface/codec_interface_shim.h");
+        include!("codec/interface/shim.h");
 
         type CodecInterfaceShim;
 

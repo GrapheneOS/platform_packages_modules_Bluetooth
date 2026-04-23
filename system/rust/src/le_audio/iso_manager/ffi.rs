@@ -32,7 +32,7 @@ use crate::pdl::hci::HciStatus;
 pub mod inner_ffi {
     #[namespace = "bluetooth::hci::iso_manager"]
     unsafe extern "C++" {
-        include!("iso_manager/iso_manager_shim.h");
+        include!("iso_manager/shim.h");
 
         type IsoManagerShim;
 

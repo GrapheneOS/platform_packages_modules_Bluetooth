@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "codec/interface/codec_interface_shim.h"
+#include "codec/interface/shim.h"
 
 #include <rust/cxx.h>
 

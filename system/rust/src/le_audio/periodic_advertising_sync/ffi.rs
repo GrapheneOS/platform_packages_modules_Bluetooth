@@ -32,7 +32,7 @@ use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 pub mod inner_ffi {
     #[namespace = "bluetooth::shim"]
     unsafe extern "C++" {
-        include!("periodic_advertising_sync/periodic_advertising_sync_shim.h");
+        include!("periodic_advertising_sync/shim.h");
 
         // A C++ Address (mapped from Rust).
         #[namespace = "ffi"]
