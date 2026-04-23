@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,380 +14,363 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.le_scan;
+package com.android.bluetooth.le_scan
 
-import static com.android.bluetooth.Util.callbackToApp;
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.le.IPeriodicAdvertisingCallback
+import android.bluetooth.le.PeriodicAdvertisingReport
+import android.bluetooth.le.ScanRecord
+import android.bluetooth.le.ScanResult
+import android.os.IBinder
+import android.os.RemoteException
+import android.util.Log
+import com.android.bluetooth.ActionOnDeathRecipient
+import com.android.bluetooth.Util.callbackToApp
+import com.android.bluetooth.btservice.AdapterService
+import com.android.internal.annotations.VisibleForTesting
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
-import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElseGet;
-
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.le.IPeriodicAdvertisingCallback;
-import android.bluetooth.le.PeriodicAdvertisingReport;
-import android.bluetooth.le.ScanRecord;
-import android.bluetooth.le.ScanResult;
-import android.os.IBinder;
-import android.os.RemoteException;
-import android.util.Log;
-
-import com.android.bluetooth.ActionOnDeathRecipient;
-import com.android.bluetooth.btservice.AdapterService;
-import com.android.internal.annotations.VisibleForTesting;
-
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
+private const val TAG = ScanUtil.TAG_PREFIX + "PeriodicScanManager"
 
 /** Manages Bluetooth LE Periodic scans */
-public class PeriodicScanManager {
-    private static final String TAG =
-            ScanUtil.TAG_PREFIX + PeriodicScanManager.class.getSimpleName();
+class PeriodicScanManager {
 
-    @VisibleForTesting int mTempRegistrationId = -1;
+    @VisibleForTesting var tempRegistrationId = -1
 
-    private final Map<IBinder, SyncInfo> mSyncs = new ConcurrentHashMap<>();
-    private final Map<IBinder, SyncTransferInfo> mSyncTransfers =
-            Collections.synchronizedMap(new HashMap<>());
+    private val syncs: MutableMap<IBinder, SyncInfo> = ConcurrentHashMap()
+    private val syncTransfers: MutableMap<IBinder, SyncTransferInfo> =
+        Collections.synchronizedMap(HashMap())
 
-    private final AdapterService mAdapterService;
-    private final ScanController mScanController;
-    private final PeriodicScanNativeInterface mNativeInterface;
+    private val adapterService: AdapterService
+    private val scanController: ScanController
+    private val nativeInterface: PeriodicScanNativeInterface
 
-    PeriodicScanManager(
-            AdapterService service,
-            ScanController scanController,
-            PeriodicScanNativeInterface nativeInterface) {
-        mAdapterService = requireNonNull(service);
-        mScanController = scanController;
-        var nativeCallback = new PeriodicScanNativeCallback(mAdapterService, this);
-        mNativeInterface =
-                requireNonNullElseGet(
-                        nativeInterface, () -> new PeriodicScanNativeInterface(nativeCallback));
-        mNativeInterface.init();
+    constructor(
+        adapterServiceParam: AdapterService,
+        scanControllerParam: ScanController,
+        nativeInterfaceParam: PeriodicScanNativeInterface?,
+    ) {
+        adapterService = adapterServiceParam
+        scanController = scanControllerParam
+        val nativeCallback = PeriodicScanNativeCallback(adapterService, this)
+        nativeInterface = nativeInterfaceParam ?: PeriodicScanNativeInterface(nativeCallback)
+        nativeInterface.init()
     }
 
-    void cleanup() {
-        Log.i(TAG, "cleanup()");
-        mNativeInterface.cleanup();
-        mSyncs.clear();
-        mTempRegistrationId = -1;
+    fun cleanup() {
+        Log.i(TAG, "cleanup()")
+        nativeInterface.cleanup()
+        syncs.clear()
+        tempRegistrationId = -1
     }
 
-    private record SyncTransferInfo(String address, IPeriodicAdvertisingCallback callback) {}
+    private data class SyncTransferInfo(
+        val address: String,
+        val callback: IPeriodicAdvertisingCallback,
+    )
 
-    private record SyncInfo(
-            /* When id is negative, the registration is ongoing. When the registration finishes, id
-             * becomes equal to sync_handle */
-            Integer id,
-            Integer advSid,
-            String address,
-            Integer skip,
-            Integer timeout,
-            ActionOnDeathRecipient deathRecipient,
-            IPeriodicAdvertisingCallback callback) {}
+    private data class SyncInfo(
+        /* When id is negative, the registration is ongoing. When the registration finishes, id
+         * becomes equal to sync_handle */
+        val id: Int,
+        val advSid: Int,
+        val address: String,
+        val skip: Int,
+        val timeout: Int,
+        val deathRecipient: ActionOnDeathRecipient,
+        val callback: IPeriodicAdvertisingCallback,
+    )
 
-    void onSyncStarted(
-            int regId,
-            int syncHandle,
-            int sid,
-            int addressType,
-            String address,
-            int phy,
-            int interval,
-            int status) {
-        mScanController.enforceScanThread();
-        List<IPeriodicAdvertisingCallback> callbacks = getAllCallbacks(regId);
+    fun onSyncStarted(
+        regId: Int,
+        syncHandle: Int,
+        sid: Int,
+        addressType: Int,
+        address: String,
+        phy: Int,
+        interval: Int,
+        status: Int,
+    ) {
+        scanController.enforceScanThread()
+        val callbacks = getAllCallbacks(regId)
         if (callbacks.isEmpty()) {
-            Log.d(TAG, "onSyncStarted(): No callback found for regId=" + regId);
-            mNativeInterface.stopSync(syncHandle);
-            return;
+            Log.d(TAG, "onSyncStarted(): No callback found for regId=$regId")
+            nativeInterface.stopSync(syncHandle)
+            return
         }
 
-        synchronized (mSyncs) {
-            Iterator<Map.Entry<IBinder, SyncInfo>> it = mSyncs.entrySet().iterator();
+        synchronized(syncs) {
+            val it = syncs.entries.iterator()
             while (it.hasNext()) {
-                Map.Entry<IBinder, SyncInfo> e = it.next();
-                if (e.getValue().id != regId) {
-                    continue;
+                val e = it.next()
+                if (e.value.id != regId) {
+                    continue
                 }
-                IPeriodicAdvertisingCallback callback = e.getValue().callback;
+                val callback = e.value.callback
                 if (status == 0) {
-                    Log.d(TAG, "onSyncStarted(): Updating id with syncHandle=" + syncHandle);
+                    Log.d(TAG, "onSyncStarted(): Updating id with syncHandle=$syncHandle")
                     e.setValue(
-                            new SyncInfo(
-                                    syncHandle,
-                                    sid,
-                                    address,
-                                    e.getValue().skip,
-                                    e.getValue().timeout,
-                                    e.getValue().deathRecipient,
-                                    callback));
-                    callbackToApp(
-                            () ->
-                                    callback.onSyncEstablished(
-                                            syncHandle,
-                                            mAdapterService.getRemoteDevice(address, addressType),
-                                            sid,
-                                            e.getValue().skip,
-                                            e.getValue().timeout,
-                                            status));
-
-                } else {
-                    it.remove();
-                    callbackToApp(
-                            () ->
-                                    callback.onSyncEstablished(
-                                            syncHandle,
-                                            mAdapterService.getRemoteDevice(address, addressType),
-                                            sid,
-                                            e.getValue().skip,
-                                            e.getValue().timeout,
-                                            status));
-                    IBinder binder = e.getKey();
-                    binder.unlinkToDeath(e.getValue().deathRecipient, 0);
-                }
-            }
-        }
-    }
-
-    void onSyncReport(int syncHandle, int txPower, int rssi, int dataStatus, byte[] data) {
-        mScanController.enforceScanThread();
-        List<IPeriodicAdvertisingCallback> callbacks = getAllCallbacks(syncHandle);
-        if (callbacks.isEmpty()) {
-            Log.i(TAG, "onSyncReport(): No callback found for syncHandle=" + syncHandle);
-            return;
-        }
-        for (IPeriodicAdvertisingCallback callback : callbacks) {
-            PeriodicAdvertisingReport report =
-                    new PeriodicAdvertisingReport(
-                            syncHandle, txPower, rssi, dataStatus, ScanRecord.parseFromBytes(data));
-            callbackToApp(() -> callback.onPeriodicAdvertisingReport(report));
-        }
-    }
-
-    void onSyncLost(int syncHandle) {
-        mScanController.enforceScanThread();
-        List<IPeriodicAdvertisingCallback> callbacks = getAllCallbacks(syncHandle);
-        if (callbacks.isEmpty()) {
-            Log.i(TAG, "onSyncLost(): No callback found for syncHandle=" + syncHandle);
-            return;
-        }
-        for (IPeriodicAdvertisingCallback callback : callbacks) {
-            IBinder binder = callback.asBinder();
-            synchronized (mSyncs) {
-                mSyncs.remove(binder);
-            }
-            callbackToApp(() -> callback.onSyncLost(syncHandle));
-        }
-    }
-
-    void onBigInfoReport(int syncHandle, boolean encrypted) {
-        mScanController.enforceScanThread();
-        List<IPeriodicAdvertisingCallback> callbacks = getAllCallbacks(syncHandle);
-        if (callbacks.isEmpty()) {
-            Log.i(TAG, "onBigInfoReport()No callback found for syncHandle=" + syncHandle);
-            return;
-        }
-        for (IPeriodicAdvertisingCallback callback : callbacks) {
-            callbackToApp(() -> callback.onBigInfoAdvertisingReport(syncHandle, encrypted));
-        }
-    }
-
-    void startSync(
-            ScanResult scanResult, int skip, int timeout, IPeriodicAdvertisingCallback callback) {
-        mScanController.enforceScanThread();
-        startSync(scanResult.getDevice(), scanResult.getAdvertisingSid(), skip, timeout, callback);
-    }
-
-    void startSync(
-            BluetoothDevice device,
-            int sid,
-            int skip,
-            int timeout,
-            IPeriodicAdvertisingCallback callback) {
-        mScanController.enforceScanThread();
-        var deathRecipient = syncDeathRecipient(callback);
-        IBinder binder = callback.asBinder();
-        try {
-            binder.linkToDeath(deathRecipient, 0);
-        } catch (RemoteException e) {
-            throw new IllegalArgumentException("Can't link to periodic scanner death");
-        }
-
-        String address = device.getAddress();
-        int addressType = device.getAddressType();
-        Log.d(
-                TAG,
-                ("startSync for Device: " + address + " addressType: " + addressType)
-                        + (" sid: " + sid));
-        synchronized (mSyncs) {
-            Map.Entry<IBinder, SyncInfo> entry = findMatchingSync(sid, address);
-            if (entry != null) {
-                // Found matching sync. Copy sync handle
-                Log.d(TAG, "startSync(): Matching entry found");
-                mSyncs.put(
-                        binder,
-                        new SyncInfo(
-                                entry.getValue().id,
-                                sid,
-                                address,
-                                entry.getValue().skip,
-                                entry.getValue().timeout,
-                                deathRecipient,
-                                callback));
-                if (entry.getValue().id >= 0) {
-                    try {
+                        SyncInfo(
+                            syncHandle,
+                            sid,
+                            address,
+                            e.value.skip,
+                            e.value.timeout,
+                            e.value.deathRecipient,
+                            callback,
+                        )
+                    )
+                    callbackToApp {
                         callback.onSyncEstablished(
-                                entry.getValue().id,
-                                mAdapterService.getRemoteDevice(address, addressType),
-                                sid,
-                                entry.getValue().skip,
-                                entry.getValue().timeout,
-                                0 /*success*/);
-                    } catch (RemoteException e) {
-                        throw new IllegalArgumentException("Can't invoke callback");
+                            syncHandle,
+                            adapterService.getRemoteDevice(address, addressType),
+                            sid,
+                            e.value.skip,
+                            e.value.timeout,
+                            status,
+                        )
                     }
                 } else {
-                    Log.d(TAG, "startSync(): Sync pending for same remote");
+                    it.remove()
+                    callbackToApp {
+                        callback.onSyncEstablished(
+                            syncHandle,
+                            adapterService.getRemoteDevice(address, addressType),
+                            sid,
+                            e.value.skip,
+                            e.value.timeout,
+                            status,
+                        )
+                    }
+                    val binder = e.key
+                    binder.unlinkToDeath(e.value.deathRecipient, 0)
                 }
-                return;
             }
-        }
-
-        int cbId = --mTempRegistrationId;
-        mSyncs.put(
-                binder, new SyncInfo(cbId, sid, address, skip, timeout, deathRecipient, callback));
-
-        Log.d(TAG, "startSync() - reg_id=" + cbId + ", callback: " + binder);
-        mNativeInterface.startSync(sid, address, addressType, skip, timeout, cbId);
-    }
-
-    void stopSync(IPeriodicAdvertisingCallback callback) {
-        mScanController.enforceScanThread();
-        IBinder binder = callback.asBinder();
-        Log.d(TAG, "stopSync(): Binder=" + binder);
-        SyncInfo sync = null;
-        synchronized (mSyncs) {
-            sync = mSyncs.remove(binder);
-        }
-        if (sync == null) {
-            Log.e(TAG, "stopSync(): No client found for callback");
-            return;
-        }
-
-        Integer syncHandle = sync.id;
-        binder.unlinkToDeath(sync.deathRecipient, 0);
-        Log.d(TAG, "stopSync: " + syncHandle);
-
-        synchronized (mSyncs) {
-            Map.Entry<IBinder, SyncInfo> entry = findSync(syncHandle);
-            if (entry != null) {
-                Log.d(TAG, "stopSync(): Another app synced to same PA, not stopping sync");
-                return;
-            }
-        }
-        Log.d(TAG, "calling stopSyncNative: " + syncHandle.intValue());
-        if (syncHandle < 0) {
-            Log.i(TAG, "cancelSync(): Sync not established yet");
-            mNativeInterface.cancelSync(sync.advSid, sync.address);
-        } else {
-            mNativeInterface.stopSync(syncHandle.intValue());
         }
     }
 
-    void onSyncTransferredCallback(int paSource, int status, String bda) {
-        mScanController.enforceScanThread();
-        Map.Entry<IBinder, SyncTransferInfo> entry = findSyncTransfer(bda);
-        if (entry == null) {
-            return;
+    fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) {
+        scanController.enforceScanThread()
+        val callbacks = getAllCallbacks(syncHandle)
+        if (callbacks.isEmpty()) {
+            Log.i(TAG, "onSyncReport(): No callback found for syncHandle=$syncHandle")
+            return
         }
-        mSyncTransfers.remove(entry.getKey());
-        IPeriodicAdvertisingCallback callback = entry.getValue().callback;
+        for (callback in callbacks) {
+            val report =
+                PeriodicAdvertisingReport(
+                    syncHandle,
+                    txPower,
+                    rssi,
+                    dataStatus,
+                    ScanRecord.parseFromBytes(data),
+                )
+            callbackToApp { callback.onPeriodicAdvertisingReport(report) }
+        }
+    }
+
+    fun onSyncLost(syncHandle: Int) {
+        scanController.enforceScanThread()
+        val callbacks = getAllCallbacks(syncHandle)
+        if (callbacks.isEmpty()) {
+            Log.i(TAG, "onSyncLost(): No callback found for syncHandle=$syncHandle")
+            return
+        }
+        for (callback in callbacks) {
+            val binder = callback.asBinder()
+            synchronized(syncs) { syncs.remove(binder) }
+            callbackToApp { callback.onSyncLost(syncHandle) }
+        }
+    }
+
+    fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {
+        scanController.enforceScanThread()
+        val callbacks = getAllCallbacks(syncHandle)
+        if (callbacks.isEmpty()) {
+            Log.i(TAG, "onBigInfoReport(): No callback found for syncHandle=$syncHandle")
+            return
+        }
+        for (callback in callbacks) {
+            callbackToApp { callback.onBigInfoAdvertisingReport(syncHandle, encrypted) }
+        }
+    }
+
+    fun startSync(
+        scanResult: ScanResult,
+        skip: Int,
+        timeout: Int,
+        callback: IPeriodicAdvertisingCallback,
+    ) {
+        scanController.enforceScanThread()
+        startSync(scanResult.device, scanResult.advertisingSid, skip, timeout, callback)
+    }
+
+    fun startSync(
+        device: BluetoothDevice,
+        sid: Int,
+        skip: Int,
+        timeout: Int,
+        callback: IPeriodicAdvertisingCallback,
+    ) {
+        scanController.enforceScanThread()
+        val deathRecipient = syncDeathRecipient(callback)
+        val binder = callback.asBinder()
         try {
-            callback.onSyncTransferred(mAdapterService.getRemoteDevice(bda), status);
-        } catch (RemoteException e) {
-            throw new IllegalArgumentException("Can't find callback for sync transfer");
+            binder.linkToDeath(deathRecipient, 0)
+        } catch (e: RemoteException) {
+            throw IllegalArgumentException("Can't link to periodic scanner death")
+        }
+
+        val address = device.address
+        val addressType = device.addressType
+        Log.d(TAG, "startSync for Device: $address addressType: $addressType sid: $sid")
+        synchronized(syncs) {
+            val entry = findMatchingSync(sid, address)
+            if (entry != null) {
+                // Found matching sync. Copy sync handle
+                Log.d(TAG, "startSync(): Matching entry found")
+                syncs[binder] =
+                    SyncInfo(
+                        entry.value.id,
+                        sid,
+                        address,
+                        entry.value.skip,
+                        entry.value.timeout,
+                        deathRecipient,
+                        callback,
+                    )
+                if (entry.value.id >= 0) {
+                    try {
+                        callback.onSyncEstablished(
+                            entry.value.id,
+                            adapterService.getRemoteDevice(address, addressType),
+                            sid,
+                            entry.value.skip,
+                            entry.value.timeout,
+                            /* success */ 0,
+                        )
+                    } catch (e: RemoteException) {
+                        throw IllegalArgumentException("Can't invoke callback")
+                    }
+                } else {
+                    Log.d(TAG, "startSync(): Sync pending for same remote")
+                }
+                return
+            }
+        }
+
+        val cbId = --tempRegistrationId
+        syncs[binder] = SyncInfo(cbId, sid, address, skip, timeout, deathRecipient, callback)
+
+        Log.d(TAG, "startSync(): reg_id=$cbId, callback=$binder")
+        nativeInterface.startSync(sid, address, addressType, skip, timeout, cbId)
+    }
+
+    fun stopSync(callback: IPeriodicAdvertisingCallback) {
+        scanController.enforceScanThread()
+        val binder = callback.asBinder()
+        Log.d(TAG, "stopSync(): Binder=$binder")
+        val sync = synchronized(syncs) { syncs.remove(binder) }
+        if (sync == null) {
+            Log.e(TAG, "stopSync(): No client found for callback")
+            return
+        }
+
+        val syncHandle = sync.id
+        binder.unlinkToDeath(sync.deathRecipient, 0)
+        Log.d(TAG, "stopSync: $syncHandle")
+
+        synchronized(syncs) {
+            val entry = findSync(syncHandle)
+            if (entry != null) {
+                Log.d(TAG, "stopSync(): Another app synced to same PA, not stopping sync")
+                return
+            }
+        }
+        Log.d(TAG, "calling stopSyncNative: $syncHandle")
+        if (syncHandle < 0) {
+            Log.i(TAG, "cancelSync(): Sync not established yet")
+            nativeInterface.cancelSync(sync.advSid, sync.address)
+        } else {
+            nativeInterface.stopSync(syncHandle)
         }
     }
 
-    void transferSync(BluetoothDevice bda, int serviceData, int syncHandle) {
-        mScanController.enforceScanThread();
-        Log.d(TAG, "transferSync()");
-        Map.Entry<IBinder, SyncInfo> entry = findSync(syncHandle);
+    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
+        scanController.enforceScanThread()
+        val entry = findSyncTransfer(bda) ?: return
+        syncTransfers.remove(entry.key)
+        val callback = entry.value.callback
+        try {
+            callback.onSyncTransferred(adapterService.getRemoteDevice(bda), status)
+        } catch (e: RemoteException) {
+            throw IllegalArgumentException("Can't find callback for sync transfer")
+        }
+    }
+
+    fun transferSync(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) {
+        scanController.enforceScanThread()
+        Log.d(TAG, "transferSync()")
+        val entry = findSync(syncHandle)
         if (entry == null) {
-            Log.d(TAG, "transferSync(): Callback not registered");
-            return;
+            Log.d(TAG, "transferSync(): Callback not registered")
+            return
         }
         // check for duplicate transfers
-        mSyncTransfers.put(
-                entry.getKey(), new SyncTransferInfo(bda.getAddress(), entry.getValue().callback));
-        mNativeInterface.syncTransfer(bda, serviceData, syncHandle);
+        syncTransfers[entry.key] = SyncTransferInfo(bda.address, entry.value.callback)
+        nativeInterface.syncTransfer(bda, serviceData, syncHandle)
     }
 
-    void transferSetInfo(
-            BluetoothDevice bda,
-            int serviceData,
-            int advHandle,
-            IPeriodicAdvertisingCallback callback) {
-        mScanController.enforceScanThread();
-        IBinder binder = callback.asBinder();
-        Log.d(TAG, "transferSetInfo(): Binder=" + binder);
+    fun transferSetInfo(
+        bda: BluetoothDevice,
+        serviceData: Int,
+        advHandle: Int,
+        callback: IPeriodicAdvertisingCallback,
+    ) {
+        scanController.enforceScanThread()
+        val binder = callback.asBinder()
+        Log.d(TAG, "transferSetInfo(): Binder=$binder")
         try {
-            binder.linkToDeath(syncDeathRecipient(callback), 0);
-        } catch (RemoteException e) {
-            throw new IllegalArgumentException("Can't link to periodic scanner death");
+            binder.linkToDeath(syncDeathRecipient(callback), 0)
+        } catch (e: RemoteException) {
+            throw IllegalArgumentException("Can't link to periodic scanner death")
         }
-        final String addr = bda.getAddress();
-        synchronized (mSyncTransfers) {
+        val addr = bda.address
+        synchronized(syncTransfers) {
             // Remove previous pending transfer for the same address to avoid ambiguity.
-            mSyncTransfers.entrySet().removeIf(e -> addr.equals(e.getValue().address));
-            mSyncTransfers.put(binder, new SyncTransferInfo(addr, callback));
+            syncTransfers.entries.removeIf { e -> addr == e.value.address }
+            syncTransfers[binder] = SyncTransferInfo(bda.address, callback)
         }
-        mNativeInterface.transferSetInfo(bda, serviceData, advHandle);
+        nativeInterface.transferSetInfo(bda, serviceData, advHandle)
     }
 
-    void post(Runnable r) {
-        mScanController.doOnScanThread(r);
+    fun post(r: Runnable) {
+        scanController.doOnScanThread(r)
     }
 
-    private Map.Entry<IBinder, SyncTransferInfo> findSyncTransfer(String address) {
-        synchronized (mSyncTransfers) {
-            for (Map.Entry<IBinder, SyncTransferInfo> e : mSyncTransfers.entrySet()) {
-                if (address.equals(e.getValue().address)) {
-                    return e;
-                }
-            }
+    private fun findSyncTransfer(address: String): Map.Entry<IBinder, SyncTransferInfo>? {
+        return synchronized(syncTransfers) {
+            syncTransfers.entries.firstOrNull { it.value.address == address }
         }
-        return null;
     }
 
-    private Map.Entry<IBinder, SyncInfo> findSync(int syncHandle) {
-        return mSyncs.entrySet().stream()
-                .filter(e -> e.getValue().id == syncHandle)
-                .findFirst()
-                .orElse(null);
+    private fun findSync(syncHandle: Int): Map.Entry<IBinder, SyncInfo>? {
+        return syncs.entries.firstOrNull { it.value.id == syncHandle }
     }
 
-    private Map.Entry<IBinder, SyncInfo> findMatchingSync(int advSid, String address) {
-        return mSyncs.entrySet().stream()
-                .filter(e -> e.getValue().advSid == advSid && e.getValue().address.equals(address))
-                .findFirst()
-                .orElse(null);
+    private fun findMatchingSync(advSid: Int, address: String): Map.Entry<IBinder, SyncInfo>? {
+        return syncs.entries.firstOrNull {
+            it.value.advSid == advSid && it.value.address == address
+        }
     }
 
-    private List<IPeriodicAdvertisingCallback> getAllCallbacks(int syncHandle) {
-        return mSyncs.values().stream()
-                .filter(v -> v.id == syncHandle)
-                .map(v -> v.callback)
-                .collect(Collectors.toList());
+    private fun getAllCallbacks(syncHandle: Int): List<IPeriodicAdvertisingCallback> {
+        return syncs.values.filter { it.id == syncHandle }.map { it.callback }
     }
 
-    private ActionOnDeathRecipient syncDeathRecipient(IPeriodicAdvertisingCallback callback) {
-        var message = "Unregistering advertising set for " + callback;
-        return new ActionOnDeathRecipient(TAG, message, () -> post(() -> stopSync(callback)));
+    private fun syncDeathRecipient(callback: IPeriodicAdvertisingCallback): ActionOnDeathRecipient {
+        val message = "Unregistering advertising set for $callback"
+        return ActionOnDeathRecipient(TAG, message) { post { stopSync(callback) } }
     }
 }
