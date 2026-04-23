@@ -53,25 +53,23 @@ using namespace bluetooth;
  *  Global data
  ****************************************************************************/
 
-#define AVRC_MAX_RCV_CTRL_EVT AVCT_BROWSE_UNCONG_IND_EVT
-
 #ifndef MAX
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
-static const uint8_t avrc_ctrl_event_map[] = {
-        AVRC_OPEN_IND_EVT,         /* AVCT_CONNECT_CFM_EVT */
-        AVRC_OPEN_IND_EVT,         /* AVCT_CONNECT_IND_EVT */
-        AVRC_CLOSE_IND_EVT,        /* AVCT_DISCONNECT_CFM_EVT */
-        AVRC_CLOSE_IND_EVT,        /* AVCT_DISCONNECT_IND_EVT */
-        AVRC_CONG_IND_EVT,         /* AVCT_CONG_IND_EVT */
-        AVRC_UNCONG_IND_EVT,       /* AVCT_UNCONG_IND_EVT */
-        AVRC_BROWSE_OPEN_IND_EVT,  /* AVCT_BROWSE_CONN_CFM_EVT   */
-        AVRC_BROWSE_OPEN_IND_EVT,  /* AVCT_BROWSE_CONN_IND_EVT   */
-        AVRC_BROWSE_CLOSE_IND_EVT, /* AVCT_BROWSE_DISCONN_CFM_EVT */
-        AVRC_BROWSE_CLOSE_IND_EVT, /* AVCT_BROWSE_DISCONN_IND_EVT */
-        AVRC_BROWSE_CONG_IND_EVT,  /* AVCT_BROWSE_CONG_IND_EVT    */
-        AVRC_BROWSE_UNCONG_IND_EVT /* AVCT_BROWSE_UNCONG_IND_EVT  */
+static const tAVRC_EVENT avrc_ctrl_event_map[] = {
+        AVRC_OPEN_IND_EVT,          // AVCT_CONNECT_CFM_EVT
+        AVRC_OPEN_IND_EVT,          // AVCT_CONNECT_IND_EVT
+        AVRC_CLOSE_IND_EVT,         // AVCT_DISCONNECT_CFM_EVT
+        AVRC_CLOSE_IND_EVT,         // AVCT_DISCONNECT_IND_EVT
+        AVRC_CONG_IND_EVT,          // AVCT_CONG_IND_EVT
+        AVRC_UNCONG_IND_EVT,        // AVCT_UNCONG_IND_EVT
+        AVRC_BROWSE_OPEN_IND_EVT,   // AVCT_BROWSE_CONN_CFM_EVT
+        AVRC_BROWSE_OPEN_IND_EVT,   // AVCT_BROWSE_CONN_IND_EVT
+        AVRC_BROWSE_CLOSE_IND_EVT,  // AVCT_BROWSE_DISCONN_CFM_EVT
+        AVRC_BROWSE_CLOSE_IND_EVT,  // AVCT_BROWSE_DISCONN_IND_EVT
+        AVRC_BROWSE_CONG_IND_EVT,   // AVCT_BROWSE_CONG_IND_EVT
+        AVRC_BROWSE_UNCONG_IND_EVT  // AVCT_BROWSE_UNCONG_IND_EVT
 };
 
 /* use this unused opcode to indication no need to call the callback function */
@@ -157,7 +155,7 @@ bool avrcp_target_absolute_volume_enabled() {
  *****************************************************************************/
 static void avrc_ctrl_cback(uint8_t handle, tAVCT_EVENT event, uint16_t result,
                             const RawAddress* peer_addr) {
-  uint8_t avrc_event;
+  tAVRC_EVENT avrc_event;
 
   if (event <= AVCT_EVENT_MAX && avrc_cb.ccb[handle].ctrl_cback) {
     avrc_event = avrc_ctrl_event_map[event];

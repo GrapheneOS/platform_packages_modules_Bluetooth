@@ -228,7 +228,7 @@ static void bta_av_avrc_sdp_cback(tSDP_STATUS /* status */) {
  * Returns          void
  *
  ******************************************************************************/
-static void bta_av_rc_ctrl_cback(uint8_t handle, uint8_t event, uint16_t /* result */,
+static void bta_av_rc_ctrl_cback(uint8_t handle, tAVRC_EVENT event, uint16_t /* result */,
                                  const RawAddress* peer_addr) {
   uint16_t msg_event = 0;
 
@@ -246,7 +246,7 @@ static void bta_av_rc_ctrl_cback(uint8_t handle, uint8_t event, uint16_t /* resu
     return;
   }
 
-  log::debug("handle: {} event=0x{:x}", handle, event);
+  log::debug("handle: {} event={}", handle, event);
   if (event == AVRC_OPEN_IND_EVT) {
     /* save handle of opened connection
     bta_av_cb.rc_handle = handle;*/

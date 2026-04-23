@@ -25,10 +25,14 @@
 #define AVRC_API_H
 
 #include <base/functional/callback.h>
+#include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 
 #include <cstdint>
+#include <format>
+#include <string>
 
+#include "include/macros.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/avrc_defs.h"
 #include "stack/include/bt_hdr.h"
@@ -65,47 +69,39 @@
 /* If conflict, allow the other side to succeed  */
 #define AVRC_CT_PASSIVE 4
 
-/* AVRC CTRL events */
-/* AVRC_OPEN_IND_EVT event is sent when the connection is successfully opened.
- * This eventis sent in response to an AVRC_Open(). */
-#define AVRC_OPEN_IND_EVT 0
+enum tAVRC_EVENT : uint8_t {
+  AVRC_OPEN_IND_EVT = 0,          /* Connection successfully opened */
+  AVRC_CLOSE_IND_EVT = 1,         /* Connection closed */
+  AVRC_CONG_IND_EVT = 2,          /* AVCTP congested */
+  AVRC_UNCONG_IND_EVT = 3,        /* AVCTP uncongested */
+  AVRC_BROWSE_OPEN_IND_EVT = 4,   /* Browse channel successfully opened */
+  AVRC_BROWSE_CLOSE_IND_EVT = 5,  /* Browse channel closed */
+  AVRC_BROWSE_CONG_IND_EVT = 6,   /* AVCTP browse channel congested */
+  AVRC_BROWSE_UNCONG_IND_EVT = 7, /* AVCTP browse channel uncongested */
+  AVRC_CMD_TIMEOUT_EVT = 8,       /* Timeout waiting for AVRC command response */
+};
 
-/* AVRC_CLOSE_IND_EVT event is sent when a connection is closed.
- * This event can result from a call to AVRC_Close() or when the peer closes
- * the connection.  It is also sent when a connection attempted through
- * AVRC_Open() fails. */
-#define AVRC_CLOSE_IND_EVT 1
+inline std::string avrc_event_text(const tAVRC_EVENT& event) {
+  switch (event) {
+    CASE_RETURN_TEXT(AVRC_OPEN_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CLOSE_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_UNCONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_OPEN_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_CLOSE_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_CONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_BROWSE_UNCONG_IND_EVT);
+    CASE_RETURN_TEXT(AVRC_CMD_TIMEOUT_EVT);
+    default:
+      break;
+  }
+  RETURN_UNKNOWN_TYPE_STRING(tAVRC_EVENT, event);
+}
 
-/* AVRC_CONG_IND_EVT event indicates that AVCTP is congested and cannot send
- * any more messages. */
-#define AVRC_CONG_IND_EVT 2
-
-/* AVRC_UNCONG_IND_EVT event indicates that AVCTP is uncongested and ready to
- * send messages. */
-#define AVRC_UNCONG_IND_EVT 3
-
-/* AVRC_BROWSE_OPEN_IND_EVT event is sent when the browse channel is
- * successfully opened.
- * This eventis sent in response to an AVRC_Open() or AVRC_OpenBrowse() . */
-#define AVRC_BROWSE_OPEN_IND_EVT 4
-
-/* AVRC_BROWSE_CLOSE_IND_EVT event is sent when a browse channel is closed.
- * This event can result from a call to AVRC_Close(), AVRC_CloseBrowse() or
- * when the peer closes the connection.  It is also sent when a connection
- * attempted through AVRC_OpenBrowse() fails. */
-#define AVRC_BROWSE_CLOSE_IND_EVT 5
-
-/* AVRC_BROWSE_CONG_IND_EVT event indicates that AVCTP browse channel is
- * congested and cannot send any more messages. */
-#define AVRC_BROWSE_CONG_IND_EVT 6
-
-/* AVRC_BROWSE_UNCONG_IND_EVT event indicates that AVCTP browse channel is
- * uncongested and ready to send messages. */
-#define AVRC_BROWSE_UNCONG_IND_EVT 7
-
-/* AVRC_CMD_TIMEOUT_EVT event indicates timeout waiting for AVRC command
- * response from the peer */
-#define AVRC_CMD_TIMEOUT_EVT 8
+namespace std {
+template <>
+struct formatter<tAVRC_EVENT> : string_formatter<tAVRC_EVENT, avrc_event_text> {};
+}  // namespace std
 
 /* Configurable avrcp version key and constant values */
 #ifndef AVRC_VERSION_PROPERTY
@@ -198,7 +194,7 @@ using tAVRC_FIND_CBACK = base::Callback<void(tSDP_STATUS status)>;
 
 /* This is the control callback function.  This function passes events
  * listed in Table 20 to the application. */
-using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, uint8_t event, uint16_t result,
+using tAVRC_CTRL_CBACK = base::Callback<void(uint8_t handle, tAVRC_EVENT event, uint16_t result,
                                              const RawAddress* peer_addr)>;
 
 /* This is the message callback function.  It is executed when AVCTP has

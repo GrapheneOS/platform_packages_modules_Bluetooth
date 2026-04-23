@@ -271,7 +271,7 @@ bool ConnectionHandler::AvrcpConnect(bool initiator, const RawAddress& bdaddr) {
   return status == AVRC_SUCCESS;
 }
 
-void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+void ConnectionHandler::InitiatorControlCb(uint8_t handle, tAVRC_EVENT event, uint16_t result,
                                            const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
@@ -367,7 +367,7 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
   }
 }
 
-void ConnectionHandler::AcceptorControlCb(uint8_t handle, uint8_t event, uint16_t result,
+void ConnectionHandler::AcceptorControlCb(uint8_t handle, tAVRC_EVENT event, uint16_t result,
                                           const RawAddress* peer_addr) {
   DCHECK(!connection_cb_.is_null());
 
