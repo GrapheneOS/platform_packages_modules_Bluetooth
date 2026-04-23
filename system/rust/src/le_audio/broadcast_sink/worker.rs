@@ -30,7 +30,7 @@ use crate::le_audio::broadcast_sink::state_machine::{
 };
 use crate::le_audio::broadcast_sink::traits::{BroadcastSinkBackend, Error, Result};
 use crate::le_audio::codec::stream_handler::{DataPathControl, StreamHandler, run_data_path_task};
-use crate::le_audio::iso_manager::traits::{BigSync, IsoManager};
+use crate::le_audio::iso_manager::traits::{BigSync, IsoDataStream, IsoManager};
 use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
 use crate::le_audio::types as lea_types;
 
@@ -233,7 +233,6 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
         match event {
             StateMachineEvent::StreamingStarted {
                 broadcast_id,
-                bis_handles,
                 codec_id,
                 codec_config,
                 pcm_config,
@@ -241,15 +240,16 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 big_sync,
             } => {
                 info!("Starting data path for broadcast id: {broadcast_id}");
+
+                let bis_objects = big_sync
+                    .bis_connections()
+                    .into_iter()
+                    .map(|bis| (bis.conn_handle(), bis))
+                    .collect::<BTreeMap<_, _>>();
+                let bis_handles: Vec<_> = bis_objects.keys().copied().collect();
+
                 let hal_client = Box::new(SinkAudioHalClientImpl::new_broadcast());
                 let (control_sender, control_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
-
-                let bis_objects = bis_handles
-                    .iter()
-                    .filter_map(|&handle| {
-                        big_sync.get_bis_connection(handle).map(|bis| (handle, bis))
-                    })
-                    .collect::<BTreeMap<_, _>>();
 
                 let mut handler = StreamHandler::<
                     <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
@@ -268,7 +268,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     self.streams.tasks.insert(broadcast_id, task);
                     self.streams.controls.insert(broadcast_id, control_sender);
                 } else {
-                    error!("Failed to setup codecs for broadcast_id {broadcast_id}");
+                    error!(
+                        "StreamingStarted: Failed to setup codecs for broadcast_id {broadcast_id}"
+                    );
                 }
             }
             StateMachineEvent::StreamingStopped { broadcast_id } => {
@@ -312,7 +314,9 @@ mod test {
     use crate::le_audio::broadcast_sink::traits::{
         MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
     };
-    use crate::le_audio::iso_manager::traits::MockIsoManager;
+    use crate::le_audio::iso_manager::traits::{
+        IsoConnectionHandle, MockBigSync, MockBis, MockIsoManager,
+    };
     use crate::le_audio::periodic_advertising_sync::traits::MockPeriodicAdvertisingSyncManager;
 
     const TEST_TIMEOUT: Duration = Duration::from_millis(100);
@@ -729,5 +733,103 @@ mod test {
         // Assert
         let result = resp_receiver2.try_recv();
         expect_that!(result, not(ok(err(eq(&Error::UnknownBroadcastId(TEST_BROADCAST_ID))))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn streaming_stopped_is_safe_for_unknown_broadcast_id() {
+        // Verify that receiving a StreamingStopped event for an unregistered broadcast ID
+        // is handled safely as a no-op.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        // Act & Assert: Should not panic or return error.
+        worker
+            .handle_state_machine_event(StateMachineEvent::StreamingStopped {
+                broadcast_id: TEST_BROADCAST_ID,
+            })
+            .await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn streaming_stopped_cleans_up_active_registries() {
+        // Verify that receiving a StreamingStopped event for an active stream correctly
+        // removes its control and task entries from the internal registry.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+        let (control_sender, _control_receiver) = mpsc::channel(1);
+        let mock_task = tokio::spawn(async {});
+        worker.streams.controls.insert(TEST_BROADCAST_ID, control_sender);
+        worker.streams.tasks.insert(TEST_BROADCAST_ID, mock_task);
+
+        // Act
+        worker
+            .handle_state_machine_event(StateMachineEvent::StreamingStopped {
+                broadcast_id: TEST_BROADCAST_ID,
+            })
+            .await;
+
+        // Assert
+        expect_that!(worker.streams.controls.contains_key(&TEST_BROADCAST_ID), is_false());
+        expect_that!(worker.streams.tasks.contains_key(&TEST_BROADCAST_ID), is_false());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn streaming_started_registers_active_data_path() {
+        // Verify that receiving a StreamingStarted event correctly initializes the data path
+        // and registers the task and control handles in the registry.
+
+        // Arrange
+        let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
+        let mut worker = Worker::<MockBroadcastSinkBackend>::new(
+            msg_receiver,
+            Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default())),
+            Arc::new(MockIsoManager::default()),
+            Arc::new(MockPeriodicAdvertisingSyncManager::default()),
+        );
+
+        let mut mock_big_sync = MockBigSync::new();
+        let mut mock_bis = MockBis::new();
+        mock_bis.expect_conn_handle().return_const(IsoConnectionHandle::from_masked(1));
+        mock_big_sync.expect_bis_connections().return_once(move || vec![mock_bis]);
+
+        let codec_config = lea_types::LeAudioCodecConfiguration {
+            num_channels: 1,
+            sample_rate: lea_types::SamplingFrequency::Hz16000,
+            bits_per_sample: lea_types::BitsPerSample::Bits16,
+            data_interval: Duration::from_millis(10),
+        };
+
+        let event = StateMachineEvent::StreamingStarted {
+            broadcast_id: TEST_BROADCAST_ID,
+            codec_id: lea_types::LE_AUDIO_CODEC_ID_LC3,
+            codec_config: codec_config.clone(),
+            pcm_config: codec_config,
+            octets_per_frame: 40,
+            big_sync: mock_big_sync,
+        };
+
+        // Act
+        worker.handle_state_machine_event(event).await;
+
+        // Assert
+        expect_that!(worker.streams.controls.contains_key(&TEST_BROADCAST_ID), is_true());
+        expect_that!(worker.streams.tasks.contains_key(&TEST_BROADCAST_ID), is_true());
     }
 }

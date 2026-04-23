@@ -90,7 +90,6 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
 pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
     StreamingStarted {
         broadcast_id: lea_types::BroadcastId,
-        bis_handles: Vec<IsoConnectionHandle>,
         codec_id: CodecId,
         codec_config: lea_types::LeAudioCodecConfiguration,
         pcm_config: lea_types::LeAudioCodecConfiguration,
@@ -817,10 +816,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
-        let (bis_handles, big_sync) = (
-            big_sync_data.established_conn_handles.iter().copied().collect::<Vec<_>>(),
-            big_sync_data.big_sync.clone(),
-        );
+        let big_sync = big_sync_data.big_sync.clone();
 
         let context = self.context.clone();
         let mut monitor = ManagedTask::default();
@@ -845,7 +841,6 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             .event_sender
             .send(StateMachineEvent::StreamingStarted {
                 broadcast_id: self.context.broadcast_id,
-                bis_handles,
                 codec_id: big_sync_data.config.data_path_configuration.get_logical_codec_id(),
                 codec_config: codec_config.clone(),
                 pcm_config: codec_config,
