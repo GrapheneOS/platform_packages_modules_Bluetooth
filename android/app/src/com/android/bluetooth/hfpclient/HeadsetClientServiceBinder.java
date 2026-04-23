@@ -275,7 +275,8 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
         if (service == null) {
             return null;
         }
-        return HeadsetClientService.toLegacyCall(service.dial(device, number));
+        HfpClientCall call = service.dial(device, number);
+        return (call != null ? call.toLegacyCall() : null);
     }
 
     @Override
@@ -289,7 +290,7 @@ class HeadsetClientServiceBinder extends IBluetoothHeadsetClient.Stub
 
         List<HfpClientCall> calls = service.getCurrentCalls(device);
         for (HfpClientCall call : calls) {
-            currentCalls.add(HeadsetClientService.toLegacyCall(call));
+            currentCalls.add(call.toLegacyCall());
         }
         return currentCalls;
     }

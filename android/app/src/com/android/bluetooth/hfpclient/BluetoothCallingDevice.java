@@ -227,14 +227,14 @@ class BluetoothCallingDevice {
     synchronized void handleCall(HfpClientCall call) {
         debug("handleCall(call=" + call + ")");
 
-        BluetoothConnection connection = mConnections.get(call.getUUID());
+        BluetoothConnection connection = mConnections.get(call.getUuid());
 
         // We need to have special handling for calls that mysteriously convert from
         // DISCONNECTING -> ACTIVE/INCOMING state. This can happen for PTS (b/31159015).
         // We terminate the previous call and create a new one here.
         if (connection != null && isDisconnectingToActive(connection, call)) {
             connection.close(DisconnectCause.ERROR);
-            mConnections.remove(call.getUUID());
+            mConnections.remove(call.getUuid());
             connection = null;
         }
 
@@ -251,26 +251,26 @@ class BluetoothCallingDevice {
             // (represented as unknown call in telecom since). Since HfpClientCall is a
             // parcelable we simply pack the entire object in there.
             Bundle b = new Bundle();
-            if (call.getState() == HfpClientCall.CALL_STATE_DIALING
-                    || call.getState() == HfpClientCall.CALL_STATE_ALERTING
-                    || call.getState() == HfpClientCall.CALL_STATE_ACTIVE
-                    || call.getState() == HfpClientCall.CALL_STATE_HELD) {
+            if (call.getState() == HfpClientCall.State.DIALING
+                    || call.getState() == HfpClientCall.State.ALERTING
+                    || call.getState() == HfpClientCall.State.ACTIVE
+                    || call.getState() == HfpClientCall.State.HELD) {
                 // This is an outgoing call. Even if it is an active call we do not have a way of
                 // putting that parcelable in a separate field.
                 b.putParcelable(
-                        TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                        TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
                 mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
-            } else if (call.getState() == HfpClientCall.CALL_STATE_INCOMING
-                    || call.getState() == HfpClientCall.CALL_STATE_WAITING) {
+            } else if (call.getState() == HfpClientCall.State.INCOMING
+                    || call.getState() == HfpClientCall.State.WAITING) {
                 // This is an incoming call.
                 b.putParcelable(
-                        TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                        TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
                 b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, call.isInBandRing());
                 mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
             }
-        } else if (call.getState() == HfpClientCall.CALL_STATE_TERMINATED) {
+        } else if (call.getState() == HfpClientCall.State.TERMINATED) {
             debug("Removing call " + call);
-            mConnections.remove(call.getUUID());
+            mConnections.remove(call.getUuid());
         }
 
         updateConferenceableConnections();
@@ -294,7 +294,7 @@ class BluetoothCallingDevice {
         debug("prevConn " + prevConn.isClosing() + " new call " + newCall.getState());
         if (prevConn.isClosing()
                 && prevConn.getCall().getState() != newCall.getState()
-                && newCall.getState() != HfpClientCall.CALL_STATE_TERMINATED) {
+                && newCall.getState() != HfpClientCall.State.TERMINATED) {
             return true;
         }
         return false;

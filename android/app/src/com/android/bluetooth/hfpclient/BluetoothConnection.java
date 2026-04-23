@@ -41,7 +41,7 @@ class BluetoothConnection extends Connection {
     private final HeadsetClientServiceInterface mServiceInterface;
     private HfpClientCall mCurrentCall;
 
-    private int mPreviousCallState = -1;
+    private HfpClientCall.State mPreviousCallState = HfpClientCall.State.UNKNOWN;
     private boolean mClosed;
     private boolean mClosing = false;
     private boolean mLocalDisconnect;
@@ -103,7 +103,7 @@ class BluetoothConnection extends Connection {
     }
 
     UUID getUUID() {
-        return mCurrentCall.getUUID();
+        return mCurrentCall.getUuid();
     }
 
     void onAdded() {
@@ -117,7 +117,7 @@ class BluetoothConnection extends Connection {
     boolean inConference() {
         return mAdded
                 && mCurrentCall != null
-                && mCurrentCall.isMultiParty()
+                && mCurrentCall.isMultiparty()
                 && getState() != Connection.STATE_DISCONNECTED;
     }
 
@@ -136,30 +136,27 @@ class BluetoothConnection extends Connection {
 
     void handleCallChanged() {
         BluetoothConference conference = (BluetoothConference) getConference();
-        int state = mCurrentCall.getState();
+        HfpClientCall.State state = mCurrentCall.getState();
 
         debug("Got call state change to " + state);
         switch (state) {
-            case HfpClientCall.CALL_STATE_ACTIVE -> {
+            case HfpClientCall.State.ACTIVE -> {
                 setActive();
                 if (conference != null) {
                     conference.setActive();
                 }
             }
-            case HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD,
-                    HfpClientCall.CALL_STATE_HELD -> {
+            case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD, HfpClientCall.State.HELD -> {
                 setOnHold();
                 if (conference != null) {
                     conference.setOnHold();
                 }
             }
-            case HfpClientCall.CALL_STATE_DIALING, HfpClientCall.CALL_STATE_ALERTING ->
-                    setDialing();
-            case HfpClientCall.CALL_STATE_INCOMING, HfpClientCall.CALL_STATE_WAITING ->
-                    setRinging();
-            case HfpClientCall.CALL_STATE_TERMINATED -> {
-                if (mPreviousCallState == HfpClientCall.CALL_STATE_INCOMING
-                        || mPreviousCallState == HfpClientCall.CALL_STATE_WAITING) {
+            case HfpClientCall.State.DIALING, HfpClientCall.State.ALERTING -> setDialing();
+            case HfpClientCall.State.INCOMING, HfpClientCall.State.WAITING -> setRinging();
+            case HfpClientCall.State.TERMINATED -> {
+                if (mPreviousCallState == HfpClientCall.State.INCOMING
+                        || mPreviousCallState == HfpClientCall.State.WAITING) {
                     close(DisconnectCause.MISSED);
                 } else if (mLocalDisconnect) {
                     close(DisconnectCause.LOCAL);

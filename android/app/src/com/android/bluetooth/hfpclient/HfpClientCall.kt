@@ -14,243 +14,96 @@
  * limitations under the License.
  */
 
-package com.android.bluetooth.hfpclient;
+package com.android.bluetooth.hfpclient
 
-import android.bluetooth.BluetoothDevice;
-import android.os.SystemClock;
-
-import java.util.UUID;
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadsetClientCall
+import android.os.SystemClock
+import java.util.UUID
 
 /** This class represents a single call, its state and properties. */
-public final class HfpClientCall {
+class HfpClientCall(
+    val device: BluetoothDevice,
+    var id: Int,
+    var state: State,
+    var number: String,
+    var isMultiparty: Boolean,
+    val isOutgoing: Boolean,
+    val isInBandRing: Boolean,
+) {
 
-    /* Call state */
+    // ---------------------------------------------------------------------------------------------
+    // Data Classes
+    // ---------------------------------------------------------------------------------------------
 
-    /** Call is active. */
-    public static final int CALL_STATE_ACTIVE = 0;
+    /* The available states for a call */
+    enum class State {
+        /** A valid state for this call has not been set or received */
+        UNKNOWN,
 
-    /** Call is in held state. */
-    public static final int CALL_STATE_HELD = 1;
+        /** Call is active. */
+        ACTIVE,
 
-    /** Outgoing call that is being dialed right now. */
-    public static final int CALL_STATE_DIALING = 2;
+        /** Call is in held state. */
+        HELD,
 
-    /** Outgoing call that remote party has already been alerted about. */
-    public static final int CALL_STATE_ALERTING = 3;
+        /** Outgoing call that is being dialed right now. */
+        DIALING,
 
-    /** Incoming call that can be accepted or rejected. */
-    public static final int CALL_STATE_INCOMING = 4;
+        /** Outgoing call that remote party has already been alerted about. */
+        ALERTING,
 
-    /** Waiting call state when there is already an active call. */
-    public static final int CALL_STATE_WAITING = 5;
+        /** Incoming call that can be accepted or rejected. */
+        INCOMING,
 
-    /**
-     * Call that has been held by response and hold (see Bluetooth specification for further
-     * references).
-     */
-    public static final int CALL_STATE_HELD_BY_RESPONSE_AND_HOLD = 6;
+        /** Waiting call state when there is already an active call. */
+        WAITING,
 
-    /** Call that has been already terminated and should not be referenced as a valid call. */
-    public static final int CALL_STATE_TERMINATED = 7;
+        /** Call that has been held by response and hold (see Bluetooth spec for further info */
+        HELD_BY_RESPONSE_AND_HOLD,
 
-    private final BluetoothDevice mDevice;
-    private int mId;
-    private int mState;
-    private String mNumber;
-    private boolean mMultiParty;
-    private final boolean mOutgoing;
-    private final UUID mUUID;
-    private final long mCreationElapsedMilli;
-    private final boolean mInBandRing;
-
-    public HfpClientCall(
-            BluetoothDevice device,
-            int id,
-            int state,
-            String number,
-            boolean multiParty,
-            boolean outgoing,
-            boolean inBandRing) {
-        this(device, id, UUID.randomUUID(), state, number, multiParty, outgoing, inBandRing);
+        /** Call that has been already terminated and should not be referenced as a valid call. */
+        TERMINATED,
     }
 
-    private HfpClientCall(
-            BluetoothDevice device,
-            int id,
-            UUID uuid,
-            int state,
-            String number,
-            boolean multiParty,
-            boolean outgoing,
-            boolean inBandRing) {
-        mDevice = device;
-        mId = id;
-        mUUID = uuid;
-        mState = state;
-        mNumber = number != null ? number : "";
-        mMultiParty = multiParty;
-        mOutgoing = outgoing;
-        mInBandRing = inBandRing;
-        mCreationElapsedMilli = SystemClock.elapsedRealtime();
+    // ---------------------------------------------------------------------------------------------
+    // Call Metadata
+    // ---------------------------------------------------------------------------------------------
+
+    val uuid: UUID = UUID.randomUUID()
+    val creationElapsedMilli: Long = SystemClock.elapsedRealtime()
+
+    // ---------------------------------------------------------------------------------------------
+    // Utilities
+    // ---------------------------------------------------------------------------------------------
+
+    fun toLegacyCall(): BluetoothHeadsetClientCall {
+        val hfpState =
+            when (state) {
+                HfpClientCall.State.ACTIVE -> BluetoothHeadsetClientCall.CALL_STATE_ACTIVE
+                HfpClientCall.State.HELD -> BluetoothHeadsetClientCall.CALL_STATE_HELD
+                HfpClientCall.State.DIALING -> BluetoothHeadsetClientCall.CALL_STATE_DIALING
+                HfpClientCall.State.ALERTING -> BluetoothHeadsetClientCall.CALL_STATE_ALERTING
+                HfpClientCall.State.INCOMING -> BluetoothHeadsetClientCall.CALL_STATE_INCOMING
+                HfpClientCall.State.WAITING -> BluetoothHeadsetClientCall.CALL_STATE_WAITING
+                HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD ->
+                    BluetoothHeadsetClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD
+                HfpClientCall.State.TERMINATED -> BluetoothHeadsetClientCall.CALL_STATE_TERMINATED
+                else -> BluetoothHeadsetClientCall.CALL_STATE_TERMINATED
+            }
+        return BluetoothHeadsetClientCall(
+            device,
+            id,
+            uuid,
+            hfpState,
+            number,
+            isMultiparty,
+            isOutgoing,
+            isInBandRing,
+        )
     }
 
-    // -------------------------------------------------------------------------------------------//
-    // CALL STATE                                                                                 //
-    // -------------------------------------------------------------------------------------------//
-
-    /**
-     * Gets call's device.
-     *
-     * @return call device.
-     */
-    public BluetoothDevice getDevice() {
-        return mDevice;
-    }
-
-    /**
-     * Sets call's Id.
-     */
-    public void setId(int id) {
-        mId = id;
-    }
-
-    /**
-     * Gets call's Id.
-     *
-     * @return call id.
-     */
-    public int getId() {
-        return mId;
-    }
-
-    /**
-     * Gets call's UUID.
-     *
-     * @return call uuid
-     */
-    public UUID getUUID() {
-        return mUUID;
-    }
-
-    /**
-     * Sets call's state.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param state new call state.
-     */
-    public void setState(int state) {
-        mState = state;
-    }
-
-    /**
-     * Gets call's current state.
-     *
-     * @return state of this particular phone call.
-     */
-    public int getState() {
-        return mState;
-    }
-
-    /**
-     * Sets call's number.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param number String representing phone number.
-     */
-    public void setNumber(String number) {
-        mNumber = number;
-    }
-
-    /**
-     * Gets call's number.
-     *
-     * @return string representing phone number.
-     */
-    public String getNumber() {
-        return mNumber;
-    }
-
-    /**
-     * Sets this call as multi party call.
-     *
-     * <p>Note: This is an internal function and shouldn't be exposed
-     *
-     * @param multiParty if <code>true</code> sets this call as a part of multi party conference.
-     */
-    public void setMultiParty(boolean multiParty) {
-        mMultiParty = multiParty;
-    }
-
-    /**
-     * Checks if call is an active call in a conference mode (aka multi party).
-     *
-     * @return <code>true</code> if call is a multi party call, <code>false</code> otherwise.
-     */
-    public boolean isMultiParty() {
-        return mMultiParty;
-    }
-
-    /**
-     * Gets call's creation time in millis since epoch.
-     *
-     * @return long representing the creation time.
-     */
-    public long getCreationElapsedMilli() {
-        return mCreationElapsedMilli;
-    }
-
-    /**
-     * Checks if this call is an outgoing call.
-     *
-     * @return <code>true</code> if its outgoing call, <code>false</code> otherwise.
-     */
-    public boolean isOutgoing() {
-        return mOutgoing;
-    }
-
-    /**
-     * Checks if the ringtone will be generated by the connected phone
-     *
-     * @return <code>true</code> if in band ring is enabled, <code>false</code> otherwise.
-     */
-    public boolean isInBandRing() {
-        return mInBandRing;
-    }
-
-    // -------------------------------------------------------------------------------------------//
-    // UTILITIES AND DEBUG                                                                        //
-    // -------------------------------------------------------------------------------------------//
-
-    /**
-     * Generate a log string for this call
-     *
-     * @return log string
-     */
-    @Override
-    public String toString() {
-        return "HfpClientCall{"
-                + ("mDevice: " + mDevice)
-                + (", mId: " + mId)
-                + (", mUUID: " + mUUID)
-                + (", mState: "
-                        + switch (mState) {
-                            case CALL_STATE_ACTIVE -> "ACTIVE";
-                            case CALL_STATE_HELD -> "HELD";
-                            case CALL_STATE_DIALING -> "DIALING";
-                            case CALL_STATE_ALERTING -> "ALERTING";
-                            case CALL_STATE_INCOMING -> "INCOMING";
-                            case CALL_STATE_WAITING -> "WAITING";
-                            case CALL_STATE_HELD_BY_RESPONSE_AND_HOLD ->
-                                    "HELD_BY_RESPONSE_AND_HOLD";
-                            case CALL_STATE_TERMINATED -> "TERMINATED";
-                            default -> mState;
-                        })
-                + (", mNumber: " + mNumber)
-                + (", mMultiParty: " + mMultiParty)
-                + (", mOutgoing: " + mOutgoing)
-                + (", mInBandRing: " + mInBandRing)
-                + "}";
+    override fun toString(): String {
+        return "HfpClientCall(device=$device, id=$id, uuid=$uuid, state=$state, number=$number, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=$isInBandRing)"
     }
 }

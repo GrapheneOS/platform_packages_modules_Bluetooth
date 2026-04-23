@@ -70,7 +70,7 @@ public class HeadsetClientServiceInterface {
     }
 
     public boolean terminateCall(BluetoothDevice device, HfpClientCall call) {
-        var uuid = call != null ? call.getUUID() : null;
+        var uuid = call != null ? call.getUuid() : null;
         return withHeadsetClient(hC -> hC.terminateCall(device, uuid), false);
     }
 

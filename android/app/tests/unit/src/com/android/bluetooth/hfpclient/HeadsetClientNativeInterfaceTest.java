@@ -213,7 +213,7 @@ public class HeadsetClientNativeInterfaceTest {
     public void onCurrentCalls() {
         int index = 2;
         int dir = HeadsetClientHalConstants.CALL_DIRECTION_OUTGOING;
-        int state = HfpClientCall.CALL_STATE_WAITING;
+        int state = HeadsetClientHalConstants.CALL_STATE_WAITING;
         int mparty = HeadsetClientHalConstants.CALL_MPTY_TYPE_MULTI;
         String number = "000-000-0000";
         mNativeInterface.onCurrentCalls(index, dir, state, mparty, number, TEST_DEVICE_ADDRESS);

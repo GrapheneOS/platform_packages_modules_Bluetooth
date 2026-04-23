@@ -63,9 +63,9 @@ public class HeadsetClientServiceInterfaceTest {
             new HfpClientCall(
                     mDevice,
                     /* id= */ 0,
-                    HfpClientCall.CALL_STATE_ACTIVE,
+                    HfpClientCall.State.ACTIVE,
                     /* number= */ TEST_NUMBER,
-                    /* multiParty= */ false,
+                    /* multiparty= */ false,
                     /* outgoing= */ false,
                     /* inBandRing= */ true);
 
@@ -120,9 +120,9 @@ public class HeadsetClientServiceInterfaceTest {
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isFalse();
         makeHeadsetClientServiceAvailable();
 
-        doReturn(true).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUUID());
+        doReturn(true).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUuid());
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isTrue();
-        doReturn(false).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUUID());
+        doReturn(false).when(mHeadsetClientService).terminateCall(mDevice, mTestCall.getUuid());
         assertThat(mServiceInterface.terminateCall(mDevice, mTestCall)).isFalse();
     }
 

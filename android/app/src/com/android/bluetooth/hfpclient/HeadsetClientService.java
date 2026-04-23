@@ -26,7 +26,6 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothHeadsetClientCall;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.BluetoothSinkAudioPolicy;
 import android.bluetooth.BluetoothStatusCodes;
@@ -241,23 +240,6 @@ public class HeadsetClientService extends ConnectableProfile {
                     }
                 }
             };
-
-    /**
-     * Convert {@code HfpClientCall} to legacy {@code BluetoothHeadsetClientCall} still used by some
-     * clients.
-     */
-    static BluetoothHeadsetClientCall toLegacyCall(HfpClientCall call) {
-        if (call == null) return null;
-        return new BluetoothHeadsetClientCall(
-                call.getDevice(),
-                call.getId(),
-                call.getUUID(),
-                call.getState(),
-                call.getNumber(),
-                call.isMultiParty(),
-                call.isOutgoing(),
-                call.isInBandRing());
-    }
 
     @Override
     public boolean connect(BluetoothDevice device) {

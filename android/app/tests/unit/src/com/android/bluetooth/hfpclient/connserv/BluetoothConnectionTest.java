@@ -74,9 +74,9 @@ public class BluetoothConnectionTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
     }
@@ -87,7 +87,7 @@ public class BluetoothConnectionTest {
 
         assertThat(mBluetoothConnection.getCall()).isEqualTo(mCall);
         assertThat(mBluetoothConnection.getDevice()).isEqualTo(mDevice);
-        assertThat(mBluetoothConnection.getUUID()).isEqualTo(mCall.getUUID());
+        assertThat(mBluetoothConnection.getUUID()).isEqualTo(mCall.getUuid());
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_ACTIVE);
         assertThat(mBluetoothConnection.getAudioModeIsVoip()).isFalse();
         assertThat(mBluetoothConnection.getAddress())
@@ -112,7 +112,7 @@ public class BluetoothConnectionTest {
 
         assertThat(mBluetoothConnection.getCall()).isEqualTo(mCall);
         assertThat(mBluetoothConnection.getDevice()).isEqualTo(mDevice);
-        assertThat(mBluetoothConnection.getUUID()).isEqualTo(mCall.getUUID());
+        assertThat(mBluetoothConnection.getUUID()).isEqualTo(mCall.getUuid());
         assertThat(mBluetoothConnection.getExtras()).isNull();
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DIALING);
         assertThat(mBluetoothConnection.getAudioModeIsVoip()).isFalse();
@@ -140,9 +140,9 @@ public class BluetoothConnectionTest {
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         TEST_NUMBER,
-                                        /* multiParty= */ false,
+                                        /* multiparty= */ false,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();
@@ -154,9 +154,9 @@ public class BluetoothConnectionTest {
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         TEST_NUMBER,
-                                        /* multiParty= */ false,
+                                        /* multiparty= */ false,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();
@@ -166,16 +166,16 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void multiPartyCallOnAddedNotDisconnected_isInConference() {
+    public void multipartyCallOnAddedNotDisconnected_isInConference() {
         mBluetoothConnection =
                 createBluetoothConnectionWithExistingCall()
                         .setCall(
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         "444-555-6666",
-                                        /* multiParty= */ true,
+                                        /* multiparty= */ true,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();
@@ -193,16 +193,16 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void multiPartyCallNotAddedNotDisconnected_notInConference() {
+    public void multipartyCallNotAddedNotDisconnected_notInConference() {
         mBluetoothConnection =
                 createBluetoothConnectionWithExistingCall()
                         .setCall(
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         "444-555-6666",
-                                        /* multiParty= */ true,
+                                        /* multiparty= */ true,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();
@@ -211,16 +211,16 @@ public class BluetoothConnectionTest {
     }
 
     @Test
-    public void multiPartyCallOnAddedDisconnected_notInConference() {
+    public void multipartyCallOnAddedDisconnected_notInConference() {
         mBluetoothConnection =
                 createBluetoothConnectionWithExistingCall()
                         .setCall(
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         "444-555-6666",
-                                        /* multiParty= */ true,
+                                        /* multiparty= */ true,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();
@@ -248,9 +248,9 @@ public class BluetoothConnectionTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         TEST_NUMBER_2,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         mBluetoothConnection.updateCall(newCall);
@@ -261,7 +261,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_active() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_ACTIVE);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.ACTIVE);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_ACTIVE);
@@ -272,7 +272,7 @@ public class BluetoothConnectionTest {
         mBluetoothConnection = spy(createBluetoothConnectionWithExistingCall().build());
         BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_ACTIVE);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.ACTIVE);
         mBluetoothConnection.handleCallChanged();
 
         verify(mockConference).setActive();
@@ -281,7 +281,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_heldByResponseAndHold() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_HOLDING);
@@ -293,7 +293,7 @@ public class BluetoothConnectionTest {
         BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
 
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD);
         mBluetoothConnection.handleCallChanged();
 
         verify(mockConference).setOnHold();
@@ -302,7 +302,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_held() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.HELD);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_HOLDING);
@@ -314,7 +314,7 @@ public class BluetoothConnectionTest {
         BluetoothConference mockConference = mock(BluetoothConference.class);
         doReturn(mockConference).when(mBluetoothConnection).getConference();
 
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_HELD);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.HELD);
         mBluetoothConnection.handleCallChanged();
 
         verify(mockConference).setOnHold();
@@ -323,7 +323,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_dialing() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_DIALING);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.DIALING);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DIALING);
@@ -332,7 +332,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_alerting() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_ALERTING);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.ALERTING);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DIALING);
@@ -341,7 +341,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_incoming() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_INCOMING);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.INCOMING);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_RINGING);
@@ -350,7 +350,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_waiting() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_WAITING);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.WAITING);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_RINGING);
@@ -360,10 +360,10 @@ public class BluetoothConnectionTest {
     public void handleCallChanged_terminated_missedDisconnect() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
         // Allow previous call state to be set to CALL_STATE_WAITING
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_WAITING);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.WAITING);
         mBluetoothConnection.handleCallChanged();
 
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_TERMINATED);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.TERMINATED);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
@@ -377,7 +377,7 @@ public class BluetoothConnectionTest {
         // Set local disconnect variable to true
         mBluetoothConnection.onDisconnect();
 
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_TERMINATED);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.TERMINATED);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
@@ -388,7 +388,7 @@ public class BluetoothConnectionTest {
     @Test
     public void handleCallChanged_terminated_remoteDisconnect() {
         mBluetoothConnection = createBluetoothConnectionWithExistingCall().build();
-        mBluetoothConnection.getCall().setState(HfpClientCall.CALL_STATE_TERMINATED);
+        mBluetoothConnection.getCall().setState(HfpClientCall.State.TERMINATED);
         mBluetoothConnection.handleCallChanged();
 
         assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
@@ -468,9 +468,9 @@ public class BluetoothConnectionTest {
                                 new HfpClientCall(
                                         mDevice,
                                         /* id= */ 0,
-                                        HfpClientCall.CALL_STATE_ACTIVE,
+                                        HfpClientCall.State.ACTIVE,
                                         "444-555-6666",
-                                        /* multiParty= */ false,
+                                        /* multiparty= */ false,
                                         /* outgoing= */ false,
                                         /* inBandRing= */ true))
                         .build();

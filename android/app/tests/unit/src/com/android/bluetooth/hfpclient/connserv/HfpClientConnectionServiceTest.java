@@ -168,9 +168,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -178,7 +178,7 @@ public class HfpClientConnectionServiceTest {
                 mHfpClientConnectionService.getCallingDevice(mDevice);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
     }
 
     @Test
@@ -190,9 +190,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -201,14 +201,14 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
 
         // Re-add the same call. The collection should continue having a single call
         HfpClientConnectionService.onCallAdded(mDevice, call);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
     }
 
     @Test
@@ -220,9 +220,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call1);
@@ -231,23 +231,23 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call1.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call1.getUuid())).isTrue();
 
         // Add the second call.
         HfpClientCall call2 =
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 1,
-                        HfpClientCall.CALL_STATE_INCOMING,
+                        HfpClientCall.State.INCOMING,
                         /* number= */ TEST_NUMBER_2,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(2);
-        assertThat(callingDevice.getCalls().containsKey(call2.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call2.getUuid())).isTrue();
     }
 
     @Test
@@ -260,9 +260,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call1);
@@ -271,16 +271,16 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call1.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call1.getUuid())).isTrue();
 
         // Add the second call.
         HfpClientCall call2 =
                 new HfpClientCall(
                         mDevice2,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice2, call2);
@@ -289,7 +289,7 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice2).isNotNull();
         assertThat(callingDevice2.getDevice()).isEqualTo(mDevice2);
         assertThat(callingDevice2.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice2.getCalls().containsKey(call2.getUUID())).isTrue();
+        assertThat(callingDevice2.getCalls().containsKey(call2.getUuid())).isTrue();
     }
 
     @Test
@@ -301,9 +301,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -312,13 +312,13 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
 
         // Set state to terminated and remove call
-        call.setState(HfpClientCall.CALL_STATE_TERMINATED);
+        call.setState(HfpClientCall.State.TERMINATED);
         HfpClientConnectionService.onCallRemoved(mDevice, call);
         assertThat(callingDevice.getCalls().size()).isEqualTo(0);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isFalse();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isFalse();
     }
 
     @Test
@@ -330,9 +330,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -341,23 +341,23 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
 
         // Remove different call, first remains
         HfpClientCall call2 =
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 1,
-                        HfpClientCall.CALL_STATE_TERMINATED,
+                        HfpClientCall.State.TERMINATED,
                         /* number= */ TEST_NUMBER_2,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallRemoved(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
         assertThat(callingDevice.getCalls().size()).isEqualTo(1);
-        assertThat(callingDevice.getCalls().containsKey(call.getUUID())).isTrue();
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
     }
 
     @Test
@@ -369,9 +369,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 1,
-                        HfpClientCall.CALL_STATE_TERMINATED,
+                        HfpClientCall.State.TERMINATED,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallRemoved(mDevice, call);
@@ -387,9 +387,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_INCOMING,
+                        HfpClientCall.State.INCOMING,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -398,15 +398,15 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUuid());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
 
         // Update the call
-        call.setState(HfpClientCall.CALL_STATE_ACTIVE);
+        call.setState(HfpClientCall.State.ACTIVE);
         HfpClientConnectionService.onCallChanged(mDevice, call);
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_ACTIVE);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.ACTIVE);
     }
 
     @Test
@@ -418,9 +418,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_INCOMING,
+                        HfpClientCall.State.INCOMING,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -429,23 +429,23 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUuid());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
 
         // Update a different call. The first call's state should be the same.
         HfpClientCall call2 =
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 1,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER_2,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallChanged(mDevice, call2);
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
     }
 
     @Test
@@ -457,9 +457,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_INCOMING,
+                        HfpClientCall.State.INCOMING,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallAdded(mDevice, call);
@@ -468,23 +468,23 @@ public class HfpClientConnectionServiceTest {
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
 
-        BluetoothConnection connection = callingDevice.getCalls().get(call.getUUID());
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUuid());
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
 
         // Update a different call from an unknown device. First call's state should stay the same
         HfpClientCall call2 =
                 new HfpClientCall(
                         mDevice2,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         HfpClientConnectionService.onCallChanged(mDevice2, call2);
-        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.CALL_STATE_INCOMING);
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
     }
 
     @Test
@@ -512,15 +512,15 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
 
@@ -532,7 +532,7 @@ public class HfpClientConnectionServiceTest {
 
         assertThat(connection).isNotNull();
         assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUuid());
     }
 
     @Test
@@ -544,16 +544,16 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true);
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
         doReturn(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null))
@@ -566,7 +566,7 @@ public class HfpClientConnectionServiceTest {
 
         assertThat(connection).isNotNull();
         assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUuid());
     }
 
     @Test
@@ -578,15 +578,15 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
         doReturn(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null))
@@ -601,7 +601,7 @@ public class HfpClientConnectionServiceTest {
 
         assertThat(connection).isNotNull();
         assertThat(((BluetoothConnection) connection).getDevice()).isEqualTo(mDevice);
-        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUUID());
+        assertThat(((BluetoothConnection) connection).getUUID()).isEqualTo(call.getUuid());
     }
 
     @Test
@@ -614,15 +614,15 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
 
@@ -645,9 +645,9 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true);
 
@@ -655,7 +655,7 @@ public class HfpClientConnectionServiceTest {
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
         doReturn(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null))
@@ -679,15 +679,15 @@ public class HfpClientConnectionServiceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
-                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUUID()));
+                TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
         ConnectionRequest connectionRequest = mock(ConnectionRequest.class);
         doReturn(extras).when(connectionRequest).getExtras();
         doReturn(Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, null))

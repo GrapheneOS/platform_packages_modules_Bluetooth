@@ -99,9 +99,9 @@ public class BluetoothCallingDeviceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true));
         BluetoothConnection connection =
@@ -118,9 +118,9 @@ public class BluetoothCallingDeviceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         TEST_NUMBER,
-                        /* multiParty= */ false,
+                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true));
         BluetoothConnection connection =
@@ -143,9 +143,9 @@ public class BluetoothCallingDeviceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.CALL_STATE_ACTIVE,
+                        HfpClientCall.State.ACTIVE,
                         TEST_NUMBER,
-                        /* multiParty= */ true,
+                        /* multiparty= */ true,
                         /* outgoing= */ false,
                         /* inBandRing= */ true);
         setUpCall(call);
