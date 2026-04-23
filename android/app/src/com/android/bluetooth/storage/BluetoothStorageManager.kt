@@ -103,15 +103,14 @@ constructor(
     // This is only relevant to track most recently active devices.
     @Volatile private var currentConnectionCounter: Long = 0
 
-    private fun UserStorage.Builder.getExistingOrNewDeviceBuilder(
-        device: BluetoothDevice
-    ): Device.Builder {
-        return this.devicesMap[device.address]?.toBuilder()
+    private fun getExistingOrNewDevice(
+        devicesMap: Map<String, Device>,
+        existingDevice: BluetoothDevice,
+    ): Device {
+        return devicesMap[existingDevice.address]
             ?: run {
-                logEvent(device, "Creating new Metadata")
-                val newDevice = Device.newBuilder()
-                newDevice.connectionCounter = ++currentConnectionCounter
-                newDevice
+                logEvent(existingDevice, "Creating new Metadata")
+                device { connectionCounter = ++currentConnectionCounter }
             }
     }
 
@@ -150,13 +149,10 @@ constructor(
     private val currentStorage: UserStorage
         get() {
             val storage = runBlocking { dataStore.data.first() }
-            return storage
-                .toBuilder()
-                .apply {
-                    val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
-                    putAllDevices(cacheCopy)
-                }
-                .build()
+            return storage.copy {
+                val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
+                devices.putAll(cacheCopy)
+            }
         }
 
     // Eagerly launch a coroutine to trigger the DataStore's serializer. This will perform the
@@ -334,25 +330,24 @@ constructor(
         val voiceProfile = toVoiceProfile(bundle.getInt(AUDIO_MODE_DUPLEX))
 
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-
-            groupDevices.forEach { device ->
-                val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-                val leAudioBuilder = deviceBuilder.leAudioSettings.toBuilder()
-
-                if (mediaProfile != MediaProfile.UNKNOWN) {
-                    leAudioBuilder.preferredOutputProfile = mediaProfile
-                    logEvent(device, "preferred media profile is $mediaProfile")
+            storage.copy {
+                groupDevices.forEach { device ->
+                    val existingDevice = getExistingOrNewDevice(devices, device)
+                    val updatedDevice = existingDevice.copy {
+                        leAudioSettings = leAudioSettings.copy {
+                            if (mediaProfile != MediaProfile.UNKNOWN) {
+                                preferredOutputProfile = mediaProfile
+                                logEvent(device, "preferred media profile is $mediaProfile")
+                            }
+                            if (voiceProfile != VoiceProfile.UNKNOWN) {
+                                preferredInputProfile = voiceProfile
+                                logEvent(device, "preferred voice profile is $voiceProfile")
+                            }
+                        }
+                    }
+                    devices[device.address] = updatedDevice
                 }
-                if (voiceProfile != VoiceProfile.UNKNOWN) {
-                    leAudioBuilder.preferredInputProfile = voiceProfile
-                    logEvent(device, "preferred voice profile is $voiceProfile")
-                }
-
-                deviceBuilder.setLeAudioSettings(leAudioBuilder.build())
-                builder.putDevices(device.address, deviceBuilder.build())
             }
-            builder.build()
         }
     }
 
@@ -365,16 +360,14 @@ constructor(
     fun setActiveAudioPolicy(device: BluetoothDevice, value: Int) {
         val newPolicy = toActiveAudioPolicy(value)
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.leAudioSettings.toBuilder()
-            settingsBuilder.activeAudioPolicy = newPolicy
-
-            logEvent(device, "active audio policy to $newPolicy")
-
-            deviceBuilder.setLeAudioSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val existingDevice = getExistingOrNewDevice(devices, device)
+                val updatedDevice = existingDevice.copy {
+                    leAudioSettings = leAudioSettings.copy { activeAudioPolicy = newPolicy }
+                }
+                devices[device.address] = updatedDevice
+                logEvent(device, "active audio policy to $newPolicy")
+            }
         }
     }
 
@@ -400,12 +393,11 @@ constructor(
 
         var status = true
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
 
             val newByteString =
                 if (value.isEmpty()) ByteString.EMPTY else ByteString.copyFrom(value)
-            val oldByteString = deviceBuilder.customMetadataMap?.get(key) ?: ByteString.EMPTY
+            val oldByteString = existingDevice.customMetadataMap[key] ?: ByteString.EMPTY
 
             if (oldByteString == newByteString) {
                 status = false
@@ -415,16 +407,16 @@ constructor(
             adapterService.onMetadataChanged(device, key, value)
             logEvent(device, "Custom metadata changed for $key")
 
-            val metadataBuilder = deviceBuilder.customMetadataMap.toMutableMap()
-            if (value.isEmpty()) {
-                metadataBuilder.remove(key)
-            } else {
-                metadataBuilder[key] = newByteString
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    if (value.isEmpty()) {
+                        customMetadata.remove(key)
+                    } else {
+                        customMetadata[key] = newByteString
+                    }
+                }
+                devices[device.address] = updatedDevice
             }
-            deviceBuilder.clearCustomMetadata()
-            deviceBuilder.putAllCustomMetadata(metadataBuilder)
-
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
         return status
     }
@@ -440,21 +432,22 @@ constructor(
         val accessor = getPolicyAccessor(profile)
 
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val previousValue = accessor.getter(deviceBuilder.profileConnectionPolicies)
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+            val previousValue = accessor.getter(existingDevice.profileConnectionPolicies)
             if (previousValue == newValue) {
                 return@blockingUpdateData storage
             }
 
             logEvent(device, "Policy for ${getProfileName(profile)}: $previousValue -> $newValue")
 
-            val policiesBuilder = deviceBuilder.profileConnectionPolicies.toBuilder()
-            val newPolicies = accessor.setter(policiesBuilder, newValue).build()
-            deviceBuilder.setProfileConnectionPolicies(newPolicies)
-
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    val policiesBuilder = profileConnectionPolicies.toBuilder()
+                    val newPolicies = accessor.setter(policiesBuilder, newValue).build()
+                    profileConnectionPolicies = newPolicies
+                }
+                devices[device.address] = updatedDevice
+            }
         }
     }
 
@@ -471,19 +464,19 @@ constructor(
 
     fun setAudioPolicyMetadata(device: BluetoothDevice, policy: BluetoothSinkAudioPolicy) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.hfpClientSettings.toBuilder()
-            settingsBuilder.callEstablish = fromSinkAudioPolicy(policy.callEstablishPolicy)
-            settingsBuilder.setActiveAfterConnection =
-                fromSinkAudioPolicy(policy.activeDevicePolicyAfterConnection)
-            settingsBuilder.inBandRingtone = fromSinkAudioPolicy(policy.inBandRingtonePolicy)
-
-            logEvent(device, "audio policy metadata to $policy")
-
-            deviceBuilder.setHfpClientSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val existingDevice = getExistingOrNewDevice(devices, device)
+                val updatedDevice = existingDevice.copy {
+                    hfpClientSettings = hfpClientSettings.copy {
+                        callEstablish = fromSinkAudioPolicy(policy.callEstablishPolicy)
+                        setActiveAfterConnection =
+                            fromSinkAudioPolicy(policy.activeDevicePolicyAfterConnection)
+                        inBandRingtone = fromSinkAudioPolicy(policy.inBandRingtonePolicy)
+                    }
+                }
+                devices[device.address] = updatedDevice
+                logEvent(device, "audio policy metadata to $policy")
+            }
         }
 
     fun getA2dpOptionalCodecsSupported(device: BluetoothDevice): Int {
@@ -499,20 +492,21 @@ constructor(
 
     fun setA2dpOptionalCodecsSupported(device: BluetoothDevice, value: Int) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.a2DpSettings.toBuilder()
-            val newStatus = fromSupported(value)
-            if (newStatus == null) {
-                settingsBuilder.clearOptionalCodecsSupported()
-            } else {
-                settingsBuilder.optionalCodecsSupported = newStatus
+            storage.copy {
+                val existingDevice = getExistingOrNewDevice(devices, device)
+                val updatedDevice = existingDevice.copy {
+                    a2DpSettings = a2DpSettings.copy {
+                        val newStatus = fromSupported(value)
+                        if (newStatus == null) {
+                            clearOptionalCodecsSupported()
+                        } else {
+                            optionalCodecsSupported = newStatus
+                        }
+                    }
+                }
+                devices[device.address] = updatedDevice
+                logEvent(device, "a2dp optional codec supported is $value")
             }
-            logEvent(device, "a2dp optional codec supported is $value")
-
-            deviceBuilder.setA2DpSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
 
     fun getA2dpOptionalCodecsEnabled(device: BluetoothDevice): Int {
@@ -528,20 +522,21 @@ constructor(
 
     fun setA2dpOptionalCodecsEnabled(device: BluetoothDevice, value: Int) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.a2DpSettings.toBuilder()
-            val newStatus = fromPreference(value)
-            if (newStatus == null) {
-                settingsBuilder.clearOptionalCodecsEnabled()
-            } else {
-                settingsBuilder.optionalCodecsEnabled = newStatus
+            storage.copy {
+                val existingDevice = getExistingOrNewDevice(devices, device)
+                val updatedDevice = existingDevice.copy {
+                    a2DpSettings = a2DpSettings.copy {
+                        val newStatus = fromPreference(value)
+                        if (newStatus == null) {
+                            clearOptionalCodecsEnabled()
+                        } else {
+                            optionalCodecsEnabled = newStatus
+                        }
+                    }
+                }
+                devices[device.address] = updatedDevice
+                logEvent(device, "a2dp optional codec enabled is $value")
             }
-            logEvent(device, "a2dp optional codec enabled is $value")
-
-            deviceBuilder.setA2DpSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
 
     fun getPhonebookAccessPermission(device: BluetoothDevice): Int {
@@ -553,24 +548,28 @@ constructor(
     fun setPhonebookAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val permissions = deviceBuilder.permissions
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+            val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasPhonebook()) permissions.phonebook else null
 
             if (oldStatus == newStatus) {
                 return@blockingUpdateData storage
             }
             logEvent(device, "Phonebook permission changed: $oldStatus -> $newStatus")
-            val permissionsBuilder = permissions.toBuilder()
-            if (newStatus == null) {
-                permissionsBuilder.clearPhonebook()
-            } else {
-                permissionsBuilder.phonebook = newStatus
+
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    this.permissions =
+                        this.permissions.copy {
+                            if (newStatus == null) {
+                                clearPhonebook()
+                            } else {
+                                phonebook = newStatus
+                            }
+                        }
+                }
+                devices[device.address] = updatedDevice
             }
-            deviceBuilder.setPermissions(permissionsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
     }
 
@@ -583,24 +582,28 @@ constructor(
     fun setMessageAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val permissions = deviceBuilder.permissions
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+            val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasMessage()) permissions.message else null
 
             if (oldStatus == newStatus) {
                 return@blockingUpdateData storage
             }
             logEvent(device, "Message permission changed: $oldStatus -> $newStatus")
-            val permissionsBuilder = permissions.toBuilder()
-            if (newStatus == null) {
-                permissionsBuilder.clearMessage()
-            } else {
-                permissionsBuilder.message = newStatus
+
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    this.permissions =
+                        this.permissions.copy {
+                            if (newStatus == null) {
+                                clearMessage()
+                            } else {
+                                message = newStatus
+                            }
+                        }
+                }
+                devices[device.address] = updatedDevice
             }
-            deviceBuilder.setPermissions(permissionsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
     }
 
@@ -613,24 +616,28 @@ constructor(
     fun setSimAccessPermission(device: BluetoothDevice, value: Int) {
         val newStatus = fromAccess(value)
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val permissions = deviceBuilder.permissions
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+            val permissions = existingDevice.permissions
             val oldStatus = if (permissions.hasSim()) permissions.sim else null
 
             if (oldStatus == newStatus) {
                 return@blockingUpdateData storage
             }
             logEvent(device, "SIM permission changed: $oldStatus -> $newStatus")
-            val permissionsBuilder = permissions.toBuilder()
-            if (newStatus == null) {
-                permissionsBuilder.clearSim()
-            } else {
-                permissionsBuilder.sim = newStatus
+
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    this.permissions =
+                        this.permissions.copy {
+                            if (newStatus == null) {
+                                clearSim()
+                            } else {
+                                sim = newStatus
+                            }
+                        }
+                }
+                devices[device.address] = updatedDevice
             }
-            deviceBuilder.setPermissions(permissionsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
         }
     }
 
@@ -639,24 +646,25 @@ constructor(
 
     fun updateKeyMissingCount(device: BluetoothDevice, isKeyMissingDetected: Boolean) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
 
             val newCount =
                 if (isKeyMissingDetected) {
-                    deviceBuilder.keyMissingCount + 1
+                    existingDevice.keyMissingCount + 1
                 } else {
                     0
                 }
 
-            if (deviceBuilder.keyMissingCount == newCount) {
+            if (existingDevice.keyMissingCount == newCount) {
                 return@blockingUpdateData storage
             }
 
-            logEvent(device, "Key missing count: ${deviceBuilder.keyMissingCount} -> $newCount")
-            deviceBuilder.keyMissingCount = newCount
+            logEvent(device, "Key missing count: ${existingDevice.keyMissingCount} -> $newCount")
 
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val updatedDevice = existingDevice.copy { keyMissingCount = newCount }
+                devices[device.address] = updatedDevice
+            }
         }
 
     fun isMicrophonePreferredForCalls(device: BluetoothDevice): Boolean {
@@ -670,20 +678,21 @@ constructor(
 
     fun setMicrophonePreferredForCalls(device: BluetoothDevice, enabled: Boolean) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
 
             if (
-                deviceBuilder.hasMicrophonePreferredForCalls() &&
-                    deviceBuilder.microphonePreferredForCalls == enabled
+                existingDevice.hasMicrophonePreferredForCalls() &&
+                    existingDevice.microphonePreferredForCalls == enabled
             ) {
                 return@blockingUpdateData storage
             }
 
             logEvent(device, "Microphone preferred for calls set to $enabled")
-            deviceBuilder.microphonePreferredForCalls = enabled
 
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val updatedDevice = existingDevice.copy { microphonePreferredForCalls = enabled }
+                devices[device.address] = updatedDevice
+            }
         }
 
     fun getAvrcpVolume(device: BluetoothDevice, defaultValue: Int): Int {
@@ -697,19 +706,21 @@ constructor(
 
     fun setAvrcpVolume(device: BluetoothDevice, newVolume: Int) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-            val settingsBuilder = deviceBuilder.avrcpSettings.toBuilder()
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
+            val settings = existingDevice.avrcpSettings
 
-            if (settingsBuilder.hasVolume() && settingsBuilder.volume == newVolume) {
+            if (settings.hasVolume() && settings.volume == newVolume) {
                 return@blockingUpdateData storage
             }
 
             logEvent(device, "Storing AVRCP Volume = $newVolume")
-            settingsBuilder.volume = newVolume
 
-            deviceBuilder.setAvrcpSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build()).build()
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    avrcpSettings = avrcpSettings.copy { volume = newVolume }
+                }
+                devices[device.address] = updatedDevice
+            }
         }
 
     fun getLeAudioCodecPreferences(
@@ -735,25 +746,23 @@ constructor(
         devices: List<BluetoothDevice>,
         codecPreferences: Map<Int, Pair<BluetoothLeAudioCodecConfig, BluetoothLeAudioCodecConfig>>,
     ) = dataStore.blockingUpdateData { storage ->
-        val builder = storage.toBuilder()
-        devices.forEach { device ->
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-
-            val settingsBuilder = deviceBuilder.leAudioSettings.toBuilder()
-            settingsBuilder.clearCodecPreferences()
-            codecPreferences.values.forEach { pair ->
-                settingsBuilder.addCodecPreferences(
-                    LeAudioCodecPreference.newBuilder()
-                        .setInput(toProtoCodecConfig(pair.first))
-                        .setOutput(toProtoCodecConfig(pair.second))
-                        .build()
-                )
+        storage.copy {
+            devices.forEach { device ->
+                val existingDevice = getExistingOrNewDevice(this.devices, device)
+                val updatedDevice = existingDevice.copy {
+                    leAudioSettings = leAudioSettings.copy {
+                        this.codecPreferences.clear()
+                        codecPreferences.values.forEach { pair ->
+                            this.codecPreferences += leAudioCodecPreference {
+                                input = toProtoCodecConfig(pair.first)
+                                output = toProtoCodecConfig(pair.second)
+                            }
+                        }
+                    }
+                }
+                this.devices[device.address] = updatedDevice
             }
-
-            deviceBuilder.setLeAudioSettings(settingsBuilder.build())
-            builder.putDevices(device.address, deviceBuilder.build())
         }
-        builder.build()
     }
 
     /**
@@ -831,30 +840,34 @@ constructor(
      */
     fun onDeviceConnected(device: BluetoothDevice, profileId: Int) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-            val deviceBuilder = builder.getExistingOrNewDeviceBuilder(device)
-            if (deviceBuilder.connectionCounter != currentConnectionCounter) {
-                deviceBuilder.connectionCounter = ++currentConnectionCounter
-            }
+            val existingDevice = getExistingOrNewDevice(storage.devicesMap, device)
             val address = device.address
-            builder.putDevices(address, deviceBuilder.build())
 
-            // Update active device for the given profile
-            when (profileId) {
-                BluetoothProfile.A2DP -> {
-                    val devices = builder.activeA2DpDevicesList.filter { it != address }
-                    builder.clearActiveA2DpDevices().addAllActiveA2DpDevices(devices)
-                    builder.addActiveA2DpDevices(address)
-                    logEvent(device, "active A2DP contains: ${builder.activeA2DpDevicesList}")
+            storage.copy {
+                val updatedDevice = existingDevice.copy {
+                    if (connectionCounter != currentConnectionCounter) {
+                        connectionCounter = ++currentConnectionCounter
+                    }
                 }
-                BluetoothProfile.HEADSET -> {
-                    val devices = builder.activeHfpDevicesList.filter { it != address }
-                    builder.clearActiveHfpDevices().addAllActiveHfpDevices(devices)
-                    builder.addActiveHfpDevices(address)
-                    logEvent(device, "active HFP contains: ${builder.activeHfpDevicesList}")
+                devices[address] = updatedDevice
+
+                when (profileId) {
+                    BluetoothProfile.A2DP -> {
+                        val newActives = activeA2DpDevices.filter { it != address }
+                        activeA2DpDevices.clear()
+                        activeA2DpDevices.addAll(newActives)
+                        activeA2DpDevices += address
+                        logEvent(device, "active A2DP contains: $activeA2DpDevices")
+                    }
+                    BluetoothProfile.HEADSET -> {
+                        val newActives = activeHfpDevices.filter { it != address }
+                        activeHfpDevices.clear()
+                        activeHfpDevices.addAll(newActives)
+                        activeHfpDevices += address
+                        logEvent(device, "active HFP contains: $activeHfpDevices")
+                    }
                 }
             }
-            builder.build()
         }
 
     /**
@@ -867,37 +880,37 @@ constructor(
      */
     fun onDeviceDisconnected(device: BluetoothDevice, profileId: Int) =
         dataStore.blockingUpdateData { storage ->
-            val builder = storage.toBuilder()
-
-            when (profileId) {
-                BluetoothProfile.A2DP -> {
-                    val devices = builder.activeA2DpDevicesList.filter { it != device.address }
-                    builder.clearActiveA2DpDevices().addAllActiveA2DpDevices(devices)
-                    logEvent(device, "no longer A2DP active. Remains $devices")
-                }
-                BluetoothProfile.HEADSET -> {
-                    val devices = builder.activeHfpDevicesList.filter { it != device.address }
-                    builder.clearActiveHfpDevices().addAllActiveHfpDevices(devices)
-                    logEvent(device, "no longer HFP active. Remains $devices")
+            storage.copy {
+                when (profileId) {
+                    BluetoothProfile.A2DP -> {
+                        val newActives = activeA2DpDevices.filter { it != device.address }
+                        activeA2DpDevices.clear()
+                        activeA2DpDevices.addAll(newActives)
+                        logEvent(device, "no longer A2DP active. Remains $activeA2DpDevices")
+                    }
+                    BluetoothProfile.HEADSET -> {
+                        val newActives = activeHfpDevices.filter { it != device.address }
+                        activeHfpDevices.clear()
+                        activeHfpDevices.addAll(newActives)
+                        logEvent(device, "no longer HFP active. Remains $activeHfpDevices")
+                    }
                 }
             }
-            builder.build()
         }
 
     /** Removes a device from storage */
     private fun removeDevice(device: BluetoothDevice) = dataStore.blockingUpdateData { storage ->
         logEvent(device, "Remove from storage")
-        val builder = storage.toBuilder()
+        storage.copy {
+            devices.remove(device.address)
+            val newA2dp = activeA2DpDevices.filter { it != device.address }
+            activeA2DpDevices.clear()
+            activeA2DpDevices.addAll(newA2dp)
 
-        builder.removeDevices(device.address)
-
-        val a2dpDevices = builder.activeA2DpDevicesList.filter { it != device.address }
-        builder.clearActiveA2DpDevices().addAllActiveA2DpDevices(a2dpDevices)
-
-        val hfpDevices = builder.activeHfpDevicesList.filter { it != device.address }
-        builder.clearActiveHfpDevices().addAllActiveHfpDevices(hfpDevices)
-
-        builder.build()
+            val newHfp = activeHfpDevices.filter { it != device.address }
+            activeHfpDevices.clear()
+            activeHfpDevices.addAll(newHfp)
+        }
     }
 
     private suspend fun recompactConnectionCounter() = dataStore.updateStorageData { storage ->
@@ -905,20 +918,18 @@ constructor(
 
         val sortedDevices = storage.devicesMap.entries.sortedBy { it.value.connectionCounter }
 
-        val builder = storage.toBuilder()
-
         var newConnectionNumber = 0L
-        for (entry in sortedDevices) {
-            val address = entry.key
-            val proto = entry.value
+        val updatedStorage = storage.copy {
+            for (entry in sortedDevices) {
+                val address = entry.key
+                val proto = entry.value
 
-            val deviceBuilder = proto.toBuilder()
-            deviceBuilder.connectionCounter = ++newConnectionNumber
-            builder.putDevices(address, deviceBuilder.build())
+                devices[address] = proto.copy { connectionCounter = ++newConnectionNumber }
+            }
         }
 
         currentConnectionCounter = newConnectionNumber
-        builder.build()
+        updatedStorage
     }
 
     // TODO: Remove this method and its call in cleanup() in a few months after release.
@@ -938,20 +949,17 @@ constructor(
 
             Log.i(TAG, "Removing ${unbondedAddresses.size} unbonded devices from storage")
 
-            // Remove the devices from the map in a single batch operation.
-            val newBuilder = storage.toBuilder()
-            unbondedAddresses.forEach { address -> newBuilder.removeDevices(address) }
+            storage.copy {
+                unbondedAddresses.forEach { address -> devices.remove(address) }
 
-            // Remove unbonded devices from active lists
-            val newA2dpActives =
-                newBuilder.activeA2DpDevicesList.filter { bondedAddresses.contains(it) }
-            newBuilder.clearActiveA2DpDevices().addAllActiveA2DpDevices(newA2dpActives)
+                val newA2dpActives = activeA2DpDevices.filter { bondedAddresses.contains(it) }
+                activeA2DpDevices.clear()
+                activeA2DpDevices.addAll(newA2dpActives)
 
-            val newHfpActives =
-                newBuilder.activeHfpDevicesList.filter { bondedAddresses.contains(it) }
-            newBuilder.clearActiveHfpDevices().addAllActiveHfpDevices(newHfpActives)
-
-            newBuilder.build()
+                val newHfpActives = activeHfpDevices.filter { bondedAddresses.contains(it) }
+                activeHfpDevices.clear()
+                activeHfpDevices.addAll(newHfpActives)
+            }
         }
     }
 
@@ -966,11 +974,11 @@ constructor(
         // Note: DataStore is designed to retry `updateData` automatically.
         // We don't want to mutate the cache in it, instead we use 'pendingXXX' to update cache once
         val finalStorage = updateData { storageFromDisk ->
-            // Snapshot of the cache to avoid bumping the LRU during read & comparaison
+            // Snapshot of the cache to avoid bumping the LRU during read & comparison
             val cacheCopy = synchronized(memoryOnlyCache) { memoryOnlyCache.toMap() }
 
             // Merge disk storage with memory cache
-            val storage = storageFromDisk.toBuilder().apply { putAllDevices(cacheCopy) }.build()
+            val storage = storageFromDisk.copy { devices.putAll(cacheCopy) }
 
             val updatedStorage = transform(storage)
 
@@ -988,28 +996,29 @@ constructor(
             val addrForCache = updatedStorage.devicesMap.keys - bondedAddr - removedFromDisk
 
             val tempCacheUpdates = mutableMapOf<String, Device>()
-            val builder = updatedStorage.toBuilder()
 
-            // Remove devices everywhere if they were previously on disk but unbonded
-            removedFromDisk.forEach { address -> builder.removeDevices(address) }
+            val resultStorage = updatedStorage.copy {
+                // Remove devices everywhere if they were previously on disk but unbonded
+                removedFromDisk.forEach { address -> devices.remove(address) }
 
-            // Remove devices from disk if they are intended for cache
-            // Save pending update to bump LRU for changed metadata
-            addrForCache.forEach { address ->
-                val deviceProto = updatedStorage.devicesMap[address]!!
-                // Avoids LRU bumps by comparing with the cacheCopy
-                if (deviceProto != cacheCopy[address]) {
-                    tempCacheUpdates[address] = deviceProto
+                // Remove devices from disk if they are intended for cache
+                // Save pending update to bump LRU for changed metadata
+                addrForCache.forEach { address ->
+                    val deviceProto = updatedStorage.devicesMap[address]!!
+                    // Avoids LRU bumps by comparing with the cacheCopy
+                    if (deviceProto != cacheCopy[address]) {
+                        tempCacheUpdates[address] = deviceProto
+                    }
+
+                    // Remove the non-bonded devices from persistent storage
+                    devices.remove(address)
                 }
-
-                // Remove the non-bonded devices from persistent storage
-                builder.removeDevices(address)
             }
 
             pendingCacheUpdates = tempCacheUpdates
             pendingRemovals = cacheCopy.keys - addrForCache
 
-            builder.build()
+            resultStorage
         }
 
         if (pendingCacheUpdates != null && pendingRemovals != null) {
