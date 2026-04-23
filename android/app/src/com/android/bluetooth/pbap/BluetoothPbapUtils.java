@@ -259,8 +259,9 @@ class BluetoothPbapUtils {
                         + dbIdentifier);
     }
 
-    static void clearHashMap() {
+    static void clearCache() {
         sContactDataset.clear();
+        sContactSet.clear();
     }
 
     /* fetchPbapParams() loads preserved value of Database Identifiers and folder
