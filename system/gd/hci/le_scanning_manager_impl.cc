@@ -781,17 +781,24 @@ struct LeScanningManagerImpl::impl : public LeAddressManagerCallback {
         start_scan();
       }
     } else {
-      if (!com_android_bluetooth_flags_migrate_btm_scan_to_gd() || update_stop_scan(callerType)) {
-        log_btm_scan(callerType, start);
+      bool should_stop = com_android_bluetooth_flags_migrate_btm_scan_to_gd()
+                                 ? update_stop_scan(callerType)
+                                 : true;
+      if (should_stop) {
         if (address_manager_registered_) {
           le_address_manager_->Unregister(this);
           address_manager_registered_ = false;
           paused_ = false;
         }
-        stop_scan(__func__);
-        // For simplicity, disable MSFT filtered scan whenever we stop LE scanning. Defer the
-        // decision on whether or not to re-enable it for later.
-        msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/false);
+        if (com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
+          log_btm_scan(callerType, start);
+          stop_scan(__func__);
+          // For simplicity, disable MSFT filtered scan whenever we stop LE scanning. Defer the
+          // decision on whether or not to re-enable it for later.
+          msft_adv_monitor_enable(/*enable=*/false, /*restart_scan=*/false);
+        } else {
+          stop_scan(__func__);
+        }
       }
     }
   }
