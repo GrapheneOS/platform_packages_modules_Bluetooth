@@ -642,6 +642,27 @@ TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_stop_discovery) {
   sync_client_handler();
 }
 
+// Test for 'update_stop_scan' when we have a CSIS scan stop request while only CSIS scan is ongoing
+TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_stop_csis_scan) {
+  set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
+  // Start CSIS scan
+  le_scanning_manager->StartCsisScan(TEST_SCAN_DURATION);
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_PARAMETERS, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanParametersCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+
+  // Stop CSIS scan, should successfully dispatch a command to the controller
+  le_scanning_manager->StopCsisScan();
+  ASSERT_EQ(OpCode::LE_SET_EXTENDED_SCAN_ENABLE, test_hci_layer_->GetCommand().GetOpCode());
+  test_hci_layer_->IncomingEvent(
+          LeSetExtendedScanEnableCompleteBuilder::Create(uint8_t{1}, ErrorCode::SUCCESS));
+  sync_client_handler();
+}
+
 TEST_F(LeScanningManagerExtendedTest, scan_multiplexing_java_ongoing_start_java_scan) {
   set_com_android_bluetooth_flags_migrate_btm_scan_to_gd(true);
 
