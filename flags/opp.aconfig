@@ -38,3 +38,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "opp_fix_stuck_notification"
+    namespace: "bluetooth"
+    description: "Fixes stuck notification when rejecting incoming file both from notification and activity"
+    bug: "505949255"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
