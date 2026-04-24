@@ -44,6 +44,13 @@ import libcore.util.HexEncoding
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanUtil"
 
+fun ScanSettings.isBackgroundScan() = (callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
+
+fun ScanSettings.isBatchScan() =
+    callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES && reportDelayMillis != 0L
+
+fun ScanSettings.isOpportunisticScan() = scanMode == SCAN_MODE_OPPORTUNISTIC
+
 object ScanUtil {
     const val TAG_PREFIX = "BtScan."
 
@@ -332,22 +339,13 @@ object ScanUtil {
     fun requiresLocationOn(client: ScanClient) =
         !client.hasDisavowedLocation && !client.hasNonEmptyFilters
 
-    fun isBackgroundScan(settings: ScanSettings) =
-        (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
-
-    fun isBatchScan(settings: ScanSettings) =
-        settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
-            settings.reportDelayMillis != 0L
-
-    fun isOpportunisticScan(settings: ScanSettings) = settings.scanMode == SCAN_MODE_OPPORTUNISTIC
-
     fun isExemptFromScanTimeout(client: ScanClient) =
         isOpportunisticScanClient(client) || isFirstMatchScanClient(client)
 
     fun isExemptFromAutoBatchScanUpdate(client: ScanClient) =
         isOpportunisticScanClient(client) || !isAllMatchesAutoBatchScanClient(client)
 
-    fun isOpportunisticScanClient(client: ScanClient) = isOpportunisticScan(client.settings)
+    fun isOpportunisticScanClient(client: ScanClient) = client.settings.isOpportunisticScan()
 
     private fun isFirstMatchScanClient(client: ScanClient) =
         (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
@@ -355,7 +353,7 @@ object ScanUtil {
     fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
         client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
-    fun isBatchClient(client: ScanClient?) = client != null && isBatchScan(client.settings)
+    fun isBatchClient(client: ScanClient?) = client != null && client.settings.isBatchScan()
 
     fun isForceDowngradedScanClient(client: ScanClient) =
         isTimeoutScanClient(client) || isDowngradedScanClient(client)

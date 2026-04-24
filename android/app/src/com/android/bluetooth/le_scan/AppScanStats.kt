@@ -33,9 +33,6 @@ import com.android.bluetooth.le_scan.ScanUtil.WEIGHT_BALANCED
 import com.android.bluetooth.le_scan.ScanUtil.WEIGHT_LOW_LATENCY
 import com.android.bluetooth.le_scan.ScanUtil.WEIGHT_LOW_POWER
 import com.android.bluetooth.le_scan.ScanUtil.WEIGHT_OPPORTUNISTIC
-import com.android.bluetooth.le_scan.ScanUtil.isBackgroundScan
-import com.android.bluetooth.le_scan.ScanUtil.isBatchScan
-import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScan
 import com.android.bluetooth.le_scan.ScanUtil.toStringWithoutNullParam
 import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.TimeProvider
@@ -205,11 +202,11 @@ class AppScanStats(
                 scanMode = ScanMode(settings.scanMode),
                 callbackType = CallbackType(settings.callbackType),
                 reportDelayMillis = settings.reportDelayMillis,
-                isBackgroundScan = isBackgroundScan(settings),
-                isBatchScan = isBatchScan(settings),
+                isBackgroundScan = settings.isBackgroundScan(),
+                isBatchScan = settings.isBatchScan(),
                 isCallbackScan = isCallbackScan,
                 isFilterScan = isFilterScan,
-                isOpportunisticScan = isOpportunisticScan(settings),
+                isOpportunisticScan = settings.isOpportunisticScan(),
                 appImportanceOnStart = appImportance,
                 attributionTag = attributionTag,
             )
