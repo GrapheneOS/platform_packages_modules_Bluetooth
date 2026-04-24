@@ -178,7 +178,7 @@ constructor(
             AlarmManager.OnAlarmListener {
                 val elapsed = timeProvider.elapsedRealtime()
                 val time = Util.formatElapsedRealtime(elapsed)
-                Log.d(TAG, "Awakened up at=$time (${elapsed}ms)")
+                Log.d(TAG, "Awakened at=$time (${elapsed}ms)")
                 if (batchClients.isNotEmpty()) {
                     // Note this actually flushes all pending batch data.
                     flushBatchScanResults(batchClients.iterator().next())
