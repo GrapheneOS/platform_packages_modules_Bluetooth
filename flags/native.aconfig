@@ -64,3 +64,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "configure_epollwakeup"
+    namespace : "bluetooth"
+    description: "Configure EPOLLWAKEUP for wakeup alarms"
+    bug: "506115235"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
