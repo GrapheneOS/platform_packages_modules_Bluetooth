@@ -18,12 +18,15 @@ package com.android.bluetooth.scanningapp
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -90,10 +93,12 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
     val scanResults = mutableStateListOf<ScanResult>()
     var rssiThreshold by mutableFloatStateOf(-100f)
     var batchScan by mutableStateOf(false)
-    var scanMode by mutableIntStateOf(ScanSettings.SCAN_MODE_LOW_POWER)
+    var scanMode by
+        mutableIntStateOf(ScanSettings.SCAN_MODE_LOW_LATENCY) // Default changed to LOW_LATENCY
     var isScanning by mutableStateOf(false)
     var showScanModeMenu by mutableStateOf(false)
     var useForegroundService by mutableStateOf(false)
+    var usePendingIntent by mutableStateOf(true) // Default to toggled
     var nameFilter by mutableStateOf("")
     var startStopDelaySeconds by mutableIntStateOf(0)
     var showDelayMenu by mutableStateOf(false)
@@ -123,7 +128,17 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
             }
         }
 
-    private fun handleScanResult(result: ScanResult) {
+    private val scanPendingIntent: PendingIntent by lazy {
+        val intent =
+            Intent(activity, ScanReceiver::class.java).apply {
+                action = "com.android.bluetooth.scanningapp.ACTION_SCAN_RESULT"
+                putExtra("session_id", id)
+            }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        PendingIntent.getBroadcast(activity, id, intent, flags)
+    }
+
+    fun handleScanResult(result: ScanResult) {
         val index = scanResults.indexOfFirst { it.device?.address == result.device?.address }
         if (index == -1) {
             scanResults.add(result)
@@ -154,14 +169,22 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
         }
 
         isScanning = true
-        leScanner?.startScan(filters, scanSettings, leScanCallback)
+        if (usePendingIntent) {
+            leScanner?.startScan(filters, scanSettings, scanPendingIntent)
+        } else {
+            leScanner?.startScan(filters, scanSettings, leScanCallback)
+        }
     }
 
     fun stopScan() {
         if (!isScanning) return
         if (!activity.checkPermissions()) return
 
-        leScanner?.stopScan(leScanCallback)
+        if (usePendingIntent) {
+            leScanner?.stopScan(scanPendingIntent)
+        } else {
+            leScanner?.stopScan(leScanCallback)
+        }
 
         if (useForegroundService) {
             activity.decrementForegroundService()
@@ -248,11 +271,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val scanSessions = mutableStateListOf(ScanSession(0, "scanning_app_0", this))
+    internal val scanSessions = mutableStateListOf(ScanSession(0, "scanning_app_0", this))
     private var nextSessionId = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
 
         setContent {
             MaterialTheme {
@@ -266,9 +290,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    companion object {
+        @SuppressLint("StaticFieldLeak") var instance: MainActivity? = null
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         scanSessions.forEach { it.stopScan() }
+        instance = null
     }
 
     private fun addScanSession() {
@@ -372,14 +401,31 @@ class MainActivity : ComponentActivity() {
     fun ScanContent(session: ScanSession) {
         val scope = rememberCoroutineScope()
         Column(modifier = Modifier.padding(8.dp).fillMaxSize()) {
-            OutlinedTextField(
-                value = session.nameFilter,
-                onValueChange = { session.nameFilter = it },
-                label = { Text("Filter by Device Name") },
+            Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                enabled = !session.isScanning && !session.isWaitingForDelay,
-                singleLine = true,
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = session.nameFilter,
+                    onValueChange = { session.nameFilter = it },
+                    label = { Text("Filter by Device Name") },
+                    modifier = Modifier.weight(1f),
+                    enabled = !session.isScanning && !session.isWaitingForDelay,
+                    singleLine = true,
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Text("Pending Intent", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Switch(
+                        checked = session.usePendingIntent,
+                        onCheckedChange = { session.usePendingIntent = it },
+                        enabled = !session.isScanning,
+                    )
+                }
+            }
 
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(session.scanResults) { result ->
@@ -525,5 +571,20 @@ class MainActivity : ComponentActivity() {
 
     fun checkPermissions() = requiredPermissions.all {
         ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+    }
+}
+
+class ScanReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val sessionId = intent.getIntExtra("session_id", -1)
+        val results: List<ScanResult>? =
+            intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)
+
+        results?.forEach { result ->
+            MainActivity.instance
+                ?.scanSessions
+                ?.find { it.id == sessionId }
+                ?.handleScanResult(result)
+        }
     }
 }
