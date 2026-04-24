@@ -406,6 +406,16 @@ object Util {
         return broadcastOptions
     }
 
+    /** Execute a remote callback without propagating the RemoteException of a dead app */
+    @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
+
+    @JvmStatic
+    fun <T> callbackToApp(target: T?, action: RemoteExceptionIgnoringConsumer<T>) {
+        if (target == null) return
+
+        action.accept(target)
+    }
+
     /** Execute a remote callback without propagating the [RemoteException] of a dead app */
     internal inline fun callbackToApp(block: () -> Unit) =
         try {
@@ -710,16 +720,6 @@ object Util {
     /** @see BluetoothUtils.formatSimple */
     @JvmStatic
     fun formatSimple(format: String, vararg args: Any?) = BluetoothUtils.formatSimple(format, *args)
-
-    /** Execute a remote callback without propagating the RemoteException of a dead app */
-    @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
-
-    @JvmStatic
-    fun <T> callbackToApp(target: T?, action: RemoteExceptionIgnoringConsumer<T>) {
-        if (target == null) return
-
-        action.accept(target)
-    }
 
     /** Invokes `toJoin.`[join()][Thread.join] uninterruptibly. */
     @JvmStatic
