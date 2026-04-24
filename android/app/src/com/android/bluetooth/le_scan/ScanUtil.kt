@@ -102,10 +102,6 @@ object ScanUtil {
     const val SCAN_ALLOWANCE_SECONDS_PROPERTY = "bluetooth.ble.scan.scan_allowance_seconds.config"
     private val DEFAULT_SCAN_ALLOWANCE_SECONDS = 6.minutes.inWholeSeconds.toInt()
 
-    fun getScanAllowance() =
-        SystemProperties.getInt(SCAN_ALLOWANCE_SECONDS_PROPERTY, DEFAULT_SCAN_ALLOWANCE_SECONDS)
-            .seconds
-
     @JvmStatic
     fun isOffloadedFilteringSupported(adapterService: AdapterService) =
         adapterService.numOfOffloadedScanFilterSupported >= MIN_OFFLOADED_FILTERS
@@ -114,9 +110,12 @@ object ScanUtil {
     fun isOffloadedScanBatchingSupported(adapterService: AdapterService) =
         adapterService.offloadedScanResultStorage >= MIN_OFFLOADED_SCAN_STORAGE_BYTES
 
-    @JvmStatic fun findById(clients: Set<ScanClient>, id: Int) = clients.find { it.scannerId == id }
+    fun getScanAllowance() =
+        SystemProperties.getInt(SCAN_ALLOWANCE_SECONDS_PROPERTY, DEFAULT_SCAN_ALLOWANCE_SECONDS)
+            .seconds
 
-    @JvmStatic
+    fun findById(clients: Set<ScanClient>, id: Int) = clients.find { it.scannerId == id }
+
     fun hasScanResultPermission(adapterService: AdapterService, client: ScanClient) =
         when {
             // Bypass permission check for internal clients
@@ -131,15 +130,12 @@ object ScanUtil {
         }
 
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
-    @JvmStatic
     fun scanWindow(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0 else millsToUnit(windowMillis(adapterService, client.settings))
 
-    @JvmStatic
     fun scanInterval(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0 else millsToUnit(intervalMillis(adapterService, client.settings))
 
-    @JvmStatic
     fun windowMillis(adapterService: AdapterService, settings: ScanSettings) =
         when (settings.scanMode) {
             SCAN_MODE_LOW_LATENCY ->
@@ -172,7 +168,6 @@ object ScanUtil {
                 )
         }
 
-    @JvmStatic
     fun intervalMillis(adapterService: AdapterService, settings: ScanSettings) =
         when (settings.scanMode) {
             SCAN_MODE_LOW_LATENCY ->
@@ -206,7 +201,6 @@ object ScanUtil {
                 )
         }
 
-    @JvmStatic
     fun scanPhyMask(usePhy1m: Boolean, usePhyCoded: Boolean): Int {
         var phy = 0
         if (usePhy1m) {
@@ -218,7 +212,6 @@ object ScanUtil {
         return phy
     }
 
-    @JvmStatic
     fun onFoundOnLostTimeoutMillis(settings: ScanSettings, onFound: Boolean): Int {
         val timeout = ONLOST_ONFOUND_BASE_TIMEOUT_MS
 
@@ -236,14 +229,12 @@ object ScanUtil {
         return timeout * factor
     }
 
-    @JvmStatic
     fun onFoundOnLostSightings(settings: ScanSettings) =
         when (settings.matchMode) {
             ScanSettings.MATCH_MODE_AGGRESSIVE -> ONFOUND_SIGHTINGS_AGGRESSIVE
             else -> ONFOUND_SIGHTINGS_STICKY
         }
 
-    @JvmStatic
     fun deliveryMode(client: ScanClient?): Int {
         val header = "deliveryMode($client):"
         return when {
@@ -272,7 +263,6 @@ object ScanUtil {
         }
     }
 
-    @JvmStatic
     fun minScanMode(oldScanMode: Int, newScanMode: Int) =
         if (priorityForScanMode(oldScanMode) <= priorityForScanMode(newScanMode)) {
             oldScanMode
@@ -280,7 +270,6 @@ object ScanUtil {
             newScanMode
         }
 
-    @JvmStatic
     fun priorityForScanMode(scanMode: Int) =
         when (scanMode) {
             SCAN_MODE_OPPORTUNISTIC -> 0
@@ -300,7 +289,6 @@ object ScanUtil {
      * For batch clients, weights are lower to favor power saving, as defined by timing parameters
      * in [BatchScanUtil.intervalMillis] and [BatchScanUtil.windowMillis].
      */
-    @JvmStatic
     fun weightForScanMode(scanMode: Int, isBatchScan: Boolean): Int {
         if (isBatchScan) {
             return when (scanMode) {
@@ -312,7 +300,6 @@ object ScanUtil {
         return weightForScanMode(scanMode)
     }
 
-    @JvmStatic
     fun weightForScanMode(scanMode: Int) =
         when (scanMode) {
             SCAN_MODE_OPPORTUNISTIC -> WEIGHT_OPPORTUNISTIC
@@ -325,7 +312,6 @@ object ScanUtil {
             else -> WEIGHT_LOW_POWER
         }
 
-    @JvmStatic
     fun statusToString(status: Int) =
         when (status) {
             ScanCallback.NO_ERROR -> "SUCCESS"
@@ -338,13 +324,11 @@ object ScanUtil {
             else -> "UNKNOWN($status)"
         }
 
-    @JvmStatic fun scanModeToString(scanMode: Int) = ScanMode(scanMode).toString()
+    fun scanModeToString(scanMode: Int) = ScanMode(scanMode).toString()
 
-    @JvmStatic
     fun requiresScreenOn(client: ScanClient) =
         !isOpportunisticScanClient(client) && !client.hasNonEmptyFilters
 
-    @JvmStatic
     fun requiresLocationOn(client: ScanClient) =
         !client.hasDisavowedLocation && !client.hasNonEmptyFilters
 
@@ -357,15 +341,12 @@ object ScanUtil {
 
     fun isOpportunisticScan(settings: ScanSettings) = settings.scanMode == SCAN_MODE_OPPORTUNISTIC
 
-    @JvmStatic
     fun isExemptFromScanTimeout(client: ScanClient) =
         isOpportunisticScanClient(client) || isFirstMatchScanClient(client)
 
-    @JvmStatic
     fun isExemptFromAutoBatchScanUpdate(client: ScanClient) =
         isOpportunisticScanClient(client) || !isAllMatchesAutoBatchScanClient(client)
 
-    @JvmStatic
     fun isOpportunisticScanClient(client: ScanClient) = isOpportunisticScan(client.settings)
 
     private fun isFirstMatchScanClient(client: ScanClient) =
@@ -374,25 +355,20 @@ object ScanUtil {
     fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
         client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
-    @JvmStatic
     fun isBatchClient(client: ScanClient?) = client != null && isBatchScan(client.settings)
 
-    @JvmStatic
     fun isForceDowngradedScanClient(client: ScanClient) =
         isTimeoutScanClient(client) || isDowngradedScanClient(client)
 
     private fun isTimeoutScanClient(client: ScanClient) =
         client.appScanStats.isScanTimeout(client.scannerId)
 
-    @JvmStatic
     fun isDowngradedScanClient(client: ScanClient) =
         client.appScanStats.isScanDowngraded(client.scannerId)
 
-    @JvmStatic
     fun isAutoBatchScanClientEnabled(client: ScanClient) =
         client.appScanStats.isAutoBatchScan(client.scannerId)
 
-    @JvmStatic
     fun getAggressiveClient(
         clients: Set<ScanClient>,
         use1mPhy: Boolean,
@@ -422,13 +398,11 @@ object ScanUtil {
             client.settings.phy ==
                 if (use1mPhy) BluetoothDevice.PHY_LE_1M else BluetoothDevice.PHY_LE_CODED
 
-    @JvmStatic
     fun shouldUpdateScan(newScanSetting: Int, oldScanSetting: Int) =
         newScanSetting != Int.MIN_VALUE &&
             newScanSetting != SCAN_MODE_OPPORTUNISTIC &&
             newScanSetting != oldScanSetting
 
-    @JvmStatic
     fun upgradeScanModeByOneLevel(client: ScanClient) =
         when (client.scanModeApp) {
             SCAN_MODE_LOW_POWER -> client.updateScanMode(SCAN_MODE_BALANCED)
@@ -437,12 +411,10 @@ object ScanUtil {
             else -> false
         }
 
-    @JvmStatic
     fun setOpportunisticScanClient(client: ScanClient) {
         client.settings = client.settings.toBuilder().setScanMode(SCAN_MODE_OPPORTUNISTIC).build()
     }
 
-    @JvmStatic
     fun setAutoBatchScanClient(client: ScanClient) {
         if (isAutoBatchScanClientEnabled(client)) {
             return
@@ -453,7 +425,6 @@ object ScanUtil {
         client.appScanStats.setAutoBatchScan(client.scannerId, true)
     }
 
-    @JvmStatic
     fun clearAutoBatchScanClient(client: ScanClient) {
         if (!isAutoBatchScanClientEnabled(client)) {
             return
@@ -487,7 +458,6 @@ object ScanUtil {
         )
     private const val EXPOSURE_NOTIFICATION_PAYLOAD_LENGTH = 0x03 + 0x17 + 2
 
-    @JvmStatic
     fun getSanitizedExposureNotification(scanRecord: ScanRecord, rssi: Int): ScanResult? {
         // Remove the flags part of the payload, if present
         val record =
@@ -515,11 +485,9 @@ object ScanUtil {
         return ScanResult(null, 0, 0, 0, 0, 0, rssi, 0, record, 0)
     }
 
-    @JvmStatic
     fun convertAllowanceToRemainingTime(client: ScanClient, allowance: Duration, scanMode: Int) =
         allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode, isBatchClient(client))
 
-    @JvmStatic
     fun convertRealTimeToAllowance(client: ScanClient, usageTime: Long, scanMode: Int) =
         usageTime.milliseconds / WEIGHT_LOW_LATENCY *
             weightForScanMode(scanMode, isBatchClient(client))
@@ -549,7 +517,6 @@ object ScanUtil {
             .setRssiThreshold(rssiThreshold)
             .setScanType(scanType)
 
-    @JvmStatic
     fun ScanSettings.toStringShort() =
         "ScanSettings(mode=${ScanMode(scanMode)}" +
             ", reportDelayMs=$reportDelayMillis" +
@@ -670,7 +637,6 @@ object ScanTestUtil {
             "0201061AFF4C000215426C7565436861726D426561636F6E730EFE1355C509168020691E0EFE13551109426C7565436861726D5F31363936383500000000",
         )
 
-    @JvmStatic
     fun ScanController.runTestCycle() = TEST_MODE_BEACONS.forEach { test ->
         onScanResultInternal(
             0x1b,

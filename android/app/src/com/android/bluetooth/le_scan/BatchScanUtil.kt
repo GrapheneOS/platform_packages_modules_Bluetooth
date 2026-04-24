@@ -62,7 +62,6 @@ object BatchScanUtil {
     private const val TRUNCATED_RESULT_SIZE = 11
 
     /** Return batch scan result type value defined in bt stack. */
-    @JvmStatic
     fun resultType(params: BatchScanParams) =
         when {
             params.fullScanScannerId != -1 && params.truncatedScanScannerId != -1 ->
@@ -72,7 +71,6 @@ object BatchScanUtil {
             else -> -1
         }
 
-    @JvmStatic
     fun fullScanStoragePercent(resultType: Int) =
         when (resultType) {
             ScanUtil.SCAN_RESULT_TYPE_FULL -> 100
@@ -84,7 +82,6 @@ object BatchScanUtil {
     // Batched scan doesn't require high duty cycle scan because scan result is reported
     // infrequently anyway. To avoid redefining parameter sets, map to the low duty cycle parameter
     // set as follows.
-    @JvmStatic
     fun windowMillis(adapterService: AdapterService, scanMode: Int) =
         when (scanMode) {
             ScanSettings.SCAN_MODE_LOW_LATENCY ->
@@ -103,7 +100,6 @@ object BatchScanUtil {
                 )
         }
 
-    @JvmStatic
     fun intervalMillis(adapterService: AdapterService, scanMode: Int) =
         when (scanMode) {
             ScanSettings.SCAN_MODE_LOW_LATENCY ->
@@ -131,7 +127,6 @@ object BatchScanUtil {
      *   report delay was between 0 and the floor value (exclusive of both)
      * @see DEFAULT_REPORT_DELAY_FLOOR_MS
      */
-    @JvmStatic
     fun enforceReportDelayFloor(settings: ScanSettings): ScanSettings {
         val originalDelay = settings.reportDelayMillis
         val header = "enforceReportDelayFloor():"
@@ -161,7 +156,6 @@ object BatchScanUtil {
         }
     }
 
-    @JvmStatic
     fun parseResults(
         adapterService: AdapterService,
         numRecords: Int,
@@ -278,14 +272,12 @@ object BatchScanUtil {
         return results
     }
 
-    @JvmStatic
     fun parseTimestampNanos(data: ByteArray): Long {
         val timestampUnit = NumberUtils.littleEndianByteArrayToInt(data).toLong()
         // Timestamp is in every 50 ms.
         return TimeUnit.MILLISECONDS.toNanos(timestampUnit * 50)
     }
 
-    @JvmStatic
     fun permittedResults(
         adapterService: AdapterService,
         client: ScanClient,
