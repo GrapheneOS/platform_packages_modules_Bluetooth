@@ -890,7 +890,7 @@ constructor(
 
     fun onMsftAdvMonitorAdd(filterIndex: Int, monitorHandle: Int, status: Int) = enforceThread {
         if (status != 0) {
-            Log.e(TAG, "Error adding advertisement monitor with filter index '$filterIndex'")
+            Log.e(TAG, "MSFT: Error adding advertisement monitor with filter index '$filterIndex'")
             return
         }
         if (filterIndexToMsftAdvMonitorMap.containsKey(filterIndex)) {
@@ -902,7 +902,10 @@ constructor(
 
     fun onMsftAdvMonitorRemove(filterIndex: Int, status: Int): Unit = enforceThread {
         if (status != 0) {
-            Log.e(TAG, "Error removing advertisement monitor with filter index '$filterIndex'")
+            Log.e(
+                TAG,
+                "MSFT: Error removing advertisement monitor with filter index '$filterIndex'",
+            )
         }
         if (!filterIndexToMsftAdvMonitorMap.containsKey(filterIndex)) {
             Log.e(TAG, "Monitor with filterIndex'$filterIndex' does not exist")
@@ -913,7 +916,8 @@ constructor(
 
     fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = enforceThread {
         if (status != 0) {
-            Log.e(TAG, "Error enabling advertisement monitor")
+            val action = if (enable) "enabling" else "disabling"
+            Log.e(TAG, "MSFT: Error $action advertisement monitor, state: $isMsftAdvMonitorEnabled")
         } else {
             isMsftAdvMonitorEnabled = enable
             scanManager.restartScan("onMsftAdvMonitorEnable")

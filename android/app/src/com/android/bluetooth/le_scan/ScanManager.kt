@@ -1531,7 +1531,7 @@ constructor(
             val monitor = MsftAdvMonitor(filter)
 
             if (monitor.monitor.condition_type == MsftAdvMonitor.MSFT_CONDITION_TYPE_INVALID) {
-                Log.e(TAG, "No MSFT monitor was translated from client filter: $filter")
+                Log.e(TAG, "MSFT: No MSFT monitor was translated from client filter: $filter")
                 continue
             }
 
@@ -1599,6 +1599,7 @@ constructor(
                 it.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC &&
                     !clientFilterIndexMap.containsKey(it.scannerId)
             }
+        Log.d(TAG, "MSFT: updateScanMsft: shouldEnableScanMsft=$shouldEnableScanMsft")
         if (scanEnabledMsft != shouldEnableScanMsft) {
             nativeInterface.msftAdvMonitorEnable(shouldEnableScanMsft)
             scanEnabledMsft = shouldEnableScanMsft
