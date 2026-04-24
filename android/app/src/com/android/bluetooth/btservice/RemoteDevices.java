@@ -1693,16 +1693,16 @@ public class RemoteDevices {
         mConnectionLogger.logi(
                 TAG,
                 device,
-                "aclStateChangeCallback: "
+                "aclStateChangeCallback: State:"
                         + (newState == AbstractionLayer.BT_ACL_STATE_CONNECTED
-                                ? "Connected tranport:"
-                                : "Disconnected transport:")
+                                ? "Connected, tranport:"
+                                : "Disconnected, transport:")
                         + Util.transportToString(transport)
-                        + "Address type:"
+                        + ", Address type:"
                         + Util.addressTypeToString(addressType)
-                        + "reason:"
+                        + ", reason:"
                         + hciReason
-                        + "Adapter state:"
+                        + ", Adapter state:"
                         + State.$.toString(state));
 
         Intent intent = null;
