@@ -349,7 +349,7 @@ object ScanUtil {
     fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
         client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
-    fun isBatchClient(client: ScanClient?) = client != null && client.settings.isBatchScan()
+    fun isBatchClient(client: ScanClient) = client.settings.isBatchScan()
 
     fun isForceDowngradedScanClient(client: ScanClient) =
         isTimeoutScanClient(client) || isDowngradedScanClient(client)

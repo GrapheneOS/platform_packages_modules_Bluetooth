@@ -545,10 +545,7 @@ class ScanManager {
         flushBatchResults(client)
     }
 
-    private fun isScanSupported(client: ScanClient?): Boolean {
-        if (client == null) {
-            return true
-        }
+    private fun isScanSupported(client: ScanClient): Boolean {
         if (isFilteringSupported()) {
             return true
         }
