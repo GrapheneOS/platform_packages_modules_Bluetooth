@@ -286,4 +286,19 @@ uint16_t IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(const LeAudioDevi
   return static_cast<uint16_t>(std::min<uint32_t>((latency_ms * 1000) / 1250, 65535u));
 }
 
+bool IsoUpdatePolicy::IsAbrSduUpdateAllowed(const LeAudioDeviceGroup& group) {
+  if (group.GetTargetUpdatePacketSequenceNumber() == kUpdatePacketSequenceNumberUninitialized) {
+    return false;
+  }
+
+  auto current_sdu = group.GetCurrentActiveSdu();
+  auto last_sdu = group.GetLastActiveSdu();
+
+  bool is_smaller = (current_sdu.sink <= last_sdu.sink) && (current_sdu.source <= last_sdu.source);
+  if (is_smaller) {
+    return true;
+  }
+
+  return IsTargetUpdatePacketSequenceNumberReached(group);
+}
 }  // namespace bluetooth::le_audio

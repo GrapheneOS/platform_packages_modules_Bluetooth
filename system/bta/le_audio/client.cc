@@ -4351,28 +4351,41 @@ public:
     return stream_conf;
   }
 
+  void ApplyPendingUpdate(LeAudioDeviceGroup* group) {
+    bool target_reached = false;
+
+    if (group->GetCurrentActiveSdu().sink > 0) {
+      target_reached = IsoUpdatePolicy::IsAbrSduUpdateAllowed(*group);
+    } else {
+      target_reached = IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(*group);
+    }
+
+    if (!target_reached || group->GetState() != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
+      return;
+    }
+
+    if (group->GetCurrentActiveSdu().sink > 0) {
+      log::info("Apply ABR config. Target update packet sequence number: {} reached.",
+                group->GetTargetUpdatePacketSequenceNumber());
+    } else {
+      log::info("Target update packet sequence number: {} reached. Updating config.",
+                group->GetTargetUpdatePacketSequenceNumber());
+    }
+    group->SetTargetUpdatePacketSequenceNumber(kUpdatePacketSequenceNumberUninitialized);
+    groupStateMachine_->UpdateStreamConfiguration(group);
+    startSendingAudioWrapper(group);
+  }
+
   bool ShouldInterceptAudioForIpu(LeAudioDeviceGroup* group) {
     if (audio_sender_state_ != AudioState::ISO_PARAMETER_UPDATE_TRANSITION) {
       return false;
     }
 
-    bool target_reached =
-            IsoUpdatePolicy::IsTargetUpdatePacketSequenceNumberReached(*group);
-
-    if (target_reached && group->GetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-      log::info("Target update packet sequence number reached. Updating config.");
-      group->SetTargetUpdatePacketSequenceNumber(
-              kUpdatePacketSequenceNumberUninitialized);
-      groupStateMachine_->UpdateStreamConfiguration(group);
-      startSendingAudioWrapper(group);
-      return false;
-    } else {
-      log::debug("OnAudioDataReady: IPU transition - sending dummy");
-      for (auto const& info : group->stream_conf.stream_params.sink.stream_config.stream_map) {
-        IsoManager::GetInstance()->SendIsoData(info.stream_handle, nullptr, 0);
-      }
-      return true;
+    log::debug("OnAudioDataReady: IPU transition - sending dummy");
+    for (auto const& info : group->stream_conf.stream_params.sink.stream_config.stream_map) {
+      IsoManager::GetInstance()->SendIsoData(info.stream_handle, nullptr, 0);
     }
+    return true;
   }
 
   void OnAudioDataReady(const std::vector<uint8_t>& data) {
@@ -4388,13 +4401,21 @@ public:
       return;
     }
 
-    if (ShouldInterceptAudioForIpu(group)) return;
+    if (audio_sender_state_ == AudioState::ISO_PARAMETER_UPDATE_TRANSITION &&
+        group->GetTargetUpdatePacketSequenceNumber() != kUpdatePacketSequenceNumberUninitialized) {
+      ApplyPendingUpdate(group);
+    }
+
+    if (ShouldInterceptAudioForIpu(group)) {
+      return;
+    }
 
     auto stream_conf = group->stream_conf;
+
     if ((stream_conf.stream_params.sink.num_of_devices > 2) ||
         (stream_conf.stream_params.sink.num_of_devices == 0) ||
         stream_conf.stream_params.sink.stream_config.stream_map.empty()) {
-      log::error("Stream configufation is not valid.");
+      log::error("Stream configuration is not valid.");
       return;
     }
 

@@ -46,6 +46,12 @@ public:
    * and configuration change conditions.
    */
   static uint16_t GetUpdateOffsetFromHalLatencySetting(const LeAudioDeviceGroup& group);
+  /**
+   * Check if ABR SDU size update is allowed based on pacing policy.
+   * Down-scaling is allowed immediately, while up-scaling is delayed
+   * until the target update packet sequence number has passed.
+   */
+  static bool IsAbrSduUpdateAllowed(const LeAudioDeviceGroup& group);
 };
 
 }  // namespace bluetooth::le_audio
