@@ -242,13 +242,9 @@ object ScanUtil {
             else -> ONFOUND_SIGHTINGS_STICKY
         }
 
-    fun deliveryMode(client: ScanClient?): Int {
+    fun deliveryMode(client: ScanClient): Int {
         val header = "deliveryMode($client):"
         return when {
-            client == null -> {
-                Log.d(TAG, "$header Client is null, defaulting to DELIVERY_MODE_IMMEDIATE")
-                DELIVERY_MODE_IMMEDIATE
-            }
             (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
                 (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0 -> {
                 val types = "CALLBACK_TYPE_FIRST_MATCH OR CALLBACK_TYPE_MATCH_LOST"

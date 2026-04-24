@@ -1270,11 +1270,8 @@ class ScanManager {
         }
     }
 
-    private fun stopRegularScan(client: ScanClient?) {
-        // Remove scan filters and recycle filter indices.
-        if (client == null) {
-            return
-        }
+    private fun stopRegularScan(client: ScanClient) {
+        // Remove scan filters and recycle filter indices
         val deliveryMode = ScanUtil.deliveryMode(client)
         if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
             // Decrement the count of trackable advertisements in use
