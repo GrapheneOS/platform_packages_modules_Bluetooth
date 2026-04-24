@@ -182,7 +182,7 @@ object BatchScanUtil {
         batchRecord: ByteArray,
     ): Set<ScanResult> {
         val now = SystemClock.elapsedRealtimeNanos()
-        val results: MutableSet<ScanResult> = HashSet(numRecords)
+        val results = HashSet<ScanResult>(numRecords)
         for (i in 0..<numRecords) {
             val record = extractBytes(batchRecord, i * TRUNCATED_RESULT_SIZE, TRUNCATED_RESULT_SIZE)
             val address = extractBytes(record, 0, 6)
@@ -202,7 +202,7 @@ object BatchScanUtil {
         batchRecord: ByteArray,
     ): Set<ScanResult> {
         val now = SystemClock.elapsedRealtimeNanos()
-        val results: MutableSet<ScanResult> = HashSet(numRecords)
+        val results = HashSet<ScanResult>(numRecords)
         var position = 0
         while (position < batchRecord.size) {
             val address = extractBytes(batchRecord, position, 6)

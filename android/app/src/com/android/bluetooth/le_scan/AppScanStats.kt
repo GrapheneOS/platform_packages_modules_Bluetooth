@@ -102,8 +102,8 @@ class AppScanStats(
             get() = resultsScreenOn + resultsScreenOff
     }
 
-    private val lastScans: MutableList<LastScan> = ArrayList()
-    private val ongoingScans: MutableMap<Int, LastScan> = HashMap()
+    private val lastScans = mutableListOf<LastScan>()
+    private val ongoingScans = mutableMapOf<Int, LastScan>()
 
     private val consumptionStats = AppCurrentConsumptionStats(timeProvider)
 
