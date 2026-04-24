@@ -126,6 +126,7 @@ static_library("libbluetooth_gd_os") {
     "os/linux_generic/reactor.cc",
     "os/linux_generic/repeating_alarm.cc",
     "os/linux_generic/thread.cc",
+    "os/linux_generic/timed_mutex.cc",
     "os/linux_generic/wakelock_manager.cc",
   ]
 
