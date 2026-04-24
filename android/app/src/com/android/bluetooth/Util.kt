@@ -24,7 +24,6 @@ import android.bluetooth.BluetoothDevice.METADATA_DEVICE_TYPE
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BluetoothUtils
-import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringConsumer
 import android.bluetooth.BluetoothUtils.RemoteExceptionIgnoringRunnable
 import android.bluetooth.BluetoothUtils.USER_HANDLE_NULL
 import android.content.ContentValues
@@ -409,14 +408,17 @@ object Util {
     /** Execute a remote callback without propagating the RemoteException of a dead app */
     @JvmStatic fun callbackToApp(callback: RemoteExceptionIgnoringRunnable) = callback.run()
 
-    @JvmStatic
-    fun <T> callbackToApp(target: T?, action: RemoteExceptionIgnoringConsumer<T>) {
-        if (target == null) return
-
-        action.accept(target)
+    /** Executes a block on [target] if it is not null, catching and logging [RemoteException] */
+    internal inline fun <T> callbackToApp(target: T?, block: (T) -> Unit) {
+        val callback = target ?: return
+        try {
+            block(callback)
+        } catch (e: RemoteException) {
+            BluetoothUtils.logRemoteException(TAG, e)
+        }
     }
 
-    /** Execute a remote callback without propagating the [RemoteException] of a dead app */
+    /** Executes a block, catching and logging [RemoteException] */
     internal inline fun callbackToApp(block: () -> Unit) =
         try {
             block()
