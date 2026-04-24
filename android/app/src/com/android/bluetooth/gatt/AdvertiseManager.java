@@ -150,8 +150,8 @@ public class AdvertiseManager {
     void onAdvertisingSetStarted(int regId, int advertiserId, int txPower, int status) {
         Log.d(
                 TAG,
-                ("onAdvertisingSetStarted(): regId=" + regId + ", advertiserId=" + advertiserId)
-                        + (", status=" + status));
+                ("onAdvertisingSetStarted(regId=" + regId + ", advertiserId=" + advertiserId)
+                        + (", status=" + status + ")"));
         enforceThread();
 
         final var entry = findAdvertiser(regId);
@@ -296,18 +296,20 @@ public class AdvertiseManager {
             final byte[] scanResponseBytes = advertiseDataToBytes(scanResponse, deviceName);
             final byte[] periodicDataBytes = advertiseDataToBytes(periodicData, deviceName);
 
-            final int cbId = --mTempRegistrationId;
-            mAdvertisers.put(binder, new AdvertiserInfo(cbId, deathRecipient, callback));
+            // This regId will be replaced by the actual advertiserId in onAdvertisingSetStarted
+            var regId = --mTempRegistrationId;
+            mAdvertisers.put(binder, new AdvertiserInfo(regId, deathRecipient, callback));
             mAdvertiseSuspendManager.ifPresent(
                     manager ->
-                            manager.onStartAdvertisingSet(cbId, duration, maxExtAdvEvents, source));
+                            manager.onStartAdvertisingSet(
+                                    regId, duration, maxExtAdvEvents, source));
 
-            Log.d(TAG, "startAdvertisingSet(): reg_id=" + cbId + ", callback: " + binder);
+            Log.d(TAG, "startAdvertisingSet(regId=" + regId + ", binder=" + binder + ", " + source);
 
-            mAdvertiserMap.addAppAdvertiseStats(uid, appName, cbId, source);
-            fetchAppForegroundState(uid, cbId);
+            mAdvertiserMap.addAppAdvertiseStats(uid, appName, regId, source);
+            fetchAppForegroundState(uid, regId);
             mAdvertiserMap.recordAdvertiseStart(
-                    cbId,
+                    regId,
                     parameters,
                     advertiseData,
                     scanResponse,
@@ -326,7 +328,7 @@ public class AdvertiseManager {
                     periodicDataBytes,
                     duration,
                     maxExtAdvEvents,
-                    cbId,
+                    regId,
                     serverIf);
 
         } catch (IllegalArgumentException e) {
