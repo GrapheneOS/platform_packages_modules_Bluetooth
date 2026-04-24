@@ -228,3 +228,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_action_switch_buffer_size_deprecation"
+    namespace: "bluetooth"
+    description: "API change for action switch buffer size deprecation"
+    bug: "506078845"
+    is_exported: true
+}

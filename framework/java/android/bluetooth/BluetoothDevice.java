@@ -292,6 +292,8 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *
      * <p>Always contains the extra fields {@link #EXTRA_DEVICE} and {@link
      * #EXTRA_LOW_LATENCY_BUFFER_SIZE}.
+     *
+     * @deprecated No longer supported
      */
     @Hide
     @SuppressLint("ActionValue")
@@ -299,6 +301,8 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     @RequiresPermission(allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED})
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
     @SystemApi
+    @Deprecated
+    @FlaggedApi(Flags.FLAG_A2DP_ACTION_SWITCH_BUFFER_SIZE_DEPRECATION)
     public static final String ACTION_SWITCH_BUFFER_SIZE =
             "android.bluetooth.device.action.SWITCH_BUFFER_SIZE";
 
@@ -436,10 +440,16 @@ public final class BluetoothDevice implements Parcelable, Attributable {
     public static final String EXTRA_PREVIOUS_BOND_STATE =
             "android.bluetooth.device.extra.PREVIOUS_BOND_STATE";
 
-    /** Used as a boolean extra field to indicate if audio buffer size is low latency or not */
+    /**
+     * Used as a boolean extra field to indicate if audio buffer size is low latency or not
+     *
+     * @deprecated No longer supported
+     */
     @Hide
     @SuppressLint("ActionValue")
     @SystemApi
+    @Deprecated
+    @FlaggedApi(Flags.FLAG_A2DP_ACTION_SWITCH_BUFFER_SIZE_DEPRECATION)
     public static final String EXTRA_LOW_LATENCY_BUFFER_SIZE =
             "android.bluetooth.device.extra.LOW_LATENCY_BUFFER_SIZE";
 
