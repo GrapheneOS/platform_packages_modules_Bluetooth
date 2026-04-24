@@ -213,17 +213,15 @@ object BatchScanUtil {
 
             var device: BluetoothDevice? = null
             if (Flags.useAddressTypeFromBatchScanResult()) {
-                val addressType = batchRecord[position++].toUnsignedInt()
-
                 val convertedAddressType =
-                    when (addressType) {
+                    when (val addressType = batchRecord[position++].toUnsignedInt()) {
                         ADDRESS_TYPE_PUBLIC,
                         ADDRESS_TYPE_RANDOM,
                         ADDRESS_TYPE_ANONYMOUS -> addressType
                         2 -> ADDRESS_TYPE_PUBLIC // AddressType::PUBLIC_IDENTITY_ADDRESS
                         3 -> ADDRESS_TYPE_RANDOM // AddressType::RANDOM_IDENTITY_ADDRESS
                         else -> {
-                            Log.w(TAG, "${addressType} is not a valid Bluetooth address type.")
+                            Log.w(TAG, "$addressType is not a valid Bluetooth address type.")
                             ADDRESS_TYPE_UNKNOWN
                         }
                     }
