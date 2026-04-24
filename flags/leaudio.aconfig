@@ -22,6 +22,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_game_handling_fixes"
+    namespace: "bluetooth"
+    description: "Various issues around Game"
+    bug: "506983888"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_handle_invalid_remote_behavior_on_ase_notifications"
     namespace: "bluetooth"
     description: "Improve handling invalid remote behavior on ASE notifications"
