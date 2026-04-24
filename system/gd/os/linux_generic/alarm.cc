@@ -39,19 +39,24 @@ namespace os {
 Alarm::Alarm(Thread* thread, std::chrono::milliseconds reactable_timeout)
     : Alarm(thread, true, reactable_timeout) {}
 
-Alarm::Alarm(Thread* thread, bool isWakeAlarm, std::chrono::milliseconds reactable_timeout)
+Alarm::Alarm(Thread* thread, bool is_wake_alarm, std::chrono::milliseconds reactable_timeout)
     : armed_time_(std::chrono::time_point<std::chrono::system_clock>::min()),
       thread_(thread),
       reactable_timeout_(reactable_timeout) {
   int timerfd_flag = TFD_NONBLOCK;
 
-  fd_ = TIMERFD_CREATE(isWakeAlarm ? ALARM_CLOCK : CLOCK_BOOTTIME, timerfd_flag);
+  fd_ = TIMERFD_CREATE(is_wake_alarm ? ALARM_CLOCK : CLOCK_BOOTTIME, timerfd_flag);
 
   log::assert_that(fd_ != -1, "cannot create timerfd: {}", strerror(errno));
 
   token_ = thread_->GetReactor()->Register(
           fd_, base::BindRepeating(&Alarm::on_fire, base::Unretained(this)),
-          base::RepeatingClosure());
+          base::RepeatingClosure(),
+          // If the alarm is a wakeup alarm, also configure the reactor to keep awake for the
+          // processing of wake events. The system might go back to sleep close after
+          // the alarm handler returns. If more processing is required then a wakelock might
+          // be required.
+          is_wake_alarm);
 }
 
 Alarm::~Alarm() {

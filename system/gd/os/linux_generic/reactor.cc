@@ -17,6 +17,7 @@
 #include "os/reactor.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <fcntl.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
@@ -209,13 +210,16 @@ std::unique_ptr<Reactor::Event> Reactor::NewEvent() const {
 }
 
 Reactor::Reactable* Reactor::Register(int fd, base::RepeatingClosure on_read_ready,
-                                      base::RepeatingClosure on_write_ready) {
+                                      base::RepeatingClosure on_write_ready, bool wakeup) {
   uint32_t poll_event_type = 0;
   if (!on_read_ready.is_null()) {
     poll_event_type |= (EPOLLIN | EPOLLRDHUP);
   }
   if (!on_write_ready.is_null()) {
     poll_event_type |= EPOLLOUT;
+  }
+  if (com_android_bluetooth_flags_configure_epollwakeup() && wakeup) {
+    poll_event_type |= EPOLLWAKEUP;
   }
   auto* reactable = new Reactable(fd, std::move(on_read_ready), std::move(on_write_ready));
   epoll_event event = {
