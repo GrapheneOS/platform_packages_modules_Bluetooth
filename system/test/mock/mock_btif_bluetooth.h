@@ -67,14 +67,6 @@ struct get_common_criteria_config_compare_result {
   int operator()() { return body(); }
 };
 extern struct get_common_criteria_config_compare_result get_common_criteria_config_compare_result;
-// Name: invoke_switch_buffer_size_cb
-// Params: bool invoke_switch_buffer_size_cb
-// Returns: void
-struct invoke_switch_buffer_size_cb {
-  std::function<void(bool invoke_switch_buffer_size_cb)> body{[](bool) {}};
-  void operator()(bool invoke_switch_buffer_size_cb) { body(invoke_switch_buffer_size_cb); }
-};
-extern struct invoke_switch_buffer_size_cb invoke_switch_buffer_size_cb;
 
 }  // namespace btif_bluetooth
 }  // namespace mock

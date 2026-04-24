@@ -115,7 +115,6 @@ bt_callbacks_t bt_callbacks = {
         .energy_info_cb = nullptr,               // energy_info_callback
         .link_quality_report_cb = nullptr,       // link_quality_report_callback
         .generate_local_oob_data_cb = nullptr,   // generate_local_oob_data_callback
-        .switch_buffer_size_cb = nullptr,        // switch_buffer_size_callback
         .switch_codec_cb = nullptr,              // switch_codec_callback
         .le_rand_cb = nullptr,                   // le_rand_callback
 };

@@ -175,7 +175,6 @@ void energy_info_callback(bt_activity_energy_info* /* energy_info */,
                           bt_uid_traffic_t* /* uid_data */) {}
 void generate_local_oob_data_callback(tBT_TRANSPORT /* transport */, bt_oob_data_t /* oob_data */) {
 }
-void switch_buffer_size_callback(bool /* is_low_latency_buffer_size */) {}
 void switch_codec_callback(bool /* is_low_latency_buffer_size */) {}
 void le_rand_callback(uint64_t /* random */) {}
 void bond_loss_callback(const RawAddress /* bd_addr */, uint8_t /* reason */) {}
@@ -199,7 +198,6 @@ bt_callbacks_t callbacks = {
         .energy_info_cb = energy_info_callback,
         .link_quality_report_cb = link_quality_report_callback,
         .generate_local_oob_data_cb = generate_local_oob_data_callback,
-        .switch_buffer_size_cb = switch_buffer_size_callback,
         .switch_codec_cb = switch_codec_callback,
         .le_rand_cb = le_rand_callback,
         .bond_loss_cb = bond_loss_callback,

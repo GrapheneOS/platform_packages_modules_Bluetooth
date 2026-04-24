@@ -1522,14 +1522,6 @@ void invoke_link_quality_report_cb(uint64_t timestamp, int report_id, int rssi, 
           negative_acknowledgement_count));
 }
 
-void invoke_switch_buffer_size_cb(bool is_low_latency_buffer_size) {
-  do_in_jni_thread(base::BindOnce(
-          [](bool is_low_latency_buffer_size) {
-            HAL_CBACK(bt_hal_cbacks, switch_buffer_size_cb, is_low_latency_buffer_size);
-          },
-          is_low_latency_buffer_size));
-}
-
 void invoke_switch_codec_cb(bool is_low_latency_buffer_size) {
   log::assert_that(!com_android_bluetooth_flags_a2dp_handle_sa_reconfig_in_native(),
                    "Reconfig is in native");

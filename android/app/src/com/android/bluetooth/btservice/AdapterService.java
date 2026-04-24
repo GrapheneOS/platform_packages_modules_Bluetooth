@@ -18,7 +18,6 @@
 package com.android.bluetooth.btservice;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
-import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
 import static android.Manifest.permission.BLUETOOTH_SCAN;
 import static android.bluetooth.BluetoothAdapter.SCAN_MODE_CONNECTABLE;
 import static android.bluetooth.BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE;
@@ -1899,29 +1898,6 @@ public class AdapterService extends Service {
         }
 
         return BluetoothStatusCodes.SUCCESS;
-    }
-
-    void switchBufferSizeCallback(boolean isLowLatencyBufferSize) {
-        List<BluetoothDevice> activeDevices = getActiveDevices(BluetoothProfile.A2DP);
-        int size = activeDevices.size();
-        if (size != 1) {
-            Log.e(TAG, "Cannot switch buffer size. The number of A2DP active devices is " + size);
-            return;
-        }
-
-        // Send intent to fastpair
-        Intent switchBufferSizeIntent = new Intent(BluetoothDevice.ACTION_SWITCH_BUFFER_SIZE);
-        switchBufferSizeIntent.setClassName(
-                getString(com.android.bluetooth.R.string.peripheral_link_package),
-                getString(com.android.bluetooth.R.string.peripheral_link_package)
-                        + getString(com.android.bluetooth.R.string.peripheral_link_service));
-        switchBufferSizeIntent.putExtra(BluetoothDevice.EXTRA_DEVICE, activeDevices.get(0));
-        switchBufferSizeIntent.putExtra(
-                BluetoothDevice.EXTRA_LOW_LATENCY_BUFFER_SIZE, isLowLatencyBufferSize);
-        sendBroadcastMultiplePermissions(
-                switchBufferSizeIntent,
-                new String[] {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
-                null);
     }
 
     void switchCodecCallback(boolean isLowLatencyBufferSize) {

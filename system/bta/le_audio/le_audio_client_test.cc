@@ -217,7 +217,6 @@ const tBLE_BD_ADDR BTM_Sec_GetAddressWithType(const RawAddress& bd_addr) {
 }
 
 void invoke_switch_codec_cb(bool /*is_low_latency_buffer_size*/) {}
-void invoke_switch_buffer_size_cb(bool /*is_low_latency_buffer_size*/) {}
 
 const std::string kSmpOptions("mock smp options");
 static bool get_pts_avrcp_test(void) { return false; }

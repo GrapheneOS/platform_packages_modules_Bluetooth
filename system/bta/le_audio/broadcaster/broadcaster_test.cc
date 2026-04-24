@@ -94,8 +94,6 @@ static base::OnceCallback<void(Octet8)> generator_cb;
 
 void btsnd_hcic_ble_rand(base::OnceCallback<void(Octet8)> cb) { generator_cb = std::move(cb); }
 
-void invoke_switch_buffer_size_cb(bool /*is_low_latency_buffer_size*/) {}
-
 bool LeAudioClient::IsLeAudioClientRunning(void) { return false; }
 
 namespace bluetooth::common {

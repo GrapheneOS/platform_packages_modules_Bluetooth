@@ -185,9 +185,6 @@ class AdapterNativeCallback(
             negativeAcknowledgementCount,
         )
 
-    fun switchBufferSizeCallback(isLowLatencyBufferSize: Boolean) =
-        adapterService.switchBufferSizeCallback(isLowLatencyBufferSize)
-
     fun switchCodecCallback(isLowLatencyBufferSize: Boolean) =
         adapterService.switchCodecCallback(isLowLatencyBufferSize)
 
