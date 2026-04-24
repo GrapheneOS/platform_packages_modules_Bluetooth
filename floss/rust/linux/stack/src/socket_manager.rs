@@ -664,11 +664,11 @@ impl BluetoothSocketManager {
         mut socket_info: BluetoothSocket,
         cbid: CallbackId,
     ) -> SocketResult {
-        if let Some(uuid) = socket_info.uuid {
-            if !self.admin_helper.is_service_allowed(&uuid) {
-                log::debug!("service {} is blocked by admin policy", DisplayUuid(&uuid));
-                return SocketResult::new(BtStatus::AuthRejected, INVALID_SOCKET_ID);
-            }
+        if let Some(uuid) = socket_info.uuid
+            && !self.admin_helper.is_service_allowed(&uuid)
+        {
+            log::debug!("service {} is blocked by admin policy", DisplayUuid(&uuid));
+            return SocketResult::new(BtStatus::AuthRejected, INVALID_SOCKET_ID);
         }
 
         // Create connecting socket pair.
@@ -1435,31 +1435,31 @@ impl IBluetoothSocketManager for BluetoothSocketManager {
     }
 
     fn accept(&mut self, callback: CallbackId, id: SocketId, timeout_ms: Option<u32>) -> BtStatus {
-        if let Some(v) = self.listening.get(&callback) {
-            if let Some(found) = v.iter().find(|item| item.socket_id == id) {
-                let tx = found.tx.clone();
-                let timeout_duration = timeout_ms.map(|t| Duration::from_millis(t.into()));
-                self.runtime.spawn(async move {
-                    let _ = tx.send(SocketRunnerActions::AcceptTimeout(id, timeout_duration)).await;
-                });
+        if let Some(v) = self.listening.get(&callback)
+            && let Some(found) = v.iter().find(|item| item.socket_id == id)
+        {
+            let tx = found.tx.clone();
+            let timeout_duration = timeout_ms.map(|t| Duration::from_millis(t.into()));
+            self.runtime.spawn(async move {
+                let _ = tx.send(SocketRunnerActions::AcceptTimeout(id, timeout_duration)).await;
+            });
 
-                return BtStatus::Success;
-            }
+            return BtStatus::Success;
         }
 
         BtStatus::InvalidParam
     }
 
     fn close(&mut self, callback: CallbackId, id: SocketId) -> BtStatus {
-        if let Some(v) = self.listening.get(&callback) {
-            if let Some(found) = v.iter().find(|item| item.socket_id == id) {
-                let tx = found.tx.clone();
-                self.runtime.spawn(async move {
-                    let _ = tx.send(SocketRunnerActions::Close(id)).await;
-                });
+        if let Some(v) = self.listening.get(&callback)
+            && let Some(found) = v.iter().find(|item| item.socket_id == id)
+        {
+            let tx = found.tx.clone();
+            self.runtime.spawn(async move {
+                let _ = tx.send(SocketRunnerActions::Close(id)).await;
+            });
 
-                return BtStatus::Success;
-            }
+            return BtStatus::Success;
         }
 
         BtStatus::InvalidParam

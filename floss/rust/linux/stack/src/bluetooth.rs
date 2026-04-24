@@ -1164,13 +1164,13 @@ impl Bluetooth {
             }
 
             AdapterActions::BleDiscoveryScannerRegistered(uuid, scanner_id, status) => {
-                if let Some(app_uuid) = self.ble_scanner_uuid {
-                    if app_uuid == uuid {
-                        if status == GattStatus::Success {
-                            self.ble_scanner_id = Some(scanner_id);
-                        } else {
-                            log::error!("BLE discovery scanner failed to register: {:?}", status);
-                        }
+                if let Some(app_uuid) = self.ble_scanner_uuid
+                    && app_uuid == uuid
+                {
+                    if status == GattStatus::Success {
+                        self.ble_scanner_id = Some(scanner_id);
+                    } else {
+                        log::error!("BLE discovery scanner failed to register: {:?}", status);
                     }
                 }
             }
@@ -1418,66 +1418,66 @@ impl Bluetooth {
         let mut has_classic_media_profile = false;
 
         for uuid in uuids.iter() {
-            if let Some(p) = UuidHelper::is_known_profile(uuid) {
-                if UuidHelper::is_profile_supported(&p) {
-                    match p {
-                        Profile::Hid | Profile::Hogp => {
-                            has_supported_profile = true;
-                            // TODO(b/328675014): Use BtAddrType
-                            // and BtTransport from
-                            // BluetoothDevice instead of default
-                            let status = self.hh.as_ref().unwrap().connect(
-                                addr,
-                                BtAddrType::Public,
-                                BtTransport::Auto,
-                                /*direct=*/ true,
-                            );
+            if let Some(p) = UuidHelper::is_known_profile(uuid)
+                && UuidHelper::is_profile_supported(&p)
+            {
+                match p {
+                    Profile::Hid | Profile::Hogp => {
+                        has_supported_profile = true;
+                        // TODO(b/328675014): Use BtAddrType
+                        // and BtTransport from
+                        // BluetoothDevice instead of default
+                        let status = self.hh.as_ref().unwrap().connect(
+                            addr,
+                            BtAddrType::Public,
+                            BtTransport::Auto,
+                            /*direct=*/ true,
+                        );
+                        metrics::profile_connection_state_changed(
+                            addr,
+                            p as u32,
+                            BtStatus::Success,
+                            BthhConnectionState::Connecting as u32,
+                        );
+
+                        if status != BtStatus::Success {
                             metrics::profile_connection_state_changed(
                                 addr,
                                 p as u32,
-                                BtStatus::Success,
-                                BthhConnectionState::Connecting as u32,
+                                status,
+                                BthhConnectionState::Disconnected as u32,
                             );
-
-                            if status != BtStatus::Success {
-                                metrics::profile_connection_state_changed(
-                                    addr,
-                                    p as u32,
-                                    status,
-                                    BthhConnectionState::Disconnected as u32,
-                                );
-                            }
                         }
-
-                        // TODO(b/317682584): implement policy to connect to LEA, VC, and CSIS
-                        Profile::LeAudio | Profile::VolumeControl | Profile::CoordinatedSet
-                            if !has_le_media_profile =>
-                        {
-                            has_le_media_profile = true;
-                            let txl = self.tx.clone();
-                            topstack::get_runtime().spawn(async move {
-                                let _ = txl
-                                    .send(Message::Media(
-                                        MediaActions::ConnectLeaGroupByMemberAddress(addr),
-                                    ))
-                                    .await;
-                            });
-                        }
-
-                        Profile::A2dpSink | Profile::A2dpSource | Profile::Hfp
-                            if !has_classic_media_profile =>
-                        {
-                            has_supported_profile = true;
-                            has_classic_media_profile = true;
-                            let txl = self.tx.clone();
-                            topstack::get_runtime().spawn(async move {
-                                let _ = txl.send(Message::Media(MediaActions::Connect(addr))).await;
-                            });
-                        }
-
-                        // We don't connect most profiles
-                        _ => (),
                     }
+
+                    // TODO(b/317682584): implement policy to connect to LEA, VC, and CSIS
+                    Profile::LeAudio | Profile::VolumeControl | Profile::CoordinatedSet
+                        if !has_le_media_profile =>
+                    {
+                        has_le_media_profile = true;
+                        let txl = self.tx.clone();
+                        topstack::get_runtime().spawn(async move {
+                            let _ = txl
+                                .send(Message::Media(MediaActions::ConnectLeaGroupByMemberAddress(
+                                    addr,
+                                )))
+                                .await;
+                        });
+                    }
+
+                    Profile::A2dpSink | Profile::A2dpSource | Profile::Hfp
+                        if !has_classic_media_profile =>
+                    {
+                        has_supported_profile = true;
+                        has_classic_media_profile = true;
+                        let txl = self.tx.clone();
+                        topstack::get_runtime().spawn(async move {
+                            let _ = txl.send(Message::Media(MediaActions::Connect(addr))).await;
+                        });
+                    }
+
+                    // We don't connect most profiles
+                    _ => (),
                 }
             }
         }
@@ -2808,57 +2808,56 @@ impl IBluetooth for Bluetooth {
         let mut has_classic_media_profile = false;
         let mut has_le_media_profile = false;
         for uuid in uuids.iter() {
-            if let Some(p) = UuidHelper::is_known_profile(uuid) {
-                if UuidHelper::is_profile_supported(&p) {
-                    match p {
-                        Profile::Hid | Profile::Hogp => {
-                            // TODO(b/328675014): Use BtAddrType
-                            // and BtTransport from
-                            // BluetoothDevice instead of default
+            if let Some(p) = UuidHelper::is_known_profile(uuid)
+                && UuidHelper::is_profile_supported(&p)
+            {
+                match p {
+                    Profile::Hid | Profile::Hogp => {
+                        // TODO(b/328675014): Use BtAddrType
+                        // and BtTransport from
+                        // BluetoothDevice instead of default
 
-                            // TODO(b/329837967): Determine
-                            // correct reconnection behavior based
-                            // on device instead of the default
-                            self.hh.as_ref().unwrap().disconnect(
-                                addr,
-                                BtAddrType::Public,
-                                BtTransport::Auto,
-                                BthhReconnectPolicy::Allowed,
-                            );
-                        }
-
-                        // TODO(b/317682584): implement policy to disconnect from LEA, VC, and CSIS
-                        Profile::LeAudio | Profile::VolumeControl | Profile::CoordinatedSet
-                            if !has_le_media_profile =>
-                        {
-                            has_le_media_profile = true;
-                            let txl = self.tx.clone();
-                            topstack::get_runtime().spawn(async move {
-                                let _ = txl
-                                    .send(Message::Media(
-                                        MediaActions::DisconnectLeaGroupByMemberAddress(addr),
-                                    ))
-                                    .await;
-                            });
-                        }
-
-                        Profile::A2dpSink
-                        | Profile::A2dpSource
-                        | Profile::Hfp
-                        | Profile::AvrcpController
-                            if !has_classic_media_profile =>
-                        {
-                            has_classic_media_profile = true;
-                            let txl = self.tx.clone();
-                            topstack::get_runtime().spawn(async move {
-                                let _ =
-                                    txl.send(Message::Media(MediaActions::Disconnect(addr))).await;
-                            });
-                        }
-
-                        // We don't connect most profiles
-                        _ => (),
+                        // TODO(b/329837967): Determine
+                        // correct reconnection behavior based
+                        // on device instead of the default
+                        self.hh.as_ref().unwrap().disconnect(
+                            addr,
+                            BtAddrType::Public,
+                            BtTransport::Auto,
+                            BthhReconnectPolicy::Allowed,
+                        );
                     }
+
+                    // TODO(b/317682584): implement policy to disconnect from LEA, VC, and CSIS
+                    Profile::LeAudio | Profile::VolumeControl | Profile::CoordinatedSet
+                        if !has_le_media_profile =>
+                    {
+                        has_le_media_profile = true;
+                        let txl = self.tx.clone();
+                        topstack::get_runtime().spawn(async move {
+                            let _ = txl
+                                .send(Message::Media(
+                                    MediaActions::DisconnectLeaGroupByMemberAddress(addr),
+                                ))
+                                .await;
+                        });
+                    }
+
+                    Profile::A2dpSink
+                    | Profile::A2dpSource
+                    | Profile::Hfp
+                    | Profile::AvrcpController
+                        if !has_classic_media_profile =>
+                    {
+                        has_classic_media_profile = true;
+                        let txl = self.tx.clone();
+                        topstack::get_runtime().spawn(async move {
+                            let _ = txl.send(Message::Media(MediaActions::Disconnect(addr))).await;
+                        });
+                    }
+
+                    // We don't connect most profiles
+                    _ => (),
                 }
             }
         }

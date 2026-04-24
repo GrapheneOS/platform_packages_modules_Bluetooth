@@ -895,13 +895,13 @@ fn convert_floss_conf(filename: &str) {
             let pathbuf = entry.unwrap_or_default();
             let addrs = pathbuf.to_str().unwrap_or_default().split('/').collect::<Vec<&str>>();
             let device_addr: String = addrs[addrs.len() - 1].into();
-            if !devices.contains(&device_addr.to_lowercase()) {
-                if let Err(err) = fs::remove_dir_all(pathbuf) {
-                    warn!(
-                        "Error removing {} during Floss to BlueZ device migration: {}",
-                        device_addr, err
-                    );
-                }
+            if !devices.contains(&device_addr.to_lowercase())
+                && let Err(err) = fs::remove_dir_all(pathbuf)
+            {
+                warn!(
+                    "Error removing {} during Floss to BlueZ device migration: {}",
+                    device_addr, err
+                );
             }
         }
     }

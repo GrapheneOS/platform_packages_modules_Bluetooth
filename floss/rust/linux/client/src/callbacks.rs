@@ -229,16 +229,16 @@ impl IBluetoothCallback for BtCallback {
                     // Auto-confirm bonding attempts that were locally initiated.
                     // Ignore all other bonding attempts.
                     let bonding_device = context.lock().unwrap().bonding_attempt.as_ref().cloned();
-                    if let Some(bd) = bonding_device {
-                        if bd.address == rd.address {
-                            context
-                                .lock()
-                                .unwrap()
-                                .adapter_dbus
-                                .as_ref()
-                                .unwrap()
-                                .set_pairing_confirmation(rd.clone(), true);
-                        }
+                    if let Some(bd) = bonding_device
+                        && bd.address == rd.address
+                    {
+                        context
+                            .lock()
+                            .unwrap()
+                            .adapter_dbus
+                            .as_ref()
+                            .unwrap()
+                            .set_pairing_confirmation(rd.clone(), true);
                     }
                 }));
             }
@@ -285,10 +285,10 @@ impl IBluetoothCallback for BtCallback {
             BtBondState::NotBonded | BtBondState::Bonded => {
                 let bonding_attempt =
                     self.context.lock().unwrap().bonding_attempt.as_ref().cloned();
-                if let Some(bd) = bonding_attempt {
-                    if address == bd.address {
-                        self.context.lock().unwrap().bonding_attempt = None;
-                    }
+                if let Some(bd) = bonding_attempt
+                    && address == bd.address
+                {
+                    self.context.lock().unwrap().bonding_attempt = None;
                 }
             }
             BtBondState::Bonding => (),

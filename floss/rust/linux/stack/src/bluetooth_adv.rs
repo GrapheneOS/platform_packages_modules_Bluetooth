@@ -1633,10 +1633,10 @@ impl IBluetoothAdvertiseManager for SoftwareRotationAdvertiseManagerImpl {
     fn unregister_callback(&mut self, callback_id: u32) -> bool {
         self.adv_info.retain(|_, info| info.callback_id != callback_id);
         let ret = self.callbacks.remove_callback(callback_id);
-        if let Some(current_id) = self.current_id() {
-            if !self.adv_info.contains_key(&current_id) {
-                self.run_rotate();
-            }
+        if let Some(current_id) = self.current_id()
+            && !self.adv_info.contains_key(&current_id)
+        {
+            self.run_rotate();
         }
         ret
     }
@@ -1967,13 +1967,12 @@ impl BtifGattAdvCallbacks for SoftwareRotationAdvertiseManagerImpl {
 
         // Rotate again if the next advertiser is new. We need to consume all
         // "first time" advertiser before suspended to make sure callbacks are sent.
-        if let Some(id) = self.adv_queue.front() {
-            if let Some(info) = self.adv_info.get(id) {
-                if info.tx_power.is_none() {
-                    self.run_rotate();
-                    return;
-                }
-            }
+        if let Some(id) = self.adv_queue.front()
+            && let Some(info) = self.adv_info.get(id)
+            && info.tx_power.is_none()
+        {
+            self.run_rotate();
+            return;
         }
 
         // We're fine to suspend since there is no advertiser pending callback.

@@ -337,11 +337,11 @@ pub fn gen_cxx_extern_trivial_tuple(_attr: TokenStream, item: TokenStream) -> To
         _ => panic!("Unexpected type: Must starts with \"bindings::\""),
     }
 
-    if let Some(seg) = iter.clone().next() {
-        if seg.ident == "root" {
-            // Skip the "root" module in bindings
-            iter.next();
-        }
+    if let Some(seg) = iter.clone().next()
+        && seg.ident == "root"
+    {
+        // Skip the "root" module in bindings
+        iter.next();
     }
 
     let cxx_ident = iter.map(|seg| seg.ident.to_string()).collect::<Vec<String>>().join("::");
@@ -388,18 +388,18 @@ pub fn log_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut args = quote! {};
     let mut args_format_vec: Vec<String> = vec![];
     for arg_values in &input.sig.inputs {
-        if let FnArg::Typed(typed) = arg_values {
-            if let Pat::Ident(pat_ident) = &*typed.pat {
-                let ident = pat_ident.ident.clone();
+        if let FnArg::Typed(typed) = arg_values
+            && let Pat::Ident(pat_ident) = &*typed.pat
+        {
+            let ident = pat_ident.ident.clone();
 
-                // Append arg value
-                args = quote! {
-                    #args format!("{:?}", &#ident),
-                };
+            // Append arg value
+            args = quote! {
+                #args format!("{:?}", &#ident),
+            };
 
-                // Expand format string for this arg
-                args_format_vec.push("{:?}".to_string());
-            }
+            // Expand format string for this arg
+            args_format_vec.push("{:?}".to_string());
         }
     }
     let args_format = args_format_vec.join(", ");

@@ -123,11 +123,11 @@ pub fn btif_callbacks_dispatcher(attr: TokenStream, item: TokenStream) -> TokenS
 
             let mut arg_names = quote! {};
             for input in m.sig.inputs {
-                if let FnArg::Typed(t) = input {
-                    if let Pat::Ident(i) = *t.pat {
-                        let attr_name = i.ident;
-                        arg_names = quote! { #arg_names #attr_name, };
-                    }
+                if let FnArg::Typed(t) = input
+                    && let Pat::Ident(i) = *t.pat
+                {
+                    let attr_name = i.ident;
+                    arg_names = quote! { #arg_names #attr_name, };
                 }
             }
             let method_ident = m.sig.ident;
@@ -194,18 +194,18 @@ pub fn log_cb_args(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut args = quote! {};
     let mut args_format_vec: Vec<String> = vec![];
     for arg_values in &input.sig.inputs {
-        if let FnArg::Typed(typed) = arg_values {
-            if let Pat::Ident(pat_ident) = &*typed.pat {
-                let ident = pat_ident.ident.clone();
+        if let FnArg::Typed(typed) = arg_values
+            && let Pat::Ident(pat_ident) = &*typed.pat
+        {
+            let ident = pat_ident.ident.clone();
 
-                // Append arg value
-                args = quote! {
-                    #args format!("{:?}", &#ident),
-                };
+            // Append arg value
+            args = quote! {
+                #args format!("{:?}", &#ident),
+            };
 
-                // Expand format string for this arg
-                args_format_vec.push("{:?}".to_string());
-            }
+            // Expand format string for this arg
+            args_format_vec.push("{:?}".to_string());
         }
     }
     let args_format = args_format_vec.join(", ");

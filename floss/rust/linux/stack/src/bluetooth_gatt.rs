@@ -1661,18 +1661,18 @@ impl BluetoothGatt {
     fn msft_abort_add_commands_by_scanner_id(&mut self, scanner_id: u8) {
         // For the commands that have not yet dispatched to LibBluetooth, simply remove.
         self.msft_command_queue.retain(|cmd| {
-            if let MsftCommandQueue::Add(id, _) = cmd {
-                if scanner_id == *id {
-                    return false;
-                }
+            if let MsftCommandQueue::Add(id, _) = cmd
+                && scanner_id == *id
+            {
+                return false;
             }
             true
         });
         // If the pending command matches the target scanner ID, set Abort flag.
-        if let MsftCommandPending::Add(id, monitor) = &self.msft_command_pending {
-            if scanner_id == *id {
-                self.msft_command_pending = MsftCommandPending::Aborted(*id, monitor.clone());
-            }
+        if let MsftCommandPending::Add(id, monitor) = &self.msft_command_pending
+            && scanner_id == *id
+        {
+            self.msft_command_pending = MsftCommandPending::Aborted(*id, monitor.clone());
         }
     }
 
@@ -1790,10 +1790,10 @@ impl BluetoothGatt {
 
     pub fn remove_client_callback(&mut self, callback_id: u32) {
         // Unregister client if client id exists.
-        if let Some(client) = self.context_map.get_by_callback_id(callback_id) {
-            if let Some(id) = client.id {
-                self.unregister_client(id);
-            }
+        if let Some(client) = self.context_map.get_by_callback_id(callback_id)
+            && let Some(id) = client.id
+        {
+            self.unregister_client(id);
         }
 
         // Always remove callback.
@@ -1802,10 +1802,10 @@ impl BluetoothGatt {
 
     pub fn remove_server_callback(&mut self, callback_id: u32) {
         // Unregister server if server id exists.
-        if let Some(server) = self.server_context_map.get_by_callback_id(callback_id) {
-            if let Some(id) = server.id {
-                self.unregister_server(id);
-            }
+        if let Some(server) = self.server_context_map.get_by_callback_id(callback_id)
+            && let Some(id) = server.id
+        {
+            self.unregister_server(id);
         }
 
         // Always remove callback.
@@ -1848,10 +1848,10 @@ impl BluetoothGatt {
                 timeout,
                 status,
             ) => {
-                if let Some(client) = self.context_map.get_by_client_id(client_id) {
-                    if let Some(cb) = self.context_map.get_callback_from_callback_id(client.cbid) {
-                        cb.on_connection_updated(addr, interval, latency, timeout, status);
-                    }
+                if let Some(client) = self.context_map.get_by_client_id(client_id)
+                    && let Some(cb) = self.context_map.get_callback_from_callback_id(client.cbid)
+                {
+                    cb.on_connection_updated(addr, interval, latency, timeout, status);
                 }
             }
             GattActions::Disconnect(device) => {
@@ -2904,10 +2904,10 @@ impl BtifGattClientCallbacks for BluetoothGatt {
             self.write_characteristic_permits.remove(&addr);
         } else {
             // If the permit is held by this |conn_id|, reset it.
-            if let Some(permit) = self.write_characteristic_permits.get_mut(&addr) {
-                if *permit == Some(conn_id) {
-                    *permit = None;
-                }
+            if let Some(permit) = self.write_characteristic_permits.get_mut(&addr)
+                && *permit == Some(conn_id)
+            {
+                *permit = None;
             }
         }
 
@@ -3357,10 +3357,10 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         let cbid = self.server_context_map.get_by_server_id(server_id).map(|server| server.cbid);
 
-        if let Some(cbid) = cbid {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_service_removed(status, handle);
-            }
+        if let Some(cbid) = cbid
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
+        {
+            cb.on_service_removed(status, handle);
         }
     }
 
@@ -3378,10 +3378,9 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         if let Some(cbid) =
             self.server_context_map.get_by_conn_id(conn_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_characteristic_read_request(addr, trans_id, offset, is_long, handle);
-            }
+            cb.on_characteristic_read_request(addr, trans_id, offset, is_long, handle);
         }
     }
 
@@ -3399,10 +3398,9 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         if let Some(cbid) =
             self.server_context_map.get_by_conn_id(conn_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_descriptor_read_request(addr, trans_id, offset, is_long, handle);
-            }
+            cb.on_descriptor_read_request(addr, trans_id, offset, is_long, handle);
         }
     }
 
@@ -3422,19 +3420,18 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         if let Some(cbid) =
             self.server_context_map.get_by_conn_id(conn_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_characteristic_write_request(
-                    addr,
-                    trans_id,
-                    offset,
-                    data.len() as i32,
-                    is_prep,
-                    need_rsp,
-                    handle,
-                    data,
-                );
-            }
+            cb.on_characteristic_write_request(
+                addr,
+                trans_id,
+                offset,
+                data.len() as i32,
+                is_prep,
+                need_rsp,
+                handle,
+                data,
+            );
         }
     }
 
@@ -3454,19 +3451,18 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         if let Some(cbid) =
             self.server_context_map.get_by_conn_id(conn_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_descriptor_write_request(
-                    addr,
-                    trans_id,
-                    offset,
-                    data.len() as i32,
-                    is_prep,
-                    need_rsp,
-                    handle,
-                    data,
-                );
-            }
+            cb.on_descriptor_write_request(
+                addr,
+                trans_id,
+                offset,
+                data.len() as i32,
+                is_prep,
+                need_rsp,
+                handle,
+                data,
+            );
         }
     }
 
@@ -3482,10 +3478,9 @@ impl BtifGattServerCallbacks for BluetoothGatt {
 
         if let Some(cbid) =
             self.server_context_map.get_by_conn_id(conn_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_execute_write(addr, trans_id, exec_write != 0);
-            }
+            cb.on_execute_write(addr, trans_id, exec_write != 0);
         }
     }
 
@@ -3580,15 +3575,14 @@ impl BtifGattServerCallbacks for BluetoothGatt {
     ) {
         if let Some(cbid) =
             self.server_context_map.get_by_server_id(server_id).map(|server| server.cbid)
+            && let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut()
         {
-            if let Some(cb) = self.server_context_map.get_callback_from_callback_id(cbid).as_mut() {
-                cb.on_phy_read(
-                    addr,
-                    LePhy::from_u8(tx_phy).unwrap_or_default(),
-                    LePhy::from_u8(rx_phy).unwrap_or_default(),
-                    status,
-                );
-            }
+            cb.on_phy_read(
+                addr,
+                LePhy::from_u8(tx_phy).unwrap_or_default(),
+                LePhy::from_u8(rx_phy).unwrap_or_default(),
+                status,
+            );
         }
     }
 
@@ -4092,11 +4086,11 @@ impl BtifGattScannerCallbacks for BluetoothGatt {
                     address_monitor_succeed = true;
                 }
             } else {
-                if let Some(handle) = corresponding_scanner.monitor_handle {
-                    if handle == track_adv_info.monitor_handle {
-                        debug!("pattern filter lost, addr={}", display_addr);
-                        return;
-                    }
+                if let Some(handle) = corresponding_scanner.monitor_handle
+                    && handle == track_adv_info.monitor_handle
+                {
+                    debug!("pattern filter lost, addr={}", display_addr);
+                    return;
                 }
 
                 if corresponding_scanner.addr_handle_map.remove(&addr).is_some() {

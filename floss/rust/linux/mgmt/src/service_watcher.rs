@@ -213,22 +213,21 @@ impl ServiceWatcher {
                 let (object_path, interfaces) =
                     msg.get2::<dbus::Path, dbus::arg::Dict<String, dbus::arg::PropMap, _>>();
                 let interfaces: Vec<String> = interfaces.unwrap().map(|e| e.0).collect();
-                if interfaces.contains(&interface) {
-                    if let (Some(sender), Some(owner)) =
+                if interfaces.contains(&interface)
+                    && let (Some(sender), Some(owner)) =
                         (msg.sender(), context.lock().unwrap().service_owner.as_ref())
-                    {
-                        // The signal does not come from the service we are watching, ignore.
-                        if &sender.to_string() != owner {
-                            log::debug!(
-                                "Detected interface {} added but sender is {}, expected {}.",
-                                interface,
-                                sender,
-                                owner
-                            );
-                            return true;
-                        }
-                        on_available(object_path.unwrap().into_static());
+                {
+                    // The signal does not come from the service we are watching, ignore.
+                    if &sender.to_string() != owner {
+                        log::debug!(
+                            "Detected interface {} added but sender is {}, expected {}.",
+                            interface,
+                            sender,
+                            owner
+                        );
+                        return true;
                     }
+                    on_available(object_path.unwrap().into_static());
                 }
 
                 true

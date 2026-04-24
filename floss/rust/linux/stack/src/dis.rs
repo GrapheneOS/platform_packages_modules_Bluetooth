@@ -103,35 +103,32 @@ impl DeviceInformation {
             ) => {
                 if let (Some(server_id), Some(pnp_handle)) =
                     (self.gatt_server_id, self.pnp_id_handle)
+                    && &pnp_handle == handle
                 {
-                    if &pnp_handle == handle {
-                        let vendor_id = sysprop::get_i32(sysprop::PropertyI32::VendorId);
-                        let vendor_id_source =
-                            sysprop::get_i32(sysprop::PropertyI32::VendorIdSource);
-                        let product_id = sysprop::get_i32(sysprop::PropertyI32::ProductId);
-                        let product_version =
-                            sysprop::get_i32(sysprop::PropertyI32::ProductVersion);
+                    let vendor_id = sysprop::get_i32(sysprop::PropertyI32::VendorId);
+                    let vendor_id_source = sysprop::get_i32(sysprop::PropertyI32::VendorIdSource);
+                    let product_id = sysprop::get_i32(sysprop::PropertyI32::ProductId);
+                    let product_version = sysprop::get_i32(sysprop::PropertyI32::ProductVersion);
 
-                        // PNP ID ordering (all values are in little endian):
-                        // - Vendor ID source (1 octet)
-                        // - Vendor ID (2 octet)
-                        // - Product ID (2 octet)
-                        // - Product Version (2 octet)
-                        let mut value: Vec<u8> = Vec::new();
-                        value.push(vendor_id_source.to_le_bytes()[0]);
-                        value.extend_from_slice(&vendor_id.to_le_bytes()[0..2]);
-                        value.extend_from_slice(&product_id.to_le_bytes()[0..2]);
-                        value.extend_from_slice(&product_version.to_le_bytes()[0..2]);
+                    // PNP ID ordering (all values are in little endian):
+                    // - Vendor ID source (1 octet)
+                    // - Vendor ID (2 octet)
+                    // - Product ID (2 octet)
+                    // - Product Version (2 octet)
+                    let mut value: Vec<u8> = Vec::new();
+                    value.push(vendor_id_source.to_le_bytes()[0]);
+                    value.extend_from_slice(&vendor_id.to_le_bytes()[0..2]);
+                    value.extend_from_slice(&product_id.to_le_bytes()[0..2]);
+                    value.extend_from_slice(&product_version.to_le_bytes()[0..2]);
 
-                        self.bluetooth_gatt.lock().unwrap().send_response(
-                            server_id,
-                            *addr,
-                            *trans_id,
-                            GattStatus::Success,
-                            *offset,
-                            value,
-                        );
-                    }
+                    self.bluetooth_gatt.lock().unwrap().send_response(
+                        server_id,
+                        *addr,
+                        *trans_id,
+                        GattStatus::Success,
+                        *offset,
+                        value,
+                    );
                 }
             }
         }

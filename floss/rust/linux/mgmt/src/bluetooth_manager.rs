@@ -292,11 +292,11 @@ impl IBluetoothExperimental for BluetoothManager {
 
         let mut need_restart = current_status != enabled;
 
-        if current_status != enabled {
-            if let Err(e) = config_util::write_floss_ll_privacy_enabled(enabled) {
-                error!("Failed to write ll privacy status: {}", e);
-                return false;
-            }
+        if current_status != enabled
+            && let Err(e) = config_util::write_floss_ll_privacy_enabled(enabled)
+        {
+            error!("Failed to write ll privacy status: {}", e);
+            return false;
         }
 
         // Make change only when LL privacy status is not consistent with address policy and

@@ -525,18 +525,16 @@ async fn handle_client_command(
     command: Option<String>,
     run_command_on_ready: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if !run_command_on_ready {
-        if let Some(command) = command.as_ref() {
-            let mut iter = command.split(' ').map(String::from);
-            let first = iter.next().unwrap_or(String::from(""));
-            // Return immediately if the command fails to execute.
-            if !handler.process_cmd_line(&first, &iter.collect::<Vec<String>>()) {
-                return Err("failed process command".into());
-            }
-            // If there is no callback to wait for, we're done.
-            if !context.lock().unwrap().client_commands_with_callbacks.contains(&first) {
-                return Ok(());
-            }
+    if !run_command_on_ready && let Some(command) = command.as_ref() {
+        let mut iter = command.split(' ').map(String::from);
+        let first = iter.next().unwrap_or(String::from(""));
+        // Return immediately if the command fails to execute.
+        if !handler.process_cmd_line(&first, &iter.collect::<Vec<String>>()) {
+            return Err("failed process command".into());
+        }
+        // If there is no callback to wait for, we're done.
+        if !context.lock().unwrap().client_commands_with_callbacks.contains(&first) {
+            return Ok(());
         }
     }
 
@@ -764,21 +762,18 @@ async fn handle_client_command(
 
                 print_info!("Adapter {} is ready", adapter_address.to_string());
 
-                if run_command_on_ready {
-                    if let Some(command) = command.as_ref() {
-                        let mut iter = command.split(' ').map(String::from);
-                        let first = iter.next().unwrap_or(String::from(""));
-                        if !handler.process_cmd_line(&first, &iter.collect::<Vec<String>>()) {
-                            // Break immediately if the command fails to execute.
-                            break;
-                        }
+                if run_command_on_ready && let Some(command) = command.as_ref() {
+                    let mut iter = command.split(' ').map(String::from);
+                    let first = iter.next().unwrap_or(String::from(""));
+                    if !handler.process_cmd_line(&first, &iter.collect::<Vec<String>>()) {
+                        // Break immediately if the command fails to execute.
+                        break;
+                    }
 
-                        // Break the loop immediately if there is no callback
-                        // to wait for.
-                        if !context.lock().unwrap().client_commands_with_callbacks.contains(&first)
-                        {
-                            break;
-                        }
+                    // Break the loop immediately if there is no callback
+                    // to wait for.
+                    if !context.lock().unwrap().client_commands_with_callbacks.contains(&first) {
+                        break;
                     }
                 }
             }

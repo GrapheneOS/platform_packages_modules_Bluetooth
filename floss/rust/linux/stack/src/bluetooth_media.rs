@@ -1375,12 +1375,12 @@ impl BluetoothMedia {
                 // Notify change via callback if device is added.
                 if self.absolute_volume != supported {
                     let guard = self.fallback_tasks.lock().unwrap();
-                    if let Some(task) = guard.get(&addr) {
-                        if task.is_none() {
-                            self.callbacks.lock().unwrap().for_all_callbacks(|callback| {
-                                callback.on_absolute_volume_supported_changed(supported);
-                            });
-                        }
+                    if let Some(task) = guard.get(&addr)
+                        && task.is_none()
+                    {
+                        self.callbacks.lock().unwrap().for_all_callbacks(|callback| {
+                            callback.on_absolute_volume_supported_changed(supported);
+                        });
                     }
                 }
 

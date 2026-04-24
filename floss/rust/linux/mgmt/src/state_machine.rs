@@ -296,10 +296,10 @@ fn get_hci_index_from_pid_path(path: &str) -> Option<VirtualHciIndex> {
 }
 
 fn event_name_to_string(name: Option<&std::ffi::OsStr>) -> Option<String> {
-    if let Some(val) = &name {
-        if let Some(strval) = val.to_str() {
-            return Some(strval.to_string());
-        }
+    if let Some(val) = &name
+        && let Some(strval) = val.to_str()
+    {
+        return Some(strval.to_string());
     }
 
     None
