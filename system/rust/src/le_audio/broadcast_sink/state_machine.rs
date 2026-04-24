@@ -1020,6 +1020,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let big_lost_future = big_sync.on_lost();
         tokio::pin!(big_lost_future);
 
+        let mut join_error = None;
         for bis_connection in bis_connections {
             let handle = bis_connection.conn_handle();
             let path_params =
@@ -1027,15 +1028,37 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
             tokio::select! {
                 res = bis_connection.setup_iso_data_path(path_params) => {
-                    res?;
+                    if let Err(error) = res {
+                        error!(
+                            "{state_name}: Failed to setup data path for handle {handle}: \
+                             {error:?}"
+                        );
+                        join_error = Some(error);
+                        break;
+                    }
                     big_sync_data.established_conn_handles.insert(handle);
                 },
                 lost = &mut big_lost_future => {
                     warn!("{state_name}: BIG Lost during setup: {lost:?}");
-                    return Err(IsoManagerError::Disconnected);
+                    join_error = Some(IsoManagerError::Disconnected);
+                    break;
                 }
             };
         }
+
+        if let Some(error) = join_error {
+            Self::cleanup_bis_data_paths(
+                &big_sync,
+                &big_sync_data.established_conn_handles,
+                state_name,
+            )
+            .await;
+            // Consistent cleanup path ensures host-side resources are released.
+            // IsoManager prevents redundant HCI commands if already disconnected.
+            let _ = big_sync.terminate().await;
+            return Err(error);
+        }
+
         Ok(big_sync_data)
     }
 

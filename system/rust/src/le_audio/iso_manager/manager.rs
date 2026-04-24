@@ -751,13 +751,17 @@ impl BigSync for BigSyncImpl {
         if self.0.terminated.load(Ordering::SeqCst) {
             return self.0.lost_reason.lock().unwrap().unwrap_or(HciStatus::StatusUnknown);
         }
-        match receiver.recv().await {
-            Ok(reason) => {
-                *self.0.lost_reason.lock().unwrap() = Some(reason);
-                reason
+        let reason = match receiver.recv().await {
+            Ok(reason) => reason,
+            Err(_) => {
+                // If the channel is closed, check if a reason was already cached.
+                return self.0.lost_reason.lock().unwrap().unwrap_or(HciStatus::StatusUnknown);
             }
-            Err(_) => HciStatus::StatusUnknown,
-        }
+        };
+        // Ensure terminated is true and reason is cached before returning.
+        self.0.terminated.store(true, Ordering::SeqCst);
+        *self.0.lost_reason.lock().unwrap() = Some(reason);
+        reason
     }
 }
 
@@ -2588,5 +2592,44 @@ mod test {
 
         let result = manager.big_create_sync_internal(TEST_BIG_HANDLE, params).await;
         expect_that!(result, err(matches_pattern!(IsoManagerError::Timeout)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_big_sync_impl_on_lost_prevents_terminate_command() {
+        // Verify that once on_lost returns, the BIG is marked as terminated and calling
+        // terminate() returns an error early instead of attempting to send an HCI command.
+        let (lost_sender, _) = broadcast::channel(1);
+        let terminated = Arc::new(AtomicBool::new(false));
+        let big_sync = BigSyncImpl(Arc::new(BigInner {
+            big_handle: TEST_BIG_HANDLE,
+            manager: Weak::new(),
+            bis_connections: vec![],
+            terminated: terminated.clone(),
+            lost_sender: lost_sender.clone(),
+            lost_reason: Mutex::new(None),
+            is_source: false,
+        }));
+
+        // 1. Start waiting for on_lost.
+        let on_lost_task = tokio::spawn({
+            let big_sync = big_sync.clone();
+            async move { big_sync.on_lost().await }
+        });
+
+        // 2. Simulate a lost event.
+        // Small delay to ensure the task has subscribed.
+        time::sleep(Duration::from_millis(10)).await;
+        let reason = HciStatus::ConnectionFailedEstablishment;
+        lost_sender.send(reason).unwrap();
+
+        // 3. Wait for on_lost to return and update internal state.
+        let received_reason = on_lost_task.await.unwrap();
+        expect_that!(received_reason, eq(reason));
+        expect_that!(terminated.load(Ordering::SeqCst), is_true());
+
+        // 4. Calling terminate should now return Disconnected immediately.
+        let result = big_sync.terminate().await;
+        expect_that!(result, err(eq(&IsoManagerError::Disconnected)));
     }
 }
