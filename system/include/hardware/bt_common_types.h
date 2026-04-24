@@ -30,22 +30,6 @@
 
 #include "bluetooth.h"
 
-typedef struct {
-  uint8_t app_id;
-  uint8_t filt_index;
-  uint8_t advertiser_state;
-  uint8_t advertiser_info_present;
-  uint8_t addr_type;
-  uint8_t tx_power;
-  int8_t rssi_value;
-  uint16_t time_stamp;
-  RawAddress bd_addr;
-  uint8_t adv_pkt_len;
-  uint8_t* p_adv_pkt_data;
-  uint8_t scan_rsp_len;
-  uint8_t* p_scan_rsp_data;
-} btgatt_track_adv_info_t;
-
 typedef enum {
   BTGATT_DB_PRIMARY_SERVICE,
   BTGATT_DB_SECONDARY_SERVICE,

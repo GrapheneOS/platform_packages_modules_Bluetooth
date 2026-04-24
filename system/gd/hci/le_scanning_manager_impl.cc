@@ -170,11 +170,6 @@ enum class BatchScanState {
   DISABLED_STATE = 4,
 };
 
-#define BTM_BLE_BATCH_SCAN_MODE_DISABLE 0
-#define BTM_BLE_BATCH_SCAN_MODE_PASS 1
-#define BTM_BLE_BATCH_SCAN_MODE_ACTI 2
-#define BTM_BLE_BATCH_SCAN_MODE_PASS_ACTI 3
-
 struct BatchScanConfig {
   BatchScanState current_state;
   BatchScanMode scan_mode;

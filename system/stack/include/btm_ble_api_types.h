@@ -57,19 +57,10 @@ typedef enum : uint8_t {
   BTM_BLE_SCAN_RSP_EVT = 0x04,
 } tBTM_BLE_EVT;
 
-typedef uint32_t tBTM_BLE_REF_VALUE;
-
 #define BTM_BLE_SCAN_MODE_PASS 0
 #define BTM_BLE_SCAN_MODE_ACTI 1
 #define BTM_BLE_SCAN_MODE_NONE 0xff
 typedef uint8_t tBLE_SCAN_MODE;
-
-#define BTM_BLE_BATCH_SCAN_MODE_DISABLE 0
-#define BTM_BLE_BATCH_SCAN_MODE_PASS 1
-#define BTM_BLE_BATCH_SCAN_MODE_ACTI 2
-#define BTM_BLE_BATCH_SCAN_MODE_PASS_ACTI 3
-
-typedef uint8_t tBTM_BLE_BATCH_SCAN_MODE;
 
 /* advertising channel map */
 #define BTM_BLE_ADV_CHNL_37 (0x01 << 0)
@@ -374,38 +365,6 @@ typedef enum : uint8_t {
   BTM_BLE_OPPORTUNISTIC = 0x03,
 } tBTM_BLE_CONN_TYPE;
 
-typedef void(tBTM_BLE_SCAN_THRESHOLD_CBACK)(tBTM_BLE_REF_VALUE ref_value);
-
-#ifndef BTM_BLE_BATCH_SCAN_MAX
-#define BTM_BLE_BATCH_SCAN_MAX 5
-#endif
-
-#ifndef BTM_BLE_BATCH_REP_MAIN_Q_SIZE
-#define BTM_BLE_BATCH_REP_MAIN_Q_SIZE 2
-#endif
-
-typedef enum {
-  BTM_BLE_SCAN_INVALID_STATE = 0,
-  BTM_BLE_SCAN_ENABLE_CALLED = 1,
-  BTM_BLE_SCAN_ENABLED_STATE = 2,
-  BTM_BLE_SCAN_DISABLE_CALLED = 3,
-  BTM_BLE_SCAN_DISABLED_STATE = 4
-} tBTM_BLE_BATCH_SCAN_STATE;
-
-enum { BTM_BLE_DISCARD_OLD_ITEMS, BTM_BLE_DISCARD_LOWER_RSSI_ITEMS };
-typedef uint8_t tBTM_BLE_DISCARD_RULE;
-
-typedef struct {
-  tBTM_BLE_BATCH_SCAN_STATE cur_state;
-  tBTM_BLE_BATCH_SCAN_MODE scan_mode;
-  uint32_t scan_interval;
-  uint32_t scan_window;
-  tBLE_ADDR_TYPE addr_type;
-  tBTM_BLE_DISCARD_RULE discard_rule;
-  tBTM_BLE_SCAN_THRESHOLD_CBACK* p_thres_cback;
-  tBTM_BLE_REF_VALUE ref_value;
-} tBTM_BLE_BATCH_SCAN_CB;
-
 /* filter selection bit index  */
 #define BTM_BLE_PF_ADDR_FILTER 0
 #define BTM_BLE_PF_SRVC_DATA 1
@@ -487,15 +446,6 @@ typedef struct {
 
 #define ADV_INFO_PRESENT 0x00
 #define NO_ADV_INFO_PRESENT 0x01
-
-typedef btgatt_track_adv_info_t tBTM_BLE_TRACK_ADV_DATA;
-
-typedef void(tBTM_BLE_TRACK_ADV_CBACK)(tBTM_BLE_TRACK_ADV_DATA* p_track_adv_data);
-
-typedef struct {
-  tBTM_BLE_REF_VALUE ref_value;
-  tBTM_BLE_TRACK_ADV_CBACK* p_track_cback;
-} tBTM_BLE_ADV_TRACK_CB;
 
 typedef uint32_t tBTM_BLE_TX_TIME_MS;
 typedef uint32_t tBTM_BLE_RX_TIME_MS;
