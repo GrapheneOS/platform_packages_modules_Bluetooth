@@ -16,17 +16,15 @@
 
 #![allow(dead_code)]
 
-use futures::StreamExt;
-use futures::future::join_all;
+use futures::{StreamExt, future};
 use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use std::{fmt, future};
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
-use tokio::{pin, select, spawn};
 
 use super::BackendContext;
 use crate::Address;
@@ -243,7 +241,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         > = None;
 
         loop {
-            select! {
+            tokio::select! {
                 message = self.message_receiver.recv() => {
                     match message {
                         Some(message) => {
@@ -416,7 +414,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let state_name = format!("{self}");
         let mut task = ManagedTask::default();
         task.set(
-            spawn(async move {
+            tokio::spawn(async move {
                 Self::task_start_pa_sync(context, params, &state_name).await;
             })
             .abort_handle(),
@@ -443,7 +441,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         if let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state {
             let sync_handle = pa_sync_data.sync_handle;
             let context = self.context.clone();
-            spawn(async move {
+            tokio::spawn(async move {
                 let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
             });
         }
@@ -471,7 +469,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             );
             let sync_handle = pa_sync_data.sync_handle;
             let context = self.context.clone();
-            spawn(async move {
+            tokio::spawn(async move {
                 let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
             });
             return;
@@ -659,7 +657,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let (context, state_name) = (self.context.clone(), format!("{self}"));
         let mut task = ManagedTask::default();
         task.set(
-            spawn(async move {
+            tokio::spawn(async move {
                 match Self::task_join_source(
                     context.clone(),
                     pa_sync_data,
@@ -720,7 +718,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             (self.context.clone(), big_sync_data.clone(), format!("{self}"));
         let mut task = ManagedTask::default();
         task.set(
-            spawn(async move {
+            tokio::spawn(async move {
                 let _ = Self::task_leave_source(big_sync_data, &state_name).await;
                 let _ = context.message_sender.send(StateMachineMessage::LeaveSourceComplete).await;
             })
@@ -766,7 +764,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             (self.context.clone(), last_big_sync_data.clone(), format!("{self}"));
         let mut task = ManagedTask::default();
         task.set(
-            spawn(async move {
+            tokio::spawn(async move {
                 match Self::task_update_source(
                     context.clone(),
                     last_big_sync_data,
@@ -816,7 +814,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 self.big_sync_state
             );
             let big_sync = big_sync_data.big_sync;
-            spawn(async move {
+            tokio::spawn(async move {
                 let _ = big_sync.terminate().await;
             });
             return;
@@ -831,7 +829,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let mut monitor = ManagedTask::default();
         let big_sync_for_monitor = big_sync.clone();
         monitor.set(
-            spawn(async move {
+            tokio::spawn(async move {
                 let reason = big_sync_for_monitor.on_lost().await;
                 let _ = context.message_sender.send(StateMachineMessage::BigSyncLost(reason)).await;
             })
@@ -943,7 +941,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         if let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state {
             let sync_handle = pa_sync_data.sync_handle;
             let context = self.context.clone();
-            spawn(async move {
+            tokio::spawn(async move {
                 let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
             });
         }
@@ -1020,14 +1018,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         };
 
         let big_lost_future = big_sync.on_lost();
-        pin!(big_lost_future);
+        tokio::pin!(big_lost_future);
 
         for bis_connection in bis_connections {
             let handle = bis_connection.conn_handle();
             let path_params =
                 config.data_path_configuration.to_setup_params(DataPathDirection::Output);
 
-            select! {
+            tokio::select! {
                 res = bis_connection.setup_iso_data_path(path_params) => {
                     res?;
                     big_sync_data.established_conn_handles.insert(handle);
@@ -1052,7 +1050,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 info!("{state_name}: Removed path for handle {handle}.");
             })
         });
-        join_all(removal_futures).await;
+        future::join_all(removal_futures).await;
     }
 
     async fn task_leave_source(

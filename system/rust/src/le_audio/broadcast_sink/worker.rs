@@ -22,7 +22,6 @@ use std::fmt;
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
-use tokio::{select, spawn};
 
 use super::BackendContext;
 use crate::le_audio::audio_hal_client::sink::SinkAudioHalClientImpl;
@@ -110,7 +109,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
 
     pub async fn run(mut self) {
         loop {
-            select! {
+            tokio::select! {
                 message = self.worker_message_receiver.recv() => {
                     match message {
                         Some(worker_message) => {
@@ -140,7 +139,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                     let backend = self.backend.clone();
                     let state_machine_event_sender = self.state_machine_event_sender.clone();
-                    spawn(StateMachine::<Backend>::run(
+                    tokio::spawn(StateMachine::<Backend>::run(
                         sender.clone(),
                         receiver,
                         state_machine_event_sender,
@@ -260,7 +259,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     &pcm_config,
                     octets_per_frame,
                 ) {
-                    let task = spawn(run_data_path_task(handler, control_receiver));
+                    let task = tokio::spawn(run_data_path_task(handler, control_receiver));
                     self.streams.tasks.insert(broadcast_id, task);
                     self.streams.controls.insert(broadcast_id, control_sender);
                 } else {
@@ -272,7 +271,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 let control_sender = self.streams.controls.remove(&broadcast_id);
                 let task = self.streams.tasks.remove(&broadcast_id);
 
-                spawn(async move {
+                tokio::spawn(async move {
                     if let Some(sender) = control_sender {
                         let _ = sender.send(DataPathControl::Stop).await;
                     }
@@ -303,7 +302,7 @@ mod test {
 
     use googletest::prelude::*;
     use std::time::Duration;
-    use tokio::time::timeout;
+    use tokio::time;
 
     use crate::le_audio::broadcast_sink::traits::{
         MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
@@ -334,7 +333,7 @@ mod test {
         let handle = tokio::spawn(worker.run());
         sender.send(WorkerMessage::Cleanup).await.unwrap();
 
-        let result = timeout(TEST_TIMEOUT, handle).await;
+        let result = time::timeout(TEST_TIMEOUT, handle).await;
         expect_that!(result, ok(anything()));
     }
 
@@ -358,7 +357,7 @@ mod test {
         let handle = tokio::spawn(worker.run());
         drop(sender);
 
-        let result = timeout(TEST_TIMEOUT, handle).await;
+        let result = time::timeout(TEST_TIMEOUT, handle).await;
         expect_that!(result, ok(anything()));
     }
 
