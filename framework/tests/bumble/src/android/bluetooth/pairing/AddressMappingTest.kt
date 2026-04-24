@@ -47,7 +47,7 @@ import pandora.HostProto.SetDiscoverabilityModeRequest
 
 /** Test cases for [AddressMappingTest]. */
 @RunWith(AndroidJUnit4::class)
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@kotlinx.coroutines.ExperimentalCoroutinesApi
 class AddressMappingTest {
     @get:Rule val mockitoRule = MockitoJUnit.rule()
     @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()

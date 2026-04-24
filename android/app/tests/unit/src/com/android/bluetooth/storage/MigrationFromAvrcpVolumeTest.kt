@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.storage
 
-import android.bluetooth.BluetoothDevice
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,7 +44,7 @@ class MigrationFromAvrcpVolumeTest {
     @Mock private lateinit var adapterService: AdapterService
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val mDevice: BluetoothDevice = getTestDevice(42)
+    private val device = getTestDevice(42)
 
     private lateinit var migration: MigrationFromAvrcpVolume
     private lateinit var prefsDir: File
@@ -82,7 +81,7 @@ class MigrationFromAvrcpVolumeTest {
         context
             .getSharedPreferences(VOLUME_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putInt(mDevice.address, 10)
+            .putInt(device.address, 10)
             .commit()
 
         assertThat(migration.shouldMigrate(UserStorage.getDefaultInstance())).isTrue()
@@ -96,14 +95,14 @@ class MigrationFromAvrcpVolumeTest {
         context
             .getSharedPreferences(VOLUME_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putInt(mDevice.address, testVolume)
+            .putInt(device.address, testVolume)
             .commit()
 
         // Run migration
         val migratedStorage = migration.migrate(UserStorage.getDefaultInstance())
 
         // Verify the migrated data
-        val deviceProto = migratedStorage.devicesMap[mDevice.address]!!
+        val deviceProto = migratedStorage.devicesMap[device.address]!!
         assertThat(deviceProto.avrcpSettings.volume).isEqualTo(testVolume)
     }
 
@@ -113,7 +112,7 @@ class MigrationFromAvrcpVolumeTest {
         context
             .getSharedPreferences(VOLUME_FILE, Context.MODE_PRIVATE)
             .edit()
-            .putInt(mDevice.address, 10)
+            .putInt(device.address, 10)
             .commit()
 
         val volumeFile = File(prefsDir, "$VOLUME_FILE.xml")

@@ -16,8 +16,6 @@
 
 package com.android.bluetooth.le_audio
 
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -31,6 +29,7 @@ import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import org.junit.After
 import org.junit.Assert
@@ -67,9 +66,10 @@ class AudioProxyTest {
 
     @Captor private lateinit var deviceCallbackCaptor: ArgumentCaptor<AudioDeviceCallback>
 
+    private val device = getTestDevice(0)
+
     private lateinit var audioProxy: AudioProxyTestable
     private lateinit var testLooper: TestLooper
-    private lateinit var testDevice: BluetoothDevice
 
     // Test subclass to allow injection of mocks
     inner class AudioProxyTestable(
@@ -87,7 +87,6 @@ class AudioProxyTest {
     }
 
     @Before
-    @Suppress("DEPRECATION")
     fun setUp() {
         context.mockGetSystemService(audioManager)
         testLooper = TestLooper()
@@ -99,18 +98,16 @@ class AudioProxyTest {
         verify(audioManager)
             .registerAudioDeviceCallback(deviceCallbackCaptor.capture(), (any(Handler::class.java)))
 
-        // Setup test device
-        testDevice = BluetoothAdapter.getDefaultAdapter().getRemoteDevice("00:01:02:03:04:05")
-        doReturn(testDevice).whenever(adapterService).getDeviceFromByte(any())
+        doReturn(device).whenever(adapterService).getDeviceFromByte(any())
 
         // Setup mock audio devices
         doReturn(AudioDeviceInfo.TYPE_BLE_HEADSET).whenever(mockPlaybackDeviceInfo).type
-        doReturn(testDevice.address).whenever(mockPlaybackDeviceInfo).address
+        doReturn(device.address).whenever(mockPlaybackDeviceInfo).address
         doReturn(true).whenever(mockPlaybackDeviceInfo).isSource
         doReturn(false).whenever(mockPlaybackDeviceInfo).isSink
 
         doReturn(AudioDeviceInfo.TYPE_BLE_HEADSET).whenever(mockRecordingDeviceInfo).type
-        doReturn(testDevice.address).whenever(mockRecordingDeviceInfo).address
+        doReturn(device.address).whenever(mockRecordingDeviceInfo).address
         doReturn(false).whenever(mockRecordingDeviceInfo).isSource
         doReturn(true).whenever(mockRecordingDeviceInfo).isSink
 
@@ -138,7 +135,7 @@ class AudioProxyTest {
 
     @Test
     fun testOnDeviceAdded_forPlayback_createsHwAudioSource() {
-        doReturn(testDevice).whenever(policyManager).activeSinkDevice
+        doReturn(device).whenever(policyManager).activeSinkDevice
         deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockPlaybackDeviceInfo))
         testLooper.dispatchAll()
 
@@ -148,7 +145,7 @@ class AudioProxyTest {
 
     @Test
     fun testOnDeviceAdded_forRecording_createsHwAudioSource() {
-        doReturn(testDevice).whenever(policyManager).activeSourceDevice
+        doReturn(device).whenever(policyManager).activeSourceDevice
         deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockRecordingDeviceInfo))
         testLooper.dispatchAll()
 
@@ -158,10 +155,10 @@ class AudioProxyTest {
 
     @Test
     fun testRendezvous_Playback_StreamReadyFirst() {
-        doReturn(testDevice).whenever(policyManager).activeSinkDevice
+        doReturn(device).whenever(policyManager).activeSinkDevice
 
         // Action 1: Stream becomes ready
-        audioProxy.onSinkStreamReady(testDevice)
+        audioProxy.onSinkStreamReady(device)
         testLooper.dispatchAll()
         verify(mockHwAudioSource, never()).start()
 
@@ -175,10 +172,10 @@ class AudioProxyTest {
 
     @Test
     fun testRendezvous_Recording_StreamReadyFirst() {
-        doReturn(testDevice).whenever(policyManager).activeSourceDevice
+        doReturn(device).whenever(policyManager).activeSourceDevice
 
         // Action 1: Stream becomes ready
-        audioProxy.onSourceStreamReady(testDevice)
+        audioProxy.onSourceStreamReady(device)
         testLooper.dispatchAll()
         verify(mockHwAudioSource, never()).start()
 
@@ -207,7 +204,7 @@ class AudioProxyTest {
         verify(audioManager)
             .handleBluetoothActiveDeviceChanged(
                 eq(null),
-                eq(testDevice),
+                eq(device),
                 connectionInfoCaptor.capture(),
             )
         Assert.assertEquals(false, connectionInfoCaptor.value.isLeOutput)
@@ -227,7 +224,7 @@ class AudioProxyTest {
         verify(audioManager)
             .handleBluetoothActiveDeviceChanged(
                 eq(null),
-                eq(testDevice),
+                eq(device),
                 connectionInfoCaptor.capture(),
             )
         Assert.assertEquals(true, connectionInfoCaptor.value.isLeOutput)

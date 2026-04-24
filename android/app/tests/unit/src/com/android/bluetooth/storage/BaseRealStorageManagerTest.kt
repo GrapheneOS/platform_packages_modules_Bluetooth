@@ -31,6 +31,7 @@ import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 
 /* Convenient method to setup the environment to use the real storage in unit test */
+@kotlinx.coroutines.ExperimentalCoroutinesApi
 abstract class BaseRealStorageManagerTest {
     @get:Rule val tempFolder = TemporaryFolder()
 

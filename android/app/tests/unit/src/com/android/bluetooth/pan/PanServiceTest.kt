@@ -50,6 +50,7 @@ import org.mockito.kotlin.whenever
 /** Test cases for [PanService]. */
 @MediumTest
 @RunWith(AndroidJUnit4::class)
+@kotlinx.coroutines.ExperimentalCoroutinesApi
 class PanServiceTest : BaseRealStorageManagerTest() {
     @get:Rule val mockitoRule = MockitoRule()
 

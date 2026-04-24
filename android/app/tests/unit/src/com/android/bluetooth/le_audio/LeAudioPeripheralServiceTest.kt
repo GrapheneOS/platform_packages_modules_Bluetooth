@@ -33,7 +33,10 @@ import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_CONNECTED
+import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_DISCONNECTED
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Assert
@@ -41,7 +44,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
@@ -54,11 +56,10 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
-@Suppress("DEPRECATION")
 @SmallTest
 @RunWith(AndroidJUnit4ClassRunner::class)
 class LeAudioPeripheralServiceTest {
-
+    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     private var adapterService: AdapterService = mock()
@@ -74,7 +75,6 @@ class LeAudioPeripheralServiceTest {
 
     @Before
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
         testLooper = TestLooper()
 
         // Use the official TestUtil to mock getSystemService on the AdapterService mock.
@@ -104,28 +104,20 @@ class LeAudioPeripheralServiceTest {
 
     @Test
     fun testGetActiveDevices_returnsDevicesFromPolicyManager() {
-        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-
         doReturn(device1).whenever(mockPolicyManager).activeSinkDevice
         doReturn(device2).whenever(mockPolicyManager).activeSourceDevice
 
         service.setPolicyManagerForTesting(mockPolicyManager)
-
-        val result = service.getActiveDevices()
 
         assertThat(service.getActiveDevices()).containsExactly(device1, device2)
     }
 
     @Test
     fun testGetActiveDevices_filtersNullDevices() {
-        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-
         doReturn(device1).whenever(mockPolicyManager).activeSinkDevice
         doReturn(null).whenever(mockPolicyManager).activeSourceDevice
 
         service.setPolicyManagerForTesting(mockPolicyManager)
-
-        val result = service.getActiveDevices()
 
         assertThat(service.getActiveDevices()).containsExactly(device1)
     }
@@ -136,8 +128,6 @@ class LeAudioPeripheralServiceTest {
         doReturn(null).whenever(mockPolicyManager).activeSourceDevice
 
         service.setPolicyManagerForTesting(mockPolicyManager)
-
-        val result = service.getActiveDevices()
 
         assertThat(service.getActiveDevices()).isEmpty()
     }
@@ -175,28 +165,24 @@ class LeAudioPeripheralServiceTest {
         // Test cases
         // 1. Requesting only connected devices
         var states = intArrayOf(BluetoothProfile.STATE_CONNECTED)
-        var result = service.getDevicesMatchingConnectionStates(states)
-        assertThat(result).containsExactly(connectedDevice)
+        assertThat(service.getDevicesMatchingConnectionStates(states))
+            .containsExactly(connectedDevice)
 
         // 2. Requesting only disconnected devices
         states = intArrayOf(BluetoothProfile.STATE_DISCONNECTED)
-        result = service.getDevicesMatchingConnectionStates(states)
-        assertThat(result).containsExactly(bondedDevice)
+        assertThat(service.getDevicesMatchingConnectionStates(states)).containsExactly(bondedDevice)
 
         // 3. Requesting both connected and disconnected devices
         states = intArrayOf(BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_DISCONNECTED)
-        result = service.getDevicesMatchingConnectionStates(states)
-        assertThat(result.toSet()).isEqualTo(setOf(connectedDevice, bondedDevice))
+        assertThat(service.getDevicesMatchingConnectionStates(states))
+            .containsExactly(connectedDevice, bondedDevice)
 
         // 4. Requesting an intermediate state (e.g., connecting)
         states = intArrayOf(BluetoothProfile.STATE_CONNECTING)
-        result = service.getDevicesMatchingConnectionStates(states)
-        assertThat(result).isEmpty()
+        assertThat(service.getDevicesMatchingConnectionStates(states)).isEmpty()
 
         // 5. Requesting with an empty state array
-        states = intArrayOf()
-        result = service.getDevicesMatchingConnectionStates(states)
-        assertThat(result).isEmpty()
+        assertThat(service.getDevicesMatchingConnectionStates(intArrayOf())).isEmpty()
     }
 
     @Test
@@ -323,10 +309,7 @@ class LeAudioPeripheralServiceTest {
         service.setPolicyManagerForTesting(mockPolicyManager)
 
         // When
-        service.onConnectionStateChanged(
-            device1,
-            1, /* LeAudioPeripheralNativeCallback.CONNECTION_STATE_CONNECTED */
-        )
+        service.onConnectionStateChanged(device1, CONNECTION_STATE_CONNECTED)
 
         // Then
         verify(adapterService)
@@ -373,10 +356,7 @@ class LeAudioPeripheralServiceTest {
         service.setPolicyManagerForTesting(mockPolicyManager)
 
         // When
-        service.onConnectionStateChanged(
-            device1,
-            0, /* LeAudioPeripheralNativeCallback.CONNECTION_STATE_DISCONNECTED */
-        )
+        service.onConnectionStateChanged(device1, CONNECTION_STATE_DISCONNECTED)
 
         // Then
         verify(adapterService)

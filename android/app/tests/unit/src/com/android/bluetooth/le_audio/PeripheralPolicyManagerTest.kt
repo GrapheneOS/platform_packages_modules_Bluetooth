@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.le_audio
 
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_CONVERSATIONAL
 import android.bluetooth.BluetoothLeAudio.CONTEXT_TYPE_GAME
@@ -29,6 +28,7 @@ import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
+import com.android.bluetooth.getTestDevice
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
@@ -56,13 +56,13 @@ class PeripheralPolicyManagerTest {
     @Mock private lateinit var nativeInterface: LeAudioPeripheralNativeInterface
     @Mock private lateinit var adapterService: AdapterService
 
+    private val device1 = getTestDevice(0)
+    private val device2 = getTestDevice(5)
+
     private lateinit var policyManager: PeripheralPolicyManager
     private lateinit var testLooper: TestLooper
-    private lateinit var testDevice1: BluetoothDevice
-    private lateinit var testDevice2: BluetoothDevice
 
     @Before
-    @Suppress("DEPRECATION")
     fun setUp() {
         testLooper = TestLooper()
         policyManager =
@@ -89,11 +89,6 @@ class PeripheralPolicyManagerTest {
             }
             .whenever(service)
             .updateActiveSourceDevice(any(), any())
-
-        // Get a test device
-        val adapter = BluetoothAdapter.getDefaultAdapter()
-        testDevice1 = adapter.getRemoteDevice("00:01:02:03:04:05")
-        testDevice2 = adapter.getRemoteDevice("06:07:08:09:0A:0B")
     }
 
     @After
@@ -104,30 +99,27 @@ class PeripheralPolicyManagerTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testInitStreamTypesEnabled() {
-        policyManager.initStreamTypesEnabled(
-            testDevice1,
-            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
-        )
+        policyManager.initStreamTypesEnabled(device1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
         Assert.assertEquals(
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
-            policyManager.getEnabledStreamTypes(testDevice1),
+            policyManager.getEnabledStreamTypes(device1),
         )
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testHandleDeviceDisconnected_nonBonded_removesAllowedStreamTypes() {
-        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(testDevice1)
+        doReturn(BluetoothDevice.BOND_NONE).whenever(adapterService).getBondState(device1)
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
             true,
         )
 
-        policyManager.handleDeviceDisconnected(testDevice1)
+        policyManager.handleDeviceDisconnected(device1)
 
         Assert.assertEquals(
-            policyManager.getEnabledStreamTypes(testDevice1),
+            policyManager.getEnabledStreamTypes(device1),
             BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
@@ -139,17 +131,14 @@ class PeripheralPolicyManagerTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testHandleDeviceDisconnected_bonded_doesNotRemoveAllowedStreamTypes() {
-        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(testDevice1)
-        policyManager.initStreamTypesEnabled(
-            testDevice1,
-            BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
-        )
+        doReturn(BluetoothDevice.BOND_BONDED).whenever(adapterService).getBondState(device1)
+        policyManager.initStreamTypesEnabled(device1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
 
-        policyManager.handleDeviceDisconnected(testDevice1)
+        policyManager.handleDeviceDisconnected(device1)
 
         Assert.assertEquals(
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
-            policyManager.getEnabledStreamTypes(testDevice1),
+            policyManager.getEnabledStreamTypes(device1),
         )
     }
 
@@ -157,15 +146,15 @@ class PeripheralPolicyManagerTest {
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testHandleDeviceRemoved_removesAllowedStreamTypes() {
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
             true,
         )
 
-        policyManager.handleDeviceRemoved(testDevice1)
+        policyManager.handleDeviceRemoved(device1)
 
         Assert.assertEquals(
-            policyManager.getEnabledStreamTypes(testDevice1),
+            policyManager.getEnabledStreamTypes(device1),
             BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
@@ -200,7 +189,7 @@ class PeripheralPolicyManagerTest {
     fun testSetStreamTypesEnabled_updatesNative() {
         // Disable all stream types
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_CALL or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA or
                 BluetoothLeAudioPeripheral.STREAM_TYPE_GAME or
@@ -210,17 +199,17 @@ class PeripheralPolicyManagerTest {
         )
 
         // Verify native receives 0 context mask
-        verify(nativeInterface).setAvailableAudioContexts(testDevice1, 0)
+        verify(nativeInterface).setAvailableAudioContexts(device1, 0)
 
         // Enable just GAME
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_GAME,
             true,
         )
 
         // Verify native receives just the GAME context type bit
-        verify(nativeInterface).setAvailableAudioContexts(testDevice1, CONTEXT_TYPE_GAME)
+        verify(nativeInterface).setAvailableAudioContexts(device1, CONTEXT_TYPE_GAME)
     }
 
     @Test
@@ -228,7 +217,7 @@ class PeripheralPolicyManagerTest {
     fun testStreamRequest_whenTypeDisabled_isRejected() {
         // Disable MEDIA stream type
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
             false,
         )
@@ -248,11 +237,11 @@ class PeripheralPolicyManagerTest {
         Assert.assertNull(policyManager.activeSinkDevice)
 
         // Action: Request a stream
-        policyManager.onStreamEnableRequest(testDevice1, requests)
+        policyManager.onStreamEnableRequest(device1, requests)
         testLooper.dispatchAll()
 
         // Verification: It should be rejected
-        verify(nativeInterface).confirmStreamStartRequest(testDevice1, false)
+        verify(nativeInterface).confirmStreamStartRequest(device1, false)
         Assert.assertNull(policyManager.activeSinkDevice)
     }
 
@@ -273,18 +262,18 @@ class PeripheralPolicyManagerTest {
         Assert.assertNull(policyManager.activeSinkDevice)
 
         // Action: Request a stream
-        policyManager.onStreamEnableRequest(testDevice1, requests)
+        policyManager.onStreamEnableRequest(device1, requests)
         testLooper.dispatchAll()
 
         // Verification
-        verify(nativeInterface).confirmStreamStartRequest(testDevice1, true)
-        verify(service).updateActiveSinkDevice(testDevice1, null)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        verify(nativeInterface).confirmStreamStartRequest(device1, true)
+        verify(service).updateActiveSinkDevice(device1, null)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
     }
 
     @Test
     fun testStreamRequest_lowerPriority_isRejected() {
-        // Setup: testDevice1 has an active high-priority call
+        // Setup: device1 has an active high-priority call
         val highPriorityRequests =
             listOf(
                 StreamStartRequestInfo(
@@ -295,13 +284,13 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 16000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice1, highPriorityRequests)
-        policyManager.onStreamStarted(testDevice1, 1, CONTEXT_TYPE_CONVERSATIONAL)
+        policyManager.onStreamEnableRequest(device1, highPriorityRequests)
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_CONVERSATIONAL)
         testLooper.dispatchAll()
-        verify(service).updateActiveSinkDevice(testDevice1, null)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        verify(service).updateActiveSinkDevice(device1, null)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
 
-        // Action: testDevice2 requests a lower-priority media stream
+        // Action: device2 requests a lower-priority media stream
         val lowPriorityRequests =
             listOf(
                 StreamStartRequestInfo(
@@ -312,18 +301,18 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 48000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice2, lowPriorityRequests)
+        policyManager.onStreamEnableRequest(device2, lowPriorityRequests)
         testLooper.dispatchAll()
 
-        // Verification: Request from testDevice2 is rejected
-        verify(nativeInterface).confirmStreamStartRequest(testDevice2, false)
-        verify(service, never()).updateActiveSinkDevice(testDevice2, testDevice1)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        // Verification: Request from device2 is rejected
+        verify(nativeInterface).confirmStreamStartRequest(device2, false)
+        verify(service, never()).updateActiveSinkDevice(device2, device1)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
     }
 
     @Test
     fun testStreamRequest_higherPriority_preemptsActiveStream() {
-        // Setup: testDevice1 has an active low-priority media stream
+        // Setup: device1 has an active low-priority media stream
         val lowPriorityRequests =
             listOf(
                 StreamStartRequestInfo(
@@ -334,13 +323,13 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 48000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice1, lowPriorityRequests)
-        policyManager.onStreamStarted(testDevice1, 1, CONTEXT_TYPE_MEDIA)
+        policyManager.onStreamEnableRequest(device1, lowPriorityRequests)
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_MEDIA)
         testLooper.dispatchAll()
-        verify(service).updateActiveSinkDevice(testDevice1, null)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        verify(service).updateActiveSinkDevice(device1, null)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
 
-        // Action: testDevice2 requests a higher-priority call
+        // Action: device2 requests a higher-priority call
         val highPriorityRequests =
             listOf(
                 StreamStartRequestInfo(
@@ -351,17 +340,17 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 16000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice2, highPriorityRequests)
+        policyManager.onStreamEnableRequest(device2, highPriorityRequests)
         testLooper.dispatchAll()
 
         // Verification: The old stream is stopped, the new stream is approved,
         // and the active device is switched.
         val inOrder = inOrder(nativeInterface, service)
-        inOrder.verify(nativeInterface).stopStream(testDevice1, 1)
-        inOrder.verify(service).updateActiveSinkDevice(testDevice2, testDevice1)
-        inOrder.verify(nativeInterface).confirmStreamStartRequest(testDevice2, true)
+        inOrder.verify(nativeInterface).stopStream(device1, 1)
+        inOrder.verify(service).updateActiveSinkDevice(device2, device1)
+        inOrder.verify(nativeInterface).confirmStreamStartRequest(device2, true)
 
-        Assert.assertEquals(testDevice2, policyManager.activeSinkDevice)
+        Assert.assertEquals(device2, policyManager.activeSinkDevice)
     }
 
     @Test
@@ -377,10 +366,10 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 48000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice1, sinkRequest)
+        policyManager.onStreamEnableRequest(device1, sinkRequest)
         testLooper.dispatchAll()
-        verify(service).updateActiveSinkDevice(testDevice1, null)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        verify(service).updateActiveSinkDevice(device1, null)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
         Assert.assertNull(policyManager.activeSourceDevice)
 
         // 2. Add a SOURCE stream to the same device
@@ -394,36 +383,36 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 16000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice1, sourceRequest)
+        policyManager.onStreamEnableRequest(device1, sourceRequest)
         testLooper.dispatchAll()
 
         // Verification: The source device is activated, sink device is unchanged
-        verify(service).updateActiveSourceDevice(testDevice1, null)
-        Assert.assertEquals(testDevice1, policyManager.activeSourceDevice)
-        Assert.assertEquals(testDevice1, policyManager.activeSinkDevice)
+        verify(service).updateActiveSourceDevice(device1, null)
+        Assert.assertEquals(device1, policyManager.activeSourceDevice)
+        Assert.assertEquals(device1, policyManager.activeSinkDevice)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testHandleDeviceConnected_addsDeviceToPeerStreams() {
-        policyManager.handleDeviceConnected(testDevice1)
-        Assert.assertTrue(policyManager.peerStreams.containsKey(testDevice1))
+        policyManager.handleDeviceConnected(device1)
+        Assert.assertTrue(policyManager.peerStreams.containsKey(device1))
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun testHandleDeviceDisconnected_removesDeviceAndClearsActive() {
-        policyManager.handleDeviceConnected(testDevice1)
-        policyManager.activeSinkDevice = testDevice1
-        policyManager.activeSourceDevice = testDevice1
+        policyManager.handleDeviceConnected(device1)
+        policyManager.activeSinkDevice = device1
+        policyManager.activeSourceDevice = device1
 
-        policyManager.handleDeviceDisconnected(testDevice1)
+        policyManager.handleDeviceDisconnected(device1)
 
-        Assert.assertFalse(policyManager.peerStreams.containsKey(testDevice1))
+        Assert.assertFalse(policyManager.peerStreams.containsKey(device1))
         Assert.assertNull(policyManager.activeSinkDevice)
         Assert.assertNull(policyManager.activeSourceDevice)
-        verify(service).updateActiveSinkDevice(null, testDevice1)
-        verify(service).updateActiveSourceDevice(null, testDevice1)
+        verify(service).updateActiveSinkDevice(null, device1)
+        verify(service).updateActiveSourceDevice(null, device1)
     }
 
     @Test
@@ -440,71 +429,71 @@ class PeripheralPolicyManagerTest {
                     sampleRate = 48000,
                 )
             )
-        policyManager.onStreamEnableRequest(testDevice1, requests)
+        policyManager.onStreamEnableRequest(device1, requests)
 
         // Start the stream
-        policyManager.onStreamStarted(testDevice1, 1, CONTEXT_TYPE_MEDIA)
+        policyManager.onStreamStarted(device1, 1, CONTEXT_TYPE_MEDIA)
 
         // Verify notification
         verify(service)
-            .notifyStreamTypesChanged(testDevice1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
+            .notifyStreamTypesChanged(device1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
 
         // Stop the stream
-        policyManager.onStreamStopped(testDevice1, 1)
+        policyManager.onStreamStopped(device1, 1)
 
         // Verify notification of 0 (no more active streams) and removal
-        verify(service).notifyStreamTypesChanged(testDevice1, 0)
-        Assert.assertFalse(policyManager.peerStreams[testDevice1]?.containsKey(1) ?: false)
+        verify(service).notifyStreamTypesChanged(device1, 0)
+        Assert.assertFalse(policyManager.peerStreams[device1]?.containsKey(1) ?: false)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun onStreamMetadataUpdated_updatesContextAndNotifiesService() {
-        // Setup: testDevice1 has an active stream with GAME context
+        // Setup: device1 has an active stream with GAME context
         val streamId = 1
-        val stream = LeAudioStream(testDevice1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
+        val stream = LeAudioStream(device1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
         stream.processEvent(StreamEvent.EnableRequested)
         stream.processEvent(StreamEvent.StreamStarted)
-        policyManager.peerStreams[testDevice1] = mutableMapOf(streamId to stream)
+        policyManager.peerStreams[device1] = mutableMapOf(streamId to stream)
 
         // Action: Metadata is updated to MEDIA context
         val newContext = CONTEXT_TYPE_MEDIA
-        policyManager.onStreamMetadataUpdated(testDevice1, streamId, newContext)
+        policyManager.onStreamMetadataUpdated(device1, streamId, newContext)
 
         // Verification: Stream context is updated
-        val updatedStream = policyManager.peerStreams[testDevice1]?.get(streamId)
+        val updatedStream = policyManager.peerStreams[device1]?.get(streamId)
         Assert.assertNotNull(updatedStream)
         Assert.assertEquals(newContext, updatedStream?.audioContextType)
 
         // Verification: Service is notified of the new active stream type
         verify(service)
-            .notifyStreamTypesChanged(testDevice1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
+            .notifyStreamTypesChanged(device1, BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
     fun onStreamMetadataUpdated_withDisallowedType_stopsStream() {
-        // Setup: testDevice1 has an active stream
+        // Setup: device1 has an active stream
         val streamId = 1
-        val stream = LeAudioStream(testDevice1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
+        val stream = LeAudioStream(device1, streamId, StreamDirection.SINK, CONTEXT_TYPE_GAME)
         stream.processEvent(StreamEvent.EnableRequested)
         stream.processEvent(StreamEvent.StreamStarted)
-        policyManager.peerStreams[testDevice1] = mutableMapOf(streamId to stream)
+        policyManager.peerStreams[device1] = mutableMapOf(streamId to stream)
 
         // Disable MEDIA stream type for the device
         policyManager.setStreamTypesEnabled(
-            testDevice1,
+            device1,
             BluetoothLeAudioPeripheral.STREAM_TYPE_MEDIA,
             false,
         )
 
         // Action: Metadata is updated to MEDIA context, which is now disallowed
         val newContext = CONTEXT_TYPE_MEDIA
-        policyManager.onStreamMetadataUpdated(testDevice1, streamId, newContext)
+        policyManager.onStreamMetadataUpdated(device1, streamId, newContext)
 
         // Verification: Stream is stopped, context is not updated, and no notification is sent
-        verify(nativeInterface).stopStream(testDevice1, streamId)
-        val updatedStream = policyManager.peerStreams[testDevice1]?.get(streamId)
+        verify(nativeInterface).stopStream(device1, streamId)
+        val updatedStream = policyManager.peerStreams[device1]?.get(streamId)
         Assert.assertNotNull(updatedStream)
         Assert.assertEquals(CONTEXT_TYPE_GAME, updatedStream?.audioContextType) // Unchanged
         verify(service, never()).notifyStreamTypesChanged(any(), any())

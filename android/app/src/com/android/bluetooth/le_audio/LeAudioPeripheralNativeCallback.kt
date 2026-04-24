@@ -19,7 +19,7 @@ package com.android.bluetooth.le_audio
 import android.util.Log
 import com.android.bluetooth.btservice.AdapterService
 
-internal class LeAudioPeripheralNativeCallback(
+class LeAudioPeripheralNativeCallback(
     private val adapterService: AdapterService,
     private val service: LeAudioPeripheralService,
 ) {
