@@ -715,7 +715,7 @@ class ScanManager {
             changed =
                 changed or scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
         }
-        // Use first batch client as representive client, and attribute scheduled alarm to it
+        // Use first batch client as representative client, and attribute scheduled alarm to it
         if (changed && !batchClients.isEmpty()) {
             resetBatchScan(batchClients.iterator().next())
         }
@@ -813,10 +813,7 @@ class ScanManager {
         clients.filter { uids.contains(it.appUid) }.toSet()
 
     @VisibleForTesting
-    fun onImportanceChange(imp: UidImportance?) {
-        if (imp == null) {
-            return
-        }
+    fun onImportanceChange(imp: UidImportance) {
         val uid = imp.uid
         val importance = imp.importance
 
@@ -998,7 +995,7 @@ class ScanManager {
             }
             changed = changed or scanThrottler.applyAllowanceThrottling(client, client.scanModeApp)
         }
-        // Use first batch client as representive client, and attribute scheduled alarm to it
+        // Use first batch client as representative client, and attribute scheduled alarm to it
         if (changed && !uidBatchClients.isEmpty()) {
             resetBatchScan(uidBatchClients.iterator().next())
         }
@@ -1468,10 +1465,7 @@ class ScanManager {
     }
 
     // Check if ALL_PASS filter should be used for the client.
-    private fun shouldUseAllPassFilter(client: ScanClient?): Boolean {
-        if (client == null) {
-            return true
-        }
+    private fun shouldUseAllPassFilter(client: ScanClient): Boolean {
         if (!client.isFiltered) {
             return true
         }
