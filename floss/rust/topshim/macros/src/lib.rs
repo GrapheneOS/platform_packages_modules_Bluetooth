@@ -120,6 +120,7 @@ pub fn cb_variant(input: TokenStream) -> TokenStream {
 
     let dispatcher_str = quote!(#dispatcher).to_string();
     let tokens = quote! {
+        #[allow(clippy::too_many_arguments)]
         fn #ident(#params) {
             #stmts
                 (get_dispatchers()

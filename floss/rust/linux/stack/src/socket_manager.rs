@@ -856,7 +856,7 @@ impl BluetoothSocketManager {
                                     let mut data = [0; socket::CONNECT_COMPLETE_SIZE];
                                     let mut iov = [IoSliceMut::new(&mut data)];
                                     let mut cspace = nix::cmsg_space!(RawFd);
-                                    let maybe_sock = match recvmsg::<()>(
+                                    match recvmsg::<()>(
                                         rawfd,
                                         &mut iov,
                                         Some(&mut cspace),
@@ -883,7 +883,7 @@ impl BluetoothSocketManager {
                                                 }
                                             };
 
-                                            return match socket::ConnectionComplete::try_from(
+                                            match socket::ConnectionComplete::try_from(
                                                 &data[0..socket::CONNECT_COMPLETE_SIZE],
                                             ) {
                                                 Ok(cc) => {
@@ -900,7 +900,7 @@ impl BluetoothSocketManager {
                                                     }
                                                 }
                                                 Err(_) => Ok(None),
-                                            };
+                                            }
                                         }
 
                                         Err(e) => {
@@ -913,9 +913,7 @@ impl BluetoothSocketManager {
                                                 Ok(None)
                                             }
                                         }
-                                    };
-
-                                    maybe_sock
+                                    }
                                 });
 
                             // If we returned an error for the above socket, then the recv failed.
