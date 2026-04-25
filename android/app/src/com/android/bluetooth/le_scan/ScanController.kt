@@ -621,27 +621,26 @@ class ScanController {
     /** Callback method for scanner registration. */
     fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) {
         enforceScanThread()
-        val header = "onScannerRegistered():"
-        Log.d(
-            TAG,
-            "$header UUID=$uuid, scannerId=$scannerId" +
-                ", status=${ScanUtil.statusToString(status)}",
-        )
+        // TODO: Inlined in next CL
+        val statusStr = ScanUtil.statusToString(status)
+        val header = "onScannerRegistered(status=$statusStr, scannerId=$scannerId, uuid=$uuid):"
 
-        val app = scannerMap.getByUuid(uuid)
+        val app = scannerMap.findAwaitingRegistration(uuid)
         if (app == null) {
-            Log.e(TAG, "$header App not found")
+            Log.e(TAG, "$header Awaiting registration app not found")
             unregisterScanner(scannerId)
             return
         }
         if (status != ScanCallback.NO_ERROR) {
-            scannerMap.remove(uuid)
+            Log.e(TAG, "$header Removing awaiting registration $app")
+            scannerMap.removeAwaitingRegistration(uuid)
             callbackToApp(app.callback) { cb: IScannerCallback ->
                 cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
             }
             unregisterScanner(scannerId)
             return
         }
+        Log.d(TAG, header)
         app.scannerId = scannerId
         // If app is callback based, setup a death recipient and start scan.
         // Otherwise, if PendingIntent based, start the scan directly.

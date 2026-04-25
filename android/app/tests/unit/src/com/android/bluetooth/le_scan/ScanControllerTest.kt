@@ -284,7 +284,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val app = addScannerApp(callback = callback)
         scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
 
-        assertThat(scanController.getScannerMap().getByUuid(app.uuid)).isNull()
+        assertThat(scanController.getScannerMap().findAwaitingRegistration(app.uuid)).isNull()
         verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
 
         assertThat(scanController.getScannerMap().getById(INVALID_SCANNER_ID)).isNull()

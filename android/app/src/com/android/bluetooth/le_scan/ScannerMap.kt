@@ -133,9 +133,14 @@ class ScannerMap(
         apps.clear()
     }
 
-    fun getByUuid(uuid: UUID) = findBy("UUID=$uuid") { it.uuid == uuid }
+    fun findAwaitingRegistration(uuid: UUID) = apps.find { it.uuid == uuid }
 
-    fun remove(uuid: UUID) = removeBy("UUID=$uuid") { it.uuid == uuid }
+    fun removeAwaitingRegistration(uuid: UUID) {
+        findAwaitingRegistration(uuid)?.let { app ->
+            app.cleanup()
+            apps.remove(app)
+        }
+    }
 
     fun remove(id: Int) = removeBy("id=$id") { it.scannerId == id }
 

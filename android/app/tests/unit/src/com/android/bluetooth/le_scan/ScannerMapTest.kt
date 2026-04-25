@@ -31,6 +31,7 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.mockPackageManager
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
+import java.util.UUID
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +65,31 @@ class ScannerMapTest {
     }
 
     @Test
+    fun findAwaitingRegistration() {
+        val scanSettings = ScanSettings.Builder().build()
+        val filters = listOf(ScanFilter.Builder().build())
+        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+
+        assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isEqualTo(app)
+
+        // Verify a non-existent UUID returns null
+        assertThat(scannerMap.findAwaitingRegistration(UUID.randomUUID())).isNull()
+    }
+
+    @Test
+    fun removeAwaitingRegistration() {
+        val scanSettings = ScanSettings.Builder().build()
+        val filters = listOf(ScanFilter.Builder().build())
+        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+
+        scannerMap.removeAwaitingRegistration(app.uuid)
+        assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isNull()
+
+        // Verify removing a non-existent UUID doesn't throw an exception
+        scannerMap.removeAwaitingRegistration(UUID.randomUUID())
+    }
+
+    @Test
     fun getByMethodsWithPii() {
         val context = InstrumentationRegistry.getInstrumentation().context
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
@@ -73,7 +99,6 @@ class ScannerMapTest {
         app.scannerId = SCANNER_ID
 
         assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByUuid(app.uuid)?.name).isEqualTo(APP_NAME)
         assertThat(scannerMap.getByPendingIntent(intent)?.name).isEqualTo(APP_NAME)
         assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
         assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
@@ -89,7 +114,6 @@ class ScannerMapTest {
         val scannerMapById = scannerMap.getById(SCANNER_ID)
         assertThat(scannerMapById?.name).isEqualTo(APP_NAME)
         assertThat(scannerMapById?.callback).isEqualTo(scannerCallback)
-        assertThat(scannerMap.getByUuid(app.uuid)?.name).isEqualTo(APP_NAME)
         assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
         assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
     }
