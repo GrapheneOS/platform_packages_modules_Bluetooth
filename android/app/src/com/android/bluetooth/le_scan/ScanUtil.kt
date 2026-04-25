@@ -326,8 +326,6 @@ object ScanUtil {
     fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
         client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
-    fun isBatchClient(client: ScanClient) = client.settings.isBatchScan()
-
     fun isForceDowngradedScanClient(client: ScanClient) =
         isTimeoutScanClient(client) || isDowngradedScanClient(client)
 
@@ -457,11 +455,10 @@ object ScanUtil {
     }
 
     fun convertAllowanceToRemainingTime(client: ScanClient, allowance: Duration, scanMode: Int) =
-        allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode, isBatchClient(client))
+        allowance * WEIGHT_LOW_LATENCY / weightForScanMode(scanMode, client.isBatch)
 
     fun convertRealTimeToAllowance(client: ScanClient, usageTime: Long, scanMode: Int) =
-        usageTime.milliseconds / WEIGHT_LOW_LATENCY *
-            weightForScanMode(scanMode, isBatchClient(client))
+        usageTime.milliseconds / WEIGHT_LOW_LATENCY * weightForScanMode(scanMode, client.isBatch)
 
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean {
         if (this.size < prefix.size) {

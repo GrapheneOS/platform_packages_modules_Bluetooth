@@ -48,7 +48,6 @@ import com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
 import com.android.bluetooth.le_scan.ScanUtil.clearAutoBatchScanClient
 import com.android.bluetooth.le_scan.ScanUtil.getAggressiveClient
 import com.android.bluetooth.le_scan.ScanUtil.isAutoBatchScanClientEnabled
-import com.android.bluetooth.le_scan.ScanUtil.isBatchClient
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromAutoBatchScanUpdate
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromScanTimeout
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
@@ -409,7 +408,7 @@ class ScanManager {
         }
 
         // Begin scan operations.
-        if (isBatchClient(client) || isAutoBatchScanClientEnabled(client)) {
+        if (client.isBatch || isAutoBatchScanClientEnabled(client)) {
             batchClients.add(client)
             if (
                 scanThrottler.isScanAllowanceThrottlingEnabled() &&
@@ -546,7 +545,7 @@ class ScanManager {
         if (isFilteringSupported()) {
             return true
         }
-        if (useMsftFiltering && !isBatchClient(client)) {
+        if (useMsftFiltering && !client.isBatch) {
             return true
         }
         return (client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
@@ -767,7 +766,7 @@ class ScanManager {
         if (client.appScanStats.hasRecentScan()) {
             return false
         }
-        if (!isAppForeground(client) || isBatchClient(client)) {
+        if (!isAppForeground(client) || client.isBatch) {
             return false
         }
         if (!screenOn) {
