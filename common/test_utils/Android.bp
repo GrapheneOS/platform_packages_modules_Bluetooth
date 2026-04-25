@@ -17,12 +17,14 @@
 java_library {
     name: "bluetooth-common-testutils",
     srcs: [
+        "BluetoothTestRunner.kt",
         "FakeTimeProvider.kt",
         "MockitoRule.kt",
         "StaticMockitoRule.kt",
     ],
 
     static_libs: [
+        "TestParameterInjector",
         "bluetooth-common-flagwrapper-tests",
         "bluetooth-common-kotlinutils",
         "flag-junit",
