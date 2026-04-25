@@ -106,12 +106,14 @@ import com.android.bluetooth.le_scan.ScanNativeInterface;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ProfileService;
 import com.android.bluetooth.sdp.SdpManagerNativeInterface;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.hamcrest.Matcher;
 import org.hamcrest.core.AllOf;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -120,7 +122,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.io.File;
@@ -133,7 +134,7 @@ import java.util.Optional;
 
 /** Test cases for {@link AdapterService}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AdapterServiceTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
@@ -257,17 +258,15 @@ public class AdapterServiceTest {
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
-        return FlagsWrapper.progressionOf();
+        return FlagsWrapper.progressionOf(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON);
     }
 
     public AdapterServiceTest(FlagsWrapper flags) {
         mSetFlagsRule = new SetFlagsRule(flags.getFlags());
     }
 
-    // Don't use @Before because the setUp and the test would be running on different thread. This
-    // creates issues with the TestLooper, as it overrides Looper.myLooper for the current thread
-    // only.
-    private void initTest() {
+    @Before
+    public void setUp() {
         Log.e(TAG, "setUp()");
         IpcDataCache.setCacheTestMode(true);
 
@@ -525,14 +524,12 @@ public class AdapterServiceTest {
     /** Test: Turn Bluetooth on. Check whether the AdapterService gets started. */
     @Test
     public void testEnable() {
-        initTest();
         doEnable(false);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void enableCleanup() {
-        initTest();
         doEnable(false);
         assertThat(mLooper.nextMessage()).isNull();
 
@@ -542,7 +539,6 @@ public class AdapterServiceTest {
 
     @Test
     public void enable_isCorrectScanMode() {
-        initTest();
         final int expectedScanMode = BluetoothAdapter.SCAN_MODE_CONNECTABLE;
         final int halExpectedScanMode = AdapterService.convertScanModeToHal(expectedScanMode);
 
@@ -558,7 +554,6 @@ public class AdapterServiceTest {
     /** Test: Turn Bluetooth on/off. Check whether the AdapterService gets started and stopped. */
     @Test
     public void testEnableDisable() {
-        initTest();
         doEnable(false);
         doDisable(false);
         assertThat(mLooper.nextMessage()).isNull();
@@ -571,7 +566,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testEnableDisableOnlyGatt() {
-        initTest();
         Context mockContext = mock(Context.class);
         Resources mockResources = mock(Resources.class);
 
@@ -595,7 +589,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testGattStartTimeout() {
-        initTest();
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
         mAdapter.offToBleOn();
@@ -642,7 +635,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testGattStopTimeout() {
-        initTest();
         doEnable(false);
 
         onToOff(false);
@@ -665,7 +657,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOff_onlyStartGattProfile() {
-        initTest();
         mAdapter.bringUpBle();
 
         assertThat(mAdapter.getBluetoothGatt()).isNotNull();
@@ -678,7 +669,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_onlyStartScanController() {
-        initTest();
         mAdapter.bringUpBle();
         syncHandler(AdapterState.BLE_STARTED);
 
@@ -690,7 +680,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_startAndStopScanController() {
-        initTest();
         assertThat(mAdapter.getBluetoothScan()).isNull();
         assertThat(mAdapter.getBluetoothGatt()).isNull();
 
@@ -719,7 +708,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBrDr_whenOnlyStartScanDuringBleOnFlagIsOn_startAndStopScanController() {
-        initTest();
         assertThat(mAdapter.getBluetoothScan()).isNull();
         assertThat(mAdapter.getBluetoothGatt()).isNull();
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
@@ -779,7 +767,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testProfileStartTimeout() {
-        initTest();
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
 
         offToBleOn();
@@ -824,7 +811,6 @@ public class AdapterServiceTest {
     @Test
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void testProfileStopTimeout() {
-        initTest();
         doEnable(false);
 
         mAdapter.onToBleOn();
@@ -861,14 +847,12 @@ public class AdapterServiceTest {
      */
     @Test
     public void testObfuscateBluetoothAddress_NullAddress() {
-        initTest();
         assertThat(mAdapter.obfuscateAddress(null)).isEmpty();
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void testAddressConsolidation() {
-        initTest();
         doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
         RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
         remoteDevices.addDeviceProperties(Util.getBytesFromAddress((TEST_BT_ADDR_1)));
@@ -885,7 +869,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testIdentityAddressType() {
-        initTest();
         doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
         RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
         remoteDevices.addDeviceProperties(Util.getBytesFromAddress((TEST_BT_ADDR_1)));
@@ -918,14 +901,13 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
     public void testGetProfileConnectionPolicyDuringLeAudioSuppression() {
-        initTest();
         doEnable(false);
         BluetoothDevice device = getTestDevice(0);
 
         // 1. Mock LE Audio suppression state
         // In this test environment, we can't easily put it into the private mStartedProfiles map.
         // However, MockAdapterService overrides getLeAudioService() to return mTestLeAudio.
-        // The mTestLeAudio is passed in the constructor during initTest().
+        // The mTestLeAudio is passed in the constructor during setUp().
         doReturn(true).when(mMockLeAudioService).isLeAudioSuppressed(device);
 
         // 2. Set persistent storage to FORBIDDEN for A2DP
@@ -949,7 +931,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_SOFT_LEAUDIO_HEALTH_DISABLE)
     public void testGetProfileConnectionPolicy_SoftDisabled() {
-        initTest();
         BluetoothDevice device = getTestDevice(1);
 
         // Mock LE Audio service to return soft-disabled
@@ -974,7 +955,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testIdentityAddressNullIfUnknown() {
-        initTest();
         doEnable(false); // Need BluetoothAdapter for mAdapter.getRemoteDevice
         BluetoothDevice device = getTestDevice(0);
 
@@ -985,7 +965,6 @@ public class AdapterServiceTest {
 
     @Test
     public void getByteBrEdrAddress_withIdentityAddress_returnsIdentityAddress() {
-        initTest();
         doEnable(false); // Needed for getRemoteDevice to work
         RemoteDevices remoteDevices = mAdapter.getRemoteDevices();
         BluetoothDevice device = getTestDevice(0);
@@ -1008,7 +987,6 @@ public class AdapterServiceTest {
 
     @Test
     public void getByteBrEdrAddress_withoutIdentityAddress_returnsDeviceAddress() {
-        initTest();
         doEnable(false); // Needed for getRemoteDevice to work
         BluetoothDevice device = getTestDevice(0);
         byte[] deviceAddressBytes = Util.getByteAddress(device);
@@ -1026,7 +1004,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOn_broadcastsIntent() {
-        initTest();
         doEnable(false); // State will be STATE_ON
 
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
@@ -1042,7 +1019,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOn_fails_broadcastsIntent() {
-        initTest();
         doEnable(false); // State will be STATE_ON
 
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
@@ -1058,7 +1034,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleOn_doesNotBroadcastIntent() {
-        initTest();
         offToBleOn(); // State will be STATE_BLE_ON
 
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
@@ -1072,7 +1047,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOn_doesNotBroadcastIntent() {
-        initTest();
         mAdapter.offToBleOn();
         syncHandler(0); // `init` need to be run first
         if (isAdapterSuspendFeatureEnabled()) {
@@ -1093,7 +1067,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateTurningOn_doesNotBroadcastIntent() {
-        initTest();
         offToBleOn(); // State will be STATE_BLE_ON
 
         mAdapter.bleOnToOn(false);
@@ -1112,8 +1085,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateOff_dropsUpdate() {
-        initTest(); // State is STATE_OFF
-
         ParcelUuid[] sampleUuids = new ParcelUuid[] {BluetoothUuid.A2DP_SINK};
         mAdapter.deviceUuidsUpdated(mDevice1, sampleUuids, true);
 
@@ -1125,7 +1096,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateTurningOff_dropsUpdate() {
-        initTest();
         doEnable(false); // State will be STATE_ON
 
         mAdapter.onToBleOn();
@@ -1144,7 +1114,6 @@ public class AdapterServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_BROADCAST_UUIDS_FROM_MAIN_LOOPER)
     public void deviceUuidsUpdated_inStateBleTurningOff_dropsUpdate() {
-        initTest();
         offToBleOn(); // State will be STATE_BLE_ON
 
         mAdapter.bleOnToOff();
@@ -1166,14 +1135,12 @@ public class AdapterServiceTest {
      */
     @Test
     public void testGetMetricId_NullAddress() {
-        initTest();
         assertThat(mAdapter.getMetricId(null)).isEqualTo(0);
         assertThat(mLooper.nextMessage()).isNull();
     }
 
     @Test
     public void testDump_doesNotCrash() {
-        initTest();
         FileDescriptor fd = new FileDescriptor();
         PrintWriter writer = mock(PrintWriter.class);
 
@@ -1211,7 +1178,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenDeviceIsNotConnected_success() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
         int getConnectionState_AdapterService =
@@ -1233,7 +1199,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenDeviceIsConnected_ignore() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
         int getConnectionState_AdapterService =
@@ -1255,7 +1220,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_whenLeAudioIsNotAllowed_ignore() {
-        initTest();
         int groupId = 1;
         int getConnectionState_LeAudioService = STATE_DISCONNECTED;
         int getConnectionState_AdapterService =
@@ -1278,7 +1242,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_failedToConnect() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
 
@@ -1306,7 +1269,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_triggerDisconnected() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
 
@@ -1334,7 +1296,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_triggerDisconnecting() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int getConnectionState_LeAudioService = STATE_CONNECTED;
@@ -1364,7 +1325,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_connectingMultipleClients() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1410,7 +1370,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_connectingMultipleDevicesInSameGroup() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1457,7 +1416,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testGattConnectionToLeAudioDevice_remoteSwitchesToActiveBeforeDisconnect() {
-        initTest();
         int groupId = 1;
         int clientIf = 1;
         int clientIfTwo = 2;
@@ -1509,7 +1467,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testSuspendWithoutPendingSetScanRequest() {
-        initTest();
         InOrder order = inOrder(mNativeInterface);
         final int scanModeNone =
                 AdapterService.convertScanModeToHal(BluetoothAdapter.SCAN_MODE_NONE);
@@ -1535,7 +1492,6 @@ public class AdapterServiceTest {
 
     @Test
     public void testSuspendWithPendingSetScanRequest() {
-        initTest();
         InOrder order = inOrder(mNativeInterface);
         final int scanModeNone =
                 AdapterService.convertScanModeToHal(BluetoothAdapter.SCAN_MODE_NONE);
@@ -1564,7 +1520,6 @@ public class AdapterServiceTest {
 
     @Test
     public void onDeviceDisconnected_reasonReported() throws RemoteException {
-        initTest();
         doEnable(false);
 
         final int reason = BluetoothStatusCodes.ERROR_UNKNOWN;
@@ -1594,7 +1549,6 @@ public class AdapterServiceTest {
      */
     @Test
     public void disconnectAllEnabledProfiles_onTv_disconnectsAcl() {
-        initTest();
         doEnable(false);
         doReturn(true).when(mMockPackageManager).hasSystemFeature(PackageManager.FEATURE_LEANBACK);
 
@@ -1611,7 +1565,6 @@ public class AdapterServiceTest {
      */
     @Test
     public void disconnectAllEnabledProfiles_onNonTv_doesNotDisconnectAcl() {
-        initTest();
         doEnable(false);
         doReturn(false).when(mMockPackageManager).hasSystemFeature(PackageManager.FEATURE_LEANBACK);
 
