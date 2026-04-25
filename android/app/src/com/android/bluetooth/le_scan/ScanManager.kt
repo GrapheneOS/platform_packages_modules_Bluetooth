@@ -56,7 +56,6 @@ import com.android.bluetooth.le_scan.ScanUtil.minScanMode
 import com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode
 import com.android.bluetooth.le_scan.ScanUtil.requiresLocationOn
 import com.android.bluetooth.le_scan.ScanUtil.requiresScreenOn
-import com.android.bluetooth.le_scan.ScanUtil.scanModeToString
 import com.android.bluetooth.le_scan.ScanUtil.setAutoBatchScanClient
 import com.android.bluetooth.le_scan.ScanUtil.setOpportunisticScanClient
 import com.android.bluetooth.le_scan.ScanUtil.shouldUpdateScan
@@ -417,7 +416,7 @@ class ScanManager {
                 scanThrottler.isScanAllowanceThrottlingEnabled() &&
                     scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
             ) {
-                val scanModeString = scanModeToString(client.settings.scanMode)
+                val scanModeString = ScanMode(client.settings.scanMode)
                 Log.d(TAG, "Throttled batch scan mode for $client scanMode=$scanModeString")
             }
             startBatchScan(client)
@@ -784,7 +783,7 @@ class ScanManager {
             }
             revertScanModeUpgradeRunnables[client] = revertRunnable
             handler.postDelayed(revertRunnable, adapterService.scanUpgradeDuration.toMillis())
-            val scanModeString = scanModeToString(client.settings.scanMode)
+            val scanModeString = ScanMode(client.settings.scanMode)
             Log.d(TAG, "upgradeScanModeBeforeStart(): for $client to=$scanModeString")
             return true
         }
@@ -803,7 +802,7 @@ class ScanManager {
                 client.updateScanMode(scanModeApp)
             }
         if (isUpdated) {
-            Log.d(TAG, "revertScanModeUpgrade($client) to=${scanModeToString(scanModeApp)}")
+            Log.d(TAG, "revertScanModeUpgrade($client) to=${ScanMode(scanModeApp)}")
             configureRegularScanParams()
         }
     }

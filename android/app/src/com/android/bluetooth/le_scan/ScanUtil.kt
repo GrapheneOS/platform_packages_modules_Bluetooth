@@ -313,8 +313,6 @@ object ScanUtil {
             else -> WEIGHT_LOW_POWER
         }
 
-    fun scanModeToString(scanMode: Int) = ScanMode(scanMode).toString()
-
     fun requiresScreenOn(client: ScanClient) =
         !isOpportunisticScanClient(client) && !client.hasNonEmptyFilters
 

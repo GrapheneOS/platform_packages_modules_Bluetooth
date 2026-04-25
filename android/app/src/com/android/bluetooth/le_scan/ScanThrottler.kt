@@ -28,7 +28,6 @@ import com.android.bluetooth.le_scan.ScanUtil.isDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isForceDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
-import com.android.bluetooth.le_scan.ScanUtil.scanModeToString
 import com.android.bluetooth.util.TimeProvider
 import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration
@@ -107,11 +106,9 @@ class ScanThrottler(
     fun throttleScanModeScreenOff(client: ScanClient): Boolean {
         val targetScanMode = client.scanModeApp
         if (throttleScanMode(client, targetScanMode, isScreenOn = false)) {
-            Log.d(
-                TAG,
-                "throttleScanModeScreenOff(): for $client from=${scanModeToString(targetScanMode)} " +
-                    "to=${scanModeToString(client.settings.scanMode)}",
-            )
+            val from = ScanMode(targetScanMode)
+            val to = ScanMode(client.settings.scanMode)
+            Log.d(TAG, "throttleScanModeScreenOff(): for $client from=$from to=$to")
             return true
         }
         return false
@@ -135,11 +132,9 @@ class ScanThrottler(
     fun throttleScanModeScreenOn(client: ScanClient): Boolean {
         val targetScanMode = client.scanModeApp
         if (throttleScanMode(client, targetScanMode, isScreenOn = true)) {
-            Log.d(
-                TAG,
-                "throttleScanModeScreenOn(): for $client from=${scanModeToString(targetScanMode)} " +
-                    "to=${scanModeToString(client.settings.scanMode)}",
-            )
+            val from = ScanMode(targetScanMode)
+            val to = ScanMode(client.settings.scanMode)
+            Log.d(TAG, "throttleScanModeScreenOn(): for $client from=$from to=$to")
             return true
         }
         return false
@@ -161,7 +156,7 @@ class ScanThrottler(
                 TAG,
                 "throttleScanModeForegroundUid(): for $client uid=$uid " +
                     "isForeground=${scanManager.isAppForeground(client)} " +
-                    "scanMode=${scanModeToString(client.settings.scanMode)}",
+                    "scanMode=${ScanMode(client.settings.scanMode)}",
             )
             return true
         }
@@ -188,7 +183,7 @@ class ScanThrottler(
                 TAG,
                 "throttleScanModeBackgroundUid(): for $client uid=$uid " +
                     "isForeground=${scanManager.isAppForeground(client)} " +
-                    "scanMode=${scanModeToString(client.settings.scanMode)}",
+                    "scanMode=${ScanMode(client.settings.scanMode)}",
             )
             return true
         }
@@ -208,10 +203,8 @@ class ScanThrottler(
             else client.updateScanMode(updatedScanMode)
         if (isUpdated) {
             client.appScanStats.setScanDowngrade(client.scannerId, true)
-            Log.d(
-                TAG,
-                "downgradeScanModeFromMaxDuty(): for $client to=${scanModeToString(updatedScanMode)}",
-            )
+            val to = ScanMode(updatedScanMode)
+            Log.d(TAG, "downgradeScanModeFromMaxDuty(): for $client to=$to")
             return true
         }
 
