@@ -2426,7 +2426,8 @@ void btm_io_capabilities_req(const RawAddress& bda) {
       }
     }
 
-    log::info("Incoming pairing request for bonded and encrypted device {}", bda);
+    log::info("Incoming pairing request for bonded device: {} encrypted: {} bond_lost: {}", bda,
+              p_device->sec_rec.is_device_encrypted(), p_device->bond_lost);
     if (!is_autonomous_repairing_supported() || !p_device->bond_lost) {
       // Do not remove the device, just proceed with re-pairing.
       bta_dm_process_remove_device(bda);
