@@ -336,10 +336,6 @@ class PeriodicScanManager {
         nativeInterface.transferSetInfo(bda, serviceData, advHandle)
     }
 
-    fun post(r: Runnable) {
-        scanController.doOnScanThread(r)
-    }
-
     private fun findSyncTransfer(address: String): Map.Entry<IBinder, SyncTransferInfo>? {
         return synchronized(syncTransfers) {
             syncTransfers.entries.firstOrNull { it.value.address == address }
@@ -360,10 +356,10 @@ class PeriodicScanManager {
         return syncs.values.filter { it.id == syncHandle }.map { it.callback }
     }
 
-    private fun syncDeathRecipient(callback: IPeriodicAdvertisingCallback): ActionOnDeathRecipient {
-        val message = "Unregistering advertising set for $callback"
-        return ActionOnDeathRecipient(TAG, message) { post { stopSync(callback) } }
-    }
+    private fun syncDeathRecipient(callback: IPeriodicAdvertisingCallback) =
+        ActionOnDeathRecipient(TAG, "Unregistering advertising set for $callback") {
+            scanController.doOnScanThread { stopSync(callback) }
+        }
 }
 
 private inline fun <T> PeriodicScanManager.enforceThread(block: () -> T): T =

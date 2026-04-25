@@ -22,13 +22,9 @@ import com.android.bluetooth.profile.NativeInterface
 class PeriodicScanNativeInterface(nativeCallback: PeriodicScanNativeCallback) :
     NativeInterface<PeriodicScanNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initializeNative()
-    }
+    fun init() = initializeNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
     fun startSync(
         sid: Int,
@@ -37,25 +33,17 @@ class PeriodicScanNativeInterface(nativeCallback: PeriodicScanNativeCallback) :
         skip: Int,
         timeout: Int,
         regId: Int,
-    ) {
-        startSyncNative(sid, address, addressType, skip, timeout, regId)
-    }
+    ) = startSyncNative(sid, address, addressType, skip, timeout, regId)
 
-    fun stopSync(syncHandle: Int) {
-        stopSyncNative(syncHandle)
-    }
+    fun stopSync(syncHandle: Int) = stopSyncNative(syncHandle)
 
-    fun cancelSync(sid: Int, address: String) {
-        cancelSyncNative(sid, address)
-    }
+    fun cancelSync(sid: Int, address: String) = cancelSyncNative(sid, address)
 
-    fun syncTransfer(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) {
+    fun syncTransfer(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) =
         syncTransferNative(PA_SOURCE_REMOTE, bda.address, serviceData, syncHandle)
-    }
 
-    fun transferSetInfo(bda: BluetoothDevice, serviceData: Int, advHandle: Int) {
+    fun transferSetInfo(bda: BluetoothDevice, serviceData: Int, advHandle: Int) =
         transferSetInfoNative(PA_SOURCE_LOCAL, bda.address, serviceData, advHandle)
-    }
 
     private external fun initializeNative()
 
