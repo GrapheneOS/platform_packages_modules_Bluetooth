@@ -102,7 +102,7 @@ class ScanController {
     private val locationDenylistPredicate: Predicate<ScanResult>
 
     private val handlerThread: HandlerThread
-    private val handler: Handler
+    internal val handler: Handler
     private val scanManager: ScanManager
     private val scanSuspendManager: ScanSuspendManager
     private val periodicScanManager: PeriodicScanManager
@@ -1280,14 +1280,6 @@ class ScanController {
     }
 
     /** THREADING */
-    fun enforceScanThread() {
-        if (Util.isInstrumentationTestMode) return
-
-        if (!handler.looper.isCurrentThread) {
-            throw IllegalStateException("Not on scan thread")
-        }
-    }
-
     private fun enforceScanThreadIsNotUsed() {
         if (Util.isInstrumentationTestMode) return
 
@@ -1399,7 +1391,13 @@ class ScanController {
     }
 }
 
-private inline fun <T> ScanController.enforceThread(block: () -> T): T {
+internal inline fun <T> ScanController.enforceThread(block: () -> T): T {
     enforceScanThread()
     return block()
+}
+
+private fun ScanController.enforceScanThread() {
+    if (Util.isInstrumentationTestMode) return
+
+    check(handler.looper.isCurrentThread) { "Not on scan thread" }
 }

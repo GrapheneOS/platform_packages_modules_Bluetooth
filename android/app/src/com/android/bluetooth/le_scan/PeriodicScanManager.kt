@@ -43,7 +43,7 @@ class PeriodicScanManager {
         Collections.synchronizedMap(HashMap())
 
     private val adapterService: AdapterService
-    private val scanController: ScanController
+    internal val scanController: ScanController
     private val nativeInterface: PeriodicScanNativeInterface
 
     constructor(
@@ -91,8 +91,7 @@ class PeriodicScanManager {
         phy: Int,
         interval: Int,
         status: Int,
-    ) {
-        scanController.enforceScanThread()
+    ) = enforceThread {
         val callbacks = getAllCallbacks(regId)
         if (callbacks.isEmpty()) {
             Log.d(TAG, "onSyncStarted(): No callback found for regId=$regId")
@@ -150,28 +149,27 @@ class PeriodicScanManager {
         }
     }
 
-    fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) {
-        scanController.enforceScanThread()
-        val callbacks = getAllCallbacks(syncHandle)
-        if (callbacks.isEmpty()) {
-            Log.i(TAG, "onSyncReport(): No callback found for syncHandle=$syncHandle")
-            return
+    fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) =
+        enforceThread {
+            val callbacks = getAllCallbacks(syncHandle)
+            if (callbacks.isEmpty()) {
+                Log.i(TAG, "onSyncReport(): No callback found for syncHandle=$syncHandle")
+                return
+            }
+            for (callback in callbacks) {
+                val report =
+                    PeriodicAdvertisingReport(
+                        syncHandle,
+                        txPower,
+                        rssi,
+                        dataStatus,
+                        ScanRecord.parseFromBytes(data),
+                    )
+                callbackToApp { callback.onPeriodicAdvertisingReport(report) }
+            }
         }
-        for (callback in callbacks) {
-            val report =
-                PeriodicAdvertisingReport(
-                    syncHandle,
-                    txPower,
-                    rssi,
-                    dataStatus,
-                    ScanRecord.parseFromBytes(data),
-                )
-            callbackToApp { callback.onPeriodicAdvertisingReport(report) }
-        }
-    }
 
-    fun onSyncLost(syncHandle: Int) {
-        scanController.enforceScanThread()
+    fun onSyncLost(syncHandle: Int) = enforceThread {
         val callbacks = getAllCallbacks(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onSyncLost(): No callback found for syncHandle=$syncHandle")
@@ -184,8 +182,7 @@ class PeriodicScanManager {
         }
     }
 
-    fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {
-        scanController.enforceScanThread()
+    fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) = enforceThread {
         val callbacks = getAllCallbacks(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onBigInfoReport(): No callback found for syncHandle=$syncHandle")
@@ -201,8 +198,7 @@ class PeriodicScanManager {
         skip: Int,
         timeout: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        scanController.enforceScanThread()
+    ) = enforceThread {
         startSync(scanResult.device, scanResult.advertisingSid, skip, timeout, callback)
     }
 
@@ -212,8 +208,7 @@ class PeriodicScanManager {
         skip: Int,
         timeout: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        scanController.enforceScanThread()
+    ) = enforceThread {
         val deathRecipient = syncDeathRecipient(callback)
         val binder = callback.asBinder()
         try {
@@ -267,8 +262,7 @@ class PeriodicScanManager {
         nativeInterface.startSync(sid, address, addressType, skip, timeout, cbId)
     }
 
-    fun stopSync(callback: IPeriodicAdvertisingCallback) {
-        scanController.enforceScanThread()
+    fun stopSync(callback: IPeriodicAdvertisingCallback) = enforceThread {
         val binder = callback.asBinder()
         Log.d(TAG, "stopSync(): Binder=$binder")
         val sync = synchronized(syncs) { syncs.remove(binder) }
@@ -297,8 +291,7 @@ class PeriodicScanManager {
         }
     }
 
-    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
-        scanController.enforceScanThread()
+    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) = enforceThread {
         val entry = findSyncTransfer(bda) ?: return
         syncTransfers.remove(entry.key)
         val callback = entry.value.callback
@@ -309,8 +302,7 @@ class PeriodicScanManager {
         }
     }
 
-    fun transferSync(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) {
-        scanController.enforceScanThread()
+    fun transferSync(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) = enforceThread {
         Log.d(TAG, "transferSync()")
         val entry = findSync(syncHandle)
         if (entry == null) {
@@ -327,8 +319,7 @@ class PeriodicScanManager {
         serviceData: Int,
         advHandle: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        scanController.enforceScanThread()
+    ) = enforceThread {
         val binder = callback.asBinder()
         Log.d(TAG, "transferSetInfo(): Binder=$binder")
         try {
@@ -374,3 +365,6 @@ class PeriodicScanManager {
         return ActionOnDeathRecipient(TAG, message) { post { stopSync(callback) } }
     }
 }
+
+private inline fun <T> PeriodicScanManager.enforceThread(block: () -> T): T =
+    scanController.enforceThread(block)
