@@ -45,6 +45,7 @@ class ScannerMap(
 
     /** Internal map to keep track of logging information by app uid */
     private val appScanStatsMap = mutableMapOf<Int, AppScanStats>()
+
     private val apps = ArrayDeque<ScannerApp>()
 
     fun addWithCallback(
@@ -127,9 +128,16 @@ class ScannerMap(
         return app
     }
 
-    fun remove(id: Int) = removeBy("id=$id") { it.scannerId == id }
+    fun clear() {
+        apps.forEach(ScannerApp::cleanup)
+        apps.clear()
+    }
+
+    fun getByUuid(uuid: UUID) = findBy("UUID=$uuid") { it.uuid == uuid }
 
     fun remove(uuid: UUID) = removeBy("UUID=$uuid") { it.uuid == uuid }
+
+    fun remove(id: Int) = removeBy("id=$id") { it.scannerId == id }
 
     private fun removeBy(removalContext: String, predicate: (ScannerApp) -> Boolean) {
         Log.d(TAG, "remove(): By $removalContext")
@@ -144,18 +152,11 @@ class ScannerMap(
         }
     }
 
-    fun clear() {
-        apps.forEach(ScannerApp::cleanup)
-        apps.clear()
-    }
-
     fun getAppScanStatsByUid(uid: Int): AppScanStats? = appScanStatsMap[uid]
 
     fun getAppScanStatsById(id: Int): AppScanStats? = getById(id)?.appScanStats
 
     fun getById(id: Int) = findBy("ID=$id") { it.scannerId == id }
-
-    fun getByUuid(uuid: UUID) = findBy("UUID=$uuid") { it.uuid == uuid }
 
     fun getByCallback(callback: IScannerCallback) =
         findBy("callback=$callback") { it.callback?.asBinder() == callback.asBinder() }
