@@ -249,7 +249,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -280,7 +280,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -302,7 +302,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode, isEmptyFilter = isEmptyFilter)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -323,7 +323,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -344,7 +344,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -374,12 +374,12 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
@@ -409,12 +409,12 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
@@ -1308,17 +1308,17 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
@@ -1340,17 +1340,17 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
         }
@@ -1383,7 +1383,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Wait for upgrade duration
@@ -1418,7 +1418,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
             // Wait for upgrade and downgrade duration
@@ -1466,7 +1466,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set connecting state
@@ -1509,7 +1509,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set connecting state
@@ -1519,7 +1519,7 @@ class ScanManagerTest {
             // Move time forward so that stop connecting action can be dispatched
             advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             looper.dispatchAll()
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -1547,7 +1547,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             // Set connecting state
@@ -1557,7 +1557,7 @@ class ScanManagerTest {
             // Wait for downgrade duration
             advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -1596,7 +1596,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             // Move time forward so record allowance usage message can be dispatched
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
@@ -1611,7 +1611,7 @@ class ScanManagerTest {
             // Wait for downgrade duration
             advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(client.settings.scanMode).isEqualTo(expectedScanMode)
         }
@@ -1645,14 +1645,14 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(scanManager.getBatchScanQueue()).doesNotContain(client)
+            assertThat(scanManager.batchScanQueue).doesNotContain(client)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).contains(client)
+            assertThat(scanManager.batchScanQueue).contains(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
         }
     }
@@ -1685,14 +1685,14 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).contains(client)
+            assertThat(scanManager.batchScanQueue).contains(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
         }
     }
@@ -1726,15 +1726,15 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
             // Move time forward so scan allowance check message can be dispatched
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).contains(client)
+            assertThat(scanManager.batchScanQueue).contains(client)
             // Allowance is refilled immediately except for SCAN_MODE_LOW_LATENCY, so scan mode
             // does not change. For SCAN_MODE_LOW_LATENCY,
             // allowance refill job is scheduled and scan mode is lowered to SCAN_MODE_SCREEN_OFF
@@ -1748,7 +1748,7 @@ class ScanManagerTest {
             // Move time forward so refill message can be dispatched
             advanceTime(ALLOWANCE_REFILL_WINDOW)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
         }
@@ -1794,7 +1794,7 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
         }
@@ -2049,22 +2049,22 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(scanManager.getBatchScanQueue()).doesNotContain(client)
+            assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).doesNotContain(client)
+            assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(scanManager.getBatchScanQueue()).doesNotContain(client)
+            assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
         }
     }
@@ -2091,22 +2091,22 @@ class ScanManagerTest {
                 createScanClient(isFiltered, scanMode, isBatch = isBatch, isAutoBatch = isAutoBatch)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).contains(client)
+            assertThat(scanManager.batchScanQueue).contains(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(client.settings.scanMode).isEqualTo(scanMode)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).doesNotContain(client)
+            assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(scanManager.getBatchScanQueue()).contains(client)
+            assertThat(scanManager.batchScanQueue).contains(client)
             assertThat(scanManager.batchScanParams?.scanMode).isEqualTo(expectedScanMode)
         }
     }
@@ -2133,25 +2133,25 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             // Turn off location
             doReturn(false).whenever(locationManager).isLocationEnabled
             setLocationOn(false)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             // Turn on screen
             setScreenOn(true)
-            assertThat(scanManager.getRegularScanQueue()).doesNotContain(client)
+            assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
             // Turn on location
             doReturn(true).whenever(locationManager).isLocationEnabled
             setLocationOn(true)
-            assertThat(scanManager.getRegularScanQueue()).contains(client)
+            assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
         }
     }
@@ -2500,7 +2500,7 @@ class ScanManagerTest {
         // Get the most aggressive scan client when screen is off
         // Since all the clients are updated to SCAN_MODE_SCREEN_OFF when screen is off and
         // app is in background mode, get the first client in the iterator
-        val scanClients = scanManager.getRegularScanQueue()
+        val scanClients = scanManager.regularScanQueue
         val mostAggressiveClient = scanClients.iterator().next()
 
         // Turn on screen
@@ -2878,7 +2878,7 @@ class ScanManagerTest {
         val client = createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY)
         // Start Scan
         startScan(client)
-        assertThat(scanManager.getRegularScanQueue()).contains(client)
+        assertThat(scanManager.regularScanQueue).contains(client)
         assertThat(scanManager.suspendedScanClients).doesNotContain(client)
         assertThat(client.settings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
         // Set connecting state

@@ -164,7 +164,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
-        doReturn(setOf(client)).whenever(scanManager).getRegularScanQueue()
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
 
         // Simulate remote client crash
         doThrow(RemoteException()).whenever(callback).onScanResult(any())
@@ -238,9 +238,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
 
-        doReturn(setOf(matchingClient, nonMatchingClient))
-            .whenever(scanManager)
-            .getRegularScanQueue()
+        doReturn(setOf(matchingClient, nonMatchingClient)).whenever(scanManager).regularScanQueue
         doReturn(deviceAddress).whenever(adapterService).getIdentityAddress(any<String>())
 
         scanController.onScanResult(
@@ -319,7 +317,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             )
 
         // Setup so that no client is found
-        doReturn(setOf<ScanClient>()).whenever(scanManager).getBatchScanQueue()
+        doReturn(setOf<ScanClient>()).whenever(scanManager).batchScanQueue
 
         scanController.onBatchScanReportsInternal(
             NO_ERROR,
@@ -432,7 +430,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             )
         scanClientSet.add(client)
         if (isTruncated) {
-            doReturn(scanClientSet).whenever(scanManager).getBatchScanQueue()
+            doReturn(scanClientSet).whenever(scanManager).batchScanQueue
         } else {
             doReturn(scanClientSet).whenever(scanManager).getFullBatchScanQueue()
         }
@@ -467,7 +465,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 settings = createSettings(callbackType = CALLBACK_TYPE_FIRST_MATCH, legacy = false),
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
-        doReturn(setOf(client)).whenever(scanManager).getRegularScanQueue()
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
         doReturn(addrType).whenever(device).addressType
         doReturn(device).whenever(adapterService).getRemoteDevice(TEST_ADDRESS, addrType)
 
@@ -534,7 +532,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     fun flushPendingBatchResults() {
         val client =
             createScanClient(mock<ScannerApp> { doReturn(TEST_SCANNER_ID).whenever(it).scannerId })
-        doReturn(setOf(client)).whenever(scanManager).getBatchScanQueue()
+        doReturn(setOf(client)).whenever(scanManager).batchScanQueue
 
         scanController.flushPendingBatchResults(TEST_SCANNER_ID)
         verify(scanManager).flushBatchScanResults(client)
@@ -543,7 +541,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun flushPendingBatchResults_clientNotFound() {
         // Setup so that no client is found
-        doReturn(setOf<ScanClient>()).whenever(scanManager).getBatchScanQueue()
+        doReturn(setOf<ScanClient>()).whenever(scanManager).batchScanQueue
 
         scanController.flushPendingBatchResults(TEST_SCANNER_ID)
 
@@ -670,7 +668,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 hasNetworkSettingsPermission = true,
             )
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
-        doReturn(setOf(client)).whenever(scanManager).getRegularScanQueue()
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
 
         // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
         scanController.onScanResult(
@@ -713,7 +711,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 hasNetworkSettingsPermission = true,
             )
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
-        doReturn(setOf(client)).whenever(scanManager).getRegularScanQueue()
+        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
 
         // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
         scanController.onScanResult(

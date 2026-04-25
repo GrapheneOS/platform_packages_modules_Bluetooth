@@ -75,8 +75,15 @@ private const val TAG = ScanUtil.TAG_PREFIX + "ScanManager"
 class ScanManager {
 
     private val regularScanClients = ConcurrentHashMap.newKeySet<ScanClient>()
+    val regularScanQueue: Set<ScanClient>
+        get() = regularScanClients
+
     private val batchClients = ConcurrentHashMap.newKeySet<ScanClient>()
+    val batchScanQueue: Set<ScanClient>
+        get() = batchClients
+
     val suspendedScanClients = ConcurrentHashMap.newKeySet<ScanClient>()
+
     private val uidImportanceMap = SparseIntArray()
     private val isUidPrivilegedPermissionMap = SparseBooleanArray()
 
@@ -320,14 +327,6 @@ class ScanManager {
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "exception when invoking unregisterReceiver(locationReceiver)", e)
         }
-    }
-
-    fun getRegularScanQueue(): Set<ScanClient> {
-        return regularScanClients
-    }
-
-    fun getBatchScanQueue(): Set<ScanClient> {
-        return batchClients
     }
 
     fun registerScanner(uuid: UUID) {

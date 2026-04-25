@@ -48,7 +48,7 @@ internal class ScanSuspendManager(private val scanManager: ScanManager) {
             scanManager.stopScan(client.scannerId)
             scanManager.suspendedScanClients.add(client)
         }
-        scanManager.getRegularScanQueue().forEach(::suspendScan)
-        scanManager.getBatchScanQueue().forEach(::suspendScan)
+        scanManager.regularScanQueue.forEach(::suspendScan)
+        scanManager.batchScanQueue.forEach(::suspendScan)
     }
 }
