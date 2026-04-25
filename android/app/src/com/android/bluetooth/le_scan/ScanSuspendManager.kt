@@ -22,26 +22,17 @@ private const val TAG = ScanUtil.TAG_PREFIX + "ScanSuspendManager"
 
 /** Class that handles Bluetooth LE scan related operations when the system suspends. */
 internal class ScanSuspendManager(private val scanManager: ScanManager) {
-    @get:JvmName("isSystemSuspended") var systemSuspended = false
+    var systemSuspended = false
 
     fun onSystemSuspendChanged(suspended: Boolean) =
-        if (suspended) handleSystemSuspend() else handleSystemResume()
+        if (suspended) systemSuspend() else systemResume()
 
-    private fun handleSystemSuspend() {
+    private fun systemSuspend() {
         if (systemSuspended) {
             return
         }
         systemSuspended = true
-        Log.d(TAG, "handleSystemSuspend()")
-        handleSuspendAllScans()
-    }
-
-    private fun handleSystemResume() {
-        Log.d(TAG, "handleSystemResume(): Scan will be resumed when screen is on")
-        systemSuspended = false
-    }
-
-    private fun handleSuspendAllScans() {
+        Log.d(TAG, "systemSuspend()")
         fun suspendScan(client: ScanClient) {
             client.appScanStats.recordScanSuspend(client.scannerId)
             Log.d(TAG, "Suspend scan for $client")
@@ -50,5 +41,10 @@ internal class ScanSuspendManager(private val scanManager: ScanManager) {
         }
         scanManager.regularScanQueue.forEach(::suspendScan)
         scanManager.batchScanQueue.forEach(::suspendScan)
+    }
+
+    private fun systemResume() {
+        Log.d(TAG, "systemResume(): Scan will be resumed when screen is on")
+        systemSuspended = false
     }
 }
