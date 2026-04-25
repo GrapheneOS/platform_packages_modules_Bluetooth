@@ -635,6 +635,7 @@ class ScanController {
             return
         }
         if (status != ScanCallback.NO_ERROR) {
+            scannerMap.remove(uuid)
             callbackToApp(app.callback) { cb: IScannerCallback ->
                 cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
             }

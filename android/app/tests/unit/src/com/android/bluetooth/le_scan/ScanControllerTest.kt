@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothDevice.ADDRESS_TYPE_RANDOM
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.IPeriodicAdvertisingCallback
 import android.bluetooth.le.IScannerCallback
+import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanCallback.NO_ERROR
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanRecord
@@ -273,6 +274,21 @@ class ScanControllerTest(flags: FlagsWrapper) {
         assertThat(app.scannerId).isEqualTo(TEST_SCANNER_ID)
         assertThat(app.deathRecipient).isNotNull()
         verify(callback, never()).onError(any())
+        verify(scanManager, never()).unregisterScanner(eq(TEST_SCANNER_ID))
+    }
+
+    @Test
+    fun onScannerRegistered_error_cleansUpState() {
+        val errorCode = ScanCallback.SCAN_FAILED_INTERNAL_ERROR
+        val callback = mock<IScannerCallback> { on { asBinder() } doReturn mock<IBinder>() }
+        val app = addScannerApp(callback = callback)
+        scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
+
+        assertThat(scanController.getScannerMap().getByUuid(app.uuid)).isNull()
+        verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
+
+        assertThat(scanController.getScannerMap().getById(INVALID_SCANNER_ID)).isNull()
+        verify(scanManager).unregisterScanner(INVALID_SCANNER_ID)
     }
 
     @Test
@@ -787,6 +803,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         )
 
     companion object {
+        private const val INVALID_SCANNER_ID = 0
         private const val TEST_SCANNER_ID = 1
         private const val TEST_ADDRESS = "00:11:22:33:FF:EE"
 
