@@ -326,13 +326,9 @@ class ScanManager {
         }
     }
 
-    fun registerScanner(uuid: UUID) {
-        nativeInterface.registerScanner(uuid)
-    }
+    fun registerScanner(uuid: UUID) = nativeInterface.registerScanner(uuid)
 
-    fun unregisterScanner(scannerId: Int) {
-        nativeInterface.unregisterScanner(scannerId)
-    }
+    fun unregisterScanner(scannerId: Int) = nativeInterface.unregisterScanner(scannerId)
 
     fun getFullBatchScanQueue(): Set<ScanClient> {
         // TODO: split full batch scan clients and truncated batch clients so we don't need to
@@ -448,9 +444,7 @@ class ScanManager {
         handleFlushBatchResults(client)
     }
 
-    fun batchScanResultDelivered() {
-        batchScanThrottler.resetBackoff()
-    }
+    fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
 
     private fun isFilteringSupported() = ScanUtil.isOffloadedFilteringSupported(adapterService)
 

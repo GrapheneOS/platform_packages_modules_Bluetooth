@@ -659,9 +659,8 @@ class ScanController {
 
     // Check if a scan record matches a specific filters.
     @VisibleForTesting
-    fun matchesFilters(client: ScanClient, scanResult: ScanResult): Boolean {
-        return matchesFilters(client, scanResult, null)
-    }
+    fun matchesFilters(client: ScanClient, scanResult: ScanResult) =
+        matchesFilters(client, scanResult, null)
 
     // Check if a scan record matches a specific filters or original address
     @VisibleForTesting
