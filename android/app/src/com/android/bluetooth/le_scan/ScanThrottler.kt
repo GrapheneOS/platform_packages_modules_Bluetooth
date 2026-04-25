@@ -26,7 +26,6 @@ import com.android.bluetooth.le_scan.ScanUtil.convertRealTimeToAllowance
 import com.android.bluetooth.le_scan.ScanUtil.getScanAllowance
 import com.android.bluetooth.le_scan.ScanUtil.isDowngradedScanClient
 import com.android.bluetooth.le_scan.ScanUtil.isForceDowngradedScanClient
-import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
 import com.android.bluetooth.util.TimeProvider
 import com.android.internal.annotations.VisibleForTesting
@@ -69,7 +68,7 @@ class ScanThrottler(
     fun throttleScanMode(client: ScanClient, targetMode: Int, isScreenOn: Boolean): Boolean {
 
         var targetScanMode = targetMode
-        if (isOpportunisticScanClient(client)) {
+        if (client.isOpportunistic) {
             return false
         }
 
@@ -225,7 +224,7 @@ class ScanThrottler(
     }
 
     fun applyAllowanceThrottling(client: ScanClient, targetScanMode: Int): Boolean {
-        if (isOpportunisticScanClient(client)) {
+        if (client.isOpportunistic) {
             return false
         }
         val ledger = client.appScanStats.scanAllowanceLedger

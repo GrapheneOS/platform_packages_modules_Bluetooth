@@ -155,4 +155,7 @@ private constructor(
         settings = settings.toBuilder().setScanMode(newScanMode).build()
         return true
     }
+
+    val isOpportunistic
+        get() = settings.isOpportunisticScan()
 }

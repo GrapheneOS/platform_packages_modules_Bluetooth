@@ -51,7 +51,6 @@ import com.android.bluetooth.le_scan.ScanUtil.isAutoBatchScanClientEnabled
 import com.android.bluetooth.le_scan.ScanUtil.isBatchClient
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromAutoBatchScanUpdate
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromScanTimeout
-import com.android.bluetooth.le_scan.ScanUtil.isOpportunisticScanClient
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
 import com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode
 import com.android.bluetooth.le_scan.ScanUtil.requiresLocationOn
@@ -425,7 +424,7 @@ class ScanManager {
             updateScanModeConcurrency(client)
             regularScanClients.add(client)
             startRegularScan(client)
-            if (!isOpportunisticScanClient(client)) {
+            if (!client.isOpportunistic) {
                 configureRegularScanParams()
                 configureTimeout(client)
             }
@@ -520,7 +519,7 @@ class ScanManager {
         if (regularScanClients.contains(client)) {
             stopRegularScan(client)
 
-            if (!isOpportunisticScanClient(client)) {
+            if (!client.isOpportunistic) {
                 configureRegularScanParams()
             }
         } else if (batchClients.contains(client)) {
@@ -707,7 +706,7 @@ class ScanManager {
     private fun updateBatchScanClients(batchClients: Set<ScanClient>) {
         var changed = false
         for (client in batchClients) {
-            if (isOpportunisticScanClient(client)) {
+            if (client.isOpportunistic) {
                 continue
             }
             changed =
@@ -856,9 +855,7 @@ class ScanManager {
             scanThrottler.recordInflightAllowanceUsage(uid)
         }
 
-        val uidScanClients = regularScanClients.filter {
-            it.appUid == uid && !isOpportunisticScanClient(it)
-        }
+        val uidScanClients = regularScanClients.filter { it.appUid == uid && !it.isOpportunistic }
 
         var updatedScanParams = false
         for (client in uidScanClients) {
@@ -988,7 +985,7 @@ class ScanManager {
             if (!isExemptFromAutoBatchScanUpdate(client)) {
                 continue
             }
-            if (isOpportunisticScanClient(client)) {
+            if (client.isOpportunistic) {
                 continue
             }
             changed = changed or scanThrottler.applyAllowanceThrottling(client, client.scanModeApp)
@@ -1136,7 +1133,7 @@ class ScanManager {
             initFilterIndexStack()
         }
         configureScanFilters(client)
-        if (!isOpportunisticScanClient(client)) {
+        if (!client.isOpportunistic) {
             // Reset batch scan. May need to stop the existing batch scan and update scan params
             resetBatchScan(client)
         }
@@ -1335,7 +1332,7 @@ class ScanManager {
     private fun stopBatchScan(client: ScanClient) {
         batchClients.remove(client)
         removeScanFilters(client.scannerId)
-        if (!isOpportunisticScanClient(client)) {
+        if (!client.isOpportunistic) {
             resetBatchScan(client)
         }
     }
@@ -1363,7 +1360,7 @@ class ScanManager {
         var trackEntries = 0
 
         // Do not add any filters set by opportunistic scan clients
-        if (isOpportunisticScanClient(client)) {
+        if (client.isOpportunistic) {
             return
         }
 
@@ -1578,7 +1575,7 @@ class ScanManager {
 
     private fun addFiltersMsft(client: ScanClient) {
         // Do not add any filters set by opportunistic scan clients
-        if (isOpportunisticScanClient(client)) {
+        if (client.isOpportunistic) {
             return
         }
 

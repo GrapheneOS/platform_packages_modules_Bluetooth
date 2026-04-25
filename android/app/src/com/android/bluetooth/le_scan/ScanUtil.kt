@@ -313,19 +313,16 @@ object ScanUtil {
             else -> WEIGHT_LOW_POWER
         }
 
-    fun requiresScreenOn(client: ScanClient) =
-        !isOpportunisticScanClient(client) && !client.hasNonEmptyFilters
+    fun requiresScreenOn(client: ScanClient) = !client.isOpportunistic && !client.hasNonEmptyFilters
 
     fun requiresLocationOn(client: ScanClient) =
         !client.hasDisavowedLocation && !client.hasNonEmptyFilters
 
     fun isExemptFromScanTimeout(client: ScanClient) =
-        isOpportunisticScanClient(client) || isFirstMatchScanClient(client)
+        client.isOpportunistic || isFirstMatchScanClient(client)
 
     fun isExemptFromAutoBatchScanUpdate(client: ScanClient) =
-        isOpportunisticScanClient(client) || !isAllMatchesAutoBatchScanClient(client)
-
-    fun isOpportunisticScanClient(client: ScanClient) = client.settings.isOpportunisticScan()
+        client.isOpportunistic || !isAllMatchesAutoBatchScanClient(client)
 
     private fun isFirstMatchScanClient(client: ScanClient) =
         (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
@@ -359,7 +356,7 @@ object ScanUtil {
             if (!isBatch && !isPhyConfigured(client, use1mPhy)) {
                 continue
             }
-            if (isOpportunisticScanClient(client)) {
+            if (client.isOpportunistic) {
                 continue
             }
             val priority = priorityForScanMode(client.settings.scanMode)
