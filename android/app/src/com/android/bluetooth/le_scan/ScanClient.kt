@@ -156,6 +156,9 @@ private constructor(
         return true
     }
 
+    val isFirstMatch
+        get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
+
     val isOpportunistic
         get() = settings.isOpportunisticScan()
 }

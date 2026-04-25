@@ -318,14 +318,10 @@ object ScanUtil {
     fun requiresLocationOn(client: ScanClient) =
         !client.hasDisavowedLocation && !client.hasNonEmptyFilters
 
-    fun isExemptFromScanTimeout(client: ScanClient) =
-        client.isOpportunistic || isFirstMatchScanClient(client)
+    fun isExemptFromScanTimeout(client: ScanClient) = client.isOpportunistic || client.isFirstMatch
 
     fun isExemptFromAutoBatchScanUpdate(client: ScanClient) =
         client.isOpportunistic || !isAllMatchesAutoBatchScanClient(client)
-
-    private fun isFirstMatchScanClient(client: ScanClient) =
-        (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
     fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
         client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
