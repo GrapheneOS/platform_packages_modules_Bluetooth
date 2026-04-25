@@ -239,21 +239,19 @@ class ScanController {
     }
 
     /** Notify Scan manager of bluetooth profile connection state changes */
-    fun notifyProfileConnectionStateChange(profile: Int, fromState: Int, toState: Int) {
-        enforceScanThread()
-        scanManager.profileConnectionStateChanged(profile, fromState, toState)
-    }
+    fun notifyProfileConnectionStateChange(profile: Int, fromState: Int, toState: Int) =
+        enforceThread {
+            scanManager.profileConnectionStateChanged(profile, fromState, toState)
+        }
 
     fun getBinder(): IBinder = binder
 
-    fun getScannerMap(): ScannerMap {
-        enforceScanThread()
+    fun getScannerMap(): ScannerMap = enforceThread {
         return scannerMap
     }
 
     /** onDisplayChanged notifies ScanManager when the screen status changes. */
-    fun onDisplayChanged(screenOn: Boolean) {
-        enforceScanThread()
+    fun onDisplayChanged(screenOn: Boolean) = enforceThread {
         Log.d(TAG, "onDisplayChanged(): Screen on=$screenOn")
         AppScanStats.setScreenState(screenOn)
         scanRadioStats.setScreenState(screenOn)
@@ -265,8 +263,7 @@ class ScanController {
     }
 
     /** onSystemSuspendChanged notifies ScanSuspendManager when the system suspends and resumes. */
-    fun onSystemSuspendChanged(suspended: Boolean) {
-        enforceScanThread()
+    fun onSystemSuspendChanged(suspended: Boolean) = enforceThread {
         Log.d(TAG, "onSystemSuspendChanged(): Suspended=$suspended")
         scanSuspendManager.onSystemSuspendChanged(suspended)
     }
@@ -331,11 +328,9 @@ class ScanController {
         periodicAdvInt: Int,
         advData: ByteArray,
         originalAddress: String,
-    ) {
+    ) = enforceThread {
         // When in testing mode, ignore all real-world events
         if (isTestModeEnabled) return
-
-        enforceScanThread()
 
         scanRadioStats.recordScanRadioResultCount()
         onScanResultInternal(
@@ -619,8 +614,7 @@ class ScanController {
     }
 
     /** Callback method for scanner registration. */
-    fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) {
-        enforceScanThread()
+    fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) = enforceThread {
         val header =
             "onScannerRegistered(${ScanCallbackStatus(status)}, scannerId=$scannerId, UUID=$uuid)"
 
@@ -721,11 +715,10 @@ class ScanController {
         reportType: Int,
         numRecords: Int,
         recordData: ByteArray,
-    ) {
+    ) = enforceThread {
         // When in testing mode, ignore all real-world events
         if (isTestModeEnabled) return
 
-        enforceScanThread()
         scanRadioStats.recordBatchScanRadioResultCount(numRecords)
         onBatchScanReportsInternal(status, scannerId, reportType, numRecords, recordData)
     }
@@ -838,14 +831,12 @@ class ScanController {
         scanManager.batchScanResultDelivered()
     }
 
-    fun onBatchScanThresholdCrossed(scannerId: Int) {
-        enforceScanThread()
+    fun onBatchScanThresholdCrossed(scannerId: Int) = enforceThread {
         Log.d(TAG, "onBatchScanThresholdCrossed(scannerId=$scannerId)")
         flushPendingBatchResults(scannerId)
     }
 
-    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) {
-        enforceScanThread()
+    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = enforceThread {
         val scannerId = trackingInfo.scannerId
         val address = trackingInfo.address
         Log.d(
@@ -919,8 +910,7 @@ class ScanController {
     }
 
     // callback from ScanManager for dispatch of errors apps.
-    fun onScanManagerErrorCallback(scannerId: Int, errorCode: Int) {
-        enforceScanThread()
+    fun onScanManagerErrorCallback(scannerId: Int, errorCode: Int) = enforceThread {
         val header = "onScanManagerErrorCallback(): "
         val app = scannerMap.getById(scannerId)
         if (app == null) {
@@ -939,8 +929,7 @@ class ScanController {
         }
     }
 
-    fun msftMonitorHandleFromFilterIndex(filterIndex: Int): Int {
-        enforceScanThread()
+    fun msftMonitorHandleFromFilterIndex(filterIndex: Int): Int = enforceThread {
         val monitorHandle =
             filterIndexToMsftAdvMonitorMap[filterIndex]
                 ?: run {
@@ -950,8 +939,7 @@ class ScanController {
         return monitorHandle
     }
 
-    fun onMsftAdvMonitorAdd(filterIndex: Int, monitorHandle: Int, status: Int) {
-        enforceScanThread()
+    fun onMsftAdvMonitorAdd(filterIndex: Int, monitorHandle: Int, status: Int) = enforceThread {
         if (status != 0) {
             Log.e(TAG, "Error adding advertisement monitor with filter index '$filterIndex'")
             return
@@ -963,8 +951,7 @@ class ScanController {
         filterIndexToMsftAdvMonitorMap[filterIndex] = monitorHandle
     }
 
-    fun onMsftAdvMonitorRemove(filterIndex: Int, status: Int) {
-        enforceScanThread()
+    fun onMsftAdvMonitorRemove(filterIndex: Int, status: Int): Unit = enforceThread {
         if (status != 0) {
             Log.e(TAG, "Error removing advertisement monitor with filter index '$filterIndex'")
         }
@@ -975,8 +962,7 @@ class ScanController {
         filterIndexToMsftAdvMonitorMap.remove(filterIndex)
     }
 
-    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) {
-        enforceScanThread()
+    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = enforceThread {
         if (status != 0) {
             Log.e(TAG, "Error enabling advertisement monitor")
         } else {
@@ -992,8 +978,7 @@ class ScanController {
         settings: ScanSettings,
         workSource: WorkSource?,
         hasPrivilegedPermission: Boolean,
-    ) {
-        enforceScanThread()
+    ) = enforceThread {
         val appScanStats = scannerMap.getAppScanStatsByUid(source.uid)
         if (
             appScanStats != null &&
@@ -1015,8 +1000,7 @@ class ScanController {
         source: AttributionSource,
         settings: ScanSettings,
         filters: List<ScanFilter>,
-    ) {
-        enforceScanThread()
+    ) = enforceThread {
         registerAndStartScan(callback, workSource = null, source, settings, filters, true)
     }
 
@@ -1039,8 +1023,7 @@ class ScanController {
         scanManager.registerScanner(app.uuid)
     }
 
-    fun unregisterScanner(callback: IScannerCallback) {
-        enforceScanThread()
+    fun unregisterScanner(callback: IScannerCallback) = enforceThread {
         Log.d(TAG, "unregisterScanner(callback=$callback)")
         val app = scannerMap.getByCallback(callback)
         if (app != null) {
@@ -1048,8 +1031,7 @@ class ScanController {
         }
     }
 
-    fun unregisterScanner(scannerId: Int) {
-        enforceScanThread()
+    fun unregisterScanner(scannerId: Int) = enforceThread {
         Log.d(TAG, "unregisterScanner(scannerId=$scannerId)")
         scanManager.stopScan(scannerId)
         scannerMap.remove(scannerId)
@@ -1154,8 +1136,7 @@ class ScanController {
         pendingIntent: PendingIntent,
         filters: List<ScanFilter>,
         settings: ScanSettings,
-    ) {
-        enforceScanThread()
+    ) = enforceThread {
         val header = "startScanPendingIntent():"
         val enforcedSettings = BatchScanUtil.enforceReportDelayFloor(settings)
         val callingPackage = source.packageName!!
@@ -1213,16 +1194,14 @@ class ScanController {
         scanManager.startScan(client)
     }
 
-    fun flushPendingBatchResults(callback: IScannerCallback) {
-        enforceScanThread()
+    fun flushPendingBatchResults(callback: IScannerCallback) = enforceThread {
         val app = scannerMap.getByCallback(callback)
         if (app != null) {
             flushPendingBatchResults(app.scannerId)
         }
     }
 
-    fun flushPendingBatchResults(scannerId: Int) {
-        enforceScanThread()
+    fun flushPendingBatchResults(scannerId: Int) = enforceThread {
         val client = scanManager.batchScanQueue.find { it.scannerId == scannerId }
         if (client == null) {
             Log.e(TAG, "Unexpectedly cannot find batch scan client for scannerId=$scannerId")
@@ -1231,16 +1210,14 @@ class ScanController {
         scanManager.flushBatchScanResults(client)
     }
 
-    fun stopScan(callback: IScannerCallback) {
-        enforceScanThread()
+    fun stopScan(callback: IScannerCallback) = enforceThread {
         val app = scannerMap.getByCallback(callback)
         if (app != null) {
             stopScan(app.scannerId)
         }
     }
 
-    private fun stopScan(scannerId: Int) {
-        enforceScanThread()
+    private fun stopScan(scannerId: Int) = enforceThread {
         Log.d(
             TAG,
             "stopScan(scannerId=$scannerId): " +
@@ -1252,8 +1229,7 @@ class ScanController {
         scanManager.stopScan(scannerId)
     }
 
-    fun stopScanForIntent(intent: PendingIntent) {
-        enforceScanThread()
+    fun stopScanForIntent(intent: PendingIntent): Unit = enforceThread {
         val app = scannerMap.getByPendingIntent(intent)
         if (app == null) {
             Log.e(TAG, "stopScanForIntent(intent=$intent): App not found")
@@ -1265,8 +1241,7 @@ class ScanController {
         unregisterScanner(app.scannerId)
     }
 
-    fun numHwTrackFiltersAvailable(): Int {
-        enforceScanThread()
+    fun numHwTrackFiltersAvailable(): Int = enforceThread {
         return (adapterService.totalNumOfTrackableAdvertisements -
             scanManager.getCurrentUsedTrackingAdvertisement())
     }
@@ -1278,28 +1253,20 @@ class ScanController {
         skip: Int,
         timeout: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        enforceScanThread()
-        periodicScanManager.startSync(device, sid, skip, timeout, callback)
-    }
+    ) = enforceThread { periodicScanManager.startSync(device, sid, skip, timeout, callback) }
 
     fun registerSync(
         scanResult: ScanResult,
         skip: Int,
         timeout: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        enforceScanThread()
-        periodicScanManager.startSync(scanResult, skip, timeout, callback)
-    }
+    ) = enforceThread { periodicScanManager.startSync(scanResult, skip, timeout, callback) }
 
-    fun unregisterSync(callback: IPeriodicAdvertisingCallback) {
-        enforceScanThread()
+    fun unregisterSync(callback: IPeriodicAdvertisingCallback) = enforceThread {
         periodicScanManager.stopSync(callback)
     }
 
-    fun transferSync(device: BluetoothDevice, serviceData: Int, syncHandle: Int) {
-        enforceScanThread()
+    fun transferSync(device: BluetoothDevice, serviceData: Int, syncHandle: Int) = enforceThread {
         periodicScanManager.transferSync(device, serviceData, syncHandle)
     }
 
@@ -1308,8 +1275,7 @@ class ScanController {
         serviceData: Int,
         advHandle: Int,
         callback: IPeriodicAdvertisingCallback,
-    ) {
-        enforceScanThread()
+    ) = enforceThread {
         periodicScanManager.transferSetInfo(device, serviceData, advHandle, callback)
     }
 
@@ -1415,10 +1381,7 @@ class ScanController {
         }
     }
 
-    fun dump(sb: StringBuilder) {
-        enforceScanThread()
-        scannerMap.dump(sb)
-    }
+    fun dump(sb: StringBuilder) = enforceThread { scannerMap.dump(sb) }
 
     companion object {
         private const val RUN_SYNC_WAIT_TIME_MS = 2000L
@@ -1434,4 +1397,9 @@ class ScanController {
         private const val ET_SCAN_RESPONSE_MASK = 0x08
         private const val ET_LEGACY_MASK = 0x10
     }
+}
+
+private inline fun <T> ScanController.enforceThread(block: () -> T): T {
+    enforceScanThread()
+    return block()
 }
