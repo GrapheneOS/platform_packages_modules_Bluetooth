@@ -621,18 +621,17 @@ class ScanController {
     /** Callback method for scanner registration. */
     fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) {
         enforceScanThread()
-        // TODO: Inlined in next CL
-        val statusStr = ScanUtil.statusToString(status)
-        val header = "onScannerRegistered(status=$statusStr, scannerId=$scannerId, uuid=$uuid):"
+        val header =
+            "onScannerRegistered(${ScanCallbackStatus(status)}, scannerId=$scannerId, UUID=$uuid)"
 
         val app = scannerMap.findAwaitingRegistration(uuid)
         if (app == null) {
-            Log.e(TAG, "$header Awaiting registration app not found")
+            Log.e(TAG, "$header: Awaiting registration app not found")
             unregisterScanner(scannerId)
             return
         }
         if (status != ScanCallback.NO_ERROR) {
-            Log.e(TAG, "$header Removing awaiting registration $app")
+            Log.e(TAG, "$header: Removing awaiting registration $app")
             scannerMap.removeAwaitingRegistration(uuid)
             callbackToApp(app.callback) { cb: IScannerCallback ->
                 cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)

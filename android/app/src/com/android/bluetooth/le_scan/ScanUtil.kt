@@ -313,18 +313,6 @@ object ScanUtil {
             else -> WEIGHT_LOW_POWER
         }
 
-    fun statusToString(status: Int) =
-        when (status) {
-            ScanCallback.NO_ERROR -> "SUCCESS"
-            ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "ALREADY_STARTED"
-            ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "APP_REGISTRATION_FAILED"
-            ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> "INTERNAL_ERROR"
-            ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> "FEATURE_UNSUPPORTED"
-            ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES -> "OUT_OF_HARDWARE_RESOURCES"
-            ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> "SCANNING_TOO_FREQUENTLY"
-            else -> "UNKNOWN($status)"
-        }
-
     fun scanModeToString(scanMode: Int) = ScanMode(scanMode).toString()
 
     fun requiresScreenOn(client: ScanClient) =
@@ -603,6 +591,21 @@ value class ScanMode(val value: Int) {
             SCAN_MODE_AMBIENT_DISCOVERY -> "AMBIENT_DISCOVERY"
             SCAN_MODE_SCREEN_OFF -> "SCREEN_OFF"
             SCAN_MODE_SCREEN_OFF_BALANCED -> "SCREEN_OFF_BALANCED"
+            else -> "UNKNOWN($value)"
+        }
+}
+
+@JvmInline
+value class ScanCallbackStatus(val value: Int) {
+    override fun toString() =
+        when (value) {
+            ScanCallback.NO_ERROR -> "SUCCESS"
+            ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "ALREADY_STARTED"
+            ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "APP_REGISTRATION_FAILED"
+            ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> "INTERNAL_ERROR"
+            ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> "FEATURE_UNSUPPORTED"
+            ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES -> "OUT_OF_HARDWARE_RESOURCES"
+            ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> "SCANNING_TOO_FREQUENTLY"
             else -> "UNKNOWN($value)"
         }
 }

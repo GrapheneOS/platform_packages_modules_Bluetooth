@@ -20,7 +20,6 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanSettings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import com.android.bluetooth.le_scan.ScanUtil.statusToString
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,20 +30,25 @@ import org.junit.runner.RunWith
 class ScanUtilTest {
     @Test
     fun statusToString() {
-        assertThat(statusToString(ScanCallback.NO_ERROR)).isEqualTo("SUCCESS")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_ALREADY_STARTED))
+        assertThat(ScanCallbackStatus(ScanCallback.NO_ERROR).toString()).isEqualTo("SUCCESS")
+        assertThat(ScanCallbackStatus(ScanCallback.SCAN_FAILED_ALREADY_STARTED).toString())
             .isEqualTo("ALREADY_STARTED")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED))
+        assertThat(
+                ScanCallbackStatus(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
+                    .toString()
+            )
             .isEqualTo("APP_REGISTRATION_FAILED")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_INTERNAL_ERROR))
+        assertThat(ScanCallbackStatus(ScanCallback.SCAN_FAILED_INTERNAL_ERROR).toString())
             .isEqualTo("INTERNAL_ERROR")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED))
+        assertThat(ScanCallbackStatus(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED).toString())
             .isEqualTo("FEATURE_UNSUPPORTED")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES))
+        assertThat(
+                ScanCallbackStatus(ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES).toString()
+            )
             .isEqualTo("OUT_OF_HARDWARE_RESOURCES")
-        assertThat(statusToString(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY))
+        assertThat(ScanCallbackStatus(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY).toString())
             .isEqualTo("SCANNING_TOO_FREQUENTLY")
-        assertThat(statusToString(99)).isEqualTo("UNKNOWN(99)")
+        assertThat(ScanCallbackStatus(99).toString()).isEqualTo("UNKNOWN(99)")
     }
 
     @Test
