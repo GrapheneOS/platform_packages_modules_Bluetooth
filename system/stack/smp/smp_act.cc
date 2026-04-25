@@ -938,7 +938,7 @@ void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   }
 
   if (smp_command_has_invalid_length(p_cb)) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_INVALID_PARAMETERS;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
@@ -953,7 +953,7 @@ void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   if (!p_device->sec_rec.is_bonded(BT_TRANSPORT_BR_EDR) ||
       p_device->sec_rec.pairing_algorithm != PairingAlgorithm::SC) {
     log::warn("Not bonded over BR/EDR transport with SC {}", p_device->bd_addr);
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_XTRANS_DERIVE_NOT_ALLOW;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
@@ -961,7 +961,7 @@ void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
 
   if (!p_device->sec_rec.is_device_encrypted()) {
     log::warn("CKTD not allowed over unencrypted link {}", p_device->bd_addr);
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_XTRANS_DERIVE_NOT_ALLOW;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
@@ -971,7 +971,7 @@ void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
       ((p_device->sec_rec.sec_flags & BTM_SEC_LE_LINK_KEY_AUTHED) &&
        !(p_device->sec_rec.sec_flags & BTM_SEC_LINK_KEY_AUTHED))) {
     log::warn("Already bonded over LE with higher security {}", p_device->bd_addr);
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_XTRANS_DERIVE_NOT_ALLOW;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
@@ -993,14 +993,14 @@ void smp_br_process_pairing_command(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   if (p_cb->peer_enc_size < min_key_size) {
     log::warn("Encryption key size {} smaller than the minimum {}", p_cb->peer_enc_size,
               min_key_size);
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_ENC_KEY_SIZE;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
   }
 
   if (smp_command_has_invalid_parameters(p_cb)) {
-    tSMP_INT_DATA smp_int_data;
+    tSMP_INT_DATA smp_int_data{};
     smp_int_data.status = SMP_INVALID_PARAMETERS;
     smp_br_state_machine_event(p_cb, SMP_BR_AUTH_CMPL_EVT, &smp_int_data);
     return;
