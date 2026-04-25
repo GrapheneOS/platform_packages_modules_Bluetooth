@@ -437,13 +437,13 @@ class ScanManager {
 
     fun stopScan(scannerId: Int) {
         val client =
-            ScanUtil.findById(batchClients, scannerId)
-                ?: ScanUtil.findById(regularScanClients, scannerId)
-                ?: ScanUtil.findById(suspendedScanClients, scannerId)
-                ?: run {
-                    Log.d(TAG, "stopScan(): No client found for scannerId=$scannerId")
-                    return
-                }
+            sequenceOf(batchClients, regularScanClients, suspendedScanClients).flatten().find {
+                it.scannerId == scannerId
+            }
+        if (client == null) {
+            Log.d(TAG, "stopScan(): No client found for scannerId=$scannerId")
+            return
+        }
         stopScan(client)
     }
 

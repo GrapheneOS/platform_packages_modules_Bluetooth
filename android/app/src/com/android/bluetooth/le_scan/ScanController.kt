@@ -697,10 +697,10 @@ class ScanController {
     }
 
     private fun onDeadScanClient(scannerId: Int) {
-        var client = ScanUtil.findById(scanManager.getRegularScanQueue(), scannerId)
-        if (client == null) {
-            client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId)
-        }
+        val client =
+            sequenceOf(scanManager.getRegularScanQueue(), scanManager.getBatchScanQueue())
+                .flatten()
+                .find { it.scannerId == scannerId }
         if (client != null) {
             onDeadScanClient(client)
         }
@@ -750,7 +750,8 @@ class ScanController {
                 return
             }
 
-            val client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId) ?: return
+            val client =
+                scanManager.getBatchScanQueue().find { it.scannerId == scannerId } ?: return
 
             val permittedResults = permittedResults(adapterService, client, results).toMutableList()
             if (client.hasDisavowedLocation) {
@@ -1225,7 +1226,7 @@ class ScanController {
 
     fun flushPendingBatchResults(scannerId: Int) {
         enforceScanThread()
-        val client = ScanUtil.findById(scanManager.getBatchScanQueue(), scannerId)
+        val client = scanManager.getBatchScanQueue().find { it.scannerId == scannerId }
         if (client == null) {
             Log.e(TAG, "Unexpectedly cannot find batch scan client for scannerId=$scannerId")
             return

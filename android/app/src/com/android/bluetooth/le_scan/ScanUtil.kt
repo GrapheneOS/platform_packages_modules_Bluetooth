@@ -121,8 +121,6 @@ object ScanUtil {
         SystemProperties.getInt(SCAN_ALLOWANCE_SECONDS_PROPERTY, DEFAULT_SCAN_ALLOWANCE_SECONDS)
             .seconds
 
-    fun findById(clients: Set<ScanClient>, id: Int) = clients.find { it.scannerId == id }
-
     fun hasScanResultPermission(adapterService: AdapterService, client: ScanClient) =
         when {
             // Bypass permission check for internal clients
