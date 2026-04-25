@@ -95,6 +95,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.hamcrest.MockitoHamcrest;
@@ -919,7 +920,8 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService).discoveryResultHandler(eq(deviceProp));
+        verify(mAdapterService)
+                .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
 
     @Test
@@ -932,7 +934,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService, never()).discoveryResultHandler(any());
+        verify(mAdapterService, never()).discoveryResultHandler(any(), any());
     }
 
     @Test
@@ -955,7 +957,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService, never()).discoveryResultHandler(any());
+        verify(mAdapterService, never()).discoveryResultHandler(any(), any());
     }
 
     @Test
@@ -977,7 +979,8 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService).discoveryResultHandler(eq(deviceProp));
+        verify(mAdapterService)
+                .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
 
     @Test

@@ -2885,7 +2885,8 @@ public class AdapterService extends Service {
                     if (deviceProp == null) {
                         continue;
                     }
-                    Intent discoveryResIntent = prepareDiscoveryResultIntent(deviceProp);
+                    Intent discoveryResIntent =
+                            RemoteDevices.prepareDiscoveryResultIntent(deviceProp);
                     sendDiscoveryResult(callingPackage, pkgInfo, device, discoveryResIntent);
                 }
                 return true;
@@ -5453,10 +5454,11 @@ public class AdapterService extends Service {
     /**
      * Populate the (ACTION_FOUND) intent with the discovering packages and send the broadcast.
      *
-     * @param deviceProp the device properties
+     * @param device the device that was discovered
+     * @param intent the intent to be sent with the discovery result
      */
-    public void discoveryResultHandler(DeviceProperties deviceProp) {
-        if (deviceProp == null) {
+    public void discoveryResultHandler(BluetoothDevice device, Intent intent) {
+        if (device == null || intent == null) {
             Log.e(TAG, "discoveryResultHandler: Invalid arguments");
             return;
         }
@@ -5469,12 +5471,7 @@ public class AdapterService extends Service {
                                 + " discovering packages found!");
                 return;
             }
-        }
 
-        BluetoothDevice device = deviceProp.getDevice();
-        Intent intent = prepareDiscoveryResultIntent(deviceProp);
-
-        synchronized (mDiscoveringPackages) {
             // Populate the intent with the discovering packages and send the broadcast.
             for (Map.Entry<String, DiscoveringPackageInfo> pkgEntry :
                     mDiscoveringPackages.entrySet()) {
@@ -5493,43 +5490,6 @@ public class AdapterService extends Service {
         }
 
         return deviceProp.getBondStatus(transport);
-    }
-
-    /**
-     * Prepare the ACTION_FOUND intent to be sent to required packages.
-     *
-     * @param deviceProp the discovered device properties to be used in the intent
-     * @return the prepared intent
-     */
-    private static Intent prepareDiscoveryResultIntent(@NonNull DeviceProperties deviceProp) {
-        BluetoothDevice device = deviceProp.getDevice();
-
-        Intent intent = new Intent(BluetoothDevice.ACTION_FOUND);
-        intent.putExtra(BluetoothDevice.EXTRA_DEVICE, device);
-        intent.putExtra(
-                BluetoothDevice.EXTRA_CLASS, new BluetoothClass(deviceProp.getBluetoothClass()));
-        intent.putExtra(BluetoothDevice.EXTRA_RSSI, deviceProp.getRssi());
-        intent.putExtra(BluetoothDevice.EXTRA_NAME, deviceProp.getName());
-        intent.putExtra(
-                BluetoothDevice.EXTRA_IS_COORDINATED_SET_MEMBER,
-                deviceProp.isCoordinatedSetMember());
-
-        int discoveryResultType = deviceProp.getDiscoveryResultType();
-        if (discoveryResultType != BluetoothDevice.DEVICE_TYPE_UNKNOWN) {
-            intent.putExtra(BluetoothDevice.EXTRA_DISCOVERY_RESULT_TYPE, discoveryResultType);
-
-            if ((discoveryResultType & BluetoothDevice.DEVICE_TYPE_CLASSIC) != 0) {
-                ParcelUuid[] uuids = deviceProp.getUuidsFromExtendedInquiryResponse();
-                intent.putExtra(BluetoothDevice.EXTRA_UUID, uuids);
-            }
-
-            if ((discoveryResultType & BluetoothDevice.DEVICE_TYPE_LE) != 0) {
-                ParcelUuid[] uuids = deviceProp.getUuidsFromLeAdvertisingData();
-                intent.putExtra(BluetoothDevice.EXTRA_UUID_LE, uuids);
-            }
-        }
-
-        return intent;
     }
 
     /**
