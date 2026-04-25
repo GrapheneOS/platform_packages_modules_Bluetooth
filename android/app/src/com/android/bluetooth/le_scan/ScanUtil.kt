@@ -249,7 +249,7 @@ object ScanUtil {
                 Log.d(TAG, "$header Callback type is $types, using DELIVERY_MODE_ON_FOUND_LOST")
                 DELIVERY_MODE_ON_FOUND_LOST
             }
-            isAllMatchesAutoBatchScanClient(client) -> {
+            client.isAllMatchesAutoBatch -> {
                 val enabled = isAutoBatchScanClientEnabled(client)
                 val mode = if (enabled) "DELIVERY_MODE_BATCH" else "DELIVERY_MODE_IMMEDIATE"
                 Log.d(TAG, "$header Client is auto-batch (enabled=$enabled), using $mode")
@@ -321,10 +321,7 @@ object ScanUtil {
     fun isExemptFromScanTimeout(client: ScanClient) = client.isOpportunistic || client.isFirstMatch
 
     fun isExemptFromAutoBatchScanUpdate(client: ScanClient) =
-        client.isOpportunistic || !isAllMatchesAutoBatchScanClient(client)
-
-    fun isAllMatchesAutoBatchScanClient(client: ScanClient) =
-        client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+        client.isOpportunistic || !client.isAllMatchesAutoBatch
 
     fun isForceDowngradedScanClient(client: ScanClient) =
         isTimeoutScanClient(client) || isDowngradedScanClient(client)

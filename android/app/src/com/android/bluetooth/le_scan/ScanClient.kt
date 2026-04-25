@@ -156,6 +156,9 @@ private constructor(
         return true
     }
 
+    val isAllMatchesAutoBatch
+        get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+
     val isBatch
         get() = settings.isBatchScan()
 
