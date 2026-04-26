@@ -481,6 +481,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_vap_multi_device_arbitration"
+    namespace: "bluetooth"
+    description: "Fix multi-device arbitration for VAP profile"
+    bug: "506585431"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_auracast_signal_resilience"
     namespace: "bluetooth"
     description: "Pause and resume Auracast when signal is lost and recovered"
