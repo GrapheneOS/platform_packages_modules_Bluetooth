@@ -58,7 +58,6 @@ private const val TAG = ScanUtil.TAG_PREFIX + "ScanBinder"
 class ScanBinder(
     internal val adapterService: AdapterService,
     internal val scanController: ScanController,
-    internal val testModeEnabled: Boolean,
 ) : IBluetoothScan.Stub() {
 
     @Volatile internal var isAvailable = true
@@ -360,7 +359,7 @@ private fun ScanBinder.enforcePrivilegedPermissionIfNeeded(
 }
 
 private fun ScanBinder.hasDisavowedLocationOrHasPermission(source: AttributionSource): Boolean {
-    if (hasDisavowedLocationForScan(adapterService, source, testModeEnabled)) {
+    if (hasDisavowedLocationForScan(adapterService, source, scanController.isTestModeEnabled)) {
         return true
     }
     val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)

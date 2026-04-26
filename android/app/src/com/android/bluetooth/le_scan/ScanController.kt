@@ -108,7 +108,7 @@ class ScanController {
     private val periodicScanManager: PeriodicScanManager
 
     @Volatile private var isAvailable = true
-    @Volatile private var isTestModeEnabled = false
+    @Volatile internal var isTestModeEnabled = false
     @Volatile private var isMsftAdvMonitorEnabled = false
     private var testModeHandler: Handler? = null
 
@@ -148,7 +148,7 @@ class ScanController {
         adapterService = adapterServiceParam
         appOps = adapterServiceParam.getSystemService(AppOpsManager::class.java)
         companionManager = companionManagerParam
-        binder = ScanBinder(adapterServiceParam, this, isTestModeEnabled)
+        binder = ScanBinder(adapterServiceParam, this)
         scannerMap = ScannerMap(adapterServiceParam, batteryStatsManager)
         scanRadioStats = ScanRadioStats(timeProviderParam)
         exposureNotificationPackage =

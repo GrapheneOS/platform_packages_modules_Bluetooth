@@ -127,7 +127,7 @@ class ScanBinderTest {
             .whenever(scanController)
             .fetchOnScanThread<Any>(any(), any())
 
-        binder = ScanBinder(adapterService, scanController, testModeEnabled = false)
+        binder = ScanBinder(adapterService, scanController)
     }
 
     @Test
