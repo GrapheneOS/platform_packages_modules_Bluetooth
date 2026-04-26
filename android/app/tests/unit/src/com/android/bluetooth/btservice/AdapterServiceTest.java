@@ -91,6 +91,7 @@ import android.util.Log;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bluetooth.R;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.Util;
@@ -326,6 +327,9 @@ public class AdapterServiceTest {
         doReturn(mContext).when(mContext).createContextAsUser(UserHandle.SYSTEM, /* flags= */ 0);
         doReturn(mMockResources).when(mContext).getResources();
         doReturn(mMockPackageManager).when(mContext).getPackageManager();
+        doReturn(context.getString(R.string.exposure_notification_package))
+                .when(mMockResources)
+                .getString(R.string.exposure_notification_package);
 
         mockGetSystemService(mContext, AlarmManager.class);
         mockGetSystemService(mContext, AppOpsManager.class);

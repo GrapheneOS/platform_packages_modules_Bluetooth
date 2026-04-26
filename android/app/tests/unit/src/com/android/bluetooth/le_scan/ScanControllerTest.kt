@@ -44,6 +44,7 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.R
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
@@ -109,6 +110,9 @@ class ScanControllerTest(flags: FlagsWrapper) {
     fun setUp() {
         adapterService.mockResources()
         adapterService.mockPackageManager(context.packageManager)
+        doReturn(context.getString(R.string.exposure_notification_package))
+            .whenever(adapterService)
+            .getString(R.string.exposure_notification_package)
         adapterService.mockGetRemoteDevice(device)
         adapterService.mockGetSystemService<LocationManager>()
         adapterService.mockGetSystemService<AppOpsManager>()
@@ -123,12 +127,12 @@ class ScanControllerTest(flags: FlagsWrapper) {
         scanController =
             ScanController(
                 adapterService,
-                scanManager,
                 scanNativeInterface,
-                periodicScanManager,
                 periodicScanNativeInterface,
                 batteryStatsManager,
                 companionDeviceManager,
+                scanManager,
+                periodicScanManager,
                 TestLooper().looper,
                 timeProvider,
             )

@@ -80,7 +80,19 @@ import java.util.function.Supplier
 
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanController"
 
-class ScanController {
+class ScanController
+@JvmOverloads
+constructor(
+    private val adapterService: AdapterService,
+    scanNativeInterface: ScanNativeInterface?,
+    periodicScanNativeInterface: PeriodicScanNativeInterface?,
+    batteryStatsManager: BatteryStatsManager,
+    private val companionManager: CompanionDeviceManager?,
+    scanManagerParam: ScanManager? = null,
+    periodicScanManagerParam: PeriodicScanManager? = null,
+    looperParam: Looper? = null,
+    private val timeProvider: TimeProvider = TimeProvider.systemClock,
+) {
 
     private val scanIntentCancelListener = PendingIntent.CancelListener { intent ->
         Log.d(TAG, "onCanceled(): Scanning PendingIntent canceled")
@@ -89,71 +101,19 @@ class ScanController {
 
     private val filterIndexToMsftAdvMonitorMap = mutableMapOf<Int, Int>()
 
-    private val testModeLock = Any()
-
-    private val adapterService: AdapterService
-    private val companionManager: CompanionDeviceManager?
-    private val timeProvider: TimeProvider
-    private val appOps: AppOpsManager
-    private val binder: ScanBinder
-    private val scannerMap: ScannerMap
-    private val scanRadioStats: ScanRadioStats
-    private val exposureNotificationPackage: String?
-    private val locationDenylistPredicate: Predicate<ScanResult>
-
-    private val handlerThread: HandlerThread
-    internal val handler: Handler
-    private val scanManager: ScanManager
-    private val scanSuspendManager: ScanSuspendManager
-    private val periodicScanManager: PeriodicScanManager
-
-    @Volatile private var isAvailable = true
-    @Volatile internal var isTestModeEnabled = false
-    @Volatile private var isMsftAdvMonitorEnabled = false
-    private var testModeHandler: Handler? = null
-
     private val deferredScanResults = mutableMapOf<String, DeferredScanResult>()
 
-    constructor(
-        adapterService: AdapterService,
-        scanNativeInterface: ScanNativeInterface?,
-        periodicScanNativeInterface: PeriodicScanNativeInterface?,
-        batteryStatsManager: BatteryStatsManager,
-        companionDeviceManager: CompanionDeviceManager?,
-    ) : this(
-        adapterService,
-        scanManagerParam = null,
-        scanNativeInterface,
-        periodicScanManagerParam = null,
-        periodicScanNativeInterface,
-        batteryStatsManager,
-        companionDeviceManager,
-        looperParam = null,
-        TimeProvider.systemClock,
-    )
+    private val testModeLock = Any()
 
-    @VisibleForTesting
-    constructor(
-        adapterServiceParam: AdapterService,
-        scanManagerParam: ScanManager?,
-        scanNativeInterface: ScanNativeInterface?,
-        periodicScanManagerParam: PeriodicScanManager?,
-        periodicScanNativeInterface: PeriodicScanNativeInterface?,
-        batteryStatsManager: BatteryStatsManager,
-        companionManagerParam: CompanionDeviceManager?,
-        looperParam: Looper?,
-        timeProviderParam: TimeProvider,
-    ) {
-        Log.i(TAG, "Created in Kotlin")
-        adapterService = adapterServiceParam
-        appOps = adapterServiceParam.getSystemService(AppOpsManager::class.java)
-        companionManager = companionManagerParam
-        binder = ScanBinder(adapterServiceParam, this)
-        scannerMap = ScannerMap(adapterServiceParam, batteryStatsManager)
-        scanRadioStats = ScanRadioStats(timeProviderParam)
-        exposureNotificationPackage =
-            adapterService.getString(R.string.exposure_notification_package)
-        locationDenylistPredicate = Predicate { scanResult ->
+    private val appOps = adapterService.getSystemService(AppOpsManager::class.java)
+    private val binder = ScanBinder(adapterService, this)
+    private val scannerMap = ScannerMap(adapterService, batteryStatsManager)
+    private val scanRadioStats = ScanRadioStats(timeProvider)
+    private val exposureNotificationPackage =
+        adapterService.getString(R.string.exposure_notification_package)
+
+    private val locationDenylistPredicate =
+        Predicate<ScanResult> { scanResult ->
             val parsedAddress = MacAddress.fromString(scanResult.device.address)
             if (adapterService.locationDenylistMac.test(parsedAddress.toByteArray())) {
                 Log.v(TAG, "Skipping device matching denylist: ${scanResult.device}")
@@ -171,25 +131,31 @@ class ScanController {
                 }
             }
         }
-        handlerThread = HandlerThread("BluetoothScanManager")
-        handlerThread.start()
-        val looper = looperParam ?: handlerThread.looper
-        handler = Handler(looper)
-        timeProvider = timeProviderParam
-        scanManager =
-            scanManagerParam
-                ?: ScanManager(
-                    adapterService,
-                    this,
-                    scanNativeInterface,
-                    scanRadioStats,
-                    looper,
-                    timeProvider,
-                )
-        scanSuspendManager = ScanSuspendManager(scanManager)
-        periodicScanManager =
-            periodicScanManagerParam
-                ?: PeriodicScanManager(adapterService, this, periodicScanNativeInterface)
+
+    private val handlerThread = HandlerThread("BluetoothScanManager").apply { start() }
+    internal val handler = Handler(looperParam ?: handlerThread.looper)
+    private val scanManager =
+        scanManagerParam
+            ?: ScanManager(
+                adapterService,
+                this,
+                scanNativeInterface,
+                scanRadioStats,
+                handler.looper,
+                timeProvider,
+            )
+    private val scanSuspendManager = ScanSuspendManager(scanManager)
+    private val periodicScanManager =
+        periodicScanManagerParam
+            ?: PeriodicScanManager(adapterService, this, periodicScanNativeInterface)
+
+    @Volatile private var isAvailable = true
+    @Volatile internal var isTestModeEnabled = false
+    @Volatile private var isMsftAdvMonitorEnabled = false
+    private var testModeHandler: Handler? = null
+
+    init {
+        Log.i(TAG, "Created in Kotlin")
     }
 
     @VisibleForTesting
