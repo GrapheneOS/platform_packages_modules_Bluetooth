@@ -69,7 +69,17 @@ import java.util.concurrent.atomic.AtomicReference
 private const val TAG = ScanUtil.TAG_PREFIX + "ScanManager"
 
 /** Class that handles Bluetooth LE scan related operations. */
-class ScanManager {
+class ScanManager
+@JvmOverloads
+constructor(
+    private val adapterService: AdapterService,
+    private val scanController: ScanController,
+    nativeInterfaceParam: ScanNativeInterface?,
+    private val scanRadioStats: ScanRadioStats,
+    looper: Looper,
+    private val timeProvider: TimeProvider,
+    nativeCallback: ScanNativeCallback = ScanNativeCallback(adapterService, scanController),
+) {
 
     private val regularScanClients = ConcurrentHashMap.newKeySet<ScanClient>()
     val regularScanQueue: Set<ScanClient>
@@ -96,7 +106,6 @@ class ScanManager {
 
     // TODO(b/503452212): Delete on flag cleanup
     private val batchAlarmReceiver = AtomicReference<BroadcastReceiver>()
-    private val batchScanIntervalIntent: PendingIntent?
 
     @VisibleForTesting val scanTimeoutRunnables = mutableMapOf<ScanClient, Runnable>()
 
@@ -111,35 +120,16 @@ class ScanManager {
     // List of merged MSFT patterns
     private val msftAdvMonitorMergedFilterList = MsftAdvMonitorMergedFilterList()
 
-    private val adapterService: AdapterService
-    private val scanController: ScanController
-    private val nativeCallback: ScanNativeCallback
-    private val nativeInterface: ScanNativeInterface
-    private val scanRadioStats: ScanRadioStats
-    private val timeProvider: TimeProvider
-    private val alarmManager: AlarmManager
-    private val batchAlarmListener: AlarmManager.OnAlarmListener?
-    private val activityManager: ActivityManager?
-    private val locationManager: LocationManager
+    private val nativeInterface =
+        (nativeInterfaceParam ?: ScanNativeInterface(nativeCallback)).apply { init() }
+    private val alarmManager = adapterService.getSystemService(AlarmManager::class.java)
+    private val activityManager = adapterService.getSystemService(ActivityManager::class.java)
+    private val locationManager = adapterService.getSystemService(LocationManager::class.java)
 
-    @VisibleForTesting val scanThrottler: ScanThrottler
-
-    private val batchScanThrottler: BatchScanThrottler
-
-    // Whether or not to use MSFT-based scan filtering
-    private val useMsftFiltering: Boolean
-
-    @VisibleForTesting val handler: Handler
-
-    private val foregroundServiceImportanceListener: ActivityManager.OnUidImportanceListener
-    private val foregroundUiImportanceListener: ActivityManager.OnUidImportanceListener
-
-    private val locationReceiver: BroadcastReceiver
+    @VisibleForTesting val handler = Handler(looper)
 
     @Volatile private var isAvailable = true
-
     @VisibleForTesting var isConnecting = false
-
     @VisibleForTesting var profilesConnecting = 0
 
     private var lastConfiguredScanSetting1m = Int.MIN_VALUE
@@ -150,50 +140,42 @@ class ScanManager {
     // TODO(b/397863857) Rename to `curUsedTrackableAdvertisements` on flag cleanup
     private var curUsedTrackableAdvertisementsScanThread = 0
 
-    private var screenOn = false
+    private var screenOn = adapterService.displayListener.isScreenOn()
     private var profilesConnected = 0
     private var profilesDisconnecting = 0
 
     // Whether or not MSFT-based scanning is currently enabled in the controller
     private var scanEnabledMsft = false
+    // Whether or not MSFT-based scanning hardware offload is available on this device
+    private val isMsftSupported = nativeInterface.isMsftSupported()
+    // Whether or not to use MSFT-based scan filtering. Prefer APCF filtering over MSFT if both are
+    // available
+    private val useMsftFiltering = !isFilteringSupported() && isMsftSupported
 
-    @VisibleForTesting data class UidImportance(val uid: Int, val importance: Int)
+    @VisibleForTesting
+    val scanThrottler = ScanThrottler(this, adapterService, handler, timeProvider)
+    private val batchScanThrottler = BatchScanThrottler(timeProvider, screenOn)
 
-    constructor(
-        service: AdapterService,
-        scanController: ScanController,
-        nativeInterface: ScanNativeInterface?,
-        scanRadioStats: ScanRadioStats,
-        looper: Looper,
-        timeProvider: TimeProvider,
-    ) : this(
-        service,
-        scanController,
-        ScanNativeCallback(service, scanController),
-        nativeInterface,
-        scanRadioStats,
-        looper,
-        timeProvider,
-    )
+    private val foregroundServiceImportanceListener = getUidImportanceListener()
+    private val foregroundUiImportanceListener = getUidImportanceListener()
 
-    constructor(
-        adapterServiceParam: AdapterService,
-        scanControllerParam: ScanController,
-        nativeCallbackParam: ScanNativeCallback,
-        nativeInterfaceParam: ScanNativeInterface?,
-        scanRadioStatsParam: ScanRadioStats,
-        looper: Looper,
-        timeProviderParam: TimeProvider,
-    ) {
-        adapterService = adapterServiceParam
-        scanController = scanControllerParam
-        nativeCallback = nativeCallbackParam
-        nativeInterface = nativeInterfaceParam ?: ScanNativeInterface(nativeCallback)
-        nativeInterface.init()
-        timeProvider = timeProviderParam
-        alarmManager = adapterService.getSystemService(AlarmManager::class.java)
+    private val locationReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val action = intent.action
+                if (LocationManager.MODE_CHANGED_ACTION == action) {
+                    val locationEnabled = locationManager.isLocationEnabled
+                    scanController.doOnScanThread {
+                        if (locationEnabled) resumeScans() else suspendScans()
+                    }
+                }
+            }
+        }
+
+    // TODO(b/503452212): Make non-nullable on flag cleanup
+    private val batchAlarmListener: AlarmManager.OnAlarmListener? =
         if (Flags.batchScanUsesOnAlarmListener()) {
-            batchAlarmListener = AlarmManager.OnAlarmListener {
+            AlarmManager.OnAlarmListener {
                 val elapsed = timeProvider.elapsedRealtime()
                 val time = Util.formatElapsedRealtime(elapsed)
                 Log.d(TAG, "Awakened up at=$time (${elapsed}ms)")
@@ -202,17 +184,19 @@ class ScanManager {
                     flushBatchScanResults(batchClients.iterator().next())
                 }
             }
-            batchScanIntervalIntent = null
-        } else {
-            batchAlarmListener = null
+        } else null
+
+    // TODO(b/503452212): Delete on flag cleanup
+    private val batchScanIntervalIntent: PendingIntent? =
+        if (!Flags.batchScanUsesOnAlarmListener()) {
             val batchIntent = Intent(ACTION_REFRESH_BATCHED_SCAN, null)
-            batchScanIntervalIntent =
-                PendingIntent.getBroadcast(
-                    adapterService,
-                    0,
-                    batchIntent,
-                    PendingIntent.FLAG_IMMUTABLE,
-                )
+            PendingIntent.getBroadcast(adapterService, 0, batchIntent, PendingIntent.FLAG_IMMUTABLE)
+        } else null
+
+    @VisibleForTesting data class UidImportance(val uid: Int, val importance: Int)
+
+    init {
+        if (!Flags.batchScanUsesOnAlarmListener()) {
             val filter =
                 IntentFilter().apply {
                     priority = IntentFilter.SYSTEM_HIGH_PRIORITY
@@ -237,34 +221,10 @@ class ScanManager {
             batchAlarmReceiver.set(receiver)
             adapterService.registerReceiver(receiver, filter)
         }
-        // Whether or not MSFT-based scanning hardware offload is available on this device
-        val isMsftSupported = nativeInterface.isMsftSupported()
-        // Prefer APCF filtering over MSFT if both are available
-        useMsftFiltering = !isFilteringSupported() && isMsftSupported
-        activityManager = adapterService.getSystemService(ActivityManager::class.java)
-        locationManager = adapterService.getSystemService(LocationManager::class.java)
-        isConnecting = false
-        handler = Handler(looper)
-        screenOn = adapterService.displayListener.isScreenOn()
-        scanRadioStats = scanRadioStatsParam
         scanController.doOnScanThread {
             AppScanStats.setScreenState(screenOn)
             scanRadioStats.setScreenState(screenOn)
         }
-        foregroundServiceImportanceListener = getUidImportanceListener()
-        foregroundUiImportanceListener = getUidImportanceListener()
-        locationReceiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    val action = intent.action
-                    if (LocationManager.MODE_CHANGED_ACTION == action) {
-                        val locationEnabled = locationManager.isLocationEnabled
-                        scanController.doOnScanThread {
-                            if (locationEnabled) resumeScans() else suspendScans()
-                        }
-                    }
-                }
-            }
         activityManager?.addOnUidImportanceListener(
             foregroundServiceImportanceListener,
             FOREGROUND_SERVICE_IMPORTANCE_CUTOFF,
@@ -274,14 +234,12 @@ class ScanManager {
                 priority = IntentFilter.SYSTEM_HIGH_PRIORITY
             }
         adapterService.registerReceiver(locationReceiver, locationIntentFilter)
-        scanThrottler = ScanThrottler(this, adapterService, handler, timeProvider)
         if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
             activityManager?.addOnUidImportanceListener(
                 foregroundUiImportanceListener,
                 FOREGROUND_UI_IMPORTANCE_CUTOFF,
             )
         }
-        batchScanThrottler = BatchScanThrottler(timeProvider, screenOn)
         Log.d(TAG, "MSFT: isSupported=$isMsftSupported, useFiltering=$useMsftFiltering")
     }
 

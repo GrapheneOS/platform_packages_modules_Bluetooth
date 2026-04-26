@@ -202,11 +202,11 @@ class ScanManagerTest {
             ScanManager(
                 adapterService,
                 scanController,
-                nativeCallback,
                 nativeInterface,
                 scanRadioStats,
                 looper.looper,
                 timeProvider,
+                nativeCallback,
             )
 
         scanReportDelay = DEFAULT_BATCH_SCAN_REPORT_DELAY_MS.toLong()
@@ -3118,11 +3118,11 @@ class ScanManagerTest {
             ScanManager(
                 adapterService,
                 scanController,
-                nativeCallback,
                 nativeInterface,
                 scanRadioStats,
                 looper.looper,
                 timeProvider,
+                nativeCallback,
             )
 
         // Turn on screen
@@ -3183,11 +3183,11 @@ class ScanManagerTest {
             ScanManager(
                 adapterService,
                 scanController,
-                nativeCallback,
                 nativeInterface,
                 scanRadioStats,
                 looper.looper,
                 timeProvider,
+                nativeCallback,
             )
 
         // Turn on screen
