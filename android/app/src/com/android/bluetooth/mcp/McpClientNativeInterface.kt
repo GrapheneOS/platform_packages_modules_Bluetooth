@@ -24,73 +24,51 @@ import com.android.bluetooth.profile.NativeInterface
 class McpClientNativeInterface(nativeCallback: McpClientNativeCallback) :
     NativeInterface<McpClientNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initNative()
-    }
+    fun init() = initNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
-    fun connect(device: BluetoothDevice) {
-        connectNative(getByteAddress(device))
-    }
+    fun connect(device: BluetoothDevice) = connectNative(getByteAddress(device))
 
-    fun disconnect(device: BluetoothDevice) {
-        disconnectNative(getByteAddress(device))
-    }
+    fun disconnect(device: BluetoothDevice) = disconnectNative(getByteAddress(device))
 
-    fun play(device: BluetoothDevice, mediaControllerId: Int) {
+    fun play(device: BluetoothDevice, mediaControllerId: Int) =
         playNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun pause(device: BluetoothDevice, mediaControllerId: Int) {
+    fun pause(device: BluetoothDevice, mediaControllerId: Int) =
         pauseNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun stop(device: BluetoothDevice, mediaControllerId: Int) {
+    fun stop(device: BluetoothDevice, mediaControllerId: Int) =
         stopNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun nextTrack(device: BluetoothDevice, mediaControllerId: Int) {
+    fun nextTrack(device: BluetoothDevice, mediaControllerId: Int) =
         nextTrackNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun previousTrack(device: BluetoothDevice, mediaControllerId: Int) {
+    fun previousTrack(device: BluetoothDevice, mediaControllerId: Int) =
         previousTrackNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun fastRewind(device: BluetoothDevice, mediaControllerId: Int) {
+    fun fastRewind(device: BluetoothDevice, mediaControllerId: Int) =
         fastRewindNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun fastForward(device: BluetoothDevice, mediaControllerId: Int) {
+    fun fastForward(device: BluetoothDevice, mediaControllerId: Int) =
         fastForwardNative(getByteAddress(device), mediaControllerId)
-    }
 
-    fun moveRelative(device: BluetoothDevice, mediaControllerId: Int, offset: Int) {
+    fun moveRelative(device: BluetoothDevice, mediaControllerId: Int, offset: Int) =
         moveRelativeNative(getByteAddress(device), mediaControllerId, offset)
-    }
 
-    fun setTrackPosition(device: BluetoothDevice, mediaControllerId: Int, position: Int) {
+    fun setTrackPosition(device: BluetoothDevice, mediaControllerId: Int, position: Int) =
         setTrackPositionNative(getByteAddress(device), mediaControllerId, position)
-    }
 
-    fun setPlaybackSpeed(device: BluetoothDevice, mediaControllerId: Int, speed: Byte) {
+    fun setPlaybackSpeed(device: BluetoothDevice, mediaControllerId: Int, speed: Byte) =
         setPlaybackSpeedNative(getByteAddress(device), mediaControllerId, speed)
-    }
 
     fun setPlayingOrder(
         device: BluetoothDevice,
         mediaControllerId: Int,
         playingOrder: PlayingOrder,
-    ) {
-        setPlayingOrderNative(getByteAddress(device), mediaControllerId, playingOrder.value)
-    }
+    ) = setPlayingOrderNative(getByteAddress(device), mediaControllerId, playingOrder.value)
 
-    private fun getByteAddress(device: BluetoothDevice): ByteArray {
-        return Util.getBytesFromAddress(device.address)
-    }
+    private fun getByteAddress(device: BluetoothDevice) = Util.getBytesFromAddress(device.address)
 
     private external fun initNative()
 

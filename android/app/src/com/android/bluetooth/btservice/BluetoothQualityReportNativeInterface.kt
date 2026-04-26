@@ -22,13 +22,9 @@ import com.android.bluetooth.profile.NativeInterface
 class BluetoothQualityReportNativeInterface(nativeCallback: BluetoothQualityReportNativeCallback) :
     NativeInterface<BluetoothQualityReportNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initNative()
-    }
+    fun init() = initNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
     private external fun initNative()
 

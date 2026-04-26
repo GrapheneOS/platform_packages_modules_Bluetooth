@@ -21,13 +21,9 @@ import com.android.bluetooth.profile.NativeInterface
 class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNativeCallback) :
     NativeInterface<DistanceMeasurementNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initializeNative()
-    }
+    fun init() = initializeNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
     fun startDistanceMeasurement(
         appUid: Int,
@@ -36,13 +32,10 @@ class DistanceMeasurementNativeInterface(nativeCallback: DistanceMeasurementNati
         method: Int,
         sightType: Int,
         locationType: Int,
-    ) {
-        startDistanceMeasurementNative(appUid, address, interval, method, sightType, locationType)
-    }
+    ) = startDistanceMeasurementNative(appUid, address, interval, method, sightType, locationType)
 
-    fun stopDistanceMeasurement(address: String, method: Int) {
+    fun stopDistanceMeasurement(address: String, method: Int) =
         stopDistanceMeasurementNative(address, method)
-    }
 
     private external fun initializeNative()
 

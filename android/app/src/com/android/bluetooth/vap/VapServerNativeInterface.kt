@@ -15,32 +15,20 @@
  */
 package com.android.bluetooth.vap
 
-import android.bluetooth.BluetoothDevice
-import com.android.bluetooth.Util
 import com.android.bluetooth.profile.NativeInterface
-import java.util.Objects
 
 /** Voice Assistant Profile Server Native Interface to/from JNI. */
 class VapServerNativeInterface(nativeCallback: VapServerNativeCallback) :
-    NativeInterface<VapServerNativeCallback>(Objects.requireNonNull(nativeCallback)) {
+    NativeInterface<VapServerNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initNative()
-    }
+    fun init() = initNative()
 
-    fun setCcid(ccid: Int) {
-        setCcidNative(ccid)
-    }
+    fun setCcid(ccid: Int) = setCcidNative(ccid)
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
-    fun setVaName(vaName: String?) {
-        setVaNameNative(vaName)
-    }
+    fun setVaName(vaName: String?) = setVaNameNative(vaName)
 
-    // Native methods that call into the JNI interface
     private external fun initNative()
 
     private external fun setCcidNative(ccid: Int)
@@ -48,14 +36,4 @@ class VapServerNativeInterface(nativeCallback: VapServerNativeCallback) :
     private external fun cleanupNative()
 
     private external fun setVaNameNative(vaName: String?)
-
-    companion object {
-        private val TAG = VapServerNativeInterface::class.java.simpleName
-
-        private fun getByteAddress(device: BluetoothDevice?): ByteArray {
-            return if (device == null) {
-                Util.getBytesFromAddress("00:00:00:00:00:00")
-            } else Util.getBytesFromAddress(device.address)
-        }
-    }
 }

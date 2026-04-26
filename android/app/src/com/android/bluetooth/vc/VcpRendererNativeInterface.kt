@@ -22,21 +22,15 @@ import com.android.bluetooth.profile.NativeInterface
 class VcpRendererNativeInterface(nativeCallback: VcpRendererNativeCallback) :
     NativeInterface<VcpRendererNativeCallback>(nativeCallback) {
 
-    fun init(config: VcpRendererConfig) {
-        initNative(config)
-    }
+    fun init(config: VcpRendererConfig) = initNative(config)
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
-    fun updateVolumeState(volume: Int, muteState: MuteState) {
+    fun updateVolumeState(volume: Int, muteState: MuteState) =
         updateVolumeStateNative(volume, muteState.value)
-    }
 
-    fun updateVolumeFlags(volumeSettingPersisted: VolumeSettingPersisted) {
+    fun updateVolumeFlags(volumeSettingPersisted: VolumeSettingPersisted) =
         updateVolumeFlagsNative(volumeSettingPersisted.value)
-    }
 
     private external fun initNative(config: VcpRendererConfig)
 

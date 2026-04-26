@@ -24,13 +24,9 @@ import com.android.internal.annotations.VisibleForTesting
 class HearingAidNativeInterface(nativeCallback: HearingAidNativeCallback) :
     NativeInterface<HearingAidNativeCallback>(nativeCallback) {
 
-    fun init() {
-        initNative()
-    }
+    fun init() = initNative()
 
-    override fun cleanup() {
-        cleanupNative()
-    }
+    override fun cleanup() = cleanupNative()
 
     /**
      * Initiates HearingAid connection to a remote device.
@@ -38,9 +34,8 @@ class HearingAidNativeInterface(nativeCallback: HearingAidNativeCallback) :
      * @param device the remote device
      * @return true on success, otherwise false.
      */
-    fun connectHearingAid(device: BluetoothDevice?): Boolean {
-        return connectHearingAidNative(getByteAddress(device))
-    }
+    fun connectHearingAid(device: BluetoothDevice?) =
+        connectHearingAidNative(getByteAddress(device))
 
     /**
      * Disconnects HearingAid from a remote device.
@@ -48,9 +43,8 @@ class HearingAidNativeInterface(nativeCallback: HearingAidNativeCallback) :
      * @param device the remote device
      * @return true on success, otherwise false.
      */
-    fun disconnectHearingAid(device: BluetoothDevice?): Boolean {
-        return disconnectHearingAidNative(getByteAddress(device))
-    }
+    fun disconnectHearingAid(device: BluetoothDevice?) =
+        disconnectHearingAidNative(getByteAddress(device))
 
     /**
      * Add a hearing aid device to acceptlist.
@@ -58,14 +52,10 @@ class HearingAidNativeInterface(nativeCallback: HearingAidNativeCallback) :
      * @param device the remote device
      * @return true on success, otherwise false.
      */
-    fun addToAcceptlist(device: BluetoothDevice?): Boolean {
-        return addToAcceptlistNative(getByteAddress(device))
-    }
+    fun addToAcceptlist(device: BluetoothDevice?) = addToAcceptlistNative(getByteAddress(device))
 
     /** Sets the HearingAid volume */
-    fun setVolume(volume: Int) {
-        setVolumeNative(volume)
-    }
+    fun setVolume(volume: Int) = setVolumeNative(volume)
 
     @VisibleForTesting
     fun getByteAddress(device: BluetoothDevice?): ByteArray {
