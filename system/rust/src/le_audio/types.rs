@@ -20,6 +20,7 @@ use bluetooth_macros::bt_handle;
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
 use pdl_runtime::Packet;
+use std::ops::Deref;
 use std::time::Duration;
 use std::{fmt, io};
 use thiserror::Error;
@@ -283,18 +284,6 @@ bitflags::bitflags! {
     }
 }
 
-impl Ltv for AudioLocation {
-    const TYPE: u8 = CodecSpecificLtvType::AudioChannelAllocation as u8;
-    fn decode(data: &[u8]) -> Option<Self> {
-        let value = u32::from_le_bytes(data.try_into().ok()?);
-        Some(Self::from_bits_retain(value))
-    }
-
-    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
-        ltv_write(writer, Self::TYPE, &self.bits().to_le_bytes())
-    }
-}
-
 impl From<u32> for AudioLocation {
     fn from(value: u32) -> Self {
         Self::from_bits_retain(value)
@@ -525,6 +514,47 @@ impl fmt::Display for FrameDuration {
     }
 }
 
+/// Audio Channel Allocation metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AudioChannelAllocation(AudioLocation);
+
+impl From<AudioLocation> for AudioChannelAllocation {
+    fn from(v: AudioLocation) -> Self {
+        Self(v)
+    }
+}
+
+impl From<AudioChannelAllocation> for AudioLocation {
+    fn from(v: AudioChannelAllocation) -> Self {
+        v.0
+    }
+}
+
+impl Deref for AudioChannelAllocation {
+    type Target = AudioLocation;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for AudioChannelAllocation {
+    const TYPE: u8 = CodecSpecificLtvType::AudioChannelAllocation as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        let value = u32::from_le_bytes(data.try_into().ok()?);
+        Some(Self(AudioLocation::from_bits_retain(value)))
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0.bits().to_le_bytes())
+    }
+}
+
+impl fmt::Display for AudioChannelAllocation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 /// Number of octets used per codec frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct OctetsPerCodecFrame(u16);
@@ -644,7 +674,7 @@ pub struct CodecSpecificConfiguration {
     /// Defines the time duration of each compressed audio frame.
     pub frame_duration: Option<FrameDuration>,
     /// Specifies the spatial allocation of audio channels (e.g., Left/Right).
-    pub audio_channel_allocation: Option<AudioLocation>,
+    pub audio_channel_allocation: Option<AudioChannelAllocation>,
     /// The size of a single compressed codec frame in octets.
     pub octets_per_codec_frame: Option<OctetsPerCodecFrame>,
     /// Number of codec frames bundled within a single SDU.
@@ -663,7 +693,7 @@ impl CodecSpecificConfiguration {
                     acc.frame_duration = FrameDuration::decode(entry.value);
                 }
                 Some(CodecSpecificLtvType::AudioChannelAllocation) => {
-                    acc.audio_channel_allocation = AudioLocation::decode(entry.value);
+                    acc.audio_channel_allocation = AudioChannelAllocation::decode(entry.value);
                 }
                 Some(CodecSpecificLtvType::OctetsPerCodecFrame) => {
                     acc.octets_per_codec_frame = OctetsPerCodecFrame::decode(entry.value);
@@ -680,19 +710,19 @@ impl CodecSpecificConfiguration {
     /// Encodes all set fields back into a raw LTV buffer.
     pub fn encode(&self) -> Vec<u8> {
         let mut res = Vec::with_capacity(32); // Reasonable pre-allocation
-        if let Some(v) = self.sampling_frequency {
+        if let Some(v) = &self.sampling_frequency {
             let _ = v.encode(&mut res);
         }
-        if let Some(v) = self.frame_duration {
+        if let Some(v) = &self.frame_duration {
             let _ = v.encode(&mut res);
         }
-        if let Some(v) = self.audio_channel_allocation {
+        if let Some(v) = &self.audio_channel_allocation {
             let _ = v.encode(&mut res);
         }
-        if let Some(v) = self.octets_per_codec_frame {
+        if let Some(v) = &self.octets_per_codec_frame {
             let _ = v.encode(&mut res);
         }
-        if let Some(v) = self.codec_frame_blocks_per_sdu {
+        if let Some(v) = &self.codec_frame_blocks_per_sdu {
             let _ = v.encode(&mut res);
         }
         res
@@ -702,19 +732,19 @@ impl CodecSpecificConfiguration {
 impl fmt::Display for CodecSpecificConfiguration {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "CodecSpecificConfiguration {{ ")?;
-        if let Some(v) = self.sampling_frequency {
+        if let Some(v) = &self.sampling_frequency {
             write!(f, "sampling_frequency: {}, ", v)?;
         }
-        if let Some(v) = self.frame_duration {
+        if let Some(v) = &self.frame_duration {
             write!(f, "frame_duration: {}, ", v)?;
         }
-        if let Some(v) = self.audio_channel_allocation {
+        if let Some(v) = &self.audio_channel_allocation {
             write!(f, "audio_channel_allocation: {}, ", v)?;
         }
-        if let Some(v) = self.octets_per_codec_frame {
+        if let Some(v) = &self.octets_per_codec_frame {
             write!(f, "octets_per_codec_frame: {}, ", v)?;
         }
-        if let Some(v) = self.codec_frame_blocks_per_sdu {
+        if let Some(v) = &self.codec_frame_blocks_per_sdu {
             write!(f, "codec_frame_blocks_per_sdu: {}, ", v)?;
         }
         write!(f, "}}")
@@ -1749,18 +1779,22 @@ mod test {
 
     #[googletest::test]
     fn audio_location_decode_returns_value_for_valid_le_input() {
-        // Verify that AudioLocation can be correctly decoded from a 4-byte little-endian buffer.
+        // Verify that AudioChannelAllocation can be correctly decoded from a 4-byte little-endian
+        // buffer.
         let data = [0x03, 0x00, 0x00, 0x00]; // FRONT_LEFT | FRONT_RIGHT
-        let location = AudioLocation::decode(&data);
-        expect_that!(location, some(eq(AudioLocation::FRONT_LEFT | AudioLocation::FRONT_RIGHT)));
+        let allocation = AudioChannelAllocation::decode(&data);
+        expect_that!(
+            allocation.map(|v| *v),
+            some(eq(AudioLocation::FRONT_LEFT | AudioLocation::FRONT_RIGHT))
+        );
     }
 
     #[googletest::test]
     fn audio_location_decode_returns_error_for_truncated_input() {
-        // Verify that AudioLocation::decode returns an error when the input buffer is shorter
+        // Verify that AudioChannelAllocation::decode returns None when the input buffer is shorter
         // than 4 bytes.
         let data = [0x01, 0x00, 0x00];
-        expect_that!(AudioLocation::decode(&data), none());
+        expect_that!(AudioChannelAllocation::decode(&data), none());
     }
 
     #[googletest::test]

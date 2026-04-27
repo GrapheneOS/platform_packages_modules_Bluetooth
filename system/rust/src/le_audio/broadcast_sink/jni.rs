@@ -506,9 +506,7 @@ fn prepare_codec_config_metadata<'local>(
         .unwrap_or(0);
     let audio_location = codec_specific_config
         .audio_channel_allocation
-        .map(|audio_channel_allocation: lea_types::AudioLocation| {
-            audio_channel_allocation.bits() as i64
-        })
+        .map(|audio_channel_allocation| audio_channel_allocation.bits() as i64)
         .unwrap_or(0);
     let octets_per_frame = codec_specific_config
         .octets_per_codec_frame
