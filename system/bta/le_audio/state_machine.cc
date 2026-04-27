@@ -2279,6 +2279,11 @@ private:
 
     if (!group->cig.AssignCisIds(leAudioDevice)) {
       log::error("unable to assign CIS IDs");
+      if (com_android_bluetooth_flags_leaudio_game_handling_fixes()) {
+        group->InvalidateCachedConfigurations(group->GetConfigurationContextType());
+        group->Deactivate();
+        ReleaseCisIds(group);
+      }
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
               group->group_id_, StateMachineInvalidStatus::UNABLE_TO_ASSIGN_CISES);
       return false;

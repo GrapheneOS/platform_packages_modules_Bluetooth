@@ -9625,6 +9625,95 @@ TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_GmapEnab
   reset_mock_function_count_map();
 }
 
+TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_NoGmapEnabled) {
+  const auto context_type = kContextTypeGame;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+
+  /* Scenario:
+   * 1. GameMode + NO GMAP Enabled
+   * 2. Start stream
+   * 3.  Create unidirectional stream
+   */
+
+  ContentControlIdKeeper::GetInstance()->SetCcid(media_context, media_ccid);
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+
+  InjectConfiguredNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1: Codec config 1
+     * 2: Codec QoS 1
+     * 3: Enabling 1
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(3);
+    expected_devices_written++;
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  group->UpdateAudioSetConfigurationCache(LeAudioContextType::GAME);
+
+  struct playback_track_metadata_v7 sfx = {
+          .base =
+                  {
+                          .usage = static_cast<audio_usage_t>(AUDIO_USAGE_ASSISTANCE_SONIFICATION),
+                          .content_type =
+                                  static_cast<audio_content_type_t>(AUDIO_CONTENT_TYPE_UNKNOWN),
+                          .gain = 0,
+                  },
+          .tags = ""};
+  std::vector<struct playback_track_metadata_v7> source_metadata = {sfx};
+
+  audioContextTypeManager_->SetEncodingSessionMetadata(source_metadata);
+  audioContextTypeManager_->SetInGame(true, false);
+
+  EXPECT_CALL(mock_callbacks_,
+              OnStateMachineInvalidStatusCb(leaudio_group_id,
+                                            StateMachineInvalidStatus::UNABLE_TO_ASSIGN_CISES));
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::IDLE));
+
+  log::debug("Start stream - this will fail");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  log::debug("Start again unidirectional stream - this will succeed");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
+}
+
 TEST_F(StateMachineTest, StartStreamCachedConfigReconfigInvalidBehavior) {
   const auto context_type = kContextTypeConversational;
   const auto leaudio_group_id = 6;
