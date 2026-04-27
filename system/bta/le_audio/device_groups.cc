@@ -228,13 +228,28 @@ bool LeAudioDeviceGroup::Activate(LeAudioContextType context_type,
                                   const BidirectionalPair<AudioContexts>& metadata_context_types,
                                   BidirectionalPair<std::vector<uint8_t>> ccid_lists) {
   bool is_activate = false;
+
+  /* This function activates ASEs which are already in Codec Configured for the active
+   * configuration. Make sure to activate only ASEs which are a part of the configuration. It is
+   * enough to check the supported directions in the active configuration.
+   */
+  BidirectionalPair<bool> directions_allowed_to_activate = {.sink = true, .source = true};
+  if (com_android_bluetooth_flags_leaudio_game_handling_fixes()) {
+    auto active_configuration = GetActiveConfiguration();
+    if (active_configuration == nullptr) {
+      return false;
+    }
+    directions_allowed_to_activate = active_configuration->getDirections();
+  }
+
   for (auto leAudioDevice : leAudioDevices_) {
     if (leAudioDevice.expired()) {
       continue;
     }
 
     bool activated = leAudioDevice.lock()->ActivateConfiguredAses(
-            context_type, metadata_context_types, ccid_lists);
+            context_type, metadata_context_types, ccid_lists, directions_allowed_to_activate);
+
     log::info("Device {} is {}", leAudioDevice.lock().get()->address_,
               activated ? "activated" : " not activated");
     if (activated) {

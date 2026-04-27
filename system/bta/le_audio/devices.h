@@ -247,7 +247,8 @@ public:
   bool ActivateConfiguredAses(
           types::LeAudioContextType context_type,
           const types::BidirectionalPair<types::AudioContexts>& metadata_context_types,
-          types::BidirectionalPair<std::vector<uint8_t>> ccid_lists);
+          types::BidirectionalPair<std::vector<uint8_t>> ccid_lists,
+          types::BidirectionalPair<bool> directions_allowed_to_activate);
   void SetMetadataToAse(struct types::ase* ase, const types::LeAudioLtvMap& base_metadata,
                         const types::AudioContexts& metadata_context_types,
                         const std::vector<uint8_t>& ccid_lists);

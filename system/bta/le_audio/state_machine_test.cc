@@ -9546,6 +9546,140 @@ TEST_F(StateMachineTest, StartStreamCachedConfig) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 }
 
+TEST_F(StateMachineTest, StartStreamCachedConfig_invalidCigConfiguration) {
+  const auto context_type = kContextTypeGame;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+
+  /* Scenario:
+   * 1. Remote device uses caching
+   * 2. Stream bidirectional GAME and stop it
+   * 3. Audio framework decides to use uni-directional GAME
+   * 4. Starts the stream for Unidirectional stream
+   * 5. Make sure only ASE SINK are configured
+   */
+
+  ContentControlIdKeeper::GetInstance()->SetCcid(media_context, media_ccid);
+  std::vector<struct playback_track_metadata_v7> source_metadata;
+
+  struct playback_track_metadata_v7 game_bidirectional = {
+          .base =
+                  {
+                          .usage = static_cast<audio_usage_t>(AUDIO_USAGE_GAME),
+                          .content_type =
+                                  static_cast<audio_content_type_t>(AUDIO_CONTENT_TYPE_UNKNOWN),
+                          .gain = 0,
+                  },
+          .tags = "VX_AOSP_BIDIRECTIONAL"};
+
+  struct playback_track_metadata_v7 game_unidirectional = {
+          .base =
+                  {
+                          .usage = static_cast<audio_usage_t>(AUDIO_USAGE_GAME),
+                          .content_type =
+                                  static_cast<audio_content_type_t>(AUDIO_CONTENT_TYPE_UNKNOWN),
+                          .gain = 0,
+                  },
+          .tags = ""};
+
+  source_metadata.push_back(game_bidirectional);
+  audioContextTypeManager_->SetEncodingSessionMetadata(source_metadata);
+
+  audioContextTypeManager_->SetInGame(true, false);
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+
+  InjectConfiguredNotification(group);
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1: Codec config x2
+     * 2: Codec QoS x2
+     * 3: Enabling x2
+     * 4. Receiver state ready 1
+     * 5: Release (1)
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(8);
+    expected_devices_written++;
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  log::debug("Start bidirectional GAME");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::RELEASING));
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_AUTONOMOUS));
+
+  log::debug("Stop the game");
+  StopStream_onMainloop(group);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
+
+  log::debug("Move to unidirectional Game");
+
+  source_metadata.clear();
+  source_metadata.push_back(game_unidirectional);
+  audioContextTypeManager_->SetEncodingSessionMetadata(source_metadata);
+
+  log::debug("Simulate removing cache and getting new config for GAME - this time unidirectional");
+  group->InvalidateCachedConfigurations(LeAudioContextType::GAME);
+  group->GetConfiguration(LeAudioContextType::GAME);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_BY_USER));
+  group->SetPendingConfiguration();
+  ConfigureStream_onMainloop(group, context_type,
+                             {.sink = types::AudioContexts(context_type),
+                              .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+}
+
 TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_GmapEnabled) {
   const auto context_type = kContextTypeGame;
   const auto leaudio_group_id = 6;

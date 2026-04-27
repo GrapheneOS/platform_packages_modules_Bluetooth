@@ -115,6 +115,7 @@ protected:
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_fix_allocation_in_codec_config(true);
+    set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
     devices_ = new LeAudioDevices();
     bluetooth::manager::SetMockBtmInterface(&btm_interface);
     set_mock_btm_client_interface(&mock_btm_client_interface);
@@ -536,6 +537,7 @@ protected:
   void SetUp() override {
     __android_log_set_minimum_priority(ANDROID_LOG_VERBOSE);
     codec_coding_format_ = GetParam();
+    set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
 
     group_ = new LeAudioDeviceGroup(group_id_);
     desired_group_size_ = -1;
@@ -2462,7 +2464,9 @@ TEST_P(LeAudioAseConfigurationTest, test_reactivation_conversational) {
    * the same CIS ID can be used. This would lead to only activating group
    * without reconfiguring CIG.
    */
-  group_->Activate(LeAudioContextType::CONVERSATIONAL, audio_contexts, ccid_lists);
+  BidirectionalPair<bool> directions_allowed_to_activate = {.sink = true, .source = true};
+  tws_headset->ActivateConfiguredAses(LeAudioContextType::CONVERSATIONAL, audio_contexts,
+                                      ccid_lists, directions_allowed_to_activate);
 
   TestActiveAses();
   auto& cises = this->group_->cig.GetCises();

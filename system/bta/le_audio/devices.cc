@@ -1333,7 +1333,8 @@ void LeAudioDevice::SetMetadataToAse(struct types::ase* ase,
 bool LeAudioDevice::ActivateConfiguredAses(
         LeAudioContextType context_type,
         const BidirectionalPair<AudioContexts>& metadata_context_types,
-        BidirectionalPair<std::vector<uint8_t>> ccid_lists) {
+        BidirectionalPair<std::vector<uint8_t>> ccid_lists,
+        BidirectionalPair<bool> directions_allowed_to_activate) {
   if (conn_id_ == GATT_INVALID_CONN_ID) {
     log::warn("Device {} is not connected", address_);
     return false;
@@ -1344,9 +1345,12 @@ bool LeAudioDevice::ActivateConfiguredAses(
   log::info("Configuring device {}", address_);
   for (auto& ase : ases_) {
     if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED &&
-        ase.configured_for_context_type == context_type) {
-      log::info("conn_id: {}, ase id {}, cis id {}, cis_handle 0x{:04x} is activated.", conn_id_,
-                ase.id, ase.cis_id, ase.cis_conn_hdl);
+        ase.configured_for_context_type == context_type &&
+        directions_allowed_to_activate.get(ase.direction)) {
+      log::info(
+              "conn_id: {}, ase id {}, cis id {}, cis_handle 0x{:04x} is "
+              "activated.",
+              conn_id_, ase.id, ase.cis_id, ase.cis_conn_hdl);
       ase.active = true;
       ret = true;
       /* update the already set metadata */
