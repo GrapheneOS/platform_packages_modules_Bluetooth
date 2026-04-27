@@ -2190,16 +2190,16 @@ mod test {
     }
 
     #[googletest::test]
-    fn searchable_find_returns_entry_when_type_exists() {
-        // Verify that searchable.find correctly locates an entry by its type ID.
+    fn ltv_iter_ext_find_returns_entry_when_type_exists() {
+        // Verify that LtvIterExt::find correctly locates an entry by its type ID.
         let entries =
             [LtvEntry { r#type: 0x01, value: &[0x10] }, LtvEntry { r#type: 0x02, value: &[0x20] }];
         expect_that!(LtvIterExt::find(&entries[..], 0x01), some(anything()));
     }
 
     #[googletest::test]
-    fn searchable_get_decodes_ltv_into_struct() {
-        // Verify that searchable.get decodes the found LTV entry into the requested
+    fn ltv_iter_ext_get_decodes_ltv_into_struct() {
+        // Verify that LtvIterExt::get decodes the found LTV entry into the requested
         // typed structure.
         let entries = [LtvEntry { r#type: 0x01, value: &[0x42] }];
         let val = LtvIterExt::get::<TestLtv>(&entries[..]);
