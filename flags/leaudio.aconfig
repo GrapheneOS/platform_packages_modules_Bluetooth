@@ -499,3 +499,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_auracast_entrypoints_feature"
+    namespace: "bluetooth"
+    description: "LE audio Auracast entrypoints feature"
+    bug: "507049968"
+}
