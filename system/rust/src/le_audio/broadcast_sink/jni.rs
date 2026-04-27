@@ -537,7 +537,7 @@ fn prepare_content_metadata<'local>(
 ) -> Result<JObject<'local>> {
     let j_program_info = metadata
         .program_info
-        .as_deref()
+        .as_ref()
         .map(|info| env.new_string(info))
         .transpose()?
         .map(|str: JString<'_>| str.into())
@@ -545,7 +545,7 @@ fn prepare_content_metadata<'local>(
 
     let j_language = metadata
         .language
-        .as_deref()
+        .as_ref()
         .map(|language| env.new_string(language))
         .transpose()?
         .map(|str: JString<'_>| str.into())

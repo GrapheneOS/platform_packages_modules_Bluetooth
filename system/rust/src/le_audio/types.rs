@@ -792,6 +792,229 @@ impl From<MetadataLtvType> for u8 {
     }
 }
 
+/// Preferred Audio Contexts metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PreferredAudioContexts(AudioContext);
+
+impl From<AudioContext> for PreferredAudioContexts {
+    fn from(v: AudioContext) -> Self {
+        Self(v)
+    }
+}
+
+impl From<PreferredAudioContexts> for AudioContext {
+    fn from(v: PreferredAudioContexts) -> Self {
+        v.0
+    }
+}
+
+impl Deref for PreferredAudioContexts {
+    type Target = AudioContext;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for PreferredAudioContexts {
+    const TYPE: u8 = MetadataLtvType::PreferredAudioContexts as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        data.try_into()
+            .ok()
+            .map(u16::from_le_bytes)
+            .map(|v| Self(AudioContext::from_bits_retain(v)))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0.bits().to_le_bytes())
+    }
+}
+
+impl fmt::Display for PreferredAudioContexts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Streaming Audio Contexts metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StreamingAudioContexts(AudioContext);
+
+impl From<AudioContext> for StreamingAudioContexts {
+    fn from(v: AudioContext) -> Self {
+        Self(v)
+    }
+}
+
+impl From<StreamingAudioContexts> for AudioContext {
+    fn from(v: StreamingAudioContexts) -> Self {
+        v.0
+    }
+}
+
+impl Deref for StreamingAudioContexts {
+    type Target = AudioContext;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for StreamingAudioContexts {
+    const TYPE: u8 = MetadataLtvType::StreamingAudioContexts as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        data.try_into()
+            .ok()
+            .map(u16::from_le_bytes)
+            .map(|v| Self(AudioContext::from_bits_retain(v)))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0.bits().to_le_bytes())
+    }
+}
+
+impl fmt::Display for StreamingAudioContexts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Program Info metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ProgramInfo(String);
+
+impl From<String> for ProgramInfo {
+    fn from(v: String) -> Self {
+        Self(v)
+    }
+}
+
+impl From<ProgramInfo> for String {
+    fn from(v: ProgramInfo) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<str> for ProgramInfo {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Deref for ProgramInfo {
+    type Target = String;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for ProgramInfo {
+    const TYPE: u8 = MetadataLtvType::ProgramInfo as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(String::from_utf8_lossy(data).into_owned()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, self.0.as_bytes())
+    }
+}
+
+impl fmt::Display for ProgramInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Language metadata field (ISO 639-3).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Language(String);
+
+impl From<String> for Language {
+    fn from(v: String) -> Self {
+        Self(v)
+    }
+}
+
+impl From<Language> for String {
+    fn from(v: Language) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<str> for Language {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Deref for Language {
+    type Target = String;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for Language {
+    const TYPE: u8 = MetadataLtvType::Language as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.len() == 3 { String::from_utf8(data.to_vec()).ok().map(Self) } else { None }
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        if self.0.len() == 3 {
+            ltv_write(writer, Self::TYPE, self.0.as_bytes())
+        } else {
+            Err(io::Error::new(io::ErrorKind::InvalidInput, "Language code must be 3 bytes"))
+        }
+    }
+}
+
+impl fmt::Display for Language {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// CCID List metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CcidList(Vec<u8>);
+
+impl From<Vec<u8>> for CcidList {
+    fn from(v: Vec<u8>) -> Self {
+        Self(v)
+    }
+}
+
+impl From<CcidList> for Vec<u8> {
+    fn from(v: CcidList) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<[u8]> for CcidList {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl Deref for CcidList {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for CcidList {
+    const TYPE: u8 = MetadataLtvType::CcidList as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(data.to_vec()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0)
+    }
+}
+
+impl fmt::Display for CcidList {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.0)
+    }
+}
+
 /// Parental Rating metadata field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ParentalRating(u8);
@@ -823,6 +1046,17 @@ impl From<ParentalRating> for u8 {
     }
 }
 
+impl Ltv for ParentalRating {
+    const TYPE: u8 = MetadataLtvType::ParentalRating as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        data.first().map(|&v| Self(v))
+    }
+
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[self.0])
+    }
+}
+
 impl fmt::Display for ParentalRating {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
@@ -830,6 +1064,51 @@ impl fmt::Display for ParentalRating {
             Self::ANY_AGE => write!(f, "Any Age"),
             val => write!(f, "Age {}+", val.saturating_add(3)),
         }
+    }
+}
+
+/// Program Info URI metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ProgramInfoUri(String);
+
+impl From<String> for ProgramInfoUri {
+    fn from(v: String) -> Self {
+        Self(v)
+    }
+}
+
+impl From<ProgramInfoUri> for String {
+    fn from(v: ProgramInfoUri) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<str> for ProgramInfoUri {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Deref for ProgramInfoUri {
+    type Target = String;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for ProgramInfoUri {
+    const TYPE: u8 = MetadataLtvType::ProgramInfoUri as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(String::from_utf8_lossy(data).into_owned()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, self.0.as_bytes())
+    }
+}
+
+impl fmt::Display for ProgramInfoUri {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
     }
 }
 
@@ -873,35 +1152,222 @@ impl fmt::Display for AudioActiveState {
     }
 }
 
+/// Broadcast Audio Immediate Rendering Flag metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BroadcastAudioImmediateRenderingFlag;
+
+impl Ltv for BroadcastAudioImmediateRenderingFlag {
+    const TYPE: u8 = MetadataLtvType::BroadcastAudioImmediateRenderingFlag as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        if data.is_empty() { Some(Self) } else { None }
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[])
+    }
+}
+
+impl fmt::Display for BroadcastAudioImmediateRenderingFlag {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Immediate Rendering")
+    }
+}
+
+/// Assisted Listening Stream metadata field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AssistedListeningStream(u8);
+
+impl From<u8> for AssistedListeningStream {
+    fn from(v: u8) -> Self {
+        Self(v)
+    }
+}
+
+impl From<AssistedListeningStream> for u8 {
+    fn from(v: AssistedListeningStream) -> Self {
+        v.0
+    }
+}
+
+impl Ltv for AssistedListeningStream {
+    const TYPE: u8 = MetadataLtvType::AssistedListeningStream as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        data.first().map(|&v| Self(v))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &[self.0])
+    }
+}
+
+impl fmt::Display for AssistedListeningStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Broadcast Name metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BroadcastName(String);
+
+impl From<String> for BroadcastName {
+    fn from(v: String) -> Self {
+        Self(v)
+    }
+}
+
+impl From<BroadcastName> for String {
+    fn from(v: BroadcastName) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<str> for BroadcastName {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Deref for BroadcastName {
+    type Target = String;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for BroadcastName {
+    const TYPE: u8 = MetadataLtvType::BroadcastName as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(String::from_utf8_lossy(data).into_owned()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, self.0.as_bytes())
+    }
+}
+
+impl fmt::Display for BroadcastName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// Extended Metadata metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExtendedMetadata(Vec<u8>);
+
+impl From<Vec<u8>> for ExtendedMetadata {
+    fn from(v: Vec<u8>) -> Self {
+        Self(v)
+    }
+}
+
+impl From<ExtendedMetadata> for Vec<u8> {
+    fn from(v: ExtendedMetadata) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<[u8]> for ExtendedMetadata {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl Deref for ExtendedMetadata {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for ExtendedMetadata {
+    const TYPE: u8 = MetadataLtvType::ExtendedMetadata as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(data.to_vec()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0)
+    }
+}
+
+impl fmt::Display for ExtendedMetadata {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Extended(len={})", self.0.len())
+    }
+}
+
+/// Vendor Specific metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct VendorSpecific(Vec<u8>);
+
+impl From<Vec<u8>> for VendorSpecific {
+    fn from(v: Vec<u8>) -> Self {
+        Self(v)
+    }
+}
+
+impl From<VendorSpecific> for Vec<u8> {
+    fn from(v: VendorSpecific) -> Self {
+        v.0
+    }
+}
+
+impl AsRef<[u8]> for VendorSpecific {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl Deref for VendorSpecific {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Ltv for VendorSpecific {
+    const TYPE: u8 = MetadataLtvType::VendorSpecific as u8;
+    fn decode(data: &[u8]) -> Option<Self> {
+        Some(Self(data.to_vec()))
+    }
+    fn encode<W: io::Write>(&self, writer: &mut W) -> io::Result<usize> {
+        ltv_write(writer, Self::TYPE, &self.0)
+    }
+}
+
+impl fmt::Display for VendorSpecific {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "VendorSpecific(len={})", self.0.len())
+    }
+}
+
 /// Structured container for Metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Metadata {
     /// Audio contexts preferred by the broadcaster (e.g., Media, Game).
-    pub preferred_audio_contexts: Option<AudioContext>,
+    pub preferred_audio_contexts: Option<PreferredAudioContexts>,
     /// Currently active audio contexts on the stream.
-    pub streaming_audio_contexts: Option<AudioContext>,
+    pub streaming_audio_contexts: Option<StreamingAudioContexts>,
     /// Optional title or description of the audio program.
-    pub program_info: Option<String>,
+    pub program_info: Option<ProgramInfo>,
     /// The language used in the stream (ISO 639-3 code).
-    pub language: Option<String>,
+    pub language: Option<Language>,
     /// List of Content Control IDs (CCIDs) associated with the stream.
-    pub ccid_list: Vec<u8>,
+    pub ccid_list: Option<CcidList>,
     /// Minimum recommended age or maturity rating for the content.
     pub parental_rating: Option<ParentalRating>,
     /// Link to external information regarding the audio program.
-    pub program_info_uri: Option<String>,
+    pub program_info_uri: Option<ProgramInfoUri>,
     /// Raw bytes for any additional standardized metadata entries.
-    pub extended_metadata: Vec<u8>,
+    pub extended_metadata: Option<ExtendedMetadata>,
     /// Manufacturer-specific metadata in raw byte format.
-    pub vendor_specific: Vec<u8>,
+    pub vendor_specific: Option<VendorSpecific>,
     /// Indicates if the audio source is currently active or inactive.
     pub audio_active_state: Option<AudioActiveState>,
     /// Signals that the content is intended for immediate low-latency playback.
-    pub broadcast_audio_immediate_rendering_flag: bool,
+    pub broadcast_audio_immediate_rendering_flag: Option<BroadcastAudioImmediateRenderingFlag>,
     /// Identifies the stream as an enhancement for assisted listening.
-    pub assisted_listening_stream: Option<u8>,
+    pub assisted_listening_stream: Option<AssistedListeningStream>,
     /// The human-readable name of the broadcast source.
-    pub broadcast_name: Option<String>,
+    pub broadcast_name: Option<BroadcastName>,
 }
 
 impl Metadata {
@@ -910,49 +1376,46 @@ impl Metadata {
         decode_from_ltv_entries(data, Self::default(), |mut acc, entry| {
             match MetadataLtvType::from_u8(entry.r#type) {
                 Some(MetadataLtvType::PreferredAudioContexts) => {
-                    acc.preferred_audio_contexts =
-                        entry.as_le_u16().map(AudioContext::from_bits_retain);
+                    acc.preferred_audio_contexts = PreferredAudioContexts::decode(entry.value);
                 }
                 Some(MetadataLtvType::StreamingAudioContexts) => {
-                    acc.streaming_audio_contexts =
-                        entry.as_le_u16().map(AudioContext::from_bits_retain);
+                    acc.streaming_audio_contexts = StreamingAudioContexts::decode(entry.value);
                 }
                 Some(MetadataLtvType::ProgramInfo) => {
-                    acc.program_info = Some(entry.as_string());
+                    acc.program_info = ProgramInfo::decode(entry.value);
                 }
                 Some(MetadataLtvType::Language) => {
-                    if entry.value.len() == 3 {
-                        acc.language = Some(entry.as_string());
-                    }
+                    acc.language = Language::decode(entry.value);
                 }
                 Some(MetadataLtvType::CcidList) => {
-                    acc.ccid_list = entry.value.to_vec();
+                    acc.ccid_list = CcidList::decode(entry.value);
                 }
                 Some(MetadataLtvType::ParentalRating) => {
-                    acc.parental_rating = entry.as_u8().map(ParentalRating::from);
+                    acc.parental_rating = ParentalRating::decode(entry.value);
                 }
                 Some(MetadataLtvType::ProgramInfoUri) => {
-                    acc.program_info_uri = Some(entry.as_string());
+                    acc.program_info_uri = ProgramInfoUri::decode(entry.value);
                 }
                 Some(MetadataLtvType::AudioActiveState) => {
                     acc.audio_active_state = AudioActiveState::decode(entry.value);
                 }
                 Some(MetadataLtvType::BroadcastAudioImmediateRenderingFlag) => {
-                    acc.broadcast_audio_immediate_rendering_flag = true;
+                    acc.broadcast_audio_immediate_rendering_flag =
+                        BroadcastAudioImmediateRenderingFlag::decode(entry.value);
                 }
                 Some(MetadataLtvType::AssistedListeningStream) => {
-                    acc.assisted_listening_stream = entry.as_u8();
+                    acc.assisted_listening_stream = AssistedListeningStream::decode(entry.value);
                 }
                 Some(MetadataLtvType::BroadcastName) => {
-                    acc.broadcast_name = Some(entry.as_string());
+                    acc.broadcast_name = BroadcastName::decode(entry.value);
                 }
                 Some(MetadataLtvType::ExtendedMetadata) => {
-                    acc.extended_metadata = entry.value.to_vec();
+                    acc.extended_metadata = ExtendedMetadata::decode(entry.value);
                 }
                 Some(MetadataLtvType::VendorSpecific) => {
-                    acc.vendor_specific = entry.value.to_vec();
+                    acc.vendor_specific = VendorSpecific::decode(entry.value);
                 }
-                _ => {}
+                None => {}
             }
             Ok(acc)
         })
@@ -961,63 +1424,44 @@ impl Metadata {
     /// Encodes all set metadata back into a raw LTV buffer.
     pub fn encode(&self) -> Vec<u8> {
         let mut res = Vec::with_capacity(64);
-        if let Some(v) = self.preferred_audio_contexts {
-            let _ = ltv_write(
-                &mut res,
-                MetadataLtvType::PreferredAudioContexts.into(),
-                &v.bits().to_le_bytes(),
-            );
-        }
-        if let Some(v) = self.streaming_audio_contexts {
-            let _ = ltv_write(
-                &mut res,
-                MetadataLtvType::StreamingAudioContexts.into(),
-                &v.bits().to_le_bytes(),
-            );
-        }
-        if let Some(v) = &self.program_info {
-            let _ = ltv_write(&mut res, MetadataLtvType::ProgramInfo.into(), v.as_bytes());
-        }
-        if let Some(v) = &self.language
-            && v.len() == 3
-        {
-            let _ = ltv_write(&mut res, MetadataLtvType::Language.into(), v.as_bytes());
-        }
-        if !self.ccid_list.is_empty() {
-            let _ = ltv_write(&mut res, MetadataLtvType::CcidList.into(), &self.ccid_list);
-        }
-        if let Some(v) = self.parental_rating {
-            let _ = ltv_write(&mut res, MetadataLtvType::ParentalRating.into(), &[u8::from(v)]);
-        }
-        if let Some(v) = &self.program_info_uri {
-            let _ = ltv_write(&mut res, MetadataLtvType::ProgramInfoUri.into(), v.as_bytes());
-        }
-        if let Some(v) = self.audio_active_state {
+        if let Some(v) = &self.preferred_audio_contexts {
             let _ = v.encode(&mut res);
         }
-        if self.broadcast_audio_immediate_rendering_flag {
-            let _ = ltv_write(
-                &mut res,
-                MetadataLtvType::BroadcastAudioImmediateRenderingFlag.into(),
-                &[],
-            );
+        if let Some(v) = &self.streaming_audio_contexts {
+            let _ = v.encode(&mut res);
         }
-        if let Some(v) = self.assisted_listening_stream {
-            let _ = ltv_write(&mut res, MetadataLtvType::AssistedListeningStream.into(), &[v]);
+        if let Some(v) = &self.program_info {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.language {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.ccid_list {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.parental_rating {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.program_info_uri {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.audio_active_state {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.broadcast_audio_immediate_rendering_flag {
+            let _ = v.encode(&mut res);
+        }
+        if let Some(v) = &self.assisted_listening_stream {
+            let _ = v.encode(&mut res);
         }
         if let Some(v) = &self.broadcast_name {
-            let _ = ltv_write(&mut res, MetadataLtvType::BroadcastName.into(), v.as_bytes());
+            let _ = v.encode(&mut res);
         }
-        if !self.extended_metadata.is_empty() {
-            let _ = ltv_write(
-                &mut res,
-                MetadataLtvType::ExtendedMetadata.into(),
-                &self.extended_metadata,
-            );
+        if let Some(v) = &self.extended_metadata {
+            let _ = v.encode(&mut res);
         }
-        if !self.vendor_specific.is_empty() {
-            let _ =
-                ltv_write(&mut res, MetadataLtvType::VendorSpecific.into(), &self.vendor_specific);
+        if let Some(v) = &self.vendor_specific {
+            let _ = v.encode(&mut res);
         }
         res
     }
@@ -1026,10 +1470,10 @@ impl Metadata {
 impl fmt::Display for Metadata {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Metadata {{ ")?;
-        if let Some(v) = self.preferred_audio_contexts {
+        if let Some(v) = &self.preferred_audio_contexts {
             write!(f, "preferred_audio_contexts: {}, ", v)?;
         }
-        if let Some(v) = self.streaming_audio_contexts {
+        if let Some(v) = &self.streaming_audio_contexts {
             write!(f, "streaming_audio_contexts: {}, ", v)?;
         }
         if let Some(v) = &self.program_info {
@@ -1038,32 +1482,32 @@ impl fmt::Display for Metadata {
         if let Some(v) = &self.language {
             write!(f, "language: \"{}\", ", v)?;
         }
-        if !self.ccid_list.is_empty() {
-            write!(f, "ccid_list: {:?}, ", self.ccid_list)?;
+        if let Some(v) = &self.ccid_list {
+            write!(f, "ccid_list: {}, ", v)?;
         }
-        if let Some(v) = self.parental_rating {
+        if let Some(v) = &self.parental_rating {
             write!(f, "parental_rating: {}, ", v)?;
         }
         if let Some(v) = &self.program_info_uri {
             write!(f, "program_info_uri: \"{}\", ", v)?;
         }
-        if let Some(v) = self.audio_active_state {
+        if let Some(v) = &self.audio_active_state {
             write!(f, "audio_active_state: {}, ", v)?;
         }
-        if self.broadcast_audio_immediate_rendering_flag {
-            write!(f, "immediate_rendering, ")?;
+        if let Some(v) = &self.broadcast_audio_immediate_rendering_flag {
+            write!(f, "{}, ", v)?;
         }
-        if let Some(v) = self.assisted_listening_stream {
+        if let Some(v) = &self.assisted_listening_stream {
             write!(f, "assisted_listening_stream: {}, ", v)?;
         }
         if let Some(v) = &self.broadcast_name {
             write!(f, "broadcast_name: \"{}\", ", v)?;
         }
-        if !self.extended_metadata.is_empty() {
-            write!(f, "extended_len: {}, ", self.extended_metadata.len())?;
+        if let Some(v) = &self.extended_metadata {
+            write!(f, "{}, ", v)?;
         }
-        if !self.vendor_specific.is_empty() {
-            write!(f, "vendor_len: {}, ", self.vendor_specific.len())?;
+        if let Some(v) = &self.vendor_specific {
+            write!(f, "{}, ", v)?;
         }
         write!(f, "}}")
     }
@@ -1893,12 +2337,12 @@ mod test {
         expect_that!(
             metadata,
             ok(matches_pattern!(Metadata {
-                preferred_audio_contexts: some(eq(
-                    &(AudioContext::MEDIA | AudioContext::CONVERSATIONAL)
-                )),
-                program_info: some(eq(&"Test".to_string())),
+                preferred_audio_contexts: some(eq(&PreferredAudioContexts::from(
+                    AudioContext::MEDIA | AudioContext::CONVERSATIONAL
+                ))),
+                program_info: some(eq(&ProgramInfo::from("Test".to_string()))),
                 audio_active_state: some(eq(&AudioActiveState::Active)),
-                broadcast_audio_immediate_rendering_flag: eq(&true),
+                broadcast_audio_immediate_rendering_flag: some(anything()),
                 ..
             }))
         );
@@ -1913,7 +2357,7 @@ mod test {
 
         let valid_data = [0x04, 0x04, b'e', b'n', b'g'];
         let metadata = Metadata::decode(&valid_data).unwrap();
-        expect_that!(metadata.language, some(eq(&"eng".to_string())));
+        expect_that!(metadata.language, some(eq(&Language::from("eng".to_string()))));
     }
 
     #[googletest::test]
@@ -1921,11 +2365,13 @@ mod test {
         // Verify that Language metadata is only encoded when it is exactly 3 bytes long.
 
         // 1. Invalid length (2 bytes)
-        let metadata_invalid = Metadata { language: Some("en".to_string()), ..Default::default() };
+        let metadata_invalid =
+            Metadata { language: Some(Language("en".to_string())), ..Default::default() };
         expect_that!(metadata_invalid.encode().is_empty(), eq(true));
 
         // 2. Valid length (3 bytes)
-        let metadata_valid = Metadata { language: Some("eng".to_string()), ..Default::default() };
+        let metadata_valid =
+            Metadata { language: Some(Language("eng".to_string())), ..Default::default() };
         let encoded = metadata_valid.encode();
         // Expect: Len(4), Type(0x04), 'e', 'n', 'g'
         let expected = [0x04, 0x04, b'e', b'n', b'g'];
@@ -1935,8 +2381,8 @@ mod test {
     fn metadata_encode_returns_correct_buffer() {
         // Verify that Metadata correctly encodes back into a raw LTV buffer.
         let metadata = Metadata {
-            preferred_audio_contexts: Some(AudioContext::MEDIA),
-            program_info: Some("Test".to_string()),
+            preferred_audio_contexts: Some(PreferredAudioContexts(AudioContext::MEDIA)),
+            program_info: Some(ProgramInfo("Test".to_string())),
             audio_active_state: Some(AudioActiveState::Active),
             ..Default::default()
         };
