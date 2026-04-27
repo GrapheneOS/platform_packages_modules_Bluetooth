@@ -377,7 +377,8 @@ public class HeadsetClientStateMachine extends StateMachine {
                         (number == null ? "" : number),
                         false /* multiparty */,
                         true /* outgoing */,
-                        mInBandRing);
+                        mInBandRing,
+                        this);
 
         sendMessage(DIAL_NUMBER, call);
         return call;
@@ -1385,7 +1386,15 @@ public class HeadsetClientStateMachine extends StateMachine {
         number = (number == null ? "" : number);
         mCallsUpdate.put(
                 id,
-                new HfpClientCall(mDevice, id, state, number, multiParty, outgoing, mInBandRing));
+                new HfpClientCall(
+                        mDevice,
+                        id,
+                        state,
+                        number,
+                        multiParty,
+                        outgoing,
+                        mInBandRing,
+                        this));
     }
 
     private void queryCallsDone() {

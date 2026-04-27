@@ -316,8 +316,7 @@ class BluetoothCallingDevice {
 
         debug("Creating connection on " + mDevice + " for " + call);
 
-        BluetoothConnection connection =
-                new BluetoothConnection(mDevice, call, mConnServ, mServiceInterface);
+        BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
         connection.setExtras(mScoState);
 
         debug("Connection extras = " + connection.getExtras().toString());

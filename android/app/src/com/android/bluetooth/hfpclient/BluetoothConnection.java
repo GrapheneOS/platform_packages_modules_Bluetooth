@@ -38,7 +38,6 @@ class BluetoothConnection extends Connection {
 
     private final BluetoothDevice mDevice;
     private final HfpClientConnectionService mConnServ;
-    private final HeadsetClientServiceInterface mServiceInterface;
     private HfpClientCall mCurrentCall;
 
     private HfpClientCall.State mPreviousCallState = HfpClientCall.State.UNKNOWN;
@@ -52,11 +51,9 @@ class BluetoothConnection extends Connection {
     BluetoothConnection(
             BluetoothDevice device,
             HfpClientCall call,
-            HfpClientConnectionService connServ,
-            HeadsetClientServiceInterface serviceInterface) {
+            HfpClientConnectionService connServ) {
         mDevice = device;
         mConnServ = connServ;
-        mServiceInterface = serviceInterface;
         mCurrentCall = requireNonNull(call);
 
         setAudioModeIsVoip(false);
@@ -82,11 +79,6 @@ class BluetoothConnection extends Connection {
                 && mCurrentCall != null
                 && mCurrentCall.isMultiparty()
                 && getState() != Connection.STATE_DISCONNECTED;
-    }
-
-    void enterPrivateMode() {
-        mServiceInterface.enterPrivateMode(mDevice, mCurrentCall.getId());
-        setActive();
     }
 
     void updateCall(HfpClientCall call) {
@@ -170,7 +162,7 @@ class BluetoothConnection extends Connection {
     public synchronized void onPlayDtmfTone(char c) {
         debug("onPlayDtmfTone " + c + " " + mCurrentCall);
         if (!mClosed) {
-            mServiceInterface.sendDTMF(mDevice, (byte) c);
+            mCurrentCall.sendDtmf((byte) c);
         }
     }
 
@@ -179,7 +171,7 @@ class BluetoothConnection extends Connection {
         debug("onDisconnect call: " + mCurrentCall + " state: " + mClosed);
         // The call is not closed so we should send a terminate here.
         if (!mClosed) {
-            mServiceInterface.terminateCall(mDevice, mCurrentCall);
+            mCurrentCall.terminate();
             mLocalDisconnect = true;
             mClosing = true;
         }
@@ -195,7 +187,7 @@ class BluetoothConnection extends Connection {
     public synchronized void onHold() {
         debug("onHold " + mCurrentCall);
         if (!mClosed) {
-            mServiceInterface.holdCall(mDevice);
+            mCurrentCall.hold();
         }
     }
 
@@ -207,7 +199,7 @@ class BluetoothConnection extends Connection {
         }
         debug("onUnhold " + mCurrentCall);
         if (!mClosed) {
-            mServiceInterface.acceptCall(mDevice, HeadsetClientServiceInterface.CALL_ACCEPT_HOLD);
+            mCurrentCall.unhold();
         }
     }
 
@@ -215,7 +207,7 @@ class BluetoothConnection extends Connection {
     public synchronized void onAnswer() {
         debug("onAnswer " + mCurrentCall);
         if (!mClosed) {
-            mServiceInterface.acceptCall(mDevice, HeadsetClientServiceInterface.CALL_ACCEPT_NONE);
+            mCurrentCall.accept();
         }
     }
 
@@ -223,7 +215,7 @@ class BluetoothConnection extends Connection {
     public synchronized void onReject() {
         debug("onReject " + mCurrentCall);
         if (!mClosed) {
-            mServiceInterface.rejectCall(mDevice);
+            mCurrentCall.reject();
         }
     }
 
@@ -234,8 +226,10 @@ class BluetoothConnection extends Connection {
             return;
         }
         switch (event) {
-            case EVENT_SCO_CONNECT -> mServiceInterface.connectAudio(mDevice);
-            case EVENT_SCO_DISCONNECT -> mServiceInterface.disconnectAudio(mDevice);
+            case EVENT_SCO_CONNECT ->
+                    mCurrentCall.requestAudioRoute(HfpClientCall.AudioRoute.LOCAL);
+            case EVENT_SCO_DISCONNECT ->
+                    mCurrentCall.requestAudioRoute(HfpClientCall.AudioRoute.REMOTE);
             default -> {} // Nothing to do
         }
     }

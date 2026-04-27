@@ -58,7 +58,12 @@ class BluetoothConference extends Conference {
     @Override
     public void onSeparate(Connection connection) {
         Log.d(TAG, "onSeparate " + connection);
-        ((BluetoothConnection) connection).enterPrivateMode();
+        HfpClientCall call = ((BluetoothConnection) connection).getCall();
+        if (call == null) {
+            return;
+        }
+        int hfpCallId = call.getId();
+        mServiceInterface.enterPrivateMode(mDevice, hfpCallId);
         removeConnection(connection);
     }
 

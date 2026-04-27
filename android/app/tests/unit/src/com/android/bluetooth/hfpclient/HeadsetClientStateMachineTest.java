@@ -731,7 +731,14 @@ public class HeadsetClientStateMachineTest {
     public void testEnterPrivateMode() {
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
 
         doReturn(true)
                 .when(mNativeInterface)
@@ -751,10 +758,24 @@ public class HeadsetClientStateMachineTest {
     public void testExplicitCallTransfer() {
         HfpClientCall callOne =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         HfpClientCall callTwo =
                 new HfpClientCall(
-                        mDevice, 2, HfpClientCall.State.ACTIVE, "2", true, false, false);
+                        mDevice,
+                        2,
+                        HfpClientCall.State.ACTIVE,
+                        "2",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
 
         doReturn(true)
                 .when(mNativeInterface)
@@ -781,10 +802,24 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call1 =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.ACTIVE, "1", false, false, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        false,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         HfpClientCall call2 =
                 new HfpClientCall(
-                        mDevice, 2, HfpClientCall.State.HELD, "2", false, false, false);
+                        mDevice,
+                        2,
+                        HfpClientCall.State.HELD,
+                        "2",
+                        false,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call1, call2);
 
         // Retrieve the actual call object managed by the State Machine to get the correct UUID
@@ -813,7 +848,14 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call1 =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.ACTIVE, "1", false, false, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        false,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call1);
         mTestLooper.dispatchAll();
 
@@ -840,7 +882,14 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call1 =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.ACTIVE, "1", false, false, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        false,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call1);
         mTestLooper.dispatchAll();
 
@@ -867,7 +916,14 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call1 =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.ACTIVE, "1", false, false, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        false,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call1);
         mTestLooper.dispatchAll();
 
@@ -886,7 +942,14 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection();
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
         mTestLooper.dispatchAll();
 
@@ -906,7 +969,14 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection();
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.HELD, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.HELD,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
         mTestLooper.dispatchAll();
 
@@ -926,7 +996,14 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection();
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.INCOMING, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.INCOMING,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
         mTestLooper.dispatchAll();
 
@@ -943,7 +1020,14 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection();
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
         mTestLooper.dispatchAll();
 
@@ -969,7 +1053,14 @@ public class HeadsetClientStateMachineTest {
         setUpServiceLevelConnection();
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
         mTestLooper.dispatchAll();
 
@@ -1396,7 +1487,14 @@ public class HeadsetClientStateMachineTest {
     public void testGetCurrentCalls() {
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.WAITING, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.WAITING,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
 
         setUpServiceLevelConnection();
         addCalls(call);
@@ -1903,7 +2001,14 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.ACTIVE, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.ACTIVE,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
 
         mHeadsetClientStateMachine.holdCall();
@@ -1923,7 +2028,14 @@ public class HeadsetClientStateMachineTest {
 
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice, 0, HfpClientCall.State.INCOMING, "1", true, false, false);
+                        mDevice,
+                        0,
+                        HfpClientCall.State.INCOMING,
+                        "1",
+                        true,
+                        false,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(call);
 
         mHeadsetClientStateMachine.holdCall();
@@ -2131,7 +2243,14 @@ public class HeadsetClientStateMachineTest {
         // Add an existing outgoing call. Note we do not have a dialed call pending
         HfpClientCall existingOutgoingCall =
                 new HfpClientCall(
-                        mDevice, 1, HfpClientCall.State.HELD, "1", true, true, false);
+                        mDevice,
+                        1,
+                        HfpClientCall.State.HELD,
+                        "1",
+                        true,
+                        true,
+                        false,
+                        mHeadsetClientStateMachine);
         addCalls(existingOutgoingCall);
         clearInvocations(mNativeInterface);
 

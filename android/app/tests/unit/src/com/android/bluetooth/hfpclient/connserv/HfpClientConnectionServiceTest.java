@@ -67,6 +67,7 @@ public class HfpClientConnectionServiceTest {
 
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
+    @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private TelecomManager mTelecomManager;
 
     private static final String TEST_NUMBER = "000-111-2222";
@@ -172,7 +173,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -194,7 +196,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -224,7 +227,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call1);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -242,7 +246,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER_2,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
@@ -264,7 +269,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call1);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -282,7 +288,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice2, call2);
         BluetoothCallingDevice callingDevice2 =
                 mHfpClientConnectionService.getCallingDevice(mDevice2);
@@ -305,7 +312,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -334,7 +342,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -352,7 +361,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER_2,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallRemoved(mDevice, call2);
         assertThat(callingDevice).isNotNull();
         assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
@@ -373,7 +383,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallRemoved(mDevice, call);
         assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
     }
@@ -391,7 +402,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -422,7 +434,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -443,7 +456,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER_2,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallChanged(mDevice, call2);
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
     }
@@ -461,7 +475,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallAdded(mDevice, call);
         BluetoothCallingDevice callingDevice =
                 mHfpClientConnectionService.getCallingDevice(mDevice);
@@ -482,7 +497,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallChanged(mDevice2, call2);
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
     }
@@ -516,7 +532,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
@@ -548,7 +565,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ true,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
 
         Bundle extras = new Bundle();
@@ -582,7 +600,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ true,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
@@ -618,7 +637,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
 
         Bundle extras = new Bundle();
         extras.putParcelable(
@@ -649,7 +669,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ true,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
 
         doReturn(call).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
 
@@ -683,7 +704,8 @@ public class HfpClientConnectionServiceTest {
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ true,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
 
         Bundle extras = new Bundle();
         extras.putParcelable(

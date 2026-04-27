@@ -47,6 +47,7 @@ public class HeadsetClientServiceInterfaceTest {
 
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
+    @Mock private HeadsetClientStateMachine mHeadsetClientStateMachine;
 
     private static final String TEST_NUMBER = "000-111-2222";
     private static final byte TEST_CODE = 0;
@@ -59,7 +60,13 @@ public class HeadsetClientServiceInterfaceTest {
     }
 
     private final BluetoothDevice mDevice = getTestDevice(54);
-    private final HfpClientCall mTestCall =
+    private HfpClientCall mTestCall;
+
+    private HeadsetClientServiceInterface mServiceInterface;
+
+    @Before
+    public void setUp() {
+        mTestCall =
             new HfpClientCall(
                     mDevice,
                     /* id= */ 0,
@@ -67,12 +74,8 @@ public class HeadsetClientServiceInterfaceTest {
                     /* number= */ TEST_NUMBER,
                     /* multiparty= */ false,
                     /* outgoing= */ false,
-                    /* inBandRing= */ true);
-
-    private HeadsetClientServiceInterface mServiceInterface;
-
-    @Before
-    public void setUp() {
+                    /* inBandRing= */ true,
+                    mHeadsetClientStateMachine);
         mServiceInterface = new HeadsetClientServiceInterface();
     }
 

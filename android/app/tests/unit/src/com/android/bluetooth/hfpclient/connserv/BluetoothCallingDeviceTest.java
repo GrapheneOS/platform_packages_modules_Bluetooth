@@ -58,6 +58,7 @@ public class BluetoothCallingDeviceTest {
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
     @Mock private HfpClientConnectionService mConnServ;
+    @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientServiceInterface mMockServiceInterface;
     @Mock private Context mApplicationContext;
     @Mock private Resources mResources;
@@ -103,7 +104,8 @@ public class BluetoothCallingDeviceTest {
                         TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true));
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine));
         BluetoothConnection connection =
                 createOutgoingConnectionWithScoState(
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
@@ -122,7 +124,8 @@ public class BluetoothCallingDeviceTest {
                         TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true));
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine));
         BluetoothConnection connection =
                 createOutgoingConnectionWithScoState(
                         HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
@@ -147,7 +150,8 @@ public class BluetoothCallingDeviceTest {
                         TEST_NUMBER,
                         /* multiparty= */ true,
                         /* outgoing= */ false,
-                        /* inBandRing= */ true);
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
         setUpCall(call);
         createOutgoingConnectionWithScoState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
 

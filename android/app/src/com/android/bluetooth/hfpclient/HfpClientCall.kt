@@ -30,6 +30,7 @@ class HfpClientCall(
     var isMultiparty: Boolean,
     val isOutgoing: Boolean,
     val isInBandRing: Boolean,
+    private val stateMachine: HeadsetClientStateMachine,
 ) {
 
     // ---------------------------------------------------------------------------------------------
@@ -66,12 +67,61 @@ class HfpClientCall(
         TERMINATED,
     }
 
+    /* The available audio endpoints for this call */
+    enum class AudioRoute {
+        /** Route call audio to this device, and out the current audio output device */
+        LOCAL,
+
+        /** Do not route call audio to this device. Keep it on the remote device */
+        REMOTE,
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Call Metadata
     // ---------------------------------------------------------------------------------------------
 
     val uuid: UUID = UUID.randomUUID()
     val creationElapsedMilli: Long = SystemClock.elapsedRealtime()
+
+    // ---------------------------------------------------------------------------------------------
+    // Call Operations
+    // ---------------------------------------------------------------------------------------------
+
+    fun sendDtmf(char: Byte) {
+        stateMachine.sendDtmf(char)
+    }
+
+    fun accept() {
+        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
+    }
+
+    fun reject() {
+        stateMachine.rejectCall()
+    }
+
+    fun terminate() {
+        stateMachine.terminateCall(uuid)
+    }
+
+    fun hold() {
+        stateMachine.holdCall()
+    }
+
+    fun unhold() {
+        stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Audio Route Management
+    // ---------------------------------------------------------------------------------------------
+
+    fun requestAudioRoute(route: AudioRoute) {
+        if (route == AudioRoute.REMOTE) {
+            stateMachine.disconnectAudio()
+        } else if (route == AudioRoute.LOCAL) {
+            stateMachine.connectAudio()
+        }
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Utilities
