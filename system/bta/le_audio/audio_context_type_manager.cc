@@ -305,6 +305,9 @@ public:
     BidirectionalPair<AudioContexts> additional_local_contexts_based_on_states = {AudioContexts(),
                                                                                   AudioContexts()};
     if (IsInGame()) {
+      bool add_game_context =
+              group->IsGmapEnabled() && com_android_bluetooth_flags_leaudio_game_handling_fixes();
+
       if (in_game_background_ && group->IsIsoParameterUpdateSupported()) {
         log::info(
                 "Game is in background and iso parameter update supported, skip adding Game Mode");
@@ -314,14 +317,21 @@ public:
                 "the game mode");
         copy_local_encoding_ctxs.source.set(LeAudioContextType::GAME);
         additional_local_contexts_based_on_states.source.set(LeAudioContextType::GAME);
+        if (add_game_context) {
+          log::debug("For GMAP enabled devices, add also GAME to the backchannel");
+          /* For GMAP devices, ASE Source will stay in QoS Configured as long as Decoding Session
+           *  is not opened, therefore, let's assume voice back channel to be used.*/
+          copy_local_decoding_ctxs.set(LeAudioContextType::GAME);
+          additional_local_contexts_based_on_states.sink.set(LeAudioContextType::GAME);
+        }
       } else {
-        if (copy_local_encoding_ctxs.source.any()) {
+        if (copy_local_encoding_ctxs.source.any() || add_game_context) {
           log::info("Adding game Mode to remote Sink");
           copy_local_encoding_ctxs.source.set(LeAudioContextType::GAME);
           additional_local_contexts_based_on_states.source.set(LeAudioContextType::GAME);
         }
 
-        if (copy_local_decoding_ctxs.any()) {
+        if (copy_local_decoding_ctxs.any() || add_game_context) {
           log::info("Adding game Mode to remote Source");
           copy_local_decoding_ctxs.set(LeAudioContextType::GAME);
           additional_local_contexts_based_on_states.sink.set(LeAudioContextType::GAME);

@@ -18,6 +18,7 @@
 #include "state_machine.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <bluetooth/types/bt_transport.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -26,6 +27,7 @@
 #include <functional>
 #include <utility>
 
+#include "audio_context_type_manager.h"
 #include "bta/le_audio/content_control_id_keeper.h"
 #include "bta/mock/bta_gatt_api_mock.h"
 #include "bta_gatt_queue_mock.h"
@@ -68,6 +70,8 @@ constexpr auto media_context = LeAudioContextType::MEDIA;
 
 constexpr uint8_t call_ccid = 0xD0;
 constexpr auto call_context = LeAudioContextType::CONVERSATIONAL;
+
+constexpr char kPropGmapEnabled[] = "bluetooth.profile.gmap.enabled";
 
 const std::string kSmpOptions("mock smp options");
 static bool get_pts_avrcp_test(void) { return false; }
@@ -116,6 +120,7 @@ constexpr LeAudioContextType kContextTypeMedia = static_cast<LeAudioContextType>
 constexpr LeAudioContextType kContextTypeLive = static_cast<LeAudioContextType>(0x0040);
 constexpr LeAudioContextType kContextTypeSoundEffects = static_cast<LeAudioContextType>(0x0080);
 constexpr LeAudioContextType kContextTypeRingtone = static_cast<LeAudioContextType>(0x0200);
+constexpr LeAudioContextType kContextTypeGame = static_cast<LeAudioContextType>(0x0008);
 
 namespace codec_specific {
 
@@ -297,6 +302,8 @@ protected:
   uint16_t attr_handle = ATTR_HANDLE_ASCS_POOL_START;
   uint16_t pacs_attr_handle_next = ATTR_HANDLE_PACS_POOL_START;
 
+  std::shared_ptr<AudioContextTypeManager> audioContextTypeManager_;
+
   virtual void SetUp() override {
     __android_log_set_minimum_priority(ANDROID_LOG_DEBUG);
     com_android_bluetooth_flags_reset_flags();
@@ -306,6 +313,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_fix_qos_reconfiguration(true);
     set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
             true);
+    set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
 
     init_message_loop_thread();
     reset_mock_function_count_map();
@@ -344,6 +352,8 @@ protected:
     LeAudioGroupStateMachine::Initialize(&mock_callbacks_, iso_client_handle_);
 
     ContentControlIdKeeper::GetInstance()->Start();
+
+    audioContextTypeManager_ = AudioContextTypeManager::Get();
 
     ON_CALL(mock_callbacks_, OnStateMachineInvalidStatusCb(_, _))
             .WillByDefault(Invoke([this](int group_id,
@@ -857,6 +867,7 @@ protected:
     cached_qos_configuration_map_.clear();
     cached_ase_to_cis_id_map_.clear();
     cached_remote_qos_configuration_for_ase_.clear();
+    AudioContextTypeManager::Cleanup();
     LeAudioGroupStateMachine::Cleanup();
     ::bluetooth::le_audio::AudioSetConfigurationProvider::Cleanup();
     bluetooth::hci::testing::mock_controller_.release();
@@ -1407,6 +1418,11 @@ protected:
         num_ase_src = 1 + additional_src_ases;
         break;
 
+      case kContextTypeGame:
+        num_ase_snk = 1 + additional_snk_ases;
+        num_ase_src = 1 + additional_src_ases;
+        break;
+
       default:
         log::error("Unknown context type: {}", bluetooth::common::ToString(context_type));
         return nullptr;
@@ -1421,7 +1437,8 @@ protected:
     }
 
     // Prepare Sink Published Audio Capability records
-    if ((kContextTypeRingtone | kContextTypeMedia | kContextTypeConversational | kContextTypeLive)
+    if ((kContextTypeRingtone | kContextTypeMedia | kContextTypeConversational | kContextTypeLive |
+         kContextTypeGame)
                 .test(context_type)) {
       auto snk_context_type = update_contexts;
       snk_context_type.set(context_type);
@@ -1431,7 +1448,8 @@ protected:
     }
 
     // Prepare Source Published Audio Capability records
-    if ((context_type == kContextTypeConversational) || (context_type == kContextTypeLive)) {
+    if ((context_type == kContextTypeConversational) || (context_type == kContextTypeLive) ||
+        (context_type == kContextTypeGame)) {
       auto src_context_type = update_contexts;
       src_context_type.set(context_type);
 
@@ -1473,6 +1491,11 @@ protected:
         num_ase_src = 1 + additional_src_ases;
         break;
 
+      case kContextTypeGame:
+        num_ase_snk = 1 + additional_snk_ases;
+        num_ase_src = 1 + additional_src_ases;
+        break;
+
       default:
         ASSERT_TRUE(false);
     }
@@ -1495,7 +1518,7 @@ protected:
       if (insert_default_pac_records) {
         // Prepare Sink Published Audio Capability records
         if ((kContextTypeRingtone | kContextTypeMedia | kContextTypeConversational |
-             kContextTypeLive)
+             kContextTypeLive | kContextTypeGame)
                     .test(context_type)) {
           auto snk_context_type = update_contexts;
           snk_context_type.set(context_type);
@@ -1505,7 +1528,8 @@ protected:
         }
 
         // Prepare Source Published Audio Capability records
-        if ((context_type == kContextTypeConversational) || (context_type == kContextTypeLive)) {
+        if ((context_type == kContextTypeConversational) || (context_type == kContextTypeLive) ||
+            (context_type == kContextTypeGame)) {
           auto src_context_type = update_contexts;
           src_context_type.set(context_type);
 
@@ -9520,6 +9544,85 @@ TEST_F(StateMachineTest, StartStreamCachedConfig) {
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+}
+
+TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_GmapEnabled) {
+  const auto context_type = kContextTypeGame;
+  const auto leaudio_group_id = 6;
+  const auto num_devices = 2;
+
+  /* Scenario:
+   * 1. GameMode + GMAP Enabled
+   * 2. Start stream
+   * 3  Create bi-directional stream
+   */
+
+  ContentControlIdKeeper::GetInstance()->SetCcid(media_context, media_ccid);
+
+  // Prepare multiple fake connected devices in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  ASSERT_EQ(group->Size(), num_devices);
+
+  PrepareConfigureCodecHandler(group, 0, true);
+  PrepareConfigureQosHandler(group);
+  PrepareEnableHandler(group);
+  PrepareDisableHandler(group);
+  PrepareReleaseHandler(group);
+  PrepareReceiverStartReadyHandler(group);
+
+  InjectConfiguredNotification(group);
+
+  bluetooth::os::SetSystemProperty(kPropGmapEnabled, "true");
+
+  auto* leAudioDevice = group->GetFirstDevice();
+  auto expected_devices_written = 0;
+  while (leAudioDevice) {
+    /* Three Writes:
+     * 1: Codec config 1
+     * 2: Codec QoS 1
+     * 3: Enabling 1
+     * 4. Receiver start ready 1
+     */
+    EXPECT_CALL(gatt_queue,
+                WriteCharacteristic(leAudioDevice->conn_id_, leAudioDevice->ctp_hdls_.val_hdl, _,
+                                    GATT_WRITE_NO_RSP, _, _))
+            .Times(4);
+    expected_devices_written++;
+
+    leAudioDevice->gmap_client_ = std::make_unique<GmapClient>(leAudioDevice->address_);
+    leAudioDevice->gmap_client_->UpdateGmapOffloaderSupport(true);
+    leAudioDevice = group->GetNextDevice(leAudioDevice);
+  }
+  ASSERT_EQ(expected_devices_written, num_devices);
+
+  group->UpdateAudioSetConfigurationCache(LeAudioContextType::GAME);
+
+  struct playback_track_metadata_v7 sfx = {
+          .base =
+                  {
+                          .usage = static_cast<audio_usage_t>(AUDIO_USAGE_ASSISTANCE_SONIFICATION),
+                          .content_type =
+                                  static_cast<audio_content_type_t>(AUDIO_CONTENT_TYPE_UNKNOWN),
+                          .gain = 0,
+                  },
+          .tags = ""};
+  std::vector<struct playback_track_metadata_v7> source_metadata = {sfx};
+
+  audioContextTypeManager_->SetEncodingSessionMetadata(source_metadata);
+  audioContextTypeManager_->SetInGame(true, false);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+
+  log::debug("Start  unidirectional stream - this will succeed");
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  reset_mock_function_count_map();
 }
 
 TEST_F(StateMachineTest, StartStreamCachedConfigReconfigInvalidBehavior) {
