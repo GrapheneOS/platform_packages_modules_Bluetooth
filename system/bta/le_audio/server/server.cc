@@ -227,10 +227,33 @@ public:
 
   void OnDeviceConnected(const RawAddress& address) override {
     log::info("Address: {} connected to PACS", address);
+    if (!com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      return;
+    }
+
+    auto& state = peer_connection_states_[address];
+    state.pacs_connected = true;
+    if (state.ascs_connected && !state.reported_connected) {
+      state.reported_connected = true;
+      callbacks_->OnConnectionStateChanged(address, GattConnectionState::CONNECTED);
+      if (get_security_client_interface().BTM_IsBonded(address, BT_TRANSPORT_LE)) {
+        RestoreTrustedClientAvailableAudioContexts(address);
+      }
+    }
   }
 
   void OnDeviceDisconnected(const RawAddress& address) override {
     log::info("Address: {} disconnected from PACS", address);
+    if (com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      auto it = peer_connection_states_.find(address);
+      if (it != peer_connection_states_.end()) {
+        auto& state = it->second;
+        state.pacs_connected = false;
+        if (!state.ascs_connected) {
+          peer_connection_states_.erase(it);
+        }
+      }
+    }
   }
 
   void OnClientConnected(const RawAddress& address) override {
@@ -258,17 +281,27 @@ public:
     }
 
     if (com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
-      if (get_security_client_interface().BTM_IsBonded(address, BT_TRANSPORT_LE)) {
-        RestoreTrustedClientAvailableAudioContexts(address);
-      } else {
-        log::error("Unexpected, not trusted device: {}", address);
-      }
-    }
+      auto& state = peer_connection_states_[address];
+      state.ascs_connected = true;
+      if (state.pacs_connected && !state.reported_connected) {
+        state.reported_connected = true;
+        callbacks_->OnConnectionStateChanged(address, GattConnectionState::CONNECTED);
+        event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
+                                "[{}] Calling callback OnConnectionStateChanged, state: CONNECTED",
+                                address);
 
-    callbacks_->OnConnectionStateChanged(address, GattConnectionState::CONNECTED);
-    event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
-                            "[{}] Calling callback OnConnectionStateChanged, state: CONNECTED",
-                            address);
+        if (get_security_client_interface().BTM_IsBonded(address, BT_TRANSPORT_LE)) {
+          RestoreTrustedClientAvailableAudioContexts(address);
+        } else {
+          log::error("Unexpected, not trusted device: {}", address);
+        }
+      }
+    } else {
+      callbacks_->OnConnectionStateChanged(address, GattConnectionState::CONNECTED);
+      event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
+                              "[{}] Calling callback OnConnectionStateChanged, state: CONNECTED",
+                              address);
+    }
   }
 
   void LoadBondedClients() {
@@ -330,7 +363,18 @@ public:
   }
 
   void OnClientDisconnected(const RawAddress& address) override {
-    log::info("Address: {} disconnected from PACS", address);
+    log::info("Address: {} disconnected from ASCS", address);
+    if (com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement()) {
+      auto it = peer_connection_states_.find(address);
+      if (it != peer_connection_states_.end()) {
+        auto& state = it->second;
+        state.ascs_connected = false;
+        state.reported_connected = false;
+        if (!state.pacs_connected) {
+          peer_connection_states_.erase(it);
+        }
+      }
+    }
     callbacks_->OnConnectionStateChanged(address, GattConnectionState::DISCONNECTED);
     event_tracker_->OnEvent(EVT_LOG_TAG, LeAudioEventTracker::EventType::CALLBACK,
                             "[{}] Calling callback OnConnectionStateChanged, state: DISCONNECTED",
@@ -797,6 +841,13 @@ public:
   }
 
 private:
+  struct DeviceConnectionState {
+    bool ascs_connected = false;
+    bool pacs_connected = false;
+    bool reported_connected = false;
+  };
+  std::map<RawAddress, DeviceConnectionState> peer_connection_states_;
+
   le_audio::LeAudioServerCallbacks* callbacks_;
 
   std::shared_ptr<LeAudioServerConfigManager> config_manager_;

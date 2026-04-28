@@ -15,6 +15,7 @@
  */
 
 #include <base/test/bind_test_util.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -342,6 +343,7 @@ TEST_F(LeAudioServerTest, OnClientDisconnected) {
 }
 
 TEST_F(LeAudioServerTest, OnClientConnected_AsPeripheral) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
@@ -356,10 +358,12 @@ TEST_F(LeAudioServerTest, OnClientConnected_AsPeripheral) {
   EXPECT_CALL(mock_callbacks_,
               OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED));
 
+  pacs_callbacks_->OnDeviceConnected(addr);
   ase_manager_callbacks_->OnClientConnected(addr);
 }
 
 TEST_F(LeAudioServerTest, OnClientConnected_AsCentralFails) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
   Initialize();
   RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
 
@@ -373,6 +377,7 @@ TEST_F(LeAudioServerTest, OnClientConnected_AsCentralFails) {
   ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
   EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, _)).Times(0);
 
+  pacs_callbacks_->OnDeviceConnected(addr);
   ase_manager_callbacks_->OnClientConnected(addr);
 }
 
@@ -782,6 +787,153 @@ TEST_F(LeAudioServerTest, RestoreAvailableAudioContexts) {
   EXPECT_CALL(mock_callbacks_, OnRestoreAvailableAudioContexts(addr, sink_context, source_context));
 
   Initialize();
+}
+
+TEST_F(LeAudioServerTest, RendezvousConnectionPattern) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
+
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+
+  Initialize();
+
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillRepeatedly([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+            *p_role = HCI_ROLE_PERIPHERAL;
+            return tBTM_STATUS::BTM_SUCCESS;
+          });
+
+  EXPECT_CALL(*mock_ase_manager_, IsKnownPeerDevice(addr)).WillRepeatedly(Return(true));
+  ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
+
+  // 1. PACS connects alone -> no OnConnectionStateChanged callback
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, _)).Times(0);
+  pacs_callbacks_->OnDeviceConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // Disconnect PACS to test ASCS alone
+  pacs_callbacks_->OnDeviceDisconnected(addr);
+
+  // 2. ASCS connects alone -> no OnConnectionStateChanged callback
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, _)).Times(0);
+  ase_manager_callbacks_->OnClientConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 3. PACS connects while ASCS is connected -> fires GattConnectionState::CONNECTED
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+          .Times(1);
+  pacs_callbacks_->OnDeviceConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 4. ASCS disconnects -> fires GattConnectionState::DISCONNECTED
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientDisconnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(LeAudioServerTest, LegacyConnectionPatternWithoutRendezvous) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(false);
+
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+
+  Initialize();
+
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillOnce([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+            *p_role = HCI_ROLE_PERIPHERAL;
+            return tBTM_STATUS::BTM_SUCCESS;
+          });
+
+  EXPECT_CALL(*mock_ase_manager_, IsKnownPeerDevice(addr)).WillOnce(Return(true));
+  ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
+
+  // Legacy connection fires CONNECTED immediately on ASCS connection without PACS
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(LeAudioServerTest, RendezvousNoDuplicateConnectedOnPacsDropAndRestore) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
+
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+
+  Initialize();
+
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillRepeatedly([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+            *p_role = HCI_ROLE_PERIPHERAL;
+            return tBTM_STATUS::BTM_SUCCESS;
+          });
+
+  EXPECT_CALL(*mock_ase_manager_, IsKnownPeerDevice(addr)).WillRepeatedly(Return(true));
+  ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
+
+  // 1. PACS & ASCS both connect -> fires CONNECTED once
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+          .Times(1);
+  pacs_callbacks_->OnDeviceConnected(addr);
+  ase_manager_callbacks_->OnClientConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 2. PACS disconnects -> no callback is fired
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, _)).Times(0);
+  pacs_callbacks_->OnDeviceDisconnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 3. PACS reconnects -> no duplicate CONNECTED callback is fired
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, _)).Times(0);
+  pacs_callbacks_->OnDeviceConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 4. ASCS disconnects -> fires DISCONNECTED
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientDisconnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(LeAudioServerTest, RendezvousSymmetricOnAscsDropAndRestore) {
+  set_com_android_bluetooth_flags_leaudio_peripheral_api_impl_improvement(true);
+
+  RawAddress addr = std::array<uint8_t, 6>{0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+
+  Initialize();
+
+  EXPECT_CALL(mock_btm_interface_, BTM_GetRole(_, _, _))
+          .WillRepeatedly([](const RawAddress&, tBT_TRANSPORT, tHCI_ROLE* p_role) {
+            *p_role = HCI_ROLE_PERIPHERAL;
+            return tBTM_STATUS::BTM_SUCCESS;
+          });
+
+  EXPECT_CALL(*mock_ase_manager_, IsKnownPeerDevice(addr)).WillRepeatedly(Return(true));
+  ON_CALL(*mock_ascs_, GetConnectionId(addr)).WillByDefault(Return(1));
+
+  // 1. PACS & ASCS both connect -> fires CONNECTED once
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+          .Times(1);
+  pacs_callbacks_->OnDeviceConnected(addr);
+  ase_manager_callbacks_->OnClientConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 2. ASCS disconnects -> fires DISCONNECTED immediately
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientDisconnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 3. ASCS reconnects -> fires CONNECTED again (PACS was still connected)
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::CONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientConnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
+
+  // 4. ASCS disconnects again -> fires DISCONNECTED again
+  EXPECT_CALL(mock_callbacks_, OnConnectionStateChanged(addr, le_audio::GattConnectionState::DISCONNECTED))
+          .Times(1);
+  ase_manager_callbacks_->OnClientDisconnected(addr);
+  testing::Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }
 
 }  // namespace
