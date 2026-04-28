@@ -57,13 +57,12 @@ class ScannerMap(
         isInternal: Boolean = false,
     ) =
         add(
+            type = ScannerApp.Type.Callback(callback),
             userHandle = null,
             source = source,
             workSource = workSource,
-            callback = callback,
             settings = settings,
             filters = filters,
-            pendingIntent = null,
             isInternal = isInternal,
         )
 
@@ -74,24 +73,22 @@ class ScannerMap(
         filters: List<ScanFilter>,
     ) =
         add(
+            type = ScannerApp.Type.PendingIntent(pendingIntent),
             userHandle = UserHandle.getUserHandleForUid(source.uid),
             source = source,
             workSource = null,
-            callback = null,
             settings = settings,
             filters = filters,
-            pendingIntent = pendingIntent,
             isInternal = false,
         )
 
     private fun add(
+        type: ScannerApp.Type,
         userHandle: UserHandle?,
         source: AttributionSource,
         workSource: WorkSource?,
-        callback: IScannerCallback?,
         settings: ScanSettings,
         filters: List<ScanFilter>,
-        pendingIntent: PendingIntent?,
         isInternal: Boolean,
     ): ScannerApp {
         val appScanStats =
@@ -112,15 +109,14 @@ class ScannerMap(
             }
         val app =
             ScannerApp(
+                type,
                 appScanStats,
                 UUID.randomUUID(),
                 userHandle,
                 source.getLastAttributionTag(),
-                callback,
                 settings,
                 filters,
                 source,
-                pendingIntent,
                 isInternal,
             )
         apps.add(app)
@@ -164,10 +160,13 @@ class ScannerMap(
     fun getById(id: Int) = findBy("ID=$id") { it.scannerId == id }
 
     fun getByCallback(callback: IScannerCallback) =
-        findBy("callback=$callback") { it.callback?.asBinder() == callback.asBinder() }
+        findBy("callback=$callback") {
+            it.type is ScannerApp.Type.Callback &&
+                it.type.callback.asBinder() == callback.asBinder()
+        }
 
     fun getByPendingIntent(pendingIntent: PendingIntent) = apps.firstOrNull {
-        it.pendingIntent == pendingIntent
+        it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
     }
 
     private fun findBy(criteria: String, predicate: (ScannerApp) -> Boolean): ScannerApp? {

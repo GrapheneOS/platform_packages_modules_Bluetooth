@@ -436,7 +436,10 @@ constructor(
     }
 
     private fun configureTimeout(client: ScanClient) {
-        if (scanThrottler.isScanAllowanceThrottlingEnabled() && client.app.callback == null) {
+        if (
+            scanThrottler.isScanAllowanceThrottlingEnabled() &&
+                client.app.type is ScannerApp.Type.PendingIntent
+        ) {
             // Skip scan time out for PI scan when allowance based throttling is enabled
             return
         }
@@ -1233,7 +1236,10 @@ constructor(
     }
 
     private fun regularScanTimeout(client: ScanClient) {
-        if (scanThrottler.isScanAllowanceThrottlingEnabled() && client.app.callback == null) {
+        if (
+            scanThrottler.isScanAllowanceThrottlingEnabled() &&
+                client.app.type is ScannerApp.Type.PendingIntent
+        ) {
             // skip scan timeout for PI scan when allowance based throttling is enabled
             return
         }

@@ -3385,7 +3385,12 @@ class ScanManagerTest {
                     doReturn(uid).whenever(it).uid
                     doReturn(filters).whenever(it).filters
                     doReturn(appScanStatsPar).whenever(it).appScanStats
-                    doReturn(callback).whenever(it).callback
+                    if (callback != null) {
+                        doReturn(ScannerApp.Type.Callback(callback)).whenever(it).type
+                    } else {
+                        val intent = mock<PendingIntent>()
+                        doReturn(ScannerApp.Type.PendingIntent(intent)).whenever(it).type
+                    }
                 },
                 settings,
                 mock<UserHandle>(),

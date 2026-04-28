@@ -479,16 +479,11 @@ constructor(
 
             try {
                 app.appScanStats.addResults(client.scannerId, 1, isBatch = false)
-                if (app.callback != null) {
-                    app.callback.onScanResult(result)
-                } else {
-                    Log.v(TAG, "Callback null for $client; Send results by pendingIntent")
+                if (app.type is ScannerApp.Type.Callback) {
+                    app.type.callback.onScanResult(result)
+                } else if (app.type is ScannerApp.Type.PendingIntent) {
                     val results = listOf(result)
-                    sendResultsByPendingIntent(
-                        app.pendingIntent!!,
-                        results,
-                        CALLBACK_TYPE_ALL_MATCHES,
-                    )
+                    sendResultsByPendingIntent(app.type.intent, results, CALLBACK_TYPE_ALL_MATCHES)
                 }
             } catch (e: Exception) {
                 when (e) {
@@ -576,17 +571,19 @@ constructor(
         if (status != ScanCallback.NO_ERROR) {
             Log.e(TAG, "$header: Removing awaiting registration $app")
             scannerMap.removeAwaitingRegistration(uuid)
-            callbackToApp(app.callback) { cb: IScannerCallback ->
-                cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
+            if (app.type is ScannerApp.Type.Callback) {
+                callbackToApp(app.type.callback) { cb: IScannerCallback ->
+                    cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
+                }
             }
             unregisterScanner(scannerId)
             return
         }
         Log.d(TAG, header)
         app.scannerId = scannerId
-        // If app is callback based, setup a death recipient and start scan.
+        // If app is callback based, set up a death recipient and start scan.
         // Otherwise, if PendingIntent based, start the scan directly.
-        if (app.callback != null) {
+        if (app.type is ScannerApp.Type.Callback) {
             val message = "Unregister $scannerId for $app"
             val onDeathAction = Runnable { doOnScanThread { onDeadScanClient(scannerId) } }
             app.linkToDeath(ActionOnDeathRecipient(TAG, message, onDeathAction))
@@ -595,7 +592,7 @@ constructor(
             } else {
                 startScan(app)
             }
-        } else {
+        } else if (app.type is ScannerApp.Type.PendingIntent) {
             dispatchPendingIntentStartScan(app)
         }
     }
@@ -700,16 +697,15 @@ constructor(
                 return
             }
 
-            if (app.callback != null) {
-                callbackToApp(app.callback) { cb: IScannerCallback ->
+            if (app.type is ScannerApp.Type.Callback) {
+                callbackToApp(app.type.callback) { cb: IScannerCallback ->
                     cb.onBatchScanResults(permittedResults)
                 }
                 scanManager.batchScanResultDelivered()
-            } else {
-                // PendingIntent based
+            } else if (app.type is ScannerApp.Type.PendingIntent) {
                 try {
                     sendResultsByPendingIntent(
-                        app.pendingIntent!!,
+                        app.type.intent,
                         permittedResults,
                         CALLBACK_TYPE_ALL_MATCHES,
                     )
@@ -754,18 +750,18 @@ constructor(
         }
         try {
             app.appScanStats.addResults(client.scannerId, results.size, isBatch = true)
-            if (app.callback != null) {
+            if (app.type is ScannerApp.Type.Callback) {
                 if (ScanUtil.isAutoBatchScanClientEnabled(client)) {
                     Log.d(TAG, "sendBatchScanResults() to onScanResult() for $client")
                     for (result in results) {
-                        app.callback.onScanResult(result)
+                        app.type.callback.onScanResult(result)
                     }
                 } else {
                     Log.d(TAG, "sendBatchScanResults() to onBatchScanResults() for $client")
-                    app.callback.onBatchScanResults(results)
+                    app.type.callback.onBatchScanResults(results)
                 }
-            } else {
-                sendResultsByPendingIntent(app.pendingIntent!!, results, CALLBACK_TYPE_ALL_MATCHES)
+            } else if (app.type is ScannerApp.Type.PendingIntent) {
+                sendResultsByPendingIntent(app.type.intent, results, CALLBACK_TYPE_ALL_MATCHES)
             }
         } catch (e: Exception) {
             when (e) {
@@ -818,13 +814,13 @@ constructor(
                     advertiserState == ADVT_STATE_ONFOUND &&
                         (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
                 ) {
-                    if (app.callback != null) {
-                        callbackToApp(app.callback) { cb: IScannerCallback ->
+                    if (app.type is ScannerApp.Type.Callback) {
+                        callbackToApp(app.type.callback) { cb: IScannerCallback ->
                             cb.onFoundOrLost(true, result)
                         }
-                    } else {
+                    } else if (app.type is ScannerApp.Type.PendingIntent) {
                         sendResultByPendingIntent(
-                            app.pendingIntent!!,
+                            app.type.intent,
                             result,
                             CALLBACK_TYPE_FIRST_MATCH,
                             client,
@@ -834,13 +830,13 @@ constructor(
                     advertiserState == ADVT_STATE_ONLOST &&
                         (settings.callbackType and CALLBACK_TYPE_MATCH_LOST) != 0
                 ) {
-                    if (app.callback != null) {
-                        callbackToApp(app.callback) { cb: IScannerCallback ->
+                    if (app.type is ScannerApp.Type.Callback) {
+                        callbackToApp(app.type.callback) { cb: IScannerCallback ->
                             cb.onFoundOrLost(false, result)
                         }
-                    } else {
+                    } else if (app.type is ScannerApp.Type.PendingIntent) {
                         sendResultByPendingIntent(
-                            app.pendingIntent!!,
+                            app.type.intent,
                             result,
                             CALLBACK_TYPE_MATCH_LOST,
                             client,
@@ -866,11 +862,11 @@ constructor(
             Log.e(TAG, "${header}App not found for scannerId=$scannerId")
             return
         }
-        if (app.callback != null) {
-            callbackToApp(app.callback) { cb: IScannerCallback -> cb.onError(errorCode) }
-        } else {
+        if (app.type is ScannerApp.Type.Callback) {
+            callbackToApp(app.type.callback) { cb: IScannerCallback -> cb.onError(errorCode) }
+        } else if (app.type is ScannerApp.Type.PendingIntent) {
             try {
-                sendErrorByPendingIntent(app.pendingIntent!!, errorCode)
+                sendErrorByPendingIntent(app.type.intent, errorCode)
             } catch (e: PendingIntent.CanceledException) {
                 Log.e(TAG, "${header}Error sending error code via PendingIntent: $e")
                 onDeadScanClient(scannerId)
@@ -1076,7 +1072,7 @@ constructor(
             client.settings,
             client.filters,
             client.isFiltered,
-            app.callback != null,
+            app.type is ScannerApp.Type.Callback,
             client.scannerId,
             app.attributionTag,
         )

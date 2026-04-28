@@ -111,9 +111,9 @@ class ScannerMapTest {
         val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
         app.scannerId = SCANNER_ID
 
-        val scannerMapById = scannerMap.getById(SCANNER_ID)
-        assertThat(scannerMapById?.name).isEqualTo(APP_NAME)
-        assertThat(scannerMapById?.callback).isEqualTo(scannerCallback)
+        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
+        assertThat((scannerMap.getById(SCANNER_ID)?.type as ScannerApp.Type.Callback).callback)
+            .isEqualTo(scannerCallback)
         assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
         assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
     }

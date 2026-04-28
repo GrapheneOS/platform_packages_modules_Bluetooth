@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.le_scan
 
-import android.app.PendingIntent
 import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
@@ -31,15 +30,14 @@ import java.util.UUID
 private const val TAG = ScanUtil.TAG_PREFIX + "ScannerApp"
 
 class ScannerApp(
+    val type: Type,
     val appScanStats: AppScanStats,
     val uuid: UUID,
     val userHandle: UserHandle?, // User handle of the scanning app
     val attributionTag: String?, // Final attribution tag in chain
-    val callback: IScannerCallback?,
     val settings: ScanSettings,
     val filters: List<ScanFilter>,
     val source: AttributionSource,
-    val pendingIntent: PendingIntent?,
     val isInternal: Boolean,
 ) {
     var scannerId = 0
@@ -56,31 +54,36 @@ class ScannerApp(
     val pid = appScanStats.pid
     val name = appScanStats.name
 
+    sealed class Type {
+        class Callback(val callback: IScannerCallback) : Type()
+
+        class PendingIntent(val intent: android.app.PendingIntent) : Type()
+    }
+
     override fun toString() = "ScannerApp(uid=$uid, name=$name, scannerId=$scannerId)"
 
     fun linkToDeath(recipient: ActionOnDeathRecipient) {
-        callback?.let { cb ->
-            try {
-                cb.asBinder().linkToDeath(recipient, 0)
-                deathRecipient = recipient
-            } catch (_: RemoteException) {
-                Log.e(TAG, "Failed to linkToDeath for $this with scannerId=$scannerId")
-                cleanup()
-            }
+        val callback = (type as? Type.Callback)?.callback ?: return
+        try {
+            callback.asBinder().linkToDeath(recipient, 0)
+            deathRecipient = recipient
+        } catch (_: RemoteException) {
+            Log.e(TAG, "Failed to linkToDeath for $this with scannerId=$scannerId")
+            cleanup()
         }
     }
 
     /** Unlink death recipient */
     fun cleanup() {
-        deathRecipient?.let { recipient ->
-            callback?.let { cb ->
-                try {
-                    cb.asBinder().unlinkToDeath(recipient, 0)
-                } catch (_: NoSuchElementException) {
-                    Log.e(TAG, "Failed to unlinkToDeath for $this with scannerId=$scannerId")
-                }
+        val recipient = deathRecipient ?: return
+        (type as? Type.Callback)?.callback?.asBinder()?.let { binder ->
+            try {
+                binder.unlinkToDeath(recipient, 0)
+            } catch (_: NoSuchElementException) {
+                Log.e(TAG, "Failed to unlinkToDeath for $this with scannerId=$scannerId")
             }
         }
+        deathRecipient = null
         appScanStats.isRegistered = false
     }
 }
