@@ -156,6 +156,7 @@ java_defaults {
             "-Xep:AttemptedNegativeZero:ERROR",
             "-Xep:BadImport:ERROR",
             "-Xep:BadInstanceof:ERROR",
+            "-Xep:BuilderReturnThis:ERROR",
             "-Xep:CatchAndPrintStackTrace:ERROR",
             "-Xep:CatchFail:ERROR",
             "-Xep:CatchingUnchecked:ERROR",
