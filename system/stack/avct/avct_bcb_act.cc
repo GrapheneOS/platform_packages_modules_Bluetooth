@@ -297,7 +297,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       p_ccb->p_bcb = nullptr;
       if (p_ccb->p_lcb == nullptr) {
-        avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
+        avct_ccb_dealloc(p_ccb);
       }
       (*p_cback)(idx, event, p_data->result, &p_bcb->peer_addr);
     }

@@ -70,29 +70,21 @@ tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc) {
  *
  * Function         avct_ccb_dealloc
  *
- * Description      Deallocate a connection control block and call application
- *                  callback.
- *
+ * Description      Deallocate a connection control block
  *
  * Returns          void.
  *
  ******************************************************************************/
-void avct_ccb_dealloc(tAVCT_CCB* p_ccb, uint8_t event, uint16_t result, const RawAddress* bd_addr) {
-  tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
-
+void avct_ccb_dealloc(tAVCT_CCB* p_ccb) {
   log::verbose("Deallocating idx:{}", avct_ccb_to_idx(p_ccb));
 
   if (p_ccb->p_bcb == nullptr) {
     memset(p_ccb, 0, sizeof(tAVCT_CCB));
   } else {
-    /* control channel is down, but the browsing channel is still connected 0
-     * disconnect it now */
+    // control channel is down, but the browsing channel is still connected
+    // so disconnect it now
     avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_UNBIND_EVT, (tAVCT_LCB_EVT*)&p_ccb);
     p_ccb->p_lcb = nullptr;
-  }
-
-  if (event != AVCT_NO_EVT) {
-    (*p_cback)(avct_ccb_to_idx(p_ccb), event, result, bd_addr);
   }
 }
 

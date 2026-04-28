@@ -74,9 +74,6 @@ inline std::string avct_ch_state_text(const int& state) {
   RETURN_UNKNOWN_TYPE_STRING(int, state);
 }
 
-/* "no event" indicator used by ccb dealloc */
-#define AVCT_NO_EVT 0xFF
-
 /*****************************************************************************
  * data types
  ****************************************************************************/
@@ -190,7 +187,7 @@ extern const uint8_t avct_lcb_pkt_type_len[];
 
 /* CCB function declarations */
 tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc);
-void avct_ccb_dealloc(tAVCT_CCB* p_ccb, uint8_t event, uint16_t result, const RawAddress* bd_addr);
+void avct_ccb_dealloc(tAVCT_CCB* p_ccb);
 uint8_t avct_ccb_to_idx(tAVCT_CCB* p_ccb);
 tAVCT_CCB* avct_ccb_by_idx(uint8_t idx);
 

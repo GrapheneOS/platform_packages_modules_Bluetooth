@@ -212,7 +212,11 @@ void avct_lcb_chnl_open(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_lcb_unbind_disc(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
-  avct_ccb_dealloc(p_data->p_ccb, AVCT_DISCONNECT_CFM_EVT, 0, nullptr);
+  tAVCT_CCB* p_ccb = p_data->p_ccb;
+  tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
+  uint8_t idx = avct_ccb_to_idx(p_ccb);
+  avct_ccb_dealloc(p_ccb);
+  (*p_cback)(idx, AVCT_DISCONNECT_CFM_EVT, 0, nullptr);
 }
 
 /*******************************************************************************
@@ -336,7 +340,9 @@ void avct_lcb_open_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
 
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      avct_ccb_dealloc(p_ccb, AVCT_CONNECT_CFM_EVT, p_data->result, &p_lcb->peer_addr);
+      tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
+      avct_ccb_dealloc(p_ccb);
+      (*p_cback)(i, AVCT_CONNECT_CFM_EVT, p_data->result, &p_lcb->peer_addr);
       DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
     }
   }
@@ -358,12 +364,13 @@ void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
 
   for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
+      tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
-        avct_ccb_dealloc(p_ccb, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
+        avct_ccb_dealloc(p_ccb);
       } else {
         p_ccb->p_lcb = nullptr;
-        (*p_ccb->cc.p_ctrl_cback)(i, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
       }
+      (*p_cback)(i, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
     }
   }
 }
@@ -394,12 +401,13 @@ void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
         event = AVCT_DISCONNECT_IND_EVT;
       }
 
+      tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
-        avct_ccb_dealloc(p_ccb, event, p_data->result, &p_lcb->peer_addr);
+        avct_ccb_dealloc(p_ccb);
       } else {
         p_ccb->p_lcb = nullptr;
-        (*p_ccb->cc.p_ctrl_cback)(i, event, p_data->result, &p_lcb->peer_addr);
       }
+      (*p_cback)(i, event, p_data->result, &p_lcb->peer_addr);
     }
   }
 }
@@ -469,7 +477,11 @@ void avct_lcb_chnl_disc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_lcb_bind_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
-  avct_ccb_dealloc(p_data->p_ccb, AVCT_CONNECT_CFM_EVT, AVCT_RESULT_FAIL, nullptr);
+  tAVCT_CCB* p_ccb = p_data->p_ccb;
+  tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
+  uint8_t idx = avct_ccb_to_idx(p_ccb);
+  avct_ccb_dealloc(p_ccb);
+  (*p_cback)(idx, AVCT_CONNECT_CFM_EVT, AVCT_RESULT_FAIL, nullptr);
   DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
 }
 

@@ -167,12 +167,12 @@ uint16_t AVCT_CreateConn(uint8_t* p_handle, tAVCT_CC* p_cc, const RawAddress& pe
     p_lcb = avct_lcb_alloc(peer_addr);
     if (p_lcb == nullptr) {
       /* no link resources; free ccb as well */
-      avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
+      avct_ccb_dealloc(p_ccb);
       return AVCT_NO_RESOURCES;
     }
   } else if (avct_lcb_has_pid(p_lcb, p_cc->pid)) {
     /* check if PID already in use */
-    avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
+    avct_ccb_dealloc(p_ccb);
     return AVCT_PID_IN_USE;
   }
 
@@ -211,7 +211,7 @@ uint16_t AVCT_RemoveConn(uint8_t handle) {
 
   /* if connection not bound to lcb, dealloc */
   if (p_ccb->p_lcb == nullptr) {
-    avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
+    avct_ccb_dealloc(p_ccb);
   } else {
     /* send unbind event to lcb */
     tAVCT_LCB_EVT avct_lcb_evt = {
