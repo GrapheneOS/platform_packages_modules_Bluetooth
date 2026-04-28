@@ -545,3 +545,27 @@ TEST_F(LeAudioClientAudioTest, testAudioHalClientResume) {
 
   audio_source_instance_->Stop();
 }
+
+// Verifies that metadata updates from the HAL are correctly forwarded to the client callbacks
+TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkMetadataUpdate) {
+  ASSERT_TRUE(AcquireLeAudioSinkHalClient());
+  ASSERT_TRUE(audio_sink_instance_->Start(default_codec_conf, &mock_hal_source_event_receiver_));
+
+  ASSERT_NE(source_audio_hal_stream_cb.on_sink_metadata_update_, nullptr);
+
+  EXPECT_CALL(mock_hal_source_event_receiver_, OnAudioMetadataUpdate(_)).Times(1);
+  sink_metadata_v7_t metadata = {};
+  ASSERT_TRUE(source_audio_hal_stream_cb.on_sink_metadata_update_(metadata));
+
+  audio_sink_instance_->Stop();
+}
+
+// Verifies that AcquireBroadcast successfully acquires a broadcast sink
+TEST_F(LeAudioClientAudioTest, testLeAudioClientAudioSinkAcquireBroadcast) {
+  EXPECT_CALL(mock_client_interface_, GetSource(_, _, true));
+  auto broadcast_sink = LeAudioSinkAudioHalClient::AcquireBroadcast();
+  ASSERT_NE(broadcast_sink, nullptr);
+
+  EXPECT_CALL(mock_hal_interface_audio_source_, Cleanup());
+  broadcast_sink.reset();
+}
