@@ -1789,6 +1789,7 @@ static void bta_jv_port_mgmt_sr_cback(const tPORT_RESULT code, uint8_t port_hand
               p_cb->p_cback(BTA_JV_RFCOMM_SRV_OPEN_EVT, &evt_data, rfcomm_slot_id);
       if (p_pcb_new_listen->rfcomm_slot_id == 0) {
         log::error("p_pcb_new_listen->rfcomm_slot_id={}", p_pcb_new_listen->rfcomm_slot_id);
+        bta_jv_free_rfc_cb(p_cb, p_pcb_new_listen);
       } else {
         log::verbose("curr_sess={}, max_sess={}", p_cb->curr_sess, p_cb->max_sess);
         failed = false;
