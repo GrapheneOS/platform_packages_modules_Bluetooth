@@ -879,7 +879,7 @@ public class MediaPlayerList {
             return;
         }
 
-        if (mAudioPlaybackIsActive) {
+        if (mAudioPlaybackIsActive && mCurrMediaData != null) {
             data.state = mCurrMediaData.state;
             Log.d(TAG, "setActivePlayer mAudioPlaybackIsActive=true, state=" + data.state);
         }
