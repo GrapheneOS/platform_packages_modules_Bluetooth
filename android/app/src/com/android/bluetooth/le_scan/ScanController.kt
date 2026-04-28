@@ -205,10 +205,9 @@ constructor(
     }
 
     /** Notify Scan manager of bluetooth profile connection state changes */
-    fun notifyProfileConnectionStateChange(profile: Int, fromState: Int, toState: Int) =
-        enforceThread {
-            scanManager.profileConnectionStateChanged(profile, fromState, toState)
-        }
+    fun notifyProfileConnectionStateChange(profile: Int, from: Int, to: Int) = enforceThread {
+        scanManager.profileConnectionStateChanged(profile, from, to)
+    }
 
     fun getBinder(): IBinder = binder
 
@@ -264,22 +263,6 @@ constructor(
             }
         }
     }
-
-    @Suppress("ArrayInDataClass")
-    data class DeferredScanResult(
-        val eventType: Int,
-        val addressType: Int,
-        val address: String,
-        val primaryPhy: Int,
-        val secondaryPhy: Int,
-        val advertisingSid: Int,
-        val txPower: Int,
-        val rssi: Int,
-        val periodicAdvInt: Int,
-        val advData: ByteArray,
-        val originalAddress: String,
-        val timestampMs: Long,
-    )
 
     /** Callback method for a scan result. */
     fun onScanResult(
