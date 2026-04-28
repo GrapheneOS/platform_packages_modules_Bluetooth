@@ -667,13 +667,11 @@ constructor(
      * Services and Apps are assumed to be in the foreground by default unless it changes to the
      * background triggering onUidImportance().
      */
-    fun isAppForeground(client: ScanClient) = isAppForeground(client.appUid)
-
-    private fun isAppForeground(uid: Int): Boolean {
-        if (uidImportanceMap.indexOfKey(uid) < 0) {
+    fun isAppForeground(client: ScanClient): Boolean {
+        if (uidImportanceMap.indexOfKey(client.appUid) < 0) {
             return DEFAULT_UID_IS_FOREGROUND
         }
-        return uidImportanceMap.get(uid) <= IMPORTANCE_FOREGROUND_SERVICE
+        return uidImportanceMap.get(client.appUid) <= IMPORTANCE_FOREGROUND_SERVICE
     }
 
     fun isAppForegroundUi(client: ScanClient): Boolean {
