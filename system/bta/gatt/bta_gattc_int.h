@@ -381,8 +381,6 @@ void bta_gattc_server_disconnected(tBTA_GATTC_SERV* p_srcb);
 tBTA_GATTC_CLCB* bta_gattc_find_alloc_clcb(AppId app_id, const RawAddress& remote_bda,
                                            tBT_TRANSPORT transport);
 
-int bta_gattc_cl_get_reported_mtu(uint8_t app_id);
-void bta_gattc_cl_set_reported_mtu(uint8_t app_id, int mtu);
 tBTA_GATTC_RCB* bta_gattc_cl_get_regcb(uint8_t app_id);
 tBTA_GATTC_SERV* bta_gattc_find_srcb(const RawAddress& bda);
 tBTA_GATTC_SERV* bta_gattc_srcb_alloc(const RawAddress& bda);

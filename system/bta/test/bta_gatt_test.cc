@@ -26,6 +26,7 @@
 #include "common/message_loop_thread.h"
 #include "osi/include/allocator.h"
 #include "stack/gatt/gatt_int.h"
+#include "stack/include/gatt_api.h"
 #include "test/common/mock_functions.h"
 
 namespace param {
@@ -284,4 +285,158 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
   ASSERT_EQ(GATT_ERROR, param::bta_gatt_read_complete_callback.status);
+}
+
+TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_multi_device) {
+  // Access the global control block
+  extern tBTA_GATTC_CB bta_gattc_cb;
+
+  // Ensure the set is clear before we start
+  bta_gattc_cb.clcb_set.clear();
+
+  // 1. Setup mock server control blocks (representing different devices)
+  tBTA_GATTC_SERV srcb1;
+  tBTA_GATTC_SERV srcb2;
+
+  // Local RCB with callback
+  tBTA_GATTC_RCB local_rcb = {
+          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t /*mtu*/) {
+            param::bta_gatt_configure_mtu_complete_callback.conn_id = conn_id;
+            param::bta_gatt_configure_mtu_complete_callback.status = status;
+          }}};
+
+  // 2. Setup two client control blocks for different devices
+  auto clcb1 = std::make_unique<tBTA_GATTC_CLCB>();
+  clcb1->in_use = true;
+  clcb1->bta_conn_id = 1;  // Unique connection ID
+  clcb1->p_rcb = &local_rcb;
+  clcb1->p_srcb = &srcb1;                       // Associated with device 1
+  clcb1->reported_mtu = GATT_DEF_BLE_MTU_SIZE;  // Default MTU
+
+  auto clcb2 = std::make_unique<tBTA_GATTC_CLCB>();
+  clcb2->in_use = true;
+  clcb2->bta_conn_id = 2;  // Unique connection ID
+  clcb2->p_rcb = &local_rcb;
+  clcb2->p_srcb = &srcb2;  // Associated with device 2 (different device)
+  clcb2->reported_mtu = GATT_DEF_BLE_MTU_SIZE;
+
+  // Add them to the global set
+  bta_gattc_cb.clcb_set.emplace(std::move(clcb1));
+  bta_gattc_cb.clcb_set.emplace(std::move(clcb2));
+
+  // 3. Setup the triggering CLCB (acting as the one that initiated or is reference)
+  tBTA_GATTC_CLCB trigger_clcb{};
+  trigger_clcb.p_q_cmd = nullptr;  // Must be NULL to hit the modified code path
+  trigger_clcb.p_srcb = &srcb1;    // Matches device 1
+
+  // 4. Prepare the completion data
+  tGATT_CL_COMPLETE p_cmpl = {
+          .mtu = GATT_MAX_MTU_SIZE,  // New configured MTU
+  };
+  tBTA_GATTC_DATA data = {
+          .op_cmpl =
+                  {
+                          .op_code = GATTC_OPTYPE_CONFIG,
+                          .status = GATT_SUCCESS,
+                          .p_cmpl = &p_cmpl,
+                  },
+  };
+
+  // Clear callback parameter recording
+  param::bta_gatt_configure_mtu_complete_callback = {};
+
+  // 5. Call the function under test
+  bta_gattc_op_cmpl(&trigger_clcb, &data);
+
+  // 6. Verification
+
+  // Verify that client 1 (conn_id 1) was notified
+  ASSERT_EQ(1, param::bta_gatt_configure_mtu_complete_callback.conn_id);
+  ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_configure_mtu_complete_callback.status);
+
+  // Verify that client 2 (conn_id 2) was NOT notified and its reported_mtu is unchanged
+  for (const auto& clcb : bta_gattc_cb.clcb_set) {
+    if (clcb->bta_conn_id == 2) {
+      ASSERT_EQ(GATT_DEF_BLE_MTU_SIZE, clcb->reported_mtu);  // Should remain default
+    }
+  }
+
+  // Cleanup
+  bta_gattc_cb.clcb_set.clear();
+}
+
+TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
+  // Access the global control block
+  extern tBTA_GATTC_CB bta_gattc_cb;
+
+  // Ensure the set is clear before we start
+  bta_gattc_cb.clcb_set.clear();
+
+  // 1. Setup mock server control block
+  tBTA_GATTC_SERV srcb1;
+
+  // Local RCB with callback
+  tBTA_GATTC_RCB local_rcb = {
+          .cback = {.p_cfg_mtu_cb = [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t /*mtu*/) {
+            param::bta_gatt_configure_mtu_complete_callback.conn_id = conn_id;
+            param::bta_gatt_configure_mtu_complete_callback.status = status;
+          }}};
+
+  // 2. Setup a CLCB with a non-MTU command queued
+  auto clcb_with_read = std::make_unique<tBTA_GATTC_CLCB>();
+  clcb_with_read->in_use = true;
+  clcb_with_read->bta_conn_id = 1;
+  clcb_with_read->p_rcb = &local_rcb;
+  clcb_with_read->p_srcb = &srcb1;
+  // Set the MTU for this CLCB to something different than the completion MTU
+  clcb_with_read->reported_mtu = GATT_DEF_BLE_MTU_SIZE;
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_read = {.hdr = {.event = BTA_GATTC_API_READ_EVT}};
+  clcb_with_read->p_q_cmd = command_queue;
+
+  bta_gattc_cb.clcb_set.emplace(std::move(clcb_with_read));
+
+  // 3. Setup the triggering CLCB (for the same device, but no command queued)
+  tBTA_GATTC_CLCB trigger_clcb{};
+  trigger_clcb.p_q_cmd = nullptr;  // Essential for hitting the loop
+  trigger_clcb.p_srcb = &srcb1;
+  trigger_clcb.in_use = true;
+  trigger_clcb.bta_conn_id = 2;  // Different connection ID
+  trigger_clcb.p_rcb = &local_rcb;
+
+  // 4. Prepare the completion data
+  tGATT_CL_COMPLETE p_cmpl = {.mtu = GATT_MAX_MTU_SIZE};
+  tBTA_GATTC_DATA data = {.op_cmpl = {
+                                  .op_code = GATTC_OPTYPE_CONFIG,
+                                  .status = GATT_SUCCESS,
+                                  .p_cmpl = &p_cmpl,
+                          }};
+
+  // Clear callback parameter recording
+  param::bta_gatt_configure_mtu_complete_callback = {};
+
+  // 5. Call the function under test with the triggering CLCB
+  bta_gattc_op_cmpl(&trigger_clcb, &data);
+
+  // 6. Verification
+
+  // The queued read command in the first CLCB should still be there
+  tBTA_GATTC_CLCB* tested_clcb = nullptr;
+  for (const auto& clcb : bta_gattc_cb.clcb_set) {
+    if (clcb->bta_conn_id == 1) {
+      tested_clcb = clcb.get();
+      break;
+    }
+  }
+  ASSERT_NE(nullptr, tested_clcb);
+  ASSERT_NE(nullptr, tested_clcb->p_q_cmd);
+  ASSERT_EQ(BTA_GATTC_API_READ_EVT, tested_clcb->p_q_cmd->hdr.event);
+
+  // MTU callback SHOULD have been called for conn_id 1, as the MTU changed.
+  ASSERT_EQ(1, param::bta_gatt_configure_mtu_complete_callback.conn_id);
+  ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_configure_mtu_complete_callback.status);
+
+  // Cleanup
+  osi_free(command_queue);
+  bta_gattc_cb.clcb_set.clear();
 }

@@ -738,7 +738,7 @@ static void bta_gattc_exec_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMP
 /** configure MTU operation complete */
 static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_CMPL* p_data) {
   p_clcb->status = p_data->status;
-  if (p_clcb->p_q_cmd) {
+  if (p_clcb->p_q_cmd && p_clcb->p_q_cmd->hdr.event == BTA_GATTC_API_CFG_MTU_EVT) {
     GATT_CONFIGURE_MTU_OP_CB cb = p_clcb->p_q_cmd->api_mtu.mtu_cb;
     void* my_cb_data = p_clcb->p_q_cmd->api_mtu.mtu_cb_data;
 
@@ -781,12 +781,15 @@ void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
             if (clcb.get()->in_use == false) {
               continue;
             }
-            int reported_mtu = bta_gattc_cl_get_reported_mtu(clcb.get()->p_rcb->app_id);
-            if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != reported_mtu) {
+            if (clcb.get()->p_srcb != p_clcb->p_srcb) {
+              continue;
+            }
+            if (p_data->op_cmpl.p_cmpl && p_data->op_cmpl.p_cmpl->mtu != clcb.get()->reported_mtu) {
               bta_gattc_cfg_mtu_cmpl(clcb.get(), &p_data->op_cmpl);
-              bta_gattc_cl_set_reported_mtu(clcb.get()->p_rcb->app_id, p_data->op_cmpl.p_cmpl->mtu);
+              clcb.get()->reported_mtu = p_data->op_cmpl.p_cmpl->mtu;
             } else {
-              log::debug("skip reporting mtu, as it is same as before");
+              log::debug("reported_mtu is same as before app_id : {}, reported_mtu: {}",
+                clcb.get()->p_rcb->app_id, clcb.get()->reported_mtu);
             }
           }
         }

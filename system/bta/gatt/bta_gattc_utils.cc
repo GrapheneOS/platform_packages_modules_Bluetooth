@@ -50,45 +50,6 @@ static uint8_t ble_acceptlist_size() {
 
 /*******************************************************************************
  *
- * Function         bta_gattc_cl_get_reported_mtu
- *
- * Description      get reported mtu for given client interface.
- *
- * Returns          reported mtu value
- *
- ******************************************************************************/
-int bta_gattc_cl_get_reported_mtu(uint8_t app_id) {
-  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->in_use && p_clcb->p_rcb->app_id == app_id) {
-      log::verbose("reurning app_id = {}, reported_mtu = {}", app_id, p_clcb.get()->reported_mtu);
-      return p_clcb.get()->reported_mtu;
-    }
-  }
-  log::warn("No clcb entry for this app_id = {}", app_id);
-  return 0;
-}
-
-/*******************************************************************************
- *
- * Function         bta_gattc_cl_set_reported_mtu
- *
- * Description      set reported mtu for given client interface.
- *
- ******************************************************************************/
-void bta_gattc_cl_set_reported_mtu(uint8_t app_id, int mtu) {
-  for (auto& p_clcb : bta_gattc_cb.clcb_set) {
-    if (p_clcb->in_use && p_clcb->p_rcb->app_id == app_id) {
-      log::verbose("setting app_id = {}, reported_mtu = {}", app_id, mtu);
-      p_clcb.get()->reported_mtu = mtu;
-      return;
-    }
-  }
-  log::warn("error setting the reported mtu for app_id = {}", app_id);
-  return;
-}
-
-/*******************************************************************************
- *
  * Function         bta_gattc_cl_get_regcb
  *
  * Description      get registration control block by client interface.
