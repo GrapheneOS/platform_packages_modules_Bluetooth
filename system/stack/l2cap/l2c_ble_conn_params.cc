@@ -265,7 +265,7 @@ void L2CA_LockBleConnParamsForLeAudioSubrate(const RawAddress& rem_bda, bool loc
 }
 
 static bool l2c_enable_update_ble_conn_params(tL2C_LCB* p_lcb, bool enable) {
-  log::debug("{} enable {} current upd state 0x{:02x}", p_lcb->remote_bd_addr, enable,
+  log::verbose("{} enable {} current upd state 0x{:02x}", p_lcb->remote_bd_addr, enable,
              p_lcb->conn_update_mask);
 
   if (enable) {

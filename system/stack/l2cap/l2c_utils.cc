@@ -451,7 +451,7 @@ void l2cu_send_peer_connect_rsp(tL2C_CCB* p_ccb, tL2CAP_CONN result, uint16_t st
   if (result == tL2CAP_CONN::L2CAP_CONN_PENDING) {
     /* if we already sent pending response */
     if (p_ccb->flags & CCB_FLAG_SENT_PENDING) {
-      log::debug("Already sent connection pending, not sending again");
+      log::warn("Already sent connection pending, not sending again");
       return;
     } else {
       p_ccb->flags |= CCB_FLAG_SENT_PENDING;
@@ -1354,7 +1354,7 @@ void l2cu_change_pri_ccb(tL2C_CCB* p_ccb, tL2CAP_CHNL_PRIORITY priority) {
  *
  ******************************************************************************/
 tL2C_CCB* l2cu_allocate_ccb(tL2C_LCB* p_lcb, uint16_t cid, bool is_eatt) {
-  log::debug("is_dynamic = {}, cid 0x{:04x}", p_lcb != nullptr, cid);
+  log::verbose("is_dynamic = {}, cid 0x{:04x}", p_lcb != nullptr, cid);
   if (!l2cb.p_free_ccb_first) {
     log::error("First free ccb is null for cid 0x{:04x}", cid);
     return nullptr;
@@ -1507,7 +1507,7 @@ bool l2cu_start_post_bond_timer(uint16_t handle) {
 
   /* Only start timer if no control blocks allocated */
   if (p_lcb->ccb_queue.p_first_ccb != nullptr) {
-    log::debug("Unable to start post bond timer with existing dynamic channels");
+    log::warn("Unable to start post bond timer with existing dynamic channels");
     return false;
   }
 
@@ -1526,12 +1526,12 @@ bool l2cu_start_post_bond_timer(uint16_t handle) {
         timeout_ms = L2CAP_LINK_DISCONNECT_TIMEOUT_MS;
       }
       alarm_set_on_mloop(p_lcb->l2c_lcb_timer, timeout_ms, l2c_lcb_timer_timeout, p_lcb);
-      log::debug("Started link IDLE timeout_ms:{}", timeout_ms);
+      log::verbose("Started link IDLE timeout_ms:{}", timeout_ms);
       return true;
     } break;
 
     default:
-      log::debug("Will not start post bond timer with link state:{}",
+      log::warn("Will not start post bond timer with link state:{}",
                  link_state_text(p_lcb->link_state));
       break;
   }
@@ -1642,7 +1642,7 @@ void l2cu_release_ccb(tL2C_CCB* p_ccb) {
                 p_lcb->triggered_le_acl_conn == 0) {
             if (!connection_manager::direct_connect_remove(CONN_MGR_ID_L2CAP,
                                                            p_lcb->remote_bd_addr)) {
-              log::debug("Error removing direct connect entry for {}", p_lcb->remote_bd_addr);
+              log::warn("Error removing direct connect entry for {}", p_lcb->remote_bd_addr);
             } else {
               // On Successful removal, clean up the LCB
               l2cu_release_lcb(p_lcb);
@@ -3710,7 +3710,7 @@ void l2cu_update_outstanding_packets_lcb(tL2C_LCB* p_lcb, uint16_t num_sent) {
 
   for (tL2C_CCB* p_ccb = p_lcb->ccb_queue.p_first_ccb; p_ccb; p_ccb = p_ccb->p_next_ccb) {
     if (p_ccb->tx_packet_complete_cb) {
-      log::debug("handle:0x{:04x}, num_sent:{}, CCB CID:0x{:04x}", p_lcb->Handle(), num_sent,
+      log::verbose("handle:0x{:04x}, num_sent:{}, CCB CID:0x{:04x}", p_lcb->Handle(), num_sent,
                  p_ccb->local_cid);
       p_ccb->tx_packet_complete_cb(p_ccb, num_sent);
     }

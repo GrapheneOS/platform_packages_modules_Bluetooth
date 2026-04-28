@@ -1233,7 +1233,7 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
 
   if (is_legal_tx_data_len(tx_data_len)) {
     if (p_lcb->tx_data_len != tx_data_len) {
-      log::debug(
+      log::verbose(
               "Received data length change event for device:{} tx_data_len:{} => "
               "{}",
               p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);
@@ -1241,7 +1241,7 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
                      std::format("tx_octets:{} => {}", p_lcb->tx_data_len, tx_data_len));
       p_lcb->tx_data_len = tx_data_len;
     } else {
-      log::debug(
+      log::verbose(
               "Received duplicated data length change event for device:{} "
               "tx_data_len:{}",
               p_lcb->remote_bd_addr, tx_data_len);

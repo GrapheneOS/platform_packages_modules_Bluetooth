@@ -693,7 +693,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
   /* Buffer length should not exceed local mps */
   if (p_buf->len > local_mps) {
-    log::error("buffer length={} exceeds local mps={}. Drop and disconnect.", p_buf->len,
+    log::error("buffer length={} exceeds local mps={}. Drop and disconnect", p_buf->len,
                local_mps);
 
     /* Discard the buffer and disconnect*/
@@ -704,7 +704,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
   if (p_ccb->is_first_seg) {
     if (p_buf->len < sizeof(sdu_length)) {
-      log::error("buffer length={} too small. Need at least 2.", p_buf->len);
+      log::error("buffer length={} too small. Need at least 2", p_buf->len);
       /* Discard the buffer */
       osi_free(p_buf);
       return;
@@ -713,7 +713,7 @@ void l2c_lcc_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
 
     /* Check the SDU Length with local MTU size */
     if (sdu_length > p_ccb->local_conn_cfg.mtu) {
-      log::error("sdu length={} exceeds local mtu={}. Drop and disconnect.", sdu_length,
+      log::error("sdu length={} exceeds local mtu={}. Drop and disconnect", sdu_length,
                  p_ccb->local_conn_cfg.mtu);
       /* Discard the buffer and disconnect*/
       osi_free(p_buf);

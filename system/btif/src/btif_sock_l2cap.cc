@@ -440,7 +440,7 @@ static bool send_app_connect_signal(int fd, const RawAddress* addr, int channel,
   if (pseudo_addr != RawAddress::kEmpty) {
     cs.bd_addr = pseudo_addr;
   } else {
-    log::warn("BTM_GetConnectedTransportAddress returned empty pseudo addr, using public addr");
+    log::info("BTM_GetConnectedTransportAddress returned empty pseudo addr, using public addr");
     cs.bd_addr = *addr;
   }
   cs.channel = channel;
@@ -491,7 +491,7 @@ static void on_srv_l2cap_listen_started(tBTA_JV_L2CAP_START* p_start, uint32_t i
   if (!sock->server_psm_sent) {
     if (!send_app_psm_or_chan_l(sock)) {
       // closed
-      log::info("Unable to send socket to application socket_id:{}", sock->id);
+      log::error("Unable to send socket to application socket_id:{}", sock->id);
       btsock_l2cap_free_l(sock, BTSOCK_ERROR_SEND_TO_APP_FAILURE);
     } else {
       sock->server_psm_sent = true;
@@ -659,7 +659,7 @@ static void on_l2cap_connect(tBTA_JV* p_data, uint32_t id) {
     if (get_btm_client_interface().ble.BTM_SetBleDataLength(
                 le_open->rem_bda, BTM_BLE_DATA_SIZE_MAX,
                 /*is_privileged_client*/ false) != tBTM_STATUS::BTM_SUCCESS) {
-      log::info("Unable to set ble data length:{}", BTM_BLE_DATA_SIZE_MAX);
+      log::warn("Unable to set ble data length:{}", BTM_BLE_DATA_SIZE_MAX);
     }
   } else {
     log::error("Unable to open socket after receiving connection socket_id:{}", sock->id);
@@ -859,7 +859,7 @@ static void btsock_l2cap_server_listen(l2cap_socket* sock, bool is_assigned_psm)
     }
     uint8_t psm = sock->channel & 0xFF;
     if (!is_psm_in_fixed_range(psm, sock->lecoc_fixed_psm_slots) && !is_assigned_psm) {
-      log::info("Getting psm allocated for LECoC:{}", psm);
+      log::info("Getting psm allocated for LECoC: {}", psm);
       BTA_JvGetChannelId(connection_type, sock->id, 0, sock->lecoc_fixed_psm_slots);
       return;
     } else {
@@ -973,7 +973,7 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
       sock->lecoc_fixed_psm_slots > LECOC_FIXED_PSM_RANGE_MAX) {
     // limit this to FIXED_PSM_SLOTS_DEFAULT
     sock->lecoc_fixed_psm_slots = LECOC_FIXED_PSM_SLOTS_DEFAULT;
-    log::warn("corrected fixed psm slots : {}", sock->lecoc_fixed_psm_slots);
+    log::info("corrected fixed psm slots : {}", sock->lecoc_fixed_psm_slots);
   }
 
   if (data_path == BTSOCK_DATA_PATH_HARDWARE_OFFLOAD) {
@@ -1116,7 +1116,7 @@ static bool btsock_l2cap_read_signaled_on_connected_socket(int fd, int flags, ui
     if (count > sock->tx_mtu) {
       /* This can't happen thanks to check in BluetoothSocket.java but leave
        * this in case this socket is ever used anywhere else*/
-      log::error("recv more than MTU. Data will be lost: {}", count);
+      log::info("recv more than MTU. Data will be lost: {}", count);
       count = sock->tx_mtu;
     }
 

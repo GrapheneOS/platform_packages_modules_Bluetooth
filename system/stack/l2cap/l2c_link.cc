@@ -78,7 +78,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
       log::warn("Failed to allocate an LCB");
       return;
     }
-    log::debug("Allocated l2cap control block for new connection state:{}",
+    log::verbose("Allocated l2cap control block for new connection state:{}",
                link_state_text(p_lcb->link_state));
     p_lcb->link_state = LST_CONNECTING;
   }
@@ -115,7 +115,7 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     }
 
     if (p_lcb->IsBonding()) {
-      log::debug("Link is dedicated bonding handle:0x{:04x}", p_lcb->Handle());
+      log::verbose("Link is dedicated bonding handle:0x{:04x}", p_lcb->Handle());
       if (l2cu_start_post_bond_timer(handle)) {
         return;
       }
@@ -187,7 +187,7 @@ void l2c_link_sec_comp(RawAddress p_bda, tBT_TRANSPORT transport, void* p_ref_da
                        tBTM_STATUS btm_status) {
   tL2C_CCB* p_ccb;
 
-  log::debug("btm_status={}, BD_ADDR={}, transport={}", btm_status_text(btm_status), p_bda,
+  log::verbose("btm_status={}, BD_ADDR={}, transport={}", btm_status_text(btm_status), p_bda,
              bt_transport_text(transport));
 
   if (btm_status == tBTM_STATUS::BTM_SUCCESS_NO_SECURITY) {
@@ -601,7 +601,7 @@ void l2c_link_adjust_allocation(void) {
     qq = qq_remainder = 1;
   }
 
-  log::debug(
+  log::verbose(
           "l2c_link_adjust_allocation  num_hipri: {}  num_lowpri: {}  low_quota: "
           "{}  round_robin_quota: {}  qq: {}",
           num_hipri_links, num_lowpri_links, low_quota, l2cb.round_robin_quota, qq);
@@ -628,10 +628,10 @@ void l2c_link_adjust_allocation(void) {
         }
       }
 
-      log::debug("l2c_link_adjust_allocation LCB {}   Priority: {}  XmitQuota: {}", yy,
+      log::verbose("l2c_link_adjust_allocation LCB {}   Priority: {}  XmitQuota: {}", yy,
                  p_lcb->acl_priority, p_lcb->link_xmit_quota);
 
-      log::debug("SentNotAcked: {}  RRUnacked: {}", p_lcb->sent_not_acked,
+      log::verbose("SentNotAcked: {}  RRUnacked: {}", p_lcb->sent_not_acked,
                  l2cb.round_robin_unacked);
 
       /* There is a special case where we have readjusted the link quotas and */
@@ -676,7 +676,7 @@ void l2c_link_adjust_chnl_allocation(void) {
 
     tL2CAP_CHNL_DATA_RATE data_rate = p_ccb->tx_data_rate + p_ccb->rx_data_rate;
     p_ccb->buff_quota = L2CAP_CBB_DEFAULT_DATA_RATE_BUFF_QUOTA * data_rate;
-    log::debug(
+    log::verbose(
             "CID:0x{:04x} FCR Mode:{} Priority:{} TxDataRate:{} RxDataRate:{} "
             "Quota:{}",
             p_ccb->local_cid, p_ccb->peer_cfg.fcr.mode, p_ccb->ccb_priority, p_ccb->tx_data_rate,
@@ -803,7 +803,7 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
   ** have at least 1, then do a round-robin for all the LCBs
   */
   if ((p_lcb == NULL) || (p_lcb->link_xmit_quota == 0)) {
-    log::debug("Round robin");
+    log::verbose("Round robin");
     if (p_lcb == NULL) {
       p_lcb = l2cb.lcb_pool;
     } else if (!single_write) {
@@ -841,15 +841,15 @@ void l2c_link_check_send_pkts(tL2C_LCB* p_lcb, uint16_t local_cid, BT_HDR* p_buf
         l2c_link_send_to_lower(p_lcb, p_buf, NULL);
       } else if (single_write) {
         /* If only doing one write, break out */
-        log::debug("single_write is true, skipping");
+        log::verbose("single_write is true, skipping");
         break;
       } else {
         /* If nothing on the link queue, check the channel queue */
         tL2C_TX_COMPLETE_CB_INFO cbi = {};
-        log::debug("Check next buffer");
+        log::verbose("Check next buffer");
         p_buf = l2cu_get_next_buffer_to_send(p_lcb, &cbi);
         if (p_buf != NULL) {
-          log::debug("Sending next buffer");
+          log::verbose("Sending next buffer");
           l2c_link_send_to_lower(p_lcb, p_buf, &cbi);
         }
       }
@@ -966,7 +966,7 @@ static void l2c_link_send_to_lower_ble(tL2C_LCB* p_lcb, BT_HDR* p_buf) {
   l2cb.controller_le_xmit_window--;
 
   acl_send_data_packet_ble(p_lcb->remote_bd_addr, p_buf);
-  log::debug("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
+  log::verbose("TotalWin={},Hndl=0x{:x},Quota={},Unack={},RRQuota={},RRUnack={}",
              l2cb.controller_le_xmit_window, p_lcb->Handle(), p_lcb->link_xmit_quota,
              p_lcb->sent_not_acked, l2cb.ble_round_robin_quota, l2cb.ble_round_robin_unacked);
 }
@@ -1132,7 +1132,7 @@ static tL2C_CCB* l2cu_get_next_channel_in_rr(tL2C_LCB* p_lcb) {
       }
 
       if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
-        log::debug("Connection oriented channel");
+        log::verbose("Connection oriented channel");
         if (fixed_queue_is_empty(p_ccb->xmit_hold_q)) {
           continue;
         }
