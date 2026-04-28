@@ -265,6 +265,9 @@ public:
   void InvalidateCachedConfigurations(types::LeAudioContextType context_type);
   void SetPendingConfiguration(void);
   void ClearPendingConfiguration(void);
+  void SetPendingUpdateConfigId(uint8_t config_id) { pending_update_config_id_ = config_id; }
+  std::optional<uint8_t> GetPendingUpdateConfigId() const { return pending_update_config_id_; }
+  void ClearPendingUpdateConfigId() { pending_update_config_id_ = std::nullopt; }
   void AddToAllowListNotConnectedGroupMembers(int app_id);
   void ApplyReconnectionMode(int app_id);
   void Disable(int app_id);
@@ -338,8 +341,12 @@ public:
   inline void SetConfigurationContextType(types::LeAudioContextType context_type) {
     log::debug("group_id: {}, {} -> {}", group_id_, common::ToString(configuration_context_type_),
                common::ToString(context_type));
-    last_active_configuration_ = GetActiveConfiguration();
-    configuration_context_type_ = context_type;
+    if (configuration_context_type_ != context_type) {
+      last_active_configuration_ = GetActiveConfiguration();
+      configuration_context_type_ = context_type;
+      current_active_sdu_ = {0, 0};
+      pending_update_config_id_ = std::nullopt;
+    }
   }
 
   inline types::LeAudioContextType GetConfigurationContextType(void) const {
@@ -520,12 +527,14 @@ public:
   void ClearPendingUpdatePacketSequenceNumbers() {
     pending_update_packet_sequence_numbers_.clear();
   }
+  types::BidirectionalPair<uint16_t> GetCurrentActiveSdu() const { return current_active_sdu_; }
 
 private:
   bool is_enabled_;
   uint16_t target_update_packet_sequence_number_ =
           kUpdatePacketSequenceNumberUninitialized;
   std::vector<uint16_t> pending_update_packet_sequence_numbers_;
+  std::optional<uint8_t> pending_update_config_id_ = std::nullopt;
   uint32_t transport_latency_c_to_p_us_;
   uint32_t transport_latency_p_to_c_us_;
 
@@ -568,6 +577,7 @@ private:
   std::vector<std::weak_ptr<LeAudioDevice>> leAudioDevices_;
   bool active_confirmed_;
   std::shared_ptr<const types::AudioSetConfiguration> last_active_configuration_;
+  types::BidirectionalPair<uint16_t> current_active_sdu_ = {0, 0};
 };
 
 /* LeAudioDeviceGroup class represents a wraper helper over all device groups in

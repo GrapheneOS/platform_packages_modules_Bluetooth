@@ -18,12 +18,27 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "le_audio_types.h"
 
 namespace bluetooth::le_audio {
 
 class LeAudioDeviceGroup;
+
+struct ConfigKey {
+  std::string name;
+  types::BidirectionalPair<uint16_t> sdu;
+
+  bool operator==(const ConfigKey& other) const {
+    return name == other.name && sdu.sink == other.sdu.sink && sdu.source == other.sdu.source;
+  }
+
+  friend std::ostream& operator<<(std::ostream& os, const ConfigKey& key) {
+    os << key.name << "(sink=" << key.sdu.sink << ", source=" << key.sdu.source << ")";
+    return os;
+  }
+};
 
 class ConfigIdManager {
 public:
@@ -33,7 +48,10 @@ public:
   void Stop();
   void InitDefaultConfigEntry(const LeAudioDeviceGroup* group);
   std::optional<types::ConfigIdEntry> AcquireConfigEntry(const LeAudioDeviceGroup* group);
+  std::optional<types::ConfigIdEntry> AcquireAbrConfigEntry(
+          const LeAudioDeviceGroup* group, types::BidirectionalPair<uint16_t> abr_max_sdu);
   void ResetConfigId();
+  bool IsConfigIdCreated(const ConfigKey& key) const;
   void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
                            types::ConfigIdState state, uint16_t connection_handle);
   types::ConfigIdState GetConfigIdState(uint8_t config_id) const;
@@ -46,3 +64,8 @@ private:
 };
 
 }  // namespace bluetooth::le_audio
+
+namespace std {
+template <>
+struct formatter<bluetooth::le_audio::ConfigKey> : ostream_formatter {};
+}  // namespace std

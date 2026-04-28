@@ -132,6 +132,44 @@ std::ostream& operator<<(std::ostream& os, const AudioSetConfiguration& config) 
   return os;
 }
 
+std::vector<types::BidirectionalPair<uint16_t>> AudioSetConfiguration::GetAbrSduSizesToConfigure()
+        const {
+  std::vector<types::BidirectionalPair<uint16_t>> sdus_to_create;
+
+  const std::vector<int>* sink_list =
+          confs.sink.empty() ? nullptr : &confs.sink[0].qos.max_sdu_for_abr;
+  const std::vector<int>* source_list =
+          confs.source.empty() ? nullptr : &confs.source[0].qos.max_sdu_for_abr;
+
+  size_t sink_size = (sink_list ? sink_list->size() : 0);
+  size_t source_size = (source_list ? source_list->size() : 0);
+  size_t max_size = std::max(sink_size, source_size);
+
+  if (sink_size && source_size && sink_size != source_size) {
+    log::error("ABR SDU size mismatch: sink={}, source={}", sink_size, source_size);
+    return sdus_to_create;
+  }
+
+  uint16_t default_sink_max_sdu = confs.sink.empty() ? 0 : confs.sink[0].qos.maxSdu;
+  uint16_t default_source_max_sdu = confs.source.empty() ? 0 : confs.source[0].qos.maxSdu;
+
+  for (size_t i = 0; i < max_size; ++i) {
+    uint16_t sink_sdu = (i < sink_size) ? (*sink_list)[i] : 0;
+    uint16_t source_sdu = (i < source_size) ? (*source_list)[i] : 0;
+
+    bool is_sink_default = (i < sink_size) ? (sink_sdu == default_sink_max_sdu) : true;
+    bool is_source_default = (i < source_size) ? (source_sdu == default_source_max_sdu) : true;
+
+    if (is_sink_default && is_source_default) {
+      continue;
+    }
+
+    sdus_to_create.push_back({.sink = sink_sdu, .source = source_sdu});
+  }
+
+  return sdus_to_create;
+}
+
 std::ostream& operator<<(std::ostream& os, const CodecConfigSetting& config) {
   os << "CodecConfigSetting{";
   os << ", id: " << config.id;

@@ -218,6 +218,13 @@ private:
     // Fill in the remaining params
     codec_config.channel_count_per_iso_stream = flat_subconfig->ase_channel_cnt();
 
+    // TODO(b/528221927): Move max_sdu_for_abr to QoS settings in the FlatBuffers schema.
+    if (flat_subconfig->max_sdu_for_abr()) {
+      for (auto sdu : *flat_subconfig->max_sdu_for_abr()) {
+        qos.max_sdu_for_abr.push_back(sdu);
+      }
+    }
+
     auto config = AseConfiguration(codec_config, qos);
 
     // Note that these parameters are set here since for now, we are using the
@@ -369,6 +376,16 @@ private:
         log::error("No codec config matching key {} found", codec_config_key);
       } else {
         log::error("Configuration '{}' has no valid subconfigurations.", flat_cfg->name()->c_str());
+      }
+    }
+
+    if (!subconfigs.sink.empty() && !subconfigs.source.empty()) {
+      const auto& sink_abr = subconfigs.sink[0].qos.max_sdu_for_abr;
+      const auto& source_abr = subconfigs.source[0].qos.max_sdu_for_abr;
+      if (!sink_abr.empty() && !source_abr.empty() && sink_abr.size() != source_abr.size()) {
+        log::error("Configuration '{}' has mismatching max_sdu_for_abr sizes for sink and source.",
+                   flat_cfg->name()->c_str());
+        return {};
       }
     }
 

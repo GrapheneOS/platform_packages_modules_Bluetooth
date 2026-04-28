@@ -73,6 +73,7 @@ constexpr uint8_t call_ccid = 0xD0;
 constexpr auto call_context = LeAudioContextType::CONVERSATIONAL;
 
 constexpr char kPropGmapEnabled[] = "bluetooth.profile.gmap.enabled";
+constexpr uint8_t kCisUpdateCapabilitiesIpu = 4;
 
 const std::string kSmpOptions("mock smp options");
 static bool get_pts_avrcp_test(void) { return false; }
@@ -13578,7 +13579,7 @@ protected:
     ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
             .WillByDefault(Return(true));
     ON_CALL(*bluetooth::hci::testing::mock_controller_, GetCisUpdateCapabilities())
-            .WillByDefault(Return(2));
+            .WillByDefault(Return(kCisUpdateCapabilitiesIpu));
 
     ON_CALL(btm_manager_interface, AclPeerSupportsCisParameterUpdate(_))
             .WillByDefault(Return(true));
