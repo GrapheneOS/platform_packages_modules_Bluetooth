@@ -273,12 +273,12 @@ class UtilTest {
         doReturn(packageInfo).whenever(packageManager).getPackageInfo(eq(packageName), any<Int>())
 
         // The flag REQUESTED_PERMISSION_NEVER_FOR_LOCATION has not yet been set
-        assertThat(hasDisavowedLocationForScan(adapterService, sourceStart, false)).isFalse()
+        assertThat(adapterService.hasDisavowedLocationForScan(sourceStart, false)).isFalse()
 
         // Set the flag for BLUETOOTH_SCAN (Index 1)
         packageInfo.requestedPermissionsFlags =
             intArrayOf(0, PackageInfo.REQUESTED_PERMISSION_NEVER_FOR_LOCATION, 0)
-        assertThat(hasDisavowedLocationForScan(adapterService, sourceStart, false)).isTrue()
+        assertThat(adapterService.hasDisavowedLocationForScan(sourceStart, false)).isTrue()
     }
 
     @Test

@@ -348,7 +348,7 @@ private fun ScanBinder.enforcePrivilegedPermissionIfNeeded(
 }
 
 private fun ScanBinder.hasDisavowedLocationOrHasPermission(source: AttributionSource): Boolean {
-    if (hasDisavowedLocationForScan(adapterService, source, scanController.isTestModeEnabled)) {
+    if (adapterService.hasDisavowedLocationForScan(source, scanController.isTestModeEnabled)) {
         return true
     }
     val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)

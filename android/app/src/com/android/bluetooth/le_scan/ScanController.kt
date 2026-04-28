@@ -51,13 +51,13 @@ import android.os.WorkSource
 import android.text.format.DateUtils
 import android.util.Log
 import com.android.bluetooth.ActionOnDeathRecipient
-import com.android.bluetooth.PermissionUtil
 import com.android.bluetooth.PermissionUtil.callerHasCoarseOrFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasNetworkSettings
 import com.android.bluetooth.PermissionUtil.callerHasNetworkSetupWizard
 import com.android.bluetooth.PermissionUtil.callerHasScanWithoutLocation
 import com.android.bluetooth.PermissionUtil.callerTargetSdk
+import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.R
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.callbackToApp
@@ -1024,11 +1024,7 @@ constructor(
         val settings = BatchScanUtil.enforceReportDelayFloor(app.settings)
         appOps.checkPackage(app.uid, callingPackage)
         val hasDisavowedLocation =
-            PermissionUtil.hasDisavowedLocationForScan(
-                adapterService,
-                app.source,
-                isTestModeEnabled,
-            )
+            adapterService.hasDisavowedLocationForScan(app.source, isTestModeEnabled)
         val isQApp = adapterService.callerTargetSdk(app.source, Build.VERSION_CODES.Q)
         val userHandle = Binder.getCallingUserHandle()
         var hasLocationPermission = false // Unacted upon if `hasDisavowedLocation` is true
@@ -1105,7 +1101,7 @@ constructor(
         appOps.checkPackage(source.uid, callingPackage)
         app.eligibleForSanitizedExposureNotification = callingPackage == exposureNotificationPackage
         app.hasDisavowedLocation =
-            PermissionUtil.hasDisavowedLocationForScan(adapterService, source, isTestModeEnabled)
+            adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)
         if (!app.hasDisavowedLocation) {
             try {
                 if (adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)) {

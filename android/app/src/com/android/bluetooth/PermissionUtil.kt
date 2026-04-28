@@ -56,14 +56,30 @@ private const val TAG = Util.BT_PREFIX + "PermissionUtil"
 object PermissionUtil {
 
     /**
+     * Safely retrieves PackageInfo for a given UID and package name, accounting for
+     * multi-user/profile boundaries. This is sufficient to perform an identity check; by using the
+     * [UserHandle] derived from the [uid], this function inherently validates that the package
+     * belongs to the calling user, replacing the need for [isPackageNameAccurate]. Defaults to flag
+     * 0 for a lightweight check that avoids the overhead of loading permissions or metadata.
+     */
+    fun Context.getPackageInfoAsUser(packageName: String, uid: Int, flags: Int = 0): PackageInfo? =
+        try {
+            val userHandle = UserHandle.getUserHandleForUid(uid)
+            val contextAsUser = createPackageContextAsUser(packageName, 0, userHandle)
+            contextAsUser.packageManager.getPackageInfo(packageName, flags)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "Package not found: $packageName for UID $uid")
+            null
+        }
+
+    /**
      * Returns true if the specified package has disavowed the use of bluetooth scans for location,
      * that is, if they have specified the `neverForLocation` flag on the [BLUETOOTH_SCAN]
      * permission.
      */
     @Suppress("IncorrectRequiresPermissionPropagation") // This method checks the permission
     @JvmStatic
-    fun hasDisavowedLocationForScan(
-        context: Context,
+    fun Context.hasDisavowedLocationForScan(
         source: AttributionSource,
         inTestMode: Boolean,
     ): Boolean {
@@ -74,7 +90,7 @@ object PermissionUtil {
             if (
                 currentAttrib.renouncedPermissions.contains(ACCESS_FINE_LOCATION) &&
                     (inTestMode ||
-                        (context.checkPermission(RENOUNCE_PERMISSIONS, -1, currentAttrib.uid) ==
+                        (checkPermission(RENOUNCE_PERMISSIONS, -1, currentAttrib.uid) ==
                             PackageManager.PERMISSION_GRANTED))
             ) {
                 return true
@@ -88,14 +104,7 @@ object PermissionUtil {
 
         // Previous check must have enforced isSameProfileGroup(currentAttrib.uid, myUserHandle)
         val packageInfo =
-            try {
-                val userHandle = UserHandle.getUserHandleForUid(currentAttrib.uid)
-                val contextAsUser = context.createPackageContextAsUser(packageName!!, 0, userHandle)
-                contextAsUser.packageManager.getPackageInfo(packageName, GET_PERMISSIONS)
-            } catch (e: PackageManager.NameNotFoundException) {
-                Log.w(TAG, "Could not find package for disavowal check: $packageName")
-                return false
-            }
+            getPackageInfoAsUser(packageName!!, currentAttrib.uid, GET_PERMISSIONS) ?: return false
 
         val index = packageInfo.requestedPermissions?.indexOf(BLUETOOTH_SCAN) ?: -1
         if (index == -1) {
