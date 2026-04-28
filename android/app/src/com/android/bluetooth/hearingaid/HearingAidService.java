@@ -759,8 +759,8 @@ public class HearingAidService extends ConnectableProfile {
                 return;
             }
             Log.i(TAG, "removeStateMachine: removing state machine for device: " + device);
-            sm.doQuit();
             mStateMachines.remove(device);
+            sm.doQuit();
         }
     }
 
