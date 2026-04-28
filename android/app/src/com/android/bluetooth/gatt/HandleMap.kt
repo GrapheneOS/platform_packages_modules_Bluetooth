@@ -34,13 +34,11 @@ class HandleMap {
     val entries = CopyOnWriteArrayList<Entry>()
     private var lastCharacteristic = 0
 
-    private val requestMap = ConcurrentHashMap<Int, RequestData>()
     private val nextRequestId = AtomicInteger(0)
     private val requestContextMap = ConcurrentHashMap<Int, RequestContext>()
 
     fun clear() {
         entries.clear()
-        requestMap.clear()
         requestContextMap.clear()
     }
 
@@ -55,8 +53,6 @@ class HandleMap {
         val charHandle: Int = 0,
         val advertisePreferred: Boolean = false,
     )
-
-    data class RequestData(val connId: Int, val handle: Int)
 
     /*
      * Represents an in-flight request from a client, that's being processed by a server app
@@ -243,7 +239,7 @@ class HandleMap {
                 Type.DESCRIPTOR -> sb.appendLine("    Descriptor ${entry.uuid}")
             }
         }
-        sb.appendLine("  Requests: ${requestMap.size}")
+        sb.appendLine("  Requests: ${requestContextMap.size}")
         for (context in requestContextMap.values) {
             sb.appendLine("      $context")
         }
