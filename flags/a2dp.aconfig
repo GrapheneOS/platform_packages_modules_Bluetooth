@@ -208,3 +208,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_get_supported_pcm_sample_rates"
+    namespace: "bluetooth"
+    description: "Update local codec capabilities using supported PCM sample rates"
+    bug: "507301881"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
