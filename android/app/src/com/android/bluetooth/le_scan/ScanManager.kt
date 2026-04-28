@@ -50,6 +50,7 @@ import com.android.bluetooth.le_scan.ScanUtil.getAggressiveClient
 import com.android.bluetooth.le_scan.ScanUtil.isAutoBatchScanClientEnabled
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromAutoBatchScanUpdate
 import com.android.bluetooth.le_scan.ScanUtil.isExemptFromScanTimeout
+import com.android.bluetooth.le_scan.ScanUtil.isOffloadedFilteringSupported
 import com.android.bluetooth.le_scan.ScanUtil.minScanMode
 import com.android.bluetooth.le_scan.ScanUtil.priorityForScanMode
 import com.android.bluetooth.le_scan.ScanUtil.requiresLocationOn
@@ -144,13 +145,16 @@ constructor(
     private var profilesConnected = 0
     private var profilesDisconnecting = 0
 
+    private val isFilteringSupported: Boolean
+        get() = adapterService.isOffloadedFilteringSupported
+
     // Whether or not MSFT-based scanning is currently enabled in the controller
     private var scanEnabledMsft = false
     // Whether or not MSFT-based scanning hardware offload is available on this device
     private val isMsftSupported = nativeInterface.isMsftSupported()
     // Whether or not to use MSFT-based scan filtering. Prefer APCF filtering over MSFT if both are
     // available
-    private val useMsftFiltering = !isFilteringSupported() && isMsftSupported
+    private val useMsftFiltering = !isFilteringSupported && isMsftSupported
 
     @VisibleForTesting
     val scanThrottler = ScanThrottler(this, adapterService, handler, timeProvider)
@@ -404,8 +408,6 @@ constructor(
 
     fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
 
-    private fun isFilteringSupported() = ScanUtil.isOffloadedFilteringSupported(adapterService)
-
     fun getCurrentUsedTrackingAdvertisement() = curUsedTrackableAdvertisementsScanThread
 
     fun fetchAppForegroundState(client: ScanClient) {
@@ -494,7 +496,7 @@ constructor(
     }
 
     private fun isScanSupported(client: ScanClient): Boolean {
-        if (isFilteringSupported()) {
+        if (isFilteringSupported) {
             return true
         }
         if (useMsftFiltering && !client.isBatch) {
@@ -1046,13 +1048,13 @@ constructor(
 
     private fun startRegularScan(client: ScanClient) {
         if (
-            (isFilteringSupported() || useMsftFiltering) &&
+            (isFilteringSupported || useMsftFiltering) &&
                 filterIndexStack.isEmpty() &&
                 clientFilterIndexMap.isEmpty()
         ) {
             initFilterIndexStack()
         }
-        if (isFilteringSupported()) {
+        if (isFilteringSupported) {
             configureScanFilters(client)
         } else if (useMsftFiltering) {
             addFiltersMsft(client)
@@ -1078,9 +1080,7 @@ constructor(
     }
 
     private fun startBatchScan(client: ScanClient) {
-        if (
-            filterIndexStack.isEmpty() && isFilteringSupported() && clientFilterIndexMap.isEmpty()
-        ) {
+        if (filterIndexStack.isEmpty() && isFilteringSupported && clientFilterIndexMap.isEmpty()) {
             initFilterIndexStack()
         }
         configureScanFilters(client)

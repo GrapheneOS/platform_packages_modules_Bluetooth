@@ -110,12 +110,12 @@ object ScanUtil {
     private val DEFAULT_SCAN_ALLOWANCE_SECONDS = 6.minutes.inWholeSeconds.toInt()
 
     @JvmStatic
-    fun isOffloadedFilteringSupported(adapterService: AdapterService) =
-        adapterService.numOfOffloadedScanFilterSupported >= MIN_OFFLOADED_FILTERS
+    val AdapterService.isOffloadedFilteringSupported: Boolean
+        get() = numOfOffloadedScanFilterSupported >= MIN_OFFLOADED_FILTERS
 
     @JvmStatic
-    fun isOffloadedScanBatchingSupported(adapterService: AdapterService) =
-        adapterService.offloadedScanResultStorage >= MIN_OFFLOADED_SCAN_STORAGE_BYTES
+    val AdapterService.isOffloadedScanBatchingSupported: Boolean
+        get() = offloadedScanResultStorage >= MIN_OFFLOADED_SCAN_STORAGE_BYTES
 
     fun getScanAllowance() =
         SystemProperties.getInt(SCAN_ALLOWANCE_SECONDS_PROPERTY, DEFAULT_SCAN_ALLOWANCE_SECONDS)

@@ -156,15 +156,15 @@ private constructor(
         return true
     }
 
-    val isAllMatchesAutoBatch
+    val isAllMatchesAutoBatch: Boolean
         get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
-    val isBatch
+    val isBatch: Boolean
         get() = settings.isBatchScan()
 
-    val isFirstMatch
+    val isFirstMatch: Boolean
         get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
-    val isOpportunistic
+    val isOpportunistic: Boolean
         get() = settings.isOpportunisticScan()
 }

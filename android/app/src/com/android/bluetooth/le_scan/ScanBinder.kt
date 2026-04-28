@@ -262,7 +262,7 @@ private fun ScanBinder.isHardwareResourcesAvailableForScan(
         (callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
             (callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0
     ) {
-        return isOffloadedFilteringSupported(adapterService) && isHardwareTrackingFiltersAvailable()
+        return adapterService.isOffloadedFilteringSupported && isHardwareTrackingFiltersAvailable()
     }
     return true
 }
@@ -286,12 +286,12 @@ private fun ScanBinder.isSettingsAndFilterComboAllowed(
 }
 
 private fun ScanBinder.isSettingsConfigAllowedForScan(settings: ScanSettings) =
-    isOffloadedFilteringSupported(adapterService) ||
+    adapterService.isOffloadedFilteringSupported ||
         (settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
             settings.reportDelayMillis == 0L)
 
 private fun ScanBinder.isSettingsConfigAllowedForBatchScan(settings: ScanSettings) =
-    isOffloadedScanBatchingSupported(adapterService) || settings.reportDelayMillis <= 0
+    adapterService.isOffloadedScanBatchingSupported || settings.reportDelayMillis <= 0
 
 private fun ScanBinder.enforceTransportBlockFilterSupported(filters: List<ScanFilter>) {
     val hasTdsFilter = filters.any { it.transportBlockFilter != null }
