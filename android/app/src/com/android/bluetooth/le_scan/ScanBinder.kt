@@ -157,15 +157,11 @@ class ScanBinder(
             return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
         }
 
-        if (!isSettingsAndFilterComboAllowed(settings, filters)) {
-            return SCAN_FAILED_FEATURE_UNSUPPORTED
-        }
-
-        if (!isSettingsConfigAllowedForScan(settings)) {
-            return SCAN_FAILED_FEATURE_UNSUPPORTED
-        }
-
-        if (!isSettingsConfigAllowedForBatchScan(settings)) {
+        if (
+            !isSettingsAndFilterComboAllowed(settings, filters) ||
+                !isSettingsConfigAllowedForScan(settings) ||
+                !isSettingsConfigAllowedForBatchScan(settings)
+        ) {
             return SCAN_FAILED_FEATURE_UNSUPPORTED
         }
 
@@ -269,20 +265,14 @@ private fun ScanBinder.isHardwareResourcesAvailableForScan(
 
 private fun ScanBinder.isSettingsAndFilterComboAllowed(
     settings: ScanSettings,
-    filterList: List<ScanFilter>,
+    filters: List<ScanFilter>,
 ): Boolean {
-    val callbackType = settings.callbackType
-
     // If onlost/onfound is requested, a non-empty filter is expected
     val requiresFilter =
-        (callbackType and
+        (settings.callbackType and
             (ScanSettings.CALLBACK_TYPE_FIRST_MATCH or ScanSettings.CALLBACK_TYPE_MATCH_LOST)) != 0
-
-    if (requiresFilter) {
-        return filterList.none { it.isAllFieldsEmpty }
-    }
-
-    return true
+    if (!requiresFilter) return true
+    return filters.none { it.isAllFieldsEmpty }
 }
 
 private fun ScanBinder.isSettingsConfigAllowedForScan(settings: ScanSettings) =
@@ -295,10 +285,9 @@ private fun ScanBinder.isSettingsConfigAllowedForBatchScan(settings: ScanSetting
 
 private fun ScanBinder.enforceTransportBlockFilterSupported(filters: List<ScanFilter>) {
     val hasTdsFilter = filters.any { it.transportBlockFilter != null }
-    if (hasTdsFilter) {
-        if (adapterService.offloadedTransportDiscoveryDataScanSupported != FEATURE_SUPPORTED) {
-            throw IllegalArgumentException("Transport Discovery Data filter is not supported")
-        }
+    if (!hasTdsFilter) return
+    if (adapterService.offloadedTransportDiscoveryDataScanSupported != FEATURE_SUPPORTED) {
+        throw IllegalArgumentException("Transport Discovery Data filter is not supported")
     }
 }
 
@@ -377,6 +366,4 @@ private fun ScanBinder.getController(source: AttributionSource, method: String):
     return scanController
 }
 
-private fun ScanController.post(block: ScanController.() -> Unit) {
-    doOnScanThread { block() }
-}
+private fun ScanController.post(block: ScanController.() -> Unit) = doOnScanThread { block() }
