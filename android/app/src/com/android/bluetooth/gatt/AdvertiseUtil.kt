@@ -209,8 +209,11 @@ object AdvertiseUtil {
         }
 
         for (transportDiscoveryData in data.transportDiscoveryData) {
-            ret.write(transportDiscoveryData.totalBytes())
-            ret.write(transportDiscoveryData.toByteArray(), 0, transportDiscoveryData.totalBytes())
+            val transportDiscoveryDataBytes = transportDiscoveryData.toByteArray()
+            if (transportDiscoveryDataBytes != null) {
+                ret.write(transportDiscoveryDataBytes.size)
+                ret.write(transportDiscoveryDataBytes)
+            }
         }
         return ret.toByteArray()
     }
