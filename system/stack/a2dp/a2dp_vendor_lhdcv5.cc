@@ -166,10 +166,6 @@ static const tA2DP_LHDC_FEATURE_POS a2dp_lhdcv5_source_spec_LL = {
         0x1ULL << LHDCV5_FEATURE_LL_SPEC_BIT_POS,
 };
 
-UNUSED_ATTR static const tA2DP_LHDC_FEATURE_POS a2dp_lhdcv5_source_spec_all[] = {
-        a2dp_lhdcv5_source_spec_LL,
-};
-
 // to check if target feature bit is set in codec_user_config_
 static bool A2DP_IsFeatureInUserConfigLhdcV5(tA2DP_CODEC_CONFIGS_PACK* cfgsPtr,
                                              uint8_t featureCode) {
@@ -993,50 +989,6 @@ bool A2DP_VendorInitCodecConfigLhdcV5Sink(AvdtpSepConfig* p_cfg) {
   }
 
   return true;
-}
-
-UNUSED_ATTR static void build_codec_config(const tA2DP_LHDCV5_CIE& config_cie,
-                                           btav_a2dp_codec_config_t* result) {
-  if (result == nullptr) {
-    log::error("nullptr input");
-    return;
-  }
-
-  // sample rate
-  result->sample_rate = BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
-  if (config_cie.sampleRate & A2DP_LHDCV5_SAMPLING_FREQ_44100) {
-    result->sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_44100;
-  }
-  if (config_cie.sampleRate & A2DP_LHDCV5_SAMPLING_FREQ_48000) {
-    result->sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_48000;
-  }
-  if (config_cie.sampleRate & A2DP_LHDCV5_SAMPLING_FREQ_96000) {
-    result->sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_96000;
-  }
-  if (config_cie.sampleRate & A2DP_LHDCV5_SAMPLING_FREQ_192000) {
-    result->sample_rate |= BTAV_A2DP_CODEC_SAMPLE_RATE_192000;
-  }
-
-  // bits per sample
-  result->bits_per_sample = BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE;
-  if (config_cie.bitsPerSample & A2DP_LHDCV5_BIT_FMT_16) {
-    result->bits_per_sample |= BTAV_A2DP_CODEC_BITS_PER_SAMPLE_16;
-  }
-  if (config_cie.bitsPerSample & A2DP_LHDCV5_BIT_FMT_24) {
-    result->bits_per_sample |= BTAV_A2DP_CODEC_BITS_PER_SAMPLE_24;
-  }
-  if (config_cie.bitsPerSample & A2DP_LHDCV5_BIT_FMT_32) {
-    result->bits_per_sample |= BTAV_A2DP_CODEC_BITS_PER_SAMPLE_32;
-  }
-
-  // channel mode
-  result->channel_mode = BTAV_A2DP_CODEC_CHANNEL_MODE_NONE;
-  if (config_cie.channelMode & A2DP_LHDCV5_CHANNEL_MODE_MONO) {
-    result->channel_mode |= BTAV_A2DP_CODEC_CHANNEL_MODE_MONO;
-  }
-  if (config_cie.channelMode & (A2DP_LHDCV5_CHANNEL_MODE_DUAL | A2DP_LHDCV5_CHANNEL_MODE_STEREO)) {
-    result->channel_mode |= BTAV_A2DP_CODEC_CHANNEL_MODE_STEREO;
-  }
 }
 
 A2dpCodecConfigLhdcV5Source::A2dpCodecConfigLhdcV5Source(btav_a2dp_codec_priority_t codec_priority)
