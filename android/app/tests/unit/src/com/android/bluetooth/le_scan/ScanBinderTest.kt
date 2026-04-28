@@ -37,6 +37,7 @@ import android.content.AttributionSource
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.Binder
 import android.os.WorkSource
 import android.permission.PermissionManager
 import android.platform.test.annotations.DisableFlags
@@ -346,6 +347,39 @@ class ScanBinderTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScan_enforcePackage_validPackage() {
+        doReturn(context.packageName).whenever(source).packageName
+        doReturn(Binder.getCallingUid()).whenever(source).uid
+        val result = binder.startScan(source, callback, emptyFilters, defaultSettings)
+
+        assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
+        verify(scanController)
+            .registerAndStartScan(source, callback, emptyFilters, defaultSettings, null, true)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScan_enforcePackage_invalidPackage_throwsSecurityException() {
+        doReturn("com.fake.app").whenever(source).packageName
+        doReturn(12345).whenever(source).uid
+
+        assertThrows(SecurityException::class.java) {
+            binder.startScan(source, callback, emptyFilters, defaultSettings)
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScan_enforcePackage_invalidPackage_doesNotThrowSecurityException() {
+        doReturn("com.fake.app").whenever(source).packageName
+        doReturn(12345).whenever(source).uid
+
+        val result = binder.startScan(source, callback, emptyFilters, defaultSettings)
+        assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
+    }
+
+    @Test
     fun startScanFromWorkSource() {
         val workSource = mock<WorkSource>()
 
@@ -432,6 +466,41 @@ class ScanBinderTest {
 
         val result = binder.startScanPendingIntent(source, intent, listOf(), settings)
         assertThat(result).isEqualTo(SCAN_FAILED_FEATURE_UNSUPPORTED)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScanPendingIntent_enforcePackage_validPackage() {
+        doReturn(context.packageName).whenever(source).packageName
+        doReturn(Binder.getCallingUid()).whenever(source).uid
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val result = binder.startScanPendingIntent(source, intent, emptyFilters, defaultSettings)
+
+        assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
+        verify(scanController).startScanPendingIntent(source, intent, emptyFilters, defaultSettings)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScanPendingIntent_enforcePackage_invalidPackage_throwsSecurityException() {
+        doReturn("com.fake.app").whenever(source).packageName
+        doReturn(12345).whenever(source).uid
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+
+        assertThrows(SecurityException::class.java) {
+            binder.startScanPendingIntent(source, intent, emptyFilters, defaultSettings)
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENFORCE_CORRECT_PACKAGE_IN_SCAN_BINDER)
+    fun startScanPendingIntent_enforcePackage_invalidPackage_doesNotThrowSecurityException() {
+        doReturn("com.fake.app").whenever(source).packageName
+        doReturn(12345).whenever(source).uid
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val result = binder.startScanPendingIntent(source, intent, emptyFilters, defaultSettings)
+
+        assertThat(result).isEqualTo(ScanCallback.NO_ERROR)
     }
 
     @Test

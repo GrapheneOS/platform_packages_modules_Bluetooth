@@ -1022,7 +1022,10 @@ constructor(
         Log.d(TAG, "startScan($app)")
         val callingPackage = app.source.packageName!!
         val settings = BatchScanUtil.enforceReportDelayFloor(app.settings)
-        appOps.checkPackage(app.uid, callingPackage)
+        if (!Flags.enforceCorrectPackageInScanBinder()) {
+            @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
+            appOps.checkPackage(app.uid, callingPackage)
+        }
         val hasDisavowedLocation =
             adapterService.hasDisavowedLocationForScan(app.source, isTestModeEnabled)
         val isQApp = adapterService.callerTargetSdk(app.source, Build.VERSION_CODES.Q)
@@ -1098,7 +1101,10 @@ constructor(
         }
 
         val app = scannerMap.addWithPendingIntent(source, pendingIntent, enforcedSettings, filters)
-        appOps.checkPackage(source.uid, callingPackage)
+        if (!Flags.enforceCorrectPackageInScanBinder()) {
+            @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
+            appOps.checkPackage(source.uid, callingPackage)
+        }
         app.eligibleForSanitizedExposureNotification = callingPackage == exposureNotificationPackage
         app.hasDisavowedLocation =
             adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)

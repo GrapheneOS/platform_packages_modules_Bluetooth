@@ -45,6 +45,7 @@ import com.android.bluetooth.PermissionUtil.callerHasFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasPrivileged
 import com.android.bluetooth.PermissionUtil.callerTargetSdk
 import com.android.bluetooth.PermissionUtil.enforceScanForDataDelivery
+import com.android.bluetooth.PermissionUtil.getPackageInfoAsUser
 import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.Util.appNameOrUnknown
 import com.android.bluetooth.btservice.AdapterService
@@ -96,6 +97,10 @@ class ScanBinder(
         workSource: WorkSource? = null,
     ): Int {
         val method = "startScanInternal"
+
+        if (Flags.enforceCorrectPackageInScanBinder()) {
+            enforceCorrectPackage(source)
+        }
 
         if (
             Flags.checkScanHardwareResourcesAvailabilityInBinder() &&
@@ -152,6 +157,10 @@ class ScanBinder(
         settings: ScanSettings,
     ): Int {
         val method = "startScanPendingIntent"
+
+        if (Flags.enforceCorrectPackageInScanBinder()) {
+            enforceCorrectPackage(source)
+        }
 
         if (!isHardwareResourcesAvailableForScan(source, settings)) {
             return SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES
@@ -239,6 +248,14 @@ class ScanBinder(
         val scan = getController(source, "numHwTrackFiltersAvailable") ?: return 0
         return scan.fetchOnScanThread({ scan.numHwTrackFiltersAvailable() }, 0)
     }
+}
+
+private fun ScanBinder.enforceCorrectPackage(source: AttributionSource) {
+    val packageName =
+        source.packageName
+            ?: throw SecurityException("AttributionSource requires a valid package name")
+    adapterService.getPackageInfoAsUser(packageName, source.uid)
+        ?: throw SecurityException("Package $packageName does not belong to ${source.uid}")
 }
 
 @RequiresPermission(BLUETOOTH_SCAN)
