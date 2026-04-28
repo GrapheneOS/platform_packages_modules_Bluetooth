@@ -114,6 +114,14 @@ public:
   }
 
   ~LeAudioServerImpl() {
+    // Explicitly unregister callbacks to prevent Use-After-Free from GATT events
+    if (pacs_) {
+      pacs_->DisconnectCallbacks();
+    }
+    if (ascs_) {
+      ascs_->DisconnectCallbacks();
+    }
+
     // Release the owned references
     config_manager_.reset();
     pacs_.reset();
@@ -894,9 +902,9 @@ void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks* callbacks,
   auto session_factory = dependencies->peripheral_audio_session_factory();
   auto provider_factory = dependencies->peripheral_audio_provider_factory();
 
-  // TODO: Pass the releasing methods as well: pacs_disposer
-  instance = new LeAudioServerImpl(callbacks, config_provider, pacs, ascs, ase_manager,
-                                   get_main_thread(), session_factory, provider_factory);
+  instance = new LeAudioServerImpl(callbacks, std::move(config_provider), std::move(pacs),
+                                   std::move(ascs), std::move(ase_manager), get_main_thread(),
+                                   session_factory, provider_factory);
   instance->Initialize();
 }
 

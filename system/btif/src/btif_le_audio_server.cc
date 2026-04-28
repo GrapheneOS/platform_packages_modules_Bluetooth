@@ -106,8 +106,8 @@ public:
     callbacks_ = callbacks;
 
     auto dependencies = std::make_unique<le_audio::LeAudioServerDependencies>();
-    dependencies->pacs_factory = &bluetooth::le_audio::InstantiatePacs;
-    dependencies->ascs_factory = &bluetooth::le_audio::InstantiateAscs;
+    dependencies->pacs_factory = &bluetooth::le_audio::Pacs::Get;
+    dependencies->ascs_factory = &bluetooth::le_audio::Ascs::Get;
     dependencies->config_manager_factory = []() {
       return std::make_shared<bluetooth::le_audio::LeAudioServerConfigManager>();
     };
@@ -133,17 +133,8 @@ public:
                                      std::move(dependencies)));
   }
 
-  void InternalCleanup(void) {
-    config_provider_.reset();
-    ase_manager_.reset();
-  }
-
   void Cleanup(void) override {
     do_in_main_thread(base::BindOnce(&bluetooth::le_audio::LeAudioServer::Cleanup));
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleasePacs, std::move(pacs_)));
-    do_in_main_thread(base::BindOnce(&bluetooth::le_audio::ReleaseAscs, std::move(ascs_)));
-    do_in_main_thread(
-            base::BindOnce(&LeAudioServerInterfaceImpl::InternalCleanup, base::Unretained(this)));
   }
 
   void ConfirmStreamStartRequest(const RawAddress& peer_address, bool allowed) override {
@@ -232,10 +223,6 @@ private:
   }
 
   LeAudioServerCallbacks* callbacks_;
-  std::shared_ptr<bluetooth::le_audio::LeAudioServerConfigManager> config_provider_;
-  std::shared_ptr<bluetooth::le_audio::Pacs> pacs_;
-  std::shared_ptr<bluetooth::le_audio::Ascs> ascs_;
-  std::shared_ptr<bluetooth::le_audio::AseManager> ase_manager_;
 };
 
 } /* namespace */

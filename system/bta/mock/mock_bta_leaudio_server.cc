@@ -34,17 +34,15 @@
 #include "test/common/mock_functions.h"
 
 namespace bluetooth::le_audio {
-std::shared_ptr<Pacs> InstantiatePacs() {
+std::shared_ptr<Pacs> Pacs::Get() {
   inc_func_call_count(__func__);
   return nullptr;
 }
-void ReleasePacs(std::shared_ptr<Pacs>) { inc_func_call_count(__func__); }
 
-std::shared_ptr<Ascs> InstantiateAscs() {
+std::shared_ptr<Ascs> Ascs::Get() {
   inc_func_call_count(__func__);
   return nullptr;
 }
-void ReleaseAscs(const std::shared_ptr<Ascs>) { inc_func_call_count(__func__); }
 
 void LeAudioServer::Initialize(le_audio::LeAudioServerCallbacks*,
                                std::unique_ptr<LeAudioServerDependencies>) {
