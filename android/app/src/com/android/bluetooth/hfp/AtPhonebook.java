@@ -162,24 +162,24 @@ public class AtPhonebook {
     }
 
     public void handleCscsCommand(String atString, int type, BluetoothDevice device) {
-        Log.d(TAG, "handleCscsCommand - atString = " + atString);
+        Log.v(TAG, "handleCscsCommand - atString = " + atString);
         // Select Character Set
         int atCommandResult = HeadsetHalConstants.AT_RESPONSE_ERROR;
         int atCommandErrorCode = -1;
         String atCommandResponse = null;
         switch (type) {
             case TYPE_READ: // Read
-                Log.d(TAG, "handleCscsCommand - Read Command");
+                Log.v(TAG, "handleCscsCommand - Read Command");
                 atCommandResponse = "+CSCS: \"" + mCharacterSet + "\"";
                 atCommandResult = HeadsetHalConstants.AT_RESPONSE_OK;
                 break;
             case TYPE_TEST: // Test
-                Log.d(TAG, "handleCscsCommand - Test Command");
+                Log.v(TAG, "handleCscsCommand - Test Command");
                 atCommandResponse = ("+CSCS: (\"UTF-8\",\"IRA\",\"GSM\")");
                 atCommandResult = HeadsetHalConstants.AT_RESPONSE_OK;
                 break;
             case TYPE_SET: // Set
-                Log.d(TAG, "handleCscsCommand - Set Command");
+                Log.v(TAG, "handleCscsCommand - Set Command");
                 String[] args = atString.split("=");
                 if (args.length < 2 || args[1] == null) {
                     mNativeInterface.atResponseCode(device, atCommandResult, atCommandErrorCode);
@@ -199,7 +199,7 @@ public class AtPhonebook {
                 break;
             case TYPE_UNKNOWN:
             default:
-                Log.d(TAG, "handleCscsCommand - Invalid chars");
+                Log.v(TAG, "handleCscsCommand - Invalid chars");
                 atCommandErrorCode = BluetoothCmeError.TEXT_HAS_INVALID_CHARS;
         }
         if (atCommandResponse != null) {
@@ -210,13 +210,13 @@ public class AtPhonebook {
 
     public void handleCpbsCommand(String atString, int type, BluetoothDevice device) {
         // Select PhoneBook memory Storage
-        Log.d(TAG, "handleCpbsCommand - atString = " + atString);
+        Log.v(TAG, "handleCpbsCommand - atString = " + atString);
         int atCommandResult = HeadsetHalConstants.AT_RESPONSE_ERROR;
         int atCommandErrorCode = -1;
         String atCommandResponse = null;
         switch (type) {
             case TYPE_READ: // Read
-                Log.d(TAG, "handleCpbsCommand - read command");
+                Log.v(TAG, "handleCpbsCommand - read command");
                 // Return current size and max size
                 if ("SM".equals(mCurrentPhonebook)) {
                     atCommandResponse = "+CPBS: \"SM\",0," + getMaxPhoneBookSize(0);
@@ -241,12 +241,12 @@ public class AtPhonebook {
                 atCommandResult = HeadsetHalConstants.AT_RESPONSE_OK;
                 break;
             case TYPE_TEST: // Test
-                Log.d(TAG, "handleCpbsCommand - test command");
+                Log.v(TAG, "handleCpbsCommand - test command");
                 atCommandResponse = ("+CPBS: (\"ME\",\"SM\",\"DC\",\"RC\",\"MC\")");
                 atCommandResult = HeadsetHalConstants.AT_RESPONSE_OK;
                 break;
             case TYPE_SET: // Set
-                Log.d(TAG, "handleCpbsCommand - set command");
+                Log.v(TAG, "handleCpbsCommand - set command");
                 String[] args = atString.split("=");
                 // Select phonebook memory
                 if (args.length < 2 || args[1] == null) {
@@ -261,7 +261,7 @@ public class AtPhonebook {
                     pb = pb.substring(1, pb.length());
                 }
                 if (getPhonebookResult(pb, false) == null && !"SM".equals(pb)) {
-                    Log.d(TAG, "Dont know phonebook: '" + pb + "'");
+                    Log.v(TAG, "Dont know phonebook: '" + pb + "'");
                     atCommandErrorCode = BluetoothCmeError.OPERATION_NOT_ALLOWED;
                     break;
                 }
@@ -270,7 +270,7 @@ public class AtPhonebook {
                 break;
             case TYPE_UNKNOWN:
             default:
-                Log.d(TAG, "handleCpbsCommand - invalid chars");
+                Log.v(TAG, "handleCpbsCommand - invalid chars");
                 atCommandErrorCode = BluetoothCmeError.TEXT_HAS_INVALID_CHARS;
         }
         if (atCommandResponse != null) {
@@ -280,7 +280,7 @@ public class AtPhonebook {
     }
 
     void handleCpbrCommand(String atString, int type, BluetoothDevice remoteDevice) {
-        Log.d(TAG, "handleCpbrCommand - atString = " + atString);
+        Log.v(TAG, "handleCpbrCommand - atString = " + atString);
         int atCommandResult = HeadsetHalConstants.AT_RESPONSE_ERROR;
         int atCommandErrorCode = -1;
         String atCommandResponse = null;
@@ -291,7 +291,7 @@ public class AtPhonebook {
                  * Parrot CK3300. So instead send just the range of currently
                  * valid index's.
                  */
-                Log.d(TAG, "handleCpbrCommand - test command");
+                Log.v(TAG, "handleCpbrCommand - test command");
                 int size;
                 if ("SM".equals(mCurrentPhonebook)) {
                     size = 0;
@@ -304,7 +304,7 @@ public class AtPhonebook {
                         break;
                     }
                     size = pbr.cursor.getCount();
-                    Log.d(TAG, "handleCpbrCommand - size = " + size);
+                    Log.v(TAG, "handleCpbrCommand - size = " + size);
                     pbr.cursor.close();
                     pbr.cursor = null;
                 }
@@ -322,7 +322,7 @@ public class AtPhonebook {
             case TYPE_SET: // Set & read
                 // Phone Book Read Request
                 // AT+CPBR=<index1>[,<index2>]
-                Log.d(TAG, "handleCpbrCommand - set/read command");
+                Log.v(TAG, "handleCpbrCommand - set/read command");
                 if (mCpbrIndex1 != -1) {
                     /* handling a CPBR at the moment, reject this CPBR command */
                     atCommandErrorCode = BluetoothCmeError.OPERATION_NOT_ALLOWED;
@@ -515,7 +515,7 @@ public class AtPhonebook {
 
     // process CPBR command after permission check
     /*package*/ int processCpbrCommand(BluetoothDevice device) {
-        Log.d(TAG, "processCpbrCommand");
+        Log.v(TAG, "processCpbrCommand");
         int atCommandResult = HeadsetHalConstants.AT_RESPONSE_ERROR;
         String atCommandResponse = null;
         String record;
@@ -558,7 +558,7 @@ public class AtPhonebook {
         // Process
         atCommandResult = HeadsetHalConstants.AT_RESPONSE_OK;
         pbr.cursor.moveToPosition(mCpbrIndex1 - 1);
-        Log.d(TAG, "mCpbrIndex1 = " + mCpbrIndex1 + " and mCpbrIndex2 = " + mCpbrIndex2);
+        Log.v(TAG, "mCpbrIndex1 = " + mCpbrIndex1 + " and mCpbrIndex2 = " + mCpbrIndex2);
         for (int index = mCpbrIndex1; index <= mCpbrIndex2; index++) {
             String number = pbr.cursor.getString(pbr.numberColumn);
             String name = null;
@@ -687,10 +687,10 @@ public class AtPhonebook {
         int permission = mAdapterService.getPhonebookAccessPermission(remoteDevice);
 
         if (permission == BluetoothDevice.ACCESS_UNKNOWN) {
-            Log.d(TAG, "checkAccessPermission: ACCESS_UNKNOWN, requesting permissions");
+            Log.v(TAG, "checkAccessPermission: ACCESS_UNKNOWN, requesting permissions");
             requestAccessPermission(remoteDevice);
         } else {
-            Log.d(TAG, "checkAccessPermission: returning" + permission);
+            Log.v(TAG, "checkAccessPermission: returning " + permission);
         }
 
         return permission;
