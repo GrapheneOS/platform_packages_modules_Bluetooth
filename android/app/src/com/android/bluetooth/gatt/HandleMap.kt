@@ -228,6 +228,11 @@ class HandleMap {
         requestContextMap.remove(requestId)
     }
 
+    fun deleteRequestsByConnId(connId: Int) {
+        Log.d(TAG, "deleteRequestsByConnId(connId=$connId)")
+        requestContextMap.values.removeIf { it.connId == connId }
+    }
+
     fun dump(sb: StringBuilder) {
         sb.appendLine("  Entries: ${entries.size}")
         for (entry in entries) {

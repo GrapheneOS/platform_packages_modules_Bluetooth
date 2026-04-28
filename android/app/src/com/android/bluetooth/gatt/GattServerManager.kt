@@ -184,6 +184,7 @@ class GattServerManager(
         } else {
             Log.d(TAG, "Reset server congestion connId=$connId")
             onServerCongestionFromNative(connId, false)
+            handleMap.deleteRequestsByConnId(connId)
             serverMap.removeConnection(serverIf, connId)
         }
 
