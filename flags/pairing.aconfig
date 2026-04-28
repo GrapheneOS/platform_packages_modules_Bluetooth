@@ -254,6 +254,16 @@ flag {
 }
 
 flag {
+    name: "add_oob_pairing_variant"
+    namespace: "bluetooth"
+    description: "Add OOB pairing variant"
+    bug: "502140467"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "use_pairing_algo_for_sc"
     namespace: "bluetooth"
     description: "Use LE SC pairing algorithm when adding SC auth requirement"
