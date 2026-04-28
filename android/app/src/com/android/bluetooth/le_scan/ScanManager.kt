@@ -644,10 +644,6 @@ constructor(
         }
     }
 
-    private fun updateBatchScanClients(uid: Int) {
-        updateBatchScanClients(getUidScanClients(batchClients, setOf(uid)))
-    }
-
     private fun updateBatchScanClients() {
         updateBatchScanClients(batchClients)
     }
@@ -825,7 +821,7 @@ constructor(
         }
 
         if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
-            updateBatchScanClients(uid)
+            updateBatchScanClients(getUidScanClients(batchClients, setOf(uid)))
         }
     }
 
