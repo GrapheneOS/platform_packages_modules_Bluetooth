@@ -89,6 +89,12 @@ enum StreamState {
     Flushing,
 }
 
+#[derive(Debug, PartialEq, Clone)]
+enum CommandAction {
+    Skip,
+    Forward,
+}
+
 #[derive(Debug, Clone)]
 enum IsoType {
     Cis { c_to_p: IsoInDirection, p_to_c: IsoInDirection },
@@ -103,22 +109,26 @@ struct IsoInDirection {
 }
 
 impl Stream {
+    fn is_framing_mode_unsupported(&self) -> bool {
+        match self.iso_type {
+            IsoType::Cis { ref c_to_p, ref p_to_c } => {
+                (c_to_p.sdu_interval_us != 0
+                    && !self.iso_interval_us.is_multiple_of(c_to_p.sdu_interval_us))
+                    || (p_to_c.sdu_interval_us != 0
+                        && !self.iso_interval_us.is_multiple_of(p_to_c.sdu_interval_us))
+            }
+            IsoType::Bis { ref c_to_p } => {
+                c_to_p.sdu_interval_us != 0
+                    && !self.iso_interval_us.is_multiple_of(c_to_p.sdu_interval_us)
+            }
+        }
+    }
+
     fn new_cis(cig: Option<&CigParameters>, e: &hci::LeCisEstablished) -> Self {
         let iso_interval_us = (e.iso_interval as u32) * 1250;
         if let Some(cig) = cig {
             log::info!("Central role");
             let cis = cig.cis.iter().find(|&s| s.handle == e.connection_handle).unwrap();
-
-            assert!(
-                cig.sdu_interval_c_to_p == 0
-                    || iso_interval_us.is_multiple_of(cig.sdu_interval_c_to_p),
-                "Framing mode not supported"
-            );
-            assert!(
-                cig.sdu_interval_p_to_c == 0
-                    || iso_interval_us.is_multiple_of(cig.sdu_interval_p_to_c),
-                "Framing mode not supported"
-            );
 
             Self {
                 tx_state: StreamState::Idle,
@@ -140,9 +150,7 @@ impl Stream {
             }
         } else {
             log::info!("Peripheral role");
-            if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature() {
-                panic!("CIG not set-up for CIS 0x{:03x}", e.connection_handle);
-            }
+
             Self {
                 tx_state: StreamState::Idle,
                 rx_state: StreamState::Idle,
@@ -166,7 +174,6 @@ impl Stream {
 
     fn new_bis(big: &BigParameters, e: &hci::LeCreateBigComplete) -> Self {
         let iso_interval_us = (e.iso_interval as u32) * 1250;
-        assert_eq!(iso_interval_us % big.sdu_interval, 0, "Framing mode not supported");
 
         Self {
             tx_state: StreamState::Idle,
@@ -201,6 +208,84 @@ impl LeAudioModule {
     pub(crate) fn arbiter(&self) -> Option<Arc<Arbiter>> {
         let state = self.state.lock().unwrap();
         state.arbiter.clone()
+    }
+
+    fn setup_iso_data_path(&self, c: &hci::LeSetupIsoDataPath) -> CommandAction {
+        if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature()
+            && c.data_path_direction != LeDataPathDirection::Input
+        {
+            log::error!("Peripheral decoding not supported, but received Output path direction");
+
+            let resp = hci::CommandComplete {
+                num_hci_command_packets: 1,
+                return_parameters: ReturnParameters::LeSetupIsoDataPath(
+                    hci::LeIsoDataPathComplete {
+                        status: Status::CommandDisallowed,
+                        connection_handle: c.connection_handle,
+                    },
+                ),
+            };
+            self.next().in_evt(&resp.to_bytes());
+
+            return CommandAction::Skip;
+        }
+        let mut state = self.state.lock().unwrap();
+        let Some(stream) = state.stream.get_mut(&c.connection_handle) else {
+            log::warn!(
+                "Setup ISO Data Path on non existing BIS/CIS handle: 0x{:03x}",
+                c.connection_handle
+            );
+            return CommandAction::Forward;
+        };
+
+        if stream.is_framing_mode_unsupported() {
+            drop(state);
+
+            log::error!("Framing mode not supported for software offload");
+
+            let resp = hci::CommandComplete {
+                num_hci_command_packets: 1,
+                return_parameters: ReturnParameters::LeSetupIsoDataPath(
+                    hci::LeIsoDataPathComplete {
+                        status: Status::UnsupportedFeatureOrParameterValue,
+                        connection_handle: c.connection_handle,
+                    },
+                ),
+            };
+            self.next().in_evt(&resp.to_bytes());
+
+            return CommandAction::Skip;
+        }
+
+        match c.data_path_direction {
+            hci::LeDataPathDirection::Input => {
+                log::info!("Send LeSetupIsoDataPath command -> Input (TX)");
+                stream.tx_state = StreamState::Enabling;
+                if !state.link_feedback_supported {
+                    drop(state);
+
+                    log::warn!(
+                        "ISO Link Feedback not supported on BIS/CIS handle: 0x{:03x}",
+                        c.connection_handle
+                    );
+
+                    // The controller does not implement HCI Link Feedback event,
+                    // thus not implement the `DATA_PATH_ID_SOTWARE` to enable it.
+                    // Fix the data_path_id to 0 (HCI) as a fallback
+                    self.next().out_cmd(
+                        &hci::LeSetupIsoDataPath { data_path_id: 0, ..c.clone() }.to_bytes(),
+                    );
+
+                    return CommandAction::Skip;
+                }
+            }
+            hci::LeDataPathDirection::Output => {
+                log::info!("Send LeSetupIsoDataPath command -> Output (RX)");
+                stream.rx_state = StreamState::Enabling;
+            }
+        }
+
+        CommandAction::Forward
     }
 }
 
@@ -243,45 +328,10 @@ impl Module for LeAudioModule {
                 );
             }
 
-            Ok(Command::LeSetupIsoDataPath(ref c)) if c.data_path_id == DATA_PATH_ID => 'command: {
-                if !bluetooth_swoffload_aconfig_flags_rust::swoffload_peripheral_decoding_feature()
-                {
-                    assert_eq!(c.data_path_direction, LeDataPathDirection::Input);
-                }
-                let mut state = self.state.lock().unwrap();
-                let Some(stream) = state.stream.get_mut(&c.connection_handle) else {
-                    log::warn!(
-                        "Setup ISO Data Path on non existing BIS/CIS handle: 0x{:03x}",
-                        c.connection_handle
-                    );
-                    break 'command;
-                };
-
-                match c.data_path_direction {
-                    hci::LeDataPathDirection::Input => {
-                        log::info!("Send LeSetupIsoDataPath command -> Input (TX)");
-                        stream.tx_state = StreamState::Enabling;
-                        if !state.link_feedback_supported {
-                            log::warn!(
-                                "ISO Link Feedback not supported on BIS/CIS handle: 0x{:03x}",
-                                c.connection_handle
-                            );
-
-                            // The controller does not implement HCI Link Feedback event,
-                            // thus not implement the `DATA_PATH_ID_SOTWARE` to enable it.
-                            // Fix the data_path_id to 0 (HCI) as a fallback.
-                            self.next().out_cmd(
-                                &hci::LeSetupIsoDataPath { data_path_id: 0, ..c.clone() }
-                                    .to_bytes(),
-                            );
-
-                            return;
-                        }
-                    }
-                    hci::LeDataPathDirection::Output => {
-                        log::info!("Send LeSetupIsoDataPath command -> Output (RX)");
-                        stream.rx_state = StreamState::Enabling;
-                    }
+            Ok(Command::LeSetupIsoDataPath(ref c)) if c.data_path_id == DATA_PATH_ID => {
+                match self.setup_iso_data_path(c) {
+                    CommandAction::Skip => return,
+                    CommandAction::Forward => (),
                 }
             }
 
