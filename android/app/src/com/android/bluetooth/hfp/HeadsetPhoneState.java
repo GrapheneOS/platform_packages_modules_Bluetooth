@@ -257,7 +257,7 @@ public class HeadsetPhoneState {
     }
 
     private synchronized void sendDeviceStateChanged() {
-        Log.d(
+        Log.v(
                 TAG,
                 "sendDeviceStateChanged. "
                         + ("mService=" + mCindService)

@@ -221,11 +221,11 @@ public class HeadsetService extends ConnectableProfile {
         // Step 4: Initialize native interface
         mIsAptXSwbEnabled =
                 SystemProperties.getBoolean("bluetooth.hfp.codec_aptx_voice.enabled", false);
-        Log.i(TAG, "mIsAptXSwbEnabled: " + mIsAptXSwbEnabled);
+        Log.v(TAG, "mIsAptXSwbEnabled: " + mIsAptXSwbEnabled);
         mIsAptXSwbPmEnabled =
                 SystemProperties.getBoolean(
                         "bluetooth.hfp.swb.aptx.power_management.enabled", false);
-        Log.i(TAG, "mIsAptXSwbPmEnabled: " + mIsAptXSwbPmEnabled);
+        Log.v(TAG, "mIsAptXSwbPmEnabled: " + mIsAptXSwbPmEnabled);
         mMaxHeadsetConnections = getAdapterService().getMaxConnectedAudioDevices();
         // Add 1 to allow a pending device to be connecting or disconnecting
         mNativeInterface.init(mMaxHeadsetConnections + 1, isInbandRingingEnabled());
@@ -490,15 +490,20 @@ public class HeadsetService extends ConnectableProfile {
                             if (android.media.audio.Flags.unifyAbsoluteVolumeManagement()) {
                                 break;
                             }
-                            Log.i(TAG, "received action volume changed");
+
                             int streamType =
                                     intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, -1);
                             int volStream = AudioManager.STREAM_BLUETOOTH_SCO;
                             if (android.media.audio.Flags.deprecateStreamBtSco()) {
                                 volStream = AudioManager.STREAM_VOICE_CALL;
                             }
+                            Log.i(
+                                    TAG,
+                                    "received action volume changed streamType:"
+                                            + streamType
+                                            + " volStream: "
+                                            + volStream);
                             if (streamType == volStream) {
-                                Log.i(TAG, "sending message to HSSM");
                                 doForEachConnectedStateMachine(
                                         stateMachine ->
                                                 stateMachine.sendMessage(
@@ -522,7 +527,8 @@ public class HeadsetService extends ConnectableProfile {
                                             BluetoothDevice.REQUEST_TYPE_PHONEBOOK_ACCESS);
                             BluetoothDevice device =
                                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                            logD(
+                            Log.v(
+                                    TAG,
                                     "Received BluetoothDevice.ACTION_CONNECTION_ACCESS_REPLY,"
                                             + " device="
                                             + device
@@ -552,7 +558,7 @@ public class HeadsetService extends ConnectableProfile {
     }
 
     private void bondStateChanged(BluetoothDevice device, int state) {
-        logD("Bond state changed for device: " + device + " state: " + state);
+        Log.d(TAG, "Bond state changed for device: " + device + " state: " + state);
         if (state != BluetoothDevice.BOND_NONE) {
             return;
         }
@@ -1294,7 +1300,7 @@ public class HeadsetService extends ConnectableProfile {
                 return BluetoothStatusCodes.ERROR_PROFILE_NOT_CONNECTED;
             }
             if (stateMachine.getAudioState() != BluetoothHeadset.STATE_AUDIO_DISCONNECTED) {
-                logD("connectAudio: audio is not idle for device " + device);
+                Log.d(TAG, "connectAudio: audio is not idle for device " + device);
                 logScoSessionMetric(
                         device,
                         BluetoothStatsLog
@@ -1353,7 +1359,7 @@ public class HeadsetService extends ConnectableProfile {
                 }
             }
         }
-        logD("disconnectAudio() no active audio connection");
+        Log.d(TAG, "disconnectAudio() no active audio connection");
         return disconnectResult;
     }
 
@@ -2249,7 +2255,7 @@ public class HeadsetService extends ConnectableProfile {
     }
 
     private void broadcastActiveDevice(BluetoothDevice device) {
-        logD("broadcastActiveDevice: " + device);
+        Log.d(TAG, "broadcastActiveDevice: " + device);
 
         getAdapterService().handleActiveDeviceChange(getProfileId(), device);
 
@@ -2273,14 +2279,19 @@ public class HeadsetService extends ConnectableProfile {
         @Override
         public void onAudioDeviceVolumeChanged(
                 @NonNull AudioDeviceAttributes device, @NonNull VolumeInfo vol) {
-            Log.i(TAG, "In onAudioDeviceVolumeChanged");
             int streamType = vol.getStreamType();
             int vcVolStream = AudioManager.STREAM_BLUETOOTH_SCO;
             if (android.media.audio.Flags.deprecateStreamBtSco()) {
                 vcVolStream = AudioManager.STREAM_VOICE_CALL;
             }
+            Log.i(
+                    TAG,
+                    "In onAudioDeviceVolumeChanged streamType: "
+                            + streamType
+                            + " volumeType: "
+                            + vcVolStream);
             if (streamType != vcVolStream && streamType != AudioManager.STREAM_ASSISTANT) {
-                Log.d(
+                Log.v(
                         TAG,
                         "onAudioDeviceVolumeChanged: skip for stream type "
                                 + streamType
@@ -2290,7 +2301,6 @@ public class HeadsetService extends ConnectableProfile {
                                 + vcVolStream);
                 return;
             }
-            Log.i(TAG, "sending message to HSSM");
             doForEachConnectedStateMachine(
                     stateMachine ->
                             stateMachine.sendMessage(
@@ -2754,20 +2764,27 @@ public class HeadsetService extends ConnectableProfile {
 
     /** Enable SWB Codec. */
     void enableSwbCodec(int swbCodec, boolean enable, BluetoothDevice device) {
-        logD("enableSwbCodec: swbCodec: " + swbCodec + " enable: " + enable + " device: " + device);
+        Log.v(
+                TAG,
+                "enableSwbCodec: swbCodec: "
+                        + swbCodec
+                        + " enable: "
+                        + enable
+                        + " device: "
+                        + device);
         boolean result = mNativeInterface.enableSwb(swbCodec, enable, device);
-        logD("enableSwbCodec result: " + result);
+        Log.v(TAG, "enableSwbCodec result: " + result);
     }
 
     /** Check whether AptX SWB Codec is enabled. */
     boolean isAptXSwbEnabled() {
-        logD("mIsAptXSwbEnabled: " + mIsAptXSwbEnabled);
+        Log.v(TAG, "mIsAptXSwbEnabled: " + mIsAptXSwbEnabled);
         return mIsAptXSwbEnabled;
     }
 
     /** Check whether AptX SWB Codec Power Management is enabled. */
     boolean isAptXSwbPmEnabled() {
-        logD("isAptXSwbPmEnabled: " + mIsAptXSwbPmEnabled);
+        Log.v(TAG, "isAptXSwbPmEnabled: " + mIsAptXSwbPmEnabled);
         return mIsAptXSwbPmEnabled;
     }
 
@@ -2791,10 +2808,6 @@ public class HeadsetService extends ConnectableProfile {
                 mSystemInterface.requestBluetoothAudio(device);
             }
         }
-    }
-
-    private static void logD(String message) {
-        Log.d(TAG, message);
     }
 
     public static void logScoSessionMetric(BluetoothDevice device, int state, int uuid) {

@@ -524,7 +524,7 @@ class HeadsetStateMachine extends StateMachine {
                 return;
             }
             if (mHeadsetService.isVirtualCallStarted()) {
-                stateLogD("CALL_STATE_CHANGED: enable AptX SWB for all voip calls ");
+                stateLogV("CALL_STATE_CHANGED: enable AptX SWB for all voip calls ");
                 mHeadsetService.enableSwbCodec(
                         HeadsetHalConstants.BTHF_SWB_CODEC_VENDOR_APTX, true, mDevice);
             } else if ((callState.mCallState == HeadsetHalConstants.CALL_STATE_DIALING)
@@ -532,18 +532,18 @@ class HeadsetStateMachine extends StateMachine {
                     || ((callState.mCallState == HeadsetHalConstants.CALL_STATE_IDLE)
                             && (callState.mNumActive > 0))) {
                 if (!mSystemInterface.isHighDefCallInProgress()) {
-                    stateLogD("CALL_STATE_CHANGED: disable AptX SWB for non-HD call ");
+                    stateLogV("CALL_STATE_CHANGED: disable AptX SWB for non-HD call ");
                     mHeadsetService.enableSwbCodec(
                             HeadsetHalConstants.BTHF_SWB_CODEC_VENDOR_APTX, false, mDevice);
                     mHasSwbAptXEnabled = false;
                 } else {
-                    stateLogD("CALL_STATE_CHANGED: enable AptX SWB for HD call ");
+                    stateLogV("CALL_STATE_CHANGED: enable AptX SWB for HD call ");
                     mHeadsetService.enableSwbCodec(
                             HeadsetHalConstants.BTHF_SWB_CODEC_VENDOR_APTX, true, mDevice);
                     mHasSwbAptXEnabled = true;
                 }
             } else {
-                stateLogD("CALL_STATE_CHANGED: AptX SWB state unchanged");
+                stateLogV("CALL_STATE_CHANGED: AptX SWB state unchanged");
             }
         }
     }
@@ -822,7 +822,7 @@ class HeadsetStateMachine extends StateMachine {
                             processAtCops(event.device);
                         }
                         case HeadsetStackEvent.EVENT_TYPE_AT_CLCC -> {
-                            Log.w(TAG, "Connecting: Unexpected CLCC event for" + event.device);
+                            stateLogW("Connecting: Unexpected CLCC event for" + event.device);
                             processAtClcc(event.device);
                         }
                         case HeadsetStackEvent.EVENT_TYPE_UNKNOWN_AT -> {
@@ -2002,7 +2002,7 @@ class HeadsetStateMachine extends StateMachine {
     }
 
     private void processNoiseReductionEvent(boolean enable) {
-        log("processNoiseReductionEvent: " + mHasNrecEnabled + " -> " + enable);
+        Log.v(TAG, "processNoiseReductionEvent: " + mHasNrecEnabled + " -> " + enable);
         mHasNrecEnabled = enable;
         if (getAudioState() == BluetoothHeadset.STATE_AUDIO_CONNECTED) {
             setAudioParameters();
@@ -2025,7 +2025,7 @@ class HeadsetStateMachine extends StateMachine {
                 return;
             }
         }
-        log("processWBSEvent: " + prevWbs + " -> " + mHasWbsEnabled);
+        Log.v(TAG, "processWBSEvent: " + prevWbs + " -> " + mHasWbsEnabled);
     }
 
     private void processSWBEvent(int swbCodec, int swbConfig) {
@@ -2064,8 +2064,16 @@ class HeadsetStateMachine extends StateMachine {
             return;
         }
 
-        log("processSWBEvent LC3 SWB config: " + prevSwbLc3 + " -> " + mHasSwbLc3Enabled);
-        log("processSWBEvent AptX SWB config: " + prevSwbAptx + " -> " + mHasSwbAptXEnabled);
+        Log.v(
+                TAG,
+                "processSWBEvent LC3 SWB config: "
+                        + prevSwbLc3
+                        + " -> "
+                        + mHasSwbLc3Enabled
+                        + " AptX SWB config: "
+                        + prevSwbAptx
+                        + " -> "
+                        + mHasSwbAptXEnabled);
     }
 
     @VisibleForTesting
@@ -2741,7 +2749,7 @@ class HeadsetStateMachine extends StateMachine {
     boolean isDeviceDenylistedForDelayingCLCCRespAfterVOIPCall() {
         var feature = InteropUtil.InteropFeature.INTEROP_HFP_SEND_OK_FOR_CLCC_AFTER_VOIP_CALL_END;
         var matched = mAdapterService.interopMatchDevice(feature, mDevice);
-        Log.d(TAG, "INTEROP_HFP_SEND_OK_FOR_CLCC_AFTER_VOIP_CALL_END: matched=" + matched);
+        Log.v(TAG, "INTEROP_HFP_SEND_OK_FOR_CLCC_AFTER_VOIP_CALL_END: matched=" + matched);
         return matched;
     }
 

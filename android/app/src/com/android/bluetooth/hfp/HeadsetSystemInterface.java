@@ -275,7 +275,6 @@ class HeadsetSystemInterface {
         BluetoothInCallService bluetoothInCallService = getBluetoothInCallServiceInstance();
         if (bluetoothInCallService == null) {
             Log.e(TAG, "getSubscriberNumber() failed: mBluetoothInCallService is null");
-            Log.i(TAG, "Try to get phone number without mBluetoothInCallService.");
             return getNumberWithoutInCallService();
         }
         return bluetoothInCallService.getSubscriberNumber();
