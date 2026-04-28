@@ -89,7 +89,7 @@ const tAVCT_BCB_ACTION avct_bcb_action[] = {
  * Description      Reassemble incoming message.
  *
  *
- * Returns          Pointer to reassembled message;  NULL if no message
+ * Returns          Pointer to reassembled message;  nullptr if no message
  *                  available.
  *
  ******************************************************************************/
@@ -151,9 +151,9 @@ void avct_bcb_chnl_open(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_bcb_unbind_disc(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
-  p_data->p_ccb->p_bcb = NULL;
+  p_data->p_ccb->p_bcb = nullptr;
   (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_BROWSE_DISCONN_CFM_EVT, 0,
-                                    NULL);
+                                    nullptr);
 }
 
 /*******************************************************************************
@@ -184,7 +184,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       p_ccb_bind = p_ccb;
       p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_CONN_CFM_EVT, 0,
                              &p_ccb->p_lcb->peer_addr);
-    } else if ((p_ccb->p_bcb == NULL) && (p_ccb->p_lcb != NULL) &&
+    } else if ((p_ccb->p_bcb == nullptr) && (p_ccb->p_lcb != nullptr) &&
                p_bcb->peer_addr == p_ccb->p_lcb->peer_addr) {
       /* if unbound acceptor and lcb allocated and bd_addr are the same for bcb
          and lcb */
@@ -217,7 +217,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
           .cr = (uint8_t)((p_bcb->p_tx_msg->layer_specific & 0xFF00) >> 8),
   };
   p_bcb->p_tx_msg->layer_specific = AVCT_DATA_BROWSE;
-  p_bcb->p_tx_msg = NULL;
+  p_bcb->p_tx_msg = nullptr;
 
   /* send msg event to bcb */
   tAVCT_LCB_EVT avct_lcb_evt = {
@@ -231,7 +231,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
  * Function         avct_bcb_open_fail
  *
  * Description      L2CAP channel open attempt failed.  Mark the ccbs
- *                  as NULL bcb.
+ *                  as nullptr bcb.
  *
  *
  * Returns          Nothing.
@@ -242,7 +242,7 @@ void avct_bcb_open_fail(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
 
   for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
     }
   }
 }
@@ -271,7 +271,7 @@ void avct_bcb_close_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
         (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_DISCONN_IND_EVT, 0,
                                   &p_lcb->peer_addr);
       }
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
     }
   }
 }
@@ -301,7 +301,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       p_ccb->p_bcb = nullptr;
       if (p_ccb->p_lcb == nullptr) {
-        avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, NULL);
+        avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
       }
       (*p_cback)(avct_ccb_to_idx(p_ccb), event, p_data->result, &p_bcb->peer_addr);
     }
@@ -373,9 +373,9 @@ void avct_bcb_chnl_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_bcb_bind_fail(tAVCT_BCB* /* p_bcb */, tAVCT_LCB_EVT* p_data) {
-  p_data->p_ccb->p_bcb = NULL;
+  p_data->p_ccb->p_bcb = nullptr;
   (*p_data->p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_data->p_ccb), AVCT_BROWSE_CONN_CFM_EVT,
-                                    AVCT_RESULT_FAIL, NULL);
+                                    AVCT_RESULT_FAIL, nullptr);
 }
 
 /*******************************************************************************
@@ -417,7 +417,7 @@ void avct_bcb_discard_msg(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   osi_free_and_reset((void**)&p_bcb->p_tx_msg);
 
   /* if control channel is up, save the message and open the browsing channel */
-  if (p_data->ul_msg.p_ccb->p_lcb == NULL) {
+  if (p_data->ul_msg.p_ccb->p_lcb == nullptr) {
     osi_free_and_reset((void**)&p_data->ul_msg.p_buf);
     return;
   }
@@ -518,8 +518,8 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb;
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
-  if ((p_data == NULL) || (p_data->p_buf == NULL)) {
-    log::warn("p_data is NULL, returning!");
+  if ((p_data == nullptr) || (p_data->p_buf == nullptr)) {
+    log::warn("p_data is nullptr, returning!");
     return;
   }
 
@@ -531,7 +531,7 @@ void avct_bcb_msg_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   /* reassemble message; if no message available (we received a fragment) return
    */
   p_data->p_buf = avct_bcb_msg_asmbl(p_bcb, p_data->p_buf);
-  if (p_data->p_buf == NULL) {
+  if (p_data->p_buf == nullptr) {
     return;
   }
 
@@ -614,7 +614,7 @@ void avct_bcb_dealloc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
   for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     /* if ccb allocated and */
     if ((p_ccb->allocated) && (p_ccb->p_bcb == p_bcb)) {
-      p_ccb->p_bcb = NULL;
+      p_ccb->p_bcb = nullptr;
       log::verbose("used by ccb idx:{}", idx);
       break;
     }
@@ -696,7 +696,7 @@ uint8_t avct_bcb_get_last_ccb_index(tAVCT_BCB* p_bcb, tAVCT_CCB* p_ccb_last) {
  * Description      Find the BCB associated with the L2CAP LCID
  *
  *
- * Returns          pointer to the lcb, or NULL if none found.
+ * Returns          pointer to the lcb, or nullptr if none found.
  *
  ******************************************************************************/
 tAVCT_BCB* avct_bcb_by_lcid(uint16_t lcid) {

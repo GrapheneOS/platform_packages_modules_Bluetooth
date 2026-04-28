@@ -57,15 +57,15 @@ const tL2CAP_APPL_INFO avct_l2c_appl = {
         avct_l2c_config_ind_cback,
         avct_l2c_config_cfm_cback,
         avct_l2c_disconnect_ind_cback,
-        NULL,
+        nullptr,
         avct_l2c_data_ind_cback,
         avct_l2c_congestion_ind_cback,
-        NULL,
+        nullptr,
         avct_on_l2cap_error,
-        NULL,
-        NULL,
-        NULL,
-        NULL,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
 };
 
 /*******************************************************************************
@@ -137,7 +137,7 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
     if (btif_av_src_sink_coexist_enabled()) {
       tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
       for (int i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
-        if (p_ccb && p_ccb->allocated && (p_ccb->p_lcb == NULL) &&
+        if (p_ccb && p_ccb->allocated && (p_ccb->p_lcb == nullptr) &&
             (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR)) {
           p_ccb->p_lcb = p_lcb;
           log::verbose(
@@ -209,7 +209,7 @@ void avct_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
 
   /* look up lcb for this channel */
   p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     log::verbose("lcid:0x{:04x} result:{} ch_state:{} conflict_lcid:0x{:04x}", lcid, result,
                  avct_ch_state_text(p_lcb->ch_state), p_lcb->conflict_lcid);
     /* if in correct state */
@@ -265,7 +265,7 @@ void avct_l2c_config_cfm_cback(uint16_t lcid, uint16_t is_initiator_local, tL2CA
   /* if in correct state */
   if (p_lcb->ch_state == AVCT_CH_CFG) {
     p_lcb->ch_state = AVCT_CH_OPEN;
-    avct_lcb_event(p_lcb, AVCT_LCB_LL_OPEN_EVT, NULL);
+    avct_lcb_event(p_lcb, AVCT_LCB_LL_OPEN_EVT, nullptr);
   } else {
     log::warn(
             "Received config confirm in wrong state lcid:0x{:04x} ch_state:{} "
@@ -291,7 +291,7 @@ void avct_l2c_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg) {
 
   /* look up lcb for this channel */
   p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     log::verbose("avct_l2c_config_ind_cback: 0x{:04x}, ch_state:{}", lcid,
                  avct_ch_state_text(p_lcb->ch_state));
     /* store the mtu in tbl */
@@ -319,7 +319,7 @@ void avct_l2c_disconnect_ind_cback(uint16_t lcid, bool /* ack_needed */) {
 
   /* look up lcb for this channel */
   p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     log::verbose("avct_l2c_disconnect_ind_cback: 0x{:x}, ch_state: {}", lcid, p_lcb->ch_state);
     tAVCT_LCB_EVT avct_lcb_evt;
     avct_lcb_evt.result = result;
@@ -338,7 +338,7 @@ void avct_l2c_disconnect(uint16_t lcid, uint16_t result) {
 
   /* look up lcb for this channel */
   p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     log::verbose("avct_l2c_disconnect_cfm_cback: 0x{:x}, ch_state: {}, res: {}", lcid,
                  p_lcb->ch_state, result);
     /* result value may be previously stored */
@@ -368,7 +368,7 @@ void avct_l2c_congestion_ind_cback(uint16_t lcid, bool is_congested) {
   log::verbose("avct_l2c_congestion_ind_cback: 0x{:x}", lcid);
   /* look up lcb for this channel */
   p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     tAVCT_LCB_EVT avct_lcb_evt;
     avct_lcb_evt.cong = is_congested;
     avct_lcb_event(p_lcb, AVCT_LCB_LL_CONG_EVT, &avct_lcb_evt);
@@ -389,7 +389,7 @@ void avct_l2c_data_ind_cback(uint16_t lcid, BT_HDR* p_buf) {
   log::verbose("lcid: 0x{:02x}", lcid);
   /* look up lcb for this channel */
   tAVCT_LCB* p_lcb = avct_lcb_by_lcid(lcid);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     avct_lcb_event(p_lcb, AVCT_LCB_LL_MSG_EVT, (tAVCT_LCB_EVT*)&p_buf);
   } else {
     /* prevent buffer leak */

@@ -211,7 +211,7 @@ uint16_t AVCT_RemoveConn(uint8_t handle) {
 
   /* if connection not bound to lcb, dealloc */
   if (p_ccb->p_lcb == nullptr) {
-    avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, NULL);
+    avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
   } else {
     /* send unbind event to lcb */
     tAVCT_LCB_EVT avct_lcb_evt = {
@@ -250,7 +250,7 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
 
   /* map handle to ccb */
   p_ccb = avct_ccb_by_idx(handle);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     return AVCT_BAD_HANDLE;
   } else {
     /* mark this CCB as supporting browsing channel */
@@ -264,11 +264,11 @@ uint16_t AVCT_CreateBrowse(uint8_t handle, tAVCT_ROLE role) {
     /* the link control block must exist before this function is called as INT.
      */
 
-    if (p_ccb->p_lcb == NULL) {
+    if (p_ccb->p_lcb == nullptr) {
       return AVCT_NOT_OPEN;
     }
     p_l2c_lcb = l2cu_find_lcb_by_bd_addr(p_ccb->p_lcb->peer_addr, BT_TRANSPORT_BR_EDR);
-    if (p_l2c_lcb == NULL) {
+    if (p_l2c_lcb == nullptr) {
       log::warn("AVCT_CreateBrowse: l2cap lcb for peer does not exist");
       return AVCT_BAD_HANDLE;
     } else if (!(p_l2c_lcb->peer_ext_fea & L2CAP_EXTFEA_ENH_RETRANS)) {
@@ -349,7 +349,7 @@ uint16_t AVCT_GetBrowseMtu(uint8_t handle) {
 
   tAVCT_CCB* p_ccb = avct_ccb_by_idx(handle);
 
-  if (p_ccb != NULL && p_ccb->p_bcb != NULL) {
+  if (p_ccb != nullptr && p_ccb->p_bcb != nullptr) {
     peer_mtu = p_ccb->p_bcb->peer_mtu;
   }
 
@@ -372,7 +372,7 @@ uint16_t AVCT_GetPeerMtu(uint8_t handle) {
 
   /* map handle to ccb */
   p_ccb = avct_ccb_by_idx(handle);
-  if (p_ccb != NULL) {
+  if (p_ccb != nullptr) {
     if (p_ccb->p_lcb) {
       peer_mtu = p_ccb->p_lcb->peer_mtu;
     }
@@ -411,17 +411,17 @@ uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
   log::verbose("");
 
   /* verify p_msg parameter */
-  if (p_msg == NULL) {
+  if (p_msg == nullptr) {
     return AVCT_NO_RESOURCES;
   }
   log::verbose("msg_len:{} msg_layer_specific:{}", p_msg->len, p_msg->layer_specific);
 
   /* map handle to ccb */
   p_ccb = avct_ccb_by_idx(handle);
-  if (p_ccb == NULL) {
+  if (p_ccb == nullptr) {
     result = AVCT_BAD_HANDLE;
     osi_free(p_msg);
-  } else if (p_ccb->p_lcb == NULL) {
+  } else if (p_ccb->p_lcb == nullptr) {
     /* verify channel is bound to link */
     result = AVCT_NOT_OPEN;
     osi_free(p_msg);
@@ -435,7 +435,7 @@ uint16_t AVCT_MsgReq(uint8_t handle, uint8_t label, uint8_t cr, BT_HDR* p_msg) {
 
     /* send msg event to bcb */
     if (p_msg->layer_specific == AVCT_DATA_BROWSE) {
-      if (p_ccb->p_bcb == NULL && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
+      if (p_ccb->p_bcb == nullptr && (p_ccb->allocated & AVCT_ALOC_BCB) == 0) {
         /* BCB channel is not open and not allocated */
         result = AVCT_BAD_HANDLE;
         osi_free(p_msg);

@@ -58,15 +58,15 @@ const tL2CAP_APPL_INFO avct_l2c_br_appl = {avct_l2c_br_connect_ind_cback,
                                            avct_l2c_br_config_ind_cback,
                                            avct_l2c_br_config_cfm_cback,
                                            avct_l2c_br_disconnect_ind_cback,
-                                           NULL,
+                                           nullptr,
                                            avct_l2c_br_data_ind_cback,
                                            avct_l2c_br_congestion_ind_cback,
-                                           NULL,
+                                           nullptr,
                                            avct_br_on_l2cap_error,
-                                           NULL,
-                                           NULL,
-                                           NULL,
-                                           NULL};
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr};
 
 /*******************************************************************************
  *
@@ -112,7 +112,7 @@ void avct_l2c_br_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uin
   tAVCT_BCB* p_bcb{nullptr};
 
   tAVCT_LCB* p_lcb = avct_lcb_by_bd(bd_addr);
-  if (p_lcb != NULL) {
+  if (p_lcb != nullptr) {
     /* control channel exists */
     p_bcb = avct_bcb_by_lcb(p_lcb);
     p_bcb->peer_addr = bd_addr;
@@ -234,7 +234,7 @@ void avct_l2c_br_config_cfm_cback(uint16_t lcid, uint16_t initiator, tL2CAP_CFG_
 
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if ((p_bcb == NULL) || (p_bcb->ch_state != AVCT_CH_CFG)) {
+  if ((p_bcb == nullptr) || (p_bcb->ch_state != AVCT_CH_CFG)) {
     log::warn(
             "Got config confirm callback with no browse channel or browse channel not in "
             "configuration state");
@@ -242,7 +242,7 @@ void avct_l2c_br_config_cfm_cback(uint16_t lcid, uint16_t initiator, tL2CAP_CFG_
   }
 
   p_bcb->ch_state = AVCT_CH_OPEN;
-  avct_bcb_event(p_bcb, AVCT_LCB_LL_OPEN_EVT, NULL);
+  avct_bcb_event(p_bcb, AVCT_LCB_LL_OPEN_EVT, nullptr);
 }
 
 /*******************************************************************************
@@ -261,7 +261,7 @@ void avct_l2c_br_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg) {
 
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     log::warn("Unable to find browse control block lcid:0x{:02x}", lcid);
     return;
   }
@@ -294,7 +294,7 @@ void avct_l2c_br_disconnect_ind_cback(uint16_t lcid, bool /* ack_needed */) {
 
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     return;
   }
 
@@ -310,7 +310,7 @@ void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
 
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     return;
   }
 
@@ -336,7 +336,7 @@ void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
 void avct_l2c_br_congestion_ind_cback(uint16_t lcid, bool is_congested) {
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     return;
   }
 
@@ -358,7 +358,7 @@ void avct_l2c_br_congestion_ind_cback(uint16_t lcid, bool is_congested) {
 void avct_l2c_br_data_ind_cback(uint16_t lcid, BT_HDR* p_buf) {
   /* look up bcb for this channel */
   tAVCT_BCB* p_bcb = avct_bcb_by_lcid(lcid);
-  if (p_bcb == NULL) {
+  if (p_bcb == nullptr) {
     /* prevent buffer leak */
     osi_free(p_buf);
     return;

@@ -42,7 +42,7 @@ using namespace bluetooth;
  * Description      Allocate a connection control block; copy parameters to ccb.
  *
  *
- * Returns          pointer to the ccb, or NULL if none could be allocated.
+ * Returns          pointer to the ccb, or nullptr if none could be allocated.
  *
  ******************************************************************************/
 tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc) {
@@ -60,7 +60,7 @@ tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc) {
 
   if (i == AVCT_NUM_CONN) {
     /* out of ccbs */
-    p_ccb = NULL;
+    p_ccb = nullptr;
     log::warn("Out of ccbs");
   }
   return p_ccb;
@@ -82,13 +82,13 @@ void avct_ccb_dealloc(tAVCT_CCB* p_ccb, uint8_t event, uint16_t result, const Ra
 
   log::verbose("Deallocating idx:{}", avct_ccb_to_idx(p_ccb));
 
-  if (p_ccb->p_bcb == NULL) {
+  if (p_ccb->p_bcb == nullptr) {
     memset(p_ccb, 0, sizeof(tAVCT_CCB));
   } else {
     /* control channel is down, but the browsing channel is still connected 0
      * disconnect it now */
     avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_UNBIND_EVT, (tAVCT_LCB_EVT*)&p_ccb);
-    p_ccb->p_lcb = NULL;
+    p_ccb->p_lcb = nullptr;
   }
 
   if (event != AVCT_NO_EVT) {
@@ -118,7 +118,7 @@ uint8_t avct_ccb_to_idx(tAVCT_CCB* p_ccb) {
  * Description      Return ccb pointer based on ccb index (or handle).
  *
  *
- * Returns          pointer to the ccb, or NULL if none found.
+ * Returns          pointer to the ccb, or nullptr if none found.
  *
  ******************************************************************************/
 tAVCT_CCB* avct_ccb_by_idx(uint8_t idx) {
@@ -130,11 +130,11 @@ tAVCT_CCB* avct_ccb_by_idx(uint8_t idx) {
 
     /* verify ccb is allocated */
     if (!p_ccb->allocated) {
-      p_ccb = NULL;
+      p_ccb = nullptr;
       log::warn("ccb idx:{} not allocated", idx);
     }
   } else {
-    p_ccb = NULL;
+    p_ccb = nullptr;
     log::warn("No ccb for idx:{}", idx);
   }
   return p_ccb;

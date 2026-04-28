@@ -56,7 +56,7 @@ const uint8_t avct_lcb_pkt_type_len[] = {AVCT_HDR_LEN_SINGLE, AVCT_HDR_LEN_START
  * Description      Reassemble incoming message.
  *
  *
- * Returns          Pointer to reassembled message;  NULL if no message
+ * Returns          Pointer to reassembled message;  nullptr if no message
  *                  available.
  *
  ******************************************************************************/
@@ -67,7 +67,7 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
 
   if (p_buf->len < 1) {
     osi_free(p_buf);
-    p_ret = NULL;
+    p_ret = nullptr;
     return p_ret;
   }
 
@@ -80,11 +80,11 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
       (sizeof(BT_HDR) + p_buf->offset + p_buf->len) > BT_DEFAULT_BUFFER_SIZE) {
     osi_free(p_buf);
     log::warn("Bad length during reassembly");
-    p_ret = NULL;
+    p_ret = nullptr;
   } else if (pkt_type == AVCT_PKT_TYPE_SINGLE) {
     /* single packet */
     /* if reassembly in progress drop message and process new single */
-    if (p_lcb->p_rx_msg != NULL) {
+    if (p_lcb->p_rx_msg != nullptr) {
       log::warn("Got single during reassembly");
     }
 
@@ -94,7 +94,7 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
   } else if (pkt_type == AVCT_PKT_TYPE_START) {
     /* start packet */
     /* if reassembly in progress drop message and process new start */
-    if (p_lcb->p_rx_msg != NULL) {
+    if (p_lcb->p_rx_msg != nullptr) {
       log::warn("Got start during reassembly");
     }
 
@@ -107,7 +107,7 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
      */
     if (sizeof(BT_HDR) + p_buf->offset + p_buf->len > BT_DEFAULT_BUFFER_SIZE) {
       osi_free(p_buf);
-      p_ret = NULL;
+      p_ret = nullptr;
       return p_ret;
     }
     p_lcb->p_rx_msg = (BT_HDR*)osi_malloc(BT_DEFAULT_BUFFER_SIZE);
@@ -128,14 +128,14 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
     /* adjust length for packet header */
     p_lcb->p_rx_msg->len -= 1;
 
-    p_ret = NULL;
+    p_ret = nullptr;
   } else {
     /* continue or end */
     /* if no reassembly in progress drop message */
-    if (p_lcb->p_rx_msg == NULL) {
+    if (p_lcb->p_rx_msg == nullptr) {
       osi_free(p_buf);
       log::warn("Pkt type={} out of order", pkt_type);
-      p_ret = NULL;
+      p_ret = nullptr;
     } else {
       /* get size of buffer holding assembled message */
       /*
@@ -154,7 +154,7 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
         log::warn("Fragmented message too big!");
         osi_free_and_reset((void**)&p_lcb->p_rx_msg);
         osi_free(p_buf);
-        p_ret = NULL;
+        p_ret = nullptr;
       } else {
         /* copy contents of p_buf to p_rx_msg */
         memcpy((uint8_t*)(p_lcb->p_rx_msg + 1) + p_lcb->p_rx_msg->offset,
@@ -164,11 +164,11 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
           p_lcb->p_rx_msg->offset -= p_lcb->p_rx_msg->len;
           p_lcb->p_rx_msg->len += p_buf->len;
           p_ret = p_lcb->p_rx_msg;
-          p_lcb->p_rx_msg = NULL;
+          p_lcb->p_rx_msg = nullptr;
         } else {
           p_lcb->p_rx_msg->offset += p_buf->len;
           p_lcb->p_rx_msg->len += p_buf->len;
-          p_ret = NULL;
+          p_ret = nullptr;
         }
         osi_free(p_buf);
       }
@@ -212,7 +212,7 @@ void avct_lcb_chnl_open(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_lcb_unbind_disc(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
-  avct_ccb_dealloc(p_data->p_ccb, AVCT_DISCONNECT_CFM_EVT, 0, NULL);
+  avct_ccb_dealloc(p_data->p_ccb, AVCT_DISCONNECT_CFM_EVT, 0, nullptr);
 }
 
 /*******************************************************************************
@@ -269,7 +269,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
           /* bind ccb to lcb and send connect ind event  */
           if (is_originater) {
             log::error("int exist, unbind acp handle:{}", i);
-            p_ccb->p_lcb = NULL;
+            p_ccb->p_lcb = nullptr;
           } else {
             bind = true;
             p_ccb->p_lcb = p_lcb;
@@ -298,8 +298,8 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
           }
           p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_CONNECT_CFM_EVT, 0,
                                  &p_lcb->peer_addr);
-        } else if ((p_ccb->p_lcb == NULL) && (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
-                   (avct_lcb_has_pid(p_lcb, p_ccb->cc.pid) == NULL)) {
+        } else if ((p_ccb->p_lcb == nullptr) && (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
+                   (avct_lcb_has_pid(p_lcb, p_ccb->cc.pid) == nullptr)) {
           /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
           /* bind ccb to lcb and send connect ind event */
           bind = true;
@@ -366,7 +366,7 @@ void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
         avct_ccb_dealloc(p_ccb, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
       } else {
-        p_ccb->p_lcb = NULL;
+        p_ccb->p_lcb = nullptr;
         (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_DISCONNECT_IND_EVT, 0,
                                   &p_lcb->peer_addr);
       }
@@ -403,7 +403,7 @@ void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
         avct_ccb_dealloc(p_ccb, event, p_data->result, &p_lcb->peer_addr);
       } else {
-        p_ccb->p_lcb = NULL;
+        p_ccb->p_lcb = nullptr;
         (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), event, p_data->result, &p_lcb->peer_addr);
       }
     }
@@ -475,7 +475,7 @@ void avct_lcb_chnl_disc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  *
  ******************************************************************************/
 void avct_lcb_bind_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
-  avct_ccb_dealloc(p_data->p_ccb, AVCT_CONNECT_CFM_EVT, AVCT_RESULT_FAIL, NULL);
+  avct_ccb_dealloc(p_data->p_ccb, AVCT_CONNECT_CFM_EVT, AVCT_RESULT_FAIL, nullptr);
   DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
 }
 
@@ -499,7 +499,7 @@ void avct_lcb_cong_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   event = (p_data->cong) ? AVCT_CONG_IND_EVT : AVCT_UNCONG_IND_EVT;
   p_lcb->cong = p_data->cong;
   if (!p_lcb->cong && !fixed_queue_is_empty(p_lcb->tx_q)) {
-    while (!p_lcb->cong && (p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_lcb->tx_q)) != NULL) {
+    while (!p_lcb->cong && (p_buf = (BT_HDR*)fixed_queue_try_dequeue(p_lcb->tx_q)) != nullptr) {
       if (stack::l2cap::get_interface().L2CA_DataWrite(p_lcb->ch_lcid, p_buf) ==
           tL2CAP_DW_RESULT::CONGESTED) {
         p_lcb->cong = true;
@@ -637,7 +637,7 @@ void avct_lcb_send_msg(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_lcb_free_msg_ind(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
-  if (p_data == NULL) {
+  if (p_data == nullptr) {
     return;
   }
 
@@ -668,7 +668,7 @@ void avct_lcb_msg_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   /* reassemble message; if no message available (we received a fragment) return
    */
   p_data->p_buf = avct_lcb_msg_asmbl(p_lcb, p_data->p_buf);
-  if (p_data->p_buf == NULL) {
+  if (p_data->p_buf == nullptr) {
     return;
   }
 
