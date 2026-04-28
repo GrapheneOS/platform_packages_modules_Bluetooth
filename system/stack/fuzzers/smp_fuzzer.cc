@@ -28,6 +28,7 @@
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_ble.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
+#include "stack/mock/mock_stack_security_client_interface.h"
 #include "stack/smp/smp_int.h"
 #include "test/fake/fake_osi.h"
 #include "test/mock/mock_btif_config.h"
@@ -63,6 +64,8 @@ bool is_peripheral;
 
 class FakeBtStack {
   NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_l2cap_interface;
+  NiceMock<MockSecurityClientInterface> mock_security_client_interface;
+  Octet16 default_octet16{};
 
 public:
   FakeBtStack() {
@@ -110,6 +113,14 @@ public:
             });
     bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap_interface);
 
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceEncRoot)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceIDRoot)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    ON_CALL(mock_security_client_interface, BTM_GetDeviceDHK)
+            .WillByDefault(testing::ReturnRef(default_octet16));
+    set_security_client_interface(mock_security_client_interface);
+
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<bluetooth::hci::testing::MockController>();
     ON_CALL(*bluetooth::hci::testing::mock_controller_, LeRand)
@@ -137,6 +148,7 @@ public:
     bluetooth::testing::stack::l2cap::reset_interface();
 
     bluetooth::hci::testing::mock_controller_.reset();
+    reset_mock_security_client_interface();
   }
 };
 
