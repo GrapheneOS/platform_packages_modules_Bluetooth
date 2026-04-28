@@ -59,39 +59,10 @@ class BluetoothConnection extends Connection {
         mServiceInterface = serviceInterface;
         mCurrentCall = requireNonNull(call);
 
-        handleCallChanged();
-        finishInitializing();
-    }
-
-    // Constructor to be used when a call is initiated on the HF. The call handle is obtained by
-    // using the dial() command.
-    BluetoothConnection(
-            BluetoothDevice device,
-            Uri number,
-            HfpClientConnectionService connServ,
-            HeadsetClientServiceInterface serviceInterface) {
-        mDevice = device;
-        mConnServ = connServ;
-        mServiceInterface = serviceInterface;
-        mCurrentCall = mServiceInterface.dial(mDevice, number.getSchemeSpecificPart());
-        if (mCurrentCall == null) {
-            close(DisconnectCause.ERROR);
-            error("Failed to create the call, dial failed.");
-            return;
-        }
-
-        setInitializing();
-        setDialing();
-        finishInitializing();
-    }
-
-    private void finishInitializing() {
-        if (mClosed) {
-            return;
-        }
         setAudioModeIsVoip(false);
         Uri number = Uri.fromParts(PhoneAccount.SCHEME_TEL, mCurrentCall.getNumber(), null);
         setAddress(number, TelecomManager.PRESENTATION_ALLOWED);
+        handleCallChanged();
         setConnectionCapabilities(
                 CAPABILITY_SUPPORT_HOLD
                         | CAPABILITY_MUTE

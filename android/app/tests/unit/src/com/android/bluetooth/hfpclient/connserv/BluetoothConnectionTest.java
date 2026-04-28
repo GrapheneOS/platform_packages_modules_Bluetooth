@@ -104,31 +104,6 @@ public class BluetoothConnectionTest {
                                 | Connection.CAPABILITY_HOLD);
     }
 
-    @Test
-    public void constructorWithNumber() {
-        doReturn(mCall).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
-
-        mBluetoothConnection = initiateBluetoothConnectionWithNumber().build();
-
-        assertThat(mBluetoothConnection.getCall()).isEqualTo(mCall);
-        assertThat(mBluetoothConnection.getDevice()).isEqualTo(mDevice);
-        assertThat(mBluetoothConnection.getUUID()).isEqualTo(mCall.getUuid());
-        assertThat(mBluetoothConnection.getExtras()).isNull();
-        assertThat(mBluetoothConnection.getState()).isEqualTo(Connection.STATE_DIALING);
-        assertThat(mBluetoothConnection.getAudioModeIsVoip()).isFalse();
-        assertThat(mBluetoothConnection.getAddress())
-                .isEqualTo(
-                        Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, /* fragment= */ null));
-        assertThat(mBluetoothConnection.getAddressPresentation())
-                .isEqualTo(TelecomManager.PRESENTATION_ALLOWED);
-        assertThat(mBluetoothConnection.getConnectionCapabilities())
-                .isEqualTo(
-                        Connection.CAPABILITY_SUPPORT_HOLD
-                                | Connection.CAPABILITY_MUTE
-                                | Connection.CAPABILITY_SEPARATE_FROM_CONFERENCE
-                                | Connection.CAPABILITY_DISCONNECT_FROM_CONFERENCE);
-    }
-
     /*
      * Two connections with the same number should be treated as a different connections.
      */
@@ -532,10 +507,6 @@ public class BluetoothConnectionTest {
         return new BluetoothConnectionBuilderFromExistingCall();
     }
 
-    private BluetoothConnectionBuilderWithNumber initiateBluetoothConnectionWithNumber() {
-        return new BluetoothConnectionBuilderWithNumber();
-    }
-
     public abstract class BluetoothConnectionBuilder {
         protected Context mContext = BluetoothConnectionTest.this.mContext;
         protected BluetoothDevice mDevice = BluetoothConnectionTest.this.mDevice;
@@ -563,24 +534,6 @@ public class BluetoothConnectionTest {
         public BluetoothConnection build() {
             return new BluetoothConnection(
                     mDevice, mCall, mHfpClientConnectionService, mMockServiceInterface);
-        }
-    }
-
-    public class BluetoothConnectionBuilderWithNumber extends BluetoothConnectionBuilder {
-        private String mNumber = TEST_NUMBER;
-
-        public BluetoothConnectionBuilder setNumber(String number) {
-            mNumber = number;
-            return this;
-        }
-
-        @Override
-        public BluetoothConnection build() {
-            return new BluetoothConnection(
-                    mDevice,
-                    Uri.parse(mNumber),
-                    mHfpClientConnectionService,
-                    mMockServiceInterface);
         }
     }
 }

@@ -145,7 +145,14 @@ class BluetoothCallingDevice {
      * given outgoing call.
      */
     synchronized BluetoothConnection onCreateOutgoingConnection(Uri address) {
-        BluetoothConnection connection = createConnection(null, address);
+        debug("Creating outgoing connection for address=" + address);
+        HfpClientCall call = mServiceInterface.dial(mDevice, address.getSchemeSpecificPart());
+        if (call == null) {
+            error("Failed to create the call, dial failed.");
+            return null;
+        }
+
+        BluetoothConnection connection = createConnection(call);
         if (connection != null) {
             connection.onAdded();
         }
@@ -245,7 +252,7 @@ class BluetoothCallingDevice {
 
         if (connection == null) {
             // Create the connection here, trigger Telecom to bind to us.
-            createConnection(call, null);
+            createConnection(call);
 
             // Depending on where this call originated make it an incoming call or outgoing
             // (represented as unknown call in telecom since). Since HfpClientCall is a
@@ -301,18 +308,16 @@ class BluetoothCallingDevice {
     }
 
     /** Create a new Telecom Connection based on a given call */
-    private synchronized BluetoothConnection createConnection(HfpClientCall call, Uri number) {
-        if (call == null && number == null) {
-            error("Both call and number cannot be null.");
+    private synchronized BluetoothConnection createConnection(HfpClientCall call) {
+        if (call == null) {
+            error("Call cannot be null");
             return null;
         }
 
-        debug("Creating connection on " + mDevice + " for " + call + "/" + number);
+        debug("Creating connection on " + mDevice + " for " + call);
 
         BluetoothConnection connection =
-                (call != null
-                        ? new BluetoothConnection(mDevice, call, mConnServ, mServiceInterface)
-                        : new BluetoothConnection(mDevice, number, mConnServ, mServiceInterface));
+                new BluetoothConnection(mDevice, call, mConnServ, mServiceInterface);
         connection.setExtras(mScoState);
 
         debug("Connection extras = " + connection.getExtras().toString());
