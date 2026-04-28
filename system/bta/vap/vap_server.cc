@@ -17,6 +17,7 @@
 #include <base/functional/bind.h>
 #include <base/functional/callback.h>
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -78,6 +79,7 @@ public:
     bool handling_control_point_command_ = false;
     PendingWriteResponse pending_write_response_;
     uint16_t mtu_ = kDefaultGattMtu;
+    VaSessionState va_session_state_ = VaSessionState::VA_SESSION_UNAVAILABLE;
   };
 
   void Initialize(bluetooth::vap::VapServerCallbacks* callbacks) override {
@@ -142,6 +144,8 @@ public:
   void do_initialize(bluetooth::vap::VapServerCallbacks* callbacks) {
     log::info("initialize vap server");
     callbacks_ = callbacks;
+    log::info("multi_device_arbitration_fix_enabled: {}",
+              com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration());
 
     Uuid uuid = Uuid::From128BitBE(bluetooth::os::GenerateRandom<Uuid::kNumBytes128>());
     app_uuid_ = uuid;
@@ -275,7 +279,12 @@ public:
     remote_clients_.clear();
     callbacks_ = nullptr;
     va_name_.clear();
-    va_session_state_ = VaSessionState::VA_SESSION_UNAVAILABLE;
+    if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+      active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+      active_va_device_ = RawAddress::kEmpty;
+    } else {
+      va_session_state_ = VaSessionState::VA_SESSION_UNAVAILABLE;
+    }
     server_if_ = 0;
 
     instance = nullptr;
@@ -308,9 +317,16 @@ public:
        SendVaUuidNotification(&remote_client, ccc_va_uuid, va_name);
 
        // Send VA Session State notification
-       SendVaSessionStateNotification(&remote_client, ccc_va_session_state, va_session_state);
+       if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+         SendVaSessionStateNotification(bda, &remote_client, ccc_va_session_state,
+                                        va_session_state);
+       } else {
+         SendVaSessionStateNotification(&remote_client, ccc_va_session_state, va_session_state);
+       }
      }
-     SetVaSessionState(static_cast<VaSessionState>(va_session_state));
+     if (!com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       SetVaSessionState(static_cast<VaSessionState>(va_session_state));
+     }
    }
 
    void SetCcid(int ccid) {
@@ -334,42 +350,66 @@ public:
        // Send VAS Control Point notification
        SendVasControlPointNotification(remote_client, rsp_code_value, ccc_vas_control_point);
 
-       int group_id;
-       auto csis_api = CsisClient::Get();
-       if (csis_api == nullptr) {
-         log::error("csis api is null");
-         return;
-       }
+       if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+         /* For group devices, if one device initializes the session,
+          * we must synchronize the state and notify all connected members of the group
+          * that the session is now in the READY state.
+          */
+         int group_id = GetGroupId(bda);
+         log::info("group_id:{}", group_id);
+         if (group_id != bluetooth::groups::kGroupUnknown) {
+           auto csis_api = CsisClient::Get();
+           std::vector<RawAddress> devices = csis_api->GetDeviceList(group_id);
 
-       group_id = csis_api->GetGroupId(bda, bluetooth::le_audio::uuid::kCapServiceUuid);
-       log::info("group_id:{}", group_id);
-       if (group_id != bluetooth::groups::kGroupUnknown) {
-         std::vector<RawAddress> devices = csis_api->GetDeviceList(group_id);
+           for (const auto& device : devices) {
+             log::info("NotifyVaSessionInitialized:, device:{}", device);
+             if (remote_clients_.find(device) != remote_clients_.end()) {
+               RemoteClient* remote_client = &remote_clients_[device];
+               uint16_t ccc_va_session_state =
+                   remote_client->ccc_values_[kVaSessionStateCharacteristic];
 
-         for (const auto& device : devices) {
-           log::info("NotifyVaSessionInitialized:, device:{}", device);
-           if (remote_clients_.find(device) != remote_clients_.end()) {
-             RemoteClient* remote_client = &remote_clients_[device];
-             uint16_t ccc_va_session_state =
-                 remote_client->ccc_values_[kVaSessionStateCharacteristic];
+               uint8_t va_session_state =
+                   static_cast<uint8_t>(VaSessionState::VA_SESSION_READY);
+               // Send VA Session State notification
+               SendVaSessionStateNotification(device, remote_client, ccc_va_session_state,
+                   va_session_state, /*is_group_device*/ true);
+             }
+           }
+         }
+       } else {
+         int group_id;
+         auto csis_api = CsisClient::Get();
+         if (csis_api == nullptr) {
+           log::error("csis api is null");
+           return;
+         }
 
-             uint8_t va_session_state =
-                 static_cast<uint8_t>(VaSessionState::VA_SESSION_READY);
-             // Send VA Session State notification
-             SendVaSessionStateNotification(remote_client, ccc_va_session_state,
-                 va_session_state, /*is_group_device*/ true);
+         group_id = csis_api->GetGroupId(bda, bluetooth::le_audio::uuid::kCapServiceUuid);
+         log::info("group_id:{}", group_id);
+         if (group_id != bluetooth::groups::kGroupUnknown) {
+           std::vector<RawAddress> devices = csis_api->GetDeviceList(group_id);
+
+           for (const auto& device : devices) {
+             log::info("NotifyVaSessionInitialized:, device:{}", device);
+             if (remote_clients_.find(device) != remote_clients_.end()) {
+               RemoteClient* remote_client = &remote_clients_[device];
+               uint16_t ccc_va_session_state =
+                   remote_client->ccc_values_[kVaSessionStateCharacteristic];
+
+               uint8_t va_session_state =
+                   static_cast<uint8_t>(VaSessionState::VA_SESSION_READY);
+               // Send VA Session State notification
+               SendVaSessionStateNotification(remote_client, ccc_va_session_state,
+                   va_session_state, /*is_group_device*/ true);
+             }
            }
          }
        }
      }
    }
 
-   void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) {
-     log::info("NotifyVaSessionStarted:, is_success:{}", is_success);
-
-     if (devices.empty()) {
-       log::error(" No devices to notify");
-     }
+   void NotifyVaSessionStartedLegacy(const std::vector<RawAddress>& devices, bool is_success) {
+     log::info("NotifyVaSessionStartedLegacy, is_success:{}", is_success);
      if (GetVaSessionState() == VaSessionState::VA_SESSION_ACTIVE) {
        log::error("VA session is already active");
        return;
@@ -399,12 +439,37 @@ public:
      }
    }
 
-   void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) {
-     log::info("NotifyVaSessionStopped:, is_success:{}", is_success);
+   void NotifyVaSessionStartedImpl(const std::vector<RawAddress>& devices, bool is_success) {
+     log::info("NotifyVaSessionStartedImpl, is_success:{}", is_success);
+     if (is_success && !devices.empty()) {
+       for (const auto& device : devices) {
+         if (remote_clients_.find(device) != remote_clients_.end()) {
+           active_va_device_ = device;
+           active_va_group_id_ = GetGroupId(active_va_device_);
+           break;
+         }
+       }
+     }
+
+     NotifySessionStateChange(devices, true, is_success);
+   }
+
+   void NotifyVaSessionStarted(std::vector<RawAddress> devices, bool is_success) {
+     log::info("NotifyVaSessionStarted:, is_success:{}", is_success);
+
      if (devices.empty()) {
        log::error(" No devices to notify");
      }
 
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       NotifyVaSessionStartedImpl(devices, is_success);
+     } else {
+       NotifyVaSessionStartedLegacy(devices, is_success);
+     }
+   }
+
+   void NotifyVaSessionStoppedLegacy(const std::vector<RawAddress>& devices, bool is_success) {
+     log::info("NotifyVaSessionStoppedLegacy, is_success:{}", is_success);
      if (GetVaSessionState() != VaSessionState::VA_SESSION_ACTIVE) {
        log::warn("VA session is not active");
        return;
@@ -429,6 +494,73 @@ public:
          // Send VA Session State notification
          SendVaSessionStateNotification(remote_client, ccc_va_session_state, session_state,
              /*is_group_device*/ true);
+       }
+     }
+   }
+
+   void NotifyVaSessionStoppedImpl(const std::vector<RawAddress>& devices, bool is_success) {
+     log::info("NotifyVaSessionStoppedImpl, is_success:{}", is_success);
+     bool is_active = false;
+     for (const auto& device : devices) {
+       if (IsActiveDeviceOrGroupMember(device)) {
+         is_active = true;
+         break;
+       }
+     }
+
+     if (!is_active) {
+       log::warn(" VA session is not active for this device or group");
+       return;
+     }
+
+     if (is_success) {
+       active_va_device_ = RawAddress::kEmpty;
+       active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+     }
+
+     NotifySessionStateChange(devices, false, is_success);
+   }
+
+   void NotifyVaSessionStopped(std::vector<RawAddress> devices, bool is_success) {
+     log::info("NotifyVaSessionStopped:, is_success:{}", is_success);
+     if (devices.empty()) {
+       log::error(" No devices to notify");
+     }
+
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       NotifyVaSessionStoppedImpl(devices, is_success);
+     } else {
+       NotifyVaSessionStoppedLegacy(devices, is_success);
+     }
+   }
+
+   void NotifySessionStateChange(const std::vector<RawAddress>& devices, bool is_started,
+                                 bool is_success) {
+     log::debug(" Number of devices: {}", devices.size());
+
+     for (const auto& device : devices) {
+       if (remote_clients_.find(device) != remote_clients_.end()) {
+         RemoteClient* remote_client = &remote_clients_[device];
+         uint16_t ccc_vas_control_point =
+                 remote_client->ccc_values_[kVasControlPointCharacteristic];
+         uint16_t ccc_va_session_state =
+             remote_client->ccc_values_[kVaSessionStateCharacteristic];
+         ResponseCodeValue rsp_code_value =
+             is_success ? ResponseCodeValue::SUCCESS : ResponseCodeValue::OPERATION_FALIED;
+         if (remote_client->handling_control_point_command_) {
+           // Send VAS Control Point notification
+           SendVasControlPointNotification(remote_client, rsp_code_value, ccc_vas_control_point);
+         }
+
+         uint8_t session_state = ComputeSessionState(is_started, is_success);
+         // Send VA Session State notification
+         if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+           SendVaSessionStateNotification(device, remote_client, ccc_va_session_state,
+                                          session_state, /*is_group_device*/ true);
+         } else {
+           SendVaSessionStateNotification(remote_client, ccc_va_session_state, session_state,
+                                          /*is_group_device*/ true);
+         }
        }
      }
    }
@@ -507,6 +639,40 @@ public:
      }
    }
 
+   void SendVaSessionStateNotification(const RawAddress& bda, RemoteClient* remote_client,
+                                       uint16_t ccc_va_session_state,
+                                       uint8_t va_session_state,
+                                       bool is_group_device = false) {
+     uint8_t curr_va_session_state = static_cast<uint8_t>(GetVaSessionState(bda));
+     log::info(" conn_id:{}, ccc_va_session_state:{}, Curr VA session state: {},"
+               " New VA session state:{}, is_group_device: {}", remote_client->conn_id_,
+               ccc_va_session_state,
+               GetVaSessionStateText(static_cast<VaSessionState>(curr_va_session_state)),
+               GetVaSessionStateText(static_cast<VaSessionState>(va_session_state)),
+               is_group_device);
+     if ((curr_va_session_state == va_session_state) && !is_group_device) {
+       log::info(" Not sending VA Session state notification - no change in VA session state");
+       return;
+     }
+
+     SetVaSessionState(bda, static_cast<VaSessionState>(va_session_state));
+     if (ccc_va_session_state != GATT_CLT_CONFIG_NONE) {
+       bool use_notification = ccc_va_session_state & GATT_CLT_CONFIG_NOTIFICATION;
+       uint16_t attr_id =
+               GetCharacteristic(kVaSessionStateCharacteristic)->attribute_handle_;
+       std::vector<uint8_t> value(kVaSessionStateSize, 0);
+
+       value[0] = va_session_state;
+
+       log::debug("Send VA Session State notification");
+       if (use_notification) {
+         BTA_GATTS_HandleValueNotification(remote_client->conn_id_, attr_id, value);
+       } else {
+         BTA_GATTS_HandleValueIndication(remote_client->conn_id_, attr_id, value);
+       }
+     }
+   }
+
    void SendVaNameNotification(RemoteClient* remote_client,
                                uint16_t ccc_va_name,
                                std::string va_name) {
@@ -560,8 +726,32 @@ public:
      }
      remote_clients_[remote_bda].conn_id_ = conn_id;
 
-     if (GetVaSessionState() != VaSessionState::VA_SESSION_UNAVAILABLE) {
-       SetVaSessionState(VaSessionState::VA_SESSION_RESET);
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       // Default initial state is RESET, or UNAVAILABLE if VA name is not set
+       VaSessionState initial_state = VaSessionState::VA_SESSION_RESET;
+       if (va_name_.empty() || va_name_ == "None") {
+           initial_state = VaSessionState::VA_SESSION_UNAVAILABLE;
+       }
+
+       /* If the connecting device belongs to a group (e.g., left/right earbuds),
+        * and another device from the same group is already connected, inherit its
+        * VA session state so that the group remains in sync.
+        */
+       int group_id = GetGroupId(remote_bda);
+       if (group_id != bluetooth::groups::kGroupUnknown &&
+           initial_state != VaSessionState::VA_SESSION_UNAVAILABLE) {
+         for (auto& [other_bda, client] : remote_clients_) {
+           if (other_bda != remote_bda && GetGroupId(other_bda) == group_id) {
+             initial_state = client.va_session_state_;
+             break;
+           }
+         }
+       }
+       remote_clients_[remote_bda].va_session_state_ = initial_state;
+     } else {
+       if (GetVaSessionState() != VaSessionState::VA_SESSION_UNAVAILABLE) {
+         SetVaSessionState(VaSessionState::VA_SESSION_RESET);
+       }
      }
    }
 
@@ -575,6 +765,44 @@ public:
 
    void OnGattDisconnect(const RawAddress& remote_bda, tCONN_ID conn_id) {
      log::info("Address: {}, conn_id:{}", remote_bda, conn_id);
+
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       /* If the device that just disconnected was the one
+        actively running the Voice Assistant session */
+       if (active_va_device_ == remote_bda) {
+         auto old_group_id = active_va_group_id_;
+         RawAddress next_active_device = RawAddress::kEmpty;
+
+         /* Search for another connected device belonging to the same group
+            (i.e., the other earbud). */
+         if (old_group_id != bluetooth::groups::kGroupUnknown) {
+           for (auto& [bda, client] : remote_clients_) {
+             if (bda != remote_bda && GetGroupId(bda) == old_group_id) {
+               next_active_device = bda;
+               break;
+             }
+           }
+         }
+
+         if (!next_active_device.IsEmpty()) {
+           /* Seamless Handover: Another earbud in the group is still connected.
+            * Transfer the active session state to it so the VA session continues uninterrupted.
+            */
+           log::info("Active VA device disconnected, but group member {} remains. "
+                     "Handing over VA session.", next_active_device);
+           active_va_device_ = next_active_device;
+         } else {
+           /* Complete Disconnect: No other earbuds in the group are connected.
+            * Safely terminate the Voice Assistant session and clear the server's tracking state.
+            */
+           log::info("Active VA device disconnected and no group members left. "
+                     "Resetting VA session");
+           callbacks_->OnStopVaSession(remote_bda);
+           active_va_device_ = RawAddress::kEmpty;
+           active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+         }
+       }
+     }
      remote_clients_.erase(remote_bda);
    }
 
@@ -628,7 +856,13 @@ public:
        } break;
        case kVaSessionStateCharacteristic16bit: {
          p_msg->attr_value.len = 1;
-         memcpy(p_msg->attr_value.value, &va_session_state_, sizeof(uint8_t));
+         uint8_t state;
+         if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+           state = static_cast<uint8_t>(GetVaSessionState(remote_bda));
+         } else {
+           state = static_cast<uint8_t>(GetVaSessionState());
+         }
+         memcpy(p_msg->attr_value.value, &state, sizeof(uint8_t));
        } break;
        case kVaSupportedFeaturesCharacteristic16bit: {
          p_msg->attr_value.len = 1;
@@ -741,7 +975,8 @@ public:
 
      dprintf(fd, "VAP Server Manager:\n");
      stream << "    VA Name: " << +va_name_.c_str() << "\n"
-            << "    VA Session State: " << +GetVaSessionStateText(va_session_state_).c_str()<< "\n"
+            << "    Active VA Group ID: " << active_va_group_id_ << "\n"
+            << "    Active VA Device: " << active_va_device_.ToString() << "\n"
             << "    VAP CCID: " << +kVapCcid << "\n"
             << "    VA Supported Features: " << +kVaSupportedFeatures << "\n"
             << "    VAP GATT Server IF: " << +server_if_ << "\n";
@@ -749,6 +984,10 @@ public:
        stream << "    Remote Client: " << address.ToString() << "\n";
        stream << "    Remote Client MTU: " << remote_client.mtu_ << "\n";
        stream << "    Remote Client conn_id: " << remote_client.conn_id_ << "\n";
+       if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+         stream << "    Remote Client VA Session State: "
+                << GetVaSessionStateText(remote_client.va_session_state_) << "\n";
+       }
        stream << "    CCCD VAS Control Point: "
               << remote_client.ccc_values_[kVasControlPointCharacteristic] << "\n";
        stream << "    CCCD VA Session State: "
@@ -765,7 +1004,13 @@ public:
                            uint16_t len) {
      ControlPointCommand command;
      uint16_t ccc_vas_control_point = GATT_CLT_CONFIG_NONE;
-     VaSessionState va_session_state = GetVaSessionState();
+     VaSessionState va_session_state;
+
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       va_session_state = GetVaSessionState(bda);
+     } else {
+       va_session_state = GetVaSessionState();
+     }
 
      ccc_vas_control_point = remote_client->ccc_values_[kVasControlPointCharacteristic];
      if (ccc_vas_control_point == GATT_CLT_CONFIG_NONE) {
@@ -780,6 +1025,74 @@ public:
        SendVasControlPointNotification(remote_client, cp_rsp.code_value_, ccc_vas_control_point);
        return;
      }
+
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       /* Multi-device arbitration logic:
+        * When a VA session is already active, we must handle commands coming from
+        * devices that do not own the current session (e.g., a different headset).
+        */
+       if (IsAnySessionActive()) {
+         // If the command is from a completely different device/group, we need to handle it.
+         if (!IsActiveDeviceOrGroupMember(bda)) {
+           if (command.ctp_opcode_ == CtpOpcode::START_VA_SESSION) {
+             /* If a new device requests to START a session, we tear down the existing
+              * active session (to mimic HFP parity) and reject the new request.
+              */
+             log::warn("Out-of-group START request. Forcing teardown of active VA session "
+                       "for {} and rejecting START for {}", active_va_device_, bda);
+
+             auto old_device = active_va_device_;
+             auto old_group_id = active_va_group_id_;
+             callbacks_->OnStopVaSession(active_va_device_);
+             active_va_device_ = RawAddress::kEmpty;
+             active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+
+             /* Notify the previously active device (and its group) that their
+              * session was superseded. */
+             for (auto& [other_bda, client] : remote_clients_) {
+               bool is_old_device = (other_bda == old_device);
+               bool is_old_group = (old_group_id != bluetooth::groups::kGroupUnknown &&
+                                    GetGroupId(other_bda) == old_group_id);
+               if (is_old_device || is_old_group) {
+                 SendVaSessionStateNotification(
+                     other_bda, &client,
+                     client.ccc_values_[kVaSessionStateCharacteristic],
+                     static_cast<uint8_t>(VaSessionState::VA_SESSION_READY), true);
+               }
+             }
+
+             SendVasControlPointNotification(remote_client, ResponseCodeValue::OPERATION_FALIED,
+                                             ccc_vas_control_point);
+             return;
+           } else if (command.ctp_opcode_ == CtpOpcode::STOP_VA_SESSION) {
+             /* A STOP_VA_SESSION command from an out-of-group device is rejected
+              * because it does not own the active session.
+              */
+             log::warn("Rejecting STOP VA command from {} because another device/group "
+                       "currently owns the session", bda);
+             SendVasControlPointNotification(remote_client, ResponseCodeValue::OPERATION_FALIED,
+                                             ccc_vas_control_point);
+             return;
+           }
+         }
+       }
+     } else {
+       if (GetVaSessionState() == VaSessionState::VA_SESSION_ACTIVE &&
+           command.ctp_opcode_ == CtpOpcode::START_VA_SESSION) {
+         log::error("VA session is already active");
+         SendVasControlPointNotification(remote_client, ResponseCodeValue::OPERATION_FALIED,
+                                         ccc_vas_control_point);
+         return;
+       }
+       if (GetVaSessionState() != VaSessionState::VA_SESSION_ACTIVE &&
+           command.ctp_opcode_ == CtpOpcode::STOP_VA_SESSION) {
+         log::warn("VA session is not active");
+         SendVasControlPointNotification(remote_client, ResponseCodeValue::OPERATION_FALIED,
+                                         ccc_vas_control_point);
+         return;
+       }
+     }
+
      remote_client->handling_control_point_command_ = true;
 
      switch (command.ctp_opcode_) {
@@ -809,7 +1122,11 @@ public:
 
        uint8_t va_session_state = static_cast<uint8_t>(state);
        // Send VA Session State notification
-       SendVaSessionStateNotification(remote_client, ccc_va_session_state, va_session_state);
+       if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+         SendVaSessionStateNotification(bda, remote_client, ccc_va_session_state, va_session_state);
+       } else {
+         SendVaSessionStateNotification(remote_client, ccc_va_session_state, va_session_state);
+       }
      }
    }
 
@@ -836,7 +1153,20 @@ public:
    void OnInitializeVaSession(RawAddress bda) {
      log::info("bda:{}", bda);
      NotifyVaSessionInitialized(bda);
-     SetVaSessionState(VaSessionState::VA_SESSION_READY);
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       SetVaSessionState(bda, VaSessionState::VA_SESSION_READY);
+
+       /* If the initializing device, or another device in its group,
+        * was currently holding an active session, we must clear the active state
+        * to ensure the server resets its state machine properly.
+        */
+       if (IsActiveDeviceOrGroupMember(bda)) {
+         active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+         active_va_device_ = RawAddress::kEmpty;
+       }
+     } else {
+       SetVaSessionState(VaSessionState::VA_SESSION_READY);
+     }
    }
 
    VapCharacteristic* GetCharacteristic(Uuid uuid) {
@@ -873,6 +1203,64 @@ public:
      return va_session_state_;
    }
 
+   void SetVaSessionState(const RawAddress& bda, VaSessionState state) {
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       if (remote_clients_.find(bda) == remote_clients_.end()) return;
+
+       auto old_state = remote_clients_[bda].va_session_state_;
+       remote_clients_[bda].va_session_state_ = state;
+       log::debug("{} ({:x}) -> {} ({:x}) for {}",
+                   GetVaSessionStateText(old_state),
+                   static_cast<int>(old_state),
+                   GetVaSessionStateText(state),
+                   static_cast<int>(state),
+                   bda);
+
+       int group_id = GetGroupId(bda);
+       if (group_id != bluetooth::groups::kGroupUnknown) {
+         for (auto& [other_bda, client] : remote_clients_) {
+           if (other_bda != bda && GetGroupId(other_bda) == group_id) {
+             client.va_session_state_ = state;
+           }
+         }
+       }
+     } else {
+       SetVaSessionState(state);
+     }
+   }
+
+   VaSessionState GetVaSessionState(const RawAddress& bda) const {
+     if (com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration()) {
+       auto it = remote_clients_.find(bda);
+       if (it != remote_clients_.end()) {
+         return it->second.va_session_state_;
+       }
+       return VaSessionState::VA_SESSION_UNAVAILABLE;
+     } else {
+       return GetVaSessionState();
+     }
+   }
+
+   bool IsAnySessionActive() const {
+     return !active_va_device_.IsEmpty();
+   }
+
+   int GetGroupId(const RawAddress& bda) const {
+     auto csis_api = CsisClient::Get();
+     if (csis_api != nullptr) {
+       return csis_api->GetGroupId(bda, bluetooth::le_audio::uuid::kCapServiceUuid);
+     }
+     return bluetooth::groups::kGroupUnknown;
+   }
+
+   bool IsActiveDeviceOrGroupMember(const RawAddress& bda) const {
+     if (bda == active_va_device_) {
+       return true;
+     }
+     int group_id = GetGroupId(bda);
+     return group_id != bluetooth::groups::kGroupUnknown && group_id == active_va_group_id_;
+   }
+
  private:
    bluetooth::Uuid app_uuid_;
    uint16_t server_if_;
@@ -882,7 +1270,9 @@ public:
    std::unordered_map<RawAddress, RemoteClient> remote_clients_;
    bluetooth::vap::VapServerCallbacks* callbacks_;
    std::string va_name_;
-   VaSessionState va_session_state_;
+   VaSessionState va_session_state_ = VaSessionState::VA_SESSION_UNAVAILABLE;
+   int active_va_group_id_ = bluetooth::groups::kGroupUnknown;
+   RawAddress active_va_device_ = RawAddress::kEmpty;
  };
 
  }  // namespace

@@ -15,6 +15,8 @@
  */
 package com.android.bluetooth.vap
 
+import android.bluetooth.BluetoothDevice
+import com.android.bluetooth.Util
 import com.android.bluetooth.profile.NativeInterface
 
 /** Voice Assistant Profile Server Native Interface to/from JNI. */
@@ -29,6 +31,10 @@ class VapServerNativeInterface(nativeCallback: VapServerNativeCallback) :
 
     fun setVaName(vaName: String?) = setVaNameNative(vaName)
 
+    fun rejectVaSession(device: BluetoothDevice) = rejectVaSessionNative(getByteAddress(device))
+
+    private fun getByteAddress(device: BluetoothDevice) = Util.getBytesFromAddress(device.address)
+
     private external fun initNative()
 
     private external fun setCcidNative(ccid: Int)
@@ -36,4 +42,6 @@ class VapServerNativeInterface(nativeCallback: VapServerNativeCallback) :
     private external fun cleanupNative()
 
     private external fun setVaNameNative(vaName: String?)
+
+    private external fun rejectVaSessionNative(address: ByteArray)
 }
