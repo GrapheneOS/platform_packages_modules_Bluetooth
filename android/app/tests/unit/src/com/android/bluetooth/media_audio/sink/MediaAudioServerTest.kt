@@ -3117,10 +3117,14 @@ class MediaAudioServerTest {
             .hasSystemFeature(PackageManager.FEATURE_EMBEDDED)
     }
 
-    private fun mockTvDeviceType(isIotDevice: Boolean) {
-        doReturn(isIotDevice)
+    @Suppress("DEPRECATION") // Checking deprecated PackageManager.FEATURE_TELEVISION
+    private fun mockTvDeviceType(isTv: Boolean) {
+        doReturn(isTv)
             .whenever(mockPackageManager)
             .hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+        doReturn(isTv)
+            .whenever(mockPackageManager)
+            .hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
     private fun mockXrDeviceType(isIotDevice: Boolean) {
