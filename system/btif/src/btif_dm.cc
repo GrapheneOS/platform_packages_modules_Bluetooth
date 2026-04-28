@@ -572,11 +572,9 @@ static void clear_pairing_cb() {
     bool is_success = (pairing_cb.state == BT_BOND_STATE_BONDED);
     tBT_TRANSPORT transport = pairing_cb.is_le_only ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
 
-    bluetooth::metrics::LogMetricBluetoothPairingTypeEvent(pairing_cb.bd_addr, transport,
-                                                       pairing_cb.pairing_type,
-                                                       pairing_cb.is_ctkd,
-                                                       is_success,
-                                                       pairing_cb.fail_reason);
+    bluetooth::metrics::LogMetricBluetoothPairingTypeEvent(
+            pairing_cb.bd_addr, transport, pairing_cb.pairing_type, pairing_cb.is_ctkd, is_success,
+            pairing_cb.fail_reason);
   }
 
   wipe_le_audio_metadata_cache_for_pairing_device();
@@ -1229,7 +1227,7 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   }
 
   if (p_auth_cmpl->success) {
-    pairing_cb.is_le_to_bredr_ctkd = p_auth_cmpl->is_ctkd; // Update the flag for BR/EDR to LE CTKD
+    pairing_cb.is_le_to_bredr_ctkd = p_auth_cmpl->is_ctkd;  // Update the flag for LE to BR/EDR CTKD
     btm_set_bond_type_dev(bd_addr, pairing_cb.bond_type);
     if (p_auth_cmpl->key_present) {
       if ((p_auth_cmpl->key_type < HCI_LKEY_TYPE_DEBUG_COMB) ||
