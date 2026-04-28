@@ -216,6 +216,27 @@ class HandleMapTest {
     }
 
     @Test
+    fun testClear() {
+        handleMap.addService(
+            SERVER_IF_1,
+            SERVICE_HANDLE,
+            FAKE_UUID,
+            SERVICE_TYPE,
+            INSTANCE,
+            ADVERTISE_PREFERRED,
+        )
+        val requestId = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_1, TRANS_ID_1, HANDLE_1)
+
+        assertThat(handleMap.entries).isNotEmpty()
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId)).isNotNull()
+
+        handleMap.clear()
+
+        assertThat(handleMap.entries).isEmpty()
+        assertThat(handleMap.getRequestContext(SERVER_IF_1, requestId)).isNull()
+    }
+
+    @Test
     fun testPrintRequestContext() {
         val requestId = handleMap.addRequestContext(SERVER_IF_1, CONN_ID_1, TRANS_ID_1, HANDLE_1)
         val context = handleMap.getRequestContext(SERVER_IF_1, requestId)

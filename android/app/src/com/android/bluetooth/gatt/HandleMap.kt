@@ -41,6 +41,7 @@ class HandleMap {
     fun clear() {
         entries.clear()
         requestMap.clear()
+        requestContextMap.clear()
     }
 
     data class Entry(
