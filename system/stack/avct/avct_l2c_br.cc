@@ -79,21 +79,17 @@ const tL2CAP_APPL_INFO avct_l2c_br_appl = {avct_l2c_br_connect_ind_cback,
  *
  ******************************************************************************/
 static bool avct_l2c_br_is_passive(tAVCT_BCB* p_bcb) {
-  bool is_passive = false;
-  tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
+  const tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
-  int i;
-
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       log::verbose("Is bcb associated ccb control passive :0x{:x}", p_ccb->cc.control);
       if (p_ccb->cc.control & AVCT_PASSIVE) {
-        is_passive = true;
-        break;
+        return true;
       }
     }
   }
-  return is_passive;
+  return false;
 }
 
 /*******************************************************************************

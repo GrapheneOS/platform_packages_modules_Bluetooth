@@ -230,21 +230,22 @@ void avct_lcb_unbind_disc(tAVCT_LCB* /* p_lcb */, tAVCT_LCB_EVT* p_data) {
  ******************************************************************************/
 void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
+
   bool bind = false;
 
   if (btif_av_src_sink_coexist_enabled()) {
     bool is_originater = false;
 
-    for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+    for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
       if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
         log::verbose("find int handle {}", i);
         is_originater = true;
+        break;
       }
     }
 
     p_ccb = &avct_cb.ccb[0];
-    for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+    for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
       /* if ccb allocated and */
       /** M: to avoid avctp collision, make sure the collision can be checked @{
        */
@@ -260,8 +261,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_CONNECT_CFM_EVT, 0,
-                                 &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_CFM_EVT, 0, &p_lcb->peer_addr);
         } else if ((p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
                    avct_lcb_has_pid(p_lcb, p_ccb->cc.pid)) {
           /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
@@ -278,14 +278,13 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
               log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                         p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
             }
-            p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_CONNECT_IND_EVT, 0,
-                                   &p_lcb->peer_addr);
+            p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_IND_EVT, 0, &p_lcb->peer_addr);
           }
         }
       }
     }
   } else {
-    for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+    for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
       /* if ccb allocated and */
       if (p_ccb->allocated) {
         /* if bound to this lcb send connect confirm event */
@@ -296,8 +295,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_CONNECT_CFM_EVT, 0,
-                                 &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_CFM_EVT, 0, &p_lcb->peer_addr);
         } else if ((p_ccb->p_lcb == nullptr) && (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR) &&
                    (avct_lcb_has_pid(p_lcb, p_ccb->cc.pid) == nullptr)) {
           /* if unbound acceptor and lcb doesn't already have a ccb for this PID */
@@ -309,8 +307,7 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
             log::warn("Unable to set L2CAP transmit high priority peer:{} lcid:0x{:04x}",
                       p_ccb->p_lcb->peer_addr, p_lcb->ch_lcid);
           }
-          p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_CONNECT_IND_EVT, 0,
-                                 &p_lcb->peer_addr);
+          p_ccb->cc.p_ctrl_cback(i, AVCT_CONNECT_IND_EVT, 0, &p_lcb->peer_addr);
         }
       }
     }
@@ -336,9 +333,8 @@ void avct_lcb_open_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  ******************************************************************************/
 void avct_lcb_open_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
 
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       avct_ccb_dealloc(p_ccb, AVCT_CONNECT_CFM_EVT, p_data->result, &p_lcb->peer_addr);
       DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
@@ -359,16 +355,14 @@ void avct_lcb_open_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  ******************************************************************************/
 void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
 
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
         avct_ccb_dealloc(p_ccb, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
       } else {
         p_ccb->p_lcb = nullptr;
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_DISCONNECT_IND_EVT, 0,
-                                  &p_lcb->peer_addr);
+        (*p_ccb->cc.p_ctrl_cback)(i, AVCT_DISCONNECT_IND_EVT, 0, &p_lcb->peer_addr);
       }
     }
   }
@@ -387,10 +381,10 @@ void avct_lcb_close_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
  ******************************************************************************/
 void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
+
   uint8_t event;
 
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       /* if this ccb initiated close send disconnect cfm otherwise ind */
       if (p_ccb->ch_close) {
@@ -404,7 +398,7 @@ void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
         avct_ccb_dealloc(p_ccb, event, p_data->result, &p_lcb->peer_addr);
       } else {
         p_ccb->p_lcb = nullptr;
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), event, p_data->result, &p_lcb->peer_addr);
+        (*p_ccb->cc.p_ctrl_cback)(i, event, p_data->result, &p_lcb->peer_addr);
       }
     }
   }
@@ -491,7 +485,7 @@ void avct_lcb_bind_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  ******************************************************************************/
 void avct_lcb_cong_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
+
   uint8_t event;
   BT_HDR* p_buf;
 
@@ -508,9 +502,9 @@ void avct_lcb_cong_ind(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
   }
 
   /* send event to all ccbs on this lcb */
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), event, 0, &p_lcb->peer_addr);
+      (*p_ccb->cc.p_ctrl_cback)(i, event, 0, &p_lcb->peer_addr);
     }
   }
 }
@@ -739,13 +733,13 @@ bool avct_msg_ind_for_src_sink_coexist(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data, 
   p_data->p_buf->len -= AVCT_HDR_LEN_SINGLE;
   p_buf_len = BT_HDR_SIZE + p_data->p_buf->offset + p_data->p_buf->len;
 
-  for (int i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
       /* PID found; send msg up, adjust bt hdr and call msg callback */
       bind = true;
       BT_HDR* p_tmp_buf = (BT_HDR*)osi_malloc(p_buf_len);
       memcpy(p_tmp_buf, p_data->p_buf, p_buf_len);
-      (*p_ccb->cc.p_msg_cback)(avct_ccb_to_idx(p_ccb), label, cr_ipid, p_tmp_buf);
+      (*p_ccb->cc.p_msg_cback)(i, label, cr_ipid, p_tmp_buf);
     }
   }
 

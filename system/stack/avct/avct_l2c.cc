@@ -79,20 +79,16 @@ const tL2CAP_APPL_INFO avct_l2c_appl = {
  *
  ******************************************************************************/
 static bool avct_l2c_is_passive(tAVCT_LCB* p_lcb) {
-  bool is_passive = false;
-  tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
-
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  const tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
-      log::verbose("avct_l2c_is_ct control:x{:x}", p_ccb->cc.control);
+      log::verbose("avct_l2c_is_passive control:x{:x}", p_ccb->cc.control);
       if (p_ccb->cc.control & AVCT_PASSIVE) {
-        is_passive = true;
-        break;
+        return true;
       }
     }
   }
-  return is_passive;
+  return false;
 }
 
 /*******************************************************************************
@@ -136,7 +132,7 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
   if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
     if (btif_av_src_sink_coexist_enabled()) {
       tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-      for (int i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+      for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
         if (p_ccb && p_ccb->allocated && (p_ccb->p_lcb == nullptr) &&
             (p_ccb->cc.role == AVCT_ROLE_ACCEPTOR)) {
           p_ccb->p_lcb = p_lcb;

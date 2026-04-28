@@ -323,7 +323,7 @@ void avct_lcb_dealloc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
   // Check if the LCB is still referenced
 
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  for (size_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && p_ccb->p_lcb == p_lcb) {
       log::verbose("LCB in use; lcb index:{}", i);
       return;
@@ -379,9 +379,7 @@ tAVCT_LCB* avct_lcb_by_lcid(uint16_t lcid) {
  ******************************************************************************/
 tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
-
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb->cc.pid == pid)) {
       return p_ccb;
     }
@@ -401,10 +399,9 @@ tAVCT_CCB* avct_lcb_has_pid(tAVCT_LCB* p_lcb, uint16_t pid) {
  ******************************************************************************/
 bool avct_lcb_last_ccb(tAVCT_LCB* p_lcb, tAVCT_CCB* p_ccb_last) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
 
   log::warn("avct_lcb_last_ccb");
-  for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     log::warn("index:{} allocated:{}, ", i, p_ccb->allocated);
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb) && (p_ccb != p_ccb_last)) {
       return false;

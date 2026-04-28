@@ -47,7 +47,7 @@ using namespace bluetooth;
  ******************************************************************************/
 tAVCT_CCB* avct_ccb_alloc(tAVCT_CC* p_cc) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  int i;
+  uint8_t i;
 
   for (i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (!p_ccb->allocated) {

@@ -174,7 +174,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_CCB* p_ccb_bind = nullptr;
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (!p_ccb->allocated) {
       continue;
     }
@@ -182,8 +182,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
     /* if ccb allocated and bound to this bcb send connect confirm event */
     if (p_ccb->p_bcb == p_bcb) {
       p_ccb_bind = p_ccb;
-      p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_CONN_CFM_EVT, 0,
-                             &p_ccb->p_lcb->peer_addr);
+      p_ccb->cc.p_ctrl_cback(idx, AVCT_BROWSE_CONN_CFM_EVT, 0, &p_ccb->p_lcb->peer_addr);
     } else if ((p_ccb->p_bcb == nullptr) && (p_ccb->p_lcb != nullptr) &&
                p_bcb->peer_addr == p_ccb->p_lcb->peer_addr) {
       /* if unbound acceptor and lcb allocated and bd_addr are the same for bcb
@@ -191,8 +190,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       /* bind bcb to ccb and send connect ind event */
       p_ccb_bind = p_ccb;
       p_ccb->p_bcb = p_bcb;
-      p_ccb->cc.p_ctrl_cback(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_CONN_IND_EVT, 0,
-                             &p_ccb->p_lcb->peer_addr);
+      p_ccb->cc.p_ctrl_cback(idx, AVCT_BROWSE_CONN_IND_EVT, 0, &p_ccb->p_lcb->peer_addr);
     }
   }
 
@@ -240,7 +238,7 @@ void avct_bcb_open_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
 void avct_bcb_open_fail(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       p_ccb->p_bcb = nullptr;
     }
@@ -262,14 +260,12 @@ void avct_bcb_close_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       if (p_ccb->cc.role == AVCT_ROLE_INITIATOR) {
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_DISCONN_CFM_EVT, 0,
-                                  &p_lcb->peer_addr);
+        (*p_ccb->cc.p_ctrl_cback)(idx, AVCT_BROWSE_DISCONN_CFM_EVT, 0, &p_lcb->peer_addr);
       } else {
-        (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), AVCT_BROWSE_DISCONN_IND_EVT, 0,
-                                  &p_lcb->peer_addr);
+        (*p_ccb->cc.p_ctrl_cback)(idx, AVCT_BROWSE_DISCONN_IND_EVT, 0, &p_lcb->peer_addr);
       }
       p_ccb->p_bcb = nullptr;
     }
@@ -294,7 +290,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   p_bcb->allocated = 0;
 
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       /* if this ccb initiated close send disconnect cfm otherwise ind */
       uint8_t event = ch_close ? AVCT_BROWSE_DISCONN_CFM_EVT : AVCT_BROWSE_DISCONN_IND_EVT;
@@ -303,7 +299,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       if (p_ccb->p_lcb == nullptr) {
         avct_ccb_dealloc(p_ccb, AVCT_NO_EVT, 0, nullptr);
       }
-      (*p_cback)(avct_ccb_to_idx(p_ccb), event, p_data->result, &p_bcb->peer_addr);
+      (*p_cback)(idx, event, p_data->result, &p_bcb->peer_addr);
     }
   }
 }
@@ -396,9 +392,9 @@ void avct_bcb_cong_ind(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
   uint8_t event = (p_data->cong) ? AVCT_BROWSE_CONG_IND_EVT : AVCT_BROWSE_UNCONG_IND_EVT;
 
   /* send event to all ccbs on this lcb */
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
-      (*p_ccb->cc.p_ctrl_cback)(avct_ccb_to_idx(p_ccb), event, 0, &p_lcb->peer_addr);
+      (*p_ccb->cc.p_ctrl_cback)(idx, event, 0, &p_lcb->peer_addr);
     }
   }
 }
@@ -611,7 +607,7 @@ void avct_bcb_dealloc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
 
   log::verbose("BCB allocated:{}", p_bcb->allocated);
 
-  for (int idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
+  for (uint8_t idx = 0; idx < AVCT_NUM_CONN; idx++, p_ccb++) {
     /* if ccb allocated and */
     if ((p_ccb->allocated) && (p_ccb->p_bcb == p_bcb)) {
       p_ccb->p_bcb = nullptr;
@@ -678,12 +674,12 @@ uint8_t avct_bcb_get_last_ccb_index(tAVCT_BCB* p_bcb, tAVCT_CCB* p_ccb_last) {
   tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
   uint8_t idx = 0;
 
-  for (int i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
+  for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
     if (p_ccb->allocated && (p_ccb->p_bcb == p_bcb)) {
       if (p_ccb != p_ccb_last) {
         return 0;
       }
-      idx = (uint8_t)(i + 1);
+      idx = i + 1;
     }
   }
   return idx;
