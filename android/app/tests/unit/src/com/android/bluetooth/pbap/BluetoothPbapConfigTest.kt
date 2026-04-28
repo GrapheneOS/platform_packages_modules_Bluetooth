@@ -17,9 +17,9 @@
 package com.android.bluetooth.pbap
 
 import android.content.Context
-import android.content.res.Resources
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.R
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -29,7 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.doThrow
+import org.mockito.Spy
 import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothPbapConfig]. */
@@ -39,7 +39,7 @@ class BluetoothPbapConfigTest {
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var context: Context
-    @Mock private lateinit var resources: Resources
+    @Spy private val resources = InstrumentationRegistry.getInstrumentation().context.resources
 
     @Before
     fun setUp() {
@@ -63,16 +63,6 @@ class BluetoothPbapConfigTest {
     }
 
     @Test
-    fun testInit_whenUseProfileForOwnerVcardThrowsException() {
-        doThrow(RuntimeException())
-            .whenever(resources)
-            .getBoolean(R.bool.pbap_use_profile_for_owner_vcard)
-
-        BluetoothPbapConfig.init(context)
-        // Test should not crash
-    }
-
-    @Test
     fun testInit_whenIncludePhotosInVcardIsTrue() {
         doReturn(true).whenever(resources).getBoolean(R.bool.pbap_include_photos_in_vcard)
 
@@ -86,15 +76,5 @@ class BluetoothPbapConfigTest {
 
         BluetoothPbapConfig.init(context)
         assertThat(BluetoothPbapConfig.includePhotosInVcard()).isFalse()
-    }
-
-    @Test
-    fun testInit_whenIncludePhotosInVcardThrowsException() {
-        doThrow(RuntimeException())
-            .whenever(resources)
-            .getBoolean(R.bool.pbap_include_photos_in_vcard)
-
-        BluetoothPbapConfig.init(context)
-        // Test should not crash
     }
 }

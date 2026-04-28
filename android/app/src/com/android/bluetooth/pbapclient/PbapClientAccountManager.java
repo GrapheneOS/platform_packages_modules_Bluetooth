@@ -397,7 +397,7 @@ class PbapClientAccountManager {
                 Log.w(TAG, "Failed to add account=" + account);
                 return false;
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.w(TAG, "Exception while trying to add account=" + account, e);
             return false;
         }
@@ -425,7 +425,7 @@ class PbapClientAccountManager {
                 Log.w(TAG, "Failed to remove account=" + account);
                 return false;
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.w(TAG, "Exception while trying to remove account=" + account, e);
             return false;
         }

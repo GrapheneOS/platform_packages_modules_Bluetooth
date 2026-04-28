@@ -17,7 +17,6 @@
 package com.android.bluetooth.pbap;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -254,13 +253,9 @@ public class BluetoothPbapUtilsTest {
         handlerThread.start();
         Handler handler = new Handler(handlerThread.getLooper());
 
-        try {
-            BluetoothPbapUtils.updateSecondaryVersionCounter(mContext, handler);
-        } catch (Exception e) {
-            assertWithMessage("Exception should not happen.").fail();
-        } finally {
-            handlerThread.quit();
-        }
+        BluetoothPbapUtils.updateSecondaryVersionCounter(mContext, handler);
+
+        handlerThread.quit();
     }
 
     @Test

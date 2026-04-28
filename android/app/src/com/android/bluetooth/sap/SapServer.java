@@ -501,7 +501,7 @@ public class SapServer extends Thread implements Handler.Callback {
         } catch (IOException e) {
             /* This is expected during shutdown */
             Log.i(TAG, "IOException received, this is probably a shutdown signal, cleaning up...");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             /* TODO: Change to the needed Exception types when done testing */
             Log.w(TAG, e);
         } finally {

@@ -307,7 +307,7 @@ public class BluetoothPbapVcardManager {
             }
         } catch (CursorWindowAllocationException e) {
             Log.e(TAG, "CursorWindowAllocationException while getting phonebook name list");
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception while getting phonebook name list", e);
         } finally {
             if (contactCursor != null) {
@@ -495,7 +495,7 @@ public class BluetoothPbapVcardManager {
             while (callCursor != null && callCursor.moveToNext()) {
                 count = count + 1;
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "exception while fetching callHistory pvc");
         } finally {
             if (callCursor != null) {

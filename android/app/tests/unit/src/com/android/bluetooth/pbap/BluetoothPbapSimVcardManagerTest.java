@@ -17,7 +17,6 @@
 package com.android.bluetooth.pbap;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -182,12 +181,8 @@ public class BluetoothPbapSimVcardManagerTest {
 
     @Test
     public void testMoveToPosition_beforeInit() {
-        try {
-            mManager.moveToPosition(0, /* sortByAlphabet= */ true);
-            mManager.moveToPosition(0, /* sortByAlphabet= */ false);
-        } catch (Exception e) {
-            assertWithMessage("This should not throw exception").fail();
-        }
+        mManager.moveToPosition(0, /* sortByAlphabet= */ true);
+        mManager.moveToPosition(0, /* sortByAlphabet= */ false);
     }
 
     @Test

@@ -287,7 +287,7 @@ public class BluetoothOppLauncherActivity extends Activity {
                     return cursor.getLong(sizeIndex);
                 }
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Error getting file size from URI: " + uri.toString(), e);
         }
 
@@ -369,7 +369,7 @@ public class BluetoothOppLauncherActivity extends Activity {
                     if (providerInfo != null) {
                         callingUid = providerInfo.applicationInfo.uid;
                     }
-                } catch (Exception e) {
+                } catch (RuntimeException e) {
                     Log.e(TAG, "Error resolving content provider", e);
                 }
             }
@@ -566,7 +566,7 @@ public class BluetoothOppLauncherActivity extends Activity {
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
         } catch (IOException e) {
             Log.e(TAG, "IOException: " + e.toString());
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception: " + e.toString());
         } finally {
             try {

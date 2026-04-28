@@ -506,23 +506,19 @@ public class PbapClientObexClientTest {
 
         @Override
         public int onConnect(final HeaderSet request, HeaderSet reply) {
-            try {
-                Log.i(TAG, "onConnect(): " + request.dump());
+            Log.i(TAG, "onConnect(): " + request.dump());
 
-                ObexAppParameters oap = ObexAppParameters.fromHeaderSet(request);
+            ObexAppParameters oap = ObexAppParameters.fromHeaderSet(request);
 
-                // PBAP v1.2.3, Sec. 6.4, Table 1, C3: supported features are required if the SDP
-                // record also has them. If not present, the server should use 0x00000003.
-                // PBAP v1.2.3, Sec. 6.2.1, size is 4 Bytes for PBAP Supported Features
-                int supportedFeatures = 0x3;
-                if (oap.exists(PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES)) {
-                    supportedFeatures =
-                            oap.getInt(PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES);
-                }
-                mClientSupportedFeatures = supportedFeatures;
-            } catch (Exception e) {
-                return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
+            // PBAP v1.2.3, Sec. 6.4, Table 1, C3: supported features are required if the SDP
+            // record also has them. If not present, the server should use 0x00000003.
+            // PBAP v1.2.3, Sec. 6.2.1, size is 4 Bytes for PBAP Supported Features
+            int supportedFeatures = 0x3;
+            if (oap.exists(PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES)) {
+                supportedFeatures =
+                        oap.getInt(PbapApplicationParameters.OAP_PBAP_SUPPORTED_FEATURES);
             }
+            mClientSupportedFeatures = supportedFeatures;
 
             return ResponseCodes.OBEX_HTTP_OK;
         }

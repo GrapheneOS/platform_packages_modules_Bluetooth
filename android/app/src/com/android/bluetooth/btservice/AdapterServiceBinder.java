@@ -85,8 +85,6 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_scan.ScanUtil;
 import com.android.bluetooth.metrics.MetricsLogger;
 
-import libcore.util.SneakyThrow;
-
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
@@ -673,13 +671,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                     BluetoothStatusCodes.ERROR_TIMEOUT);
         }
 
-        try {
-            return service.connectAllEnabledProfiles(device);
-        } catch (Exception e) {
-            Log.v(TAG, "connectAllEnabledProfiles() failed", e);
-            SneakyThrow.sneakyThrow(e);
-            throw new RuntimeException(e);
-        }
+        return service.connectAllEnabledProfiles(device);
     }
 
     @Override
@@ -716,14 +708,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
                                     BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST),
                     BluetoothStatusCodes.ERROR_TIMEOUT);
         }
-        try {
-            return service.disconnectAllEnabledProfiles(
-                    device, BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST);
-        } catch (Exception e) {
-            Log.v(TAG, "disconnectAllEnabledProfiles() failed", e);
-            SneakyThrow.sneakyThrow(e);
-            throw new RuntimeException(e);
-        }
+        return service.disconnectAllEnabledProfiles(
+                device, BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST);
     }
 
     @Override

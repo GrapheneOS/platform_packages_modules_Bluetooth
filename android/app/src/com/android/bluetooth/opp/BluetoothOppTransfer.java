@@ -132,7 +132,7 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
                                         mSessionHandler,
                                         BluetoothOppObexSession.MSG_CONNECT_TIMEOUT);
                     }
-                } catch (Exception e) {
+                } catch (RuntimeException e) {
                     Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
                 }
             } else if (action.equals(BluetoothDevice.ACTION_SDP_RECORD)) {
@@ -294,7 +294,7 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
                         mBatch.mStatus = Constants.BATCH_STATUS_FAILED;
                         markBatchFailed(info2.mStatus);
                         tickShareStatus(mCurrentShare);
-                    } catch (Exception e) {
+                    } catch (RuntimeException e) {
                         Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
                     }
                 }
@@ -874,7 +874,7 @@ public class BluetoothOppTransfer implements BluetoothOppBatch.BluetoothOppBatch
                     mContext.unregisterReceiver(mBluetoothReceiver);
                     mBluetoothReceiver = null;
                 }
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             }
         }

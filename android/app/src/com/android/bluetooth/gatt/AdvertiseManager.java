@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.gatt;
 
+import static android.bluetooth.le.AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE;
+
 import static com.android.bluetooth.Util.callbackToApp;
 import static com.android.bluetooth.gatt.AdvertiseUtil.advertiseDataToBytes;
 
@@ -334,8 +336,7 @@ public class AdvertiseManager {
         } catch (IllegalArgumentException e) {
             try {
                 binder.unlinkToDeath(deathRecipient, 0);
-                callback.onAdvertisingSetStarted(
-                        0x00, 0x00, AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE);
+                callback.onAdvertisingSetStarted(0x00, 0x00, ADVERTISE_FAILED_DATA_TOO_LARGE);
             } catch (RemoteException exception) {
                 Log.e(TAG, "Failed to callback:" + Log.getStackTraceString(exception));
             }
@@ -450,12 +451,7 @@ public class AdvertiseManager {
                     advertiserId, advertiseDataToBytes(data, deviceName));
             mAdvertiserMap.setAdvertisingData(advertiserId, data);
         } catch (IllegalArgumentException e) {
-            try {
-                onAdvertisingDataSet(
-                        advertiserId, AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE);
-            } catch (Exception exception) {
-                Log.e(TAG, "Failed to callback:" + Log.getStackTraceString(exception));
-            }
+            onAdvertisingDataSet(advertiserId, ADVERTISE_FAILED_DATA_TOO_LARGE);
         }
     }
 
@@ -477,12 +473,7 @@ public class AdvertiseManager {
                     advertiserId, advertiseDataToBytes(data, deviceName));
             mAdvertiserMap.setScanResponseData(advertiserId, data);
         } catch (IllegalArgumentException e) {
-            try {
-                onScanResponseDataSet(
-                        advertiserId, AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE);
-            } catch (Exception exception) {
-                Log.e(TAG, "Failed to callback:" + Log.getStackTraceString(exception));
-            }
+            onScanResponseDataSet(advertiserId, ADVERTISE_FAILED_DATA_TOO_LARGE);
         }
     }
 
@@ -540,12 +531,7 @@ public class AdvertiseManager {
                     advertiserId, advertiseDataToBytes(data, deviceName));
             mAdvertiserMap.setPeriodicAdvertisingData(advertiserId, data);
         } catch (IllegalArgumentException e) {
-            try {
-                onPeriodicAdvertisingDataSet(
-                        advertiserId, AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE);
-            } catch (Exception exception) {
-                Log.e(TAG, "Failed to callback:" + Log.getStackTraceString(exception));
-            }
+            onPeriodicAdvertisingDataSet(advertiserId, ADVERTISE_FAILED_DATA_TOO_LARGE);
         }
     }
 

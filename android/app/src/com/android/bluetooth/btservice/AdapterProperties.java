@@ -376,33 +376,29 @@ public class AdapterProperties {
             Log.w(TAG, "onBondStateChanged, device is null");
             return;
         }
-        try {
-            byte[] addrByte = Util.getByteAddress(device);
-            DeviceProperties prop = mRemoteDevices.getDeviceProperties(device);
-            if (prop == null) {
-                prop = mRemoteDevices.addDeviceProperties(addrByte, device.getAddressType());
-            }
-            device = prop.getDevice();
-            prop.setBondState(state);
-
-            if (state == BluetoothDevice.BOND_BONDED) {
-                // add if not already in list
-                if (mBondedDevices.add(device)) {
-                    debugLog("Adding bonded device:" + device);
-                    cleanupPrevBondRecordsFor(device);
-                }
-            } else if (state == BluetoothDevice.BOND_NONE) {
-                // remove device from list
-                if (mBondedDevices.remove(device)) {
-                    debugLog("Removing bonded device:" + device);
-                } else {
-                    debugLog("Failed to remove device: " + device);
-                }
-            }
-            invalidateGetBondStateCache();
-        } catch (Exception ee) {
-            Log.w(TAG, "onBondStateChanged: Exception ", ee);
+        byte[] addrByte = Util.getByteAddress(device);
+        DeviceProperties prop = mRemoteDevices.getDeviceProperties(device);
+        if (prop == null) {
+            prop = mRemoteDevices.addDeviceProperties(addrByte, device.getAddressType());
         }
+        device = prop.getDevice();
+        prop.setBondState(state);
+
+        if (state == BluetoothDevice.BOND_BONDED) {
+            // add if not already in list
+            if (mBondedDevices.add(device)) {
+                debugLog("Adding bonded device:" + device);
+                cleanupPrevBondRecordsFor(device);
+            }
+        } else if (state == BluetoothDevice.BOND_NONE) {
+            // remove device from list
+            if (mBondedDevices.remove(device)) {
+                debugLog("Removing bonded device:" + device);
+            } else {
+                debugLog("Failed to remove device: " + device);
+            }
+        }
+        invalidateGetBondStateCache();
     }
 
     void cleanupPrevBondRecordsFor(BluetoothDevice device) {

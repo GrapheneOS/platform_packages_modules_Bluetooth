@@ -36,7 +36,6 @@ import static com.android.bluetooth.sap.SapServer.SAP_PROXY_DEAD;
 import static com.android.bluetooth.sap.SapServer.SAP_RIL_SOCK_CLOSED;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -286,11 +285,7 @@ public class SapServerTest {
 
     @Test
     public void handleRilInd_whenMessageIsNull() {
-        try {
-            mSapServer.handleRilInd(null);
-        } catch (Exception e) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        mSapServer.handleRilInd(null);
     }
 
     @Test
@@ -331,12 +326,8 @@ public class SapServerTest {
 
     @Test
     public void handleRfcommReply_whenMessageIsNull() {
-        try {
-            mSapServer.changeState(SapServer.SAP_STATE.CONNECTED_BUSY);
-            mSapServer.handleRfcommReply(null);
-        } catch (Exception e) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        mSapServer.changeState(SapServer.SAP_STATE.CONNECTED_BUSY);
+        mSapServer.handleRfcommReply(null);
     }
 
     @Test
@@ -691,11 +682,7 @@ public class SapServerTest {
     public void onReceive_unknownAction_doesNothing() {
         Intent intent = new Intent("random intent action");
 
-        try {
-            mSapServer.mIntentReceiver.onReceive(mContext, intent);
-        } catch (Exception e) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        mSapServer.mIntentReceiver.onReceive(mContext, intent);
     }
 
     public static class TestHandlerCallback implements Handler.Callback {

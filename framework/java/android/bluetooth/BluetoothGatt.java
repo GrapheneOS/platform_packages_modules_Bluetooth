@@ -1402,7 +1402,7 @@ public final class BluetoothGatt implements BluetoothProfile {
                             characteristic.getValue(),
                             characteristic.getWriteType())
                     == BluetoothStatusCodes.SUCCESS;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return false;
         }
     }
@@ -1584,7 +1584,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         try {
             return writeDescriptor(descriptor, descriptor.getValue())
                     == BluetoothStatusCodes.SUCCESS;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return false;
         }
     }

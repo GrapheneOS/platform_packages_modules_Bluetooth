@@ -17,7 +17,6 @@
 package com.android.bluetooth.mapclient;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.util.Log;
 
@@ -142,14 +141,9 @@ public class RequestGetMessagesListingForOwnNumberTest {
                                     + msgTypeFilter);
                 }
             }
-            byte[] encodedListing = null;
-            try {
-                encodedListing =
-                        requestedListing.encode(
-                                TEST_INCLUDE_THREAD_ID_ENCODE, TEST_MSG_LISTING_OBJ_VERSION);
-            } catch (Exception e) {
-                assertWithMessage("Cannot encode MessageListing: " + e.getMessage()).fail();
-            }
+            byte[] encodedListing =
+                    requestedListing.encode(
+                            TEST_INCLUDE_THREAD_ID_ENCODE, TEST_MSG_LISTING_OBJ_VERSION);
             final InputStream listingAsStream = new ByteArrayInputStream(encodedListing);
 
             return listingAsStream;
@@ -227,14 +221,7 @@ public class RequestGetMessagesListingForOwnNumberTest {
 
         for (int i = 0; !newRequest.isSearchCompleted() && i < MAX_ITERATIONS; i++) {
             String folderName = null;
-            try {
-                folderName = (String) newRequest.mHeaderSet.getHeader(HeaderSet.NAME);
-            } catch (Exception e) {
-                assertWithMessage(
-                                "Cannot obtain folder name from Request's HeaderSet: "
-                                        + e.getMessage())
-                        .fail();
-            }
+            folderName = (String) newRequest.mHeaderSet.getHeader(HeaderSet.NAME);
             ObexAppParameters oap = ObexAppParameters.fromHeaderSet(newRequest.mHeaderSet);
             byte filterMessageType = oap.getByte(Request.OAP_TAGID_FILTER_MESSAGE_TYPE);
             int maxListCount = (int) oap.getShort(Request.OAP_TAGID_MAX_LIST_COUNT);

@@ -18,7 +18,6 @@ package com.android.bluetooth.pbap;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.util.Log;
 
 import com.android.bluetooth.R;
 import com.android.internal.annotations.VisibleForTesting;
@@ -30,16 +29,8 @@ public class BluetoothPbapConfig {
     public static void init(Context ctx) {
         Resources r = ctx.getResources();
         if (r != null) {
-            try {
-                sUseProfileForOwnerVcard = r.getBoolean(R.bool.pbap_use_profile_for_owner_vcard);
-            } catch (Exception e) {
-                Log.e("BluetoothPbapConfig", "", e);
-            }
-            try {
-                sIncludePhotosInVcard = r.getBoolean(R.bool.pbap_include_photos_in_vcard);
-            } catch (Exception e) {
-                Log.e("BluetoothPbapConfig", "", e);
-            }
+            sUseProfileForOwnerVcard = r.getBoolean(R.bool.pbap_use_profile_for_owner_vcard);
+            sIncludePhotosInVcard = r.getBoolean(R.bool.pbap_include_photos_in_vcard);
         }
     }
 

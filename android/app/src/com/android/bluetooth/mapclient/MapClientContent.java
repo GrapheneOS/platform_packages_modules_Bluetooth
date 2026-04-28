@@ -180,7 +180,7 @@ class MapClientContent {
                 try {
                     subscriptionManager.removeSubscriptionInfoRecord(
                             info.getIccId(), SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
-                } catch (Exception e) {
+                } catch (RuntimeException e) {
                     Log.w(TAG, "[AllDevices] cleanUp failed: " + e.toString());
                 }
             }
@@ -407,7 +407,7 @@ class MapClientContent {
             for (MimePart part : mmsBmessage.getMimeParts()) {
                 storeMmsPart(part, results);
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             error("Error while storing MMS: " + e.toString());
             throw e;
         }
@@ -469,7 +469,7 @@ class MapClientContent {
             mSubscriptionManager.removeSubscriptionInfoRecord(
                     mDevice.getAddress(), SubscriptionManager.SUBSCRIPTION_TYPE_REMOTE_SIM);
             mSubscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             warn("cleanUp failed: " + e.toString());
         }
     }
@@ -773,7 +773,7 @@ class MapClientContent {
                                 cursor.getLong(cursor.getColumnIndex(threadIdColumnName)),
                                 type));
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             warn("Exception when querying db for dumpsys", e);
         } finally {
             cursor.close();

@@ -689,7 +689,7 @@ public class DistanceMeasurementManager {
                     () -> {
                         try {
                             result.complete(task.getResult());
-                        } catch (Exception e) {
+                        } catch (RuntimeException e) {
                             result.completeExceptionally(e);
                         }
                     });

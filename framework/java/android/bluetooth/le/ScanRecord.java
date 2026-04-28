@@ -705,7 +705,8 @@ public final class ScanRecord {
                     advertisingDataMap,
                     transportDiscoveryData,
                     scanRecord);
-        } catch (Exception e) {
+        } catch (RuntimeException e) { // b/16979645: Protect against malformed packet.
+            // TODO properly handle malformed packet instead of global fail-safe
             Log.e(TAG, "unable to parse scan record: " + Arrays.toString(scanRecord));
             // As the record is invalid, ignore all the parsed results for this packet
             // and return an empty record with raw scanRecord bytes in results

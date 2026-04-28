@@ -25,7 +25,6 @@ import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_D
 import static com.android.bluetooth.pbap.BluetoothPbapActivity.DISMISS_TIMEOUT_DIALOG_DELAY_MS;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -197,15 +196,11 @@ public class BluetoothPbapActivityTest {
     public void emptyMethods_doesNotThrowException() throws Exception {
         try (ActivityScenario<BluetoothPbapActivity> activityScenario =
                 ActivityScenario.launch(mIntent)) {
-            try {
-                activityScenario.onActivity(
-                        activity -> {
-                            activity.beforeTextChanged(null, 0, 0, 0);
-                            activity.onTextChanged(null, 0, 0, 0);
-                        });
-            } catch (Exception ex) {
-                assertWithMessage("Exception should not happen!").fail();
-            }
+            activityScenario.onActivity(
+                    activity -> {
+                        activity.beforeTextChanged(null, 0, 0, 0);
+                        activity.onTextChanged(null, 0, 0, 0);
+                    });
         }
     }
 

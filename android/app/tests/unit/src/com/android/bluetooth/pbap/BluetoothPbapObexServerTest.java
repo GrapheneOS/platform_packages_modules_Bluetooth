@@ -41,7 +41,6 @@ import static com.android.obex.ApplicationParameter.TRIPLET_TAGID.VCARDSELECTOR_
 import static com.android.obex.ApplicationParameter.TRIPLET_VALUE.ORDER.ORDER_BY_ALPHANUMERIC;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -291,21 +290,13 @@ public class BluetoothPbapObexServerTest {
     @Test
     public void testOnAuthenticationFailure() {
         byte[] userName = {0x57, 0x68, 0x79};
-        try {
-            mServer.onAuthenticationFailure(userName);
-        } catch (Exception ex) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        mServer.onAuthenticationFailure(userName);
     }
 
     @Test
     public void testLogHeader() throws Exception {
         HeaderSet headerSet = new HeaderSet();
-        try {
-            BluetoothPbapObexServer.logHeader(headerSet);
-        } catch (Exception ex) {
-            assertWithMessage("Exception should not happen.").fail();
-        }
+        BluetoothPbapObexServer.logHeader(headerSet);
     }
 
     @Test

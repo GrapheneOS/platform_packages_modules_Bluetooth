@@ -170,7 +170,7 @@ public class PlayerSettingsManager {
         MediaControllerCompat.TransportControls controls;
         try {
             controls = mActivePlayerController.getTransportControls();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, e.toString());
             return false;
         }
@@ -202,7 +202,7 @@ public class PlayerSettingsManager {
         MediaControllerCompat.TransportControls controls;
         try {
             controls = mActivePlayerController.getTransportControls();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, e.toString());
             return false;
         }
@@ -234,7 +234,7 @@ public class PlayerSettingsManager {
         if (appIsNotFrozen()) {
             try {
                 mediaFwkMode = mActivePlayerController.getRepeatMode();
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 Log.e(TAG, e.toString());
             }
         }
@@ -262,7 +262,7 @@ public class PlayerSettingsManager {
         if (appIsNotFrozen()) {
             try {
                 mediaFwkMode = mActivePlayerController.getShuffleMode();
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 Log.e(TAG, e.toString());
             }
         }
@@ -284,7 +284,7 @@ public class PlayerSettingsManager {
             MediaControllerCompat controller, MediaControllerCallback callback) {
         try {
             controller.registerCallback(callback);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, e.toString());
             return false;
         }
@@ -299,7 +299,7 @@ public class PlayerSettingsManager {
             MediaControllerCompat controller, MediaControllerCallback callback) {
         try {
             controller.unregisterCallback(callback);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, e.toString());
             return false;
         }

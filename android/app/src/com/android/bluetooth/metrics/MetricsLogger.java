@@ -393,7 +393,7 @@ public class MetricsLogger {
                 if (fieldType == ProtoOutputStream.FIELD_TYPE_INT32) {
                     proto.write(fieldType | fieldCount | fieldNumber, (Integer) value);
                 }
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 Log.e(TAG, "Error writing field " + fieldNumber + ": " + e.getMessage());
             }
         }

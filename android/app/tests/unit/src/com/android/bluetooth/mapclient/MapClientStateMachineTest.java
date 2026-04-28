@@ -988,11 +988,7 @@ public class MapClientStateMachineTest {
         Log.d(TAG, "getFolderName, Request type=" + request);
         String folderName = null;
         if (request instanceof RequestGetMessagesListing) {
-            try {
-                folderName = (String) request.mHeaderSet.getHeader(HeaderSet.NAME);
-            } catch (Exception e) {
-                Log.e(TAG, "in getFolderNameFromRequestGetMessagesListing", e);
-            }
+            folderName = (String) request.mHeaderSet.getHeader(HeaderSet.NAME);
         }
         Log.d(TAG, "getFolderName, name=" + folderName);
         return folderName;

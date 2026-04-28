@@ -351,7 +351,7 @@ public class AtPhonebook {
                     } else {
                         index2 = Integer.parseInt(indices[1]);
                     }
-                } catch (Exception e) {
+                } catch (RuntimeException e) {
                     Log.d(TAG, "handleCpbrCommand - exception - invalid chars: " + e.toString());
                     atCommandErrorCode = BluetoothCmeError.TEXT_HAS_INVALID_CHARS;
                     mNativeInterface.atResponseCode(

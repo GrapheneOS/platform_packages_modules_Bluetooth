@@ -36,6 +36,7 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -187,7 +188,6 @@ public class RequestTest {
             HeaderSet replyHeaders = new HeaderSet();
             BluetoothMapAppParams outAppParams = new BluetoothMapAppParams();
             try {
-
                 HeaderSet request = op.getReceivedHeader();
                 String type = (String) request.getHeader(HeaderSet.TYPE);
                 switch (type) {
@@ -220,7 +220,7 @@ public class RequestTest {
                     }
                     default -> {} // Nothing to do
                 }
-            } catch (Exception e) {
+            } catch (IOException e) {
                 return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
             }
             return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
@@ -264,7 +264,7 @@ public class RequestTest {
                     }
                     default -> {} // Nothing to do
                 }
-            } catch (Exception e) {
+            } catch (IOException | ParseException e) {
                 return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
             }
             return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
@@ -276,13 +276,9 @@ public class RequestTest {
                 HeaderSet reply,
                 final boolean backup,
                 final boolean create) {
-            try {
-                String tmpPath = (String) request.getHeader(HeaderSet.NAME);
-                assertThat(tmpPath).isEqualTo(TEST_FOLDER_LIST.get(0));
-                return ResponseCodes.OBEX_HTTP_OK;
-            } catch (Exception e) {
-                return ResponseCodes.OBEX_HTTP_BAD_REQUEST;
-            }
+            String tmpPath = (String) request.getHeader(HeaderSet.NAME);
+            assertThat(tmpPath).isEqualTo(TEST_FOLDER_LIST.get(0));
+            return ResponseCodes.OBEX_HTTP_OK;
         }
     }
 }

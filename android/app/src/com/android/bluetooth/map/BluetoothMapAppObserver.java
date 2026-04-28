@@ -300,24 +300,16 @@ public class BluetoothMapAppObserver {
                     }
                 };
         if (!mRegisteredReceiver) {
-            try {
-                mContext.registerReceiver(mReceiver, intentFilter);
-                mRegisteredReceiver = true;
-            } catch (Exception e) {
-                Log.e(TAG, "Unable to register MapAppObserver receiver", e);
-            }
+            mContext.registerReceiver(mReceiver, intentFilter);
+            mRegisteredReceiver = true;
         }
     }
 
     private void removeReceiver() {
         Log.d(TAG, "removeReceiver()\n");
         if (mRegisteredReceiver) {
-            try {
-                mRegisteredReceiver = false;
-                mContext.unregisterReceiver(mReceiver);
-            } catch (Exception e) {
-                Log.e(TAG, "Unable to unregister mapAppObserver receiver", e);
-            }
+            mRegisteredReceiver = false;
+            mContext.unregisterReceiver(mReceiver);
         }
     }
 

@@ -19,7 +19,6 @@ package com.android.bluetooth.opp;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -407,14 +406,9 @@ public class BluetoothOppUtilityTest {
                                         BluetoothOppSendFileInfo.SEND_FILE_INFO_ERROR)
                                 .toString())
                 .contains(CORRECT_FORMAT_BUT_INVALID_FILE_URI.toString());
-        try {
-            BluetoothOppUtility.putSendFileInfo(
-                    CORRECT_FORMAT_BUT_INVALID_FILE_URI,
-                    BluetoothOppSendFileInfo.SEND_FILE_INFO_ERROR);
-            BluetoothOppUtility.closeSendFileInfo(CORRECT_FORMAT_BUT_INVALID_FILE_URI);
-        } catch (Exception e) {
-            assertWithMessage("Exception should not happen. " + e).fail();
-        }
+        BluetoothOppUtility.putSendFileInfo(
+                CORRECT_FORMAT_BUT_INVALID_FILE_URI, BluetoothOppSendFileInfo.SEND_FILE_INFO_ERROR);
+        BluetoothOppUtility.closeSendFileInfo(CORRECT_FORMAT_BUT_INVALID_FILE_URI);
     }
 
     @Test

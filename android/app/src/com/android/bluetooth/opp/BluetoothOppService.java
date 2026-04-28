@@ -470,7 +470,7 @@ public class BluetoothOppService extends ProfileService
         while (mUpdateThread != null && mUpdateThreadRunning) {
             try {
                 Thread.sleep(50);
-            } catch (Exception e) {
+            } catch (InterruptedException | RuntimeException e) {
                 Log.e(TAG, "Thread sleep", e);
             }
         }
@@ -1175,7 +1175,7 @@ public class BluetoothOppService extends ProfileService
                 }
             }
             cursor.close();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception when trimming database: ", e);
         }
     }

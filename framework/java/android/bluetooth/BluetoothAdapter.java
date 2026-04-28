@@ -3288,12 +3288,8 @@ public final class BluetoothAdapter {
                         mQualityCallbackWrapper.registerToNewService(mService);
                         mBluetoothConnectionCallbackWrapper.registerToNewService(mService);
                         synchronized (mHciVendorSpecificCallbackRegistration) {
-                            try {
-                                mHciVendorSpecificCallbackRegistration.registerToService(
-                                        mService, mHciVendorSpecificCallbackStub);
-                            } catch (Exception e) {
-                                Log.e(TAG, "Failed to register HCI vendor-specific callback", e);
-                            }
+                            mHciVendorSpecificCallbackRegistration.registerToService(
+                                    mService, mHciVendorSpecificCallbackStub);
                         }
                     } finally {
                         mServiceLock.readLock().unlock();
@@ -5214,7 +5210,7 @@ public final class BluetoothAdapter {
                 try {
                     mHciVendorSpecificCallbackRegistration.registerToService(
                             mService, mHciVendorSpecificCallbackStub);
-                } catch (Exception e) {
+                } catch (SecurityException e) {
                     mHciVendorSpecificCallbackRegistration.reset();
                     throw e;
                 }
@@ -5271,7 +5267,7 @@ public final class BluetoothAdapter {
                 try {
                     mHciVendorSpecificCallbackRegistration.registerToService(
                             mService, mHciVendorSpecificCallbackStub);
-                } catch (Exception e) {
+                } catch (SecurityException e) {
                     mHciVendorSpecificCallbackRegistration.reset();
                     throw e;
                 }

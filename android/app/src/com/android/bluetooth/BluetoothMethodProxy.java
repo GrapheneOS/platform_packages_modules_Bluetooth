@@ -98,7 +98,7 @@ public class BluetoothMethodProxy {
         try {
             return contentResolver.query(
                     contentUri, projection, selection, selectionArgs, sortOrder);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened" + e + "\n" + Log.getStackTraceString(new Throwable()));
             return null;
         }
@@ -113,7 +113,7 @@ public class BluetoothMethodProxy {
             final CancellationSignal cancellationSignal) {
         try {
             return contentResolver.query(contentUri, projection, queryArgs, cancellationSignal);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened " + e + "\n" + Log.getStackTraceString(new Throwable()));
             return null;
         }
@@ -234,7 +234,7 @@ public class BluetoothMethodProxy {
     public void grantUriPermission(Context context, String packageName, Uri uri, int modeFlags) {
         try {
             context.grantUriPermission(packageName, uri, modeFlags);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Log.e(TAG, "Exception happened:" + e);
         }
     }

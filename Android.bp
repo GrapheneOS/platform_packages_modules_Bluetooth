@@ -158,6 +158,7 @@ java_defaults {
             "-Xep:BadInstanceof:ERROR",
             "-Xep:CatchAndPrintStackTrace:ERROR",
             "-Xep:CatchFail:ERROR",
+            "-Xep:CatchingUnchecked:ERROR",
             "-Xep:CheckReturnValue:ERROR",
             "-Xep:ClassCanBeStatic:ERROR",
             "-Xep:DateFormatConstant:ERROR",
