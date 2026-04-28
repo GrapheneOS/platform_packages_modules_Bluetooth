@@ -403,7 +403,11 @@ constructor(
 
     fun flushBatchScanResults(client: ScanClient) {
         Log.d(TAG, "flushBatchScanResults($client)")
-        handleFlushBatchResults(client)
+        if (!batchClients.contains(client)) {
+            Log.d(TAG, "There is no batch scan client to flush for $client")
+            return
+        }
+        flushBatchResults(client)
     }
 
     fun batchScanResultDelivered() = batchScanThrottler.resetBackoff()
@@ -477,7 +481,7 @@ constructor(
             }
         } else if (batchClients.contains(client)) {
             if (isAutoBatchScanClientEnabled(client)) {
-                handleFlushBatchResults(client)
+                flushBatchScanResults(client)
             }
             stopBatchScan(client)
         }
@@ -485,14 +489,6 @@ constructor(
             Log.d(TAG, "${header}App died, unregister scannerId=$scannerId")
             scanController.unregisterScanner(scannerId)
         }
-    }
-
-    private fun handleFlushBatchResults(client: ScanClient) {
-        if (!batchClients.contains(client)) {
-            Log.d(TAG, "There is no batch scan client to flush for $client")
-            return
-        }
-        flushBatchResults(client)
     }
 
     private fun isScanSupported(client: ScanClient): Boolean {
