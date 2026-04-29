@@ -204,6 +204,9 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
   }
 
   if (role == HCI_ROLE_CENTRAL) {
+    if (com_android_bluetooth_flags_le_acl_idle_timeout_fix()) {
+      p_lcb->with_active_local_clients = true;
+    }
     alarm_cancel(p_lcb->l2c_lcb_timer);
   }
 
