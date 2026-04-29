@@ -29,6 +29,7 @@ import com.android.bluetooth.avrcp.AvrcpTargetService;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.bass_client.BassClientService;
+import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 import com.android.bluetooth.csip.CsipSetCoordinatorService;
 import com.android.bluetooth.gatt.GattService;
 import com.android.bluetooth.hap.HapClientService;
@@ -155,6 +156,8 @@ public class Config {
                 new ProfileConfig(LeAudioTmapService.isEnabled(), BluetoothProfile.TMAP_SERVER),
                 new ProfileConfig(McpClientService.isEnabled(), BluetoothProfile.MCP_CLIENT),
                 new ProfileConfig(VcpRendererService.isEnabled(), BluetoothProfile.VCP_RENDERER),
+                new ProfileConfig(
+                        BroadcastSinkService.isEnabled(), BluetoothProfile.LE_AUDIO_BROADCAST_SINK),
             };
 
     private Config() {}

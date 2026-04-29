@@ -333,6 +333,7 @@ flag {
 
 flag {
     name: "leaudio_broadcast_sink_feature"
+    is_exported: true
     namespace: "bluetooth"
     description: "LE Audio Broadcast Sink Feature"
     bug: "452247122"

@@ -203,6 +203,12 @@ public interface BluetoothProfile {
     /** Volume Control Profile (VCP) Renderer */
     @Hide int VCP_RENDERER = 36;
 
+    /** Le Audio Broadcast Sink */
+    @FlaggedApi(Flags.FLAG_LEAUDIO_BROADCAST_SINK_FEATURE)
+    @Hide
+    @SystemApi
+    int LE_AUDIO_BROADCAST_SINK = 37;
+
     /**
      * Gets the maximum profile ID.
      *
@@ -213,6 +219,10 @@ public interface BluetoothProfile {
     @Hide
     static int getMaxProfileId() {
         /* Return value dependent on feature flags */
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            return LE_AUDIO_BROADCAST_SINK;
+        }
+
         if (Flags.leaudioPeripheralVcpLinkAbstractionLayer()) {
             return VCP_RENDERER;
         }
@@ -392,6 +402,10 @@ public interface BluetoothProfile {
     @NonNull
     @RequiresNoPermission
     static String getProfileName(int profile) {
+        if (Flags.leaudioBroadcastSinkFeature() && profile == LE_AUDIO_BROADCAST_SINK) {
+            return "LE_AUDIO_BROADCAST_SINK";
+        }
+
         if (Flags.leaudioPeripheralFeature()) {
             if (profile == LE_AUDIO_PERIPHERAL) return "LE_AUDIO_PERIPHERAL";
         }

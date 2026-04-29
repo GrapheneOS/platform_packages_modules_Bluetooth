@@ -954,6 +954,7 @@ package android.bluetooth {
     field public static final int HID_HOST = 4; // 0x4
     field public static final int LE_AUDIO_BROADCAST = 26; // 0x1a
     field public static final int LE_AUDIO_BROADCAST_ASSISTANT = 29; // 0x1d
+    field @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public static final int LE_AUDIO_BROADCAST_SINK = 37; // 0x25
     field @FlaggedApi("com.android.bluetooth.flags.leaudio_peripheral_feature") public static final int LE_AUDIO_PERIPHERAL = 33; // 0x21
     field public static final int MAP = 9; // 0x9
     field public static final int MAP_CLIENT = 18; // 0x12

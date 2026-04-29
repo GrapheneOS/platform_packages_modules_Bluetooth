@@ -188,6 +188,7 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BackgroundThread;
 import com.android.modules.utils.BytesMatcher;
+import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 
 import libcore.util.SneakyThrow;
 
@@ -976,6 +977,11 @@ public class AdapterService extends Service {
         return getStartedProfile(BluetoothProfile.VCP_RENDERER, VcpRendererService.class);
     }
 
+    public Optional<BroadcastSinkService> getBroadcastSinkService() {
+        return getStartedProfile(
+                BluetoothProfile.LE_AUDIO_BROADCAST_SINK, BroadcastSinkService.class);
+    }
+
     public Optional<ConnectableProfile> getStartedConnectableProfile(int id) {
         return getStartedProfile(id, ConnectableProfile.class);
     }
@@ -1412,6 +1418,8 @@ public class AdapterService extends Service {
             case BluetoothProfile.TMAP_SERVER -> new LeAudioTmapService(this);
             case BluetoothProfile.MCP_CLIENT -> new McpClientService(this);
             case BluetoothProfile.VCP_RENDERER -> new VcpRendererService(this);
+            case BluetoothProfile.LE_AUDIO_BROADCAST_SINK ->
+                    new BroadcastSinkService(this, mScanController);
             default -> throw new IllegalArgumentException(getProfileName(id));
         };
     }
