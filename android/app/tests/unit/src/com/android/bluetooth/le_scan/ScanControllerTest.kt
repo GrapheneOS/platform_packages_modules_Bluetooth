@@ -44,6 +44,7 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.ActionOnDeathRecipient
 import com.android.bluetooth.R
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
@@ -141,6 +142,45 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @After
     fun tearDown() {
         scanController.cleanup()
+    }
+
+    @Test
+    fun onScannerRegistered() {
+        val callback = mock<IScannerCallback> { doReturn(mock<IBinder>()).whenever(it).asBinder() }
+        val app = addScannerApp(callback = callback)
+        scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
+
+        assertThat(app.scannerId).isEqualTo(TEST_SCANNER_ID)
+        verify(callback, never()).onError(any())
+        verify(scanManager, never()).unregisterScanner(eq(TEST_SCANNER_ID))
+    }
+
+    @Test
+    fun onScannerRegistered_setupDeathRecipient() {
+        val binder = mock<IBinder>()
+        val callback = mock<IScannerCallback>()
+        doReturn(binder).whenever(callback).asBinder()
+        val app = addScannerApp(callback = callback)
+        scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
+
+        verify(binder).linkToDeath(any<ActionOnDeathRecipient>(), eq(0))
+        val callbackType = app.type as ScannerApp.Type.Callback
+        assertThat(callbackType.deathRecipient).isNotNull()
+    }
+
+    @Test
+    fun onScannerRegistered_error_cleansUpState() {
+        val errorCode = ScanCallback.SCAN_FAILED_INTERNAL_ERROR
+        val callback = mock<IScannerCallback>()
+        doReturn(mock<IBinder>()).whenever(callback).asBinder()
+        val app = addScannerApp(callback = callback)
+        scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
+
+        assertThat(scanController.getScannerMap().findAwaitingRegistration(app.uuid)).isNull()
+        verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
+
+        assertThat(scanController.getScannerMap().getById(INVALID_SCANNER_ID)).isNull()
+        verify(scanManager).unregisterScanner(INVALID_SCANNER_ID)
     }
 
     @Test
@@ -267,32 +307,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
         // Verify that the non-matching client did not receive the scan result
         verify(nonMatchingCallback, never()).onScanResult(any<ScanResult>())
         assertThat(nonMatchingClient.appScanStats.results).isEqualTo(0)
-    }
-
-    @Test
-    fun onScannerRegistered_success_callback() {
-        val callback = mock<IScannerCallback> { doReturn(mock<IBinder>()).whenever(it).asBinder() }
-        val app = addScannerApp(callback = callback)
-        scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
-
-        assertThat(app.scannerId).isEqualTo(TEST_SCANNER_ID)
-        assertThat(app.deathRecipient).isNotNull()
-        verify(callback, never()).onError(any())
-        verify(scanManager, never()).unregisterScanner(eq(TEST_SCANNER_ID))
-    }
-
-    @Test
-    fun onScannerRegistered_error_cleansUpState() {
-        val errorCode = ScanCallback.SCAN_FAILED_INTERNAL_ERROR
-        val callback = mock<IScannerCallback> { on { asBinder() } doReturn mock<IBinder>() }
-        val app = addScannerApp(callback = callback)
-        scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
-
-        assertThat(scanController.getScannerMap().findAwaitingRegistration(app.uuid)).isNull()
-        verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
-
-        assertThat(scanController.getScannerMap().getById(INVALID_SCANNER_ID)).isNull()
-        verify(scanManager).unregisterScanner(INVALID_SCANNER_ID)
     }
 
     @Test

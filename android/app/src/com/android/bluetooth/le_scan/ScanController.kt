@@ -50,7 +50,6 @@ import android.os.SystemClock
 import android.os.WorkSource
 import android.text.format.DateUtils
 import android.util.Log
-import com.android.bluetooth.ActionOnDeathRecipient
 import com.android.bluetooth.PermissionUtil.callerHasCoarseOrFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasFineLocation
 import com.android.bluetooth.PermissionUtil.callerHasNetworkSettings
@@ -584,9 +583,7 @@ constructor(
         // If app is callback based, set up a death recipient and start scan.
         // Otherwise, if PendingIntent based, start the scan directly.
         if (app.type is ScannerApp.Type.Callback) {
-            val message = "Unregister $scannerId for $app"
-            val onDeathAction = Runnable { doOnScanThread { onDeadScanClient(scannerId) } }
-            app.linkToDeath(ActionOnDeathRecipient(TAG, message, onDeathAction))
+            app.type.linkToDeath(app.toString()) { doOnScanThread { onDeadScanClient(scannerId) } }
             if (app.isInternal) {
                 startScanInternal(app)
             } else {
