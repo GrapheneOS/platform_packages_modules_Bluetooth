@@ -27,6 +27,9 @@ import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.DirectCall;
+
 import java.util.UUID;
 
 class BluetoothConnection extends Connection {
@@ -38,9 +41,9 @@ class BluetoothConnection extends Connection {
 
     private final BluetoothDevice mDevice;
     private final HfpClientConnectionService mConnServ;
-    private HfpClientCall mCurrentCall;
+    private DirectCall mCurrentCall;
 
-    private HfpClientCall.State mPreviousCallState = HfpClientCall.State.UNKNOWN;
+    private Call.State mPreviousCallState = Call.State.UNKNOWN;
     private boolean mClosed;
     private boolean mClosing = false;
     private boolean mLocalDisconnect;
@@ -49,13 +52,13 @@ class BluetoothConnection extends Connection {
     // Constructor to be used when there's an existing call (such as that created on the AG or
     // when connection happens and we see calls for the first time).
     BluetoothConnection(
-            BluetoothDevice device, HfpClientCall call, HfpClientConnectionService connServ) {
+            BluetoothDevice device, DirectCall call, HfpClientConnectionService connServ) {
         mDevice = device;
         mConnServ = connServ;
         mCurrentCall = requireNonNull(call);
 
         setAudioModeIsVoip(false);
-        Uri number = Uri.fromParts(PhoneAccount.SCHEME_TEL, mCurrentCall.getNumber(), null);
+        Uri number = Uri.fromParts(PhoneAccount.SCHEME_TEL, mCurrentCall.getUri(), null);
         setAddress(number, TelecomManager.PRESENTATION_ALLOWED);
         handleCallChanged();
     }
@@ -72,17 +75,17 @@ class BluetoothConnection extends Connection {
         return mAssociated;
     }
 
-    HfpClientCall getCall() {
+    DirectCall getCall() {
         return mCurrentCall;
     }
 
     boolean inConference() {
         return mCurrentCall != null
-                && mCurrentCall.isMultiparty()
+                && mCurrentCall.getParent() != null
                 && getState() != Connection.STATE_DISCONNECTED;
     }
 
-    void updateCall(HfpClientCall call) {
+    void updateCall(DirectCall call) {
         if (call == null) {
             error("Updating call to a null value.");
             return;
@@ -92,27 +95,28 @@ class BluetoothConnection extends Connection {
 
     void handleCallChanged() {
         BluetoothConference conference = (BluetoothConference) getConference();
-        HfpClientCall.State state = mCurrentCall.getState();
+        Call.State state = mCurrentCall.getState();
 
         debug("Got call state change to " + state);
         switch (state) {
-            case HfpClientCall.State.ACTIVE -> {
+            case Call.State.INITIALIZING -> setInitializing();
+            case Call.State.ACTIVE -> {
                 setActive();
                 if (conference != null) {
                     conference.setActive();
                 }
             }
-            case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD, HfpClientCall.State.HELD -> {
+            case Call.State.HELD -> {
                 setOnHold();
                 if (conference != null) {
                     conference.setOnHold();
                 }
             }
-            case HfpClientCall.State.DIALING, HfpClientCall.State.ALERTING -> setDialing();
-            case HfpClientCall.State.INCOMING, HfpClientCall.State.WAITING -> setRinging();
-            case HfpClientCall.State.TERMINATED -> {
-                if (mPreviousCallState == HfpClientCall.State.INCOMING
-                        || mPreviousCallState == HfpClientCall.State.WAITING) {
+            case Call.State.DIALING, Call.State.ALERTING -> setDialing();
+            case Call.State.INCOMING, Call.State.WAITING -> setRinging();
+            case Call.State.TERMINATED -> {
+                if (mPreviousCallState == Call.State.INCOMING
+                        || mPreviousCallState == Call.State.WAITING) {
                     close(DisconnectCause.MISSED);
                 } else if (mLocalDisconnect) {
                     close(DisconnectCause.LOCAL);
@@ -120,7 +124,7 @@ class BluetoothConnection extends Connection {
                     close(DisconnectCause.REMOTE);
                 }
             }
-            default -> Log.wtf(TAG, "[" + mDevice + "]Unexpected phone state " + state);
+            default -> error("handleCallChanged(): Unexpected state, state=" + state);
         }
 
         // Hold state is a function of the call state, so check the capabilities each time we update
@@ -227,10 +231,8 @@ class BluetoothConnection extends Connection {
             return;
         }
         switch (event) {
-            case EVENT_SCO_CONNECT ->
-                    mCurrentCall.requestAudioRoute(HfpClientCall.AudioRoute.LOCAL);
-            case EVENT_SCO_DISCONNECT ->
-                    mCurrentCall.requestAudioRoute(HfpClientCall.AudioRoute.REMOTE);
+            case EVENT_SCO_CONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.LOCAL);
+            case EVENT_SCO_DISCONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.REMOTE);
             default -> {} // Nothing to do
         }
     }

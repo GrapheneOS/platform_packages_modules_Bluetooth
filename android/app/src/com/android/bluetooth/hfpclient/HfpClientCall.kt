@@ -19,106 +19,129 @@ package com.android.bluetooth.hfpclient
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadsetClientCall
 import android.os.SystemClock
-import java.util.UUID
+import com.android.bluetooth.call_audio.sink.Call
+import com.android.bluetooth.call_audio.sink.DirectCall
 
 /** This class represents a single call, its state and properties. */
 class HfpClientCall(
-    val device: BluetoothDevice,
-    var id: Int,
-    var state: State,
-    var number: String,
-    var isMultiparty: Boolean,
+    deviceIn: BluetoothDevice,
+    protocolIdIn: Int,
+    hfpStateIn: Int,
+    number: String,
+    isMultipartyIn: Boolean,
     val isOutgoing: Boolean,
-    val isInBandRing: Boolean,
+    isInBandRing: Boolean,
     private val stateMachine: HeadsetClientStateMachine,
-) {
-
-    // ---------------------------------------------------------------------------------------------
-    // Data Classes
-    // ---------------------------------------------------------------------------------------------
-
-    /* The available states for a call */
-    enum class State {
-        /** A valid state for this call has not been set or received */
-        UNKNOWN,
-
-        /** Call is active. */
-        ACTIVE,
-
-        /** Call is in held state. */
-        HELD,
-
-        /** Outgoing call that is being dialed right now. */
-        DIALING,
-
-        /** Outgoing call that remote party has already been alerted about. */
-        ALERTING,
-
-        /** Incoming call that can be accepted or rejected. */
-        INCOMING,
-
-        /** Waiting call state when there is already an active call. */
-        WAITING,
-
-        /** Call that has been held by response and hold (see Bluetooth spec for further info */
-        HELD_BY_RESPONSE_AND_HOLD,
-
-        /** Call that has been already terminated and should not be referenced as a valid call. */
-        TERMINATED,
-    }
-
-    /* The available audio endpoints for this call */
-    enum class AudioRoute {
-        /** Route call audio to this device, and out the current audio output device */
-        LOCAL,
-
-        /** Do not route call audio to this device. Keep it on the remote device */
-        REMOTE,
-    }
+) : DirectCall(deviceIn, protocolIdIn) {
 
     // ---------------------------------------------------------------------------------------------
     // Call Metadata
     // ---------------------------------------------------------------------------------------------
 
-    val uuid: UUID = UUID.randomUUID()
+    var heldByResponseAndHold: Boolean = false
     val creationElapsedMilli: Long = SystemClock.elapsedRealtime()
+
+    var isMultiparty: Boolean
+        get() {
+            return parent != null
+        }
+        set(value) {
+            if (value) {
+                // Use a dummy conference object to match the abstraction, until conferencing is
+                // brought into the HFP HF stack
+                parent =
+                    HfpClientConferenceCall(
+                        device,
+                        -2,
+                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
+                        false,
+                        stateMachine,
+                    )
+            } else {
+                parent = null
+            }
+        }
+
+    var hfpState: Int
+        get() {
+            return when (state) {
+                Call.State.ACTIVE -> HeadsetClientHalConstants.CALL_STATE_ACTIVE
+                Call.State.HELD -> {
+                    if (heldByResponseAndHold) {
+                        HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD
+                    } else {
+                        HeadsetClientHalConstants.CALL_STATE_HELD
+                    }
+                }
+                Call.State.DIALING -> HeadsetClientHalConstants.CALL_STATE_DIALING
+                Call.State.ALERTING -> HeadsetClientHalConstants.CALL_STATE_ALERTING
+                Call.State.INCOMING -> HeadsetClientHalConstants.CALL_STATE_INCOMING
+                Call.State.WAITING -> HeadsetClientHalConstants.CALL_STATE_WAITING
+                Call.State.TERMINATED -> HeadsetClientHalConstants.CALL_STATE_TERMINATED
+                else -> HeadsetClientHalConstants.CALL_STATE_TERMINATED
+            }
+        }
+        set(value) {
+            heldByResponseAndHold = false
+            state =
+                when (value) {
+                    HeadsetClientHalConstants.CALL_STATE_ACTIVE -> Call.State.ACTIVE
+                    HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD -> {
+                        heldByResponseAndHold = true
+                        Call.State.HELD
+                    }
+                    HeadsetClientHalConstants.CALL_STATE_HELD -> Call.State.HELD
+                    HeadsetClientHalConstants.CALL_STATE_DIALING -> Call.State.DIALING
+                    HeadsetClientHalConstants.CALL_STATE_ALERTING -> Call.State.ALERTING
+                    HeadsetClientHalConstants.CALL_STATE_INCOMING -> Call.State.INCOMING
+                    HeadsetClientHalConstants.CALL_STATE_WAITING -> Call.State.WAITING
+                    else -> Call.State.TERMINATED
+                }
+        }
+
+    init {
+        hfpState = hfpStateIn
+        uri = number
+        setFeature(Call.Feature.IN_BAND_RING, isInBandRing)
+        isMultiparty = isMultipartyIn
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Call Operations
     // ---------------------------------------------------------------------------------------------
 
-    fun sendDtmf(char: Byte) {
+    override fun sendDtmf(char: Byte) {
         stateMachine.sendDtmf(char)
     }
 
-    fun accept() {
+    override fun accept() {
         stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
     }
 
-    fun reject() {
+    override fun reject() {
         stateMachine.rejectCall()
     }
 
-    fun terminate() {
-        stateMachine.terminateCall(uuid)
-    }
-
-    fun hold() {
+    override fun hold() {
         stateMachine.holdCall()
     }
 
-    fun unhold() {
+    override fun unhold() {
         stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_HOLD)
+    }
+
+    override fun terminate() {
+        stateMachine.terminateCall(uuid)
     }
 
     // ---------------------------------------------------------------------------------------------
     // Audio Route Management
     // ---------------------------------------------------------------------------------------------
 
-    fun requestAudioRoute(route: AudioRoute) {
-        if (route == AudioRoute.REMOTE) {
+    override fun requestAudioRoute(route: Call.AudioRoute) {
+        if (route == Call.AudioRoute.REMOTE) {
             stateMachine.disconnectAudio()
-        } else if (route == AudioRoute.LOCAL) {
+        } else if (route == Call.AudioRoute.LOCAL) {
             stateMachine.connectAudio()
         }
     }
@@ -128,32 +151,19 @@ class HfpClientCall(
     // ---------------------------------------------------------------------------------------------
 
     fun toLegacyCall(): BluetoothHeadsetClientCall {
-        val hfpState =
-            when (state) {
-                HfpClientCall.State.ACTIVE -> BluetoothHeadsetClientCall.CALL_STATE_ACTIVE
-                HfpClientCall.State.HELD -> BluetoothHeadsetClientCall.CALL_STATE_HELD
-                HfpClientCall.State.DIALING -> BluetoothHeadsetClientCall.CALL_STATE_DIALING
-                HfpClientCall.State.ALERTING -> BluetoothHeadsetClientCall.CALL_STATE_ALERTING
-                HfpClientCall.State.INCOMING -> BluetoothHeadsetClientCall.CALL_STATE_INCOMING
-                HfpClientCall.State.WAITING -> BluetoothHeadsetClientCall.CALL_STATE_WAITING
-                HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD ->
-                    BluetoothHeadsetClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD
-                HfpClientCall.State.TERMINATED -> BluetoothHeadsetClientCall.CALL_STATE_TERMINATED
-                else -> BluetoothHeadsetClientCall.CALL_STATE_TERMINATED
-            }
         return BluetoothHeadsetClientCall(
             device,
-            id,
+            protocolId,
             uuid,
             hfpState,
-            number,
+            uri,
             isMultiparty,
             isOutgoing,
-            isInBandRing,
+            supportsFeature(Call.Feature.IN_BAND_RING),
         )
     }
 
     override fun toString(): String {
-        return "HfpClientCall(device=$device, id=$id, uuid=$uuid, state=$state, number=$number, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=$isInBandRing)"
+        return "HfpClientCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, number=$uri, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)})"
     }
 }

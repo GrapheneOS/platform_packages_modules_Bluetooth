@@ -38,6 +38,15 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
 
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ACTIVE;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_ALERTING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_DIALING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_INCOMING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_TERMINATED;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.CALL_STATE_WAITING;
+
 import static java.util.Objects.requireNonNull;
 
 import android.bluetooth.BluetoothAdapter;
@@ -371,7 +380,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 new HfpClientCall(
                         mDevice,
                         HeadsetClientStateMachine.HF_ORIGINATED_CALL_ID,
-                        HfpClientCall.State.DIALING,
+                        CALL_STATE_DIALING,
                         (number == null ? "" : number),
                         false /* multiparty */,
                         true /* outgoing */,
@@ -1331,10 +1340,10 @@ public class HeadsetClientStateMachine extends StateMachine {
     // CALL MANAGEMENT                                                                            //
     // -------------------------------------------------------------------------------------------//
 
-    private HfpClientCall getCall(HfpClientCall.State... states) {
+    private HfpClientCall getCall(int... states) {
         for (HfpClientCall c : mCalls.values()) {
-            for (HfpClientCall.State s : states) {
-                if (c.getState() == s) {
+            for (int s : states) {
+                if (c.getHfpState() == s) {
                     return c;
                 }
             }
@@ -1356,10 +1365,10 @@ public class HeadsetClientStateMachine extends StateMachine {
         return null;
     }
 
-    private int callsInState(HfpClientCall.State state) {
+    private int callsInState(int state) {
         int i = 0;
         for (HfpClientCall c : mCalls.values()) {
-            if (c.getState() == state) {
+            if (c.getHfpState() == state) {
                 i++;
             }
         }
@@ -1377,15 +1386,11 @@ public class HeadsetClientStateMachine extends StateMachine {
     private void queryCallsUpdate(
             int id, int hfpState, String number, boolean multiParty, boolean outgoing) {
         debug("queryCallsUpdate(id=" + id + ", state=" + hfpState + ", number=" + number + ")");
-        HfpClientCall.State state = hfpStateToCallState(hfpState);
-        if (state == HfpClientCall.State.UNKNOWN) {
-            return;
-        }
         number = (number == null ? "" : number);
         mCallsUpdate.put(
                 id,
                 new HfpClientCall(
-                        mDevice, id, state, number, multiParty, outgoing, mInBandRing, this));
+                        mDevice, id, hfpState, number, multiParty, outgoing, mInBandRing, this));
     }
 
     private void queryCallsDone() {
@@ -1474,7 +1479,7 @@ public class HeadsetClientStateMachine extends StateMachine {
             // If we found an outgoing call to associate with, update our internal mapping. Make
             // sure the call object we have uses the same UUID with a correct HFP protocol ID
             if (hfOriginatedAssoc != -1) {
-                unassociatedPlacedCall.setId(hfOriginatedAssoc);
+                unassociatedPlacedCall.setProtocolId(hfOriginatedAssoc);
                 mCalls.put(hfOriginatedAssoc, unassociatedPlacedCall);
                 mCalls.remove(HF_ORIGINATED_CALL_ID);
 
@@ -1490,7 +1495,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 // Clean out the state for outgoing call.
                 for (Integer idx : mCalls.keySet()) {
                     HfpClientCall c1 = mCalls.get(idx);
-                    c1.setState(HfpClientCall.State.TERMINATED);
+                    c1.setHfpState(CALL_STATE_TERMINATED);
                     onCallRemoved(c1);
                 }
                 mCalls.clear();
@@ -1516,7 +1521,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         // Terminate & remove the calls that are done.
         for (Integer idx : callRemovedIds) {
             HfpClientCall c = mCalls.remove(idx);
-            c.setState(HfpClientCall.State.TERMINATED);
+            c.setHfpState(CALL_STATE_TERMINATED);
             onCallRemoved(c);
         }
 
@@ -1533,13 +1538,13 @@ public class HeadsetClientStateMachine extends StateMachine {
             HfpClientCall cUpdate = mCallsUpdate.get(idx);
 
             // If any of the fields differs, update and send intent
-            if (!cOrig.getNumber().equals(cUpdate.getNumber())
-                    || cOrig.getState() != cUpdate.getState()
+            if (!cOrig.getUri().equals(cUpdate.getUri())
+                    || cOrig.getHfpState() != cUpdate.getHfpState()
                     || cOrig.isMultiparty() != cUpdate.isMultiparty()) {
 
                 // Update the necessary fields.
-                cOrig.setNumber(cUpdate.getNumber());
-                cOrig.setState(cUpdate.getState());
+                cOrig.setUri(cUpdate.getUri());
+                cOrig.setHfpState(cUpdate.getHfpState());
                 cOrig.setMultiparty(cUpdate.isMultiparty());
 
                 // Send update with original object (UUID, idx).
@@ -1558,7 +1563,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                         mService.getResources()
                                 .getInteger(R.integer.hfp_clcc_poll_interval_during_call));
             } else {
-                if (getCall(HfpClientCall.State.INCOMING) != null) {
+                if (getCall(CALL_STATE_INCOMING) != null) {
                     debug("Still have incoming call; polling");
                     sendMessageDelayed(QUERY_CURRENT_CALLS, QUERY_CURRENT_CALLS_WAIT_MILLIS);
                 } else {
@@ -1614,14 +1619,14 @@ public class HeadsetClientStateMachine extends StateMachine {
         mCalls.put(HF_ORIGINATED_CALL_ID, call);
         onCallAdded(call);
 
-        if (mNativeInterface.dial(mDevice, call.getNumber())) {
-            addQueuedAction(DIAL_NUMBER, call.getNumber());
+        if (mNativeInterface.dial(mDevice, call.getUri())) {
+            addQueuedAction(DIAL_NUMBER, call.getUri());
             // Start looping on calling current calls.
             sendMessage(QUERY_CURRENT_CALLS);
         } else {
             warn("requestPlaceCall(call=" + call + "): Dial failed, clearing call state");
             // Set the call to terminated remove.
-            call.setState(HfpClientCall.State.TERMINATED);
+            call.setHfpState(CALL_STATE_TERMINATED);
             mCalls.remove(HF_ORIGINATED_CALL_ID);
             onCallRemoved(call);
         }
@@ -1631,24 +1636,24 @@ public class HeadsetClientStateMachine extends StateMachine {
         debug("acceptCall(policy=" + flag + ")");
 
         int action = -1;
-        HfpClientCall c = getCall(HfpClientCall.State.INCOMING, HfpClientCall.State.WAITING);
+        HfpClientCall c = getCall(CALL_STATE_INCOMING, CALL_STATE_WAITING);
         if (c == null) {
-            c = getCall(HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD, HfpClientCall.State.HELD);
+            c = getCall(CALL_STATE_HELD_BY_RESP_HOLD, CALL_STATE_HELD);
             if (c == null) {
                 return;
             }
         }
 
         debug("acceptCall(policy=" + flag + "): call=" + c);
-        switch (c.getState()) {
-            case HfpClientCall.State.INCOMING -> {
+        switch (c.getHfpState()) {
+            case CALL_STATE_INCOMING -> {
                 if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
                     return;
                 }
                 action = HeadsetClientHalConstants.CALL_ACTION_ATA;
             }
-            case HfpClientCall.State.WAITING -> {
-                if (callsInState(HfpClientCall.State.ACTIVE) == 0) {
+            case CALL_STATE_WAITING -> {
+                if (callsInState(CALL_STATE_ACTIVE) == 0) {
                     // if no active calls present only plain accept is allowed
                     if (flag != BluetoothHeadsetClient.CALL_ACCEPT_NONE) {
                         return;
@@ -1671,18 +1676,18 @@ public class HeadsetClientStateMachine extends StateMachine {
                     return;
                 }
             }
-            case HfpClientCall.State.HELD -> {
+            case CALL_STATE_HELD -> {
                 if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
                 } else if (flag == BluetoothHeadsetClient.CALL_ACCEPT_TERMINATE) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_1;
-                } else if (getCall(HfpClientCall.State.ACTIVE) != null) {
+                } else if (getCall(CALL_STATE_ACTIVE) != null) {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_3;
                 } else {
                     action = HeadsetClientHalConstants.CALL_ACTION_CHLD_2;
                 }
             }
-            case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD -> {
+            case CALL_STATE_HELD_BY_RESP_HOLD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_BTRH_1;
             }
             default -> {
@@ -1701,24 +1706,24 @@ public class HeadsetClientStateMachine extends StateMachine {
         int action;
         HfpClientCall c =
                 getCall(
-                        HfpClientCall.State.INCOMING,
-                        HfpClientCall.State.WAITING,
-                        HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD,
-                        HfpClientCall.State.HELD);
+                        CALL_STATE_INCOMING,
+                        CALL_STATE_WAITING,
+                        CALL_STATE_HELD_BY_RESP_HOLD,
+                        CALL_STATE_HELD);
         if (c == null) {
             debug("rejectCall(): No call to reject");
             return;
         }
 
         debug("rejectCall(): call=" + c);
-        switch (c.getState()) {
-            case HfpClientCall.State.INCOMING -> {
+        switch (c.getHfpState()) {
+            case CALL_STATE_INCOMING -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
             }
-            case HfpClientCall.State.WAITING, HfpClientCall.State.HELD -> {
+            case CALL_STATE_WAITING, CALL_STATE_HELD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_CHLD_0;
             }
-            case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD -> {
+            case CALL_STATE_HELD_BY_RESP_HOLD -> {
                 action = HeadsetClientHalConstants.CALL_ACTION_BTRH_2;
             }
             default -> {
@@ -1736,11 +1741,11 @@ public class HeadsetClientStateMachine extends StateMachine {
         debug("holdCall()");
 
         int action;
-        HfpClientCall c = getCall(HfpClientCall.State.INCOMING);
+        HfpClientCall c = getCall(CALL_STATE_INCOMING);
         if (c != null) {
             action = HeadsetClientHalConstants.CALL_ACTION_BTRH_0;
         } else {
-            c = getCall(HfpClientCall.State.ACTIVE);
+            c = getCall(CALL_STATE_ACTIVE);
             if (c == null) {
                 return;
             }
@@ -1774,18 +1779,14 @@ public class HeadsetClientStateMachine extends StateMachine {
                 && chld1xSupported) {
             // Use AT+CHLD=1x to terminate a specific call by index
             action = HeadsetClientHalConstants.CALL_ACTION_CHLD_1X;
-            index = call.getId();
+            index = call.getProtocolId();
         } else {
             // Fallback to original behavior: AT+CHUP for active, AT+CHLD=0 for held
             action = HeadsetClientHalConstants.CALL_ACTION_CHUP;
-            HfpClientCall c =
-                    getCall(
-                            HfpClientCall.State.DIALING,
-                            HfpClientCall.State.ALERTING,
-                            HfpClientCall.State.ACTIVE);
+            HfpClientCall c = getCall(CALL_STATE_DIALING, CALL_STATE_ALERTING, CALL_STATE_ACTIVE);
             if (c == null) {
                 // If the call being terminated is currently held, switch the action to CHLD_0
-                c = getCall(HfpClientCall.State.HELD);
+                c = getCall(CALL_STATE_HELD);
                 action = HeadsetClientHalConstants.CALL_ACTION_CHLD_0;
             }
 
@@ -1816,7 +1817,7 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         HfpClientCall c = mCalls.get(idx);
 
-        if (c == null || c.getState() != HfpClientCall.State.ACTIVE || !c.isMultiparty()) {
+        if (c == null || c.getHfpState() != CALL_STATE_ACTIVE || !c.isMultiparty()) {
             return;
         }
 
@@ -2342,20 +2343,6 @@ public class HeadsetClientStateMachine extends StateMachine {
         IState state = getCurrentState();
         String stateStr = (state != null ? state.getName() : "None");
         Log.e(TAG, "[" + mDevice + "] " + stateStr + ": " + message);
-    }
-
-    private static HfpClientCall.State hfpStateToCallState(int hfpState) {
-        return switch (hfpState) {
-            case HeadsetClientHalConstants.CALL_STATE_ACTIVE -> HfpClientCall.State.ACTIVE;
-            case HeadsetClientHalConstants.CALL_STATE_HELD -> HfpClientCall.State.HELD;
-            case HeadsetClientHalConstants.CALL_STATE_DIALING -> HfpClientCall.State.DIALING;
-            case HeadsetClientHalConstants.CALL_STATE_ALERTING -> HfpClientCall.State.ALERTING;
-            case HeadsetClientHalConstants.CALL_STATE_INCOMING -> HfpClientCall.State.INCOMING;
-            case HeadsetClientHalConstants.CALL_STATE_WAITING -> HfpClientCall.State.WAITING;
-            case HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD ->
-                    HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD;
-            default -> HfpClientCall.State.UNKNOWN;
-        };
     }
 
     @Override

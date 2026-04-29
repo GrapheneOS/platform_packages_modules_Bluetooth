@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
@@ -36,6 +37,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -70,7 +72,7 @@ public class HeadsetClientServiceInterfaceTest {
                 new HfpClientCall(
                         mDevice,
                         /* id= */ 0,
-                        HfpClientCall.State.ACTIVE,
+                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
                         /* number= */ TEST_NUMBER,
                         /* multiparty= */ false,
                         /* outgoing= */ false,
@@ -219,8 +221,9 @@ public class HeadsetClientServiceInterfaceTest {
         makeHeadsetClientServiceAvailable();
 
         List<HfpClientCall> calls = List.of(mTestCall);
+        List<DirectCall> expected = new ArrayList<DirectCall>(calls);
         doReturn(calls).when(mHeadsetClientService).getCurrentCalls(mDevice);
-        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEqualTo(calls);
+        assertThat(mServiceInterface.getCurrentCalls(mDevice)).isEqualTo(expected);
     }
 
     @Test

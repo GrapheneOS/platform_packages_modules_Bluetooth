@@ -22,6 +22,8 @@ import android.telecom.Connection;
 import android.telecom.PhoneAccountHandle;
 import android.util.Log;
 
+import com.android.bluetooth.call_audio.sink.DirectCall;
+
 class BluetoothConference extends Conference {
     private static final String TAG = BluetoothConference.class.getSimpleName();
 
@@ -71,12 +73,12 @@ class BluetoothConference extends Conference {
     @Override
     public void onSeparate(Connection connection) {
         Log.d(TAG, "onSeparate " + connection);
-        HfpClientCall call = ((BluetoothConnection) connection).getCall();
+        DirectCall call = ((BluetoothConnection) connection).getCall();
         if (call == null) {
             return;
         }
-        int hfpCallId = call.getId();
-        mServiceInterface.enterPrivateMode(mDevice, hfpCallId);
+        int protocolId = call.getProtocolId();
+        mServiceInterface.enterPrivateMode(mDevice, protocolId);
         removeConnection(connection);
     }
 

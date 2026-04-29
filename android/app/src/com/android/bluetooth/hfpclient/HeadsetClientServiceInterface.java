@@ -22,7 +22,9 @@ import android.os.Bundle;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.DirectCall;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -57,7 +59,7 @@ public class HeadsetClientServiceInterface {
         return action.apply(headsetClient);
     }
 
-    public HfpClientCall dial(BluetoothDevice device, String number) {
+    public DirectCall dial(BluetoothDevice device, String number) {
         return withHeadsetClient(hC -> hC.dial(device, number), null);
     }
 
@@ -69,7 +71,7 @@ public class HeadsetClientServiceInterface {
         return withHeadsetClient(hC -> hC.sendDTMF(device, code), false);
     }
 
-    public boolean terminateCall(BluetoothDevice device, HfpClientCall call) {
+    public boolean terminateCall(BluetoothDevice device, DirectCall call) {
         var uuid = call != null ? call.getUuid() : null;
         return withHeadsetClient(hC -> hC.terminateCall(device, uuid), false);
     }
@@ -106,8 +108,10 @@ public class HeadsetClientServiceInterface {
         return withHeadsetClient(hC -> hC.getConnectedDevices(), null);
     }
 
-    public List<HfpClientCall> getCurrentCalls(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.getCurrentCalls(device), Collections.emptyList());
+    public List<DirectCall> getCurrentCalls(BluetoothDevice device) {
+        return withHeadsetClient(
+                hC -> Collections.unmodifiableList(hC.getCurrentCalls(device)),
+                Collections.emptyList());
     }
 
     public boolean hasHfpClientEcc(BluetoothDevice device) {

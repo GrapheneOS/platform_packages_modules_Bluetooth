@@ -27,6 +27,9 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.DirectCall;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,9 +86,9 @@ class BluetoothCallingDevice {
         mScoState.putInt(KEY_SCO_STATE, audioState);
         debug("SCO state = " + audioState);
 
-        List<HfpClientCall> calls = mServiceInterface.getCurrentCalls(mDevice);
+        List<DirectCall> calls = mServiceInterface.getCurrentCalls(mDevice);
         debug("Got calls " + calls);
-        for (HfpClientCall call : calls) {
+        for (DirectCall call : calls) {
             onCallAdded(call);
         }
     }
@@ -144,7 +147,7 @@ class BluetoothCallingDevice {
      */
     synchronized BluetoothConnection onCreateOutgoingConnection(Uri address) {
         debug("Creating outgoing connection for address=" + address);
-        HfpClientCall call = mServiceInterface.dial(mDevice, address.getSchemeSpecificPart());
+        DirectCall call = mServiceInterface.dial(mDevice, address.getSchemeSpecificPart());
         if (call == null) {
             error("Failed to create the call, dial failed.");
             return null;
@@ -230,23 +233,23 @@ class BluetoothCallingDevice {
     // CALL HANDLING                                                                              //
     // -------------------------------------------------------------------------------------------//
 
-    synchronized void onCallAdded(HfpClientCall call) {
+    synchronized void onCallAdded(DirectCall call) {
         debug("onCallAdded(call=" + call + ")");
         handleCall(call);
     }
 
-    synchronized void onCallRemoved(HfpClientCall call) {
+    synchronized void onCallRemoved(DirectCall call) {
         debug("onCallRemoved(call=" + call + ")");
         handleCall(call);
     }
 
-    synchronized void onCallChanged(HfpClientCall call) {
+    synchronized void onCallChanged(DirectCall call) {
         debug("onCallChanged(call=" + call + ")");
         handleCall(call);
     }
 
     /** Notify this calling device of an update to a given call. */
-    private synchronized void handleCall(HfpClientCall call) {
+    private synchronized void handleCall(DirectCall call) {
         debug("handleCall(call=" + call + ")");
 
         BluetoothConnection connection = mConnections.get(call.getUuid());
@@ -257,7 +260,7 @@ class BluetoothCallingDevice {
         if (connection != null
                 && connection.isClosing()
                 && connection.getCall().getState() != call.getState()
-                && call.getState() != HfpClientCall.State.TERMINATED) {
+                && call.getState() != Call.State.TERMINATED) {
             connection.close(DisconnectCause.ERROR);
             mConnections.remove(call.getUuid());
             connection = null;
@@ -299,7 +302,7 @@ class BluetoothCallingDevice {
     }
 
     /** Create a new Telecom Connection based on a given non-null call */
-    private synchronized BluetoothConnection createConnection(HfpClientCall call) {
+    private synchronized BluetoothConnection createConnection(DirectCall call) {
         debug("createConnection(call=" + call + ")");
         BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
         connection.setExtras(mScoState);
@@ -320,7 +323,7 @@ class BluetoothCallingDevice {
             return;
         }
 
-        HfpClientCall call = connection.getCall();
+        DirectCall call = connection.getCall();
         if (call == null) {
             warn("notifyTelecomOfConnection(connection=" + connection + "): Cannot add null call");
             return;
@@ -336,19 +339,17 @@ class BluetoothCallingDevice {
         // connection to return when Telecom does finally ask for it.
         Bundle b = new Bundle();
         ParcelUuid uuid = new ParcelUuid(call.getUuid());
-        if (call.getState() == HfpClientCall.State.DIALING
-                || call.getState() == HfpClientCall.State.ALERTING
-                || call.getState() == HfpClientCall.State.ACTIVE
-                || call.getState() == HfpClientCall.State.HELD) {
-            // This is an outgoing call. Even if it is an active call we do not have a way of
-            // putting that parcelable in a separate field.
+        if (call.getState() == Call.State.DIALING
+                || call.getState() == Call.State.ALERTING
+                || call.getState() == Call.State.ACTIVE
+                || call.getState() == Call.State.HELD) {
             b.putParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, uuid);
             mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
-        } else if (call.getState() == HfpClientCall.State.INCOMING
-                || call.getState() == HfpClientCall.State.WAITING) {
-            // This is an incoming call.
+        } else if (call.getState() == Call.State.INCOMING
+                || call.getState() == Call.State.WAITING) {
             b.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, uuid);
-            b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, call.isInBandRing());
+            boolean supportsInBandRing = call.supportsFeature(Call.Feature.IN_BAND_RING);
+            b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, supportsInBandRing);
             mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
         }
     }

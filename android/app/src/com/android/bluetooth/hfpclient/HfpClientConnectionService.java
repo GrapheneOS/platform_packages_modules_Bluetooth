@@ -37,6 +37,8 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import com.android.bluetooth.call_audio.sink.DirectCall;
+
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -144,7 +146,7 @@ public class HfpClientConnectionService extends ConnectionService {
     }
 
     /** Send a device call added event to this service */
-    public static void onCallAdded(BluetoothDevice device, HfpClientCall call) {
+    public static void onCallAdded(BluetoothDevice device, DirectCall call) {
         HfpClientConnectionService service = getInstance();
         if (service == null) {
             Log.w(
@@ -174,7 +176,7 @@ public class HfpClientConnectionService extends ConnectionService {
     }
 
     /** Send a device call removed event to this service */
-    public static void onCallRemoved(BluetoothDevice device, HfpClientCall call) {
+    public static void onCallRemoved(BluetoothDevice device, DirectCall call) {
         HfpClientConnectionService service = getInstance();
         if (service == null) {
             Log.w(
@@ -204,7 +206,7 @@ public class HfpClientConnectionService extends ConnectionService {
     }
 
     /** Send a device call state changed event to this service */
-    public static void onCallChanged(BluetoothDevice device, HfpClientCall call) {
+    public static void onCallChanged(BluetoothDevice device, DirectCall call) {
         HfpClientConnectionService service = getInstance();
         if (service == null) {
             Log.w(
