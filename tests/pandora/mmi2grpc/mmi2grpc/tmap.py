@@ -26,8 +26,7 @@ from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
 from pandora.gatt_grpc import GATT
 from pandora.le_audio_grpc import LeAudio
 from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest, AUDIO_USAGE_MEDIA, \
-    GROUP_STREAM_STATUS_STREAMING, AUDIO_USAGE_VOICE_COMMUNICATION, \
-    AUDIO_USAGE_NOTIFICATION_RINGTONE
+    AUDIO_USAGE_VOICE_COMMUNICATION, AUDIO_USAGE_NOTIFICATION_RINGTONE
 from pandora.hfp_grpc import HFP
 from pandora.vcp_grpc import VCP
 from pandora.vcp_pb2 import CONNECTION_POLICY_ALLOWED, CONNECTION_POLICY_FORBIDDEN
@@ -158,10 +157,9 @@ class TMAPProxy(ProfileProxy):
             self.modem.call(IXIT_PHONE_NUMBER)
 
         threading.Thread(target=enable_call).start()
-        self.log("Waiting for the group to enter the streaming state.")
-        self.le_audio.LeAudioWaitGroupStreamStatusChanged(
-            connection=self.connection, groupStreamStatus=GROUP_STREAM_STATUS_STREAMING)
-        self.log("The group is in the streaming state.")
+        # Give Android some time to process the incoming call to ensure
+        # the 'Incoming' call state is notified before we answer.
+        time.sleep(5)
         self.hfp.AnswerCall()
         return "OK"
 
