@@ -2423,7 +2423,7 @@ mod test {
         expect_that!(base.subgroups.len(), eq(1));
 
         let subgroup = &base.subgroups[0];
-        expect_that!(subgroup.codec_id.coding_format, eq(0x06));
+        expect_that!(subgroup.codec_id.coding_format, eq(LE_AUDIO_CODEC_ID_LC3.coding_format));
         expect_that!(
             subgroup.codec_specific_config.sampling_frequency,
             some(eq(SamplingFrequency::Hz16000))

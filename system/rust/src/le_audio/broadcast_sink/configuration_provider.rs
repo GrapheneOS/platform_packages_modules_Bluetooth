@@ -146,7 +146,7 @@ static LC3_DATA_PATH: Lazy<lea_types::LeAudioDataPathConfiguration> =
     Lazy::new(|| lea_types::LeAudioDataPathConfiguration {
         data_path_id: DataPathId::Hci,
         vendor_specific_config: vec![],
-        logical_coding_format: 0x06, // LC3
+        logical_coding_format: lea_types::LE_AUDIO_CODEC_ID_LC3.coding_format,
         codec_id: lea_types::LE_AUDIO_CODEC_ID_TRANSPARENT,
         controller_delay: Duration::from_micros(0),
         codec_configuration: vec![],
