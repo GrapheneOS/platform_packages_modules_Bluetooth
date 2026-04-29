@@ -576,7 +576,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
 
     case BTA_AG_SPK_EVT:
     case BTA_AG_MIC_EVT:
-      log::debug("BTA auto-responds, silently discard event:{}", dump_hf_event(event));
+      log::debug("Mic event:{}", dump_hf_event(event));
       bt_hf_callbacks->VolumeControlCallback(
               (event == BTA_AG_SPK_EVT) ? BTHF_VOLUME_TYPE_SPK : BTHF_VOLUME_TYPE_MIC,
               p_data->val.num, btif_hf_cb[idx].connected_bda);
@@ -1567,7 +1567,7 @@ BtStatus HeadsetInterface::EnableSwb(bthf_swb_codec_t /*swb_codec*/, bool enable
 }
 
 void HeadsetInterface::Cleanup() {
-  log::verbose("");
+  log::verbose("cleanup");
 
   btif_queue_cleanup(UUID_SERVCLASS_AG_HANDSFREE);
 

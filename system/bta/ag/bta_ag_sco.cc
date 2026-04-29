@@ -203,10 +203,10 @@ static void bta_ag_sco_disc_cback(uint16_t sco_idx, SCO_CONNECTION_FAILURES reas
   uint16_t handle = 0;
 
   log::debug("sco_idx: 0x{:x} sco.state:{}", sco_idx, bta_ag_cb.sco.state);
-  log::debug("scb[0] in_use:{} sco_idx: 0x{:x} ag state:{}", bta_ag_cb.scb[0].in_use,
-             bta_ag_cb.scb[0].sco_idx, bta_ag_state_str(bta_ag_cb.scb[0].state));
-  log::debug("scb[1] in_use:{} sco_idx:0x{:x} ag state:{}", bta_ag_cb.scb[1].in_use,
-             bta_ag_cb.scb[1].sco_idx, bta_ag_state_str(bta_ag_cb.scb[1].state));
+  log::verbose("scb[0] in_use:{} sco_idx: 0x{:x} ag state:{}", bta_ag_cb.scb[0].in_use,
+               bta_ag_cb.scb[0].sco_idx, bta_ag_state_str(bta_ag_cb.scb[0].state));
+  log::verbose("scb[1] in_use:{} sco_idx:0x{:x} ag state:{}", bta_ag_cb.scb[1].in_use,
+               bta_ag_cb.scb[1].sco_idx, bta_ag_state_str(bta_ag_cb.scb[1].state));
 
   /* match callback to scb */
   if (bta_ag_cb.sco.p_curr_scb != nullptr && bta_ag_cb.sco.p_curr_scb->in_use) {
@@ -375,7 +375,7 @@ static void bta_ag_esco_connreq_cback(tBTM_ESCO_EVT event, tBTM_ESCO_EVT_DATA* p
         /* Begin a transfer: Close current SCO before responding */
         log::verbose("bta_ag_esco_connreq_cback: Begin XFER");
         if (bta_ag_is_sco_managed_by_audio()) {
-          log::verbose("Sco managed by audio, ask audio to initiate SCO");
+          log::debug("Sco managed by audio, ask audio to initiate SCO");
           p_scb->sendAcceptConnectionRsp = true;
           p_scb->conn_data = p_data->conn_evt;
           tBTA_AG_VAL val = {};
@@ -440,7 +440,7 @@ static void bta_ag_cback_sco(tBTA_AG_SCB* p_scb, tBTA_AG_EVT event,
  *
  ******************************************************************************/
 void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
-  log::debug("BEFORE {}", p_scb->ToString());
+  log::verbose("BEFORE {}", p_scb->ToString());
   tBTA_AG_UUID_CODEC esco_codec = tBTA_AG_UUID_CODEC::UUID_CODEC_CVSD;
 
   if (!bta_ag_sco_is_active_device(p_scb->peer_addr)) {
@@ -578,7 +578,6 @@ void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
       hfp_hal_interface::set_codec_datapath(esco_codec);
       bluetooth::metrics::LogMetricScoLinkCreated(p_scb->peer_addr);
       bluetooth::metrics::LogMetricScoCodec(p_scb->peer_addr, p_scb->sco_codec);
-      log::verbose("initiated SCO connection");
     }
 
     log::debug("Initiating AG SCO inx 0x{:04x}, pkt types 0x{:04x}", p_scb->sco_idx,
@@ -597,7 +596,7 @@ void bta_ag_create_sco(tBTA_AG_SCB* p_scb, bool is_orig) {
     log::debug("Listening AG SCO inx 0x{:04x} status:{} pkt types 0x{:04x}", p_scb->sco_idx,
                btm_status_text(btm_status), params.packet_types);
   }
-  log::debug("AFTER {}", p_scb->ToString());
+  log::verbose("AFTER {}", p_scb->ToString());
 }
 
 static void updateCodecParametersFromProviderInfo(tBTA_AG_UUID_CODEC esco_codec,
@@ -609,11 +608,11 @@ static void updateCodecParametersFromProviderInfo(tBTA_AG_UUID_CODEC esco_codec,
                  bta_ag_uuid_codec_text(esco_codec));
       return;
     }
-    log::debug("use ProviderInfo to update (e)sco parameters");
+    log::verbose("use ProviderInfo to update (e)sco parameters");
     params.input_data_path = sco_config_it->second.inputDataPath;
     params.output_data_path = sco_config_it->second.outputDataPath;
     if (!sco_config_it->second.useControllerCodec) {
-      log::debug("use DSP Codec instead of controller codec");
+      log::verbose("use DSP Codec instead of controller codec");
       params.input_coding_format.coding_format = ESCO_CODING_FORMAT_TRANSPNT;
       params.output_coding_format.coding_format = ESCO_CODING_FORMAT_TRANSPNT;
       params.transmit_coding_format.coding_format = ESCO_CODING_FORMAT_TRANSPNT;
@@ -705,7 +704,7 @@ void bta_ag_codec_negotiate(tBTA_AG_SCB* p_scb) {
   if (((p_scb->codec_updated || p_scb->codec_fallback) && (p_scb->features & BTA_AG_FEAT_CODEC) &&
        (p_scb->peer_features & BTA_AG_PEER_FEAT_CODEC)) ||
       (aptx_voice && (p_scb->peer_codecs & BTA_AG_SCO_APTX_SWB_SETTINGS_Q0_MASK))) {
-    log::info("Starting codec negotiation");
+    log::debug("Starting codec negotiation");
     /* Change the power mode to Active until SCO open is completed. */
     bta_sys_busy(BTA_ID_AG, p_scb->app_id, p_scb->peer_addr);
 
@@ -1692,12 +1691,12 @@ void bta_ag_set_sco_offload_enabled(bool value) { hfp_hal_interface::enable_offl
 
 void bta_ag_set_sco_allowed(bool value) {
   sco_allowed = value;
-  log::verbose("{}", sco_allowed ? "sco now allowed" : "sco now not allowed");
+  log::debug("{}", sco_allowed ? "sco now allowed" : "sco now not allowed");
 }
 
 void bta_ag_set_is_sco_managed_by_audio(bool value) {
   is_sco_managed_by_audio = value;
-  log::verbose("sco managed by audio {}", is_sco_managed_by_audio);
+  log::debug("sco managed by audio {}", is_sco_managed_by_audio);
   bta_ag_init_hfp_client_interface();
 }
 
