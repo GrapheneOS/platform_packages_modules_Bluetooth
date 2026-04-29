@@ -85,10 +85,6 @@
 #include "stack/include/main_thread.h"
 #include "stack/l2cap/l2c_int.h"
 
-#ifndef PROPERTY_LINK_SUPERVISION_TIMEOUT
-#define PROPERTY_LINK_SUPERVISION_TIMEOUT "bluetooth.core.acl.link_supervision_timeout"
-#endif
-
 #ifndef PROPERTY_AUTO_FLUSH_TIMEOUT
 #define PROPERTY_AUTO_FLUSH_TIMEOUT "bluetooth.core.classic.auto_flush_timeout"
 #endif
@@ -1170,7 +1166,7 @@ void StackAclBtmAcl::btm_acl_role_changed(tHCI_STATUS hci_status, const RawAddre
      * switch */
     if (new_role == HCI_ROLE_CENTRAL) {
       uint16_t link_supervision_timeout =
-              bluetooth::os::GetSystemPropertyUint32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
+              android::sysprop::bluetooth::Core::getLinkSupervisionTimeout().value_or(8000);
       BTM_SetLinkSuperTout(bd_addr, link_supervision_timeout);
     }
   } else {
@@ -1887,7 +1883,7 @@ void on_acl_br_edr_connected(const RawAddress& bda, uint16_t handle, uint8_t enc
   btm_sec_connected(bda, handle, HCI_SUCCESS, enc_mode, locally_initiated, role);
   l2c_link_hci_conn_comp(HCI_SUCCESS, handle, bda);
   uint16_t link_supervision_timeout =
-          bluetooth::os::GetSystemPropertyUint32(PROPERTY_LINK_SUPERVISION_TIMEOUT, 8000);
+          android::sysprop::bluetooth::Core::getLinkSupervisionTimeout().value_or(8000);
   BTM_SetLinkSuperTout(bda, link_supervision_timeout);
 
   tACL_CONN* p_acl = internal_.acl_get_connection_from_handle(handle);

@@ -47,7 +47,6 @@
 #include "stack/include/main_thread.h"
 
 constexpr uint32_t kCreateConnectionTimeoutMs = 30 * 1000;
-static const std::string kPropertyDirectConnTimeout = "bluetooth.core.le.direct_connection_timeout";
 
 using namespace bluetooth;
 
@@ -607,7 +606,8 @@ bool direct_connect_add(uint8_t app_id, const RawAddress& address, tBLE_ADDR_TYP
         // Add it to direct connection queue so that device is not removed from direct connection
         // list until all clients triggers cancel
         uint32_t connection_timeout =
-                os::GetSystemPropertyUint32(kPropertyDirectConnTimeout, kCreateConnectionTimeoutMs);
+                android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
+                        kCreateConnectionTimeoutMs);
         alarm_t* timeout = alarm_new("direct_connect_tout_30s");
         alarm_set_closure(timeout, connection_timeout,
                           base::BindOnce(&wl_direct_connect_timeout_cb, app_id, address));
@@ -642,7 +642,8 @@ bool direct_connect_add(uint8_t app_id, const RawAddress& address, tBLE_ADDR_TYP
 
   // Setup a timer
   uint32_t connection_timeout =
-          os::GetSystemPropertyUint32(kPropertyDirectConnTimeout, kCreateConnectionTimeoutMs);
+          android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
+                  kCreateConnectionTimeoutMs);
   alarm_t* timeout = alarm_new("direct_connect_tout_30s");
   alarm_set_closure(timeout, connection_timeout,
                     base::BindOnce(&wl_direct_connect_timeout_cb, app_id, address));

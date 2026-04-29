@@ -40,10 +40,6 @@ constexpr int kMaxEncryptionKeySize = 16;
 constexpr bool kDefaultVendorCapabilitiesEnabled = true;
 constexpr bool kDefaultRpaOffload = false;
 
-static const std::string kPropertyVendorCapabilitiesEnabled =
-        "bluetooth.core.le.vendor_capabilities.enabled";
-static const std::string kPropertyRpaOffload = "bluetooth.core.le.rpa_offload";
-
 using os::Handler;
 
 struct ControllerImpl::impl {
@@ -243,8 +239,8 @@ struct ControllerImpl::impl {
     }
 
     // Skip vendor capabilities check if configured.
-    if (os::GetSystemPropertyBool(kPropertyVendorCapabilitiesEnabled,
-                                  kDefaultVendorCapabilitiesEnabled)) {
+    if (android::sysprop::bluetooth::Core::getLeVendorCapabilitiesEnabled().value_or(
+                kDefaultVendorCapabilitiesEnabled)) {
       // More commands can be enqueued from le_get_vendor_capabilities_handler
       std::promise<void> vendor_promise;
       auto vendor_future = vendor_promise.get_future();
@@ -1569,7 +1565,7 @@ uint64_t ControllerImpl::MaskLeEventMask(HciVersion version, uint64_t mask) {
 
 bool ControllerImpl::IsRpaGenerationSupported(void) const {
   static const bool rpa_supported =
-          os::GetSystemPropertyBool(kPropertyRpaOffload, kDefaultRpaOffload) &&
+          android::sysprop::bluetooth::Core::le_rpa_offload().value_or(kDefaultRpaOffload) &&
           IsSupported(OpCode::LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2);
 
   return rpa_supported;

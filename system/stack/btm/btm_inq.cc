@@ -140,30 +140,6 @@ using bluetooth::hci::Lap;
 #define BTM_INQ_DEBUG FALSE
 #endif
 
-#ifndef PROPERTY_PAGE_SCAN_TYPE
-#define PROPERTY_PAGE_SCAN_TYPE "bluetooth.core.classic.page_scan_type"
-#endif
-
-#ifndef PROPERTY_PAGE_SCAN_INTERVAL
-#define PROPERTY_PAGE_SCAN_INTERVAL "bluetooth.core.classic.page_scan_interval"
-#endif
-
-#ifndef PROPERTY_PAGE_SCAN_WINDOW
-#define PROPERTY_PAGE_SCAN_WINDOW "bluetooth.core.classic.page_scan_window"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_TYPE
-#define PROPERTY_INQ_SCAN_TYPE "bluetooth.core.classic.inq_scan_type"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_INTERVAL
-#define PROPERTY_INQ_SCAN_INTERVAL "bluetooth.core.classic.inq_scan_interval"
-#endif
-
-#ifndef PROPERTY_INQ_SCAN_WINDOW
-#define PROPERTY_INQ_SCAN_WINDOW "bluetooth.core.classic.inq_scan_window"
-#endif
-
 #ifndef PROPERTY_INQ_BY_RSSI
 #define PROPERTY_INQ_BY_RSSI "persist.bluetooth.inq_by_rssi"
 #endif
@@ -290,10 +266,11 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
     scan_mode |= HCI_INQUIRY_SCAN_ENABLED;
   }
 
-  const uint16_t window =
-          bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_WINDOW, BTM_DEFAULT_DISC_WINDOW);
-  const uint16_t interval = bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_INTERVAL,
-                                                                   BTM_DEFAULT_DISC_INTERVAL);
+  const uint16_t window = android::sysprop::bluetooth::Core::getClassicInquiryScanWindow().value_or(
+          BTM_DEFAULT_DISC_WINDOW);
+  const uint16_t interval =
+          android::sysprop::bluetooth::Core::getClassicInquiryScanInterval().value_or(
+                  BTM_DEFAULT_DISC_INTERVAL);
 
   /* Send down the inquiry scan window and period if changed */
   if ((window != btm_cb.btm_inq_vars.inq_scan_window) ||
@@ -336,8 +313,8 @@ tBTM_STATUS BTM_SetDiscoverability(uint16_t inq_mode) {
 void BTM_EnableInterlacedInquiryScan() {
   log::verbose("");
 
-  uint16_t inq_scan_type =
-          bluetooth::os::GetSystemPropertyUint32(PROPERTY_INQ_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+  uint16_t inq_scan_type = android::sysprop::bluetooth::Core::getClassicInquiryScanType().value_or(
+          BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       inq_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -358,8 +335,8 @@ void BTM_EnableInterlacedInquiryScan() {
 void BTM_EnableInterlacedPageScan() {
   log::verbose("");
 
-  uint16_t page_scan_type =
-          bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_TYPE, BTM_SCAN_TYPE_INTERLACED);
+  uint16_t page_scan_type = android::sysprop::bluetooth::Core::getClassicPageScanType().value_or(
+          BTM_SCAN_TYPE_INTERLACED);
 
   if (!bluetooth::shim::GetController()->SupportsInterlacedInquiryScan() ||
       page_scan_type != BTM_SCAN_TYPE_INTERLACED ||
@@ -444,11 +421,11 @@ tBTM_STATUS BTM_SetConnectability(uint16_t page_mode) {
     scan_mode |= HCI_PAGE_SCAN_ENABLED;
   }
 
-  const uint16_t window = bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_WINDOW,
-                                                                 BTM_DEFAULT_CONN_WINDOW);
-  const uint16_t interval = bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_SCAN_INTERVAL,
-                                                                   BTM_DEFAULT_CONN_INTERVAL);
-
+  const uint16_t window = android::sysprop::bluetooth::Core::getClassicPageScanWindow().value_or(
+          BTM_DEFAULT_CONN_WINDOW);
+  const uint16_t interval =
+          android::sysprop::bluetooth::Core::getClassicPageScanInterval().value_or(
+                  BTM_DEFAULT_CONN_INTERVAL);
   log::verbose("mode={} [NonConn-0, Conn-1], page scan interval=({} * 0.625)ms", page_mode,
                interval);
 

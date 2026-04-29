@@ -80,10 +80,6 @@ using namespace bluetooth;
 #define BTM_VSC_CHIP_CAPABILITY_RSP_LEN_M_RELEASE 15
 #define BTM_VSC_CHIP_CAPABILITY_RSP_LEN_S_RELEASE 25
 
-/* Sysprop paths for scan parameters */
-static const char kPropertyInquiryScanInterval[] = "bluetooth.core.le.inquiry_scan_interval";
-static const char kPropertyInquiryScanWindow[] = "bluetooth.core.le.inquiry_scan_window";
-
 /* Error codes for toggling MSFT-based scanning */
 const uint8_t MSFT_FILTER_ENABLE_SUCCESS = 0x00;
 const uint8_t MSFT_FILTER_ENABLE_CMD_DISALLOWED = 0x0C;
@@ -312,10 +308,10 @@ void BTM_BleTargetAnnouncementObserve(bool enable, tBTM_INQ_RESULTS_CB* p_result
 }
 
 static std::pair<uint16_t /* interval */, uint16_t /* window */> get_low_latency_scan_params() {
-  uint16_t scan_interval = bluetooth::os::GetSystemPropertyUint32(kPropertyInquiryScanInterval,
-                                                                  BTM_BLE_LOW_LATENCY_SCAN_INT);
-  uint16_t scan_window = bluetooth::os::GetSystemPropertyUint32(kPropertyInquiryScanWindow,
-                                                                BTM_BLE_LOW_LATENCY_SCAN_WIN);
+  uint16_t scan_interval = android::sysprop::bluetooth::Core::getLeInquiryScanInterval().value_or(
+          BTM_BLE_LOW_LATENCY_SCAN_INT);
+  uint16_t scan_window = android::sysprop::bluetooth::Core::getLeInquiryScanWindow().value_or(
+          BTM_BLE_LOW_LATENCY_SCAN_WIN);
 
   return std::make_pair(scan_interval, scan_window);
 }

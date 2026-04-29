@@ -103,9 +103,6 @@ static const char kPropertySniffOffloadEnabled[] = "persist.bluetooth.sniff_offl
 #define MAX_SWITCH_DELAY_MS 1500
 #define MIN_SWITCH_DELAY_MS 1000
 
-/* Sysprop path for page timeout */
-#define PROPERTY_PAGE_TIMEOUT "bluetooth.core.classic.page_timeout"
-
 namespace {
 
 struct WaitForAllAclConnectionsToDrain {
@@ -243,8 +240,8 @@ void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_pro
   btm_sec_on_hw_on();
 
   get_btm_client_interface().link_policy.BTM_WritePageTimeout(
-          bluetooth::os::GetSystemPropertyUint32(PROPERTY_PAGE_TIMEOUT,
-                                                 p_bta_dm_cfg->page_timeout));
+          android::sysprop::bluetooth::Core::getClassicPageTimeout().value_or(
+                  p_bta_dm_cfg->page_timeout));
 
   if (android::sysprop::bluetooth::Ble::vnd_included()) {
     get_btm_client_interface().ble.BTM_BleReadControllerFeatures(

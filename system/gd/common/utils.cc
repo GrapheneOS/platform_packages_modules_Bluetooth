@@ -20,11 +20,8 @@
 
 namespace bluetooth {
 namespace common {
-static const std::string kPropertyBluetoothPTS = "persist.bluetooth.pts";
 
-bool IsPtsTestMode(void) {
-  return bluetooth::os::GetSystemPropertyBool(kPropertyBluetoothPTS, false);
-}
+bool IsPtsTestMode(void) { return android::sysprop::bluetooth::Core::IsPtsModeEnabled(); }
 
 }  // namespace common
 }  // namespace bluetooth

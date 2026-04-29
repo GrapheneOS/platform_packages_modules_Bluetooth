@@ -86,26 +86,11 @@ static const std::string kPropertyMaxConnInterval = "bluetooth.core.le.max_conne
 static const std::string kPropertyConnLatency = "bluetooth.core.le.connection_latency";
 static const std::string kPropertyConnSupervisionTimeout =
         "bluetooth.core.le.connection_supervision_timeout";
-static const std::string kPropertyDirectConnTimeout = "bluetooth.core.le.direct_connection_timeout";
-static const std::string kPropertyConnScanIntervalFast =
-        "bluetooth.core.le.connection_scan_interval_fast";
-static const std::string kPropertyConnScanWindowFast =
-        "bluetooth.core.le.connection_scan_window_fast";
-static const std::string kPropertyConnScanWindow2mFast =
-        "bluetooth.core.le.connection_scan_window_2m_fast";
-static const std::string kPropertyConnScanWindowCodedFast =
-        "bluetooth.core.le.connection_scan_window_coded_fast";
-static const std::string kPropertyConnScanIntervalSlow =
-        "bluetooth.core.le.connection_scan_interval_slow";
-static const std::string kPropertyConnScanWindowSlow =
-        "bluetooth.core.le.connection_scan_window_slow";
 static const std::string kPropertyConnScanIntervalSystemSuspend =
         "bluetooth.core.le.connection_scan_interval_system_suspend";
 static const std::string kPropertyConnScanWindowSystemSuspend =
         "bluetooth.core.le.connection_scan_window_system_suspend";
 static const std::string kPropertyEnableBlePrivacy = "bluetooth.core.gap.le.privacy.enabled";
-static const std::string kPropertyEnableBleOnlyInit1mPhy =
-        "bluetooth.core.gap.le.conn.only_init_1m_phy.enabled";
 
 constexpr Uuid UUID_ASCS("184E");
 constexpr Uuid UUID_BASS("184F");
@@ -815,7 +800,8 @@ public:
                                     address_with_type.GetAddressType()),
               std::forward_as_tuple(&handler_->thread()));
       uint32_t connection_timeout =
-              os::GetSystemPropertyUint32(kPropertyDirectConnTimeout, kCreateConnectionTimeoutMs);
+              android::sysprop::bluetooth::Core::getLeDirectConnectionTimeout().value_or(
+                      kCreateConnectionTimeoutMs);
       emplace_result.first->second.Schedule(
               common::BindOnce(&le_impl::on_create_connection_timeout, common::Unretained(this),
                                address_with_type),
@@ -965,20 +951,26 @@ public:
     connecting_le_ = accept_list;
 
     uint16_t le_scan_interval =
-            os::GetSystemPropertyUint32(kPropertyConnScanIntervalSlow, kScanIntervalSlow);
+            android::sysprop::bluetooth::Core::getLeConnectionScanIntervalSlow().value_or(
+                    kScanIntervalSlow);
     uint16_t le_scan_window =
-            os::GetSystemPropertyUint32(kPropertyConnScanWindowSlow, kScanWindowSlow);
+            android::sysprop::bluetooth::Core::getLeConnectionScanWindowSlow().value_or(
+                    kScanWindowSlow);
     uint16_t le_scan_window_2m = le_scan_window;
     uint16_t le_scan_window_coded = le_scan_window;
     // If there is any direct connection in the connection list, use the fast parameter
     if (!direct_connections_.empty()) {
       le_scan_interval =
-              os::GetSystemPropertyUint32(kPropertyConnScanIntervalFast, kScanIntervalFast);
-      le_scan_window = os::GetSystemPropertyUint32(kPropertyConnScanWindowFast, kScanWindowFast);
+              android::sysprop::bluetooth::Core::getLeConnectionScanIntervalFast().value_or(
+                      kScanIntervalFast);
+      le_scan_window = android::sysprop::bluetooth::Core::getLeConnectionScanWindowFast().value_or(
+              kScanWindowFast);
       le_scan_window_2m =
-              os::GetSystemPropertyUint32(kPropertyConnScanWindow2mFast, kScanWindow2mFast);
+              android::sysprop::bluetooth::Core::getLeConnectionScanWindow2mFast().value_or(
+                      kScanWindow2mFast);
       le_scan_window_coded =
-              os::GetSystemPropertyUint32(kPropertyConnScanWindowCodedFast, kScanWindowCodedFast);
+              android::sysprop::bluetooth::Core::getLeConnectionScanWindowCodedFast().value_or(
+                      kScanWindowCodedFast);
     }
     // Use specific parameters when in system suspend.
     if (system_suspend_) {
@@ -1049,7 +1041,8 @@ public:
 
     if (controller_.IsSupported(OpCode::LE_EXTENDED_CREATE_CONNECTION)) {
       bool only_init_1m_phy =
-              os::GetSystemPropertyBool(kPropertyEnableBleOnlyInit1mPhy, kEnableBleOnlyInit1mPhy);
+              android::sysprop::bluetooth::Core::isGapLeConnOnlyInit1mPhyEnabled().value_or(
+                      kEnableBleOnlyInit1mPhy);
 
       uint8_t initiating_phys = PHY_LE_1M;
       std::vector<LeCreateConnPhyScanParameters> parameters = {};
