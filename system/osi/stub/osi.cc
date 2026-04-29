@@ -40,7 +40,7 @@
 #include "osi/include/thread.h"
 #include "osi/include/wakelock.h"
 #include "osi/src/compat.cc"  // For strlcpy
-#include "test/common/fake_osi.h"
+#include "osi/stub/stub_osi.h"
 #include "test/common/mock_functions.h"
 
 #pragma GCC diagnostic ignored "-Wunused-parameter"

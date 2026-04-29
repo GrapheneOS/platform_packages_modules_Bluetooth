@@ -23,8 +23,8 @@
 
 #include <vector>
 
-#include "bta/test/common/fake_osi.h"
 #include "hci/controller_mock.h"
+#include "osi/stub/stub_osi.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/l2cdefs.h"

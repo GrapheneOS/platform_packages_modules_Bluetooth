@@ -24,7 +24,7 @@
 #include <hardware/bluetooth.h>
 
 #include "bta/le_audio/le_audio_types.h"
-#include "fake_osi.h"
+#include "osi/stub/stub_osi.h"
 
 using bluetooth::le_audio::GmapClient;
 using ::testing::_;
