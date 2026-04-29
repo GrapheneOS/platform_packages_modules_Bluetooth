@@ -1690,11 +1690,6 @@ public class HeadsetClientStateMachine extends StateMachine {
             }
         }
 
-        if (flag == BluetoothHeadsetClient.CALL_ACCEPT_HOLD) {
-            // When unholding a call over Bluetooth make sure to route audio.
-            routeHfpAudio(true);
-        }
-
         if (mNativeInterface.handleCallAction(mDevice, action, 0)) {
             addQueuedAction(ACCEPT_CALL, action);
         }
