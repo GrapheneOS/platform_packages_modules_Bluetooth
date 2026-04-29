@@ -85,7 +85,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
             BluetoothHidDeviceAppQosSettings outQos,
             IBluetoothHidDeviceCallback callback,
             AttributionSource source) {
-        Log.d(TAG, "registerApp()");
+        Log.i(TAG, "registerApp()");
 
         HidDeviceService service = getService(source);
         if (service == null) {
@@ -96,7 +96,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
 
     @Override
     public boolean unregisterApp(AttributionSource source) {
-        Log.d(TAG, "unregisterApp()");
+        Log.i(TAG, "unregisterApp()");
 
         HidDeviceService service = getService(source);
         if (service == null) {
@@ -108,7 +108,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
     @Override
     public boolean sendReport(
             BluetoothDevice device, int id, byte[] data, AttributionSource source) {
-        Log.d(TAG, "sendReport(): device=" + device + "  id=" + id);
+        Log.v(TAG, "sendReport(): device=" + device + "  id=" + id);
 
         HidDeviceService service = getService(source);
         if (service == null) {
@@ -120,7 +120,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
     @Override
     public boolean replyReport(
             BluetoothDevice device, byte type, byte id, byte[] data, AttributionSource source) {
-        Log.d(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
+        Log.v(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
 
         HidDeviceService service = getService(source);
         if (service == null) {
@@ -184,7 +184,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
 
     @Override
     public List<BluetoothDevice> getConnectedDevices(AttributionSource source) {
-        Log.d(TAG, "getConnectedDevices()");
+        Log.v(TAG, "getConnectedDevices()");
 
         return getDevicesMatchingConnectionStates(new int[] {STATE_CONNECTED}, source);
     }
@@ -192,7 +192,7 @@ class HidDeviceServiceBinder extends IBluetoothHidDevice.Stub implements IProfil
     @Override
     public List<BluetoothDevice> getDevicesMatchingConnectionStates(
             int[] states, AttributionSource source) {
-        Log.d(TAG, "getDevicesMatchingConnectionStates(): states=" + Arrays.toString(states));
+        Log.v(TAG, "getDevicesMatchingConnectionStates(): states=" + Arrays.toString(states));
 
         HidDeviceService service = getServiceAllowPcc(source);
         if (service == null) {

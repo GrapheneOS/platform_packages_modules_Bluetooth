@@ -36,7 +36,7 @@ class HidHostNativeCallback(adapterService: AdapterService, private val service:
         state: Int,
         status: Int,
     ) {
-        Log.d(TAG, "onConnectStateChanged: state=$state")
+        Log.v(TAG, "onConnectStateChanged: state=$state")
         service.onConnectStateChanged(
             address,
             addressType,
@@ -47,7 +47,7 @@ class HidHostNativeCallback(adapterService: AdapterService, private val service:
     }
 
     private fun onGetProtocolMode(address: ByteArray, addressType: Int, transport: Int, mode: Int) {
-        Log.d(TAG, "onGetProtocolMode()")
+        Log.v(TAG, "onGetProtocolMode()")
         service.onGetProtocolMode(address, addressType, transport, mode)
     }
 
@@ -58,22 +58,22 @@ class HidHostNativeCallback(adapterService: AdapterService, private val service:
         report: ByteArray,
         rptSize: Int,
     ) {
-        Log.d(TAG, "onGetReport()")
+        Log.v(TAG, "onGetReport()")
         service.onGetReport(address, addressType, transport, report, rptSize)
     }
 
     private fun onHandshake(address: ByteArray, addressType: Int, transport: Int, status: Int) {
-        Log.d(TAG, "onHandshake: status=$status")
+        Log.v(TAG, "onHandshake: status=$status")
         service.onHandshake(address, addressType, transport, status)
     }
 
     private fun onVirtualUnplug(address: ByteArray, addressType: Int, transport: Int, status: Int) {
-        Log.d(TAG, "onVirtualUnplug: status=$status")
+        Log.v(TAG, "onVirtualUnplug: status=$status")
         service.onVirtualUnplug(address, addressType, transport, status)
     }
 
     private fun onGetIdleTime(address: ByteArray, addressType: Int, transport: Int, idleTime: Int) {
-        Log.d(TAG, "onGetIdleTime()")
+        Log.v(TAG, "onGetIdleTime()")
         service.onGetIdleTime(address, addressType, transport, idleTime)
     }
 

@@ -35,13 +35,13 @@
 #include "stack/include/hidd_api.h"
 #include "stack/include/l2cap_types.h"
 
-enum { HIDD_DEV_NO_CONN, HIDD_DEV_CONNECTED };
+typedef enum { HIDD_DEV_NO_CONN, HIDD_DEV_CONNECTED } tHIDD_DEV_STATE;
 
 typedef struct device_ctb {
   bool in_use;
   RawAddress addr;
 
-  uint8_t state;
+  tHIDD_DEV_STATE state;
 
   tHID_CONN conn;
 
@@ -75,6 +75,7 @@ tHID_STATUS hidd_conn_initiate(void);
 tHID_STATUS hidd_conn_disconnect(void);
 tHID_STATUS hidd_conn_send_data(uint8_t channel, uint8_t msg_type, uint8_t param, uint8_t data,
                                 uint16_t len, uint8_t* p_data);
+void hidd_update_conn_state(tHID_CONN_STATE state);
 
 #ifdef __cplusplus
 extern "C" {

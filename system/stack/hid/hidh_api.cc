@@ -70,6 +70,7 @@ static void hidh_search_callback(const RawAddress& bd_addr, tSDP_RESULT sdp_resu
 tHID_STATUS HID_HostGetSDPRecord(const RawAddress& addr, tSDP_DISCOVERY_DB* p_db, uint32_t db_len,
                                  tHID_HOST_SDP_CALLBACK* sdp_cback) {
   if (hh_cb.sdp_busy) {
+    log::warn("SDP busy for peer:{}", addr);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDH_ERR_SDP_BUSY);
     return HID_ERR_SDP_BUSY;
   }
@@ -77,7 +78,7 @@ tHID_STATUS HID_HostGetSDPRecord(const RawAddress& addr, tSDP_DISCOVERY_DB* p_db
   hh_cb.p_sdp_db = p_db;
   Uuid uuid_list = Uuid::From16Bit(UUID_SERVCLASS_HUMAN_INTERFACE);
   if (!get_legacy_stack_sdp_api()->SDP_InitDiscoveryDb(p_db, db_len, 1, &uuid_list, 0, NULL)) {
-    log::warn("Unable to initialize SDP service discovery db peer:{}", addr);
+    log::error("Unable to initialize SDP service discovery db peer:{}", addr);
   };
 
   if (get_legacy_stack_sdp_api()->SDP_ServiceSearchRequest(addr, p_db, hidh_search_callback)) {
@@ -85,7 +86,7 @@ tHID_STATUS HID_HostGetSDPRecord(const RawAddress& addr, tSDP_DISCOVERY_DB* p_db
     hh_cb.sdp_busy = true;
     return HID_SUCCESS;
   } else {
-    log::warn("Unable to start SDP service search request peer:{}", addr);
+    log::error("Unable to start SDP service search request peer:{}", addr);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDH_ERR_NO_RESOURCES_SDP);
     return HID_ERR_NO_RESOURCES;
   }
@@ -108,7 +109,7 @@ static void hidh_get_str_attr(tSDP_DISC_REC* p_rec, uint16_t attr_id, uint16_t m
       }
     } else {
       str[0] = '\0';
-      log::error("attr type not str!!");
+      log::warn("attr type not str!!");
     }
   } else {
     str[0] = '\0';
@@ -288,11 +289,13 @@ tHID_STATUS HID_HostRegister(tHID_HOST_DEV_CALLBACK* dev_cback) {
   tHID_STATUS st;
 
   if (hh_cb.reg_flag) {
+    log::warn("Already registered");
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDH_ERR_ALREADY_REGISTERED);
     return HID_ERR_ALREADY_REGISTERED;
   }
 
   if (dev_cback == NULL) {
+    log::error("dev_cback is null");
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_INVALID_PARAM_AT_HOST_REGISTER);
     return HID_ERR_INVALID_PARAM;
@@ -326,6 +329,7 @@ tHID_STATUS HID_HostDeregister(void) {
   uint8_t i;
 
   if (!hh_cb.reg_flag) {
+    log::error("Not registered");
     return HID_ERR_NOT_REGISTERED;
   }
 
@@ -373,6 +377,7 @@ tHID_STATUS HID_HostAddDev(const RawAddress& addr, uint16_t attr_mask, uint8_t* 
   int i;
   /* Find an entry for this device in hh_cb.devices array */
   if (!hh_cb.reg_flag) {
+    log::error("Not registered");
     return HID_ERR_NOT_REGISTERED;
   }
 
@@ -391,6 +396,7 @@ tHID_STATUS HID_HostAddDev(const RawAddress& addr, uint16_t attr_mask, uint8_t* 
   }
 
   if (i == HID_HOST_MAX_DEVICES) {
+    log::warn("Can't add more device:{}", addr);
     bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::HIDH_ERR_NO_RESOURCES_ADD_DEVICE);
     return HID_ERR_NO_RESOURCES;
   }
@@ -420,10 +426,12 @@ tHID_STATUS HID_HostAddDev(const RawAddress& addr, uint16_t attr_mask, uint8_t* 
  ******************************************************************************/
 tHID_STATUS HID_HostRemoveDev(uint8_t dev_handle) {
   if (!hh_cb.reg_flag) {
+    log::error("Not registered");
     return HID_ERR_NOT_REGISTERED;
   }
 
-  if ((dev_handle >= HID_HOST_MAX_DEVICES) || !hidh_in_use(hh_cb.devices[dev_handle])) {
+  if (dev_handle >= HID_HOST_MAX_DEVICES || !hidh_in_use(hh_cb.devices[dev_handle])) {
+    log::warn("Handle {} cannot be used", dev_handle);
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_INVALID_PARAM_AT_HOST_REMOVE_DEV);
     return HID_ERR_INVALID_PARAM;
@@ -431,15 +439,13 @@ tHID_STATUS HID_HostRemoveDev(uint8_t dev_handle) {
 
   hh_cb.devices[dev_handle].attr_mask = 0;
   if (hh_cb.devices[dev_handle].state == HIDH_DEV_CONNECTED) {
-    hh_cb.devices[dev_handle].state = HIDH_DEV_REMOVING;
-    log::verbose("set handle {} state to REMOVING", dev_handle);
+    hidh_update_dev_state(dev_handle, HIDH_DEV_REMOVING);
     HID_HostCloseDev(dev_handle);
   } else if (hh_cb.devices[dev_handle].state == HIDH_DEV_NO_CONN) {
-    hh_cb.devices[dev_handle].state = HIDH_DEV_UNUSED;
-    log::verbose("set handle {} state to UNUSED", dev_handle);
+    hidh_update_dev_state(dev_handle, HIDH_DEV_UNUSED);
     if (com_android_bluetooth_flags_reset_state_when_removing_non_connected_hid_device()) {
       // It's possible for us to be in the NO_CONN state while initiating an outgoing connection,
-      // threfore having nonzero CID. In this awkward state let's try our best to disconnect those
+      // therefore having nonzero CID. In this awkward state let's try our best to disconnect those
       // CIDs and clean the state.
       hidh_conn_force_disconnect(dev_handle);
       hidh_conn_reset(dev_handle);
@@ -498,17 +504,17 @@ tHID_STATUS HID_HostWriteDev(uint8_t dev_handle, uint8_t t_type, uint8_t param, 
   tHID_STATUS status = HID_SUCCESS;
 
   if (!hh_cb.reg_flag) {
-    log::error("HID_ERR_NOT_REGISTERED");
+    log::error("Not registered");
     status = HID_ERR_NOT_REGISTERED;
   }
 
   if ((dev_handle >= HID_HOST_MAX_DEVICES) || !hidh_in_use(hh_cb.devices[dev_handle])) {
-    log::error("HID_ERR_INVALID_PARAM");
+    log::error("Handle {} cannot be used", dev_handle);
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_INVALID_PARAM_AT_HOST_WRITE_DEV);
     status = HID_ERR_INVALID_PARAM;
   } else if (hh_cb.devices[dev_handle].state != HIDH_DEV_CONNECTED) {
-    log::error("HID_ERR_NO_CONNECTION dev_handle {}", dev_handle);
+    log::error("Handle {} is not connected", dev_handle);
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_NO_CONNECTION_AT_HOST_WRITE_DEV);
     status = HID_ERR_NO_CONNECTION;
@@ -534,10 +540,12 @@ tHID_STATUS HID_HostWriteDev(uint8_t dev_handle, uint8_t t_type, uint8_t param, 
  ******************************************************************************/
 tHID_STATUS HID_HostCloseDev(uint8_t dev_handle) {
   if (!hh_cb.reg_flag) {
+    log::error("Not registered");
     return HID_ERR_NOT_REGISTERED;
   }
 
   if ((dev_handle >= HID_HOST_MAX_DEVICES) || !hidh_in_use(hh_cb.devices[dev_handle])) {
+    log::warn("Handle {} cannot be used", dev_handle);
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_INVALID_PARAM_AT_HOST_CLOSE_DEV);
     return HID_ERR_INVALID_PARAM;
@@ -545,6 +553,7 @@ tHID_STATUS HID_HostCloseDev(uint8_t dev_handle) {
 
   if (hh_cb.devices[dev_handle].state != HIDH_DEV_CONNECTED &&
       hh_cb.devices[dev_handle].state != HIDH_DEV_REMOVING) {
+    log::warn("Handle {} is not connected", dev_handle);
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_ERR_NO_CONNECTION_AT_HOST_CLOSE_DEV);
     return HID_ERR_NO_CONNECTION;

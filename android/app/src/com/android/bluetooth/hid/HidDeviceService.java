@@ -111,7 +111,7 @@ public class HidDeviceService extends ProfileService {
 
         @Override
         public void handleMessage(Message msg) {
-            Log.d(TAG, "handleMessage: " + messageToString(msg.what));
+            Log.v(TAG, "handleMessage: " + messageToString(msg.what));
 
             switch (msg.what) {
                 case MESSAGE_APPLICATION_STATE_CHANGED -> {
@@ -340,7 +340,7 @@ public class HidDeviceService extends ProfileService {
         }
 
         int callingUid = Binder.getCallingUid();
-        Log.d(TAG, "registerApp(): calling uid=" + callingUid);
+        Log.i(TAG, "registerApp(): calling uid=" + callingUid);
         if (callingUid >= Process.FIRST_APPLICATION_UID
                 && mActivityManager.getUidImportance(callingUid) > FOREGROUND_IMPORTANCE_CUTOFF) {
             Log.w(TAG, "registerApp(): failed because the app is not foreground");
@@ -378,31 +378,31 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized boolean unregisterApp() {
-        Log.d(TAG, "unregisterApp()");
+        Log.i(TAG, "unregisterApp()");
 
         int callingUid = Binder.getCallingUid();
         return unregisterAppUid(callingUid);
     }
 
     private synchronized boolean unregisterAppUid(int uid) {
-        Log.d(TAG, "unregisterAppUid(): uid=" + uid);
+        Log.i(TAG, "unregisterAppUid(): uid=" + uid);
 
         if (mUserUid != 0 && (uid == mUserUid || uid < Process.FIRST_APPLICATION_UID)) {
             mUserUid = 0;
             return mNativeInterface.unregisterApp();
         }
-        Log.d(TAG, "unregisterAppUid(): caller UID doesn't match user UID");
+        Log.w(TAG, "unregisterAppUid(): caller UID doesn't match user UID");
         return false;
     }
 
     synchronized boolean sendReport(BluetoothDevice device, int id, byte[] data) {
-        Log.d(TAG, "sendReport(): device=" + device + " id=" + id);
+        Log.v(TAG, "sendReport(): device=" + device + " id=" + id);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.sendReport(id, data);
     }
 
     synchronized boolean replyReport(BluetoothDevice device, byte type, byte id, byte[] data) {
-        Log.d(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
+        Log.v(TAG, "replyReport(): device=" + device + " type=" + type + " id=" + id);
 
         return checkDevice(device)
                 && checkCallingUid()
@@ -410,7 +410,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized boolean unplug(BluetoothDevice device) {
-        Log.d(TAG, "unplug(): device=" + device);
+        Log.i(TAG, "unplug(): device=" + device);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.unplug();
     }
@@ -422,7 +422,7 @@ public class HidDeviceService extends ProfileService {
      * @return true if the connection is successful, false otherwise
      */
     synchronized boolean connect(BluetoothDevice device) {
-        Log.d(TAG, "connect(): device=" + device);
+        Log.i(TAG, "connect(): device=" + device);
 
         return checkCallingUid() && mNativeInterface.connect(device);
     }
@@ -434,7 +434,7 @@ public class HidDeviceService extends ProfileService {
      * @return true if the disconnection is successful, false otherwise
      */
     public synchronized boolean disconnect(BluetoothDevice device) {
-        Log.d(TAG, "disconnect(): device=" + device);
+        Log.i(TAG, "disconnect(): device=" + device);
 
         int callingUid = Binder.getCallingUid();
         if (callingUid != mUserUid && callingUid >= Process.FIRST_APPLICATION_UID) {
@@ -445,7 +445,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized boolean reportError(BluetoothDevice device, byte error) {
-        Log.d(TAG, "reportError(): device=" + device + " error=" + error);
+        Log.i(TAG, "reportError(): device=" + device + " error=" + error);
 
         return checkDevice(device) && checkCallingUid() && mNativeInterface.reportError(error);
     }
@@ -513,7 +513,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized void onGetReportFromNative(byte type, byte id, short bufferSize) {
-        Log.d(TAG, "onGetReport(): type=" + type + " id=" + id + " bufferSize=" + bufferSize);
+        Log.v(TAG, "onGetReport(): type=" + type + " id=" + id + " bufferSize=" + bufferSize);
 
         Message msg = mHandler.obtainMessage(MESSAGE_GET_REPORT);
         msg.obj = bufferSize > 0 ? Integer.valueOf(bufferSize) : null;
@@ -523,7 +523,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized void onSetReportFromNative(byte reportType, byte reportId, byte[] data) {
-        Log.d(TAG, "onSetReport(): reportType=" + reportType + " reportId=" + reportId);
+        Log.v(TAG, "onSetReport(): reportType=" + reportType + " reportId=" + reportId);
 
         ByteBuffer bb = ByteBuffer.wrap(data);
 
@@ -535,7 +535,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized void onSetProtocolFromNative(byte protocol) {
-        Log.d(TAG, "onSetProtocol(): protocol=" + protocol);
+        Log.v(TAG, "onSetProtocol(): protocol=" + protocol);
 
         Message msg = mHandler.obtainMessage(MESSAGE_SET_PROTOCOL);
         msg.arg1 = protocol;
@@ -543,7 +543,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized void onInterruptDataFromNative(byte reportId, byte[] data) {
-        Log.d(TAG, "onInterruptData(): reportId=" + reportId);
+        Log.v(TAG, "onInterruptData(): reportId=" + reportId);
 
         ByteBuffer bb = ByteBuffer.wrap(data);
 
@@ -554,7 +554,7 @@ public class HidDeviceService extends ProfileService {
     }
 
     synchronized void onVirtualCableUnplugFromNative() {
-        Log.d(TAG, "onVirtualCableUnplug()");
+        Log.i(TAG, "onVirtualCableUnplug()");
 
         Message msg = mHandler.obtainMessage(MESSAGE_VC_UNPLUG);
         mHandler.sendMessage(msg);
@@ -579,7 +579,7 @@ public class HidDeviceService extends ProfileService {
         mHidDeviceState = newState;
 
         if (prevState == newState) {
-            Log.w(TAG, "Connection state is unchanged, ignoring");
+            Log.d(TAG, "Connection state is unchanged, ignoring");
             return;
         }
 

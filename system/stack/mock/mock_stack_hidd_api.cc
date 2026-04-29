@@ -48,10 +48,7 @@ tHID_STATUS HID_DevGetDevice(RawAddress* /* addr */) {
   inc_func_call_count(__func__);
   return HID_SUCCESS;
 }
-tHID_STATUS HID_DevPlugDevice(const RawAddress& /* addr */) {
-  inc_func_call_count(__func__);
-  return HID_SUCCESS;
-}
+void HID_DevPlugDevice(const RawAddress& /* addr */) { inc_func_call_count(__func__); }
 tHID_STATUS HID_DevRegister(tHID_DEV_HOST_CALLBACK* /* host_cback */) {
   inc_func_call_count(__func__);
   return HID_SUCCESS;
@@ -81,10 +78,7 @@ tHID_STATUS HID_DevSetOutgoingQos(uint8_t /* service_type */, uint32_t /* token_
   inc_func_call_count(__func__);
   return HID_SUCCESS;
 }
-tHID_STATUS HID_DevUnplugDevice(const RawAddress& /* addr */) {
-  inc_func_call_count(__func__);
-  return HID_SUCCESS;
-}
+void HID_DevUnplugDevice(const RawAddress& /* addr */) { inc_func_call_count(__func__); }
 tHID_STATUS HID_DevVirtualCableUnplug(void) {
   inc_func_call_count(__func__);
   return HID_SUCCESS;

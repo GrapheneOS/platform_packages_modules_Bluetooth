@@ -84,7 +84,7 @@ static void uhid_set_non_blocking(int fd) {
   opts |= O_NONBLOCK;
 
   if (fcntl(fd, F_SETFL, opts) < 0) {
-    log::verbose("Setting non-blocking flag failed ({})", strerror(errno));
+    log::warn("Setting non-blocking flag failed ({})", strerror(errno));
   }
 }
 
@@ -219,7 +219,7 @@ static void uhid_delayed_ready_cback(void* data) {
   tBTA_HH_TO_UHID_EVT ev = {};
 
   // Notify the UHID thread that the timer has expired.
-  log::verbose("UHID delayed ready evt");
+  log::debug("UHID delayed ready evt");
   ev.type = BTA_HH_UHID_INBOUND_READY_EVT;
   to_uhid_thread(send_fd, &ev, 0);
 }
@@ -287,17 +287,17 @@ static int uhid_read_outbound_event(btif_hh_uhid_t* p_uhid) {
 
   switch (ev.type) {
     case UHID_START:
-      log::verbose("UHID_START from uhid-dev\n");
+      log::info("UHID_START from uhid-dev\n");
       break;
     case UHID_STOP:
-      log::verbose("UHID_STOP from uhid-dev\n");
+      log::info("UHID_STOP from uhid-dev\n");
       break;
     case UHID_OPEN:
-      log::verbose("UHID_OPEN from uhid-dev\n");
+      log::info("UHID_OPEN from uhid-dev\n");
       uhid_on_open(p_uhid);
       break;
     case UHID_CLOSE:
-      log::verbose("UHID_CLOSE from uhid-dev\n");
+      log::info("UHID_CLOSE from uhid-dev\n");
       p_uhid->ready_for_data = false;
       if (alarm_is_scheduled(p_uhid->delayed_ready_timer)) {
         alarm_cancel(p_uhid->delayed_ready_timer);
@@ -554,7 +554,7 @@ static void uhid_start_polling(btif_hh_uhid_t* p_uhid) {
     }
 
     if (pfds[1].revents & POLLHUP) {
-      log::error("inbound fd hangup, disconnect UHID");
+      log::info("inbound fd hangup, disconnect UHID");
       break;
     }
   }
@@ -658,7 +658,7 @@ int bta_hh_co_write(int fd, uint8_t* rpt, uint16_t len) {
   ev.type = UHID_INPUT2;
   ev.u.input2.size = len;
   if (len > sizeof(ev.u.input2.data)) {
-    log::warn("Report size greater than allowed size");
+    log::error("Report size greater than allowed size");
     return -1;
   }
   memcpy(ev.u.input2.data, rpt, len);
@@ -682,7 +682,7 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
   bool new_device = false;
 
   if (dev_handle == BTA_HH_INVALID_HANDLE) {
-    log::warn("dev_handle ({}) is invalid", dev_handle);
+    log::error("dev_handle ({}) is invalid", dev_handle);
     return false;
   }
 
@@ -698,7 +698,7 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
   } else {  // Use an empty slot
     p_dev = btif_hh_find_empty_dev();
     if (p_dev == nullptr) {
-      log::error("Too many HID devices are connected");
+      log::warn("Too many HID devices are connected");
       return false;
     }
 
@@ -836,7 +836,7 @@ void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint
   size_t mlen = uhid_calc_msg_len(&ev, dscp_len);
   to_uhid.type = BTA_HH_UHID_INBOUND_DSCP_EVT;
   if (!to_uhid_thread(p_dev->internal_send_fd, &to_uhid, mlen)) {
-    log::warn("Error: failed to send DSCP");
+    log::error("Error: failed to send DSCP");
     if (p_dev->internal_send_fd >= 0) {
       // Detach the uhid thread. It will exit by itself upon receiving hangup.
       pthread_detach(p_dev->hh_poll_thread_id);

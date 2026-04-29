@@ -141,14 +141,14 @@ static tHID_KB_LIST hid_kb_numlock_on_list[] = {
     }                                                                       \
   } while (0)
 
-#define BTHH_LOG_UNKNOWN_LINK(_link_spec) log::error("Unknown link: {}", (_link_spec))
+#define BTHH_LOG_UNKNOWN_LINK(_link_spec) log::warn("Unknown link: {}", (_link_spec))
 #define BTHH_LOG_LINK(_link_spec) log::verbose("link spec: {}", (_link_spec))
 
-#define BTHH_STATE_UPDATE(_link_spec, _state, _reason)                                     \
-  do {                                                                                     \
-    log::verbose("link spec: {} state: {} reason: {}", (_link_spec), (_state), (_reason)); \
-    HAL_CBACK(bt_hh_callbacks, connection_state_cb, (_link_spec).addrt.bda,                \
-              (_link_spec).addrt.type, (_link_spec).transport, (_state), (_reason));       \
+#define BTHH_STATE_UPDATE(_link_spec, _state, _reason)                                   \
+  do {                                                                                   \
+    log::debug("link spec: {} state: {} reason: {}", (_link_spec), (_state), (_reason)); \
+    HAL_CBACK(bt_hh_callbacks, connection_state_cb, (_link_spec).addrt.bda,              \
+              (_link_spec).addrt.type, (_link_spec).transport, (_state), (_reason));     \
   } while (0)
 
 /*******************************************************************************
@@ -615,7 +615,7 @@ static void hh_enable_handler(const bthh_status_t& status) {
     btif_storage_load_bonded_hid_info();
   } else {
     btif_hh_cb.status = BTIF_HH_DISABLED;
-    log::warn("HH enabling failed, status = {}", status);
+    log::error("HH enabling failed, status = {}", status);
   }
 }
 
@@ -641,7 +641,7 @@ static void hh_disable_handler(const bthh_status_t& status) {
       btif_hh_cb.devices[i].state = BTHH_CONN_STATE_UNKNOWN;
     }
   } else {
-    log::warn("HH disabling failed, status = {}", status);
+    log::error("HH disabling failed, status = {}", status);
   }
 }
 
@@ -678,7 +678,7 @@ static void hh_open_handler(tBTA_HH_CONN& conn) {
 
   /* Initialize device driver */
   if (!bta_hh_co_open(conn.handle, conn.sub_class, conn.attr_mask, conn.app_id, conn.link_spec)) {
-    log::warn("Failed to open uhid driver for {}", conn.link_spec);
+    log::error("Failed to open uhid driver for {}", conn.link_spec);
     hh_connect_complete(conn, BTHH_CONN_STATE_DISCONNECTED);
     return;
   }
@@ -700,7 +700,6 @@ static void hh_close_handler(tBTA_HH_CBDATA& dev_status) {
     return;
   }
 
-  log::verbose("device {} status {}", p_dev->link_spec, dev_status.status);
   BTHH_STATE_UPDATE(p_dev->link_spec, BTHH_CONN_STATE_DISCONNECTING, dev_status.status);
   btif_hh_stop_vup_timer(p_dev->link_spec);
 
@@ -988,7 +987,7 @@ void btif_hh_acl_disconnected(const RawAddress& addr, tBT_TRANSPORT transport) {
     return;
   }
 
-  log::debug("Rearm HoGP reconnection for {}", addr);
+  log::info("Rearm HoGP reconnection for {}", addr);
   BTA_HhOpen(p_dev->link_spec, false);
 }
 
@@ -1033,7 +1032,7 @@ static void btif_hh_remove_device_in_jni_thread(const AclLinkSpec& link_spec) {
     if (btif_hh_cb.device_num > 0) {
       btif_hh_cb.device_num--;
     } else {
-      log::warn("device_num = 0");
+      log::error("device_num = 0");
     }
 
     BTA_HhRemoveDev(p_dev->dev_handle);  // Remove the connection, in case it was pending
@@ -1211,11 +1210,11 @@ BtStatus btif_hh_connect(const AclLinkSpec& link_spec, bool direct) {
 
   if (!direct) {
     if (link_spec.transport != BT_TRANSPORT_LE) {
-      log::warn("Background connection not allowed for classic connection {}", link_spec);
+      log::error("Background connection not allowed for classic connection {}", link_spec);
       return BtifStatus(PARM_INVALID);
     }
     if (!added_dev) {
-      log::warn("Background connection not allowed for non-added device {}", link_spec);
+      log::error("Background connection not allowed for non-added device {}", link_spec);
       return BtifStatus(DEVICE_NOT_FOUND);
     }
   }
@@ -1331,8 +1330,6 @@ void btif_hh_senddata(btif_hh_uhid_t* p_uhid, uint16_t size, uint8_t* report) {
  *
  ******************************************************************************/
 void btif_hh_service_registration(bool enable) {
-  log::verbose("");
-
   log::verbose("enable = {}", enable);
   if (bt_hh_callbacks == NULL) {
     // The HID Host service was never initialized (it is either disabled or not
@@ -1437,7 +1434,7 @@ static void btif_hh_upstreams_evt(uint16_t event, char* p_param) {
       // data output is sent - do nothing.
       break;
     default:
-      log::warn("Unhandled event: {}", event);
+      log::error("Unhandled event: {}", event);
       break;
   }
 }
@@ -1567,7 +1564,7 @@ static void btif_hh_handle_evt(uint16_t event, char* p_param) {
     } break;
 
     default: {
-      log::warn("Unknown event received:{} remote:{}", event, link_spec);
+      log::error("Unknown event received:{} remote:{}", event, link_spec);
     } break;
   }
 }

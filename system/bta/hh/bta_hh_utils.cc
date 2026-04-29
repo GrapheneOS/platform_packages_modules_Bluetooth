@@ -203,13 +203,13 @@ void bta_hh_clean_up_kdev(tBTA_HH_DEV_CB* p_cb) {
   if (p_cb->link_spec.transport == BT_TRANSPORT_LE) {
     uint8_t le_hid_handle = BTA_HH_GET_LE_CB_IDX(p_cb->hid_handle);
     if (le_hid_handle >= BTA_HH_LE_MAX_KNOWN) {
-      log::warn("Invalid LE hid_handle {}", p_cb->hid_handle);
+      log::error("Invalid LE hid_handle {}", p_cb->hid_handle);
     } else {
       bta_hh_cb.le_cb_index[le_hid_handle] = BTA_HH_IDX_INVALID;
     }
   } else {
     if (p_cb->hid_handle >= BTA_HH_MAX_KNOWN) {
-      log::warn("Invalid hid_handle {}", p_cb->hid_handle);
+      log::error("Invalid hid_handle {}", p_cb->hid_handle);
     } else {
       bta_hh_cb.cb_index[p_cb->hid_handle] = BTA_HH_IDX_INVALID;
     }
@@ -321,7 +321,7 @@ bthh_status_t bta_hh_read_ssr_param(const AclLinkSpec& link_spec, uint16_t* p_ma
                                     uint16_t* p_min_ssr_tout) {
   tBTA_HH_DEV_CB* p_cb = bta_hh_find_cb(link_spec);
   if (p_cb == nullptr) {
-    log::warn("Unable to find device:{}", link_spec);
+    log::error("Unable to find device:{}", link_spec);
     return BTHH_ERR;
   }
 

@@ -79,6 +79,7 @@ tHID_STATUS hidh_conn_initiate(uint8_t dhandle);
 void hidh_dump(int fd);
 bool hidh_in_use(const per_device_ctb& ctb);
 void hidh_conn_reset(uint8_t dhandle);
+void hidh_update_dev_state(uint8_t handle, tHIDH_DEV_STATE state);
 
 /******************************************************************************
  * Main Control Block

@@ -47,7 +47,7 @@ static bool bta_hh_headtracker_parse_version_charac(tBTA_HH_DEV_CB* p_dev_cb,
   return true;
 }
 
-static bool bta_hh_headtracker_prase_control_charac(tBTA_HH_DEV_CB* p_dev_cb,
+static bool bta_hh_headtracker_parse_control_charac(tBTA_HH_DEV_CB* p_dev_cb,
                                                     const gatt::Characteristic& charac) {
   tBTA_HH_LE_RPT* p_rpt = bta_hh_le_find_alloc_report_entry(
           p_dev_cb, p_dev_cb->hid_srvc.srvc_inst_id, GATT_UUID_HID_REPORT, charac.value_handle);
@@ -116,7 +116,7 @@ void bta_hh_headtracker_parse_service(tBTA_HH_DEV_CB* p_dev_cb, const gatt::Serv
     if (charac.uuid == ANDROID_HEADTRACKER_VERSION_CHARAC_UUID) {
       version_found = bta_hh_headtracker_parse_version_charac(p_dev_cb, charac);
     } else if (charac.uuid == ANDROID_HEADTRACKER_CONTROL_CHARAC_UUID) {
-      control_found = bta_hh_headtracker_prase_control_charac(p_dev_cb, charac);
+      control_found = bta_hh_headtracker_parse_control_charac(p_dev_cb, charac);
     } else if (charac.uuid == ANDROID_HEADTRACKER_REPORT_CHARAC_UUID) {
       data_found = bta_hh_headtracker_parse_report_charac(p_dev_cb, charac);
     } else {

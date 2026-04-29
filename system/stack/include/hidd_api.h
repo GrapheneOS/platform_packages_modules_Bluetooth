@@ -136,10 +136,10 @@ tHID_STATUS HID_DevVirtualCableUnplug(void);
  *
  * Description      Establishes virtual cable to given host
  *
- * Returns          tHID_STATUS
+ * Returns          void
  *
  ******************************************************************************/
-tHID_STATUS HID_DevPlugDevice(const RawAddress& addr);
+void HID_DevPlugDevice(const RawAddress& addr);
 
 /*******************************************************************************
  *
@@ -147,10 +147,10 @@ tHID_STATUS HID_DevPlugDevice(const RawAddress& addr);
  *
  * Description      Unplugs virtual cable from given host
  *
- * Returns          tHID_STATUS
+ * Returns          void
  *
  ******************************************************************************/
-tHID_STATUS HID_DevUnplugDevice(const RawAddress& addr);
+void HID_DevUnplugDevice(const RawAddress& addr);
 
 /*******************************************************************************
  *

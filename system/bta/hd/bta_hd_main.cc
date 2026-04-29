@@ -187,7 +187,7 @@ static void bta_hd_better_state_machine(uint16_t event, tBTA_HD_DATA* p_data) {
  *
  ******************************************************************************/
 bool bta_hd_hdl_event(const BT_HDR_RIGID* p_msg) {
-  log::verbose("p_msg->event={}", p_msg->event);
+  log::info("p_msg->event={}", p_msg->event);
 
   switch (p_msg->event) {
     case BTA_HD_API_ENABLE_EVT:
@@ -196,7 +196,7 @@ bool bta_hd_hdl_event(const BT_HDR_RIGID* p_msg) {
 
     case BTA_HD_API_DISABLE_EVT:
       if (bta_hd_cb.state == BTA_HD_CONN_ST) {
-        log::warn("host connected, disconnect before disabling");
+        log::info("host connected, disconnect before disabling");
 
         // unregister (and disconnect)
         bta_hd_cb.disable_w4_close = TRUE;

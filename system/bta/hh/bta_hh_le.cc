@@ -671,7 +671,7 @@ static void write_rpt_clt_cfg_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t
   tBTA_HH_DEV_CB* p_dev_cb = (tBTA_HH_DEV_CB*)data;
   const gatt::Characteristic* characteristic = BTA_GATTC_GetOwningCharacteristic(conn_id, handle);
   if (characteristic == nullptr) {
-    log::error("Characteristic with handle {} not found clt cfg", handle);
+    log::warn("Characteristic with handle {} not found clt cfg", handle);
     return;
   }
 
@@ -694,7 +694,7 @@ static void write_rpt_clt_cfg_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t
       break;
 
     default:
-      log::error("Unknown char ID clt cfg:{}", characteristic->uuid.ToString());
+      log::warn("Unknown char ID clt cfg:{}", characteristic->uuid.ToString());
   }
 }
 
@@ -943,7 +943,7 @@ static void bta_hh_le_pri_service_discovery(tBTA_HH_DEV_CB* p_cb) {
 
   /* read DIS info. If failed, continue to discover HoGP services. */
   if (!DIS_ReadDISInfo(p_cb->link_spec.addrt.bda, bta_hh_le_dis_cback, DIS_ATTR_PNP_ID_BIT)) {
-    log::error("read DIS failed");
+    log::warn("read DIS failed");
     p_cb->disc_active &= ~BTA_HH_LE_DISC_DIS;
     BTA_GATTC_ServiceSearchRequest(p_cb->conn_id);
     return;
@@ -970,7 +970,7 @@ static void bta_hh_le_encrypt_cback(RawAddress bd_addr, tBT_TRANSPORT transport,
 
   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_find_cb(link_spec);
   if (p_dev_cb == nullptr) {
-    log::error("Unexpected encryption callback for {}", bd_addr);
+    log::warn("Unexpected encryption callback for {}", bd_addr);
     return;
   }
 
@@ -1010,23 +1010,23 @@ void bta_hh_security_cmpl(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */)
 
     /*  discovery has been done for HID service */
     if (p_cb->app_id != 0 && p_cb->hid_srvc.state >= BTA_HH_SERVICE_DISCOVERED) {
-      log::verbose("discovery has been done for HID service");
+      log::debug("discovery has been done for HID service");
       /* configure protocol mode */
       if (!bta_hh_le_set_protocol_mode(p_cb, p_cb->mode)) {
         bta_hh_le_open_cmpl(p_cb);
       }
     } else {
       /* start primary service discovery for HID service */
-      log::verbose("Starting service discovery");
+      log::debug("Starting service discovery");
       bta_hh_le_pri_service_discovery(p_cb);
     }
   } else if (p_cb->btm_status == tBTM_STATUS::BTM_ERR_KEY_MISSING) {
-    log::error("Received encryption failed status:{} btm_status:{}", p_cb->status,
-               btm_status_text(p_cb->btm_status));
+    log::warn("Received encryption failed status:{} btm_status:{}", p_cb->status,
+              btm_status_text(p_cb->btm_status));
     bta_hh_le_api_disc_act(p_cb);
   } else {
-    log::error("Encryption failed status:{} btm_status:{}", p_cb->status,
-               btm_status_text(p_cb->btm_status));
+    log::warn("Encryption failed status:{} btm_status:{}", p_cb->status,
+              btm_status_text(p_cb->btm_status));
     if (!(p_cb->status == BTHH_ERR_SEC &&
           (p_cb->btm_status == tBTM_STATUS::BTM_ERR_PROCESSING ||
            p_cb->btm_status == tBTM_STATUS::BTM_FAILED_ON_SECURITY ||
@@ -1106,7 +1106,7 @@ void bta_hh_start_security(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */
     bta_hh_sm_execute(p_cb, BTA_HH_ENC_CMPL_EVT, NULL);
   } else if (get_security_client_interface().BTM_SecIsLeSecurityPending(
                      p_cb->link_spec.addrt.bda)) {
-    log::warn("Some security procedure already pending for {}", p_cb->link_spec);
+    log::info("Some security procedure already pending for {}", p_cb->link_spec);
     p_cb->security_pending = true;  // Wait for encryption to complete
   } else if (get_security_client_interface().BTM_IsBonded(p_cb->link_spec.addrt.bda,
                                                               BT_TRANSPORT_LE)) {
@@ -1116,7 +1116,7 @@ void bta_hh_start_security(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* /* p_buf */
                                                           BT_TRANSPORT_LE, bta_hh_le_encrypt_cback,
                                                           NULL, BTM_BLE_SEC_ENCRYPT);
   } else {
-    log::error("{} is not bonded", p_cb->link_spec);
+    log::warn("{} is not bonded", p_cb->link_spec);
     p_cb->status = BTHH_ERR_AUTH_FAILED;
     bta_hh_clear_service_cache(p_cb);
     get_security_client_interface().BTM_SetEncryption(p_cb->link_spec.addrt.bda,
@@ -1139,6 +1139,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
 
   /* if received invalid callback data , ignore it */
   if (p_cb == NULL || p_data == NULL) {
+    log::warn("Invalid callback data");
     return;
   }
 
@@ -1170,6 +1171,7 @@ void bta_hh_gatt_open(tBTA_HH_DEV_CB* p_cb, const tBTA_HH_DATA* p_buf) {
     bta_hh_sm_execute(p_cb, BTA_HH_START_ENC_EVT, NULL);
   } else {
     /* open failure */
+    log::warn("Fail to open HOGP");
     tBTA_HH_DATA bta_hh_data;
     bta_hh_data.status = BTHH_ERR;
     bta_hh_sm_execute(p_cb, BTA_HH_SDP_CMPL_EVT, &bta_hh_data);
@@ -1259,12 +1261,12 @@ static void bta_hh_le_gatt_disc_cmpl(tBTA_HH_DEV_CB* p_cb, bthh_status_t status)
 static void read_hid_info_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, uint16_t /*handle*/,
                              uint16_t len, uint8_t* value, void* data) {
   if (status != GATT_SUCCESS) {
-    log::error("error:{}", status);
+    log::warn("error:{}", status);
     return;
   }
 
   if (len != 4) {
-    log::error("wrong length:{}", len);
+    log::warn("wrong length:{}", len);
     return;
   }
 
@@ -1321,7 +1323,7 @@ void bta_hh_le_save_report_map(tBTA_HH_DEV_CB* p_dev_cb, uint16_t len, uint8_t* 
 static void read_hid_report_map_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, uint16_t /*handle*/,
                                    uint16_t len, uint8_t* value, void* data) {
   if (status != GATT_SUCCESS) {
-    log::error("error reading characteristic:{}", status);
+    log::warn("error reading characteristic:{}", status);
     return;
   }
 
@@ -1332,14 +1334,14 @@ static void read_hid_report_map_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, ui
 static void read_ext_rpt_ref_desc_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, uint16_t /*handle*/,
                                      uint16_t len, uint8_t* value, void* data) {
   if (status != GATT_SUCCESS) {
-    log::error("error:{}", status);
+    log::warn("error:{}", status);
     return;
   }
 
   /* if the length of the descriptor value is right, parse it assume it's a 16
    * bits UUID */
   if (len != Uuid::kNumBytes16) {
-    log::error("we support only 16bit UUID {}", len);
+    log::warn("we support only 16bit UUID {}", len);
     return;
   }
 
@@ -1354,12 +1356,12 @@ static void read_ext_rpt_ref_desc_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, 
 static void read_report_ref_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle,
                                     uint16_t len, uint8_t* value, void* data) {
   if (status != GATT_SUCCESS) {
-    log::error("error:{}", status);
+    log::warn("error:{}", status);
     return;
   }
 
   if (value == nullptr || len != 2) {
-    log::error("Invalid report reference");
+    log::warn("Invalid report reference");
     return;
   }
 
@@ -1367,7 +1369,7 @@ static void read_report_ref_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint1
   const gatt::Descriptor* p_desc = BTA_GATTC_GetDescriptor(conn_id, handle);
 
   if (!p_desc) {
-    log::error("error: descriptor is null!");
+    log::warn("descriptor is null!");
     return;
   }
 
@@ -1378,7 +1380,7 @@ static void read_report_ref_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint1
   p_rpt = bta_hh_le_find_report_entry(p_dev_cb, service->handle, GATT_UUID_HID_REPORT,
                                       characteristic->value_handle);
   if (p_rpt == nullptr) {
-    log::error("No such report");
+    log::warn("No such report");
     return;
   }
 
@@ -1394,12 +1396,12 @@ static void read_report_ref_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint1
 static void read_pref_conn_params_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, uint16_t /*handle*/,
                                      uint16_t len, uint8_t* value, void* data) {
   if (status != GATT_SUCCESS) {
-    log::error("error:{}", status);
+    log::warn("error:{}", status);
     return;
   }
 
   if (len != 8) {
-    log::error("we support only 16bit UUID:{}", len);
+    log::warn("Unexpected preferred conn params len:{}", len);
     return;
   }
 
@@ -1426,8 +1428,8 @@ static void read_pref_conn_params_cb(tCONN_ID /*conn_id*/, tGATT_STATUS status, 
       max_interval < BTM_BLE_CONN_INT_MIN || max_interval > BTM_BLE_CONN_INT_MAX ||
       latency > BTM_BLE_CONN_LATENCY_MAX || timeout < BTM_BLE_CONN_SUP_TOUT_MIN ||
       timeout > BTM_BLE_CONN_SUP_TOUT_MAX || max_interval < min_interval) {
-    log::error("Invalid connection parameters. min={}, max={}, latency={}, timeout={}",
-               min_interval, max_interval, latency, timeout);
+    log::warn("Invalid connection parameters. min={}, max={}, latency={}, timeout={}", min_interval,
+              max_interval, latency, timeout);
     return;
   }
 
@@ -1473,7 +1475,7 @@ static void bta_hh_le_parse_hogp_service(tBTA_HH_DEV_CB* p_dev_cb, const gatt::S
     }
 
     uint16_t uuid16 = charac.uuid.As16Bit();
-    log::info("{} {}", bta_hh_uuid_to_str(uuid16), charac.uuid.ToString());
+    log::debug("{} {}", bta_hh_uuid_to_str(uuid16), charac.uuid.ToString());
 
     switch (uuid16) {
       case GATT_UUID_HID_CONTROL_POINT:
@@ -1560,7 +1562,7 @@ static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
   }
 
   if (status != GATT_SUCCESS) {
-    log::error("Service discovery failed {}", status);
+    log::warn("Service discovery failed {}", status);
     p_dev_cb->status = BTHH_ERR_SDP;
     bta_hh_le_api_disc_act(p_dev_cb);
     return;
@@ -1608,7 +1610,7 @@ static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
     log::verbose("have Android Headtracker service inst_id={}", p_dev_cb->hid_srvc.srvc_inst_id);
     bta_hh_headtracker_parse_service(p_dev_cb, headtracker_service);
   } else {
-    log::error("HID service not found");
+    log::warn("HID service not found");
     p_dev_cb->status = BTHH_ERR_SDP;
     bta_hh_le_api_disc_act(p_dev_cb);
     return;
@@ -1665,8 +1667,8 @@ static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*rem
 
   const gatt::Characteristic* p_char = BTA_GATTC_GetCharacteristic(p_dev_cb->conn_id, handle);
   if (p_char == NULL) {
-    log::error("Unknown Characteristic, conn_id:0x{:04x}, handle:0x{:04x}", p_dev_cb->conn_id,
-               handle);
+    log::warn("Unknown Characteristic, conn_id:0x{:04x}, handle:0x{:04x}", p_dev_cb->conn_id,
+              handle);
     return;
   }
 
@@ -1675,8 +1677,8 @@ static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*rem
   p_rpt = bta_hh_le_find_report_entry(
           p_dev_cb, p_svc->handle, bta_hh_get_uuid16(p_dev_cb, p_char->uuid), p_char->value_handle);
   if (p_rpt == NULL) {
-    log::error("Unknown Report, uuid:{}, handle:0x{:04x}", p_char->uuid.ToString(),
-               p_char->value_handle);
+    log::warn("Unknown Report, uuid:{}, handle:0x{:04x}", p_char->uuid.ToString(),
+              p_char->value_handle);
     return;
   }
 
@@ -1841,7 +1843,7 @@ static void read_report_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handl
   uint8_t hid_handle = p_dev_cb->hid_handle;
   const gatt::Characteristic* p_char = BTA_GATTC_GetCharacteristic(conn_id, handle);
   if (p_char == nullptr) {
-    log::error("Unknown handle");
+    log::warn("Unknown handle");
     send_read_report_reply(hid_handle, BTHH_ERR, nullptr);
     return;
   }
@@ -1855,7 +1857,7 @@ static void read_report_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handl
     case GATT_UUID_BATTERY_LEVEL:
       break;
     default:
-      log::error("Unexpected Read UUID: {}", p_char->uuid.ToString());
+      log::warn("Unexpected Read UUID: {}", p_char->uuid.ToString());
       send_read_report_reply(hid_handle, BTHH_ERR, nullptr);
       return;
   }
@@ -1902,7 +1904,7 @@ static void bta_hh_le_get_rpt(tBTA_HH_DEV_CB* p_cb, tBTA_HH_RPT_TYPE r_type, uin
           bta_hh_le_find_rpt_by_idtype(p_cb->hid_srvc.report, p_cb->mode, r_type, rpt_id);
 
   if (p_rpt == nullptr) {
-    log::error("no matching report");
+    log::warn("no matching report");
     send_read_report_reply(p_cb->hid_handle, BTHH_ERR, nullptr);
     return;
   }
@@ -1951,7 +1953,7 @@ static void write_report_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t hand
   uint8_t hid_handle = p_dev_cb->hid_handle;
   const gatt::Characteristic* p_char = BTA_GATTC_GetCharacteristic(conn_id, handle);
   if (p_char == nullptr) {
-    log::error("Unknown characteristic handle: {}", handle);
+    log::warn("Unknown characteristic handle: {}", handle);
     send_write_report_reply(hid_handle, BTHH_ERR, cb_evt);
     return;
   }
@@ -1959,7 +1961,7 @@ static void write_report_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t hand
   uint16_t uuid16 = bta_hh_get_uuid16(p_dev_cb, p_char->uuid);
   if (uuid16 != GATT_UUID_HID_REPORT && uuid16 != GATT_UUID_HID_BT_KB_INPUT &&
       uuid16 != GATT_UUID_HID_BT_MOUSE_INPUT && uuid16 != GATT_UUID_HID_BT_KB_OUTPUT) {
-    log::error("Unexpected characteristic UUID: {}", p_char->uuid.ToString());
+    log::warn("Unexpected characteristic UUID: {}", p_char->uuid.ToString());
     send_write_report_reply(hid_handle, BTHH_ERR, cb_evt);
     return;
   }
