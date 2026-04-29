@@ -40,6 +40,7 @@
 #include "stack/smp/p_256_ecc_pp.h"
 #include "stack/smp/smp_int.h"
 
+using ::testing::_;
 using testing::StrEq;
 
 tBTM_CB btm_cb;
@@ -143,6 +144,7 @@ protected:
                 0x63, 0x88, 0x27, 0x4E, 0xC6, 0x70, 0x2E, 0xE0};
 
   void SetUp() override {
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     p_cb_.tk = {0};
     // Set pairing request packet to 0x070710000001(01)
     p_cb_.local_io_capability = BtIoCap::DISPLAY_YES_NO;  // 0x01
@@ -162,29 +164,30 @@ protected:
     p_cb_.role = HCI_ROLE_CENTRAL;
     std::reverse(rand_.begin(), rand_.end());
   }
-  void TearDown() override {}
+  void TearDown() override { test::mock::stack_acl::SetInstance(nullptr); }
 
 public:
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 };
 
 // Test smp_gen_p2_4_confirm function implementation
 TEST_F(SmpCalculateConfirmTest, test_smp_gen_p2_4_confirm_as_central) {
   // Set local_bda to 0xA1A2A3A4A5A6
-  test::mock::stack_acl::BTM_ReadConnectionAddr.body =
-          [](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
-             tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             local_conn_addr = RawAddress("A1:A2:A3:A4:A5:A6");
             *p_addr_type = BLE_ADDR_RANDOM;
-          };
+          });
 
   // Set remote bda to 0xB1B2B3B4B5B6
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr.body =
-          [](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
-             bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadRemoteConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             conn_addr = RawAddress("B1:B2:B3:B4:B5:B6");
             *p_addr_type = BLE_ADDR_PUBLIC;
             return true;
-          };
+          });
 
   RawAddress remote_bda;
   tBLE_ADDR_TYPE remote_bd_addr_type = BLE_ADDR_PUBLIC;
@@ -196,29 +199,26 @@ TEST_F(SmpCalculateConfirmTest, test_smp_gen_p2_4_confirm_as_central) {
   char p2_str[2 * kOctet16Length + 1];
   dump_uint128_reverse(p2, p2_str);
   ASSERT_THAT(p2_str, StrEq(expected_p2_str));
-
-  test::mock::stack_acl::BTM_ReadConnectionAddr = {};
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr = {};
 }
 
 // Test smp_gen_p1_4_confirm and aes_128 function implementation
 TEST_F(SmpCalculateConfirmTest, test_aes_128_as_central) {
   // Set local_bda to 0xA1A2A3A4A5A6
-  test::mock::stack_acl::BTM_ReadConnectionAddr.body =
-          [](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
-             tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             local_conn_addr = RawAddress("A1:A2:A3:A4:A5:A6");
             *p_addr_type = BLE_ADDR_RANDOM;
-          };
+          });
 
   // Set remote bda to 0xB1B2B3B4B5B6
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr.body =
-          [](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
-             bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadRemoteConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             conn_addr = RawAddress("B1:B2:B3:B4:B5:B6");
             *p_addr_type = BLE_ADDR_PUBLIC;
             return true;
-          };
+          });
 
   RawAddress remote_bda;
   tBLE_ADDR_TYPE remote_bd_addr_type = BLE_ADDR_PUBLIC;
@@ -241,29 +241,26 @@ TEST_F(SmpCalculateConfirmTest, test_aes_128_as_central) {
   char p1_prime_str[2 * kOctet16Length + 1];
   dump_uint128_reverse(output, p1_prime_str);
   ASSERT_THAT(p1_prime_str, StrEq(expected_p1_prime_str));
-
-  test::mock::stack_acl::BTM_ReadConnectionAddr = {};
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr = {};
 }
 
 // Test smp_calculate_confirm function implementation
 TEST_F(SmpCalculateConfirmTest, test_smp_calculate_confirm_as_central) {
   // Set local_bda to 0xA1A2A3A4A5A6
-  test::mock::stack_acl::BTM_ReadConnectionAddr.body =
-          [](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
-             tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*remote_bda*/, RawAddress& local_conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             local_conn_addr = RawAddress("A1:A2:A3:A4:A5:A6");
             *p_addr_type = BLE_ADDR_RANDOM;
-          };
+          });
 
   // Set remote bda to 0xB1B2B3B4B5B6
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr.body =
-          [](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
-             bool /*ota_address*/) {
+  ON_CALL(mock_stack_acl_, BTM_ReadRemoteConnectionAddr(_, _, _, _))
+          .WillByDefault([](const RawAddress& /*pseudo_addr*/, RawAddress& conn_addr,
+                            tBLE_ADDR_TYPE* p_addr_type, bool /*ota_address*/) {
             conn_addr = RawAddress("B1:B2:B3:B4:B5:B6");
             *p_addr_type = BLE_ADDR_PUBLIC;
             return true;
-          };
+          });
 
   Octet16 output;
   tSMP_STATUS status = smp_calculate_confirm(&p_cb_, rand_, &output);
@@ -273,9 +270,6 @@ TEST_F(SmpCalculateConfirmTest, test_smp_calculate_confirm_as_central) {
   char confirm_str[2 * kOctet16Length + 1];
   dump_uint128_reverse(output, confirm_str);
   ASSERT_THAT(confirm_str, StrEq(expected_confirm_str));
-
-  test::mock::stack_acl::BTM_ReadConnectionAddr = {};
-  test::mock::stack_acl::BTM_ReadRemoteConnectionAddr = {};
 }
 
 // Test ECC point validation

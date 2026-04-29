@@ -34,6 +34,7 @@
 #include "test/mock/mock_btif_config.h"
 #include "test/mock/mock_main_shim_entry.h"
 
+using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Unused;
 
@@ -69,19 +70,20 @@ class FakeBtStack {
 
 public:
   FakeBtStack() {
-    test::mock::stack_acl::BTM_ReadConnectionAddr.body =
-            [](const RawAddress& remote_bda, RawAddress& local_conn_addr,
-               tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
+    ON_CALL(mock_stack_acl_, BTM_ReadConnectionAddr(_, _, _, _))
+            .WillByDefault([](const RawAddress& remote_bda, RawAddress& local_conn_addr,
+                              tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
               local_conn_addr = kDummyAddr;
               *p_addr_type = BLE_ADDR_PUBLIC;
-            };
-    test::mock::stack_acl::BTM_ReadRemoteConnectionAddr.body =
-            [](const RawAddress& pseudo_addr, RawAddress& conn_addr, tBLE_ADDR_TYPE* p_addr_type,
-               bool ota_address) {
+            });
+    ON_CALL(mock_stack_acl_, BTM_ReadRemoteConnectionAddr(_, _, _, _))
+            .WillByDefault([](const RawAddress& pseudo_addr, RawAddress& conn_addr,
+                              tBLE_ADDR_TYPE* p_addr_type, bool ota_address) {
               conn_addr = kDummyRemoteAddr;
               *p_addr_type = BLE_ADDR_PUBLIC;
               return true;
-            };
+            });
     test::mock::stack_btm_dev::btm_find_dev.body = [](const RawAddress&) { return &btm_device; };
     test::mock::stack_btm_dev::btm_get_dev.body = [](const RawAddress&) { return &btm_device; };
 
@@ -130,6 +132,8 @@ public:
     main_thread_ptr->StartUp();
   }
 
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
+
   ~FakeBtStack() {
     // Shut down before deallocations to clear out any work to avoid use after frees.
     main_thread_ptr->ShutDown();
@@ -137,8 +141,7 @@ public:
     delete main_thread_ptr;
     main_thread_ptr = nullptr;
 
-    test::mock::stack_acl::BTM_ReadConnectionAddr = {};
-    test::mock::stack_acl::BTM_ReadRemoteConnectionAddr = {};
+    test::mock::stack_acl::SetInstance(nullptr);
 
     test::mock::stack_btm_dev::btm_find_dev = {};
     test::mock::stack_btm_dev::btm_get_dev = {};

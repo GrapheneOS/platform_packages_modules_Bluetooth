@@ -46,6 +46,7 @@
 #include "test/mock/mock_main_shim_entry.h"
 
 using bluetooth::Uuid;
+using testing::_;
 using testing::Return;
 using namespace bluetooth;
 
@@ -114,16 +115,17 @@ namespace {
 class FakeBtStack {
 public:
   FakeBtStack() {
-    test::mock::stack_acl::acl_send_data_packet_br_edr.body = [](const RawAddress& /*bd_addr*/,
-                                                                 BT_HDR* hdr) {
-      ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
-      osi_free(hdr);
-    };
-    test::mock::stack_acl::acl_send_data_packet_ble.body = [](const RawAddress& /*bd_addr*/,
-                                                              BT_HDR* hdr) {
-      ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
-      osi_free(hdr);
-    };
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
+    ON_CALL(mock_stack_acl_, acl_send_data_packet_br_edr(_, _))
+            .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
+              ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
+              osi_free(hdr);
+            });
+    ON_CALL(mock_stack_acl_, acl_send_data_packet_ble(_, _))
+            .WillByDefault([](const RawAddress& /*bd_addr*/, BT_HDR* hdr) {
+              ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);
+              osi_free(hdr);
+            });
 
     GetInterfaceToProfiles()->profileSpecific_HACK->GetHearingAidDeviceCount = []() { return 1; };
 
@@ -150,11 +152,11 @@ public:
   }
 
   MockBtmClientInterface mock_btm_client_interface_;
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 
   ~FakeBtStack() {
     reset_mock_btm_client_interface();
-    test::mock::stack_acl::acl_send_data_packet_br_edr = {};
-    test::mock::stack_acl::acl_send_data_packet_ble = {};
+    test::mock::stack_acl::SetInstance(nullptr);
     bluetooth::hci::testing::mock_controller_.reset();
   }
 };

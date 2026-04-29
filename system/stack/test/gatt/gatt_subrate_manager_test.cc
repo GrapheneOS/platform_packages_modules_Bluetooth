@@ -46,46 +46,49 @@ RawAddress test_addr_("C0:DE:C0:DE:00:00");
 class GattSubrateManagerTest : public ::testing::Test {
 protected:
 void SetUp() override {
-    bluetooth::hci::testing::mock_controller_ =
-            std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
-    bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
-    ON_CALL(*bluetooth::hci::testing::mock_controller_,
-        SupportsBleConnectionSubrating()).WillByDefault(Return(true));
-    test::mock::stack_acl::acl_peer_supports_ble_connection_subrating.body
-        = [](const RawAddress& /*bd_addr*/) { return true; };
-    test::mock::stack_acl::acl_peer_supports_ble_connection_subrating_host.body
-        = [](const RawAddress& /*bd_addr*/) { return true; };
-    test::mock::stack_acl::acl_link_is_disconnecting.body =
-        [](const RawAddress& /*bd_addr*/, tBT_TRANSPORT /*transport*/) { return false; };
-    test::mock::stack_l2cap_utils::l2cu_find_lcb_by_bd_addr.body
-        = [](const RawAddress& /*bd_addr*/, tBT_TRANSPORT /* transport */)
-            { return (tL2C_LCB*) malloc(sizeof(tL2C_LCB)); };
-    test::mock::stack_sdp_legacy::api_.SDP_CreateRecord = []() { return uint32_t(0x10000); };
-    test::mock::stack_sdp_legacy::api_.SDP_AddServiceClassIdList =
-            [](uint32_t /*handle*/, uint16_t /*num_services*/, uint16_t* /*p_service_uuids*/) {
-              return true;
-            };
-    test::mock::stack_sdp_legacy::api_.SDP_AddAttribute =
-            [](uint32_t /*handle*/, uint16_t /*attr_id*/, uint8_t /*attr_type*/,
-               uint32_t /*attr_len*/, uint8_t* /*p_val*/) { return true; };
-    test::mock::stack_sdp_legacy::api_.SDP_AddProtocolList =
-            [](uint32_t /*handle*/, uint16_t /*num_elem*/, tSDP_PROTOCOL_ELEM* /*p_elem_list*/) {
-              return true;
-            };
-    test::mock::stack_sdp_legacy::api_.SDP_AddUuidSequence =
-            [](uint32_t /*handle*/, uint16_t /*attr_id*/, uint16_t /*num_uuids*/,
-               uint16_t* /*p_uuids*/) { return true; };
-    gatt_init();
+  test::mock::stack_acl::SetInstance(&mock_stack_acl_);
+  bluetooth::hci::testing::mock_controller_ =
+          std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
+  bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+  ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsBleConnectionSubrating())
+          .WillByDefault(Return(true));
+  ON_CALL(mock_stack_acl_, acl_peer_supports_ble_connection_subrating(_))
+          .WillByDefault(Return(true));
+  ON_CALL(mock_stack_acl_, acl_peer_supports_ble_connection_subrating_host(_))
+          .WillByDefault(Return(true));
+  ON_CALL(mock_stack_acl_, acl_link_is_disconnecting(_, _)).WillByDefault(Return(false));
+  test::mock::stack_l2cap_utils::l2cu_find_lcb_by_bd_addr.body = [](const RawAddress& /*bd_addr*/,
+                                                                    tBT_TRANSPORT /* transport */) {
+    return (tL2C_LCB*)malloc(sizeof(tL2C_LCB));
+  };
+  test::mock::stack_sdp_legacy::api_.SDP_CreateRecord = []() { return uint32_t(0x10000); };
+  test::mock::stack_sdp_legacy::api_.SDP_AddServiceClassIdList =
+          [](uint32_t /*handle*/, uint16_t /*num_services*/, uint16_t* /*p_service_uuids*/) {
+            return true;
+          };
+  test::mock::stack_sdp_legacy::api_.SDP_AddAttribute =
+          [](uint32_t /*handle*/, uint16_t /*attr_id*/, uint8_t /*attr_type*/,
+             uint32_t /*attr_len*/, uint8_t* /*p_val*/) { return true; };
+  test::mock::stack_sdp_legacy::api_.SDP_AddProtocolList =
+          [](uint32_t /*handle*/, uint16_t /*num_elem*/, tSDP_PROTOCOL_ELEM* /*p_elem_list*/) {
+            return true;
+          };
+  test::mock::stack_sdp_legacy::api_.SDP_AddUuidSequence =
+          [](uint32_t /*handle*/, uint16_t /*attr_id*/, uint16_t /*num_uuids*/,
+             uint16_t* /*p_uuids*/) { return true; };
+  gatt_init();
   }
 
   void TearDown() override {
     bluetooth::hci::testing::mock_controller_.reset();
     test::mock::stack_sdp_legacy::api_ = {};
+    test::mock::stack_acl::SetInstance(nullptr);
     gatt_free();
   }
 
   AppId test_client_if_ = 10;
   testing::NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_stack_l2cap_interface_;
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 };
 
 /*
@@ -388,8 +391,7 @@ TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_NoUpdateNeeded) {
 
 TEST_F(GattSubrateManagerTest, RegisterSubrateConfig_AclDisconnecting) {
     // Setup: ACL link is disconnecting
-    test::mock::stack_acl::acl_link_is_disconnecting.body =
-        [](const RawAddress& /*bd_addr*/, tBT_TRANSPORT /*transport*/) { return true; };
+    ON_CALL(mock_stack_acl_, acl_link_is_disconnecting(_, _)).WillByDefault(Return(true));
 
     gatt_cb.subrate_info[test_addr_] =
         tGATT_SUBRATE_MGR_CB{.bda = test_addr_, .state = GATT_SUBRATE_SM_IDLE};

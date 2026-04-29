@@ -55,6 +55,7 @@ using ::testing::NiceMock;
 using namespace std::chrono_literals;
 using namespace bluetooth;
 using ::testing::_;
+using ::testing::AtLeast;
 using ::testing::Return;
 
 namespace {
@@ -68,6 +69,7 @@ class BtaDmTest : public BtaWithContextTest {
 protected:
   void SetUp() override {
     BtaWithContextTest::SetUp();
+    test::mock::stack_acl::SetInstance(&mock_stack_acl_);
     bluetooth::hci::testing::mock_controller_ =
             std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
     ON_CALL(*bluetooth::hci::testing::mock_controller_, LeRand)
@@ -86,7 +88,9 @@ protected:
     bluetooth::legacy::testing::bta_dm_deinit_cb();
     BtaWithContextTest::TearDown();
     bluetooth::hci::testing::mock_controller_.reset();
+    test::mock::stack_acl::SetInstance(nullptr);
   }
+  test::mock::stack_acl::MockStackAcl mock_stack_acl_;
 };
 
 class BtaDmCustomAlarmTest : public BtaDmTest {
@@ -118,8 +122,8 @@ TEST_F(BtaDmCustomAlarmTest, disable_no_acl_links) {
 
   bta_dm_cb.disabling = true;
 
+  EXPECT_CALL(mock_stack_acl_, btm_remove_acl(_, _)).Times(0);
   bta_dm_disable();  // Waiting for all ACL connections to drain
-  ASSERT_EQ(0, get_func_call_count("btm_remove_acl"));
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
 
   // Execute timer callback
@@ -133,7 +137,7 @@ TEST_F(BtaDmCustomAlarmTest, disable_no_acl_links) {
 TEST_F(BtaDmCustomAlarmTest, disable_first_pass_with_acl_links) {
   EXPECT_CALL(mock_l2cap_interface_, L2CA_SetIdleTimeoutByBdAddr(_, _, _)).Times(2);
 
-  test::mock::stack_acl::BTM_GetNumAclLinks.body = []() { return 1; };
+  ON_CALL(mock_stack_acl_, BTM_GetNumAclLinks()).WillByDefault(Return(1));
   bta_dm_cb.disabling = true;
   // ACL link is open
   bta_dm_cb.link_db.count = 1;
@@ -142,20 +146,18 @@ TEST_F(BtaDmCustomAlarmTest, disable_first_pass_with_acl_links) {
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
 
-  test::mock::stack_acl::BTM_GetNumAclLinks.body = []() { return 0; };
+  ON_CALL(mock_stack_acl_, BTM_GetNumAclLinks()).WillByDefault(Return(0));
   // First disable pass
   alarm_callback(this->alarm_data);
   ASSERT_EQ(1, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(1, get_func_call_count("BTIF_dm_disable"));
   ASSERT_TRUE(!bta_dm_cb.disabling);
-
-  test::mock::stack_acl::BTM_GetNumAclLinks = {};
 }
 
 TEST_F(BtaDmCustomAlarmTest, disable_second_pass_with_acl_links) {
   EXPECT_CALL(mock_l2cap_interface_, L2CA_SetIdleTimeoutByBdAddr(_, _, _)).Times(2);
 
-  test::mock::stack_acl::BTM_GetNumAclLinks.body = []() { return 1; };
+  ON_CALL(mock_stack_acl_, BTM_GetNumAclLinks()).WillByDefault(Return(1));
   bta_dm_cb.disabling = true;
   // ACL link is open
   bta_dm_cb.link_db.count = 1;
@@ -165,17 +167,17 @@ TEST_F(BtaDmCustomAlarmTest, disable_second_pass_with_acl_links) {
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
 
   // First disable pass
+  EXPECT_CALL(mock_stack_acl_, btm_remove_acl(_, _))
+          .Times(AtLeast(1))
+          .WillRepeatedly(Return(tBTM_STATUS::BTM_SUCCESS));
   alarm_callback(alarm_data);
   ASSERT_EQ(2, get_func_call_count("alarm_set_on_mloop"));
   ASSERT_EQ(0, get_func_call_count("BTIF_dm_disable"));
-  ASSERT_EQ(1, get_func_call_count("btm_remove_acl"));
 
   // Second disable pass
   alarm_callback(alarm_data);
   ASSERT_EQ(1, get_func_call_count("BTIF_dm_disable"));
   ASSERT_TRUE(!bta_dm_cb.disabling);
-
-  test::mock::stack_acl::BTM_GetNumAclLinks = {};
 }
 
 namespace {
