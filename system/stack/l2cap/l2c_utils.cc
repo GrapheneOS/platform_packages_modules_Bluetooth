@@ -3665,39 +3665,6 @@ bool l2cu_is_ccb_active(tL2C_CCB* p_ccb) { return p_ccb && p_ccb->in_use; }
 
 /*******************************************************************************
  *
- * Function         le_result_to_l2c_conn
- *
- * Description      Connvert an LE result code to L2C connection code.
- *
- * Returns          The converted L2C connection code.
- *
- ******************************************************************************/
-tL2CAP_CONN le_result_to_l2c_conn(tL2CAP_LE_RESULT_CODE result) {
-  tL2CAP_LE_RESULT_CODE code = (tL2CAP_LE_RESULT_CODE)result;
-  switch (code) {
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES:
-      return static_cast<tL2CAP_CONN>(code);
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS:
-    case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS:
-      return static_cast<tL2CAP_CONN>(L2CAP_CONN_LE_MASK | static_cast<uint16_t>(code));
-    default:
-      if (static_cast<uint16_t>(result) < L2CAP_CONN_LE_MASK) {
-        return static_cast<tL2CAP_CONN>(L2CAP_CONN_LE_MASK | static_cast<uint16_t>(code));
-      }
-      return tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR;
-  }
-}
-
-/*******************************************************************************
- *
  * Function         l2c_acl_flush
  *
  * Description      API functions call this function to flush data.
