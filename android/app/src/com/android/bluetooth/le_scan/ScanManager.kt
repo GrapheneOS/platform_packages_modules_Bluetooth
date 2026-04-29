@@ -460,8 +460,7 @@ constructor(
     }
 
     private fun stopScan(client: ScanClient) {
-        val header = "stopScan(): "
-        Log.d(TAG, "$header For $client")
+        Log.d(TAG, "stopScan($client)")
         val appDied = client.appDied
         val scannerId = client.scannerId
 
@@ -489,7 +488,6 @@ constructor(
             stopBatchScan(client)
         }
         if (appDied) {
-            Log.d(TAG, "${header}App died, unregister scannerId=$scannerId")
             scanController.unregisterScanner(scannerId)
         }
     }
