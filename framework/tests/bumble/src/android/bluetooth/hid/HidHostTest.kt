@@ -259,7 +259,7 @@ class HidHostTest {
             hasExtra(EXTRA_DEVICE, device),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
         )
-        restartSettingsApp()
+
         verifyIntentReceived(hasAction(ACTION_PAIRING_REQUEST), hasExtra(EXTRA_DEVICE, device))
         verifyIntentReceived(
             hasAction(ACTION_BOND_STATE_CHANGED),
@@ -732,7 +732,7 @@ class HidHostTest {
                 hasExtra(EXTRA_DEVICE, device),
                 hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
             )
-            restartSettingsApp()
+
             verifyIntentReceived(hasAction(ACTION_PAIRING_REQUEST), hasExtra(EXTRA_DEVICE, device))
             verifyIntentReceived(
                 hasAction(ACTION_BOND_STATE_CHANGED),
@@ -817,13 +817,6 @@ class HidHostTest {
             hasAction(BluetoothAdapter.ACTION_STATE_CHANGED),
             hasExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_ON),
         )
-    }
-
-    private fun restartSettingsApp() {
-        // Restart settings and system UI after ACL connection to avoid auto profile connection
-        // which leads test failure
-        Runtime.getRuntime().exec("am crash com.android.systemui").waitFor()
-        Runtime.getRuntime().exec("am crash com.android.settings").waitFor()
     }
 
     private fun removeBond(device: BluetoothDevice) {

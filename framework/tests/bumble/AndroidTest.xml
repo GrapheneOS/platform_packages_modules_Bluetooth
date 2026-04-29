@@ -51,10 +51,12 @@
         <option name="run-command" value="device_config set_sync_disabled_for_tests persistent" />
         <option name="run-command" value="setprop log.tag.bluetooth VERBOSE" />
         <option name="run-command" value="settings put global ble_scan_always_enabled 0" />
+        <option name="run-command" value="pm disable com.android.settings" />
         <option name="run-command" value="cmd bluetooth_manager disable" />
         <option name="run-command" value="cmd bluetooth_manager wait-for-state:STATE_OFF" />
         <option name="run-command" value="cmd bluetooth_manager enable" />
         <option name="run-command" value="cmd bluetooth_manager wait-for-state:STATE_ON" />
+        <option name="teardown-command" value="pm enable com.android.settings" />
     </target_preparer>
 
     <option name="test-tag" value="BumbleBluetoothTests" />

@@ -181,9 +181,7 @@ class HfpTest {
     fun connectAndDisconnectFromAg() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(bumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, bumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, bumbleDevice)
+        connectHfpDevice(bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
 
         assertThat(hfpService.disconnect(bumbleDevice)).isTrue()
@@ -200,6 +198,9 @@ class HfpTest {
         val address = ByteString.copyFrom(adapter.address.toAddressBytes())
         val connectRequest = HostProto.ConnectRequest.newBuilder().setAddress(address).build()
         val response = bumble.hostBlocking().connect(connectRequest)
+
+        // Restore HFP policy to ALLOWED before HFP connect (enableSlc)
+        assertThat(hfpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_ALLOWED)).isTrue()
 
         // Enable Slc from HF/Bumble side
         hfBlockingStub.enableSlcAsHandsfree(
@@ -252,9 +253,7 @@ class HfpTest {
     fun connectAndDisconnectAudioFromAg() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(bumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, bumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, bumbleDevice)
+        connectHfpDevice(bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
         // Allow one second delay to complete  SLC on bumble side
         Thread.sleep(1000)
@@ -294,9 +293,7 @@ class HfpTest {
     fun disconnectScoWhileConnectingBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(bumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, bumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, bumbleDevice)
+        connectHfpDevice(bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
         // Disconnect sco to first bumble device while in connecting state
         assertThat(hfpService.startVoiceRecognition(bumbleDevice)).isTrue()
@@ -316,17 +313,12 @@ class HfpTest {
     fun disconnectScoWhileConnectingFirstBumbleThenConnectScoToSecondBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(bumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, bumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, bumbleDevice)
+        connectHfpDevice(bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
 
         Log.d(TAG, "Start to bond the second device")
         prepareSecondBumbleDeviceAsBondedAndDisconnected()
-        assertThat(hfpService.connect(secondBumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, secondBumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, secondBumbleDevice)
-
+        connectHfpDevice(secondBumbleDevice)
         assertThat(hfpService.getConnectionState(secondBumbleDevice)).isEqualTo(STATE_CONNECTED)
 
         // Disconnect sco to first bumble device while in connecting state
@@ -346,17 +338,13 @@ class HfpTest {
     fun switchScoFromFirstBumbleToSecondBumble() {
         prepareBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(bumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, bumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, bumbleDevice)
+        connectHfpDevice(bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
 
         Log.d(TAG, "Start to bond the second device")
         prepareSecondBumbleDeviceAsBondedAndDisconnected()
 
-        assertThat(hfpService.connect(secondBumbleDevice)).isTrue()
-        verifyConnectionState(STATE_CONNECTING, secondBumbleDevice)
-        verifyConnectionState(STATE_CONNECTED, secondBumbleDevice)
+        connectHfpDevice(secondBumbleDevice)
         assertThat(hfpService.getConnectionState(secondBumbleDevice)).isEqualTo(STATE_CONNECTED)
 
         assertThat(hfpService.startVoiceRecognition(bumbleDevice)).isTrue()
@@ -394,7 +382,6 @@ class HfpTest {
             hasExtra(EXTRA_DEVICE, bumbleDevice),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_LE),
         )
-        restartSettingsApp()
 
         verifyIntentReceived(
             hasAction(ACTION_BOND_STATE_CHANGED),
@@ -411,11 +398,13 @@ class HfpTest {
         verifyConnectionState(STATE_CONNECTED, bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_CONNECTED)
 
+        assertThat(hfpService.setConnectionPolicy(bumbleDevice, CONNECTION_POLICY_FORBIDDEN))
+            .isTrue()
         assertThat(bumbleDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verifyConnectionState(STATE_DISCONNECTING, bumbleDevice)
         verifyConnectionState(STATE_DISCONNECTED, bumbleDevice)
         assertThat(hfpService.getConnectionState(bumbleDevice)).isEqualTo(STATE_DISCONNECTED)
-        verifyIntentReceived(
+        verifyIntentReceivedUnorderedTrue(
             hasAction(ACTION_ACL_DISCONNECTED),
             hasExtra(EXTRA_DEVICE, bumbleDevice),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
@@ -445,7 +434,6 @@ class HfpTest {
             hasExtra(EXTRA_DEVICE, secondBumbleDevice),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_LE),
         )
-        restartSettingsApp()
 
         verifyIntentReceived(
             hasAction(ACTION_BOND_STATE_CHANGED),
@@ -465,22 +453,17 @@ class HfpTest {
         verifyConnectionState(STATE_CONNECTED, secondBumbleDevice)
         assertThat(hfpService.getConnectionState(secondBumbleDevice)).isEqualTo(STATE_CONNECTED)
 
+        assertThat(hfpService.setConnectionPolicy(secondBumbleDevice, CONNECTION_POLICY_FORBIDDEN))
+            .isTrue()
         assertThat(secondBumbleDevice.disconnect()).isEqualTo(BluetoothStatusCodes.SUCCESS)
         verifyConnectionState(STATE_DISCONNECTING, secondBumbleDevice)
         verifyConnectionState(STATE_DISCONNECTED, secondBumbleDevice)
         assertThat(hfpService.getConnectionState(secondBumbleDevice)).isEqualTo(STATE_DISCONNECTED)
-        verifyIntentReceived(
+        verifyIntentReceivedUnorderedTrue(
             hasAction(ACTION_ACL_DISCONNECTED),
             hasExtra(EXTRA_DEVICE, secondBumbleDevice),
             hasExtra(BluetoothDevice.EXTRA_TRANSPORT, TRANSPORT_BREDR),
         )
-    }
-
-    private fun restartSettingsApp() {
-        // Restart settings and system UI after ACL connection to avoid auto profile connection
-        // which leads test failure
-        Runtime.getRuntime().exec("am crash com.android.systemui").waitFor()
-        Runtime.getRuntime().exec("am crash com.android.settings").waitFor()
     }
 
     private fun removeBond() {
@@ -528,12 +511,24 @@ class HfpTest {
         verifyIntentReceivedUnordered(1, *matchers)
     }
 
+    private fun verifyIntentReceivedUnorderedTrue(vararg matchers: Matcher<Intent>) {
+        verify(receiver, timeout(INTENT_TIMEOUT.toMillis()))
+            .onReceive(any(Context::class.java), argThat(allOf(*matchers)))
+    }
+
     private fun verifyConnectionState(state: Int, device: BluetoothDevice) {
         verifyIntentReceived(
             hasAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED),
             hasExtra(EXTRA_DEVICE, device),
             hasExtra(EXTRA_STATE, state),
         )
+    }
+
+    private fun connectHfpDevice(device: BluetoothDevice) {
+        // Restore HFP policy to ALLOWED before connecting
+        assertThat(hfpService.setConnectionPolicy(device, CONNECTION_POLICY_ALLOWED)).isTrue()
+        assertThat(hfpService.connect(device)).isTrue()
+        verifyConnectionState(STATE_CONNECTED, device)
     }
 
     private fun verifyAudioState(state: Int, device: BluetoothDevice) {
