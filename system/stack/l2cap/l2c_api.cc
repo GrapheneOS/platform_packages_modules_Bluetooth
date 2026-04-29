@@ -1506,7 +1506,9 @@ bool L2CA_SetLeGattTimeout(const RawAddress& rem_bda, uint16_t idle_tout) {
 
   p_lcb->p_fixed_ccbs[kAttCid - L2CAP_FIRST_FIXED_CHNL]->fixed_chnl_idle_tout = idle_tout;
   if (com_android_bluetooth_flags_le_acl_idle_timeout_fix()) {
-    p_lcb->with_active_local_clients = true;
+    if (p_lcb->IsLinkRoleCentral()) {
+      p_lcb->with_active_local_clients = true;
+    }
   }
 
   if (p_lcb->in_use && p_lcb->link_state == LST_CONNECTED && !p_lcb->ccb_queue.p_first_ccb) {
