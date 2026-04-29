@@ -20,3 +20,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "le_acl_idle_timeout_fix"
+    namespace: "bluetooth"
+    description: "Mark LE ACL links as active when GATT timeout is set or Central role is confirmed to ensure correct idle management."
+    bug: "507698810"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
