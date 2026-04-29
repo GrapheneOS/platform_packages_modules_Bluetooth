@@ -234,7 +234,7 @@ public class GattService extends ProfileService {
 
         Looper looper;
         if (Flags.gattThread()) {
-            mGattThread = new HandlerThread("BluetoothGatt");
+            mGattThread = new HandlerThread("bluetooth-gatt");
             mGattThread.start();
             mGattLooper = requireNonNullElseGet(gattLooper, mGattThread::getLooper);
             looper = mGattLooper;

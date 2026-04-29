@@ -131,7 +131,7 @@ constructor(
             }
         }
 
-    private val handlerThread = HandlerThread("BluetoothScanManager").apply { start() }
+    private val handlerThread = HandlerThread("bluetooth-scan").apply { start() }
     internal val handler = Handler(looperParam ?: handlerThread.looper)
     private val scanManager =
         scanManagerParam
