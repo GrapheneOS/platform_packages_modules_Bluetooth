@@ -88,7 +88,7 @@ class VolumeControlInputDescriptor {
         synchronized void broadcast(
                 String logAction, RemoteExceptionIgnoringConsumer<IAudioInputCallback> action) {
             final int itemCount = mCallbacks.beginBroadcast();
-            Log.d(TAG, "Broadcasting " + logAction + "() to " + itemCount + " receivers.");
+            Log.v(TAG, "Broadcasting " + logAction + "() to " + itemCount + " receivers.");
             for (int i = 0; i < itemCount; i++) {
                 action.accept(mCallbacks.getBroadcastItem(i));
             }

@@ -69,7 +69,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.device = getDevice(address);
         event.valueInt1 = state;
 
-        Log.d(TAG, "onConnectionStateChanged: " + event);
+        Log.v(TAG, "onConnectionStateChanged: " + event);
         messageFromNative(event);
     }
 
@@ -85,7 +85,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueBool1 = mute;
         event.valueBool2 = isAutonomous;
 
-        Log.d(TAG, "onVolumeStateChanged: " + event);
+        Log.v(TAG, "onVolumeStateChanged: " + event);
         messageFromNative(event);
     }
 
@@ -99,7 +99,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueBool1 = mute;
         event.valueBool2 = isAutonomous;
 
-        Log.d(TAG, "onGroupVolumeStateChanged: " + event);
+        Log.v(TAG, "onGroupVolumeStateChanged: " + event);
         messageFromNative(event);
     }
 
@@ -112,7 +112,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueInt2 = numOfExternalOutputs;
         event.valueInt3 = numOfExternalInputs;
 
-        Log.d(TAG, "onDeviceAvailable: " + event);
+        Log.v(TAG, "onDeviceAvailable: " + event);
         messageFromNative(event);
     }
 
@@ -124,7 +124,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueInt1 = externalOutputId;
         event.valueInt2 = offset;
 
-        Log.d(TAG, "onExtAudioOutVolumeOffsetChanged: " + event);
+        Log.v(TAG, "onExtAudioOutVolumeOffsetChanged: " + event);
         messageFromNative(event);
     }
 
@@ -136,7 +136,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueInt1 = externalOutputId;
         event.valueInt2 = location;
 
-        Log.d(TAG, "onExtAudioOutLocationChanged: " + event);
+        Log.v(TAG, "onExtAudioOutLocationChanged: " + event);
         messageFromNative(event);
     }
 
@@ -148,7 +148,7 @@ class VolumeControlNativeCallback extends NativeCallback {
         event.valueInt1 = externalOutputId;
         event.valueString1 = descr;
 
-        Log.d(TAG, "onExtAudioOutLocationChanged: " + event);
+        Log.v(TAG, "onExtAudioOutLocationChanged: " + event);
         messageFromNative(event);
     }
 

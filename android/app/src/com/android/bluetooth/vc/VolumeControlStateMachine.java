@@ -154,7 +154,7 @@ class VolumeControlStateMachine extends StateMachine {
                             processConnectionEvent(event.valueInt1);
                         }
                         default -> {
-                            Log.d(TAG, "Disconnected: forwarding stack event: " + event);
+                            Log.v(TAG, "Disconnected: forwarding stack event: " + event);
                             mService.handleStackEvent(event);
                         }
                     }
@@ -269,7 +269,7 @@ class VolumeControlStateMachine extends StateMachine {
                             deferMessage(message);
                         }
                         default -> {
-                            Log.d(TAG, "Connecting: forwarding stack event: " + event);
+                            Log.v(TAG, "Connecting: forwarding stack event: " + event);
                             mService.handleStackEvent(event);
                         }
                     }
@@ -378,7 +378,7 @@ class VolumeControlStateMachine extends StateMachine {
                             processConnectionEvent(event.valueInt1);
                         }
                         default -> {
-                            Log.d(TAG, "Disconnecting: forwarding stack event: " + event);
+                            Log.v(TAG, "Disconnecting: forwarding stack event: " + event);
                             mService.handleStackEvent(event);
                         }
                     }
@@ -409,7 +409,7 @@ class VolumeControlStateMachine extends StateMachine {
                 }
                 case STATE_CONNECTING -> {
                     if (mService.okToConnect(mDevice)) {
-                        Log.i(TAG, "Disconnecting interrupted: try to reconnect: " + mDevice);
+                        Log.d(TAG, "Disconnecting interrupted: try to reconnect: " + mDevice);
                         transitionTo(mConnecting);
                     } else {
                         // Reject the connection and stay in Disconnecting state
@@ -478,7 +478,7 @@ class VolumeControlStateMachine extends StateMachine {
                             processConnectionEvent(event.valueInt1);
                         }
                         default -> {
-                            Log.d(TAG, "Connected: forwarding stack event: " + event);
+                            Log.v(TAG, "Connected: forwarding stack event: " + event);
                             mService.handleStackEvent(event);
                         }
                     }
@@ -494,11 +494,11 @@ class VolumeControlStateMachine extends StateMachine {
         private void processConnectionEvent(int state) {
             switch (state) {
                 case STATE_DISCONNECTED -> {
-                    Log.i(TAG, "Disconnected from " + mDevice);
+                    Log.d(TAG, "Disconnected from " + mDevice);
                     transitionTo(mDisconnected);
                 }
                 case STATE_DISCONNECTING -> {
-                    Log.i(TAG, "Disconnecting from " + mDevice);
+                    Log.d(TAG, "Disconnecting from " + mDevice);
                     transitionTo(mDisconnecting);
                 }
                 default ->

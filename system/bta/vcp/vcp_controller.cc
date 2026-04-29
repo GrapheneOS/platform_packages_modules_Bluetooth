@@ -133,12 +133,12 @@ public:
     /* Opportunistic works only for direct connect,
      * but in fact this is background connect
      */
-    bluetooth::log::info(": {}", address);
+    bluetooth::log::debug(": {}", address);
     BTA_GATTC_Open(app_id_, address, BTM_BLE_OPPORTUNISTIC);
   }
 
   void Connect(const RawAddress& address) override {
-    bluetooth::log::info(": {}", address);
+    bluetooth::log::debug(": {}", address);
 
     auto device = volume_control_devices_.FindByAddress(address);
     if (!device) {
@@ -169,14 +169,14 @@ public:
   }
 
   void AddFromStorage(const RawAddress& address) {
-    bluetooth::log::info("{}", address);
+    bluetooth::log::debug("{}", address);
     volume_control_devices_.Add(address, false);
     StartOpportunisticConnect(address);
   }
 
   void OnGattConnected(tGATT_STATUS status, tCONN_ID connection_id, AppId /*app_id*/,
                        RawAddress address, tBT_TRANSPORT transport, uint16_t mtu) {
-    bluetooth::log::info("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", address,
+    bluetooth::log::debug("{}, conn_id=0x{:04x}, transport={}, status={}(0x{:02x})", address,
                          connection_id, bt_transport_text(transport), gatt_status_text(status),
                          status);
 
@@ -235,7 +235,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("{} status: {}", address, success);
+    bluetooth::log::debug("{} status: {}", address, success);
 
     if (device->HasHandles()) {
       device->EnqueueInitialRequests(app_id_, chrc_read_callback_static, OnGattWriteCccStatic);
@@ -252,7 +252,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("address={}", device->address);
+    bluetooth::log::debug("address={}", device->address);
     if (device->known_service_handles_ == false) {
       bluetooth::log::info("Device already is waiting for new services");
       return;
@@ -344,7 +344,7 @@ public:
     }
 
     if (status != GATT_SUCCESS) {
-      bluetooth::log::info("status=0x{:02x}", static_cast<int>(status));
+      bluetooth::log::debug("status=0x{:02x}", static_cast<int>(status));
       if (status == GATT_DATABASE_OUT_OF_SYNC) {
         bluetooth::log::info("Database out of sync for {}", device->address);
         ClearDeviceInformationAndStartSearch(device);
@@ -410,7 +410,7 @@ public:
   }
 
   void OnNotificationEvent(tCONN_ID conn_id, uint16_t handle, uint16_t len, uint8_t* value) {
-    bluetooth::log::info("connection_id={:#x}, handle={:#x}", conn_id, handle);
+    bluetooth::log::debug("connection_id={:#x}, handle={:#x}", conn_id, handle);
     OnCharacteristicValueChanged(conn_id, GATT_SUCCESS, handle, len, value, nullptr, true);
   }
 
@@ -515,7 +515,7 @@ public:
                          device->volume, device->mute, device->change_counter);
 
     if (!device->IsReady()) {
-      bluetooth::log::info("Device: {} is not ready yet.", device->address);
+      bluetooth::log::debug("Device: {} is not ready yet.", device->address);
       return;
     }
 
@@ -590,7 +590,7 @@ public:
                                    uint8_t* value) {
     device->flags = *value;
 
-    bluetooth::log::info("{}, flags {:#x}", device->address, device->flags);
+    bluetooth::log::debug("{}, flags {:#x}", device->address, device->flags);
   }
 
   void OnExtAudioOutStateChanged(VolumeControllerDevice* device, VolumeOffset* offset, uint16_t len,
@@ -605,11 +605,11 @@ public:
     STREAM_TO_UINT8(offset->change_counter, pp);
 
     bluetooth::log::verbose("{}, len:{}", device->address, base::HexEncode(value, len));
-    bluetooth::log::info("{} id={:#x} offset: {:#x} counter: {:#x}", device->address, offset->id,
+    bluetooth::log::debug("{} id={:#x} offset: {:#x} counter: {:#x}", device->address, offset->id,
                          offset->offset, offset->change_counter);
 
     if (!device->IsReady()) {
-      bluetooth::log::info("Device: {} is not ready yet.", device->address);
+      bluetooth::log::debug("Device: {} is not ready yet.", device->address);
       return;
     }
 
@@ -627,11 +627,11 @@ public:
     STREAM_TO_UINT32(offset->location, pp);
 
     bluetooth::log::verbose("{}, data :{}", device->address, base::HexEncode(value, len));
-    bluetooth::log::info("{} id={:#x}, location={:#x}", device->address, offset->id,
+    bluetooth::log::debug("{} id={:#x}, location={:#x}", device->address, offset->id,
                          offset->location);
 
     if (!device->IsReady()) {
-      bluetooth::log::info("Device: {} is not ready yet.", device->address);
+      bluetooth::log::debug("Device: {} is not ready yet.", device->address);
       return;
     }
 
@@ -674,7 +674,7 @@ public:
     STREAM_TO_UINT8(input->change_counter, pp);
 
     bluetooth::log::verbose("{}, data:{}", device->address, base::HexEncode(value, len));
-    bluetooth::log::info(
+    bluetooth::log::debug(
             "{} id={:#x} gain_setting={:#x}, mute={:#x}, mode={:#x}, change_counter={}",
             device->address, input->id, input->gain_setting, input->mute, input->gain_mode,
             input->change_counter);
@@ -701,7 +701,7 @@ public:
 
     input->type = static_cast<VolumeInputType>(*value);
 
-    bluetooth::log::info("{}, id={:#x} type={}", device->address, input->id, input->type);
+    bluetooth::log::debug("{}, id={:#x} type={}", device->address, input->id, input->type);
 
     if (!device->IsReady()) {
       return;
@@ -725,7 +725,7 @@ public:
 
     input->status = static_cast<VolumeInputStatus>(*value);
 
-    bluetooth::log::info("{}, id={:#x} status {}", device->address, input->id, input->status);
+    bluetooth::log::debug("{}, id={:#x} status {}", device->address, input->id, input->status);
 
     if (!device->IsReady()) {
       return;
@@ -744,7 +744,7 @@ public:
       input->description = description;
     }
 
-    bluetooth::log::info("{}, id={:#x}, descriptor: {}", device->address, input->id,
+    bluetooth::log::debug("{}, id={:#x}, descriptor: {}", device->address, input->id,
                          input->description);
 
     if (!device->IsReady()) {
@@ -764,7 +764,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("{}, Input Control Point write response handle {:#x}, status {:#x}",
+    bluetooth::log::debug("{}, Input Control Point write response handle {:#x}, status {:#x}",
                          device->address, handle, status);
     if (status == GATT_SUCCESS) {
       return;
@@ -800,10 +800,9 @@ public:
     STREAM_TO_INT8(input->gain_settings.max, pp);
 
     bluetooth::log::verbose("{}, len:{}", device->address, base::HexEncode(value, len));
-    bluetooth::log::info("{}, id={:#x} gain unit {:#x} gain min {:#x} gain max {:#x}",
+    bluetooth::log::debug("{}, id={:#x} gain unit {:#x} gain min {:#x} gain max {:#x}",
                          device->address, input->id, input->gain_settings.unit,
                          input->gain_settings.min, input->gain_settings.max);
-
     if (!device->IsReady()) {
       return;
     }
@@ -822,7 +821,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("Offset Control Point write response handle{:#x} status: {:#x}", handle,
+    bluetooth::log::debug("Offset Control Point write response handle {:#x} status: {:#x}", handle,
                          static_cast<int>(status));
 
     /* TODO Design callback API to notify about changes */
@@ -838,10 +837,10 @@ public:
       offset->description = description;
     }
 
-    bluetooth::log::info("{}, {}", device->address, description);
+    bluetooth::log::debug("{}, {}", device->address, description);
 
     if (!device->IsReady()) {
-      bluetooth::log::info("Device: {} is not ready yet.", device->address);
+      bluetooth::log::debug("Device: {} is not ready yet.", device->address);
       return;
     }
 
@@ -870,7 +869,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("Successfully registered on ccc: 0x{:04x}, device: {}", handle,
+    bluetooth::log::debug("Successfully registered on ccc: 0x{:04x}, device: {}", handle,
                          device->address);
 
     verify_device_ready(device, handle);
@@ -893,7 +892,7 @@ public:
   }
 
   void Disconnect(const RawAddress& address) override {
-    bluetooth::log::info("{}", address);
+    bluetooth::log::debug("{}", address);
 
     VolumeControllerDevice* device = volume_control_devices_.FindByAddress(address);
     if (!device) {
@@ -908,7 +907,7 @@ public:
   }
 
   void Remove(const RawAddress& address) override {
-    bluetooth::log::info("{}", address);
+    bluetooth::log::debug("{}", address);
 
     /* Removes all registrations for connection. */
     BTA_GATTC_CancelOpen(app_id_, address, true);
@@ -934,7 +933,7 @@ public:
       return;
     }
 
-    bluetooth::log::info("{}", remote_bda);
+    bluetooth::log::debug("{}", remote_bda);
 
     bool notify = device->IsReady() || device->connecting_actively;
     device_cleanup_helper(device, notify);
@@ -1119,7 +1118,7 @@ public:
   }
 
   void StartQueueOperation(void) {
-    bluetooth::log::info("");
+    bluetooth::log::debug("");
     if (ongoing_operations_.empty()) {
       return;
     }
@@ -1515,7 +1514,7 @@ public:
   }
 
   void CleanUp() {
-    bluetooth::log::info("");
+    bluetooth::log::debug("");
     volume_control_devices_.Disconnect(app_id_);
     volume_control_devices_.Clear();
     ongoing_operations_.clear();

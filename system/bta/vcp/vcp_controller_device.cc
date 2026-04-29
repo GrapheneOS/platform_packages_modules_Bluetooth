@@ -69,7 +69,7 @@ void VolumeControllerDevice::DeregisterNotifications(AppId app_id) {
 }
 
 void VolumeControllerDevice::Disconnect(AppId app_id) {
-  log::info("{}", address);
+  log::debug("{}", address);
 
   if (IsConnected()) {
     DeregisterNotifications(app_id);

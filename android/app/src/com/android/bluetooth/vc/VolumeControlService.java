@@ -367,7 +367,7 @@ public class VolumeControlService extends ConnectableProfile {
             Log.i(TAG, " There is no offset service for device: " + device);
             return false;
         }
-        Log.i(TAG, " Offset service available for device: " + device);
+        Log.d(TAG, " Offset service available for device: " + device);
         return true;
     }
 
@@ -432,7 +432,7 @@ public class VolumeControlService extends ConnectableProfile {
 
             setGroupVolume(groupId, volume);
         } else {
-            Log.i(TAG, "Setting individual device volume");
+            Log.v(TAG, "Setting individual device volume");
             int streamType = getCurrentStreamType();
             mDeviceVolumeCache
                     .computeIfAbsent(device, k -> new ConcurrentHashMap<>())
@@ -457,11 +457,11 @@ public class VolumeControlService extends ConnectableProfile {
                             + ", new volume: "
                             + volume);
             if (isStreamMute) {
-                Log.i(TAG, "Mute the device " + device);
+                Log.v(TAG, "Mute the device " + device);
                 mute(device);
             }
             if (!isStreamMute && (volume > 0)) {
-                Log.i(TAG, "Unmute the device " + device);
+                Log.v(TAG, "Unmute the device " + device);
                 unmute(device);
             }
         }
@@ -518,11 +518,11 @@ public class VolumeControlService extends ConnectableProfile {
                             + ", new volume: "
                             + volume);
             if (isStreamMute) {
-                Log.i(TAG, "Mute the group " + groupId);
+                Log.v(TAG, "Mute the group " + groupId);
                 muteGroup(groupId);
             }
             if (!isStreamMute && (volume > 0)) {
-                Log.i(TAG, "Unmute the group " + groupId);
+                Log.v(TAG, "Unmute the group " + groupId);
                 unmuteGroup(groupId);
             }
         } else {
@@ -544,7 +544,7 @@ public class VolumeControlService extends ConnectableProfile {
             if (volume != null) {
                 return volume;
             }
-            Log.d(TAG, "No group volume available");
+            Log.v(TAG, "No group volume available");
             for (BluetoothDevice device : getGroupDevices(groupId)) {
                 volume =
                         mDeviceVolumeCache
@@ -680,7 +680,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     void notifyNewCallbackOfKnownVolumeInfo(IBluetoothVolumeControlCallback callback) {
-        Log.d(TAG, "notifyNewCallbackOfKnownVolumeInfo");
+        Log.v(TAG, "notifyNewCallbackOfKnownVolumeInfo");
 
         // notify volume offset
         for (Map.Entry<BluetoothDevice, VolumeControlOffsetDescriptor> entry :
@@ -693,7 +693,7 @@ public class VolumeControlService extends ConnectableProfile {
                 int location = descriptor.getLocation(id);
                 String description = descriptor.getDescription(id);
 
-                Log.d(
+                Log.v(
                         TAG,
                         "notifyNewCallbackOfKnownVolumeInfo,"
                                 + (" device: " + device)
@@ -722,7 +722,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     void registerCallback(IBluetoothVolumeControlCallback callback) {
-        Log.d(TAG, "registerCallback: " + callback);
+        Log.v(TAG, "registerCallback: " + callback);
 
         synchronized (mCallbacks) {
             /* Here we keep all the user callbacks */
@@ -733,7 +733,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     void unregisterCallback(IBluetoothVolumeControlCallback callback) {
-        Log.d(TAG, "unregisterCallback: " + callback);
+        Log.v(TAG, "unregisterCallback: " + callback);
 
         synchronized (mCallbacks) {
             mCallbacks.unregister(callback);
@@ -741,7 +741,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     void notifyNewRegisteredCallback(IBluetoothVolumeControlCallback callback) {
-        Log.d(TAG, "notifyNewRegisteredCallback: " + callback);
+        Log.v(TAG, "notifyNewRegisteredCallback: " + callback);
         notifyNewCallbackOfKnownVolumeInfo(callback);
     }
 
@@ -760,10 +760,10 @@ public class VolumeControlService extends ConnectableProfile {
         // If group volume has already changed, the new group member should set it
         int volume = getDeviceVolume(device);
         if (volume != VOLUME_CONTROL_UNKNOWN_VOLUME) {
-            Log.i(TAG, "Setting device/group volume:" + volume + " to the device:" + device);
+            Log.d(TAG, "Setting device/group volume:" + volume + " to the device:" + device);
             setDeviceVolume(device, volume, false);
             Boolean isDeviceMuted = getMute(device);
-            Log.i(TAG, "Setting mute:" + isDeviceMuted + " to " + device);
+            Log.v(TAG, "Setting mute:" + isDeviceMuted + " to " + device);
             if (isDeviceMuted) {
                 mute(device);
             } else {
@@ -774,7 +774,7 @@ public class VolumeControlService extends ConnectableProfile {
 
     private void updateCacheByAutonomousChange(
             int groupId, int volume, boolean mute, boolean showInUI) {
-        Log.d(
+        Log.i(
                 TAG,
                 "updateGroupAutonomousChange: "
                         + ("groupId: " + groupId)
@@ -810,7 +810,7 @@ public class VolumeControlService extends ConnectableProfile {
 
     private void updateAudioSystem(int groupId, boolean showInUI) {
         int streamType = getCurrentStreamType();
-        Log.d(
+        Log.v(
                 TAG,
                 "updateAudioSystem: "
                         + ("groupId: " + groupId)
@@ -889,10 +889,10 @@ public class VolumeControlService extends ConnectableProfile {
             broadcastActive = leAudio.get().isBroadcastActive();
         }
         if (!value || !broadcastActive) {
-            Log.d(TAG, "Set mIgnoreSetVolumeFromAF: " + value);
+            Log.v(TAG, "Set mIgnoreSetVolumeFromAF: " + value);
             mIgnoreSetVolumeFromAF = value;
         } else {
-            Log.d(TAG, "Skip mIgnoreSetVolumeFromAF set as local broadcast is active");
+            Log.v(TAG, "Skip mIgnoreSetVolumeFromAF set as local broadcast is active");
         }
     }
 
@@ -928,7 +928,7 @@ public class VolumeControlService extends ConnectableProfile {
              */
             if (((flags & VOLUME_FLAGS_PERSISTED_USER_SET_VOLUME_MASK) == 0x01)
                     && (getConnectedDevices(groupId).size() == 1)) {
-                Log.i(TAG, "Setting device: " + device + " volume: " + volume + " to the system");
+                Log.d(TAG, "Setting device: " + device + " volume: " + volume + " to the system");
                 // Ignore volume from AF because persisted volume was used
                 updateIgnoreSetVolumeFromAFFlag(true);
                 updateCacheByAutonomousChange(groupId, volume, mute, /* showInUI */ false);
@@ -936,7 +936,7 @@ public class VolumeControlService extends ConnectableProfile {
                 // Reset flag is used
                 int deviceVolume = getDeviceVolume(device);
                 if (deviceVolume != VOLUME_CONTROL_UNKNOWN_VOLUME) {
-                    Log.i(
+                    Log.d(
                             TAG,
                             "Setting device/group volume: "
                                     + deviceVolume
@@ -944,7 +944,7 @@ public class VolumeControlService extends ConnectableProfile {
                                     + device);
                     setDeviceVolume(device, deviceVolume, false);
                     Boolean isDeviceMuted = getMute(device);
-                    Log.i(TAG, "Setting mute:" + isDeviceMuted + " to " + device);
+                    Log.d(TAG, "Setting mute:" + isDeviceMuted + " to " + device);
                     if (isDeviceMuted) {
                         mute(device);
                     } else {
@@ -955,7 +955,7 @@ public class VolumeControlService extends ConnectableProfile {
                         updateIgnoreSetVolumeFromAFFlag(true);
                     }
                 } else {
-                    Log.i(TAG, "Waiting for volume from AF to set to the device: " + device);
+                    Log.d(TAG, "Waiting for volume from AF to set to the device: " + device);
                     if (getConnectedDevices(groupId).size() == 1) {
                         // Clear ignore flag as volume from AF is needed
                         updateIgnoreSetVolumeFromAFFlag(false);
@@ -1090,13 +1090,13 @@ public class VolumeControlService extends ConnectableProfile {
             int numberOfExternalOutputs,
             int numberOfExternalInputs) {
         mGroupIds.put(device, groupId);
-        Log.d(TAG, "handleDeviceAvailable: mGroupIds: " + mGroupIds);
+        Log.v(TAG, "handleDeviceAvailable: mGroupIds: " + mGroupIds);
         handleExternalOutputs(device, numberOfExternalOutputs);
         handleExternalInputs(device, numberOfExternalInputs);
     }
 
     void handleDeviceExtAudioOffsetChanged(BluetoothDevice device, int id, int value) {
-        Log.d(TAG, " device: " + device + " offset_id: " + id + " value: " + value);
+        Log.v(TAG, " device: " + device + " offset_id: " + id + " value: " + value);
         VolumeControlOffsetDescriptor offsets = mAudioOffsets.get(device);
         if (offsets == null) {
             Log.e(TAG, " Offsets not found for device: " + device);
@@ -1118,7 +1118,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     void handleDeviceExtAudioLocationChanged(BluetoothDevice device, int id, int location) {
-        Log.d(TAG, " device: " + device + " offset_id: " + id + " location: " + location);
+        Log.v(TAG, " device: " + device + " offset_id: " + id + " location: " + location);
 
         VolumeControlOffsetDescriptor offsets = mAudioOffsets.get(device);
         if (offsets == null) {
@@ -1144,7 +1144,7 @@ public class VolumeControlService extends ConnectableProfile {
 
     void handleDeviceExtAudioDescriptionChanged(
             BluetoothDevice device, int id, String description) {
-        Log.d(TAG, " device: " + device + " offset_id: " + id + " description: " + description);
+        Log.v(TAG, " device: " + device + " offset_id: " + id + " description: " + description);
 
         VolumeControlOffsetDescriptor offsets = mAudioOffsets.get(device);
         if (offsets == null) {
@@ -1189,7 +1189,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onStateChanged(id, gainSetting, mute, gainMode);
     }
 
@@ -1202,7 +1202,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onSetGainSettingFailed(id);
     }
 
@@ -1215,7 +1215,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onSetMuteFailed(id);
     }
 
@@ -1228,7 +1228,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onSetGainModeFailed(id);
     }
 
@@ -1252,7 +1252,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onStatusChanged(id, status);
     }
 
@@ -1270,7 +1270,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.setType(id, type);
     }
 
@@ -1295,7 +1295,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onDescriptionChanged(id, description, isWritable);
     }
 
@@ -1316,7 +1316,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, logInfo);
+        Log.v(TAG, logInfo);
         input.onGainSettingsPropertiesChanged(id, unit, min, max);
     }
 
@@ -1325,7 +1325,7 @@ public class VolumeControlService extends ConnectableProfile {
             Log.e(TAG, "Event ignored, service not available: " + stackEvent);
             return;
         }
-        Log.d(TAG, "handleStackEvent: " + stackEvent);
+        Log.v(TAG, "handleStackEvent: " + stackEvent);
 
         if (stackEvent.type == VolumeControlStackEvent.EVENT_TYPE_VOLUME_STATE_CHANGED) {
             handleVolumeControlChanged(
@@ -1412,7 +1412,7 @@ public class VolumeControlService extends ConnectableProfile {
                 return sm;
             }
 
-            Log.d(TAG, "Creating a new state machine for " + device);
+            Log.v(TAG, "Creating a new state machine for " + device);
             sm =
                     new VolumeControlStateMachine(
                             this, device, mNativeInterface, mStateMachinesLooper);
@@ -1458,7 +1458,7 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     private void removeDeviceData(BluetoothDevice device) {
-        Log.d(TAG, "Remove data for device: " + device);
+        Log.v(TAG, "Remove data for device: " + device);
 
         int groupId = getGroupId(device);
 
@@ -1473,7 +1473,7 @@ public class VolumeControlService extends ConnectableProfile {
             return;
         }
 
-        Log.d(TAG, "Remove group data for id: " + groupId);
+        Log.v(TAG, "Remove group data for id: " + groupId);
         mGroupVolumeCache.remove(groupId);
         mGroupMuteCache.remove(groupId);
     }
@@ -1486,7 +1486,7 @@ public class VolumeControlService extends ConnectableProfile {
     /** Remove state machine if the bonding for a device is removed */
     @VisibleForTesting
     void bondStateChanged(BluetoothDevice device, int bondState) {
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+        Log.v(TAG, "Bond state changed for device: " + device + " state: " + bondState);
         // Remove state machine if the bonding for a device is removed
         if (bondState != BOND_NONE) {
             return;
@@ -1549,7 +1549,7 @@ public class VolumeControlService extends ConnectableProfile {
         if (toState == STATE_DISCONNECTED
                 && getAdapterService().getBondState(device) == BOND_NONE) {
             synchronized (this) { // TODO: Why do we need synchronized here ?
-                Log.d(TAG, device + " is unbond. Remove state machine");
+                Log.v(TAG, device + " is unbond. Remove state machine");
                 removeStateMachine(device);
                 removeDeviceData(device);
             }
