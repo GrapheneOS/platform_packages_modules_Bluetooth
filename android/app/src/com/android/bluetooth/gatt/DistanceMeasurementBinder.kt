@@ -74,8 +74,8 @@ class DistanceMeasurementBinder(
     ): List<DistanceMeasurementMethod> {
         val method = "getSupportedDistanceMeasurementMethods"
         val manager = getManagerEnforceConnectAndPrivileged(source, method) ?: return emptyList()
-        return manager.runOnDistanceMeasurementThreadAndWaitForResult {
-            manager.getSupportedDistanceMeasurementMethods()
+        return manager.postSync(emptyList<DistanceMeasurementMethod>()) { m ->
+            m.getSupportedDistanceMeasurementMethods()
         }
     }
 
@@ -113,9 +113,9 @@ class DistanceMeasurementBinder(
         }
         context.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null)
 
-        return manager.runOnDistanceMeasurementThreadAndWaitForResult {
-            manager.stopDistanceMeasurement(uuid.uuid, device, method, false)
-        } ?: BluetoothStatusCodes.ERROR_UNKNOWN
+        return manager.postSync(BluetoothStatusCodes.ERROR_UNKNOWN) { m ->
+            m.stopDistanceMeasurement(uuid.uuid, device, method, false)
+        }
     }
 
     override fun getChannelSoundingMaxSupportedSecurityLevel(
@@ -127,9 +127,9 @@ class DistanceMeasurementBinder(
             getManagerEnforceConnectAndPrivileged(source, method)
                 ?: return ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN
 
-        return manager.runOnDistanceMeasurementThreadAndWaitForResult {
-            manager.getChannelSoundingMaxSupportedSecurityLevel(remoteDevice)
-        } ?: ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN
+        return manager.postSync(ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN) { m ->
+            m.getChannelSoundingMaxSupportedSecurityLevel(remoteDevice)
+        }
     }
 
     override fun getLocalChannelSoundingMaxSupportedSecurityLevel(source: AttributionSource): Int {
@@ -138,20 +138,17 @@ class DistanceMeasurementBinder(
             getManagerEnforceConnectAndPrivileged(source, method)
                 ?: return ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN
 
-        return manager.runOnDistanceMeasurementThreadAndWaitForResult {
-            manager.getLocalChannelSoundingMaxSupportedSecurityLevel()
-        } ?: ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN
+        return manager.postSync(ChannelSoundingParams.CS_SECURITY_LEVEL_UNKNOWN) { m ->
+            m.getLocalChannelSoundingMaxSupportedSecurityLevel()
+        }
     }
 
     override fun getChannelSoundingSupportedSecurityLevels(source: AttributionSource): IntArray {
         val method = "getChannelSoundingSupportedSecurityLevels"
         val manager = getManagerEnforceConnectAndPrivileged(source, method) ?: return IntArray(0)
 
-        val result =
-            manager.runOnDistanceMeasurementThreadAndWaitForResult {
-                manager.getChannelSoundingSupportedSecurityLevels()
-            } ?: return IntArray(0)
-
-        return result.stream().mapToInt { i -> i }.toArray()
+        return manager
+            .postSync(emptySet()) { m -> m.getChannelSoundingSupportedSecurityLevels() }
+            .toIntArray()
     }
 }

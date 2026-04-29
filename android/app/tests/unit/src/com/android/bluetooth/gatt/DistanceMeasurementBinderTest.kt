@@ -24,16 +24,17 @@ import android.os.ParcelUuid
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
-import com.android.bluetooth.gatt.DistanceMeasurementManager.GetResultTask
 import com.android.bluetooth.getTestDevice
 import com.android.tests.bluetooth.MockitoRule
 import java.util.UUID
+import java.util.function.Function
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -62,12 +63,12 @@ class DistanceMeasurementBinderTest {
         doReturn(emptyList<DistanceMeasurementMethod>())
             .whenever(distanceMeasurementManager)
             .getSupportedDistanceMeasurementMethods()
-        doAnswer { invocationOnMock ->
-                val task = invocationOnMock.getArgument<GetResultTask<*>>(0)
-                task.result
+        doAnswer { inv ->
+                inv.getArgument<Function<DistanceMeasurementManager, Any>>(1)
+                    .apply(distanceMeasurementManager)
             }
             .whenever(distanceMeasurementManager)
-            .runOnDistanceMeasurementThreadAndWaitForResult(any<GetResultTask<*>>())
+            .postSync(anyOrNull(), any<Function<DistanceMeasurementManager, Any>>())
         doAnswer { invocation ->
                 (invocation.getArgument(0) as Runnable).run()
                 null

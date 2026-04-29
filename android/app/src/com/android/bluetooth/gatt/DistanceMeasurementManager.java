@@ -53,8 +53,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 /** Manages distance measurement operations and interacts with Gabeldorsche stack. */
 public class DistanceMeasurementManager {
@@ -674,38 +676,31 @@ public class DistanceMeasurementManager {
         }
     }
 
-    interface GetResultTask<T> {
-        T getResult();
-    }
-
     void postOnDistanceMeasurementThread(Runnable r) {
         mHandler.post(r);
     }
 
-    <T> T runOnDistanceMeasurementThreadAndWaitForResult(GetResultTask<T> task) throws Throwable {
-        if (!mHandler.getLooper().isCurrentThread()) {
-            CompletableFuture<T> result = new CompletableFuture<>();
-            mHandler.post(
-                    () -> {
-                        try {
-                            result.complete(task.getResult());
-                        } catch (RuntimeException e) {
-                            result.completeExceptionally(e);
-                        }
-                    });
-
-            try {
-                return result.get(THREAD_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException | TimeoutException e) {
-                Log.w(TAG, "Exception happened", e);
-            } catch (ExecutionException e) {
-                // Propagate exception to the caller
-                throw e.getCause();
-            }
-            return null;
-        } else {
-            return task.getResult();
+    <T> T postSync(T defaultValue, Function<DistanceMeasurementManager, T> function) {
+        if (mHandler.getLooper().isCurrentThread()) {
+            return function.apply(this);
         }
+
+        var task = new FutureTask<>(() -> function.apply(this));
+        mHandler.post(task);
+
+        try {
+            return task.get(THREAD_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | InterruptedException e) {
+            Log.w(TAG, "Exception happened", e);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                // Propagate Exception to the caller (like UnsupportedOperationException)
+                throw cause;
+            }
+            // This should never happen
+            throw new RuntimeException("Unexpected checked exception", e);
+        }
+        return defaultValue;
     }
 
     private void forceRunSyncOnDistanceMeasurementThread(Runnable r) {
