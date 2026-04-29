@@ -12,6 +12,16 @@ flag {
 }
 
 flag {
+    name: "any_empty_filter_means_unfiltered"
+    namespace: "bluetooth"
+    description: "A scan is treated as unfiltered if any single filter in the list is empty"
+    bug: "507764599"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "support_native_pa_callback"
     namespace: "bluetooth"
     description: "Support native pa callback"
