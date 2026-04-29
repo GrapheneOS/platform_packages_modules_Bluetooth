@@ -594,17 +594,12 @@ constructor(
         }
     }
 
-    // Check if a scan record matches a specific filters.
-    @VisibleForTesting
-    fun matchesFilters(client: ScanClient, scanResult: ScanResult) =
-        matchesFilters(client, scanResult, null)
-
-    // Check if a scan record matches a specific filters or original address
+    // Check if a scan record matches a specific filters or original address (defaults to `null`)
     @VisibleForTesting
     fun matchesFilters(
         client: ScanClient,
         scanResult: ScanResult,
-        originalAddress: String?,
+        originalAddress: String? = null,
     ): Boolean {
         val settings = client.settings
         if (scanResult.rssi < settings.rssiThreshold) {
@@ -615,8 +610,7 @@ constructor(
             return true
         }
         for (filter in client.filters) {
-            // Need to check the filter matches, and the original address without changing the
-            // API
+            // Need to check the filter matches, and the originalAddress without changing the API
             if (filter.matches(scanResult)) {
                 return true
             }
