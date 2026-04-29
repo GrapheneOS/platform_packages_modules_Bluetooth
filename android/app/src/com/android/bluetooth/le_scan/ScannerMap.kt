@@ -138,18 +138,11 @@ class ScannerMap(
         }
     }
 
-    fun remove(id: Int) = removeBy("id=$id") { it.scannerId == id }
-
-    private fun removeBy(removalContext: String, predicate: (ScannerApp) -> Boolean) {
-        Log.d(TAG, "remove(): By $removalContext")
-        val iterator = apps.iterator()
-        while (iterator.hasNext()) {
-            val app = iterator.next()
-            if (predicate(app)) {
-                app.cleanup()
-                iterator.remove()
-                break
-            }
+    fun remove(scannerId: Int) {
+        val app = apps.find { it.scannerId == scannerId }
+        if (app != null) {
+            app.cleanup()
+            apps.remove(app)
         }
     }
 

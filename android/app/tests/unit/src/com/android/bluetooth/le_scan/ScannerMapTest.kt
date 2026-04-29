@@ -88,14 +88,23 @@ class ScannerMapTest {
     }
 
     @Test
-    fun removeById() {
-        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
-        app.scannerId = SCANNER_ID
+    fun removeByScannerId_verifiesCleanup() {
+        val app1 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        app1.scannerId = SCANNER_ID
 
         assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
 
+        val app2 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val scannerId2 = SCANNER_ID + 1
+        app2.scannerId = scannerId2
+
         scannerMap.remove(SCANNER_ID)
+
         assertThat(scannerMap.getById(SCANNER_ID)).isNull()
+        // This ensures ScannerApp#cleanup was called
+        assertThat(app1.appScanStats.isRegistered).isFalse()
+
+        assertThat(scannerMap.getById(scannerId2)).isNotNull()
     }
 
     @Test
