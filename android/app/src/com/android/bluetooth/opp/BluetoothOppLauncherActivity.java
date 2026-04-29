@@ -180,72 +180,66 @@ public class BluetoothOppLauncherActivity extends Activity {
                 final String mimeType = intent.getType();
                 final ArrayList<Uri> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
                 final List<Uri> permittedUris;
-                if (mimeType != null && uris != null) {
-                    Log.v(
-                            TAG,
-                            "Get ACTION_SHARE_MULTIPLE intent: uris "
-                                    + uris
-                                    + "\n Type= "
-                                    + mimeType);
-                    if (Flags.oppCheckContentUriPermissions()) {
-                        permittedUris =
-                                uris.stream()
-                                        .filter(this::checkCallerAndSelfContentUriPermission)
-                                        .collect(toList());
-                        if (permittedUris.isEmpty()) {
-                            Log.w(TAG, "Sender has no permissions to access any uris in " + uris);
-                            finish();
-                            return;
-                        } else if (!permittedUris.equals(uris)) {
-                            List<Uri> blockedUris =
-                                    uris.stream()
-                                            .filter(not(permittedUris::contains))
-                                            .collect(toList());
-                            Log.w(
-                                    TAG,
-                                    "Sender has partial permissions to uris. "
-                                            + "Permitted uris: "
-                                            + permittedUris
-                                            + ", "
-                                            + "Blocked uris: "
-                                            + blockedUris
-                                            + ". "
-                                            + "Proceeding only with permitted uris.");
-                        } else {
-                            Log.v(TAG, "Sender has permissions to all uris in " + uris);
-                        }
-                    } else {
-                        permittedUris = uris;
-                        Log.v(TAG, "Did not check sender permissions to uris in " + uris);
-                    }
-                    new Thread(
-                                    () -> {
-                                        try {
-                                            BluetoothOppManager.getInstance(
-                                                            BluetoothOppLauncherActivity.this)
-                                                    .saveSendingFileInfo(
-                                                            mimeType,
-                                                            permittedUris,
-                                                            false /* isHandover */,
-                                                            true /* fromExternal */);
-                                            BluetoothOppUtility.grantPermissionToNearbyComponent(
-                                                    BluetoothOppLauncherActivity.this, uris);
-                                            // Done getting file info..Launch device picker
-                                            // and finish this activity
-                                            launchDevicePicker();
-                                            finish();
-                                        } catch (IllegalArgumentException exception) {
-                                            showToast(exception.getMessage());
-                                            finish();
-                                        }
-                                    })
-                            .start();
-                    return;
-                } else {
+                if (mimeType == null || uris == null) {
                     Log.e(TAG, "type is null; or sending files URIs are null");
                     finish();
                     return;
                 }
+                Log.v(
+                        TAG,
+                        "Get ACTION_SHARE_MULTIPLE intent: uris " + uris + "\n Type= " + mimeType);
+                if (!Flags.oppCheckContentUriPermissions()) {
+                    permittedUris = uris;
+                    Log.v(TAG, "Did not check sender permissions to uris in " + uris);
+                } else {
+                    permittedUris =
+                            uris.stream()
+                                    .filter(this::checkCallerAndSelfContentUriPermission)
+                                    .collect(toList());
+                    if (permittedUris.isEmpty()) {
+                        Log.w(TAG, "Sender has no permissions to access any uris in " + uris);
+                        finish();
+                        return;
+                    }
+                    if (permittedUris.equals(uris)) {
+                        Log.v(TAG, "Sender has permissions to all uris in " + uris);
+                    } else {
+                        List<Uri> blockedUris =
+                                uris.stream()
+                                        .filter(not(permittedUris::contains))
+                                        .collect(toList());
+                        Log.w(
+                                TAG,
+                                "Sender has partial permissions to uris. "
+                                        + ("Permitted uris: " + permittedUris)
+                                        + ", "
+                                        + ("Blocked uris: " + blockedUris)
+                                        + ". Proceeding only with permitted uris.");
+                    }
+                }
+                new Thread(
+                                () -> {
+                                    try {
+                                        BluetoothOppManager.getInstance(
+                                                        BluetoothOppLauncherActivity.this)
+                                                .saveSendingFileInfo(
+                                                        mimeType,
+                                                        permittedUris,
+                                                        false /* isHandover */,
+                                                        true /* fromExternal */);
+                                        BluetoothOppUtility.grantPermissionToNearbyComponent(
+                                                BluetoothOppLauncherActivity.this, uris);
+                                        // Done getting file info..Launch device picker
+                                        // and finish this activity
+                                        launchDevicePicker();
+                                        finish();
+                                    } catch (IllegalArgumentException exception) {
+                                        showToast(exception.getMessage());
+                                        finish();
+                                    }
+                                })
+                        .start();
+                return;
             }
         } else if (action.equals(Constants.ACTION_OPEN)) {
             Uri uri = getIntent().getData();

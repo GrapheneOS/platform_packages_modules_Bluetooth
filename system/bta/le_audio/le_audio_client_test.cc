@@ -1310,144 +1310,143 @@ protected:
                               return cis_conn_hdl == info.stream_handle;
                             });
 
-                    if (iter == stream_conf->stream_params.source.stream_config.stream_map.end()) {
-                      stream_conf->stream_params.source.stream_config.stream_map.emplace_back(
-                              stream_map_info(ase.cis_conn_hdl,
-                                              *core_config.audio_channel_allocation, true));
-
-                      stream_conf->stream_params.source.num_of_devices++;
-                      stream_conf->stream_params.source.num_of_channels +=
-                              ase.codec_config.channel_count_per_iso_stream;
-                      stream_conf->stream_params.source.audio_channel_allocation |=
-                              *core_config.audio_channel_allocation;
-                      stream_conf->stream_params.source.stream_config.peer_delay_ms = 44;
-
-                      if (stream_conf->stream_params.source.stream_config.sampling_frequency_hz ==
-                          0) {
-                        stream_conf->stream_params.source.stream_config.sampling_frequency_hz =
-                                core_config.GetSamplingFrequencyHz();
-                      } else {
-                        log::assert_that(stream_conf->stream_params.source.stream_config
-                                                         .sampling_frequency_hz ==
-                                                 core_config.GetSamplingFrequencyHz(),
-                                         "StartStream: sample freq mismatch: {}!={}",
-                                         stream_conf->stream_params.source.stream_config
-                                                 .sampling_frequency_hz,
-                                         core_config.GetSamplingFrequencyHz());
-                      }
-
-                      if (stream_conf->stream_params.source.stream_config.octets_per_codec_frame ==
-                          0) {
-                        stream_conf->stream_params.source.stream_config.octets_per_codec_frame =
-                                *core_config.octets_per_codec_frame;
-                      } else {
-                        log::assert_that(stream_conf->stream_params.source.stream_config
-                                                         .octets_per_codec_frame ==
-                                                 *core_config.octets_per_codec_frame,
-                                         "StartStream: octets per frame mismatch: {}!={}",
-                                         stream_conf->stream_params.source.stream_config
-                                                 .octets_per_codec_frame,
-                                         *core_config.octets_per_codec_frame);
-                      }
-
-                      if (stream_conf->stream_params.source.stream_config
-                                  .codec_frames_blocks_per_sdu == 0) {
-                        stream_conf->stream_params.source.stream_config
-                                .codec_frames_blocks_per_sdu =
-                                *core_config.codec_frames_blocks_per_sdu;
-                        stream_conf->stream_params.source.stream_config.frame_duration_us =
-                                core_config.GetFrameDurationUs();
-                      } else {
-                        log::assert_that(stream_conf->stream_params.source.stream_config
-                                                         .codec_frames_blocks_per_sdu ==
-                                                 *core_config.codec_frames_blocks_per_sdu,
-                                         "StartStream: codec_frames_blocks_per_sdu: {}!={}",
-                                         stream_conf->stream_params.source.stream_config
-                                                 .codec_frames_blocks_per_sdu,
-                                         *core_config.codec_frames_blocks_per_sdu);
-                      }
-
-                      log::info(
-                              "StartStream: Added Source Stream Configuration. CIS Connection "
-                              "Handle: {}, Audio Channel Allocation: {}, Source Number "
-                              "Of Devices: {}, Source Number Of Channels: {}",
-                              ase.cis_conn_hdl, *core_config.audio_channel_allocation,
-                              stream_conf->stream_params.source.num_of_devices,
-                              stream_conf->stream_params.source.num_of_channels);
+                    if (iter != stream_conf->stream_params.source.stream_config.stream_map.end()) {
+                      continue;
                     }
-                  } else {
-                    auto iter = std::find_if(
-                            stream_conf->stream_params.sink.stream_config.stream_map.begin(),
-                            stream_conf->stream_params.sink.stream_config.stream_map.end(),
-                            [cis_conn_hdl](auto& info) {
-                              return cis_conn_hdl == info.stream_handle;
-                            });
+                    stream_conf->stream_params.source.stream_config.stream_map.emplace_back(
+                            stream_map_info(ase.cis_conn_hdl, *core_config.audio_channel_allocation,
+                                            true));
 
-                    if (iter == stream_conf->stream_params.sink.stream_config.stream_map.end()) {
-                      stream_conf->stream_params.sink.stream_config.stream_map.emplace_back(
-                              stream_map_info(ase.cis_conn_hdl,
-                                              *core_config.audio_channel_allocation, true));
+                    stream_conf->stream_params.source.num_of_devices++;
+                    stream_conf->stream_params.source.num_of_channels +=
+                            ase.codec_config.channel_count_per_iso_stream;
+                    stream_conf->stream_params.source.audio_channel_allocation |=
+                            *core_config.audio_channel_allocation;
+                    stream_conf->stream_params.source.stream_config.peer_delay_ms = 44;
 
-                      stream_conf->stream_params.sink.num_of_devices++;
-                      stream_conf->stream_params.sink.num_of_channels +=
-                              ase.codec_config.channel_count_per_iso_stream;
-                      stream_conf->stream_params.sink.audio_channel_allocation |=
-                              *core_config.audio_channel_allocation;
-                      stream_conf->stream_params.sink.stream_config.peer_delay_ms = 44;
-
-                      if (stream_conf->stream_params.sink.stream_config.sampling_frequency_hz ==
-                          0) {
-                        stream_conf->stream_params.sink.stream_config.sampling_frequency_hz =
-                                core_config.GetSamplingFrequencyHz();
-                      } else {
-                        log::assert_that(
-                                stream_conf->stream_params.sink.stream_config
-                                                .sampling_frequency_hz ==
-                                        core_config.GetSamplingFrequencyHz(),
-                                "StartStream: sample freq mismatch: {}!={}",
-                                stream_conf->stream_params.sink.stream_config.sampling_frequency_hz,
-                                core_config.GetSamplingFrequencyHz());
-                      }
-
-                      if (stream_conf->stream_params.sink.stream_config.octets_per_codec_frame ==
-                          0) {
-                        stream_conf->stream_params.sink.stream_config.octets_per_codec_frame =
-                                *core_config.octets_per_codec_frame;
-                      } else {
-                        log::assert_that(stream_conf->stream_params.sink.stream_config
-                                                         .octets_per_codec_frame ==
-                                                 *core_config.octets_per_codec_frame,
-                                         "StartStream: octets per frame mismatch: {}!={}",
-                                         stream_conf->stream_params.sink.stream_config
-                                                 .octets_per_codec_frame,
-                                         *core_config.octets_per_codec_frame);
-                      }
-
-                      if (stream_conf->stream_params.sink.stream_config
-                                  .codec_frames_blocks_per_sdu == 0) {
-                        stream_conf->stream_params.sink.stream_config.codec_frames_blocks_per_sdu =
-                                *core_config.codec_frames_blocks_per_sdu;
-                        stream_conf->stream_params.sink.stream_config.frame_duration_us =
-                                core_config.GetFrameDurationUs();
-                      } else {
-                        log::assert_that(stream_conf->stream_params.sink.stream_config
-                                                         .codec_frames_blocks_per_sdu ==
-                                                 *core_config.codec_frames_blocks_per_sdu,
-                                         "StartStream: codec_frames_blocks_per_sdu: {}!={}",
-                                         stream_conf->stream_params.sink.stream_config
-                                                 .codec_frames_blocks_per_sdu,
-                                         *core_config.codec_frames_blocks_per_sdu);
-                      }
-
-                      log::info(
-                              "StartStream: Added Sink Stream Configuration. CIS Connection "
-                              "Handle: {}, Audio Channel Allocation: {}, Sink Number Of "
-                              "Devices: {}, Sink Number Of Channels: {}",
-                              ase.cis_conn_hdl, *core_config.audio_channel_allocation,
-                              stream_conf->stream_params.sink.num_of_devices,
-                              stream_conf->stream_params.sink.num_of_channels);
+                    if (stream_conf->stream_params.source.stream_config.sampling_frequency_hz ==
+                        0) {
+                      stream_conf->stream_params.source.stream_config.sampling_frequency_hz =
+                              core_config.GetSamplingFrequencyHz();
+                    } else {
+                      log::assert_that(
+                              stream_conf->stream_params.source.stream_config
+                                              .sampling_frequency_hz ==
+                                      core_config.GetSamplingFrequencyHz(),
+                              "StartStream: sample freq mismatch: {}!={}",
+                              stream_conf->stream_params.source.stream_config.sampling_frequency_hz,
+                              core_config.GetSamplingFrequencyHz());
                     }
+
+                    if (stream_conf->stream_params.source.stream_config.octets_per_codec_frame ==
+                        0) {
+                      stream_conf->stream_params.source.stream_config.octets_per_codec_frame =
+                              *core_config.octets_per_codec_frame;
+                    } else {
+                      log::assert_that(stream_conf->stream_params.source.stream_config
+                                                       .octets_per_codec_frame ==
+                                               *core_config.octets_per_codec_frame,
+                                       "StartStream: octets per frame mismatch: {}!={}",
+                                       stream_conf->stream_params.source.stream_config
+                                               .octets_per_codec_frame,
+                                       *core_config.octets_per_codec_frame);
+                    }
+
+                    if (stream_conf->stream_params.source.stream_config
+                                .codec_frames_blocks_per_sdu == 0) {
+                      stream_conf->stream_params.source.stream_config.codec_frames_blocks_per_sdu =
+                              *core_config.codec_frames_blocks_per_sdu;
+                      stream_conf->stream_params.source.stream_config.frame_duration_us =
+                              core_config.GetFrameDurationUs();
+                    } else {
+                      log::assert_that(stream_conf->stream_params.source.stream_config
+                                                       .codec_frames_blocks_per_sdu ==
+                                               *core_config.codec_frames_blocks_per_sdu,
+                                       "StartStream: codec_frames_blocks_per_sdu: {}!={}",
+                                       stream_conf->stream_params.source.stream_config
+                                               .codec_frames_blocks_per_sdu,
+                                       *core_config.codec_frames_blocks_per_sdu);
+                    }
+
+                    log::info(
+                            "StartStream: Added Source Stream Configuration. CIS Connection "
+                            "Handle: {}, Audio Channel Allocation: {}, Source "
+                            "Number Of Devices: {}, Source Number Of Channels: {}",
+                            ase.cis_conn_hdl, *core_config.audio_channel_allocation,
+                            stream_conf->stream_params.source.num_of_devices,
+                            stream_conf->stream_params.source.num_of_channels);
+                    continue;
+                  }  // if (ase.direction ==
+                     // bluetooth::le_audio::types::kLeAudioDirectionSource) {
+
+                  auto iter = std::find_if(
+                          stream_conf->stream_params.sink.stream_config.stream_map.begin(),
+                          stream_conf->stream_params.sink.stream_config.stream_map.end(),
+                          [cis_conn_hdl](auto& info) {
+                            return cis_conn_hdl == info.stream_handle;
+                          });
+
+                  if (iter != stream_conf->stream_params.sink.stream_config.stream_map.end()) {
+                    continue;
                   }
+                  stream_conf->stream_params.sink.stream_config.stream_map.emplace_back(
+                          stream_map_info(ase.cis_conn_hdl, *core_config.audio_channel_allocation,
+                                          true));
+
+                  stream_conf->stream_params.sink.num_of_devices++;
+                  stream_conf->stream_params.sink.num_of_channels +=
+                          ase.codec_config.channel_count_per_iso_stream;
+                  stream_conf->stream_params.sink.audio_channel_allocation |=
+                          *core_config.audio_channel_allocation;
+                  stream_conf->stream_params.sink.stream_config.peer_delay_ms = 44;
+
+                  if (stream_conf->stream_params.sink.stream_config.sampling_frequency_hz == 0) {
+                    stream_conf->stream_params.sink.stream_config.sampling_frequency_hz =
+                            core_config.GetSamplingFrequencyHz();
+                  } else {
+                    log::assert_that(
+                            stream_conf->stream_params.sink.stream_config.sampling_frequency_hz ==
+                                    core_config.GetSamplingFrequencyHz(),
+                            "StartStream: sample freq mismatch: {}!={}",
+                            stream_conf->stream_params.sink.stream_config.sampling_frequency_hz,
+                            core_config.GetSamplingFrequencyHz());
+                  }
+
+                  if (stream_conf->stream_params.sink.stream_config.octets_per_codec_frame == 0) {
+                    stream_conf->stream_params.sink.stream_config.octets_per_codec_frame =
+                            *core_config.octets_per_codec_frame;
+                  } else {
+                    log::assert_that(
+                            stream_conf->stream_params.sink.stream_config.octets_per_codec_frame ==
+                                    *core_config.octets_per_codec_frame,
+                            "StartStream: octets per frame mismatch: {}!={}",
+                            stream_conf->stream_params.sink.stream_config.octets_per_codec_frame,
+                            *core_config.octets_per_codec_frame);
+                  }
+
+                  if (stream_conf->stream_params.sink.stream_config.codec_frames_blocks_per_sdu ==
+                      0) {
+                    stream_conf->stream_params.sink.stream_config.codec_frames_blocks_per_sdu =
+                            *core_config.codec_frames_blocks_per_sdu;
+                    stream_conf->stream_params.sink.stream_config.frame_duration_us =
+                            core_config.GetFrameDurationUs();
+                  } else {
+                    log::assert_that(stream_conf->stream_params.sink.stream_config
+                                                     .codec_frames_blocks_per_sdu ==
+                                             *core_config.codec_frames_blocks_per_sdu,
+                                     "StartStream: codec_frames_blocks_per_sdu: {}!={}",
+                                     stream_conf->stream_params.sink.stream_config
+                                             .codec_frames_blocks_per_sdu,
+                                     *core_config.codec_frames_blocks_per_sdu);
+                  }
+
+                  log::info(
+                          "StartStream: Added Sink Stream Configuration. CIS Connection "
+                          "Handle: {}, Audio Channel Allocation: {}, Sink Number Of "
+                          "Devices: {}, Sink Number Of Channels: {}",
+                          ase.cis_conn_hdl, *core_config.audio_channel_allocation,
+                          stream_conf->stream_params.sink.num_of_devices,
+                          stream_conf->stream_params.sink.num_of_channels);
                 }
                 group->SetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
                 /* Assume CIG is created */

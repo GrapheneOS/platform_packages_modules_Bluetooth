@@ -2275,182 +2275,161 @@ public class BluetoothMapContentObserver {
                              */
                             if (contact == null) {
                                 listChanged = true;
-                                /*
-                                 * New contact - added to conversation and
-                                 * tracked here
-                                 */
-                                if (mMapEventReportVersion != BluetoothMapUtils.MAP_EVENT_REPORT_V10
-                                        && mMapEventReportVersion
-                                                != BluetoothMapUtils.MAP_EVENT_REPORT_V11) {
-                                    Event evt;
-                                    String name = c.getString(cInfo.mContactColName);
-                                    String displayName = c.getString(cInfo.mContactColNickname);
-                                    String presenceStatus =
-                                            c.getString(cInfo.mContactColPresenceText);
-                                    int presenceState = c.getInt(cInfo.mContactColPresenceState);
-                                    long lastActivity = c.getLong(cInfo.mContactColLastActive);
-                                    int chatState = c.getInt(cInfo.mContactColChatState);
-                                    int priority = c.getInt(cInfo.mContactColPriority);
-                                    String btUid = c.getString(cInfo.mContactColBtUid);
-
-                                    // Get Conversation information for
-                                    // event
-                                    //                                        Uri convoUri = Uri
-                                    //
-                                    // .parse(mAccount.mBase_uri
-                                    //                                                        +
-                                    // "/"
-                                    //                                                        +
-                                    // BluetoothMapContract
-                                    // .TABLE_CONVERSATION);
-                                    //                                        String whereClause
-                                    // = "contacts._id = "
-                                    //                                                + convoId;
-                                    //                                        Cursor cConvo =
-                                    // mProviderClient
-                                    //
-                                    // .query(convoUri,
-                                    //
-                                    // BluetoothMapContract
-                                    // .BT_CONVERSATION_PROJECTION,
-                                    //
-                                    // whereClause, null, null);
-                                    // TODO: will move out of the loop when merged with CB's
-                                    // changes make sure to look up col index out side loop
-                                    String convoName = null;
-                                    //                                        if (cConvo != null
-                                    //                                                &&
-                                    // cConvo.moveToFirst()) {
-                                    //                                            convoName =
-                                    // cConvo
-                                    //
-                                    // .getString(cConvo
-                                    //
-                                    //  .getColumnIndex
-                                    // (BluetoothMapContract.ConvoContactColumns.NAME));
-                                    //                                        }
-
-                                    contact =
-                                            new BluetoothMapConvoContactElement(
-                                                    uci,
-                                                    name,
-                                                    displayName,
-                                                    presenceStatus,
-                                                    presenceState,
-                                                    lastActivity,
-                                                    chatState,
-                                                    priority,
-                                                    btUid);
-
-                                    contactList.put(uci, contact);
-
-                                    evt =
-                                            new Event(
-                                                    EVENT_TYPE_CONVERSATION,
-                                                    uci,
-                                                    mAccount.getType(),
-                                                    name,
-                                                    String.valueOf(priority),
-                                                    BluetoothMapUtils.getDateTimeString(
-                                                            lastActivity),
-                                                    convoId,
-                                                    convoName,
-                                                    presenceState,
-                                                    presenceStatus,
-                                                    chatState);
-
-                                    sendEvent(evt);
+                                // New contact - added to conversation and tracked here
+                                if (mMapEventReportVersion == BluetoothMapUtils.MAP_EVENT_REPORT_V10
+                                        || mMapEventReportVersion
+                                                == BluetoothMapUtils.MAP_EVENT_REPORT_V11) {
+                                    continue;
                                 }
+                                Event evt;
+                                String name = c.getString(cInfo.mContactColName);
+                                String displayName = c.getString(cInfo.mContactColNickname);
+                                String presenceStatus = c.getString(cInfo.mContactColPresenceText);
+                                int presenceState = c.getInt(cInfo.mContactColPresenceState);
+                                long lastActivity = c.getLong(cInfo.mContactColLastActive);
+                                int chatState = c.getInt(cInfo.mContactColChatState);
+                                int priority = c.getInt(cInfo.mContactColPriority);
+                                String btUid = c.getString(cInfo.mContactColBtUid);
 
-                            } else {
-                                // Not new - compare updated content
-                                //                                    Uri convoUri = Uri
+                                // Get Conversation information for
+                                // event
+                                //                                        Uri convoUri = Uri
                                 //
                                 // .parse(mAccount.mBase_uri
-                                //                                                    + "/"
-                                //                                                    +
-                                // BluetoothMapContract.TABLE_CONVERSATION);
-                                // TODO: Should be changed to own provider interface name
-                                //                                    String whereClause =
-                                // "contacts._id = "
-                                //                                            + convoId;
-                                //                                    Cursor cConvo =
+                                //                                                        +
+                                // "/"
+                                //                                                        +
+                                // BluetoothMapContract
+                                // .TABLE_CONVERSATION);
+                                //                                        String whereClause
+                                // = "contacts._id = "
+                                //                                                + convoId;
+                                //                                        Cursor cConvo =
                                 // mProviderClient
-                                //                                            .query(convoUri,
+                                //
+                                // .query(convoUri,
                                 //
                                 // BluetoothMapContract
                                 // .BT_CONVERSATION_PROJECTION,
                                 //
                                 // whereClause, null, null);
-                                //                                    // TODO: will move out of
-                                // the loop when merged with CB's
-                                //                                    // changes make sure to
-                                // look up col index out side loop
+                                // TODO: will move out of the loop when merged with CB's
+                                // changes make sure to look up col index out side loop
                                 String convoName = null;
-                                //                                    if (cConvo != null &&
+                                //                                        if (cConvo != null
+                                //                                                &&
                                 // cConvo.moveToFirst()) {
-                                //                                        convoName = cConvo
+                                //                                            convoName =
+                                // cConvo
                                 //
                                 // .getString(cConvo
                                 //
-                                // .getColumnIndex(BluetoothMapContract
-                                // .ConvoContactColumns.NAME));
-                                //                                    }
+                                //  .getColumnIndex
+                                // (BluetoothMapContract.ConvoContactColumns.NAME));
+                                //                                        }
 
-                                // Check if presence is updated
-                                int presenceState = c.getInt(cInfo.mContactColPresenceState);
-                                String presenceStatus = c.getString(cInfo.mContactColPresenceText);
-                                String currentPresenceStatus = contact.getPresenceStatus();
-                                if (contact.getPresenceAvailability() != presenceState
-                                        || !Objects.equals(currentPresenceStatus, presenceStatus)) {
-                                    long lastOnline = c.getLong(cInfo.mContactColLastOnline);
-                                    contact.setPresenceAvailability(presenceState);
-                                    contact.setLastActivity(lastOnline);
-                                    if (currentPresenceStatus != null
-                                            && !currentPresenceStatus.equals(presenceStatus)) {
-                                        contact.setPresenceStatus(presenceStatus);
-                                    }
-                                    Event evt =
-                                            new Event(
-                                                    EVENT_TYPE_PRESENCE,
-                                                    uci,
-                                                    mAccount.getType(),
-                                                    contact.getName(),
-                                                    String.valueOf(contact.getPriority()),
-                                                    BluetoothMapUtils.getDateTimeString(lastOnline),
-                                                    convoId,
-                                                    convoName,
-                                                    presenceState,
-                                                    presenceStatus,
-                                                    0);
-                                    sendEvent(evt);
-                                }
+                                contact =
+                                        new BluetoothMapConvoContactElement(
+                                                uci,
+                                                name,
+                                                displayName,
+                                                presenceStatus,
+                                                presenceState,
+                                                lastActivity,
+                                                chatState,
+                                                priority,
+                                                btUid);
 
-                                // Check if chat state is updated
-                                int chatState = c.getInt(cInfo.mContactColChatState);
-                                if (contact.getChatState() != chatState) {
-                                    // Get DB timestamp
-                                    long lastActivity = c.getLong(cInfo.mContactColLastActive);
-                                    contact.setLastActivity(lastActivity);
-                                    contact.setChatState(chatState);
-                                    Event evt =
-                                            new Event(
-                                                    EVENT_TYPE_CHAT_STATE,
-                                                    uci,
-                                                    mAccount.getType(),
-                                                    contact.getName(),
-                                                    String.valueOf(contact.getPriority()),
-                                                    BluetoothMapUtils.getDateTimeString(
-                                                            lastActivity),
-                                                    convoId,
-                                                    convoName,
-                                                    0,
-                                                    null,
-                                                    chatState);
-                                    sendEvent(evt);
-                                }
                                 contactList.put(uci, contact);
+
+                                evt =
+                                        new Event(
+                                                EVENT_TYPE_CONVERSATION,
+                                                uci,
+                                                mAccount.getType(),
+                                                name,
+                                                String.valueOf(priority),
+                                                BluetoothMapUtils.getDateTimeString(lastActivity),
+                                                convoId,
+                                                convoName,
+                                                presenceState,
+                                                presenceStatus,
+                                                chatState);
+
+                                sendEvent(evt);
+
+                                continue;
+                            } // if (contact == null)
+
+                            // Not new - compare updated content
+                            //  Uri convoUri = Uri.parse(mAccount.mBase_uri + "/" +
+                            //                 BluetoothMapContract.TABLE_CONVERSATION);
+                            // // TODO: Should be changed to own provider interface name
+                            //  String whereClause = "contacts._id = " + convoId;
+                            //  Cursor cConvo = mProviderClient.query(convoUri,
+                            //                  BluetoothMapContract.BT_CONVERSATION_PROJECTION,
+                            //                  whereClause, null, null);
+                            // // TODO: will move out of the loop when merged with CB's
+                            // // changes make sure to look up col index out side loop
+                            String convoName = null;
+                            //  if (cConvo != null && cConvo.moveToFirst()) {
+                            //      convoName = cConvo.getString(
+                            //          cConvo.getColumnIndex(
+                            //              BluetoothMapContract.ConvoContactColumns.NAME));
+                            //  }
+
+                            // Check if presence is updated
+                            int presenceState = c.getInt(cInfo.mContactColPresenceState);
+                            String presenceStatus = c.getString(cInfo.mContactColPresenceText);
+                            String currentPresenceStatus = contact.getPresenceStatus();
+                            if (contact.getPresenceAvailability() != presenceState
+                                    || !Objects.equals(currentPresenceStatus, presenceStatus)) {
+                                long lastOnline = c.getLong(cInfo.mContactColLastOnline);
+                                contact.setPresenceAvailability(presenceState);
+                                contact.setLastActivity(lastOnline);
+                                if (currentPresenceStatus != null
+                                        && !currentPresenceStatus.equals(presenceStatus)) {
+                                    contact.setPresenceStatus(presenceStatus);
+                                }
+                                Event evt =
+                                        new Event(
+                                                EVENT_TYPE_PRESENCE,
+                                                uci,
+                                                mAccount.getType(),
+                                                contact.getName(),
+                                                String.valueOf(contact.getPriority()),
+                                                BluetoothMapUtils.getDateTimeString(lastOnline),
+                                                convoId,
+                                                convoName,
+                                                presenceState,
+                                                presenceStatus,
+                                                0);
+                                sendEvent(evt);
                             }
+
+                            // Check if chat state is updated
+                            int chatState = c.getInt(cInfo.mContactColChatState);
+                            if (contact.getChatState() != chatState) {
+                                // Get DB timestamp
+                                long lastActivity = c.getLong(cInfo.mContactColLastActive);
+                                contact.setLastActivity(lastActivity);
+                                contact.setChatState(chatState);
+                                Event evt =
+                                        new Event(
+                                                EVENT_TYPE_CHAT_STATE,
+                                                uci,
+                                                mAccount.getType(),
+                                                contact.getName(),
+                                                String.valueOf(contact.getPriority()),
+                                                BluetoothMapUtils.getDateTimeString(lastActivity),
+                                                convoId,
+                                                convoName,
+                                                0,
+                                                null,
+                                                chatState);
+                                sendEvent(evt);
+                            }
+                            contactList.put(uci, contact);
                         } while (c.moveToNext());
                     }
                     if (getContactList().size() > 0) {
