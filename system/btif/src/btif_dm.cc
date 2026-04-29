@@ -1228,6 +1228,10 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
 
   if (p_auth_cmpl->success) {
     pairing_cb.is_le_to_bredr_ctkd = p_auth_cmpl->is_ctkd;  // Update the flag for LE to BR/EDR CTKD
+    if (p_auth_cmpl->is_ctkd) {
+      // As we are doing LE to BREDR CTKD here, we need to set the bond type to persistent.
+      pairing_cb.bond_type = BOND_TYPE_PERSISTENT;
+    }
     btm_set_bond_type_dev(bd_addr, pairing_cb.bond_type);
     if (p_auth_cmpl->key_present) {
       if ((p_auth_cmpl->key_type < HCI_LKEY_TYPE_DEBUG_COMB) ||

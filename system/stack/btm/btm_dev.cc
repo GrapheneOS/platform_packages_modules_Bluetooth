@@ -577,7 +577,10 @@ void btm_consolidate_dev(BtmDevice* p_target) {
     p_target->sec_rec.sec_flags |= temp_dev.sec_rec.sec_flags;
 
     p_target->sec_rec.bredr_sc_enc_reason = temp_dev.sec_rec.bredr_sc_enc_reason;
-    p_target->sec_rec.bond_type = temp_dev.sec_rec.bond_type;
+    if (temp_dev.sec_rec.is_bonded(BT_TRANSPORT_BR_EDR)) {
+      // bond_type is only valid for BR/EDR bond.
+      p_target->sec_rec.bond_type = temp_dev.sec_rec.bond_type;
+    }
 
     /* remove the combined record */
     wipe_secrets_and_remove(p_device);
