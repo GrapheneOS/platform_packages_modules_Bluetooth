@@ -37,7 +37,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
@@ -51,14 +50,17 @@ class ScannerMapTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var batteryStatsManager: BatteryStatsManager
     @Mock private lateinit var packageManager: PackageManager
-    @Mock private lateinit var scannerCallback: IScannerCallback
+    @Mock private lateinit var callback: IScannerCallback
+
+    private val emptyFilters = emptyList<ScanFilter>()
+    private val defaultSettings = ScanSettings.Builder().build()
 
     private lateinit var scannerMap: ScannerMap
 
     @Before
     fun setUp() {
         adapterService.mockPackageManager(packageManager)
-        doReturn(APP_NAME).whenever(packageManager).getNameForUid(any())
+        doReturn(APP_NAME).whenever(packageManager).getNameForUid(UID)
         doReturn(UID).whenever(source).uid
         doReturn(PID).whenever(source).pid
         scannerMap = ScannerMap(adapterService, batteryStatsManager)
@@ -66,9 +68,7 @@ class ScannerMapTest {
 
     @Test
     fun findAwaitingRegistration() {
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
 
         assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isEqualTo(app)
 
@@ -78,15 +78,24 @@ class ScannerMapTest {
 
     @Test
     fun removeAwaitingRegistration() {
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
 
         scannerMap.removeAwaitingRegistration(app.uuid)
         assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isNull()
 
         // Verify removing a non-existent UUID doesn't throw an exception
         scannerMap.removeAwaitingRegistration(UUID.randomUUID())
+    }
+
+    @Test
+    fun removeById() {
+        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        app.scannerId = SCANNER_ID
+
+        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
+
+        scannerMap.remove(SCANNER_ID)
+        assertThat(scannerMap.getById(SCANNER_ID)).isNull()
     }
 
     @Test
@@ -106,37 +115,20 @@ class ScannerMapTest {
 
     @Test
     fun getByMethodsWithoutPii() {
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
         app.scannerId = SCANNER_ID
 
         assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
         assertThat((scannerMap.getById(SCANNER_ID)?.type as ScannerApp.Type.Callback).callback)
-            .isEqualTo(scannerCallback)
+            .isEqualTo(callback)
         assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
         assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
     }
 
     @Test
-    fun removeById() {
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
-        app.scannerId = SCANNER_ID
-
-        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
-
-        scannerMap.remove(SCANNER_ID)
-        assertThat(scannerMap.getById(SCANNER_ID)).isNull()
-    }
-
-    @Test
     fun dump_doesNotCrash() {
         val sb = StringBuilder()
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        scannerMap.addWithCallback(source, null, scannerCallback, scanSettings, filters)
+        scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
         scannerMap.dump(sb)
     }
 
@@ -144,6 +136,6 @@ class ScannerMapTest {
         private const val APP_NAME = "com.android.what.a.name"
         private const val UID = 12345
         private const val PID = 19435
-        private const val SCANNER_ID = 321
+        private const val SCANNER_ID = 1
     }
 }
