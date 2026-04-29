@@ -60,6 +60,8 @@ void flush_source();
 // Update A2DP delay report to BluetoothAudio HAL
 void set_remote_delay(uint16_t delay_report);
 
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates();
+
 }  // namespace a2dp
 }  // namespace hidl
 }  // namespace audio

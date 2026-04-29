@@ -65,6 +65,9 @@ using ::bluetooth::audio::hidl::SessionType;
 using ::bluetooth::audio::hidl::BluetoothAudioSinkClientInterface;
 using ::bluetooth::audio::hidl::codec::CodecConfiguration;
 
+using ::android::hardware::bluetooth::audio::V2_0::AudioCapabilities;
+using ::android::hardware::bluetooth::audio::V2_0::SampleRate;
+
 using ::bluetooth::audio::a2dp::Status;
 
 static BluetoothAudioCtrlAck a2dp_ack_to_bt_audio_ctrl_ack(Status ack) {
@@ -434,6 +437,43 @@ void set_remote_delay(uint16_t delay_report) {
   log::verbose("DELAY {} ms", static_cast<float>(delay_report / 10.0));
   static_cast<A2dpTransport*>(active_hal_interface->GetTransportInstance())
           ->SetRemoteDelay(delay_report);
+}
+
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
+  auto capabilities = BluetoothAudioClientInterface::GetAudioCapabilities(
+          SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH);
+
+  btav_a2dp_codec_sample_rate_t sample_rates = BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
+  for (auto const& capability : capabilities) {
+    if (capability.getDiscriminator() != AudioCapabilities::hidl_discriminator::pcmCapabilities)
+      continue;
+    auto const& pcm_caps = capability.pcmCapabilities();
+    if (pcm_caps.sampleRate & SampleRate::RATE_44100) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_44100;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_48000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_48000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_88200) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_88200;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_96000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_96000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_176400) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_176400;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_192000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_192000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_16000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_16000;
+    }
+    if (pcm_caps.sampleRate & SampleRate::RATE_24000) {
+      sample_rates |= BTAV_A2DP_CODEC_SAMPLE_RATE_24000;
+    }
+  }
+  return sample_rates;
 }
 
 }  // namespace a2dp

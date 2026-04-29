@@ -58,7 +58,8 @@ public:
    *
    * @param codec_priorities the codec priorities to use for the initialization
    */
-  void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities);
+  void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates);
 
   /**
    * Reset the state.
@@ -136,7 +137,8 @@ public:
    * Inits the cache with the appropriate data.
    * @param codec_priorities codec priorities.
    */
-  void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities);
+  void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates);
 
   /**
    * Resets the cache and the peer data.

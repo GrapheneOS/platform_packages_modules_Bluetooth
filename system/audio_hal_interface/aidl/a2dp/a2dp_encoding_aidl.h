@@ -160,6 +160,8 @@ tA2DP_STATUS parse_a2dp_configuration(::bluetooth::a2dp::CodecId codec_id,
  ***/
 std::optional<btav_a2dp_hal_provider_info_t> get_provider_info();
 
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates();
+
 }  // namespace a2dp
 }  // namespace aidl
 }  // namespace audio

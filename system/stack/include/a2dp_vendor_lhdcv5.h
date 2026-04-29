@@ -42,7 +42,9 @@ private:
 
 class A2dpCodecConfigLhdcV5Source : public A2dpCodecConfigLhdcV5Base {
 public:
-  A2dpCodecConfigLhdcV5Source(btav_a2dp_codec_priority_t codec_priority);
+  A2dpCodecConfigLhdcV5Source(btav_a2dp_codec_priority_t codec_priority,
+                              btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
+                                      BTAV_A2DP_CODEC_SAMPLE_RATE_NONE);
   virtual ~A2dpCodecConfigLhdcV5Source();
 
   bool init() override;
@@ -153,7 +155,8 @@ bool A2DP_VendorAdjustCodecLhdcV5(uint8_t* p_codec_info);
 
 // Initializes A2DP LHDC Source codec information into |tAVDT_CFG|
 // configuration entry pointed by |p_cfg|.
-bool A2DP_VendorInitCodecConfigLhdcV5(AvdtpSepConfig* p_cfg);
+bool A2DP_VendorInitCodecConfigLhdcV5(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                                      AvdtpSepConfig* p_cfg);
 
 bool A2DP_VendorGetSrcCapVectorLhdcV5(uint8_t* capVector);
 

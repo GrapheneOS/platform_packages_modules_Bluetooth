@@ -87,7 +87,8 @@ public:
    * @param supported_codecs return the list of supported codecs
    */
   void Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-            std::vector<btav_a2dp_codec_info_t>* supported_codecs);
+            std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates);
 
   /**
    * Checks whether a codec is supported.
@@ -562,6 +563,7 @@ private:
 
   const bool content_protect_enabled_;  // True if Content Protect is enabled
   uint8_t content_protect_flag_;        // Content Protect flag
+  btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates_;
   BtaAvCoState bta_av_source_state_;    // Source profile state
   BtaAvCoState bta_av_sink_state_;      // Sink profile state
 };

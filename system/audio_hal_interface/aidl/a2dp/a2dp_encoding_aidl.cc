@@ -79,6 +79,7 @@ bool update_codec_offloading_capabilities(
   /* Load the provider information if supported by the HAL. */
   provider_info = ::bluetooth::audio::aidl::a2dp::ProviderInfo::GetProviderInfo(
           supports_a2dp_hw_offload_v2);
+
   return ::bluetooth::audio::aidl::a2dp::codec::UpdateOffloadingCapabilities(framework_preference);
 }
 
@@ -740,6 +741,20 @@ std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
 
   log::info("successfully loaded provider info");
   return std::make_optional<btav_a2dp_hal_provider_info_t>(codecs_info);
+}
+
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
+  auto capabilities = BluetoothAudioClientInterface::GetAudioCapabilities(
+          SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH);
+
+  btav_a2dp_codec_sample_rate_t sample_rates = BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
+  for (auto const& capability : capabilities) {
+    if (capability.getTag() == AudioCapabilities::Tag::pcmCapabilities) {
+      auto const& pcm_caps = capability.get<AudioCapabilities::Tag::pcmCapabilities>();
+      sample_rates |= convertSampleRate(pcm_caps.sampleRateHz);
+    }
+  }
+  return sample_rates;
 }
 
 }  // namespace a2dp

@@ -146,7 +146,8 @@ btav_a2dp_codec_index_t A2DP_VendorSinkCodecIndex(const uint8_t* p_codec_info);
 // configuration entry pointed by |p_cfg|. The selected codec is defined by
 // |codec_index|.
 // Returns true on success, otherwise false.
-bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg);
+bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                                btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg);
 
 // Decodes A2DP vendor codec info into a human readable string.
 // |p_codec_info| is a pointer to the codec_info to decode.

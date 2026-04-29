@@ -413,7 +413,8 @@ btav_a2dp_codec_index_t A2DP_VendorSinkCodecIndex(const uint8_t* p_codec_info) {
   return BTAV_A2DP_CODEC_INDEX_MAX;
 }
 
-bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg) {
+bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                                btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg) {
   // Add checks based on codec_index
   switch (codec_index) {
     case BTAV_A2DP_CODEC_INDEX_SOURCE_SBC:
@@ -434,7 +435,7 @@ bool A2DP_VendorInitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepCon
     case BTAV_A2DP_CODEC_INDEX_SINK_OPUS:
       return A2DP_VendorInitCodecConfigOpusSink(p_cfg);
     case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
-      return A2DP_VendorInitCodecConfigLhdcV5(p_cfg);
+      return A2DP_VendorInitCodecConfigLhdcV5(supported_pcm_sample_rates, p_cfg);
     // Add a switch statement for each vendor-specific codec
     case BTAV_A2DP_CODEC_INDEX_MAX:
       break;

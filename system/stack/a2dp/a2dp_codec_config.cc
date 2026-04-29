@@ -181,8 +181,9 @@ void A2dpCodecConfig::setDefaultCodecPriority() {
   codec_config_.codec_priority = codec_priority_;
 }
 
-A2dpCodecConfig* A2dpCodecConfig::createCodec(btav_a2dp_codec_index_t codec_index,
-                                              btav_a2dp_codec_priority_t codec_priority) {
+A2dpCodecConfig* A2dpCodecConfig::createCodec(
+        btav_a2dp_codec_index_t codec_index, btav_a2dp_codec_priority_t codec_priority,
+        btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   // Hardware offload codec extensibility:
   // management of the codec is moved under the ProviderInfo
   // class of the aidl audio HAL client.
@@ -221,14 +222,13 @@ A2dpCodecConfig* A2dpCodecConfig::createCodec(btav_a2dp_codec_index_t codec_inde
       codec_config = new A2dpCodecConfigOpusSink(codec_priority);
       break;
     case BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5:
-      codec_config = new A2dpCodecConfigLhdcV5Source(codec_priority);
+      codec_config = new A2dpCodecConfigLhdcV5Source(codec_priority, supported_pcm_sample_rates);
       break;
 #endif
     case BTAV_A2DP_CODEC_INDEX_MAX:
     default:
       break;
   }
-
   if (codec_config != nullptr) {
     if (!codec_config->init()) {
       delete codec_config;
@@ -648,7 +648,7 @@ A2dpCodecs::~A2dpCodecs() {
   lock.unlock();
 }
 
-bool A2dpCodecs::init() {
+bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   log::info("");
   std::lock_guard<std::recursive_mutex> lock(codec_mutex_);
 
@@ -686,7 +686,8 @@ bool A2dpCodecs::init() {
       log::info("LHDCv5 codec disabled");
     }
 
-    A2dpCodecConfig* codec_config = A2dpCodecConfig::createCodec(codec_index, codec_priority);
+    A2dpCodecConfig* codec_config =
+            A2dpCodecConfig::createCodec(codec_index, codec_priority, supported_pcm_sample_rates);
     if (codec_config == nullptr) {
       continue;
     }
@@ -1606,7 +1607,8 @@ const char* A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index) {
   return "UNKNOWN CODEC INDEX";
 }
 
-bool A2DP_InitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg) {
+bool A2DP_InitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p_cfg,
+                          btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   log::debug("codec {}", A2DP_CodecIndexStr(codec_index));
 
   /* Default: no content protection info */
@@ -1630,7 +1632,7 @@ bool A2DP_InitCodecConfig(btav_a2dp_codec_index_t codec_index, AvdtpSepConfig* p
 
 #if !defined(EXCLUDE_NONSTANDARD_CODECS)
   if (codec_index < BTAV_A2DP_CODEC_INDEX_MAX) {
-    return A2DP_VendorInitCodecConfig(codec_index, p_cfg);
+    return A2DP_VendorInitCodecConfig(supported_pcm_sample_rates, codec_index, p_cfg);
   }
 #endif
 

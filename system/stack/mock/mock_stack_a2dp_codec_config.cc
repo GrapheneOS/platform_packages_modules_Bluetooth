@@ -27,8 +27,9 @@
 #include "stack/include/bt_hdr.h"
 #include "test/common/mock_functions.h"
 
-A2dpCodecConfig* A2dpCodecConfig::createCodec(btav_a2dp_codec_index_t /* codec_index */,
-                                              btav_a2dp_codec_priority_t /* codec_priority */) {
+A2dpCodecConfig* A2dpCodecConfig::createCodec(
+        btav_a2dp_codec_index_t /* codec_index */, btav_a2dp_codec_priority_t /* codec_priority */,
+        btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */) {
   inc_func_call_count(__func__);
   return nullptr;
 }
@@ -78,7 +79,8 @@ bool A2DP_GetPacketTimestamp(const uint8_t* /* p_codec_info */, const uint8_t* /
   inc_func_call_count(__func__);
   return false;
 }
-bool A2DP_InitCodecConfig(btav_a2dp_codec_index_t /* codec_index */, AvdtpSepConfig* /* p_cfg */) {
+bool A2DP_InitCodecConfig(btav_a2dp_codec_index_t /* codec_index */, AvdtpSepConfig* /* p_cfg */,
+                          btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */) {
   inc_func_call_count(__func__);
   return false;
 }
@@ -139,7 +141,7 @@ bool A2dpCodecs::getCodecConfigAndCapabilities(
   inc_func_call_count(__func__);
   return false;
 }
-bool A2dpCodecs::init() {
+bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */) {
   inc_func_call_count(__func__);
   return false;
 }

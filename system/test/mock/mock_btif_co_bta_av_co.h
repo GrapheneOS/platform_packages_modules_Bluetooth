@@ -261,18 +261,22 @@ struct bta_av_co_get_scmst_info {
   btav_a2dp_scmst_info_t operator()(const RawAddress& peer_address) { return body(peer_address); }
 };
 extern struct bta_av_co_get_scmst_info bta_av_co_get_scmst_info;
-
 // Name: bta_av_co_init
-// Params: const std::vector<btav_a2dp_codec_config_t>& codec_priorities
+// Params: const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+// std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+// btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates
 // Return: void
 struct bta_av_co_init {
   std::function<void(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                     std::vector<btav_a2dp_codec_info_t>* supported_codecs)>
+                     std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates)>
           body{[](const std::vector<btav_a2dp_codec_config_t>& /* codec_priorities */,
-                  std::vector<btav_a2dp_codec_info_t>* /* supported_codecs */) {}};
+                  std::vector<btav_a2dp_codec_info_t>* /* supported_codecs */,
+                  btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */) {}};
   void operator()(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                  std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
-    body(codec_priorities, supported_codecs);
+                  std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+                  btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
+    body(codec_priorities, supported_codecs, supported_pcm_sample_rates);
   }
 };
 extern struct bta_av_co_init bta_av_co_init;

@@ -279,6 +279,13 @@ std::optional<btav_a2dp_hal_provider_info_t> get_provider_info() {
                  : std::nullopt;
 }
 
+btav_a2dp_codec_sample_rate_t get_supported_pcm_sample_rates() {
+  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
+    return aidl::a2dp::get_supported_pcm_sample_rates();
+  }
+  return hidl::a2dp::get_supported_pcm_sample_rates();
+}
+
 }  // namespace a2dp
 }  // namespace audio
 }  // namespace bluetooth

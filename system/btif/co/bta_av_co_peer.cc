@@ -62,11 +62,12 @@ BtaAvCoPeer::BtaAvCoPeer()
   Reset(0);
 }
 
-void BtaAvCoPeer::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities) {
+void BtaAvCoPeer::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                       btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   Reset(bta_av_handle_);
   // Reset the current config
   codecs_ = new A2dpCodecs(codec_priorities);
-  codecs_->init();
+  codecs_->init(supported_pcm_sample_rates);
   A2DP_InitDefaultCodec(codec_config);
 }
 
@@ -108,14 +109,15 @@ void BtaAvCoPeer::setCodecConfig(const uint8_t* new_codec_config) {
   memcpy(codec_config, new_codec_config, AVDT_CODEC_SIZE);
 }
 
-void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities) {
+void BtaAvCoPeerCache::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
+                            btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   std::lock_guard<std::recursive_mutex> lock(codec_lock_);
 
   codec_priorities_ = codec_priorities;
 
   for (size_t i = 0; i < BTA_AV_CO_NUM_ELEMENTS(peers_); i++) {
     BtaAvCoPeer* p_peer = &peers_[i];
-    p_peer->Init(codec_priorities);
+    p_peer->Init(codec_priorities, supported_pcm_sample_rates);
   }
 }
 

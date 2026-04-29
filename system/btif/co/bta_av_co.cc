@@ -87,14 +87,16 @@ void BtaAvCoState::Reset() {
 }
 
 void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                   std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
+                   std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+                   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
   log::debug("");
 
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
 
   // Reset the control block
   Reset();
-  peer_cache_->Init(codec_priorities);
+  supported_pcm_sample_rates_ = supported_pcm_sample_rates;
+  peer_cache_->Init(codec_priorities, supported_pcm_sample_rates);
 
   // Gather the supported codecs from the first peer context;
   // all contexes should be identical.
@@ -602,7 +604,7 @@ void BtaAvCo::ProcessClose(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_ad
   }
 
   // Mark the peer closed and clean the peer info
-  p_peer->Init(peer_cache_->codec_priorities_);
+  p_peer->Init(peer_cache_->codec_priorities_, supported_pcm_sample_rates_);
 }
 
 void BtaAvCo::ProcessStart(tBTA_AV_HNDL bta_av_handle, const RawAddress& peer_address,
@@ -1408,8 +1410,9 @@ tA2DP_STATUS BtaAvCo::SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ot
 }
 
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                    std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
-  bta_av_co_cb.Init(codec_priorities, supported_codecs);
+                    std::vector<btav_a2dp_codec_info_t>* supported_codecs,
+                    btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
+  bta_av_co_cb.Init(codec_priorities, supported_codecs, supported_pcm_sample_rates);
 }
 
 bool bta_av_co_is_supported_codec(btav_a2dp_codec_index_t codec_index) {
