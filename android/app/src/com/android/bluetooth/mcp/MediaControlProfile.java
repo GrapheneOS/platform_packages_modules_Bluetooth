@@ -148,7 +148,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     }
 
     private void onCurrentPlayerQueueUpdated() {
-        Log.d(TAG, "onCurrentPlayerQueueUpdated: not implemented");
+        Log.v(TAG, "onCurrentPlayerQueueUpdated: not implemented");
 
         /* TODO: Implement once we have the Object Transfer Service */
         if (mCurrentData.queue == null) return;
@@ -159,7 +159,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         Map<PlayerStateField, Object> state_map = new HashMap<>();
 
         String playerName = getCurrentPlayerName();
-        Log.d(TAG, "onCurrentPlayerStateUpdated: current player is " + playerName);
+        Log.v(TAG, "onCurrentPlayerStateUpdated: current player is " + playerName);
         if (mMediaPlayerList.getActivePlayer() != mLastActivePlayer) {
             if (playerName != null) {
                 state_map.put(PlayerStateField.PLAYER_NAME, playerName);
@@ -169,7 +169,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (stateChanged) {
             if (mCurrentData.state != null) {
                 MediaState playback_state = playerState2McsState(mCurrentData.state.getState());
-                Log.d(TAG, "onCurrentPlayerStateUpdated: media state is " + playback_state);
+                Log.v(TAG, "onCurrentPlayerStateUpdated: media state is " + playback_state);
                 state_map.put(PlayerStateField.PLAYBACK_STATE, playback_state);
 
                 if ((mCurrentData.state.getActions() & BASE_PLAYER_ACTION_SET)
@@ -409,7 +409,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
         if (!Core.IsPtsModeEnabled()
                 && mMediaPlayerList.getActivePlayer() == null
                 && request.opcode() == Request.Opcodes.PLAY) {
-            Log.d(TAG, "Player is not active. GMCS send media key for PLAY");
+            Log.v(TAG, "Player is not active. GMCS send media key for PLAY");
             mMediaPlayerList.sendMediaKeyEvent(BluetoothAvrcp.PASSTHROUGH_ID_PLAY, true);
             mMediaPlayerList.sendMediaKeyEvent(BluetoothAvrcp.PASSTHROUGH_ID_PLAY, false);
             return;
@@ -597,7 +597,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     }
 
     private void processPendingPlayerStateRequest() {
-        Log.d(TAG, "GMCS processPendingPlayerStateRequest");
+        Log.v(TAG, "GMCS processPendingPlayerStateRequest");
 
         Map<PlayerStateField, Object> handled_request_map = new HashMap<>();
 
@@ -890,7 +890,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
     List<ParcelUuid> getNotificationSubscriptions(int ccid, BluetoothDevice device) {
         // TODO: Support multiple MCS instances
         if (!isGenericMediaService(ccid)) {
-            Log.d(
+            Log.v(
                     TAG,
                     "getNotificationSubscriptions: ccid: " + ccid + ", is not GMCS for " + device);
             return Collections.emptyList();
@@ -898,7 +898,7 @@ public class MediaControlProfile implements MediaControlServiceCallbacks {
 
         byte[] gmcs_cccd = mAdapterService.getMetadata(device, BluetoothDevice.METADATA_GMCS_CCCD);
         if ((gmcs_cccd == null) || (gmcs_cccd.length == 0)) {
-            Log.d(TAG, "getNotificationSubscriptions: no CCC for " + device);
+            Log.v(TAG, "getNotificationSubscriptions: no CCC for " + device);
             return Collections.emptyList();
         }
 

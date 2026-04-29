@@ -67,7 +67,7 @@ public class McpService extends ProfileService {
 
     @Override
     public void cleanup() {
-        Log.i(TAG, "cleanup()");
+        Log.v(TAG, "cleanup()");
 
         mGmcs.cleanup();
     }
@@ -95,7 +95,7 @@ public class McpService extends ProfileService {
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
         if (Core.IsPtsModeEnabled()) {
-            Log.d(TAG, "PTS test: setDeviceAuthorized");
+            Log.v(TAG, "PTS test: setDeviceAuthorized");
             setDeviceAuthorized(device, true);
             return;
         }
@@ -145,7 +145,7 @@ public class McpService extends ProfileService {
         }
 
         if (leAudio.get().getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN) {
-            Log.d(TAG, "MCS authorization allowed based on supported LeAudio service");
+            Log.v(TAG, "MCS authorization allowed based on supported LeAudio service");
             setDeviceAuthorized(device, true);
             return BluetoothDevice.ACCESS_ALLOWED;
         }
