@@ -337,7 +337,7 @@ public class TbsGatt {
             uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gtbs_cccd)));
 
             if (!uuidList.contains(charUuid)) {
-                Log.d(TAG, "Characteristic CCCD already removed: " + charUuid.toString());
+                Log.v(TAG, "Characteristic CCCD already removed: " + charUuid.toString());
                 return;
             }
         }
@@ -362,7 +362,7 @@ public class TbsGatt {
             uuidList = new ArrayList<>(Arrays.asList(Util.byteArrayToUuid(gtbs_cccd)));
 
             if (uuidList.contains(charUuid)) {
-                Log.d(TAG, "Characteristic CCCD already added: " + charUuid.toString());
+                Log.v(TAG, "Characteristic CCCD already added: " + charUuid.toString());
                 return;
             }
         }
@@ -932,7 +932,7 @@ public class TbsGatt {
             byte[] gtbs_cccd = mAdapterService.getMetadata(device, METADATA_GTBS_CCCD);
 
             if ((gtbs_cccd == null) || (gtbs_cccd.length == 0)) {
-                Log.d(TAG, "restoreCccValuesForStoredDevices:  no stored CCC for " + device);
+                Log.v(TAG, "restoreCccValuesForStoredDevices:  no stored CCC for " + device);
                 continue;
             }
 
@@ -961,9 +961,10 @@ public class TbsGatt {
 
     private final AdapterService.BluetoothStateCallback mBluetoothStateChangeCallback =
             (prevState, newState) -> {
-                Log.d(
+                Log.v(
                         TAG,
-                        "onBluetoothStateChange: state=" + BluetoothAdapter.nameForState(newState));
+                        "onBluetoothStateChange: state="
+                                + BluetoothAdapter.nameForState(newState));
                 if (newState == State.ON) {
                     restoreCccValuesForStoredDevices();
                 }
@@ -1219,7 +1220,7 @@ public class TbsGatt {
 
         switch (op.operation()) {
             case READ_CHARACTERISTIC -> {
-                Log.d(TAG, "onCharacteristicReadRequest: device=" + device);
+                Log.v(TAG, "onCharacteristicReadRequest: device=" + device);
 
                 if (getDeviceAuthorization(device) != BluetoothDevice.ACCESS_ALLOWED) {
                     onRejectedAuthorizationGattOperation(device, op);
@@ -1263,7 +1264,7 @@ public class TbsGatt {
                         device, op.requestId(), status, op.offset(), value);
             }
             case WRITE_CHARACTERISTIC -> {
-                Log.d(TAG, "onCharacteristicWriteRequest: device=" + device);
+                Log.v(TAG, "onCharacteristicWriteRequest: device=" + device);
 
                 if (getDeviceAuthorization(device) != BluetoothDevice.ACCESS_ALLOWED) {
                     onRejectedAuthorizationGattOperation(device, op);
@@ -1288,7 +1289,7 @@ public class TbsGatt {
                 }
             }
             case READ_DESCRIPTOR -> {
-                Log.d(TAG, "onDescriptorReadRequest: device=" + device);
+                Log.v(TAG, "onDescriptorReadRequest: device=" + device);
 
                 if (getDeviceAuthorization(device) != BluetoothDevice.ACCESS_ALLOWED) {
                     onRejectedAuthorizationGattOperation(device, op);
@@ -1310,7 +1311,7 @@ public class TbsGatt {
                         device, op.requestId(), status, op.offset(), value);
             }
             case WRITE_DESCRIPTOR -> {
-                Log.d(TAG, "onDescriptorWriteRequest: device=" + device);
+                Log.v(TAG, "onDescriptorWriteRequest: device=" + device);
 
                 if (getDeviceAuthorization(device) != BluetoothDevice.ACCESS_ALLOWED) {
                     onRejectedAuthorizationGattOperation(device, op);
@@ -1416,7 +1417,7 @@ public class TbsGatt {
     }
 
     private void clearUnauthorizedGattOperations(BluetoothDevice device) {
-        Log.d(TAG, "clearUnauthorizedGattOperations device: " + device);
+        Log.v(TAG, "clearUnauthorizedGattOperations device: " + device);
 
         synchronized (mPendingGattOperationsLock) {
             mPendingGattOperations.remove(device);
@@ -1424,7 +1425,7 @@ public class TbsGatt {
     }
 
     private void processPendingGattOperations(BluetoothDevice device) {
-        Log.d(TAG, "processPendingGattOperations device: " + device);
+        Log.v(TAG, "processPendingGattOperations device: " + device);
 
         synchronized (mPendingGattOperationsLock) {
             if (mPendingGattOperations.containsKey(device)) {

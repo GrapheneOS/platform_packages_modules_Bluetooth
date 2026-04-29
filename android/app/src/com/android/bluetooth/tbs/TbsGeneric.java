@@ -210,7 +210,7 @@ public class TbsGeneric {
     }
 
     public synchronized void cleanup() {
-        Log.d(TAG, "cleanup");
+        Log.v(TAG, "cleanup");
 
         if (mIsInitialized) {
             mAdapterService.unregisterReceiver(mReceiver);
@@ -349,7 +349,7 @@ public class TbsGeneric {
         }
 
         if (callback != null) {
-            Log.d(TAG, "ccid=" + bearer.ccid);
+            Log.v(TAG, "ccid=" + bearer.ccid);
             callback.onBearerRegistered(bearer.ccid);
         }
 
@@ -401,7 +401,7 @@ public class TbsGeneric {
         }
 
         if (requestEntry == null) {
-            Log.d(TAG, "requestEntry is null");
+            Log.v(TAG, "requestEntry is null");
             return;
         }
 
@@ -1029,7 +1029,7 @@ public class TbsGeneric {
     }
 
     private synchronized void setForegroundBearer(Bearer bearer) {
-        Log.d(TAG, "setForegroundBearer: bearer=" + bearer);
+        Log.v(TAG, "setForegroundBearer: bearer=" + bearer);
 
         if (bearer == null) {
             mTbsGatt.setBearerProviderName(DEFAULT_PROVIDER_NAME);
@@ -1051,7 +1051,7 @@ public class TbsGeneric {
     }
 
     private synchronized void notifyCclc() {
-        Log.d(TAG, "notifyCclc");
+        Log.v(TAG, "notifyCclc");
 
         mAdapterService
                 .getLeAudioService()

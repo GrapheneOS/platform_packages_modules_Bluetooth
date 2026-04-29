@@ -83,7 +83,7 @@ public class TbsService extends ProfileService {
 
     @Override
     public void cleanup() {
-        Log.i(TAG, "cleanup()");
+        Log.v(TAG, "cleanup()");
 
         mTbsGeneric.cleanup();
         mDeviceAuthorizations.clear();
@@ -91,7 +91,7 @@ public class TbsService extends ProfileService {
 
     public void onDeviceUnauthorized(BluetoothDevice device) {
         if (Core.IsPtsModeEnabled()) {
-            Log.d(TAG, "PTS test: setDeviceAuthorized");
+            Log.v(TAG, "PTS test: setDeviceAuthorized");
             setDeviceAuthorized(device, true);
             return;
         }
@@ -155,7 +155,7 @@ public class TbsService extends ProfileService {
         }
 
         if (leAudio.get().getConnectionPolicy(device) > CONNECTION_POLICY_FORBIDDEN) {
-            Log.d(TAG, "TBS authorization allowed based on supported LeAudio service");
+            Log.v(TAG, "TBS authorization allowed based on supported LeAudio service");
             setDeviceAuthorized(device, true);
             return BluetoothDevice.ACCESS_ALLOWED;
         }
