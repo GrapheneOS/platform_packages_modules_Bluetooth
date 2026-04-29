@@ -40,13 +40,38 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
 
     var adjustedScanMode = settings.scanMode
 
+    /**
+     * Determines if the scan qualifies for "Filtered" status.
+     *
+     * Hierarchy of Enforcement:
+     * 1. TODO(b/507764599): anyEmptyFilterMeansUnfiltered: Strict policy. If a single filter is
+     *    empty, the whole scan is unfiltered; Preventing apps from bypassing restrictions
+     * 2. TODO(b/461650493): treatEmptyFiltersAsUnfiltered: Moderate policy. Scan is filtered if at
+     *    least one valid filter exists.
+     * 3. Legacy: Scan is filtered if the list is not empty.
+     */
     val isFiltered: Boolean
         get() =
-            if (Flags.treatEmptyFiltersAsUnfiltered()) hasNonEmptyFilters else filters.isNotEmpty()
+            when {
+                Flags.anyEmptyFilterMeansUnfiltered() -> {
+                    filters.isNotEmpty() && !hasAnEmptyFilter
+                }
+                else -> {
+                    if (Flags.treatEmptyFiltersAsUnfiltered()) {
+                        hasNonEmptyFilters
+                    } else {
+                        filters.isNotEmpty()
+                    }
+                }
+            }
 
     // TODO(b/461650493) inline within the above `val isFiltered` on flag cleanup
     // A valid filter need at least one field not empty
     val hasNonEmptyFilters = filters.any { !it.isAllFieldsEmpty }
+
+    // TODO(b/507764599) inline within the above `val isFiltered` on flag cleanup
+    val hasAnEmptyFilter: Boolean
+        get() = filters.any { it.isAllFieldsEmpty }
 
     var started = false
     var appDied = false

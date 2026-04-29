@@ -173,6 +173,40 @@ class ScanClientTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ANY_EMPTY_FILTER_MEANS_UNFILTERED)
+    fun isFiltered_emptyList_isUnfiltered() {
+        val clientEmptyList = createScanClient(filters = emptyList())
+        assertThat(clientEmptyList.isFiltered).isFalse()
+
+        val clientEmptyFilters = createScanClient(filters = listOf(ScanFilter.Builder().build()))
+        assertThat(clientEmptyFilters.isFiltered).isFalse()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ANY_EMPTY_FILTER_MEANS_UNFILTERED)
+    fun isFiltered_mixedFilters_isUnfiltered() {
+        val filters =
+            listOf(
+                ScanFilter.Builder().setDeviceName("RealFilter").build(),
+                ScanFilter.Builder().build(),
+            )
+        val client = createScanClient(filters = filters)
+        assertThat(client.isFiltered).isFalse()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ANY_EMPTY_FILTER_MEANS_UNFILTERED)
+    fun isFiltered_onlyRealFilters_isFiltered() {
+        val filters =
+            listOf(
+                ScanFilter.Builder().setDeviceName("Real1").build(),
+                ScanFilter.Builder().setDeviceAddress("00:11:22:33:44:55").build(),
+            )
+        val client = createScanClient(filters = filters)
+        assertThat(client.isFiltered).isTrue()
+    }
+
+    @Test
     fun toString_doesNotCrash() {
         val client = createScanClient()
         client.toString()
