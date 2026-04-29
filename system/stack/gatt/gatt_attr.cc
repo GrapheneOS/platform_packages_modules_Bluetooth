@@ -977,7 +977,7 @@ bool gatt_cl_read_sirk_req(const RawAddress& peer_bda,
     return false;
   }
 
-  log::debug("BDA: {}, read SIRK", peer_bda);
+  log::verbose("BDA: {}, read SIRK", peer_bda);
 
   if (!GATT_GetConnIdIfConnected(gatt_cb.app_id, peer_bda, &conn_id, BT_TRANSPORT_LE)) {
     log::warn("Unable to get GATT connection id if connected peer:{} app_id:{} transport:{}",

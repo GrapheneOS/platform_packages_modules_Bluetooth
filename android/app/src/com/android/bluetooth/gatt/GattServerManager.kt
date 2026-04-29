@@ -857,6 +857,6 @@ class GattServerManager(
                     }
                     append("}")
                 }
-                Log.d(TAG, string)
+                Log.v(TAG, string)
             }
 }

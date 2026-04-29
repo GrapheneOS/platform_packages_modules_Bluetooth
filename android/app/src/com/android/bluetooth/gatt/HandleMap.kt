@@ -154,7 +154,7 @@ class HandleMap {
         val requestId = nextRequestId.getAndIncrement()
         val context = RequestContext(serverIf, requestId, connId, transactionId, handle)
         requestContextMap[requestId] = context
-        Log.d(
+        Log.v(
             TAG,
             "addRequestContext(): serverIf=$serverIf, requestId=$requestId, context=$context",
         )
@@ -172,7 +172,7 @@ class HandleMap {
      * does not belong to your app, or it doesn't exist, this function will return null.
      */
     fun getRequestContext(serverIf: Int, requestId: Int): RequestContext? {
-        Log.d(TAG, "getRequestContext(serverIf=$serverIf, requestId=$requestId)")
+        Log.v(TAG, "getRequestContext(serverIf=$serverIf, requestId=$requestId)")
 
         val context = requestContextMap[requestId]
         if (context == null) {
@@ -190,7 +190,7 @@ class HandleMap {
             return null
         }
 
-        Log.d(
+        Log.v(
             TAG,
             "getRequestContext(): serverIf=$serverIf, requestId=$requestId, context=$context",
         )
@@ -209,7 +209,7 @@ class HandleMap {
      * request to delete does not belong to your app, or it doesn't exist, this function is a no-op.
      */
     fun deleteRequestContext(serverIf: Int, requestId: Int) {
-        Log.d(TAG, "deleteRequestContext(serverIf=$serverIf, requestId=$requestId)")
+        Log.v(TAG, "deleteRequestContext(serverIf=$serverIf, requestId=$requestId)")
 
         val context = requestContextMap[requestId] ?: return
         if (serverIf != context.serverIf) {
@@ -225,7 +225,7 @@ class HandleMap {
     }
 
     fun deleteRequestsByConnId(connId: Int) {
-        Log.d(TAG, "deleteRequestsByConnId(connId=$connId)")
+        Log.v(TAG, "deleteRequestsByConnId(connId=$connId)")
         requestContextMap.values.removeIf { it.connId == connId }
     }
 

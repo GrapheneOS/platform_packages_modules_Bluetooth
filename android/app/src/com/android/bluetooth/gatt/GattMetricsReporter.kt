@@ -100,7 +100,7 @@ class GattMetricsReporter(private val profileId: Int, private val adapterService
 
     fun logAppPackage(sessionIndex: Int, device: BluetoothDevice, uid: Int) {
         val metricId = adapterService.getMetricId(device)
-        Log.d(TAG, ("logAppPackage(metricId=$metricId, uid=$uid)"))
+        Log.v(TAG, ("logAppPackage(metricId=$metricId, uid=$uid)"))
         BluetoothStatsLog.write(
             BluetoothStatsLog.BLUETOOTH_GATT_APP_INFO,
             sessionIndex,
@@ -116,7 +116,7 @@ class GattMetricsReporter(private val profileId: Int, private val adapterService
         connectionStatus: Int,
     ) {
         val metricId = adapterService.getMetricId(device)
-        Log.d(
+        Log.v(
             TAG,
             ("logConnectionStateChange(metricId=$metricId, sessionIndex=$sessionIndex, " +
                 "connectionState=$connectionState, connectionStatus=$connectionStatus)"),

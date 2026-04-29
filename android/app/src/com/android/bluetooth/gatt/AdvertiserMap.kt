@@ -82,7 +82,7 @@ class AdvertiserMap {
     ) {
         val stats = appAdvertiseStats[id] ?: return
         val advertiseInstanceCount = appAdvertiseStats.size
-        Log.d(TAG, "advertiseInstanceCount is $advertiseInstanceCount")
+        Log.v(TAG, "advertiseInstanceCount is $advertiseInstanceCount")
         AppAdvertiseStats.recordAdvertiseInstanceCount(advertiseInstanceCount)
         stats.recordAdvertiseStart(
             parameters,
