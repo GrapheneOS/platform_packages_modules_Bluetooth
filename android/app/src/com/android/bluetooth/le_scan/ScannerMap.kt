@@ -55,69 +55,43 @@ class ScannerMap(
         settings: ScanSettings,
         filters: List<ScanFilter>,
         isInternal: Boolean = false,
-    ) =
-        add(
-            type = ScannerApp.Type.Callback(callback),
-            userHandle = null,
-            source = source,
-            workSource = workSource,
-            settings = settings,
-            filters = filters,
-            isInternal = isInternal,
-        )
+    ): ScannerApp {
+        val appScanStats = getOrCreateAppScanStats(source, workSource)
+        val app =
+            ScannerApp(
+                ScannerApp.Type.Callback(callback),
+                appScanStats,
+                UUID.randomUUID(),
+                userHandle = null,
+                source.getLastAttributionTag(),
+                settings,
+                filters,
+                source,
+                isInternal,
+            )
+        apps.add(app)
+        appScanStats.isRegistered = true
+        return app
+    }
 
     fun addWithPendingIntent(
         source: AttributionSource,
         pendingIntent: PendingIntent,
         settings: ScanSettings,
         filters: List<ScanFilter>,
-    ) =
-        add(
-            type = ScannerApp.Type.PendingIntent(pendingIntent),
-            userHandle = UserHandle.getUserHandleForUid(source.uid),
-            source = source,
-            workSource = null,
-            settings = settings,
-            filters = filters,
-            isInternal = false,
-        )
-
-    private fun add(
-        type: ScannerApp.Type,
-        userHandle: UserHandle?,
-        source: AttributionSource,
-        workSource: WorkSource?,
-        settings: ScanSettings,
-        filters: List<ScanFilter>,
-        isInternal: Boolean,
     ): ScannerApp {
-        val appScanStats =
-            appScanStatsMap.getOrPut(source.uid) {
-                val appName = adapterService.appNameOrUnknown(source.uid)
-                // Bill the caller uid if the work source isn't passed through
-                val workSource = workSource ?: WorkSource(source.uid, appName)
-                val workSourceUtil = WorkSourceUtil(workSource)
-                AppScanStats(
-                    source.uid,
-                    source.pid,
-                    appName,
-                    workSourceUtil,
-                    adapterService,
-                    ScanMetricsReporter(workSource, workSourceUtil, batteryStatsManager),
-                    TimeProvider.systemClock,
-                )
-            }
+        val appScanStats = getOrCreateAppScanStats(source, workSource = null)
         val app =
             ScannerApp(
-                type,
+                ScannerApp.Type.PendingIntent(pendingIntent),
                 appScanStats,
                 UUID.randomUUID(),
-                userHandle,
+                UserHandle.getUserHandleForUid(source.uid),
                 source.getLastAttributionTag(),
                 settings,
                 filters,
                 source,
-                isInternal,
+                isInternal = false,
             )
         apps.add(app)
         appScanStats.isRegistered = true
@@ -196,4 +170,21 @@ class ScannerMap(
             sb.appendLine(appScanStats.dump(scannerApps).indent("  "))
         }
     }
+
+    private fun getOrCreateAppScanStats(source: AttributionSource, workSource: WorkSource?) =
+        appScanStatsMap.getOrPut(source.uid) {
+            val appName = adapterService.appNameOrUnknown(source.uid)
+            // Bill the caller uid if the work source isn't passed through
+            val finalWorkSource = workSource ?: WorkSource(source.uid, appName)
+            val workSourceUtil = WorkSourceUtil(finalWorkSource)
+            AppScanStats(
+                source.uid,
+                source.pid,
+                appName,
+                workSourceUtil,
+                adapterService,
+                ScanMetricsReporter(finalWorkSource, workSourceUtil, batteryStatsManager),
+                TimeProvider.systemClock,
+            )
+        }
 }
