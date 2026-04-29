@@ -1081,10 +1081,8 @@ tA2DP_STATUS A2dpCodecConfigAacBase::setCodecConfig(const uint8_t* p_peer_codec_
     }
   } while (false);
   if (codec_config_.sample_rate == BTAV_A2DP_CODEC_SAMPLE_RATE_NONE) {
-    log::error(
-            "cannot match sample frequency: source caps = 0x{:x} peer info = "
-            "0x{:x}",
-            p_a2dp_aac_caps->sampleRate, peer_info_cie.sampleRate);
+    log::error("cannot match sample frequency: source caps = 0x{:x} peer info = 0x{:x}",
+               p_a2dp_aac_caps->sampleRate, peer_info_cie.sampleRate);
     status = A2DP_NOT_SUPPORTED_SAMPLING_FREQUENCY;
     goto fail;
   }
@@ -1149,10 +1147,8 @@ tA2DP_STATUS A2dpCodecConfigAacBase::setCodecConfig(const uint8_t* p_peer_codec_
     }
   } while (false);
   if (codec_config_.bits_per_sample == BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE) {
-    log::error(
-            "cannot match bits per sample: default = 0x{:x} user preference = "
-            "0x{:x}",
-            a2dp_aac_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
+    log::error("cannot match bits per sample: default = 0x{:x} user preference = 0x{:x}",
+               a2dp_aac_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
     status = A2DP_NOT_SUPPORTED_BIT_RATE;
     goto fail;
   }

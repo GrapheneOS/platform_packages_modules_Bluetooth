@@ -855,10 +855,8 @@ void bta_dm_disc_disable_search(void) {
     case BTA_DM_SEARCH_ACTIVE:
     case BTA_DM_SEARCH_CANCELLING:
     default:
-      log::debug(
-              "Search state machine is not idle so issuing search cancel current "
-              "state:{}",
-              bta_dm_state_text(bta_dm_search_get_state()));
+      log::debug("Search state machine is not idle so issuing search cancel current state:{}",
+                 bta_dm_state_text(bta_dm_search_get_state()));
       bta_dm_search_cancel();
   }
 }

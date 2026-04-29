@@ -232,8 +232,7 @@ void UtilsInit(JNIEnv* env) {
   android_bluetooth_BluetoothLeBroadcastSubgroup.constructor =
           env->GetMethodID(android_bluetooth_BluetoothLeBroadcastSubgroup.clazz, "<init>",
                            "(JLandroid/bluetooth/BluetoothLeAudioCodecConfigMetadata;"
-                           "Landroid/bluetooth/BluetoothLeAudioContentMetadata;"
-                           "Ljava/util/List;)V");
+                           "Landroid/bluetooth/BluetoothLeAudioContentMetadata;Ljava/util/List;)V");
 
   android_bluetooth_BluetoothLeBroadcastMetadata.clazz = (jclass)env->NewGlobalRef(
           env->FindClass("android/bluetooth/BluetoothLeBroadcastMetadata"));

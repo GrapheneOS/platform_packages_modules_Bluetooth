@@ -429,10 +429,8 @@ public:
     uint8_t advertiser_phy = (uint8_t)event_view.GetAdvertiserPhy();
     log::debug(
             "[PAST]: status = {}, connection_handle = {}, service_data = {}, sync_handle = {}, "
-            "adv_sid "
-            "= {}, address_type = {}, address = {}, advertiser_phy = {}, "
-            "periodic_advertising_interval "
-            "= {}, clock_accuracy = {}",
+            "adv_sid = {}, address_type = {}, address = {}, advertiser_phy = {}, "
+            "periodic_advertising_interval = {}, clock_accuracy = {}",
             status, event_view.GetConnectionHandle(), event_view.GetServiceData(),
             event_view.GetSyncHandle(), event_view.GetAdvertisingSid(),
             (uint8_t)event_view.GetAdvertiserAddressType(), event_view.GetAdvertiserAddress(),
@@ -481,10 +479,8 @@ public:
     log::assert_that(event_view.IsValid(), "assert failed: event_view.IsValid()");
     log::debug(
             "[PAST]:sync_handle {}, num_bises = {}, nse = {},iso_interval = {}, bn = {}, pto = {}, "
-            "irc "
-            "= {}, max_pdu = {} sdu_interval = {}, max_sdu = {}, phy = {}, framing = {}, "
-            "encryption  = "
-            "{}",
+            "irc = {}, max_pdu = {} sdu_interval = {}, max_sdu = {}, phy = {}, framing = {}, "
+            "encryption  = {}",
             event_view.GetSyncHandle(), event_view.GetNumBis(), event_view.GetNse(),
             event_view.GetIsoInterval(), event_view.GetBn(), event_view.GetPto(),
             event_view.GetIrc(), event_view.GetMaxPdu(), event_view.GetSduInterval(),

@@ -199,9 +199,7 @@ bool l2cble_conn_comp(uint16_t handle, tHCI_ROLE role, const RawAddress& bda,
     }
     p_lcb->link_state = LST_CONNECTING;
   } else if (role == HCI_ROLE_CENTRAL && p_lcb->link_state != LST_CONNECTING) {
-    log::error(
-            "Received le acl connection as role central but not in connecting "
-            "state");
+    log::error("Received le acl connection as role central but not in connecting state");
     return false;
   }
 
@@ -351,8 +349,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
     case L2CAP_CMD_REJECT: {
       if (p + 2 > p_pkt_end) {
         log::error(
-                "invalid L2CAP_CMD_REJECT packet, not containing enough data for "
-                "`reason` field");
+                "invalid L2CAP_CMD_REJECT packet, not containing enough data for `reason` field");
         return;
       }
 
@@ -625,10 +622,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
        * good*/
       num_of_channels = (p_pkt_end - p) / sizeof(uint16_t);
       if (num_of_channels != p_lcb->pending_ecoc_conn_cnt) {
-        log::error(
-                "Incorrect response.expected num of channels = {} received num of "
-                "channels = {}",
-                num_of_channels, p_lcb->pending_ecoc_conn_cnt);
+        log::error("Incorrect response.expected num of channels = {} received num of channels = {}",
+                   num_of_channels, p_lcb->pending_ecoc_conn_cnt);
         if (com_android_bluetooth_flags_reject_invalid_eatt_channels_in_response()) {
             con_info.l2cap_result =
               static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
@@ -661,10 +656,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
            */
           temp_p_ccb = l2cu_find_ccb_by_remote_cid(p_lcb, rcid);
           if (temp_p_ccb != nullptr) {
-            log::error(
-                    "Already Allocated Destination cid. rcid = {} send "
-                    "peer_disc_req",
-                    rcid);
+            log::error("Already Allocated Destination cid. rcid = {} send peer_disc_req", rcid);
 
             l2cu_send_peer_disc_req(temp_p_ccb);
 
@@ -1233,24 +1225,18 @@ void l2cble_process_data_length_change_event(uint16_t handle, uint16_t tx_data_l
 
   if (is_legal_tx_data_len(tx_data_len)) {
     if (p_lcb->tx_data_len != tx_data_len) {
-      log::verbose(
-              "Received data length change event for device:{} tx_data_len:{} => "
-              "{}",
-              p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);
+      log::verbose("Received data length change event for device:{} tx_data_len:{} => {}",
+                   p_lcb->remote_bd_addr, p_lcb->tx_data_len, tx_data_len);
       BTM_LogHistory(kBtmLogTag, p_lcb->remote_bd_addr, "LE Data length change",
                      std::format("tx_octets:{} => {}", p_lcb->tx_data_len, tx_data_len));
       p_lcb->tx_data_len = tx_data_len;
     } else {
-      log::verbose(
-              "Received duplicated data length change event for device:{} "
-              "tx_data_len:{}",
-              p_lcb->remote_bd_addr, tx_data_len);
+      log::verbose("Received duplicated data length change event for device:{} tx_data_len:{}",
+                   p_lcb->remote_bd_addr, tx_data_len);
     }
   } else {
-    log::warn(
-            "Received illegal data length change event for device:{} "
-            "tx_data_len:{}",
-            p_lcb->remote_bd_addr, tx_data_len);
+    log::warn("Received illegal data length change event for device:{} tx_data_len:{}",
+              p_lcb->remote_bd_addr, tx_data_len);
   }
   /* ignore rx_data len for now */
 }

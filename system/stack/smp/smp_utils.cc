@@ -971,16 +971,12 @@ void smp_proc_pairing_cmpl(tSMP_CB* p_cb) {
   };
 
   if (p_cb->status == SMP_SUCCESS) {
-    log::debug(
-            "Pairing process has completed successfully remote:{} "
-            "sec_level:0x{:0x}",
-            p_cb->pairing_bda, evt_data.cmplt.sec_level);
+    log::debug("Pairing process has completed successfully remote:{} sec_level:0x{:0x}",
+               p_cb->pairing_bda, evt_data.cmplt.sec_level);
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing success");
   } else {
-    log::warn(
-            "Pairing process has failed to remote:{} smp_reason:{} "
-            "sec_level:0x{:0x}",
-            p_cb->pairing_bda, smp_status_text(evt_data.cmplt.reason), evt_data.cmplt.sec_level);
+    log::warn("Pairing process has failed to remote:{} smp_reason:{} sec_level:0x{:0x}",
+              p_cb->pairing_bda, smp_status_text(evt_data.cmplt.reason), evt_data.cmplt.sec_level);
     BTM_LogHistory(kBtmLogTag, pairing_bda, "Pairing failed",
                    std::format("reason:{}", smp_status_text(evt_data.cmplt.reason)));
   }
@@ -1121,26 +1117,20 @@ bool smp_pairing_request_response_parameters_are_valid(tSMP_CB* p_cb) {
   log::verbose("cmd code 0x{:02x}", p_cb->rcvd_cmd_code);
 
   if (p_cb->peer_io_caps > kBtIoCapLeMax) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with IO Capability value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, static_cast<uint8_t>(p_cb->peer_io_caps));
+    log::warn("Rcvd from the peer cmd 0x{:02x} with IO Capability value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, static_cast<uint8_t>(p_cb->peer_io_caps));
     return false;
   }
 
   if (oob_flag != SMP_OOB_NONE && oob_flag != SMP_OOB_PRESENT) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with OOB data flag value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, oob_flag);
+    log::warn("Rcvd from the peer cmd 0x{:02x} with OOB data flag value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, oob_flag);
     return false;
   }
 
   if (bond_flag != SMP_AUTH_NO_BOND && bond_flag != SMP_AUTH_BOND) {
-    log::warn(
-            "Rcvd from the peer cmd 0x{:02x} with Bonding_Flags value (0x{:02x}) "
-            "out of range).",
-            p_cb->rcvd_cmd_code, bond_flag);
+    log::warn("Rcvd from the peer cmd 0x{:02x} with Bonding_Flags value (0x{:02x}) out of range).",
+              p_cb->rcvd_cmd_code, bond_flag);
     return false;
   }
 

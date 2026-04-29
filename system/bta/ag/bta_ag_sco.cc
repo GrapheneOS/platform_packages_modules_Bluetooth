@@ -1255,11 +1255,9 @@ static void bta_ag_sco_event(tBTA_AG_SCB* p_scb, uint8_t event) {
       break;
   }
   if (p_sco->state != previous_state) {
-    log::warn(
-            "SCO_state_change: [{}(0x{:02x})]->[{}(0x{:02x})] after event "
-            "[{}(0x{:02x})]",
-            previous_state, static_cast<uint8_t>(previous_state), p_sco->state,
-            static_cast<uint8_t>(p_sco->state), bta_ag_sco_evt_str(event), event);
+    log::warn("SCO_state_change: [{}(0x{:02x})]->[{}(0x{:02x})] after event [{}(0x{:02x})]",
+              previous_state, static_cast<uint8_t>(previous_state), p_sco->state,
+              static_cast<uint8_t>(p_sco->state), bta_ag_sco_evt_str(event), event);
   }
 }
 

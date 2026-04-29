@@ -370,8 +370,7 @@ static void transmit_fragment(BT_HDR* packet, bool send_transmit_finished) {
 static void dispatch_reassembled(BT_HDR* packet) {
   // Only ISO should be handled here
   log::assert_that((packet->event & MSG_EVT_MASK) == MSG_HC_TO_STACK_HCI_ISO,
-                   "assert failed: (packet->event & MSG_EVT_MASK) == "
-                   "MSG_HC_TO_STACK_HCI_ISO");
+                   "assert failed: (packet->event & MSG_EVT_MASK) == MSG_HC_TO_STACK_HCI_ISO");
   log::assert_that(!send_data_upwards.is_null(), "assert failed: !send_data_upwards.is_null()");
   send_data_upwards.Run(packet);
 }

@@ -589,8 +589,7 @@ static void hh_save_incoming_connection(tBTA_HH_CONN& conn) {
     // Remote device is trying to connect while bonding is in progress. We should wait for
     // locally initiated connect request to plumb the remote device to UHID.
     log::warn(
-            "Incoming HID connection during bonding, wait for local connect request {}, "
-            "handle: {}",
+            "Incoming HID connection during bonding, wait for local connect request {}, handle: {}",
             conn.link_spec, conn.handle);
     delay = BTIF_HH_INCOMING_CONNECTION_DURING_BONDING_TIMEOUT_MS;
   } else {
@@ -1684,8 +1683,7 @@ static void btif_hh_transport_select(AclLinkSpec& link_spec) {
   link_spec.transport = le_preferred ? BT_TRANSPORT_LE : BT_TRANSPORT_BR_EDR;
   log::info(
           "link_spec:{}, bredr_acl:{}, hid_available:{}, le_acl:{}, "
-          "hogp_available:{}, headtracker_available:{}, "
-          "dev_type:{}, le_preferred:{}",
+          "hogp_available:{}, headtracker_available:{}, dev_type:{}, le_preferred:{}",
           link_spec, bredr_acl, hid_available, le_acl, hogp_available, headtracker_available,
           dev_info.device_type, le_preferred);
 }

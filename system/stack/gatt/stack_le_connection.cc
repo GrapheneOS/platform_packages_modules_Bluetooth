@@ -321,9 +321,7 @@ void leConnectionUpdate(const RawAddress& bd_addr, uint16_t min_interval, uint16
 void leConnectionSetPhy(const RawAddress& bd_addr, uint8_t tx_phys, uint8_t rx_phys,
                         uint16_t phy_options) {
   if (!get_btm_client_interface().peer.BTM_IsAclConnectionUp(bd_addr, BT_TRANSPORT_LE)) {
-    log::info(
-            "Unable to set phy preferences because no le acl is connected to "
-            "device");
+    log::info("Unable to set phy preferences because no le acl is connected to device");
     return;
   }
 

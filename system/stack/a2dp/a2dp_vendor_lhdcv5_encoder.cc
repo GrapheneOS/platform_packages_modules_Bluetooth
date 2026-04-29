@@ -222,8 +222,7 @@ bool A2dpCodecConfigLhdcV5Source::updateEncoderUserConfig(
 
   if (a2dp_lhdc_encoder_cb.peer_mtu == 0) {
     log::error(
-        "Cannot update the codec encoder for {}: "
-        "invalid peer MTU",
+        "Cannot update the codec encoder for {}: invalid peer MTU",
         name());
     return false;
   }

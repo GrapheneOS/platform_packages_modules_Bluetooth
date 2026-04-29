@@ -206,10 +206,8 @@ tBTM_STATUS BTM_SetPowerMode(uint8_t pm_id, const RawAddress& remote_bda,
         ((p_mode->mode & BTM_PM_MD_FORCE) && (p_mode->max >= p_cb->interval) &&
          (p_mode->min <= p_cb->interval)) ||
         ((p_mode->mode & BTM_PM_MD_FORCE) == 0 && (p_mode->max >= p_cb->interval))) {
-      log::info(
-              "Device is already in requested mode {}, interval: {}, max: {}, min: "
-              "{}",
-              p_mode->mode, p_cb->interval, p_mode->max, p_mode->min);
+      log::info("Device is already in requested mode {}, interval: {}, max: {}, min: {}",
+                p_mode->mode, p_cb->interval, p_mode->max, p_mode->min);
       return tBTM_STATUS::BTM_SUCCESS;
     }
   }
@@ -575,17 +573,13 @@ static void btm_pm_continue_pending_mode_changes() {
  ******************************************************************************/
 void btm_pm_proc_cmd_status(tHCI_STATUS status) {
   if (pm_pend_link == 0) {
-    log::error(
-            "There are no links pending power mode changes; try to find other "
-            "pending changes");
+    log::error("There are no links pending power mode changes; try to find other pending changes");
     btm_pm_continue_pending_mode_changes();
     return;
   }
   if (pm_mode_db.count(pm_pend_link) == 0) {
-    log::error(
-            "Got PM change status for disconnected link {}; forgot to clean up "
-            "pm_pend_link?",
-            pm_pend_link);
+    log::error("Got PM change status for disconnected link {}; forgot to clean up pm_pend_link?",
+               pm_pend_link);
     btm_pm_continue_pending_mode_changes();
     return;
   }
@@ -707,10 +701,8 @@ static void process_ssr_event(tHCI_STATUS status, uint16_t handle, uint16_t /* m
     (*pm_reg_db.cback)(bd_addr, BTM_PM_STS_SSR, (use_ssr) ? 1 : 0, status);
     cnt++;
   }
-  log::debug(
-          "Notified sniff subrating registered clients cnt:{} peer:{} use_ssr:{} "
-          "status:{}",
-          cnt, bd_addr, use_ssr, hci_error_code_text(status));
+  log::debug("Notified sniff subrating registered clients cnt:{} peer:{} use_ssr:{} status:{}", cnt,
+             bd_addr, use_ssr, hci_error_code_text(status));
 }
 
 void btm_pm_on_sniff_subrating(tHCI_STATUS status, uint16_t handle,

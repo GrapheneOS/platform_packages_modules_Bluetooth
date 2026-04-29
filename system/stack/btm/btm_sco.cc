@@ -321,11 +321,9 @@ static void btm_esco_conn_rsp(uint16_t sco_inx, uint8_t hci_status, const RawAdd
                 bluetooth::hci::OpCode::ENHANCED_SETUP_SYNCHRONOUS_CONNECTION) &&
         !bluetooth::os::GetSystemPropertyBool(kPropertyDisableEnhancedConnection,
                                               kDefaultDisableEnhancedConnection)) {
-      log::verbose(
-              "txbw 0x{:x}, rxbw 0x{:x}, lat 0x{:x}, retrans 0x{:02x}, pkt "
-              "0x{:04x}, path {}",
-              p_setup->transmit_bandwidth, p_setup->receive_bandwidth, p_setup->max_latency_ms,
-              p_setup->retransmission_effort, p_setup->packet_types, p_setup->input_data_path);
+      log::verbose("txbw 0x{:x}, rxbw 0x{:x}, lat 0x{:x}, retrans 0x{:02x}, pkt 0x{:04x}, path {}",
+                   p_setup->transmit_bandwidth, p_setup->receive_bandwidth, p_setup->max_latency_ms,
+                   p_setup->retransmission_effort, p_setup->packet_types, p_setup->input_data_path);
 
       btsnd_hcic_enhanced_accept_synchronous_connection(bda, p_setup);
 
@@ -598,10 +596,8 @@ static tBTM_STATUS btm_send_connect_request(uint16_t acl_handle, enh_esco_params
         if ((com_android_bluetooth_flags_fix_sco_type_mask_check() &&
              temp_packet_types == BTM_SCO_EXCEPTION_PKTS_MASK) ||
             (!com_android_bluetooth_flags_fix_sco_type_mask_check() && temp_packet_types == 0)) {
-          log::error(
-                  "SCO connection cannot support any packet types for "
-                  "acl_handle:0x{:04x}",
-                  acl_handle);
+          log::error("SCO connection cannot support any packet types for acl_handle:0x{:04x}",
+                     acl_handle);
           return tBTM_STATUS::BTM_WRONG_MODE;
         }
         log::debug(
@@ -615,15 +611,11 @@ static tBTM_STATUS btm_send_connect_request(uint16_t acl_handle, enh_esco_params
                 "connections for handle:0x{:04x}",
                 acl_handle);
       } else if (remote_supports_sc) {
-        log::debug(
-                "Only remote controller supports secure connections for "
-                "handle:0x{:04x}",
-                acl_handle);
+        log::debug("Only remote controller supports secure connections for handle:0x{:04x}",
+                   acl_handle);
       } else {
-        log::debug(
-                "Only local controller supports secure connections for "
-                "handle:0x{:04x}",
-                acl_handle);
+        log::debug("Only local controller supports secure connections for handle:0x{:04x}",
+                   acl_handle);
       }
     } else {
       log::error("Received SCO connect from unknown peer:{}", bd_addr);
@@ -830,10 +822,8 @@ void btm_sco_chk_pend_unsniff(tHCI_STATUS hci_status, uint16_t hci_handle) {
     uint16_t acl_handle = get_btm_client_interface().peer.BTM_GetHCIConnHandle(
             link.esco.data.bd_addr, BT_TRANSPORT_BR_EDR);
     if (link.state == SCO_ST_PEND_UNSNIFF && acl_handle == hci_handle) {
-      log::info(
-              "{} unsniffed, sending connection request, acl_handle={}, "
-              "hci_status={}",
-              link.esco.data.bd_addr, unsigned(acl_handle), unsigned(hci_status));
+      log::info("{} unsniffed, sending connection request, acl_handle={}, hci_status={}",
+                link.esco.data.bd_addr, unsigned(acl_handle), unsigned(hci_status));
       if (btm_send_connect_request(acl_handle, &link.esco.setup) == tBTM_STATUS::BTM_CMD_STARTED) {
         link.state = SCO_ST_CONNECTING;
       } else {
@@ -885,10 +875,8 @@ void btm_sco_chk_pend_rolechange(uint16_t hci_handle) {
  *
  ******************************************************************************/
 void btm_sco_disc_chk_pend_for_modechange(uint16_t hci_handle) {
-  log::debug(
-          "Checking for SCO pending mode change events hci_handle:0x{:04x} "
-          "p->state:{}",
-          hci_handle, sco_state_text(btm_cb.sco_cb.sco_db[0].state));
+  log::debug("Checking for SCO pending mode change events hci_handle:0x{:04x} p->state:{}",
+             hci_handle, sco_state_text(btm_cb.sco_cb.sco_db[0].state));
 
   for (uint16_t sco_index = 0; sco_index < BTM_MAX_SCO_LINKS; sco_index++) {
     auto& link = btm_cb.sco_cb.sco_db[sco_index];
@@ -1288,10 +1276,8 @@ static void btm_sco_on_disconnected(uint16_t hci_handle, tHCI_REASON reason) {
         const std::string codec = sco_codec_type_text(codec_type);
         bluetooth::metrics::LogMetricHfpPacketLossStats(bd_addr, num_decoded_frames,
                                                         packet_loss_ratio, codec_id);
-        log::debug(
-                "Stopped SCO codec:{}, num_decoded_frames:{}, "
-                "packet_loss_ratio:{:f}",
-                codec, num_decoded_frames, packet_loss_ratio);
+        log::debug("Stopped SCO codec:{}, num_decoded_frames:{}, packet_loss_ratio:{:f}", codec,
+                   num_decoded_frames, packet_loss_ratio);
       } else {
         log::warn("Failed to get the packet loss stats");
       }

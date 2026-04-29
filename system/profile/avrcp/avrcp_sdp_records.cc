@@ -181,18 +181,14 @@ uint16_t ControlAvrcSdpRecordHelper::UpdateRecord(const uint16_t new_categories)
 
 uint16_t ControlAvrcSdpRecordHelper::EnableCoverArt(uint16_t /*cover_art_psm*/,
                                                     const uint16_t /*request_id*/) {
-  log::warn(
-          "Enabling cover art support dynamically is not supported for service "
-          "UUID {:x}",
-          UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
+  log::warn("Enabling cover art support dynamically is not supported for service UUID {:x}",
+            UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
   return AVRC_FAIL;
 }
 
 uint16_t ControlAvrcSdpRecordHelper::DisableCoverArt(const uint16_t /*request_id*/) {
-  log::warn(
-          "Disabling cover art support dynamically is not supported for service "
-          "UUID {:x}",
-          UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
+  log::warn("Disabling cover art support dynamically is not supported for service UUID {:x}",
+            UUID_SERVCLASS_AV_REM_CTRL_CONTROL);
   return AVRC_FAIL;
 }
 

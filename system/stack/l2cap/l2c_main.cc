@@ -943,8 +943,7 @@ tL2CAP_DW_RESULT l2c_data_write(uint16_t cid, BT_HDR* p_data, uint16_t flags) {
 
   if (p_data->len > mtu) {
     log::warn(
-            "L2CAP - CID: 0x{:04x}  cannot send message bigger than peer's mtu "
-            "size: len={} mtu={}",
+            "L2CAP - CID: 0x{:04x}  cannot send message bigger than peer's mtu size: len={} mtu={}",
             cid, p_data->len, mtu);
     osi_free(p_data);
     return tL2CAP_DW_RESULT::FAILED;

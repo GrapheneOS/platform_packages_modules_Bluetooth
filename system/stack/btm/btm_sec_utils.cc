@@ -216,9 +216,7 @@ bool BTM_CanReadDiscoverableCharacteristics(const RawAddress& bd_addr) {
   if (p_device != nullptr) {
     return p_device->can_read_discoverable;
   } else {
-    log::error(
-            "BTM_CanReadDiscoverableCharacteristics invoked for an invalid "
-            "BD_ADDR");
+    log::error("BTM_CanReadDiscoverableCharacteristics invoked for an invalid BD_ADDR");
     return false;
   }
 }

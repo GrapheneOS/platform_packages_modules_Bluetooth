@@ -152,10 +152,8 @@ bool ConnectionHandler::ConnectDevice(const RawAddress& bdaddr) {
                               tSDP_STATUS status, uint16_t /*version*/, uint16_t features) {
     log::info("SDP Completed features=0x{:x}", features);
     if (status != tSDP_STATUS::SDP_SUCCESS || !(features & BTA_AV_FEAT_RCCT)) {
-      log::error(
-              "Failed to do SDP: status=0x{:x} features=0x{:x} supports "
-              "controller: {}",
-              status, features, features & BTA_AV_FEAT_RCCT);
+      log::error("Failed to do SDP: status=0x{:x} features=0x{:x} supports controller: {}", status,
+                 features, features & BTA_AV_FEAT_RCCT);
       return;
     }
 
@@ -286,9 +284,7 @@ void ConnectionHandler::InitiatorControlCb(uint8_t handle, uint8_t event, uint16
 
       const auto& feature_iter = feature_map_.find(*peer_addr);
       if (feature_iter == feature_map_.end()) {
-        log::error(
-                "Features do not exist even though SDP should have been "
-                "done first");
+        log::error("Features do not exist even though SDP should have been done first");
         return;
       }
 
@@ -690,10 +686,8 @@ bool ConnectionHandler::SdpLookupAudioRole(uint16_t handle) {
   }
   auto device = device_map_[handle];
 
-  log::info(
-          "Performing SDP for AUDIO_SINK on connected device: address={}, "
-          "handle={}",
-          device->GetAddress(), handle);
+  log::info("Performing SDP for AUDIO_SINK on connected device: address={}, handle={}",
+            device->GetAddress(), handle);
 
   return device->find_sink_service(base::Bind(&ConnectionHandler::SdpLookupAudioRoleCb,
                                               weak_ptr_factory_.GetWeakPtr(), handle));

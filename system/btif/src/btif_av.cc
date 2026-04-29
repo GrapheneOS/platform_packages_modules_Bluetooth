@@ -1217,10 +1217,7 @@ BtifAvPeer* BtifAvSource::FindOrCreatePeer(const RawAddress& peer_address,
     }
   }
   if (peer_id == kPeerIdMax) {
-    log::error(
-            "Cannot create peer for peer={} : cannot allocate unique Peer "
-            "ID",
-            peer_address);
+    log::error("Cannot create peer for peer={} : cannot allocate unique Peer ID", peer_address);
     return nullptr;
   }
 
@@ -1228,10 +1225,8 @@ BtifAvPeer* BtifAvSource::FindOrCreatePeer(const RawAddress& peer_address,
   if (bta_handle == kBtaHandleUnknown) {
     auto it = peer_id2bta_handle_.find(peer_id);
     if (it == peer_id2bta_handle_.end() || it->second == kBtaHandleUnknown) {
-      log::error(
-              "Cannot create peer for peer={} : cannot convert Peer ID={} "
-              "to unique BTA Handle",
-              peer_address, peer_id);
+      log::error("Cannot create peer for peer={} : cannot convert Peer ID={} to unique BTA Handle",
+                 peer_address, peer_id);
       return nullptr;
     }
     bta_handle = it->second;
@@ -1494,10 +1489,7 @@ BtifAvPeer* BtifAvSink::FindOrCreatePeer(const RawAddress& peer_address, tBTA_AV
     }
   }
   if (peer_id == kPeerIdMax) {
-    log::error(
-            "Cannot create peer for peer={} : cannot allocate unique Peer "
-            "ID",
-            peer_address);
+    log::error("Cannot create peer for peer={} : cannot allocate unique Peer ID", peer_address);
     return nullptr;
   }
 
@@ -1505,10 +1497,8 @@ BtifAvPeer* BtifAvSink::FindOrCreatePeer(const RawAddress& peer_address, tBTA_AV
   if (bta_handle == kBtaHandleUnknown) {
     auto it = peer_id2bta_handle_.find(peer_id);
     if (it == peer_id2bta_handle_.end() || it->second == kBtaHandleUnknown) {
-      log::error(
-              "Cannot create peer for peer={} : cannot convert Peer ID={} "
-              "to unique BTA Handle",
-              peer_address, peer_id);
+      log::error("Cannot create peer for peer={} : cannot convert Peer ID={} to unique BTA Handle",
+                 peer_address, peer_id);
       return nullptr;
     }
     bta_handle = it->second;
@@ -2106,10 +2096,8 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
     case BTIF_AV_CONNECT_REQ_EVT: {
       // The device has moved already to Opening, hence don't report the
       // connection state.
-      log::warn(
-              "Peer {} : event={} : device is already connecting, ignore Connect "
-              "request",
-              peer_.PeerAddress(), event);
+      log::warn("Peer {} : event={} : device is already connecting, ignore Connect request",
+                peer_.PeerAddress(), event);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_ALREADY_CONNECTING);
       btif_queue_advance();
     } break;
@@ -2117,10 +2105,8 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
     case BTA_AV_PENDING_EVT: {
       // The device has moved already to Opening, hence don't report the
       // connection state.
-      log::warn(
-              "Peer {} : event={} : device is already connecting, ignore incoming "
-              "request",
-              peer_.PeerAddress(), event);
+      log::warn("Peer {} : event={} : device is already connecting, ignore incoming request",
+                peer_.PeerAddress(), event);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_ALREADY_CONNECTING);
     } break;
 
@@ -2284,10 +2270,8 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       }
 
       if (peer_.CheckFlags(BtifAvPeer::kFlagPendingReconfigure)) {
-        log::info(
-                "Peer {} : Stream started but reconfiguration pending. "
-                "Reconfiguring stream",
-                peer_.PeerAddress());
+        log::info("Peer {} : Stream started but reconfiguration pending. Reconfiguring stream",
+                  peer_.PeerAddress());
         btif_av_source_dispatch_sm_event(peer_.PeerAddress(), BTIF_AV_RECONFIGURE_REQ_EVT);
       }
 
@@ -3042,8 +3026,7 @@ static BtifAvPeer* btif_av_handle_both_peer(tAVDT_TSEP peer_sep, const RawAddres
         } else {
           if (btif_av_source.GetPeersCount() != 0) {
             log::debug(
-                    "peer_sep invalid, and already has sink peer, so try create a "
-                    "new sink peer");
+                    "peer_sep invalid, and already has sink peer, so try create a new sink peer");
             peer = btif_av_source.FindOrCreatePeer(peer_address, bta_handle);
           } else if (btif_av_sink.GetPeersCount() != 0) {
             log::debug(
@@ -3051,9 +3034,7 @@ static BtifAvPeer* btif_av_handle_both_peer(tAVDT_TSEP peer_sep, const RawAddres
                     "a new source peer");
             peer = btif_av_sink.FindOrCreatePeer(peer_address, bta_handle);
           } else {
-            log::debug(
-                    "peer_sep invalid, and no active peer, so try create a new "
-                    "sink peer");
+            log::debug("peer_sep invalid, and no active peer, so try create a new sink peer");
             peer = btif_av_source.FindOrCreatePeer(peer_address, bta_handle);
           }
         }
@@ -3127,10 +3108,8 @@ static void btif_av_handle_event(tAVDT_TSEP peer_sep, const RawAddress& peer_add
     }
   }
   if (peer == nullptr) {
-    log::error(
-            "Cannot find or create {} peer for peer={}  "
-            "bta_handle=0x{:x} : event dropped: {}",
-            peer_sep, peer_address, bta_handle, btif_av_event.Event());
+    log::error("Cannot find or create {} peer for peer={}  bta_handle=0x{:x} : event dropped: {}",
+               peer_sep, peer_address, bta_handle, btif_av_event.Event());
     return;
   }
 
@@ -4200,10 +4179,7 @@ std::string btav_a2dp_codec_info_t::ToString() const {
 
   std::format_to(out,
                  "btav_a2dp_codec_info_t: {{\n"
-                 "  name: {}\n"
-                 "  codec_id: {}\n"
-                 "  codec_capabilities: {{ {} }}\n"
-                 "  lossless: {}\n",
+                 "  name: {}\n  codec_id: {}\n  codec_capabilities: {{ {} }}\n  lossless: {}\n",
                  name, bluetooth::a2dp::CodecIdToString(codec_id), codec_capabilities.ToString(),
                  lossless);
 

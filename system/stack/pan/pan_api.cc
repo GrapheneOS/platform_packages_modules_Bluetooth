@@ -563,9 +563,7 @@ void PAN_Dumpsys(int fd) {
     LOG_DUMPSYS(fd, "    tx_packets:%-5lu tx_octets:%-8lu tx_errors:%-5lu tx_drops:%-5lu",
                 (unsigned long)pcb->write.packets, (unsigned long)pcb->write.octets,
                 (unsigned long)pcb->write.errors, (unsigned long)pcb->write.drops);
-    LOG_DUMPSYS(fd,
-                "    src_uuid:0x%04x[prev:0x%04x] dst_uuid:0x%04x[prev:0x%04x] "
-                "bad_pkts:%hu",
+    LOG_DUMPSYS(fd, "    src_uuid:0x%04x[prev:0x%04x] dst_uuid:0x%04x[prev:0x%04x] bad_pkts:%hu",
                 pcb->src_uuid, pcb->dst_uuid, pcb->prv_src_uuid, pcb->prv_dst_uuid,
                 pcb->bad_pkts_rcvd);
   }

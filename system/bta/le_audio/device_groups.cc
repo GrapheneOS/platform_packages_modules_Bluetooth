@@ -805,11 +805,9 @@ uint8_t LeAudioDeviceGroup::GetPhyBitmask(uint8_t direction) const {
           phy_bitfield &= ase->qos_preferences.preferred_phy;
           log::debug("Using ASE preferred phy 0x{:02x}", static_cast<int>(phy_bitfield));
         } else {
-          log::warn(
-                  "ASE preferred 0x{:02x} has nothing common with phy_bitfield "
-                  "0x{:02x}",
-                  static_cast<int>(ase->qos_preferences.preferred_phy),
-                  static_cast<int>(phy_bitfield));
+          log::warn("ASE preferred 0x{:02x} has nothing common with phy_bitfield 0x{:02x}",
+                    static_cast<int>(ase->qos_preferences.preferred_phy),
+                    static_cast<int>(phy_bitfield));
         }
       }
     } while ((ase = leAudioDevice->GetNextActiveAseWithSameDirection(ase)));
@@ -1049,8 +1047,7 @@ LeAudioDeviceGroup::GetAudioSetConfigurationRequirements(types::LeAudioContextTy
       } else {
         log::debug(
                 "GMAP is disabled, remote_has_gmap: {}, gmap_client_enabled: {}, "
-                "gmap_server_enabled: "
-                "{}",
+                "gmap_server_enabled: {}",
                 remote_has_gmap, GmapClient::IsGmapClientEnabled(),
                 GmapServer::IsGmapServerEnabled());
       }
@@ -1540,8 +1537,7 @@ void LeAudioDeviceGroup::CigConfiguration::GetCisCount(LeAudioContextType contex
                                  : group_->GetGroupSinkStrategy();
   log::debug(
           "{} {}, strategy {}, group avail sink ases: {}, "
-          "group avail source ases {} "
-          "expected_device_count {}",
+          "group avail source ases {} expected_device_count {}",
           bluetooth::common::ToString(context_type),
           is_bidirectional ? "is bidirectional"
                            : (is_source_only ? "is source only" : "is sink only"),
@@ -2680,10 +2676,8 @@ bool LeAudioDeviceGroup::Configure(
   log::debug("setting context type: {}", bluetooth::common::ToString(context_type));
 
   if (!ConfigureAses(conf.get(), context_type, metadata_context_types, ccid_lists)) {
-    log::error(
-            ", requested context type: {}, is in mismatch with cached available "
-            "contexts",
-            bluetooth::common::ToString(context_type));
+    log::error(", requested context type: {}, is in mismatch with cached available contexts",
+               bluetooth::common::ToString(context_type));
     return false;
   }
 

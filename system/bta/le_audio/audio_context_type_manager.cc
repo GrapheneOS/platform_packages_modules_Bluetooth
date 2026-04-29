@@ -219,8 +219,7 @@ public:
             group->GetAllSupportedSingleDirectionOnlyContextTypes(kLeAudioDirectionSource);
     log::debug(
             "context_type: {} -> remote_sink_only_context_types : {}, "
-            "remote_source_only_context_types {} "
-            "bidirectional_context {}",
+            "remote_source_only_context_types {} bidirectional_context {}",
             ToString(context_type), ToString(remote_sink_only_context_types),
             ToString(remote_source_only_context_types), ToString(bidirectional_context));
 
@@ -267,8 +266,7 @@ public:
 
     log::info(
             "IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
-            "local_encoding_contexts_types_.source: {}, "
-            "local_encoding_contexts_types_.sink: {}, "
+            "local_encoding_contexts_types_.source: {}, local_encoding_contexts_types_.sink: {}, "
             "local_decoding_context_types_: {}, remote_directions: {}",
             IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
             ToString(local_encoding_contexts_types_.source),
@@ -499,8 +497,7 @@ private:
     log::info(
             "{}: IsInCall: {}, IsInVoip: {}, IsInGame: {}, IsGameInBackground: {}, "
             "local_encoding_contexts_types_.source: {}, "
-            "local_encoding_contexts_types_.sink: {}, "
-            "local_decoding_context_types_(sink): {}",
+            "local_encoding_contexts_types_.sink: {}, local_decoding_context_types_(sink): {}",
             prefix, IsInCall(), IsInVoip(), IsInGame(), IsGameInBackground(),
             ToString(local_encoding_contexts_types_.source),
             ToString(local_encoding_contexts_types_.sink), ToString(local_decoding_context_types_));

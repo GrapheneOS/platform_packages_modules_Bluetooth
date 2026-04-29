@@ -1178,10 +1178,8 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         /* Verify two sides are in compatible modes before continuing */
         if (p_ccb->our_cfg.fcr.mode != p_ccb->peer_cfg.fcr.mode) {
           l2cu_send_peer_disc_req(p_ccb);
-          log::warn(
-                  "Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No "
-                  "Conf Needed",
-                  p_ccb->local_cid);
+          log::warn("Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No Conf Needed",
+                    p_ccb->local_cid);
           l2cu_release_ccb(p_ccb);
           (*disconnect_ind)(local_cid, false);
           break;
@@ -1275,10 +1273,8 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         /* Verify two sides are in compatible modes before continuing */
         if (p_ccb->our_cfg.fcr.mode != p_ccb->peer_cfg.fcr.mode) {
           l2cu_send_peer_disc_req(p_ccb);
-          log::warn(
-                  "Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No "
-                  "Conf Needed",
-                  p_ccb->local_cid);
+          log::warn("Calling Disconnect_Ind_Cb(Incompatible CFG), CID: 0x{:04x}  No Conf Needed",
+                    p_ccb->local_cid);
           l2cu_release_ccb(p_ccb);
           (*disconnect_ind)(local_cid, false);
           break;

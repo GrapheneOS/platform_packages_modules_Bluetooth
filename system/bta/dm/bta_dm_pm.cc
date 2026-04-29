@@ -515,8 +515,7 @@ static void bta_dm_pm_cback(tBTA_SYS_CONN_STATUS status, const tBTA_SYS_ID id, u
   if (bta_dm_conn_srvcs.count > 0) {
     pm_req = BTA_DM_PM_RESTART;
     log::verbose(
-            "bta_dm_pm_stop_timer for current service, restart other service "
-            "timers: count = {}",
+            "bta_dm_pm_stop_timer for current service, restart other service timers: count = {}",
             bta_dm_conn_srvcs.count);
   }
 
@@ -886,10 +885,8 @@ static void bta_dm_pm_ssr(const RawAddress& peer_addr, const int ssr) {
     }
     if (p_spec_cur->max_lat < p_spec->max_lat ||
         (ssr_index == BTA_DM_PM_SSR0 && current_ssr_index != BTA_DM_PM_SSR0)) {
-      log::debug(
-              "Changing sniff subrating specification for {} from {}[{}] ==> "
-              "{}[{}]",
-              peer_addr, p_spec->name, ssr_index, p_spec_cur->name, current_ssr_index);
+      log::debug("Changing sniff subrating specification for {} from {}[{}] ==> {}[{}]", peer_addr,
+                 p_spec->name, ssr_index, p_spec_cur->name, current_ssr_index);
       ssr_index = current_ssr_index;
       p_spec = &p_bta_dm_ssr_spec[ssr_index];
     }
@@ -907,8 +904,7 @@ static void bta_dm_pm_ssr(const RawAddress& peer_addr, const int ssr) {
 
     log::debug(
             "Setting sniff subrating for device:{} spec_name:{} "
-            "max_latency(s):{:.2f} min_local_timeout(s):{:.2f} "
-            "min_remote_timeout(s):{:.2f}",
+            "max_latency(s):{:.2f} min_local_timeout(s):{:.2f} min_remote_timeout(s):{:.2f}",
             peer_addr, p_spec->name, ticks_to_seconds(p_spec->max_lat),
             ticks_to_seconds(p_spec->min_loc_to), ticks_to_seconds(p_spec->min_rmt_to));
     /* set the SSR parameters. */
@@ -1011,10 +1007,8 @@ static void bta_dm_pm_timer_cback(void* data) {
 /** Process pm status event from btm */
 static void bta_dm_pm_btm_status(const RawAddress& bd_addr, tBTM_PM_STATUS status,
                                  uint16_t interval, tHCI_STATUS hci_status) {
-  log::verbose(
-          "Power mode notification event status:{} peer:{} interval:{} "
-          "hci_status:{}",
-          power_mode_status_text(status), bd_addr, interval, hci_error_code_text(hci_status));
+  log::verbose("Power mode notification event status:{} peer:{} interval:{} hci_status:{}",
+               power_mode_status_text(status), bd_addr, interval, hci_error_code_text(hci_status));
 
   BtaDmLink* p_link = bta_dm_find_link(bd_addr);
   if (p_link == nullptr) {

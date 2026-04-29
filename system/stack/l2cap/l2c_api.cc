@@ -1596,11 +1596,9 @@ uint16_t L2CA_FlushChannel(uint16_t lcid, uint16_t num_to_flush) {
   tL2C_LCB* p_lcb = p_ccb->p_lcb;
 
   if (num_to_flush != L2CAP_FLUSH_CHANS_GET) {
-    log::verbose(
-            "L2CA_FlushChannel (FLUSH)  CID: 0x{:04x}  NumToFlush: {}  QC: {}  "
-            "pFirst: 0x{}",
-            lcid, num_to_flush, fixed_queue_length(p_ccb->xmit_hold_q),
-            std::format_ptr(fixed_queue_try_peek_first(p_ccb->xmit_hold_q)));
+    log::verbose("L2CA_FlushChannel (FLUSH)  CID: 0x{:04x}  NumToFlush: {}  QC: {}  pFirst: 0x{}",
+                 lcid, num_to_flush, fixed_queue_length(p_ccb->xmit_hold_q),
+                 std::format_ptr(fixed_queue_try_peek_first(p_ccb->xmit_hold_q)));
   } else {
     log::verbose("L2CA_FlushChannel (QUERY)  CID: 0x{:04x}", lcid);
   }

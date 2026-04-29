@@ -39,18 +39,12 @@ DECLARE_TEST_MODES(init, iso_no_reassembly, iso_reassembly, iso_fragmentation,
 
 static const char* sample_data =
         "At this point they came in sight of thirty forty windmills that there are "
-        "on plain, and "
-        "as soon as Don Quixote saw them he said to his squire, \"Fortune is "
-        "arranging matters "
-        "for us better than we could have shaped our desires ourselves, for look "
-        "there, friend "
-        "Sancho Panza, where thirty or more monstrous giants present themselves, "
-        "all of whom I "
-        "mean to engage in battle and slay, and with whose spoils we shall begin "
-        "to make our "
-        "fortunes; for this is righteous warfare, and it is God's good service to "
-        "sweep so evil "
-        "a breed from off the face of the earth.\"";
+        "on plain, and as soon as Don Quixote saw them he said to his squire, \"Fortune is "
+        "arranging matters for us better than we could have shaped our desires ourselves, for look "
+        "there, friend Sancho Panza, where thirty or more monstrous giants present themselves, "
+        "all of whom I mean to engage in battle and slay, and with whose spoils we shall begin "
+        "to make our fortunes; for this is righteous warfare, and it is God's good service to "
+        "sweep so evil a breed from off the face of the earth.\"";
 
 static const char* small_sample_data = "\"What giants?\" said Sancho Panza.";
 static const uint16_t test_iso_handle_complete_with_ts = (0x0666 | (0x0002 << 12) | (0x0001 << 14));

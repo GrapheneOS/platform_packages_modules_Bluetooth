@@ -579,8 +579,8 @@ bool UpdateOffloadingCapabilities(
         // instead the codec extensibility APIs were developed for this purpose.
         log::warn(
                 "Unknown codec type {}.\n"
-                "Legacy offloading cannot support unknown codecs,"
-                " please migrate to codec extensibility for full support",
+                "Legacy offloading cannot support unknown codecs, please migrate to codec "
+                "extensibility for full support",
                 preference.codec_type);
     }
   }

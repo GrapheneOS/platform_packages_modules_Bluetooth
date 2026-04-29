@@ -238,10 +238,7 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
       }
 
       if (is_gatt_attr_type(uuid)) {
-        log::error(
-                "attempt to add characteristic with UUID equal to GATT Attribute "
-                "Type {}",
-                uuid);
+        log::error("attempt to add characteristic with UUID equal to GATT Attribute Type {}", uuid);
         return GATT_INTERNAL_ERROR;
       }
 
@@ -255,10 +252,7 @@ tGATT_STATUS GATTS_AddService(AppId app_id, btgatt_db_element_t* service, int co
 
     } else if (el->type == BTGATT_DB_DESCRIPTOR) {
       if (is_gatt_attr_type(uuid)) {
-        log::error(
-                "attempt to add descriptor with UUID equal to GATT Attribute Type "
-                "{}",
-                uuid);
+        log::error("attempt to add descriptor with UUID equal to GATT Attribute Type {}", uuid);
         return GATT_INTERNAL_ERROR;
       }
 
@@ -642,10 +636,8 @@ tGATT_STATUS GATTC_ConfigureMTU(tCONN_ID conn_id, uint16_t mtu) {
 
   if ((p_tcb == NULL) || (p_reg == NULL) || (mtu < GATT_DEF_BLE_MTU_SIZE) ||
       (mtu > GATT_MAX_MTU_SIZE)) {
-    log::warn(
-            "Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} "
-            "tcb:{} reg:{}",
-            conn_id, mtu, (p_tcb == nullptr) ? "BAD" : "ok", (p_reg == nullptr) ? "BAD" : "ok");
+    log::warn("Unable to configure ATT mtu size illegal parameter conn_id:{} mtu:{} tcb:{} reg:{}",
+              conn_id, mtu, (p_tcb == nullptr) ? "BAD" : "ok", (p_reg == nullptr) ? "BAD" : "ok");
     return GATT_ILLEGAL_PARAMETER;
   }
 
@@ -774,19 +766,15 @@ tGATT_STATUS GATTC_Discover(tCONN_ID conn_id, tGATT_DISC_TYPE disc_type, uint16_
   if (!GATT_HANDLE_IS_VALID(start_handle) || !GATT_HANDLE_IS_VALID(end_handle) ||
       /* search by type does not have a valid UUID param */
       (disc_type == GATT_DISC_SRVC_BY_UUID && uuid.IsEmpty())) {
-    log::warn(
-            "Illegal parameter conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, "
-            "e_handle=0x{:x}",
-            conn_id, disc_type, start_handle, end_handle);
+    log::warn("Illegal parameter conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, e_handle=0x{:x}",
+              conn_id, disc_type, start_handle, end_handle);
     return GATT_ILLEGAL_PARAMETER;
   }
 
   tGATT_CLCB* p_clcb = gatt_clcb_alloc(conn_id);
   if (!p_clcb) {
-    log::warn(
-            "No resources conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, "
-            "e_handle=0x{:x}",
-            conn_id, disc_type, start_handle, end_handle);
+    log::warn("No resources conn_id=0x{:x}, disc_type={}, s_handle=0x{:x}, e_handle=0x{:x}",
+              conn_id, disc_type, start_handle, end_handle);
     return GATT_NO_RESOURCES;
   }
 

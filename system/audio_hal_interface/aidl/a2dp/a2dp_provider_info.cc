@@ -63,9 +63,7 @@ std::unique_ptr<ProviderInfo> ProviderInfo::GetProviderInfo(bool supports_a2dp_h
           SessionType::A2DP_HARDWARE_OFFLOAD_DECODING_DATAPATH, nullptr);
 
   if (!source_provider_info.has_value() && !sink_provider_info.has_value()) {
-    log::info(
-            "a2dp offload codec extensibility is enabled,"
-            " but the provider info is empty");
+    log::info("a2dp offload codec extensibility is enabled, but the provider info is empty");
     return nullptr;
   }
 

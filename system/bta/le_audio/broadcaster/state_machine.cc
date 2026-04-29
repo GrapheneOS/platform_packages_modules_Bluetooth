@@ -86,10 +86,8 @@ public:
     static constexpr uint8_t sNumBisMax = 31;
 
     if (sm_config_.config.GetNumBisTotal() > sNumBisMax) {
-      log::error(
-              "Channel count of {} exceeds the maximum number of possible BISes, "
-              "which is {}",
-              sm_config_.config.GetNumBisTotal(), sNumBisMax);
+      log::error("Channel count of {} exceeds the maximum number of possible BISes ({})",
+                 sm_config_.config.GetNumBisTotal(), sNumBisMax);
       return false;
     }
 

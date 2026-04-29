@@ -60,30 +60,28 @@
 // this check and error statement may be removed.
 static_assert(BTA_PAN_INCLUDED,
               "#define BTA_PAN_INCLUDED preprocessor compilation flag is unsupported"
-              "  Pan profile is always included in the bluetooth stack"
+              " Pan profile is always included in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once PAN_SUPPORTS_ROLE_NAP is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(PAN_SUPPORTS_ROLE_NAP,
               "#define PAN_SUPPORTS_ROLE_NAP preprocessor compilation flag is unsupported"
-              "  Pan profile always supports network access point in the bluetooth stack"
+              " Pan profile always supports network access point in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once PAN_SUPPORTS_ROLE_PANU is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(PAN_SUPPORTS_ROLE_PANU,
               "#define PAN_SUPPORTS_ROLE_PANU preprocessor compilation flag is "
-              "unsupported"
-              "  Pan profile always supports user as a client in the bluetooth stack"
+              "unsupported Pan profile always supports user as a client in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 // Once BTA_HH_INCLUDED is no longer exposed via bt_target.h
 // this check and error statement may be removed.
 static_assert(BTA_HH_INCLUDED,
               "#define BTA_HH_INCLUDED preprocessor compilation flag is "
-              "unsupported"
-              "  Host interface device profile is always enabled in the bluetooth stack"
+              "unsupported Host interface device profile is always enabled in the bluetooth stack"
               "*** Conditional Compilation Directive error");
 
 using namespace bluetooth;

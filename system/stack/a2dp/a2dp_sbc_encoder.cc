@@ -838,23 +838,15 @@ void A2dpCodecConfigSbcSource::debug_codec_dump(int fd) {
 
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_sbc_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_sbc_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 
-  dprintf(fd,
-          "  Frames counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Frames counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_frames, stats->media_read_total_dropped_frames);
 }

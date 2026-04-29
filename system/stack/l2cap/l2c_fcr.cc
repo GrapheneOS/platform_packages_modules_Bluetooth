@@ -489,18 +489,15 @@ void l2c_fcr_proc_pdu(tL2C_CCB* p_ccb, BT_HDR* p_buf) {
     if ((((ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT) == 1) ||
         (((ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT) == 3)) {
       /* REJ or SREJ */
-      log::warn(
-              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {} "
-              " P: {}  F: {}",
-              p_ccb->local_cid, p_buf->len,
-              SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
-              (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
-              (ctrl_word & L2CAP_FCR_P_BIT) >> L2CAP_FCR_P_BIT_SHIFT,
-              (ctrl_word & L2CAP_FCR_F_BIT) >> L2CAP_FCR_F_BIT_SHIFT);
+      log::warn("L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {}  P: {}  F: {}",
+                p_ccb->local_cid, p_buf->len,
+                SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
+                (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
+                (ctrl_word & L2CAP_FCR_P_BIT) >> L2CAP_FCR_P_BIT_SHIFT,
+                (ctrl_word & L2CAP_FCR_F_BIT) >> L2CAP_FCR_F_BIT_SHIFT);
     } else {
       log::verbose(
-              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {} "
-              " P: {}  F: {}",
+              "L2CAP eRTM Rx S-frame: cid: 0x{:04x}  Len: {}  Type: {}  ReqSeq: {}  P: {}  F: {}",
               p_ccb->local_cid, p_buf->len,
               SUP_types[(ctrl_word & L2CAP_FCR_SUP_BITS) >> L2CAP_FCR_SUP_SHIFT],
               (ctrl_word & L2CAP_FCR_REQ_SEQ_BITS) >> L2CAP_FCR_REQ_SEQ_BITS_SHIFT,
@@ -819,11 +816,9 @@ void l2c_fcr_proc_tout(tL2C_CCB* p_ccb) {
  ******************************************************************************/
 void l2c_fcr_proc_ack_tout(tL2C_CCB* p_ccb) {
   log::assert_that(p_ccb != NULL, "assert failed: p_ccb != NULL");
-  log::verbose(
-          "l2c_fcr_proc_ack_tout:  CID: 0x{:04x} State: {}  Wack:{}  Rq:{}  "
-          "Acked:{}",
-          p_ccb->local_cid, p_ccb->chnl_state, p_ccb->fcrb.wait_ack, p_ccb->fcrb.next_seq_expected,
-          p_ccb->fcrb.last_ack_sent);
+  log::verbose("l2c_fcr_proc_ack_tout:  CID: 0x{:04x} State: {}  Wack:{}  Rq:{}  Acked:{}",
+               p_ccb->local_cid, p_ccb->chnl_state, p_ccb->fcrb.wait_ack,
+               p_ccb->fcrb.next_seq_expected, p_ccb->fcrb.last_ack_sent);
 
   if ((p_ccb->chnl_state == CST_OPEN) && (!p_ccb->fcrb.wait_ack) &&
       (p_ccb->fcrb.last_ack_sent != p_ccb->fcrb.next_seq_expected)) {
@@ -1037,10 +1032,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
     /* Is the frame a duplicate ? If so, just drop it */
     if (num_lost >= p_ccb->our_cfg.fcr.tx_win_sz) {
       /* Duplicate - simply drop it */
-      log::warn(
-              "process_i_frame() Dropping Duplicate Frame tx_seq:{}  ExpectedTxSeq "
-              "{}",
-              tx_seq, p_fcrb->next_seq_expected);
+      log::warn("process_i_frame() Dropping Duplicate Frame tx_seq:{}  ExpectedTxSeq {}", tx_seq,
+                p_fcrb->next_seq_expected);
       osi_free(p_buf);
     } else {
       log::warn(
@@ -1058,10 +1051,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
 
         if ((tx_seq == next_srej) &&
             (fixed_queue_length(p_fcrb->srej_rcv_hold_q) < p_ccb->our_cfg.fcr.tx_win_sz)) {
-          log::verbose(
-                  "process_i_frame() Lost: {}  tx_seq:{}  ExpTxSeq {}  Rej: {}  "
-                  "SRej1",
-                  num_lost, tx_seq, p_fcrb->next_seq_expected, p_fcrb->rej_sent);
+          log::verbose("process_i_frame() Lost: {}  tx_seq:{}  ExpTxSeq {}  Rej: {}  SRej1",
+                       num_lost, tx_seq, p_fcrb->next_seq_expected, p_fcrb->rej_sent);
 
           p_buf->layer_specific = tx_seq;
           fixed_queue_enqueue(p_fcrb->srej_rcv_hold_q, p_buf);
@@ -1094,10 +1085,8 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
           l2c_fcr_send_S_frame(p_ccb, L2CAP_FCR_SUP_REJ, 0);
         } else {
           if (!fixed_queue_is_empty(p_fcrb->srej_rcv_hold_q)) {
-            log::error(
-                    "process_i_frame() CID: 0x{:04x}  sending SREJ tx_seq:{} "
-                    "hold_q.count:{}",
-                    p_ccb->local_cid, tx_seq, fixed_queue_length(p_fcrb->srej_rcv_hold_q));
+            log::error("process_i_frame() CID: 0x{:04x} sending SREJ tx_seq:{} hold_q.count:{}",
+                       p_ccb->local_cid, tx_seq, fixed_queue_length(p_fcrb->srej_rcv_hold_q));
           }
           p_buf->layer_specific = tx_seq;
           fixed_queue_enqueue(p_fcrb->srej_rcv_hold_q, p_buf);
@@ -1120,7 +1109,7 @@ static void process_i_frame(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word, 
 
   /* If any SAR problem in eRTM mode, spec says disconnect. */
   if (!do_sar_reassembly(p_ccb, p_buf, ctrl_word)) {
-    log::warn("process_i_frame() CID: 0x{:04x}  reassembly failed", p_ccb->local_cid);
+    log::warn("process_i_frame() CID: 0x{:04x} reassembly failed", p_ccb->local_cid);
     l2cu_disconnect_chnl(p_ccb);
     return;
   }
@@ -1171,10 +1160,8 @@ static bool do_sar_reassembly(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word
   /* Check if the SAR state is correct */
   if ((sar_type == L2CAP_FCR_UNSEG_SDU) || (sar_type == L2CAP_FCR_START_SDU)) {
     if (p_fcrb->p_rx_sdu != NULL) {
-      log::warn(
-              "SAR - got unexpected unsegmented or start SDU  Expected len: {}  "
-              "Got so far: {}",
-              p_fcrb->rx_sdu_len, p_fcrb->p_rx_sdu->len);
+      log::warn("SAR - got unexpected unsegmented or start SDU Expected len: {} Got so far: {}",
+                p_fcrb->rx_sdu_len, p_fcrb->p_rx_sdu->len);
 
       packet_ok = false;
     }
@@ -1201,7 +1188,7 @@ static bool do_sar_reassembly(tL2C_CCB* p_ccb, BT_HDR* p_buf, uint16_t ctrl_word
       p_buf->len -= 2;
 
       if (p_fcrb->rx_sdu_len > p_ccb->max_rx_mtu) {
-        log::warn("SAR - SDU len: {}  larger than MTU: {}", p_fcrb->rx_sdu_len, p_ccb->max_rx_mtu);
+        log::warn("SAR - SDU len: {} larger than MTU: {}", p_fcrb->rx_sdu_len, p_ccb->max_rx_mtu);
         packet_ok = false;
       } else {
         p_fcrb->p_rx_sdu =

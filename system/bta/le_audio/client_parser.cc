@@ -238,10 +238,8 @@ bool ParseAseStatusTransientStateParams(struct ase_transient_state_params& rsp, 
     rsp.metadata = std::vector<uint8_t>(value, value + metadata_len);
   }
 
-  log::verbose(
-          "Status enabling/streaming/disabling\n\tCIG: 0x{:x}\n\tCIS: "
-          "0x{:x}\n\tMetadata: {}",
-          rsp.cig_id, rsp.cis_id, base::HexEncode(rsp.metadata.data(), rsp.metadata.size()));
+  log::verbose("Status enabling/streaming/disabling\n\tCIG: 0x{:x}\n\tCIS: 0x{:x}\n\tMetadata: {}",
+               rsp.cig_id, rsp.cis_id, base::HexEncode(rsp.metadata.data(), rsp.metadata.size()));
 
   return true;
 }

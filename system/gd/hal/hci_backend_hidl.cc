@@ -121,15 +121,13 @@ public:
                         log::error("board_name: {}", board_name.value());
                         log::error(
                                 "Unable to get a Bluetooth service after {}ms, start "
-                                "the HAL before starting "
-                                "Bluetooth",
+                                "the HAL before starting Bluetooth",
                                 timeout_ms);
                         return;
                       }
                       log::fatal(
                               "Unable to get a Bluetooth service after {}ms, start "
-                              "the HAL before starting "
-                              "Bluetooth",
+                              "the HAL before starting Bluetooth",
                               timeout_ms);
                     },
                     timeout_ms),

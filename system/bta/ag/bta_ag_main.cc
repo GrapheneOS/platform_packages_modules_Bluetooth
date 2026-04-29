@@ -762,8 +762,7 @@ void bta_ag_sm_execute(tBTA_AG_SCB* p_scb, uint16_t event, const tBTA_AG_DATA& d
   if (p_scb->state != previous_state) {
     log::debug(
             "State changed handle:0x{:04x} bd_addr:{} "
-            "state_change:{}[0x{:02x}]->{}[0x{:02x}] event:{}[0x{:04x}] "
-            "result:{}[0x{:02x}]",
+            "state_change:{}[0x{:02x}]->{}[0x{:02x}] event:{}[0x{:04x}] result:{}[0x{:02x}]",
             bta_ag_scb_to_idx(p_scb), p_scb->peer_addr, bta_ag_state_str(previous_state),
             static_cast<uint64_t>(previous_state), bta_ag_state_str(p_scb->state),
             static_cast<uint64_t>(p_scb->state), bta_ag_evt_str(previous_event), previous_event,

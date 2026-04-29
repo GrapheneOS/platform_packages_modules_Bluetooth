@@ -550,8 +550,7 @@ void l2cble_use_preferred_conn_params(const RawAddress& bda) {
        (p_lcb->latency > p_conn_params->peripheral_latency) ||
        (p_lcb->timeout > p_conn_params->supervision_tout))) {
     log::verbose(
-            "HANDLE={} min_conn_int={} max_conn_int={} peripheral_latency={} "
-            "supervision_tout={}",
+            "HANDLE={} min_conn_int={} max_conn_int={} peripheral_latency={} supervision_tout={}",
             p_lcb->Handle(), p_conn_params->min_conn_int, p_conn_params->max_conn_int,
             p_conn_params->peripheral_latency, p_conn_params->supervision_tout);
 
@@ -665,8 +664,7 @@ bool L2CA_SubrateRequest(const RawAddress& rem_bda, uint16_t subrate_min, uint16
   }
 
   log::verbose(
-          "BD_ADDR={}, subrate_min={}, subrate_max={}, max_latency={}, "
-          "cont_num={}, timeout={}",
+          "BD_ADDR={}, subrate_min={}, subrate_max={}, max_latency={}, cont_num={}, timeout={}",
           rem_bda, subrate_min, subrate_max, max_latency, cont_num, timeout);
 
   p_lcb->subrate_min = subrate_min;

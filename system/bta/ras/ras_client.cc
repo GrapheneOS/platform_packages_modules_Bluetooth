@@ -566,18 +566,14 @@ public:
         if (status == GATT_SUCCESS) {
           tracker->write_reply_success_counter_++;
         } else {
-          log::error(
-                  "Fail to write vendor specific reply conn_id {}, status {}, "
-                  "handle {}",
-                  conn_id, gatt_status_text(status), handle);
+          log::error("Fail to write vendor specific reply conn_id {}, status {}, handle {}",
+                     conn_id, gatt_status_text(status), handle);
         }
         // All reply complete
         if (tracker->write_reply_counter_ == tracker->vendor_specific_characteristics_.size()) {
-          log::info(
-                  "All vendor specific reply write complete, size {} "
-                  "successCounter {}",
-                  tracker->vendor_specific_characteristics_.size(),
-                  tracker->write_reply_success_counter_);
+          log::info("All vendor specific reply write complete, size {} successCounter {}",
+                    tracker->vendor_specific_characteristics_.size(),
+                    tracker->write_reply_success_counter_);
           bool success = tracker->write_reply_success_counter_ ==
                          tracker->vendor_specific_characteristics_.size();
           tracker->write_reply_counter_ = 0;
@@ -708,13 +704,10 @@ public:
     tracker->vendor_specific_characteristics_.clear();
     for (auto& characteristic : tracker->service_.characteristics) {
       bool vendor_specific = !IsRangingServiceCharacteristic(characteristic.uuid);
-      log::info(
-              "{}Characteristic uuid:0x{:04x}, handle:0x{:04x}, "
-              "properties:0x{:02x}, "
-              "{}",
-              vendor_specific ? "Vendor Specific " : "", characteristic.uuid.As16Bit(),
-              characteristic.value_handle, characteristic.properties,
-              getUuidName(characteristic.uuid));
+      log::info("{}Characteristic uuid:0x{:04x}, handle:0x{:04x}, properties:0x{:02x}, {}",
+                vendor_specific ? "Vendor Specific " : "", characteristic.uuid.As16Bit(),
+                characteristic.value_handle, characteristic.properties,
+                getUuidName(characteristic.uuid));
       if (vendor_specific) {
         VendorSpecificCharacteristic vendor_specific_characteristic;
         vendor_specific_characteristic.characteristicUuid_ = characteristic.uuid;

@@ -377,8 +377,7 @@ void btm_acl_created(const AclLinkSpec& link_spec, uint16_t hci_handle, tHCI_ROL
       btm_set_link_policy(p_acl, kLinkPolicyDefault);
     }
     log::warn(
-            "Unable to create duplicate acl when one already exists handle:{} "
-            "role:{} link_spec:{}",
+            "Unable to create duplicate acl when one already exists handle:{} role:{} link_spec:{}",
             hci_handle, RoleText(link_role), link_spec);
     return;
   }
@@ -556,9 +555,7 @@ tBTM_STATUS BTM_SwitchRoleToCentral(const RawAddress& remote_bd_addr) {
 
   tBTM_PM_MODE pwr_mode;
   if (!BTM_ReadPowerMode(p_acl->link_spec.addrt.bda, &pwr_mode)) {
-    log::warn(
-            "Unable to find device to read current power mode prior to role "
-            "switch");
+    log::warn("Unable to find device to read current power mode prior to role switch");
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   };
 
@@ -608,10 +605,8 @@ void btm_acl_encrypt_change(uint16_t handle, uint8_t /* status */, uint8_t encr_
    * encrypted connection, drop the connection */
   if (bluetooth::os::ParameterProvider::IsCommonCriteriaMode()) {
     if (p->is_encrypted && !encr_enable) {
-      log::error(
-              "attempting to decrypt encrypted connection, disconnecting. handle: "
-              "0x{:x}",
-              handle);
+      log::error("attempting to decrypt encrypted connection, disconnecting. handle: 0x{:x}",
+                 handle);
 
       acl_disconnect_from_handle(handle, HCI_ERR_HOST_REJECT_SECURITY,
                                  "stack::btu::btu_hcif::read_drop_encryption "
@@ -936,10 +931,8 @@ tBTM_STATUS BTM_SetLinkSuperTout(const RawAddress& remote_bda, uint16_t timeout)
   if (p_acl->link_role == HCI_ROLE_CENTRAL) {
     if (!bluetooth::shim::GetController()->IsSupported(
                 bluetooth::hci::OpCode::WRITE_LINK_SUPERVISION_TIMEOUT)) {
-      log::warn(
-              "UNSUPPORTED by controller write link supervision timeout:{:.2f}ms "
-              "bd_addr:{}",
-              supervision_timeout_to_seconds(timeout), remote_bda);
+      log::warn("UNSUPPORTED by controller write link supervision timeout:{:.2f}ms bd_addr:{}",
+                supervision_timeout_to_seconds(timeout), remote_bda);
       return tBTM_STATUS::BTM_MODE_UNSUPPORTED;
     }
     p_acl->link_super_tout = timeout;
@@ -948,10 +941,8 @@ tBTM_STATUS BTM_SetLinkSuperTout(const RawAddress& remote_bda, uint16_t timeout)
                supervision_timeout_to_seconds(timeout), remote_bda);
     return tBTM_STATUS::BTM_CMD_STARTED;
   } else {
-    log::warn(
-            "Role is peripheral so unable to set supervision timeout:{:.2f}ms "
-            "bd_addr:{}",
-            supervision_timeout_to_seconds(timeout), remote_bda);
+    log::warn("Role is peripheral so unable to set supervision timeout:{:.2f}ms bd_addr:{}",
+              supervision_timeout_to_seconds(timeout), remote_bda);
     return tBTM_STATUS::BTM_SUCCESS;
   }
 }
@@ -1258,9 +1249,7 @@ bool StackAclBtmAcl::change_connection_packet_types(tACL_CONN& link,
     packet_type_mask &= peer_packet_types.acl.supported;
     packet_type_mask |= peer_packet_types.acl.unsupported;
   } else {
-    log::info(
-            "Unable to include remote supported packet types as read feature "
-            "incomplete");
+    log::info("Unable to include remote supported packet types as read feature incomplete");
     log::info("TIP: Maybe wait until read feature complete beforehand");
   }
 
@@ -1575,10 +1564,8 @@ tBTM_STATUS btm_remove_acl(const RawAddress& bd_addr, tBT_TRANSPORT transport) {
   }
 
   if (p_acl->rs_disc_pending == BTM_SEC_RS_PENDING) {
-    log::info(
-            "Delay disconnect until role switch is complete bd_addr:{} "
-            "transport:{}",
-            bd_addr, bt_transport_text(transport));
+    log::info("Delay disconnect until role switch is complete bd_addr:{} transport:{}", bd_addr,
+              bt_transport_text(transport));
     p_acl->rs_disc_pending = BTM_SEC_DISC_PENDING;
     return tBTM_STATUS::BTM_SUCCESS;
   }
@@ -1974,10 +1961,8 @@ static bool is_disconnect_reason_valid(const tHCI_REASON& reason) {
 void acl_disconnect_after_role_switch(uint16_t conn_handle, tHCI_STATUS reason,
                                       std::string comment) {
   if (!is_disconnect_reason_valid(reason)) {
-    log::warn(
-            "Controller will not accept invalid reason parameter:{} instead "
-            "sending:{}",
-            hci_error_code_text(reason), hci_error_code_text(HCI_ERR_PEER_USER));
+    log::warn("Controller will not accept invalid reason parameter:{} instead sending:{}",
+              hci_error_code_text(reason), hci_error_code_text(HCI_ERR_PEER_USER));
     reason = HCI_ERR_PEER_USER;
   }
 
@@ -2076,11 +2061,9 @@ void acl_process_supported_features(uint16_t handle, uint64_t features) {
          sizeof(uint64_t));
   p_acl->peer_lmp_feature_valid[current_page_number] = true;
 
-  log::info(
-          "Copied supported feature pages handle:{} current_page_number:{} "
-          "features:{}",
-          handle, current_page_number,
-          bd_features_text(p_acl->peer_lmp_feature_pages[current_page_number]));
+  log::info("Copied supported feature pages handle:{} current_page_number:{} features:{}", handle,
+            current_page_number,
+            bd_features_text(p_acl->peer_lmp_feature_pages[current_page_number]));
 
   if ((HCI_LMP_EXTENDED_SUPPORTED(p_acl->peer_lmp_feature_pages[0])) &&
       (bluetooth::shim::GetController()->IsSupported(

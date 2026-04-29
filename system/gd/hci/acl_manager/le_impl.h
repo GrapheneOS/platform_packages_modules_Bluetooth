@@ -185,8 +185,7 @@ struct le_impl : public bluetooth::hci::LeAddressManagerCallback {
              */
             log::warn(
                     "Connection already exists with the same handle ({}), waiting for "
-                    "disconnection "
-                    "to complete before proceeding, event: {}",
+                    "disconnection to complete before proceeding, event: {}",
                     handle, SubeventCodeText(code));
 
             // Push to be handled later

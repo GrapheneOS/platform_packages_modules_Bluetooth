@@ -79,10 +79,8 @@ static common::PostableContext* to_bind_ = nullptr;
 
 void BqrVseSubEvt::ParseBqrLinkQualityEvt(uint8_t length, const uint8_t* p_param_buf) {
   if (length < kLinkQualityParamTotalLen) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, kLinkQualityParamTotalLen);
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               kLinkQualityParamTotalLen);
     return;
   }
 
@@ -163,10 +161,8 @@ bool BqrVseSubEvt::ParseBqrEnergyMonitorEvt(uint8_t length, const uint8_t* p_par
   int min_expected_length = kEnergyMonitorParamTotalLen;
 
   if (length < min_expected_length) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, min_expected_length);
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               min_expected_length);
     return false;
   }
 
@@ -203,8 +199,7 @@ bool BqrVseSubEvt::ParseBqrEnergyMonitorEvt(uint8_t length, const uint8_t* p_par
     if (length < kEnergyMonitorParamTotalLen + kEnergyMonitorVersion7_0ParamsTotalLen) {
       log::warn(
               "Parameter total length: {} is abnormal. "
-              "vendor_cap_supported_version: {} (>= BqrV7={}), It should "
-              "not be shorter than: {}",
+              "vendor_cap_supported_version: {} (>= BqrV7={}), It should not be shorter than: {}",
               length, vendor_cap_supported_version, kBqrVersion7_0,
               kEnergyMonitorParamTotalLen + kEnergyMonitorVersion7_0ParamsTotalLen);
     } else {
@@ -217,10 +212,8 @@ bool BqrVseSubEvt::ParseBqrEnergyMonitorEvt(uint8_t length, const uint8_t* p_par
 
 bool BqrVseSubEvt::ParseBqrRFStatsEvt(uint8_t length, const uint8_t* p_param_buf) {
   if (length < kRFStatsParamTotalLen) {
-    log::fatal(
-            "Parameter total length: {} is abnormal. It shall be not shorter than: "
-            "{}",
-            length, kRFStatsParamTotalLen);
+    log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}", length,
+               kRFStatsParamTotalLen);
     return false;
   }
 
@@ -446,8 +439,7 @@ static void EnableDisableBtQualityReport(bool enable) {
 
   if (!event_mask_str || !interval_ms_str) {
     log::warn(
-            "Bluetooth Quality Report is disabled. bqr_prop_evtmask: {}, "
-            "bqr_prop_interval_ms: {}",
+            "Bluetooth Quality Report is disabled. bqr_prop_evtmask: {}, bqr_prop_interval_ms: {}",
             event_mask_str.value_or(""), interval_ms_str.value_or(""));
     return;
   }
@@ -514,11 +506,9 @@ void ConfigureBqr(const BqrConfiguration& bqr_config) {
     if (bqr_config.report_action > REPORT_ACTION_QUERY ||
         bqr_config.quality_event_mask > kQualityEventMaskAll ||
         bqr_config.minimum_report_interval_ms > kMinReportIntervalMaxMs) {
-      log::fatal(
-              "Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {} Multiple: "
-              "{}",
-              bqr_config.report_action, bqr_config.quality_event_mask,
-              bqr_config.minimum_report_interval_ms, bqr_config.report_interval_multiple);
+      log::fatal("Invalid Parameter, Action: {}, Mask: 0x{:x}, Interval: {} Multiple: {}",
+                 bqr_config.report_action, bqr_config.quality_event_mask,
+                 bqr_config.minimum_report_interval_ms, bqr_config.report_interval_multiple);
       return;
     } else {
       if (bqr_config.report_action > REPORT_ACTION_CLEAR ||
@@ -722,10 +712,8 @@ static void CategorizeBqrEvent(uint8_t length, const uint8_t* p_bqr_event) {
     case QUALITY_REPORT_ID_LE_AUDIO_CHOPPY:
     case QUALITY_REPORT_ID_CONNECT_FAIL:
       if (length < kLinkQualityParamTotalLen) {
-        log::fatal(
-                "Parameter total length: {} is abnormal. It shall be not shorter "
-                "than: {}",
-                length, kLinkQualityParamTotalLen);
+        log::fatal("Parameter total length: {} is abnormal. It shall be not shorter than: {}",
+                   length, kLinkQualityParamTotalLen);
         return;
       }
 

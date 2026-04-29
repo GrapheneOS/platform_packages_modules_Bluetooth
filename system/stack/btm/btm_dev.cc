@@ -626,10 +626,8 @@ void btm_dev_consolidate_existing_connections(const RawAddress& bd_addr) {
       continue;
     }
 
-    log::info(
-            "Found existing LE connection to just bonded device on {} handle "
-            "0x{:04x}",
-            p_device->bd_addr, p_device->ble_hci_handle);
+    log::info("Found existing LE connection to just bonded device on {} handle 0x{:04x}",
+              p_device->bd_addr, p_device->ble_hci_handle);
 
     RawAddress ble_conn_addr = p_device->bd_addr;
     p_target->ble_hci_handle = p_device->ble_hci_handle;

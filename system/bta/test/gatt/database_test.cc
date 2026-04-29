@@ -346,8 +346,7 @@ TEST(GattCacheTest, stored_attributes_serialized_to_binary_test) {
          "\x03\x00"                                                          // handle
          "\x00\x00\x29\x00\x00\x00\x10\x00\x80\x00\x00\x80\x5F\x9B\x34\xFB"  // Uuid
          "\x34\x12"                                                          // extended property
-         "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-         "\x00",
+         "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
          StoredAttribute::kSizeOnDisk);
   attr = *(StoredAttribute*)attr_bytes;
 
@@ -485,8 +484,7 @@ TEST(GattCacheTest, stored_attributes_serialized_to_binary_test) {
   memcpy(attr_bytes,
          "\x03\x01"                                                          // handle
          "\x00\x00\x44\x44\x00\x00\x10\x00\x80\x00\x00\x80\x5F\x9B\x34\xFB"  // type
-         "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
-         "\x00\x00",
+         "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
          StoredAttribute::kSizeOnDisk);
   attr = *(StoredAttribute*)attr_bytes;
 

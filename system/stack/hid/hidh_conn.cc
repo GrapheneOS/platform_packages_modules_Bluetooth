@@ -325,10 +325,8 @@ static void hidh_l2cif_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid
   hidh_update_conn_state(dhandle, HID_CONN_STATE_CONFIG);
   p_hcon->intr_cid = l2cap_cid;
 
-  log::verbose(
-          "HID-Host Rcvd L2CAP conn ind, sent config req, PSM: 0x{:04x}  CID "
-          "0x{:x}",
-          psm, l2cap_cid);
+  log::verbose("HID-Host Rcvd L2CAP conn ind, sent config req, PSM: 0x{:04x}  CID 0x{:x}", psm,
+               l2cap_cid);
 }
 
 static void hidh_process_repage_timer_timeout(void* data) {

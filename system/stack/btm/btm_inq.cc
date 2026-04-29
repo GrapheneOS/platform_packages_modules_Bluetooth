@@ -627,11 +627,9 @@ tBTM_STATUS BTM_StartInquiry(tBTM_INQ_RESULTS_CB* p_results_cb, tBTM_INQUIRY_CMP
   /* Only one active inquiry is allowed in this implementation.
      Also do not allow an inquiry if the inquiry filter is being updated */
   if (btm_cb.btm_inq_vars.inq_active) {
-    log::warn(
-            "Active device discovery already in progress inq_active:0x{:02x} "
-            "state:{} counter:{}",
-            btm_cb.btm_inq_vars.inq_active, btm_cb.btm_inq_vars.state,
-            btm_cb.btm_inq_vars.inq_counter);
+    log::warn("Active device discovery already in progress inq_active:0x{:02x} state:{} counter:{}",
+              btm_cb.btm_inq_vars.inq_active, btm_cb.btm_inq_vars.state,
+              btm_cb.btm_inq_vars.inq_counter);
     btm_cb.neighbor.inquiry_history_->Push({
             .status = tBTM_INQUIRY_CMPL::NOT_STARTED,
     });

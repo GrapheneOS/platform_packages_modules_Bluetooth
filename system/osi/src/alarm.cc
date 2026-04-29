@@ -690,8 +690,7 @@ static bool timer_create_internal(const clockid_t clock_id, timer_t* timer) {
     if (clock_id == CLOCK_BOOTTIME_ALARM) {
       log::error(
               "The kernel might not have support for "
-              "timer_create(CLOCK_BOOTTIME_ALARM): "
-              "https://lwn.net/Articles/429925/");
+              "timer_create(CLOCK_BOOTTIME_ALARM): https://lwn.net/Articles/429925/");
       log::error(
               "See following patches: "
               "https://git.kernel.org/cgit/linux/kernel/git/torvalds/linux.git/log/"

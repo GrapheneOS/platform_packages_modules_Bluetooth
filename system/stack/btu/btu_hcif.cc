@@ -192,10 +192,8 @@ static void btu_hcif_log_event_metrics(uint8_t evt_code, const uint8_t* p_event)
     case HCI_DISCONNECTION_COMP_EVT:     // EventCode::DISCONNECTION_COMPLETE
     case HCI_RMT_NAME_REQUEST_COMP_EVT:  // EventCode::REMOTE_NAME_REQUEST_COMPLETE
     default:
-      log::error(
-              "Unexpectedly received event_code:0x{:02x} that should not be "
-              "handled here",
-              evt_code);
+      log::error("Unexpectedly received event_code:0x{:02x} that should not be handled here",
+                 evt_code);
       break;
   }
 }
@@ -351,10 +349,8 @@ static void btu_hcif_process_event(uint8_t /* controller_id */, const BT_HDR* p_
     case HCI_DISCONNECTION_COMP_EVT:      // EventCode::DISCONNECTION_COMPLETE
     case HCI_RMT_NAME_REQUEST_COMP_EVT:   // EventCode::REMOTE_NAME_REQUEST_COMPLETE
     default:
-      log::error(
-              "Unexpectedly received event_code:0x{:02x} that should not be "
-              "handled here",
-              hci_evt_code);
+      log::error("Unexpectedly received event_code:0x{:02x} that should not be handled here",
+                 hci_evt_code);
       break;
   }
 }
@@ -1133,10 +1129,8 @@ static void btu_hcif_hdl_command_status(uint16_t opcode, uint8_t status, const u
       break;
 
     default:
-      log::error(
-              "Command status for opcode:0x{:02x} should not be handled here "
-              "status:{}",
-              opcode, hci_status_code_text(hci_status));
+      log::error("Command status for opcode:0x{:02x} should not be handled here status:{}", opcode,
+                 hci_status_code_text(hci_status));
   }
 }
 

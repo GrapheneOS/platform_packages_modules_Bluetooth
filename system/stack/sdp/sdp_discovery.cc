@@ -213,10 +213,8 @@ static bool sdp_copy_raw_data(tCONN_CB* p_ccb, bool offset) {
   // Check on destination buffer bounds.
   // Check raw_used against raw_size as a sanity check.
   if (p_ccb->p_db->raw_used >= p_ccb->p_db->raw_size) {
-    log::error(
-            "MEMCPY ABORT: raw_used is at or beyond raw_size: "
-            "raw_used: {}, raw_size: {}",
-            p_ccb->p_db->raw_used, p_ccb->p_db->raw_size);
+    log::error("MEMCPY ABORT: raw_used is at or beyond raw_size: raw_used: {}, raw_size: {}",
+               p_ccb->p_db->raw_used, p_ccb->p_db->raw_size);
     return false;
   }
   cpy_len = p_ccb->p_db->raw_size - p_ccb->p_db->raw_used;
@@ -656,9 +654,7 @@ static void process_service_search_attr_rsp(tCONN_CB* p_ccb, uint8_t* p_reply,
 
     /* If we don't have a valid discovery database, we can't do anything. */
     if (p_ccb->p_db == NULL) {
-      log::warn(
-              "Attempted continuation or first time request with invalid discovery "
-              "database");
+      log::warn("Attempted continuation or first time request with invalid discovery database");
       sdp_disconnect(p_ccb, tSDP_STATUS::SDP_INVALID_CONT_STATE);
       osi_free(p_msg);
       return;

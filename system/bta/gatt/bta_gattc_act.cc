@@ -198,10 +198,8 @@ void bta_gattc_deregister(tBTA_GATTC_RCB* p_clreg) {
       bta_gattc_mark_bg_conn(p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda, false);
       if (!stack::leConnectionCancelConnect(p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda,
                                             false)) {
-        log::warn(
-                "Unable to cancel GATT connection app_id:{} peer:{} "
-                "is_direct:{}",
-                p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda, false);
+        log::warn("Unable to cancel GATT connection app_id:{} peer:{} is_direct:{}",
+                  p_clreg->app_id, bta_gattc_cb.bg_track[i].remote_bda, false);
       }
     }
   }

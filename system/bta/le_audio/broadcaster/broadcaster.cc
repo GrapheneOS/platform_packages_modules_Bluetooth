@@ -1056,8 +1056,7 @@ private:
               instance->pending_broadcasts_.begin(), instance->pending_broadcasts_.end(),
               [broadcast_id](auto& sm) { return sm->GetBroadcastId() == broadcast_id; });
       log::assert_that(pending_broadcast != instance->pending_broadcasts_.end(),
-                       "assert failed: pending_broadcast != "
-                       "instance->pending_broadcasts_.end()");
+                       "assert failed: pending_broadcast != instance->pending_broadcasts_.end()");
       log::assert_that(instance->broadcasts_.count(broadcast_id) == 0,
                        "assert failed: instance->broadcasts_.count(broadcast_id) == 0");
 

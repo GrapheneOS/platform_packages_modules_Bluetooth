@@ -1240,28 +1240,26 @@ public:
 
       if (!device.playback_started) {
         log::warn("Playback not started, skip send Stop cmd, bd_addr={}", device.address);
-      } else {
-        log::info("send Stop cmd, bd_addr={}", device.address);
-        device.playback_started = false;
-        device.command_acked = false;
-
-        /* This should not happen, as GAP is disconnected when service change is received.
-         * Just in case, log such occurrence, letting us know we may use the old handle.
-         */
-        if (device.service_changed_rcvd) {
-          log::error(
-                  "Service change received during active stream."
-                  "Omit write to Audio Control Point");
-          return;
-        }
-
-        log::info(
-                "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) "
-                "value=[{:#x}]",
-                device.conn_id, device.audio_control_point_handle, stop[0]);
-        BtaGattQueue::WriteCharacteristic(device.conn_id, device.audio_control_point_handle, stop,
-                                          GATT_WRITE, nullptr, nullptr);
+        return;
       }
+      log::info("send Stop cmd, bd_addr={}", device.address);
+      device.playback_started = false;
+      device.command_acked = false;
+
+      /* This should not happen, as GAP is disconnected when service change is received.
+       * Just in case, log such occurrence, letting us know we may use the old handle.
+       */
+      if (device.service_changed_rcvd) {
+        log::error("Service change during active stream. Omit write to Audio Control Point");
+        return;
+      }
+
+      log::info(
+              "[gatt] WriteCharacteristic conn_id={:#x} handle=AudioControlPoint({:#x}) "
+              "value=[{:#x}]",
+              device.conn_id, device.audio_control_point_handle, stop[0]);
+      BtaGattQueue::WriteCharacteristic(device.conn_id, device.audio_control_point_handle, stop,
+                                        GATT_WRITE, nullptr, nullptr);
     }
   }
 
@@ -1324,9 +1322,7 @@ public:
      * Just in case, log such occurrence, letting us know we may use the old handle.
      */
     if (device->service_changed_rcvd) {
-      log::error(
-              "Service change received, but stream is starting."
-              "Omit write to Service Changed CCC");
+      log::error("Service change while stream is starting. Omit write to Service Changed CCC");
       return;
     }
 

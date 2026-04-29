@@ -969,10 +969,8 @@ tA2DP_STATUS A2dpCodecConfigOpusBase::setCodecConfig(const uint8_t* p_peer_codec
     }
   } while (false);
   if (codec_config_.bits_per_sample == BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE) {
-    log::error(
-            "cannot match bits per sample: default = 0x{:x} user preference = "
-            "0x{:x}",
-            a2dp_opus_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
+    log::error("cannot match bits per sample: default = 0x{:x} user preference = 0x{:x}",
+               a2dp_opus_default_config.bits_per_sample, codec_user_config_.bits_per_sample);
     status = A2DP_NOT_SUPPORTED_BIT_RATE;
     goto fail;
   }

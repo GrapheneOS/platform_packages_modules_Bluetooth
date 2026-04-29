@@ -136,10 +136,8 @@ static bool prop2cfg(const RawAddress* addr, bt_property_t* prop) {
 
   char value[1024];
   if (prop->len <= 0 || prop->len > static_cast<int>(sizeof(value)) - 1) {
-    log::warn(
-            "Unable to save property to configuration file type:{},  len:{} is "
-            "invalid",
-            prop->type, prop->len);
+    log::warn("Unable to save property to configuration file type:{},  len:{} is invalid",
+              prop->type, prop->len);
     return false;
   }
   switch (prop->type) {
@@ -1519,10 +1517,7 @@ void btif_storage_set_gatt_sr_supp_feat(const RawAddress& addr, uint8_t feat) {
   do_in_jni_thread(BindOnce(
           [](const RawAddress& addr, uint8_t feat) {
             std::string bdstr = addr.ToString();
-            log::verbose(
-                    "GATT server supported features for: {} features: "
-                    "{}",
-                    addr, feat);
+            log::verbose("GATT server supported features for: {} features: {}", addr, feat);
             btif_config_set_int(bdstr, BTIF_STORAGE_KEY_GATT_SERVER_SUPPORTED, feat);
           },
           addr, feat));

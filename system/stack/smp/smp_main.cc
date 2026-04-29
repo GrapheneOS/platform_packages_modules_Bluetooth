@@ -1019,12 +1019,10 @@ bool smp_sm_event(tSMP_CB* p_cb, tSMP_EVENT event, tSMP_INT_DATA* p_data) {
     action_log << " -> ";
   }
 
-  log::debug(
-          "{}[{}], Event:[{}({})], Prev State:[{}({})], New State:[{}({})], "
-          "Actions: {}",
-          p_cb->pairing_bda, hci_role_text(p_cb->role), smp_get_event_name(event), event,
-          smp_get_state_name(curr_state), curr_state, smp_get_state_name(p_cb->state), p_cb->state,
-          action_log.str());
+  log::debug("{}[{}], Event:[{}({})], Prev State:[{}({})], New State:[{}({})], Actions: {}",
+             p_cb->pairing_bda, hci_role_text(p_cb->role), smp_get_event_name(event), event,
+             smp_get_state_name(curr_state), curr_state, smp_get_state_name(p_cb->state),
+             p_cb->state, action_log.str());
   return true;
 }
 

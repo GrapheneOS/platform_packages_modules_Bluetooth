@@ -927,8 +927,7 @@ public:
 
     if (!device->IsConnected()) {
       bluetooth::log::error(
-              "Skipping disconnect of the already disconnected device, "
-              "connection_id={:#x}",
+              "Skipping disconnect of the already disconnected device, connection_id={:#x}",
               connection_id);
       return;
     }
@@ -1145,8 +1144,7 @@ public:
                                      bool is_autonomous, uint8_t opcode,
                                      const std::vector<uint8_t>& arguments) {
     bluetooth::log::debug(
-            "num of devices: {}, group_id: {}, is_autonomous: {}  opcode: {}, arg "
-            "size: {}",
+            "num of devices: {}, group_id: {}, is_autonomous: {}  opcode: {}, arg size: {}",
             devices.size(), group_id, is_autonomous, opcode, arguments.size());
 
     if (std::find_if(
@@ -1219,8 +1217,7 @@ public:
 
       if (devices.empty()) {
         bluetooth::log::debug(
-                "No need to update mute for group id: {} . muteNotChanged: {}, "
-                "deviceNotReady: {}",
+                "No need to update mute for group id: {} . muteNotChanged: {}, deviceNotReady: {}",
                 group_id, muteNotChanged, deviceNotReady);
         return;
       }

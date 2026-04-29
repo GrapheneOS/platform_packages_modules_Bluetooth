@@ -449,10 +449,8 @@ public:
         SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
         if (!group->IsConfiguredForContext(context_type)) {
-          log::info(
-                  "Looks like configuration has changed for group_id: {}, try to "
-                  "reconfigure.",
-                  group->group_id_);
+          log::info("Looks like configuration has changed for group_id: {}, try to reconfigure.",
+                    group->group_id_);
 
           const auto old_cig_hash = group->stream_conf.configuration_hash;
           if (!group->Configure(context_type, metadata_context_types, ccid_lists)) {
@@ -1114,8 +1112,7 @@ public:
     log::info(
             "conn_handle: 0x{:x}, tx_unacked_packets: 0x{:x}, tx_flushed_packets: "
             "0x{:x}, tx_last_subevent_packets: 0x{:x}, retransmitted_packets: 0x{:x}, "
-            "crc_error_packets: 0x{:x}, rx_unreceived_packets: 0x{:x}, "
-            "duplicate_packets: 0x{:x}",
+            "crc_error_packets: 0x{:x}, rx_unreceived_packets: 0x{:x}, duplicate_packets: 0x{:x}",
             conn_handle, tx_unacked_packets, tx_flushed_packets, tx_last_subevent_packets,
             retransmitted_packets, crc_error_packets, rx_unreceived_packets, duplicate_packets);
   }
@@ -1697,8 +1694,7 @@ public:
           cancel_watchdog_if_needed(group->group_id_);
           auto reconfig = group->IsPendingConfiguration();
           log::info(
-                  "Cises disconnected for group: {}, we are good in Configured "
-                  "state, reconfig={}.",
+                  "Cises disconnected for group: {}, we are good in Configured state, reconfig={}.",
                   group->group_id_, reconfig);
 
           /* This is Autonomous change if both, target and current state

@@ -294,8 +294,7 @@ void gatt_offload_sessions_dump(int fd) {
       std::format_to(out,
                      "    Session ID: {}, Conn ID: {}, ACL Handle: {:04x}, MTU: {}\n"
                      "      GATT Role: {}, Service UUID: {}\n"
-                     "      Endpoint ID: {}, Hub ID: {}\n"
-                     "      Attribution Tag: {}\n",
+                     "      Endpoint ID: {}, Hub ID: {}\n      Attribution Tag: {}\n",
                      session.hal_session.id, session.conn_id,
                      session.hal_session.acl_connection_handle, session.hal_session.att_mtu,
                      static_cast<int>(session.hal_session.role), session.hal_session.service_uuid,
@@ -305,9 +304,7 @@ void gatt_offload_sessions_dump(int fd) {
       if (!session.hal_session.characteristics.empty()) {
         std::format_to(out, "      Characteristics:\n");
         for (const auto& characteristic : session.hal_session.characteristics) {
-          std::format_to(out,
-                         "        - UUID: {}\n"
-                         "          Handle: {}, Properties: {:02x}\n",
+          std::format_to(out, "        - UUID: {}\n          Handle: {}, Properties: {:02x}\n",
                          characteristic.uuid, characteristic.value_handle,
                          characteristic.properties);
         }

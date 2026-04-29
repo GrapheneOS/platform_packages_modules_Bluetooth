@@ -841,8 +841,7 @@ public:
     }
 
     log::error(
-            "State not achieved on time for group: group id {}, current state {}, "
-            "target state: {}",
+            "State not achieved on time for group: group id {}, current state {}, target state: {}",
             group_id, ToString(group->GetState()), ToString(group->GetTargetState()));
 
     group->PrintDebugState();
@@ -1534,10 +1533,8 @@ public:
 
   void SendAudioProfilePreferences(const int group_id, bool is_output_preference_le_audio,
                                    bool is_duplex_preference_le_audio) override {
-    log::info(
-            "group_id: {}, is_output_preference_le_audio: {}, "
-            "is_duplex_preference_le_audio: {}",
-            group_id, is_output_preference_le_audio, is_duplex_preference_le_audio);
+    log::info("group_id: {}, is_output_preference_le_audio: {}, is_duplex_preference_le_audio: {}",
+              group_id, is_output_preference_le_audio, is_duplex_preference_le_audio);
     if (group_id == bluetooth::groups::kGroupUnknown) {
       log::warn("Unknown group_id");
       return;
@@ -5083,8 +5080,7 @@ public:
                         bluetooth::le_audio::types::kLeAudioDirectionSink)) {
               log::warn(
                       "sink is not configured.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(),
                       ToString(upcoming_configuration_context_type));
@@ -5116,8 +5112,7 @@ public:
             } else {
               log::error(
                       "called in wrong state.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(),
                       ToString(upcoming_configuration_context_type));
@@ -5155,8 +5150,7 @@ public:
             } else {
               log::error(
                       "called in wrong state.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(),
                       ToString(upcoming_configuration_context_type));
@@ -5447,8 +5441,7 @@ public:
                         bluetooth::le_audio::types::kLeAudioDirectionSource)) {
               log::warn(
                       "source is not configured.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(), ToString(configuration_context_type_));
               group->PrintDebugState();
@@ -5478,8 +5471,7 @@ public:
             } else {
               log::error(
                       "called in wrong state.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(), ToString(configuration_context_type_));
               group->PrintDebugState();
@@ -5516,8 +5508,7 @@ public:
             } else {
               log::error(
                       "called in wrong state.\n audio_receiver_state: {} "
-                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n "
-                      "Reconfiguring to {}",
+                      "\naudio_sender_state: {}\n isPendingConfiguration: {}\n Reconfiguring to {}",
                       ToString(audio_receiver_state_), ToString(audio_sender_state_),
                       group->IsPendingConfiguration(), ToString(configuration_context_type_));
               group->PrintDebugState();
@@ -6744,8 +6735,7 @@ public:
             } else {
               log::debug(
                       "Pending configuration for group_id: {} pre_configuration_context_type_ : {} "
-                      "-> "
-                      "configuration_context_type_ {}",
+                      "-> configuration_context_type_ {}",
                       group->group_id_, ToString(pre_configuration_context_type_),
                       ToString(configuration_context_type_));
               auto remote_direction =

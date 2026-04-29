@@ -448,14 +448,12 @@ void notify_sco_connection_change(RawAddress device, bool is_connected, int code
   int ret = mgmt_notify_sco_connection_change(fd, hci, device, is_connected, converted_codec);
   if (ret) {
     bluetooth::log::error(
-            "Failed to notify HAL of connection change: hci {}, device {}, "
-            "connected {}, codec {}",
+            "Failed to notify HAL of connection change: hci {}, device {}, connected {}, codec {}",
             hci, device, is_connected, codec);
   } else {
     bluetooth::log::info(
-            "Notified HAL of connection change: hci {}, device {}, connected {}, "
-            "codec {}",
-            hci, device, is_connected, codec);
+            "Notified HAL of connection change: hci {}, device {}, connected {}, codec {}", hci,
+            device, is_connected, codec);
   }
 
   close(fd);

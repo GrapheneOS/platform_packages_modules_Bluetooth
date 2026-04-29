@@ -296,10 +296,8 @@ uint16_t AVRC_AddRecord(uint16_t service_uuid, const char* p_service_name,
     /* Add the BIP PSM for cover art on 1.6+ target devices that support it */
     if (profile_version >= AVRC_REV_1_6 && service_uuid == UUID_SERVCLASS_AV_REM_CTRL_TARGET &&
         cover_art_psm > 0) {
-      log::verbose(
-              "Add AVRCP BIP PSM to additional protocol descriptor lists, psm: "
-              "0x{:x}",
-              cover_art_psm);
+      log::verbose("Add AVRCP BIP PSM to additional protocol descriptor lists, psm: 0x{:x}",
+                   cover_art_psm);
       num_additional_protocols++;
       avrc_add_proto_desc_lists[i].num_elems = 2;
       avrc_add_proto_desc_lists[i].list_elem[0].num_params = 1;

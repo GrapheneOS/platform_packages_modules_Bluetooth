@@ -390,9 +390,7 @@ int register_com_android_bluetooth_le_audio_peripheral(JNIEnv* env) {
   ScopedLocalRef<jclass> codecIdClass(env,
                                       env->FindClass("com/android/bluetooth/le_audio/CodecId"));
   if (!codecIdClass.get()) {
-    log::error(
-            "Could not find "
-            "com/android/bluetooth/le_audio/CodecId class");
+    log::error("Could not find com/android/bluetooth/le_audio/CodecId class");
     return JNI_ERR;
   }
   sCodecIdClass = (jclass)env->NewGlobalRef(codecIdClass.get());
@@ -401,9 +399,7 @@ int register_com_android_bluetooth_le_audio_peripheral(JNIEnv* env) {
   ScopedLocalRef<jclass> aseDirectionClass(
           env, env->FindClass("com/android/bluetooth/le_audio/StreamDirection"));
   if (!aseDirectionClass.get()) {
-    log::error(
-            "Could not find "
-            "com/android/bluetooth/le_audio/StreamDirection class");
+    log::error("Could not find com/android/bluetooth/le_audio/StreamDirection class");
     return JNI_ERR;
   }
   sAseDirectionClass = (jclass)env->NewGlobalRef(aseDirectionClass.get());

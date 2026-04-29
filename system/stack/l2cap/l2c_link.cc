@@ -87,10 +87,8 @@ void l2c_link_hci_conn_comp(tHCI_STATUS status, uint16_t handle, const RawAddres
     log::warn("Connection already exists handle:0x{:04x}", handle);
     return;
   } else if (p_lcb->link_state != LST_CONNECTING) {
-    log::error(
-            "Link received unexpected connection complete state:{} status:{} "
-            "handle:0x{:04x}",
-            link_state_text(p_lcb->link_state), hci_error_code_text(status), p_lcb->Handle());
+    log::error("Link received unexpected connection complete state:{} status:{} handle:0x{:04x}",
+               link_state_text(p_lcb->link_state), hci_error_code_text(status), p_lcb->Handle());
     if (status != HCI_SUCCESS) {
       log::error("Disconnecting...");
       l2c_link_hci_disc_comp(p_lcb->Handle(), status);
@@ -676,11 +674,9 @@ void l2c_link_adjust_chnl_allocation(void) {
 
     tL2CAP_CHNL_DATA_RATE data_rate = p_ccb->tx_data_rate + p_ccb->rx_data_rate;
     p_ccb->buff_quota = L2CAP_CBB_DEFAULT_DATA_RATE_BUFF_QUOTA * data_rate;
-    log::verbose(
-            "CID:0x{:04x} FCR Mode:{} Priority:{} TxDataRate:{} RxDataRate:{} "
-            "Quota:{}",
-            p_ccb->local_cid, p_ccb->peer_cfg.fcr.mode, p_ccb->ccb_priority, p_ccb->tx_data_rate,
-            p_ccb->rx_data_rate, p_ccb->buff_quota);
+    log::verbose("CID:0x{:04x} FCR Mode:{} Priority:{} TxDataRate:{} RxDataRate:{} Quota:{}",
+                 p_ccb->local_cid, p_ccb->peer_cfg.fcr.mode, p_ccb->ccb_priority,
+                 p_ccb->tx_data_rate, p_ccb->rx_data_rate, p_ccb->buff_quota);
 
     /* quota may be change so check congestion */
     l2cu_check_channel_congestion(p_ccb);

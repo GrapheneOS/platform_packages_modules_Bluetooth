@@ -780,10 +780,7 @@ public:
     status_ = vm_->GetEnv(reinterpret_cast<void**>(&env_), JNI_VERSION_1_6);
 
     if (status_ != JNI_OK && status_ != JNI_EDETACHED) {
-      log::error(
-              "JNIThreadAttacher: unable to get environment for JNI CALL, status: "
-              "{}",
-              status_);
+      log::error("JNIThreadAttacher: unable to get environment for JNI CALL, status: {}", status_);
       env_ = nullptr;
       return;
     }
@@ -1067,10 +1064,8 @@ static jboolean set_data(JNIEnv* env, jobject oobData, jint transport, bt_oob_da
     jbyte* deviceNameBytes = env->GetByteArrayElements(deviceName, NULL);
     int len = env->GetArrayLength(deviceName);
     if (len > OOB_NAME_MAX_SIZE) {
-      log::info(
-              "wrong length of deviceName, should be empty or less than or equal "
-              "to {} bytes.",
-              OOB_NAME_MAX_SIZE);
+      log::info("wrong length of deviceName, should be empty or less than or equal to {} bytes.",
+                OOB_NAME_MAX_SIZE);
       jniThrowIOException(env, EINVAL);
       env->ReleaseByteArrayElements(deviceName, deviceNameBytes, 0);
       return JNI_FALSE;

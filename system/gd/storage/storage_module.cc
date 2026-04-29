@@ -87,8 +87,7 @@ StorageModule::StorageModule(os::Handler* handler, std::string config_file_path,
       is_single_user_mode_(is_single_user_mode) {
   log::assert_that(config_save_delay > kMinConfigSaveDelay,
                    "Config save delay of {} ms is not enough, must be at least {} ms to avoid "
-                   "overwhelming the "
-                   "disk",
+                   "overwhelming the disk",
                    config_save_delay_.count(), kMinConfigSaveDelay.count());
 
   std::lock_guard<std::recursive_mutex> lock(mutex_);

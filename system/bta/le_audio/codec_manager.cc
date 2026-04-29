@@ -241,9 +241,7 @@ public:
           std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& vec) {
     // handle the non-vendor codecs with Ltv formatted capabilities
     if (!utils::IsCodecUsingLtvFormat(record.codec_id)) {
-      log::warn(
-              "Unknown codec capability format. Unable to report known codec "
-              "parameters.");
+      log::warn("Unknown codec capability format. Unable to report known codec parameters.");
       return;
     }
     log::assert_that(!record.codec_spec_caps.IsEmpty(),
@@ -793,9 +791,7 @@ public:
         return std::make_unique<broadcaster::BroadcastConfiguration>(hal_config.value());
       }
 
-      log::debug(
-              "No configuration received from AIDL, fall back to static "
-              "configuration.");
+      log::debug("No configuration received from AIDL, fall back to static configuration.");
     }
 
     auto offload_config = GetBroadcastOffloadConfig(BIG_audio_quality);
@@ -883,8 +879,7 @@ public:
 
     auto broadcast_config = supported_broadcast_config[broadcast_target_config];
     log::assert_that(conn_handle.size() == broadcast_config.stream_map.size(),
-                     "assert failed: conn_handle.size() == "
-                     "broadcast_config.stream_map.size()");
+                     "assert failed: conn_handle.size() == broadcast_config.stream_map.size()");
 
     if (broadcast_config.stream_map.size() == LeAudioCodecConfiguration::kChannelNumberStereo) {
       broadcast_config.stream_map[0] = std::pair<uint16_t, uint32_t>{

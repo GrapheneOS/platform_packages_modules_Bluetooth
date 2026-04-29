@@ -128,9 +128,7 @@ public:
   HasClientImpl(bluetooth::has::HasClientCallbacks* callbacks) : app_id_(0), callbacks_(callbacks) {
     app_id_ = BTA_GATTC_AppRegister("has", &has_callbacks, true);
     if (app_id_ == APP_ID_INVALID) {
-      log::fatal(
-              "Can't start Hearing Aid Service client profile - no gatt "
-              "clients left!");
+      log::fatal("Can't start Hearing Aid Service client profile - no gatt clients left!");
       return;
     }
   }

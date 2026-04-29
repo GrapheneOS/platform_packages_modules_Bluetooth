@@ -391,10 +391,8 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
 
           break;
         }
-        log::info(
-                "No other active connection found for {}. Processing "
-                "failure event.",
-                current_bda);
+        log::info("No other active connection found for {}. Processing failure event.",
+                  current_bda);
       }
 
       bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_CONNECTING,
@@ -412,8 +410,7 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
             bluetooth::metrics::LogMetricHfpRfcommChannelFail(p_data->open.bd_addr);
             log::warn(
                     "btif_hf_cb state[{}] is not expected, possible connection "
-                    "collision, ignoring AG open failure event for the same device "
-                    "{}",
+                    "collision, ignoring AG open failure event for the same device {}",
                     p_data->open.status, p_data->open.bd_addr);
           } else {
             bluetooth::metrics::LogMetricHfpRfcommCollisionFail(p_data->open.bd_addr);
@@ -512,10 +509,8 @@ static void btif_hf_upstreams_evt(uint16_t event, char* p_param) {
       }
       break;
     case BTA_AG_CLOSE_EVT: {
-      log::debug(
-              "SLC and RFCOMM both disconnected event:{} idx:{} "
-              "btif_hf_cb.handle:{}",
-              dump_hf_event(event), idx, btif_hf_cb[idx].handle);
+      log::debug("SLC and RFCOMM both disconnected event:{} idx:{} btif_hf_cb.handle:{}",
+                 dump_hf_event(event), idx, btif_hf_cb[idx].handle);
       RawAddress connected_bda = btif_hf_cb[idx].connected_bda;
       bt_hf_callbacks->ConnectionStateCallback(BTHF_CONNECTION_STATE_DISCONNECTING, connected_bda,
                                                BTA_AG_SUCCESS);
@@ -1314,8 +1309,7 @@ BtStatus HeadsetInterface::PhoneStateChange(int num_active, int num_held,
     // HFP spec does not handle cases when a call is being disconnected.
     // Since DISCONNECTED state must lead to IDLE state, ignoring it here.s
     log::info(
-            "Ignore call state change to DISCONNECTED, idx={}, addr={}, "
-            "num_active={}, num_held={}",
+            "Ignore call state change to DISCONNECTED, idx={}, addr={}, num_active={}, num_held={}",
             idx, bd_addr, num_active, num_held);
     return BtifStatus();
   }

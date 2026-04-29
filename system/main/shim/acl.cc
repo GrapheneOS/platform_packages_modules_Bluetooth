@@ -335,10 +335,8 @@ public:
 
   virtual ~ShimAclConnection() {
     if (!queue_.empty()) {
-      log::error(
-              "ACL cleaned up with non-empty queue handle:0x{:04x} "
-              "stranded_pkts:{}",
-              handle_, queue_.size());
+      log::error("ACL cleaned up with non-empty queue handle:0x{:04x} stranded_pkts:{}", handle_,
+                 queue_.size());
     }
     log::assert_that(is_disconnected_, "Shim Acl was not properly disconnected handle:0x{:04x}",
                      handle_);
@@ -635,8 +633,7 @@ public:
 
   void SetConnectionEncryption(hci::Enable is_encryption_enabled) {
     log::assert_that(connection_->SetConnectionEncryption(is_encryption_enabled),
-                     "assert failed: "
-                     "connection_->SetConnectionEncryption(is_encryption_enabled)");
+                     "assert failed: connection_->SetConnectionEncryption(is_encryption_enabled)");
   }
 
   bool IsLocallyInitiated() const override { return connection_->locally_initiated_; }
@@ -1174,9 +1171,7 @@ void DumpsysNeighbor(int fd) {
   const auto copy = btm_cb.neighbor.inquiry_history_->Pull();
   LOG_DUMPSYS(fd, "Last %zu inquiry scans:", copy.size());
   for (const auto& it : copy) {
-    LOG_DUMPSYS(fd,
-                "  %s - %s duration_ms:%-5llu num_resp:%-2u"
-                " std:%-2u rssi:%-2u ext:%-2u %12s",
+    LOG_DUMPSYS(fd, "  %s - %s duration_ms:%-5llu num_resp:%-2u std:%-2u rssi:%-2u ext:%-2u %12s",
                 EpochMillisToString(it.entry.start_time_ms).c_str(),
                 EpochMillisToString(it.timestamp).c_str(),
                 (unsigned long long)(it.timestamp - it.entry.start_time_ms), it.entry.num_resp,

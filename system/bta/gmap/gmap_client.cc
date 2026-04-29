@@ -64,8 +64,7 @@ bool GmapClient::IsGmapClientEnabled() {
           system_prop && (is_gmap_supported_in_software_datapath || is_offloader_support_gmap_);
   log::info(
           "GmapClientEnabled={}, system_prop={}, "
-          "is_gmap_supported_in_software_datapath={}, "
-          "offloader_support={}",
+          "is_gmap_supported_in_software_datapath={}, offloader_support={}",
           result, system_prop, is_gmap_supported_in_software_datapath,
           GmapClient::is_offloader_support_gmap_);
   return result;

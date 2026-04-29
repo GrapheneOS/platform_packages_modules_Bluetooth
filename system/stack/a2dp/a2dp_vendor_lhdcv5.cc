@@ -1501,10 +1501,8 @@ tA2DP_STATUS A2dpCodecConfigLhdcV5Base::setCodecConfig(const uint8_t* p_peer_cod
   } while (false);
 
   if (codec_config_.sample_rate == BTAV_A2DP_CODEC_SAMPLE_RATE_NONE) {
-    log::error(
-            "cannot match sample frequency: local caps = 0x{:02X} "
-            "peer info = 0x{:02X}",
-            p_a2dp_lhdcv5_caps->sampleRate, sink_info_cie.sampleRate);
+    log::error("cannot match sample frequency: local caps = 0x{:02X} peer info = 0x{:02X}",
+               p_a2dp_lhdcv5_caps->sampleRate, sink_info_cie.sampleRate);
     status = A2DP_NOT_SUPPORTED_SAMPLING_FREQUENCY;
     goto fail;
   }
@@ -1589,10 +1587,8 @@ tA2DP_STATUS A2dpCodecConfigLhdcV5Base::setCodecConfig(const uint8_t* p_peer_cod
   } while (false);
 
   if (codec_config_.bits_per_sample == BTAV_A2DP_CODEC_BITS_PER_SAMPLE_NONE) {
-    log::error(
-            "cannot match bits per sample: local caps = 0x{:02X} "
-            "peer info = 0x{:02X}",
-            p_a2dp_lhdcv5_caps->bitsPerSample, sink_info_cie.bitsPerSample);
+    log::error("cannot match bits per sample: local caps = 0x{:02X} peer info = 0x{:02X}",
+               p_a2dp_lhdcv5_caps->bitsPerSample, sink_info_cie.bitsPerSample);
     status = A2DP_NOT_SUPPORTED_BIT_RATE;
     goto fail;
   }

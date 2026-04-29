@@ -292,8 +292,7 @@ static void a2dp_aac_encode_frames(uint8_t nb_frame) {
                             a2dp_aac_encoder_cb.feeding_params.channel_count *
                             a2dp_aac_encoder_cb.feeding_params.bits_per_sample / 8;
   log::assert_that(pcm_bytes_per_frame <= static_cast<int>(sizeof(read_buffer)),
-                   "assert failed: pcm_bytes_per_frame <= "
-                   "static_cast<int>(sizeof(read_buffer))");
+                   "assert failed: pcm_bytes_per_frame <= static_cast<int>(sizeof(read_buffer))");
 
   while (nb_frame) {
     a2dp_aac_encoder_cb.stats.media_read_total_expected_packets++;
@@ -397,25 +396,17 @@ void A2dpCodecConfigAacSource::debug_codec_dump(int fd) {
   A2dpCodecConfig::debug_codec_dump(fd);
 
   auto codec_specific_1 = getCodecConfig().codec_specific_1;
-  dprintf(fd,
-          "  AAC bitrate mode                                        : %s "
-          "(0x%" PRIx64 ")\n",
-          ((codec_specific_1 & ~A2DP_AAC_VARIABLE_BIT_RATE_MASK) == 0 ? "Constant" : "Variable"),
+  dprintf(fd, "  AAC bitrate mode                                        : %s (0x%" PRIx64 ")\n",
+          (codec_specific_1 & ~A2DP_AAC_VARIABLE_BIT_RATE_MASK) == 0 ? "Constant" : "Variable",
           codec_specific_1);
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_aac_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_aac_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 }

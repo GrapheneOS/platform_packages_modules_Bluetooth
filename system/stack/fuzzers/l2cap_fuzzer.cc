@@ -226,8 +226,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
                    "false, nullptr, L2CAP_MTU_SIZE, 0, BTM_SEC_NONE)");
   log::assert_that(stack::l2cap::get_interface().L2CA_RegisterLECoc(BT_PSM_EATT, appl_info,
                                                                     BTM_SEC_NONE, {}),
-                   "assert failed: L2CA_RegisterLECoc(BT_PSM_EATT, appl_info, "
-                   "BTM_SEC_NONE, {{}})");
+                   "assert failed: L2CA_RegisterLECoc(BT_PSM_EATT, appl_info, BTM_SEC_NONE, {{}})");
 
   log::assert_that(stack::l2cap::get_interface().L2CA_RegisterFixedChannel(L2CAP_ATT_CID, &reg),
                    "assert failed: L2CA_RegisterFixedChannel(L2CAP_ATT_CID, &reg)");

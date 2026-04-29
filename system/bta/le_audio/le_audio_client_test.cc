@@ -1142,8 +1142,7 @@ protected:
 
                     log::info(
                             "AttachToStream: Added Source Stream Configuration. CIS Connection "
-                            "Handle: "
-                            "{}, Audio Channel Allocation: {}, Source Number Of "
+                            "Handle: {}, Audio Channel Allocation: {}, Source Number Of "
                             "Devices: {}, Source Number Of Channels: {}",
                             ase.cis_conn_hdl, *core_config.audio_channel_allocation,
                             stream_conf->stream_params.source.num_of_devices,
@@ -1168,8 +1167,7 @@ protected:
 
                     log::info(
                             "AttachToStream: Added Sink Stream Configuration. CIS Connection "
-                            "Handle: "
-                            "{}, Audio Channel Allocation: {}, Sink Number Of Devices: "
+                            "Handle: {}, Audio Channel Allocation: {}, Sink Number Of Devices: "
                             "{}, Sink Number Of Channels: {}",
                             ase.cis_conn_hdl, *core_config.audio_channel_allocation,
                             stream_conf->stream_params.sink.num_of_devices,
@@ -1443,8 +1441,7 @@ protected:
 
                       log::info(
                               "StartStream: Added Sink Stream Configuration. CIS Connection "
-                              "Handle: "
-                              "{}, Audio Channel Allocation: {}, Sink Number Of "
+                              "Handle: {}, Audio Channel Allocation: {}, Sink Number Of "
                               "Devices: {}, Sink Number Of Channels: {}",
                               ase.cis_conn_hdl, *core_config.audio_channel_allocation,
                               stream_conf->stream_params.sink.num_of_devices,
@@ -1585,8 +1582,7 @@ protected:
                                    auto ases = device->GetAsesByCisConnHdl(info.stream_handle);
 
                                    log::info(
-                                           ", sink ase to delete. Cis handle: {}, ase "
-                                           "pointer: {}",
+                                           ", sink ase to delete. Cis handle: {}, ase pointer: {}",
                                            (int)(info.stream_handle), std::format_ptr(+ases.sink));
                                    if (ases.sink) {
                                      stream_conf->stream_params.sink.num_of_devices--;
@@ -1609,11 +1605,9 @@ protected:
                                  [device, &stream_conf](auto& info) {
                                    auto ases = device->GetAsesByCisConnHdl(info.stream_handle);
 
-                                   log::info(
-                                           ", source to delete. Cis handle: {}, ase pointer: "
-                                           "{}",
-                                           (int)(info.stream_handle),
-                                           std::format_ptr(+ases.source));
+                                   log::info(", source to delete. Cis handle: {}, ase pointer: {}",
+                                             (int)(info.stream_handle),
+                                             std::format_ptr(+ases.source));
                                    if (ases.source) {
                                      stream_conf->stream_params.source.num_of_devices--;
                                      stream_conf->stream_params.source.num_of_channels -=
@@ -3259,10 +3253,8 @@ protected:
             "preferred_codec_config_before_streaming: {}, "
             "preferred_codec_config_during_streaming: {}, context_type: {}, "
             "group_id: {}, set_before_streaming: {}, "
-            "set_while_streaming: {}, "
-            "is_using_set_before_streaming_codec_during_streaming: "
-            "{},is_using_set_while_streaming_codec_during_streaming:{}, "
-            "is_reconfig: {}",
+            "set_while_streaming: {}, is_using_set_before_streaming_codec_during_streaming: "
+            "{},is_using_set_while_streaming_codec_during_streaming:{}, is_reconfig: {}",
             config_before_streaming_str, config_during_streaming_str,
             bluetooth::common::ToString(context_type), group_id, set_before_streaming,
             set_while_streaming, is_using_set_before_streaming_codec_during_streaming,

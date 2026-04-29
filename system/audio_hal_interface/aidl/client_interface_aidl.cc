@@ -671,10 +671,8 @@ BluetoothAudioClientInterface::GetLeAudioAseConfiguration(
     log::error("BluetoothAudioHal::getLeAudioAseConfiguration failure: {}",
                aidl_retval.getDescription());
   } else {
-    log::info(
-            "BluetoothAudioHal::getLeAudioAseConfiguration returned {} "
-            "configurations.",
-            configurations.size());
+    log::info("BluetoothAudioHal::getLeAudioAseConfiguration returned {} configurations.",
+              configurations.size());
   }
 
   return configurations;

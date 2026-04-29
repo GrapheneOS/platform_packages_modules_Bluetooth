@@ -283,11 +283,11 @@ void gatt_init_subrate_cb(const RawAddress& bd_addr) {
     }
 
     log::verbose(
-        "Subrate flag confirm. local conrtoller - {}, {}: remote controller - {}, remote host - "
-        "{}",
-        bluetooth::shim::GetController()->SupportsBleConnectionSubrating(), bd_addr,
-        acl_peer_supports_ble_connection_subrating(bd_addr),
-        acl_peer_supports_ble_connection_subrating_host(bd_addr));
+            "Subrate flag confirm. local conrtoller - {}, {}: remote controller - {}, remote host "
+            "- {}",
+            bluetooth::shim::GetController()->SupportsBleConnectionSubrating(), bd_addr,
+            acl_peer_supports_ble_connection_subrating(bd_addr),
+            acl_peer_supports_ble_connection_subrating_host(bd_addr));
 
     if (!bluetooth::shim::GetController()->SupportsBleConnectionSubrating() ||
         !acl_peer_supports_ble_connection_subrating(bd_addr) ||

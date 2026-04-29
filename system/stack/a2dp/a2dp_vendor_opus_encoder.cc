@@ -453,19 +453,13 @@ void A2dpCodecConfigOpusSource::debug_codec_dump(int fd) {
 
   A2dpCodecConfig::debug_codec_dump(fd);
 
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 
   dprintf(fd, "  OPUS transmission bitrate (Kbps)                        : %d\n",

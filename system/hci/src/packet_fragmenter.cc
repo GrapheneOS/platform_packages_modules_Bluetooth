@@ -167,9 +167,7 @@ static void reassemble_and_dispatch(BT_HDR* packet) {
       uint8_t packet_status_flags;
 
       if (map_iter != partial_iso_packets.end()) {
-        log::warn(
-                "found unfinished packet for the iso handle with start packet. "
-                "Dropping old.");
+        log::warn("found unfinished packet for the iso handle with start packet. Dropping old.");
         BT_HDR* hdl = map_iter->second;
         partial_iso_packets.erase(map_iter);
         buffer_allocator->free(hdl);
@@ -261,10 +259,8 @@ static void reassemble_and_dispatch(BT_HDR* packet) {
 
       partial_packet = map_iter->second;
       if (partial_packet->len < (partial_packet->offset + packet->len - HCI_ISO_PREAMBLE_SIZE)) {
-        log::error(
-                "got packet which would exceed expected length of {}. dropping "
-                "full packet",
-                partial_packet->len);
+        log::error("got packet which would exceed expected length of {}. dropping full packet",
+                   partial_packet->len);
         buffer_allocator->free(packet);
         partial_iso_packets.erase(map_iter);
         buffer_allocator->free(partial_packet);
@@ -281,10 +277,8 @@ static void reassemble_and_dispatch(BT_HDR* packet) {
       }
 
       if (partial_packet->len != partial_packet->offset + packet->len - HCI_ISO_PREAMBLE_SIZE) {
-        log::error(
-                "got last fragment, but it doesn't fill up the whole packet of "
-                "size {}",
-                partial_packet->len);
+        log::error("got last fragment, but it doesn't fill up the whole packet of size {}",
+                   partial_packet->len);
         buffer_allocator->free(packet);
         partial_iso_packets.erase(map_iter);
         buffer_allocator->free(partial_packet);

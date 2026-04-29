@@ -447,10 +447,8 @@ protected:
   void setTestPrefPresentationDelay(uint32_t min, uint32_t max, uint32_t pref_min,
                                     uint32_t pref_max, RawAddress addr = RawAddress::kEmpty,
                                     uint8_t direction = types::kLeAudioDirectionBoth) {
-    log::debug(
-            "setTestPrefPresentationDelay: min {:#x}, max {:#x}, pref_min {:#x}, "
-            "pref_max {:#x}",
-            min, max, pref_min, pref_max);
+    log::debug("setTestPrefPresentationDelay: min {:#x}, max {:#x}, pref_min {:#x}, pref_max {:#x}",
+               min, max, pref_min, pref_max);
     if (direction & types::kLeAudioDirectionSink) {
       test_remote_sink_presentation_delay_vec_.push_back(
               std::make_pair(addr, test_presentation_delay_t{min, max, pref_min, pref_max}));
@@ -6753,9 +6751,7 @@ TEST_F(StateMachineTest, testReleaseStreamWithLateAttachToStream_CodecConfigStat
                                               _, GATT_WRITE_NO_RSP, _, _))
           .Times(0);
 
-  log::info(
-          "Inject Codec Configured Notification and make sure there is no QoS "
-          "Config sent");
+  log::info("Inject Codec Configured Notification and make sure there is no QoS Config sent");
 
   InjectCachedConfigurationForActiveAses_andWait(group, lastDevice);
   Mock::VerifyAndClearExpectations(&gatt_queue);
@@ -6904,9 +6900,7 @@ TEST_F(StateMachineTest, testReleaseStreamWithLateAttachToStream_QoSConfigState)
                                               _, GATT_WRITE_NO_RSP, _, _))
           .Times(0);
 
-  log::info(
-          "Inject QoS Config Notification and make sure that Enable Command is not "
-          "sent");
+  log::info("Inject QoS Config Notification and make sure that Enable Command is not sent");
 
   InjectQoSConfigurationForActiveAses_andWait(group, lastDevice);
   Mock::VerifyAndClearExpectations(&gatt_queue);

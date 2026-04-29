@@ -1402,10 +1402,8 @@ tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
                                                     uint16_t security_required, bool outgoing,
                                                     tBTM_SEC_CALLBACK* p_callback,
                                                     void* p_ref_data) {
-  log::debug(
-          "Checking l2cap access requirements peer:{} security:0x{:x} "
-          "is_initiator:{}",
-          bd_addr, security_required, outgoing);
+  log::debug("Checking l2cap access requirements peer:{} security:0x{:x} is_initiator:{}", bd_addr,
+             security_required, outgoing);
 
   tBTM_STATUS rc = tBTM_STATUS::BTM_SUCCESS;
   bool chk_acp_auth_done = false;
@@ -1485,9 +1483,7 @@ tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
 
       if (rc == tBTM_STATUS::BTM_SUCCESS) {
         if (access_secure_service_from_temp_bond(p_device, outgoing, security_required)) {
-          log::error(
-                  "Trying to access a secure service from a temp bonding, "
-                  "rejecting");
+          log::error("Trying to access a secure service from a temp bonding, rejecting");
           rc = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
         }
 
@@ -1538,11 +1534,9 @@ tBTM_STATUS btm_sec_l2cap_access_req_by_requirement(const RawAddress& bd_addr,
   p_device->outgoing = outgoing;
 
   if (chk_acp_auth_done) {
-    log::verbose(
-            "(SM4 to SM4) btm_sec_l2cap_access_req rspd. authenticated: x{:x}, "
-            "enc: x{:x}",
-            p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED,
-            p_device->sec_rec.sec_flags & BTM_SEC_ENCRYPTED);
+    log::verbose("(SM4 to SM4) btm_sec_l2cap_access_req rspd. authenticated: x{:x}, enc: x{:x}",
+                 p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED,
+                 p_device->sec_rec.sec_flags & BTM_SEC_ENCRYPTED);
 
     if (!com_android_bluetooth_flags_trigger_sec_proc_on_inc_access_req()) {
       /* SM4, but we do not know for sure which level of security we need.
@@ -1750,9 +1744,7 @@ tBTM_STATUS btm_sec_service_access_request(const RawAddress& bd_addr, bool outgo
     } else /* rc == tBTM_STATUS::BTM_SUCCESS */
     {
       if (access_secure_service_from_temp_bond(p_device, outgoing, security_required)) {
-        log::error(
-                "Trying to access a secure rfcomm service from a temp bonding, "
-                "rejecting");
+        log::error("Trying to access a secure rfcomm service from a temp bonding, rejecting");
         rc = tBTM_STATUS::BTM_FAILED_ON_SECURITY;
       }
       if (p_callback) {
@@ -1769,10 +1761,8 @@ tBTM_STATUS btm_sec_service_access_request(const RawAddress& bd_addr, bool outgo
     /* acceptor receives service connection establishment Request for */
     /* Secure Connections Only service */
     if (!(local_supports_sc) || !(p_device->SupportsSecureConnections())) {
-      log::debug(
-              "Secure Connection only mode unsupported local_SC_support:{} "
-              "remote_SC_support:{}",
-              local_supports_sc, p_device->SupportsSecureConnections());
+      log::debug("Secure Connection only mode unsupported local_SC_support:{} remote_SC_support:{}",
+                 local_supports_sc, p_device->SupportsSecureConnections());
       if (p_callback) {
         (*p_callback)(bd_addr, transport, (void*)p_ref_data,
                       tBTM_STATUS::BTM_MODE4_LEVEL4_NOT_SUPPORTED);
@@ -2122,9 +2112,7 @@ static BtmDevice* btm_rnr_add_name_to_security_record(const RawAddress* p_bd_add
   if (p_bd_addr) {
     p_device = btm_get_dev(*p_bd_addr);
   } else {
-    log::info(
-            "Remote read request complete with no address so searching device "
-            "database");
+    log::info("Remote read request complete with no address so searching device database");
     p_device = btm_sec_find_dev_by_sec_state(tSECURITY_STATE::GETTING_NAME);
     if (p_device) {
       p_bd_addr = &p_device->bd_addr;
@@ -2436,9 +2424,7 @@ void btm_io_capabilities_req(const RawAddress& bda) {
 
   if ((BtmSecurity::Get().security_mode_ == BTM_SEC_MODE_SC) &&
       (!p_device->remote_feature_received)) {
-    log::verbose(
-            "Device security mode is SC only.To continue need to know remote "
-            "features.");
+    log::verbose("Device security mode is SC only.To continue need to know remote features.");
 
     // ACL calls back to btm_sec_set_peer_sec_caps after it gets data
     p_device->remote_features_needed = true;
@@ -2503,8 +2489,7 @@ void btm_io_capabilities_req(const RawAddress& bda) {
     /* device in Secure Connections Only mode */
     if (!(local_supports_sc) || !(p_device->SupportsSecureConnections())) {
       log::debug(
-              "SC only service, local_support_for_sc:{}, remote_support_for_sc:{} "
-              "-> fail pairing",
+              "SC only service, local_support_for_sc:{}, remote_support_for_sc:{} -> fail pairing",
               local_supports_sc, p_device->SupportsSecureConnections());
       err_code = HCI_ERR_PAIRING_NOT_ALLOWED;
     }
@@ -3252,8 +3237,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
   BtmDevice* p_device = btm_get_dev_by_handle(handle);
   if (p_device == nullptr) {
     log::warn(
-            "Received encryption change for unknown device handle:0x{:04x} "
-            "status:{} enable:0x{:x}",
+            "Received encryption change for unknown device handle:0x{:04x} status:{} enable:0x{:x}",
             handle, hci_status_code_text(status), encr_enable);
     return;
   }
@@ -3600,11 +3584,9 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
 
   BtmDevice* p_device = btm_get_dev(bda);
   if (p_device == nullptr) {
-    log::info(
-            "Connected to new device state:{} handle:0x{:04x} status:{} "
-            "enc_mode:{} bda:{}",
-            btm_pair_state_descr(BtmSecurity::Get().pairing_state_), handle,
-            hci_status_code_text(status), enc_mode, bda);
+    log::info("Connected to new device state:{} handle:0x{:04x} status:{} enc_mode:{} bda:{}",
+              btm_pair_state_descr(BtmSecurity::Get().pairing_state_), handle,
+              hci_status_code_text(status), enc_mode, bda);
 
     if (status == HCI_SUCCESS) {
       p_device = btm_sec_alloc_dev(bda);
@@ -3692,10 +3674,8 @@ void btm_sec_connected(const RawAddress& bda, uint16_t handle, tHCI_STATUS statu
     /* if we rejected incoming connection from bonding device */
     if ((status == HCI_ERR_HOST_REJECT_DEVICE) &&
         (BtmSecurity::Get().pairing_flags_ & BTM_PAIR_FLAGS_REJECTED_CONNECT)) {
-      log::warn(
-              "Security Manager: btm_sec_connected: HCI_Conn_Comp Flags:0x{:04x}, "
-              "sm4: 0x{:x}",
-              BtmSecurity::Get().pairing_flags_, p_device->sm4);
+      log::warn("Security Manager: btm_sec_connected: HCI_Conn_Comp Flags:0x{:04x}, sm4: 0x{:x}",
+                BtmSecurity::Get().pairing_flags_, p_device->sm4);
 
       BtmSecurity::Get().pairing_flags_ &= ~BTM_PAIR_FLAGS_REJECTED_CONNECT;
       if (BTM_SEC_IS_SM4_UNKNOWN(p_device->sm4)) {
@@ -4209,10 +4189,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
   }
 
   if (ctkd) {
-    log::verbose(
-            "btm_sec_link_key_notification()  LTK derived LK is saved already "
-            "(key_type = {})",
-            p_device->sec_rec.link_key_type);
+    log::verbose("btm_sec_link_key_notification()  LTK derived LK is saved already (key_type = {})",
+                 p_device->sec_rec.link_key_type);
 
     return;
   }
@@ -4702,8 +4680,7 @@ tBTM_STATUS btm_sec_execute_procedure(BtmDevice* p_device) {
       if (alarm_is_scheduled(BtmSecurity::Get().sec_collision_timer_) &&
           (BtmSecurity::Get().p_collided_dev_->bd_addr == p_device->bd_addr)) {
         log::debug(
-                "Security Manager: Authentication will be executed after collision "
-                "timer expired");
+                "Security Manager: Authentication will be executed after collision timer expired");
         return tBTM_STATUS::BTM_CMD_STARTED;
       }
       log::debug("Security Manager: Start authentication");
@@ -4752,8 +4729,7 @@ tBTM_STATUS btm_sec_execute_procedure(BtmDevice* p_device) {
   if ((p_device->sec_rec.security_required & BTM_SEC_MODE4_LEVEL4) &&
       (p_device->sec_rec.link_key_type != BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
     log::verbose(
-            "Security Manager: SC only service, but link key type is 0x{:02x} "
-            "-security failure",
+            "Security Manager: SC only service, but link key type is 0x{:02x} -security failure",
             p_device->sec_rec.link_key_type);
     return tBTM_STATUS::BTM_FAILED_ON_SECURITY;
   }

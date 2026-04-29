@@ -2063,8 +2063,7 @@ void l2cu_process_peer_cfg_rsp(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
     }
 
     log::verbose(
-            "l2cu_process_peer_cfg_rsp(): peer tx_win_sz: {}, our tx_win_sz: {}, "
-            "max_held_acks: {}",
+            "l2cu_process_peer_cfg_rsp(): peer tx_win_sz: {}, our tx_win_sz: {}, max_held_acks: {}",
             p_cfg->fcr.tx_win_sz, p_ccb->our_cfg.fcr.tx_win_sz, p_ccb->fcrb.max_held_acks);
   }
 }
@@ -2734,10 +2733,8 @@ void l2cu_adjust_out_mps(tL2C_CCB* p_ccb) {
       p_ccb->tx_mps = p_ccb->peer_cfg.fcr.mps;
     }
 
-    log::verbose(
-            "l2cu_adjust_out_mps use {}   Based on peer_cfg.fcr.mps: {}  "
-            "packet_size: {}",
-            p_ccb->tx_mps, p_ccb->peer_cfg.fcr.mps, packet_size);
+    log::verbose("l2cu_adjust_out_mps use {}   Based on peer_cfg.fcr.mps: {}  packet_size: {}",
+                 p_ccb->tx_mps, p_ccb->peer_cfg.fcr.mps, packet_size);
   }
 }
 

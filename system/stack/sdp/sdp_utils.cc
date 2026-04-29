@@ -1673,10 +1673,8 @@ void sdpu_set_avrc_target_features(const tSDP_ATTRIBUTE* p_attr, RawAddress bdad
   bool browsing_supported = ((AVRCP_FEAT_BRW_BIT & avrcp_peer_features) == AVRCP_FEAT_BRW_BIT);
   bool coverart_supported = ((AVRCP_FEAT_CA_BIT & avrcp_peer_features) == AVRCP_FEAT_CA_BIT);
 
-  log::info(
-          "SDP AVRCP DB Version 0x{:x}, browse supported {}, cover art supported "
-          "{}",
-          avrcp_peer_features, browsing_supported, coverart_supported);
+  log::info("SDP AVRCP DB Version 0x{:x}, browse supported {}, cover art supported {}",
+            avrcp_peer_features, browsing_supported, coverart_supported);
 
   if (avrcp_version < AVRC_REV_1_4) {
     log::info("Reset Player App Settings Feature");

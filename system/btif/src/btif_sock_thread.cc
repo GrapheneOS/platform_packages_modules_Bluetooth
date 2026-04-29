@@ -425,10 +425,8 @@ static void prepare_poll_fds(int h, struct pollfd* pfds) {
   asrt(ts[h].poll_count <= MAX_POLL);
   while (count < ts[h].poll_count) {
     if (ps_i >= MAX_POLL) {
-      log::error(
-              "exceed max poll range, ps_i:{}, MAX_POLL:{}, count:{}, "
-              "ts[h].poll_count:{}",
-              ps_i, MAX_POLL, count, ts[h].poll_count);
+      log::error("exceed max poll range, ps_i:{}, MAX_POLL:{}, count:{}, ts[h].poll_count:{}", ps_i,
+                 MAX_POLL, count, ts[h].poll_count);
       return;
     }
     if (ts[h].ps[ps_i].pfd.fd >= 0) {

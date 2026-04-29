@@ -1187,10 +1187,8 @@ uint8_t LeAudioDevice::GetPreferredPhyBitmask(uint8_t preferred_phy) const {
     phy_bitmask &= preferred_phy;
     log::debug("{},  using ASE preferred phy 0x{:02x}", address_, static_cast<int>(phy_bitmask));
   } else {
-    log::warn(
-            " {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  "
-            "0x{:02x}",
-            address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
+    log::warn(" {}, ASE preferred 0x{:02x} has nothing common with phy_bitfield  0x{:02x}",
+              address_, static_cast<int>(preferred_phy), static_cast<int>(phy_bitmask));
   }
   return phy_bitmask;
 }
@@ -1308,8 +1306,7 @@ void LeAudioDevice::DisconnectAcl(void) {
 void LeAudioDevice::SetAvailableContexts(BidirectionalPair<AudioContexts> contexts) {
   log::debug(
           "{}:\n\t previous_contexts_.sink: {}\n\t previous_contexts_.source: {} "
-          " "
-          "\n\t new_contexts.sink: {}\n\t new_contexts.source: {}\n\t",
+          " \n\t new_contexts.sink: {}\n\t new_contexts.source: {}\n\t",
           address_, avail_contexts_.sink.to_string(), avail_contexts_.source.to_string(),
           contexts.sink.to_string(), contexts.source.to_string());
 
@@ -1348,10 +1345,8 @@ bool LeAudioDevice::ActivateConfiguredAses(
   for (auto& ase : ases_) {
     if (ase.state == AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED &&
         ase.configured_for_context_type == context_type) {
-      log::info(
-              "conn_id: {}, ase id {}, cis id {}, cis_handle 0x{:04x} is "
-              "activated.",
-              conn_id_, ase.id, ase.cis_id, ase.cis_conn_hdl);
+      log::info("conn_id: {}, ase id {}, cis id {}, cis_handle 0x{:04x} is activated.", conn_id_,
+                ase.id, ase.cis_id, ase.cis_conn_hdl);
       ase.active = true;
       ret = true;
       /* update the already set metadata */
@@ -1525,8 +1520,7 @@ void LeAudioDevice::StartConnSubrate() {
 
   log::info(
           "{}, current_interval: {} ms, request subrating "
-          "with max subrate: {}, min subrate: {}, continuation number: {}, timeout: "
-          "{}",
+          "with max subrate: {}, min subrate: {}, continuation number: {}, timeout: {}",
           address_, 1.25 * curr_conn_interval, max_subrate, min_subrate, cont_number,
           10 * supervision_timeout);
 

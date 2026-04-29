@@ -171,10 +171,8 @@ RobustCachingSupport GetRobustCachingSupport(const tBTA_GATTC_CLCB* p_clcb,
   }
 
   if (lmp_version < 0x0a) {
-    log::warn(
-            "Device LMP version 0x{:02x} < Bluetooth 5.1. Ignore database cache "
-            "read.",
-            lmp_version);
+    log::warn("Device LMP version 0x{:02x} < Bluetooth 5.1. Ignore database cache read.",
+              lmp_version);
     return RobustCachingSupport::UNSUPPORTED;
   }
 

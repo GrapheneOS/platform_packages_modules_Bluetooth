@@ -285,12 +285,10 @@ static void handle_rc_ctrl_features_all(btif_rc_device_cb_t* p_dev) {
 
   int rc_features = 0;
 
-  log::verbose(
-          "peer_tg_features: 0x{:x}, rc_features_processed={}, connected={}, "
-          "peer_is_src:{}",
-          p_dev->peer_tg_features, p_dev->rc_features_processed,
-          btif_av_is_connected_addr(p_dev->bd_addr, A2dpType::kSink),
-          btif_av_peer_is_source(p_dev->bd_addr));
+  log::verbose("peer_tg_features: 0x{:x}, rc_features_processed={}, connected={}, peer_is_src:{}",
+               p_dev->peer_tg_features, p_dev->rc_features_processed,
+               btif_av_is_connected_addr(p_dev->bd_addr, A2dpType::kSink),
+               btif_av_peer_is_source(p_dev->bd_addr));
 
   if ((p_dev->peer_tg_features & BTA_AV_FEAT_ADV_CTRL) &&
       (p_dev->peer_tg_features & BTA_AV_FEAT_RCCT)) {

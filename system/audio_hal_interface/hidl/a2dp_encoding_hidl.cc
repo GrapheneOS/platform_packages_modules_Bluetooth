@@ -333,10 +333,8 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
     return active_hal_interface->UpdateAudioConfig(audio_config);
   }
 
-  log::error(
-          "The codec configuration cannot be set for either"
-          " software or hardware sessions:\n{}",
-          config.ToString());
+  log::error("The codec configuration cannot be set for either software or hardware sessions:\n{}",
+             config.ToString());
   return false;
 }
 

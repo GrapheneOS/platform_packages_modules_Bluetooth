@@ -206,11 +206,9 @@ void LeAudioClientInterface::Sink::SetPcmParameters(const PcmParameters& params)
     return;
   }
 
-  log::info(
-          "sample_rate={}, bits_per_sample={}, channels_count={}, "
-          "data_interval_us={}",
-          params.sample_rate, params.bits_per_sample, params.channels_count,
-          params.data_interval_us);
+  log::info("sample_rate={}, bits_per_sample={}, channels_count={}, data_interval_us={}",
+            params.sample_rate, params.bits_per_sample, params.channels_count,
+            params.data_interval_us);
 
   host::le_audio::LeAudioSinkTransport::instance->LeAudioSetSelectedHalPcmConfig(
           params.sample_rate, params.bits_per_sample, params.channels_count,
@@ -367,11 +365,9 @@ void LeAudioClientInterface::Source::SetPcmParameters(const PcmParameters& param
     return;
   }
 
-  log::info(
-          "sample_rate={}, bits_per_sample={}, channels_count={}, "
-          "data_interval_us={}",
-          params.sample_rate, params.bits_per_sample, params.channels_count,
-          params.data_interval_us);
+  log::info("sample_rate={}, bits_per_sample={}, channels_count={}, data_interval_us={}",
+            params.sample_rate, params.bits_per_sample, params.channels_count,
+            params.data_interval_us);
 
   host::le_audio::LeAudioSourceTransport::instance->LeAudioSetSelectedHalPcmConfig(
           params.sample_rate, params.bits_per_sample, params.channels_count,

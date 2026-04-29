@@ -438,8 +438,7 @@ static jboolean setCodecConfigPreferenceNative(JNIEnv* env, jobject object, jbyt
 int register_com_android_bluetooth_a2dp(JNIEnv* env) {
   const JNINativeMethod methods[] = {
           {"initNative",
-           "(I[Landroid/bluetooth/BluetoothCodecConfig;"
-           "[Landroid/bluetooth/BluetoothCodecConfig;)V",
+           "(I[Landroid/bluetooth/BluetoothCodecConfig;[Landroid/bluetooth/BluetoothCodecConfig;)V",
            (void*)initNative},
           {"cleanupNative", "()V", (void*)cleanupNative},
           {"getSupportedCodecTypesNative", "()[Landroid/bluetooth/BluetoothCodecType;",
@@ -464,8 +463,7 @@ int register_com_android_bluetooth_a2dp(JNIEnv* env) {
            &android_bluetooth_A2dpNativeCallback.onAudioStateChanged},
           {"onCodecConfigChanged",
            "([BLandroid/bluetooth/BluetoothCodecConfig;"
-           "[Landroid/bluetooth/BluetoothCodecConfig;"
-           "[Landroid/bluetooth/BluetoothCodecConfig;)V",
+           "[Landroid/bluetooth/BluetoothCodecConfig;[Landroid/bluetooth/BluetoothCodecConfig;)V",
            &android_bluetooth_A2dpNativeCallback.onCodecConfigChanged},
           {"onAudioDelayReported", "([BI)V",
            &android_bluetooth_A2dpNativeCallback.onAudioDelayReported},

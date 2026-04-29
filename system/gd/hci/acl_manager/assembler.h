@@ -116,8 +116,7 @@ struct assembler {
       if (recombination_stage_.ReceivedFirstPacket()) {
         log::error(
                 "Controller sent a starting packet without finishing previous packet. Drop "
-                "previous "
-                "one.");
+                "previous one.");
       }
       recombination_stage_ = payload;
     }

@@ -268,8 +268,7 @@ static void aptx_update_framing_params(tAPTX_FRAMING_PARAMS* framing_params) {
   }
 
   log::debug(
-          "sleep_time_ns={} aptx_bytes={} pcm_bytes_per_read={} pcm_reads={} "
-          "frame_size_counter={}",
+          "sleep_time_ns={} aptx_bytes={} pcm_bytes_per_read={} pcm_reads={} frame_size_counter={}",
           framing_params->sleep_time_ns, framing_params->aptx_bytes,
           framing_params->pcm_bytes_per_read, framing_params->pcm_reads,
           framing_params->frame_size_counter);
@@ -403,18 +402,12 @@ void A2dpCodecConfigAptx::debug_codec_dump(int fd) {
 
   dprintf(fd, "  Encoder interval (ms): %" PRIu64 "\n", a2dp_vendor_aptx_get_encoder_interval_ms());
   dprintf(fd, "  Effective MTU: %d\n", a2dp_vendor_aptx_get_effective_frame_size());
-  dprintf(fd,
-          "  Packet counts (expected/dropped)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  Packet counts (expected/dropped)                        : %zu / %zu\n",
           stats->media_read_total_expected_packets, stats->media_read_total_dropped_packets);
 
-  dprintf(fd,
-          "  PCM read counts (expected/actual)                       : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read counts (expected/actual)                       : %zu / %zu\n",
           stats->media_read_total_expected_reads_count, stats->media_read_total_actual_reads_count);
 
-  dprintf(fd,
-          "  PCM read bytes (expected/actual)                        : %zu / "
-          "%zu\n",
+  dprintf(fd, "  PCM read bytes (expected/actual)                        : %zu / %zu\n",
           stats->media_read_total_expected_read_bytes, stats->media_read_total_actual_read_bytes);
 }

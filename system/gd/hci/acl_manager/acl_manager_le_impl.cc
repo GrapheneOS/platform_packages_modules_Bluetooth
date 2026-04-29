@@ -171,8 +171,7 @@ void AclManagerLeImpl::dump(OutputT&& out) const {
   std::format_to(out, "\nACL Manager Dumpsys:\n");
   std::format_to(out,
                  "    le_connectability_state: \"{}\"\n"
-                 "    le_filter_accept_list_count: {}\n"
-                 "    le_filter_accept_list: [",
+                 "    le_filter_accept_list_count: {}\n    le_filter_accept_list: [",
                  le_connectability_state_text, accept_list.size());
   for (const auto& it : accept_list) {
     std::format_to(out, "\n        \"{}\",", it.ToString());

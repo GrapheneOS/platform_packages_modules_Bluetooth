@@ -307,10 +307,8 @@ static rfc_slot_t* create_srv_accept_rfc_slot(rfc_slot_t* srv_rs, const RawAddre
   srv_rs->rfc_port_handle = BTA_JvRfcommGetPortHdl(new_listen_handle);
 
   if (accept_rs->rfc_port_handle == srv_rs->rfc_port_handle) {
-    log::error(
-            "accept_rs->rfc_port_handle == srv_rs->rfc_port_handle, "
-            "rfc_port_handle={}",
-            accept_rs->rfc_port_handle);
+    log::error("accept_rs->rfc_port_handle == srv_rs->rfc_port_handle, rfc_port_handle={}",
+               accept_rs->rfc_port_handle);
   }
   log::assert_that(accept_rs->rfc_port_handle != srv_rs->rfc_port_handle,
                    "assert failed: accept_rs->rfc_port_handle != srv_rs->rfc_port_handle");
@@ -646,10 +644,8 @@ static void on_srv_rfc_listen_started(tBTA_JV_RFCOMM_START* p_start, uint32_t id
   }
 
   slot->rfc_handle = p_start->handle;
-  log::info(
-          "listening for RFCOMM socket connections for device: {}, scn: {}, "
-          "app_uid: {}, id: {}",
-          slot->addr, slot->scn, slot->app_uid, id);
+  log::info("listening for RFCOMM socket connections for device: {}, scn: {}, app_uid: {}, id: {}",
+            slot->addr, slot->scn, slot->app_uid, id);
   btif_sock_connection_logger(
           slot->addr, slot->id, BTSOCK_RFCOMM, SOCKET_CONNECTION_STATE_LISTENING,
           slot->f.server ? SOCKET_ROLE_LISTEN : SOCKET_ROLE_CONNECTION, slot->app_uid, slot->scn, 0,
@@ -1155,8 +1151,7 @@ static void handle_discovery_comp(tBTA_JV_STATUS status, int scn, uint32_t id) {
 
   if (status != tBTA_JV_STATUS::SUCCESS || !scn) {
     log::error(
-            "SDP service discovery completed for slot_id: {} with the result "
-            "status: {}, scn: {}",
+            "SDP service discovery completed for slot_id: {} with the result status: {}, scn: {}",
             id, bta_jv_status_text(status), scn);
     bta_collect_rfc_metrics_after_sdp_fail(status, slot->addr, slot->app_uid, slot->security,
                                            static_cast<bool>(slot->f.server), sdp_duration_ms);

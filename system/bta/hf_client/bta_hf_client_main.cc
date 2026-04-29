@@ -851,10 +851,8 @@ void bta_hf_client_slc_seq(tBTA_HF_CLIENT_CB* client_cb, bool error) {
 
     default: {
       /* If happen there is a bug in SLC creation procedure... */
-      log::error(
-              "HFPClient: Failed to create SLCdue to unexpected AT command, "
-              "disconnecting ({})",
-              client_cb->at_cb.current_cmd);
+      log::error("HFPClient: Failed to create SLC due to unexpected AT command, disconnecting ({})",
+                 client_cb->at_cb.current_cmd);
 
       tBTA_HF_CLIENT_DATA msg;
       msg.hdr.layer_specific = client_cb->handle;

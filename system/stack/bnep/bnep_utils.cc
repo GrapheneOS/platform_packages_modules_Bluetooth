@@ -953,9 +953,7 @@ static void bnepu_process_peer_multicast_filter_set(tBNEP_CONN* p_bcb, uint8_t* 
 
   if ((p_bcb->con_state != BNEP_STATE_CONNECTED) &&
       (!(p_bcb->con_flags & BNEP_FLAGS_CONN_COMPLETED))) {
-    log::verbose(
-            "BNEP received multicast filter set from peer when there is no "
-            "connection");
+    log::verbose("BNEP received multicast filter set from peer when there is no connection");
     return;
   }
 

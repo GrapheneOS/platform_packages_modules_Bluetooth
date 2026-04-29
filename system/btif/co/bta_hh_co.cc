@@ -691,8 +691,7 @@ bool bta_hh_co_open(uint8_t dev_handle, uint8_t sub_class, tBTA_HH_ATTR_MASK att
   if (p_dev != nullptr) {
     log::info(
             "Found an existing device with the same handle dev_status={}, "
-            "device={}, attr_mask=0x{:04x}, sub_class=0x{:02x}, app_id={}, "
-            "dev_handle={}",
+            "device={}, attr_mask=0x{:04x}, sub_class=0x{:02x}, app_id={}, dev_handle={}",
             p_dev->state, p_dev->link_spec, p_dev->attr_mask, p_dev->sub_class, p_dev->app_id,
             dev_handle);
   } else {  // Use an empty slot
@@ -806,10 +805,8 @@ void bta_hh_co_send_hid_info(btif_hh_device_t* p_dev, const char* dev_name, uint
     return;
   }
 
-  log::info(
-          "vendor_id = 0x{:04x}, product_id = 0x{:04x}, version= "
-          "0x{:04x},ctry_code=0x{:02x}",
-          vendor_id, product_id, version, ctry_code);
+  log::info("vendor_id = 0x{:04x}, product_id = 0x{:04x}, version= 0x{:04x},ctry_code=0x{:02x}",
+            vendor_id, product_id, version, ctry_code);
 
   // Create and send hid descriptor to kernel
   ev.type = UHID_CREATE2;

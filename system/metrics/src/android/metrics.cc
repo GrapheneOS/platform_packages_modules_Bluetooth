@@ -336,8 +336,7 @@ void LogMetricClassicPairingEvent(const Address& address, uint16_t handle, uint3
   if (ret < 0) {
     log::warn(
             "Failed for {}, handle {}, hci_cmd {}, hci_event {}, cmd_status {}, reason {}, "
-            "event_value "
-            "{}, error {}",
+            "event_value {}, error {}",
             address, handle, common::ToHexString(hci_cmd), common::ToHexString(hci_event),
             common::ToHexString(cmd_status), common::ToHexString(reason_code), event_value, ret);
   }
@@ -409,8 +408,7 @@ void LogMetricManufacturerInfo(const Address& address,
     log::warn(
             "Failed for {}, source_type {}, source_name {}, manufacturer {}, model {}, "
             "hardware_version {}, software_version {}, MAC address type {} MAC address prefix {} "
-            "{} "
-            "{}, error {}",
+            "{} {}, error {}",
             address, source_type, source_name, manufacturer, model, hardware_version,
             software_version, address_type, address.address[5], address.address[4],
             address.address[3], ret);
@@ -480,8 +478,7 @@ void LogMetricBluetoothRemoteSupportedFeatures(const Address& address, uint32_t 
   if (ret < 0) {
     log::warn(
             "Failed for LogMetricBluetoothRemoteSupportedFeatures, metric_id {}, page {}, features "
-            "{}, "
-            "connection_handle {}, error {}",
+            "{}, connection_handle {}, error {}",
             metric_id, page, features, connection_handle, ret);
   }
 }
@@ -500,8 +497,7 @@ void LogMetricBluetoothLEConnection(LEConnectionSessionOptions session_options) 
   if (ret < 0) {
     log::warn(
             "Failed BluetoothLeSessionConnected - Address: {}, ACL Connection State: {}, Origin "
-            "Type:  "
-            "{}",
+            "Type:  {}",
             session_options.remote_address,
             common::ToHexString(session_options.acl_connection_state),
             common::ToHexString(session_options.origin_type));
@@ -578,8 +574,7 @@ void LogMetricLeAudioConnectionSessionReported(
             "device_connected_offset_nanos[{}], "
             "device_connection_duration_nanos[{}], device_connection_status[{}], "
             "device_disconnection_status[{}], device_metric_id[{}], "
-            "streaming_offset_nanos[{}], streaming_duration_nanos[{}], "
-            "streaming_context_type[{}], "
+            "streaming_offset_nanos[{}], streaming_duration_nanos[{}], streaming_context_type[{}], "
             "codec_format[{}], vendor_company_id[{}], vendor_codec_id[{}], "
             "sink_sampling_frequency_hz[{}], source_sampling_frequency_hz[{}], "
             "is_dsa_active[{}], is_gmap_active[{}]",
@@ -587,10 +582,9 @@ void LogMetricLeAudioConnectionSessionReported(
             device_connected_offset_nanos.size(), device_connection_duration_nanos.size(),
             device_connection_status.size(), device_disconnection_status.size(),
             device_metric_id.size(), streaming_offset_nanos.size(), streaming_duration_nanos.size(),
-            streaming_context_type.size(),
-            codec_format.size(), vendor_company_id.size(), vendor_codec_id.size(),
-            sink_sampling_frequency_hz.size(), source_sampling_frequency_hz.size(),
-            is_dsa_active.size(), is_gmap_active.size());
+            streaming_context_type.size(), codec_format.size(), vendor_company_id.size(),
+            vendor_codec_id.size(), sink_sampling_frequency_hz.size(),
+            source_sampling_frequency_hz.size(), is_dsa_active.size(), is_gmap_active.size());
   }
 }
 

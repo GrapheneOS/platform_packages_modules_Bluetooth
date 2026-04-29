@@ -2728,11 +2728,9 @@ void btif_dm_acl_evt(tBTA_DM_ACL_EVT event, tBTA_DM_ACL* p_data) {
               BT_STATUS_SUCCESS, link_spec, BT_ACL_STATE_DISCONNECTED,
               static_cast<bt_hci_error_code_t>(btm_get_acl_disc_reason_code()), direction,
               INVALID_ACL_HANDLE);
-      log::debug(
-              "Sent BT_ACL_STATE_DISCONNECTED upward as ACL link down event "
-              "device:{} reason:{}",
-              link_spec,
-              hci_reason_code_text(static_cast<tHCI_REASON>(btm_get_acl_disc_reason_code())));
+      log::debug("Sent BT_ACL_STATE_DISCONNECTED upward as ACL link down event device:{} reason:{}",
+                 link_spec,
+                 hci_reason_code_text(static_cast<tHCI_REASON>(btm_get_acl_disc_reason_code())));
     } break;
     case BTA_DM_LE_FEATURES_READ:
       btif_get_adapter_property(BT_PROPERTY_LOCAL_LE_FEATURES);
@@ -2759,10 +2757,8 @@ void btif_dm_acl_evt(tBTA_DM_ACL_EVT event, tBTA_DM_ACL* p_data) {
 static void bta_energy_info_cb(tBTM_BLE_TX_TIME_MS tx_time, tBTM_BLE_RX_TIME_MS rx_time,
                                tBTM_BLE_IDLE_TIME_MS idle_time, tBTM_BLE_ENERGY_USED energy_used,
                                tBTM_CONTRL_STATE ctrl_state, tBTA_STATUS status) {
-  log::verbose(
-          "energy_info_cb-Status:{},state={},tx_t={}, rx_t={}, "
-          "idle_time={},used={}",
-          status, ctrl_state, tx_time, rx_time, idle_time, energy_used);
+  log::verbose("energy_info_cb-Status:{},state={},tx_t={}, rx_t={}, idle_time={},used={}", status,
+               ctrl_state, tx_time, rx_time, idle_time, energy_used);
 
   if (uid_set != nullptr) {
     bt_activity_energy_info energy_info;
@@ -3261,10 +3257,8 @@ DEV_CLASS btif_dm_get_local_class_of_device() {
   } else {
     device_class[1] &= ~(0x01 << 6);
   }
-  log::debug(
-          "Check LE audio enabled status, update class of device to '0x{:x}, "
-          "0x{:x}, 0x{:x}'",
-          device_class[0], device_class[1], device_class[2]);
+  log::debug("Check LE audio enabled status, update class of device to '0x{:x}, 0x{:x}, 0x{:x}'",
+             device_class[0], device_class[1], device_class[2]);
 #endif
   return device_class;
 }

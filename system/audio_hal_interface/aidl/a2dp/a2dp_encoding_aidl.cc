@@ -273,10 +273,8 @@ bool setup_codec(const ahal_codec_configuration& config) {
     return active_hal_interface->UpdateAudioConfig(audio_config);
   }
 
-  log::error(
-          "The codec configuration cannot be set for either"
-          " software or hardware sessions:\n{}",
-          config.ToString());
+  log::error("The codec configuration cannot be set for either software or hardware sessions:\n{}",
+             config.ToString());
   return false;
 }
 

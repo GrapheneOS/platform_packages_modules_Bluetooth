@@ -355,10 +355,8 @@ void gatt_update_app_use_link_flag(AppId app_id, tGATT_TCB* p_tcb, bool is_add,
 
         /* for fixed channel, set the timeout value to
            GATT_LINK_IDLE_TIMEOUT_WHEN_NO_APP seconds */
-        log::info(
-                "GATT fixed channel is no longer useful, start link idle timer for "
-                "{} seconds",
-                GATT_LINK_IDLE_TIMEOUT_WHEN_NO_APP);
+        log::info("GATT fixed channel is no longer useful, start link idle timer for {} seconds",
+                  GATT_LINK_IDLE_TIMEOUT_WHEN_NO_APP);
         gatt_set_idle_timeout(p_tcb->peer_bda, false /* is_active */);
       } else {
         // disconnect the dynamic channel

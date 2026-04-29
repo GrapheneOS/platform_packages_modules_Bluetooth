@@ -702,8 +702,7 @@ void btm_sec_save_le_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
       p_device->sec_rec.ble_pairing_algorithm = key.pairing_algorithm;
 
       log::verbose(
-              "BTM_LE_KEY_LENC key_type=0x{:x} DIV=0x{:x} key_size=0x{:x} "
-              "sec_level=0x{:x} for {}",
+              "BTM_LE_KEY_LENC key_type=0x{:x} DIV=0x{:x} key_size=0x{:x} sec_level=0x{:x} for {}",
               p_device->sec_rec.ble_keys.key_type, p_device->sec_rec.ble_keys.div,
               p_device->sec_rec.ble_keys.key_size, p_device->sec_rec.ble_keys.sec_level, bd_addr);
       break;
@@ -1505,9 +1504,7 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
       // At this point LTK should have been dropped by btif.
       // Reset the flags here if LE is not connected (over BR),
       // otherwise they would be reset on disconnected.
-      log::debug(
-              "SMP over BR triggered by temporary bond has completed, "
-              "resetting the LK flags");
+      log::debug("SMP over BR triggered by temporary bond has completed, resetting the LK flags");
       p_device->sec_rec.sec_flags &= ~(BTM_SEC_LE_LINK_KEY_KNOWN);
       p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;
     }

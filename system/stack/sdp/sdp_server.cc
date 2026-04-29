@@ -882,11 +882,9 @@ static void process_service_search_attr_req(tCONN_CB* p_ccb, uint16_t trans_num,
 
   p_ccb->cont_offset += len_to_send;
 
-  log::verbose(
-          "p_ccb->pse_dynamic_attributes_len {}, cont_offset = {}, p_ccb->list_len "
-          "= {}",
-          p_ccb->pse_dynamic_attributes_len, p_ccb->cont_offset,
-          p_ccb->list_len + p_ccb->pse_dynamic_attributes_len);
+  log::verbose("p_ccb->pse_dynamic_attributes_len {}, cont_offset = {}, p_ccb->list_len = {}",
+               p_ccb->pse_dynamic_attributes_len, p_ccb->cont_offset,
+               p_ccb->list_len + p_ccb->pse_dynamic_attributes_len);
   /* If anything left to send, continuation needed */
   if (p_ccb->cont_offset < (p_ccb->list_len + p_ccb->pse_dynamic_attributes_len)) {
     is_cont = true;
