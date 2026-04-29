@@ -324,7 +324,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
     public @Nullable UUID lockGroup(
             int groupId, @NonNull IBluetoothCsipSetCoordinatorLockCallback callback) {
         if (callback == null) {
-            Log.d(TAG, "lockGroup(): " + groupId + ", callback not provided ");
+            Log.v(TAG, "lockGroup(): " + groupId + ", callback not provided ");
             return null;
         }
 
@@ -349,7 +349,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
                 } catch (RemoteException e) {
                     throw e.rethrowFromSystemServer();
                 }
-                Log.d(TAG, "lockGroup(): " + groupId + ", ERROR_CSIP_GROUP_LOCKED_BY_OTHER ");
+                Log.v(TAG, "lockGroup(): " + groupId + ", ERROR_CSIP_GROUP_LOCKED_BY_OTHER ");
                 return null;
             }
 
@@ -368,7 +368,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
      */
     public void unlockGroup(@NonNull UUID lockUuid) {
         if (lockUuid == null) {
-            Log.d(TAG, "unlockGroup(): lockUuid is null");
+            Log.v(TAG, "unlockGroup(): lockUuid is null");
             return;
         }
 
@@ -507,7 +507,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
         Map<Integer, Integer> all_device_groups = mDeviceGroupIdRankMap.get(device);
         all_device_groups.put(groupId, rank);
 
-        Log.d(TAG, "handleDeviceAvailable: " + mDeviceGroupIdRankMap);
+        Log.v(TAG, "handleDeviceAvailable: " + mDeviceGroupIdRankMap);
     }
 
     /**
@@ -591,7 +591,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
 
         for (Map.Entry<Executor, IBluetoothCsipSetCoordinatorCallback> entry :
                 mCallbacks.get(uuid).entrySet()) {
-            Log.d(TAG, " executing " + uuid + " " + entry.getKey());
+            Log.v(TAG, " executing " + uuid + " " + entry.getKey());
             try {
                 executeCallback(entry.getKey(), entry.getValue(), device, groupId);
             } catch (RemoteException e) {
@@ -640,7 +640,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
     }
 
     void notifySetMemberAvailable(BluetoothDevice device, int groupId) {
-        Log.d(TAG, "notifySetMemberAvailable: " + device + ", " + groupId);
+        Log.v(TAG, "notifySetMemberAvailable: " + device + ", " + groupId);
 
         /* Sent intent as well */
         Intent intent =
@@ -658,7 +658,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
 
     void messageFromNative(CsipSetCoordinatorStackEvent stackEvent) {
         BluetoothDevice device = stackEvent.device;
-        Log.d(TAG, "Message from native: " + stackEvent);
+        Log.v(TAG, "Message from native: " + stackEvent);
 
         int groupId = stackEvent.valueInt1;
         if (stackEvent.type == CsipSetCoordinatorStackEvent.EVENT_TYPE_DEVICE_AVAILABLE) {
@@ -735,7 +735,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
                 return sm;
             }
 
-            Log.d(TAG, "Creating a new state machine for " + device);
+            Log.v(TAG, "Creating a new state machine for " + device);
             sm =
                     new CsipSetCoordinatorStateMachine(
                             device, this, mNativeInterface, mStateMachinesLooper);
@@ -820,7 +820,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
     }
 
     void updateLocalCacheForConnectedDevice(BluetoothDevice device, int groupId) {
-        Log.d(TAG, "updateLocalCacheForConnectedDevice: " + device + ", groupId:" + groupId);
+        Log.v(TAG, "updateLocalCacheForConnectedDevice: " + device + ", groupId:" + groupId);
 
         if (!mGroupIdToConnectedDevices.containsKey(groupId)) {
             mGroupIdToConnectedDevices.put(groupId, new HashSet<>());
@@ -878,7 +878,7 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
         if (toState == STATE_DISCONNECTED) {
             int bondState = getAdapterService().getBondState(device);
             if (bondState == BluetoothDevice.BOND_NONE) {
-                Log.d(TAG, device + " is unbond. Remove state machine");
+                Log.v(TAG, device + " is unbond. Remove state machine");
                 removeStateMachine(device);
             }
         } else if (toState == STATE_CONNECTED) {

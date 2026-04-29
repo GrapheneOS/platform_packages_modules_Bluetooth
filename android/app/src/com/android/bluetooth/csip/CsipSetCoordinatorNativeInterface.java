@@ -81,7 +81,7 @@ public class CsipSetCoordinatorNativeInterface {
         event.device = getDevice(address);
         event.valueInt1 = state;
 
-        Log.d(TAG, "onConnectionStateChanged: " + event);
+        Log.v(TAG, "onConnectionStateChanged: " + event);
         mService.messageFromNative(event);
     }
 
@@ -99,7 +99,7 @@ public class CsipSetCoordinatorNativeInterface {
         event.valueInt3 = rank;
         event.valueUuid1 = uuid;
 
-        Log.d(TAG, "onDeviceAvailable: " + event);
+        Log.v(TAG, "onDeviceAvailable: " + event);
         mService.messageFromNative(event);
     }
 
@@ -115,7 +115,7 @@ public class CsipSetCoordinatorNativeInterface {
                         CsipSetCoordinatorStackEvent.EVENT_TYPE_SET_MEMBER_AVAILABLE);
         event.device = getDevice(address);
         event.valueInt1 = groupId;
-        Log.d(TAG, "onSetMemberAvailable: " + event);
+        Log.v(TAG, "onSetMemberAvailable: " + event);
         mService.messageFromNative(event);
     }
 
@@ -134,7 +134,7 @@ public class CsipSetCoordinatorNativeInterface {
         event.valueInt1 = groupId;
         event.valueInt2 = status;
         event.valueBool1 = locked;
-        Log.d(TAG, "onGroupLockChanged: " + event);
+        Log.v(TAG, "onGroupLockChanged: " + event);
         mService.messageFromNative(event);
     }
 

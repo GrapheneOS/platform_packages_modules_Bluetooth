@@ -156,7 +156,7 @@ public class CsipSetCoordinatorStateMachine extends StateMachine {
                 case DISCONNECT -> Log.w(TAG, "Disconnected: DISCONNECT ignored: " + mDevice);
                 case STACK_EVENT -> {
                     CsipSetCoordinatorStackEvent event = (CsipSetCoordinatorStackEvent) message.obj;
-                    Log.d(TAG, "Disconnected: stack event: " + event);
+                    Log.v(TAG, "Disconnected: stack event: " + event);
                     if (!mDevice.equals(event.device)) {
                         Log.wtf(TAG, "Device(" + mDevice + "): event mismatch: " + event);
                     }
