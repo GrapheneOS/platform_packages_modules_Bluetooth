@@ -37,19 +37,19 @@ class BluetoothTestRunnerTest(private val globalParam: String) {
 
     @Before
     fun setUp() {
-        beforeThreadId = Thread.currentThread().id
+        beforeThreadId = Thread.currentThread().threadId()
     }
 
     @Test
     fun testSameThread() {
-        testThreadId = Thread.currentThread().id
+        testThreadId = Thread.currentThread().threadId()
         assertThat(testThreadId).isEqualTo(beforeThreadId)
         assertThat(globalParam).isNotNull()
     }
 
     @After
     fun tearDown() {
-        afterThreadId = Thread.currentThread().id
+        afterThreadId = Thread.currentThread().threadId()
         assertThat(afterThreadId).isEqualTo(beforeThreadId)
     }
 
@@ -57,7 +57,7 @@ class BluetoothTestRunnerTest(private val globalParam: String) {
     @TestParameters(valuesProvider = TestParamsProvider::class)
     fun testWithParameters(param: String) {
         assertThat(param).isNotNull()
-        assertThat(Thread.currentThread().id).isEqualTo(beforeThreadId)
+        assertThat(Thread.currentThread().threadId()).isEqualTo(beforeThreadId)
         assertThat(globalParam).isNotNull()
     }
 
