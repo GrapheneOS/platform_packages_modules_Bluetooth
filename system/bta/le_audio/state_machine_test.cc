@@ -2166,6 +2166,27 @@ protected:
             }));
   }
 
+  void VerifyAllTheCisesAreAssigned(LeAudioDeviceGroup* group) {
+    for (auto& cis_entry : group->cig.GetCises()) {
+      ASSERT_TRUE(!cis_entry.addr.IsEmpty());
+    }
+  }
+
+  void VerifyDeviceHasNoAssignedCis(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+    for (auto& cis_entry : group->cig.GetCises()) {
+      ASSERT_FALSE(cis_entry.addr == leAudioDevice->address_);
+    }
+  }
+
+  void VerifyDeviceHasAssignedCis(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+    for (auto& cis_entry : group->cig.GetCises()) {
+      if (cis_entry.addr == leAudioDevice->address_) {
+        return;
+      }
+    }
+    FAIL();
+  }
+
   void StartStream_onMainloop(
           LeAudioDeviceGroup* group, LeAudioContextType context_type,
           const types::BidirectionalPair<types::AudioContexts>& metadata_context_types,
@@ -2968,6 +2989,7 @@ TEST_F(StateMachineTest, testStreamSingle) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testStreamSingleRetryCisFailure) {
@@ -3071,6 +3093,7 @@ TEST_F(StateMachineTest, testStreamSingleRetryCisSuccess) {
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testStreamSkipEnablingSink) {
@@ -3251,6 +3274,8 @@ TEST_F(StateMachineTest, testStreamMultipleMedia_OneMemberHasNoAses) {
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyDeviceHasAssignedCis(group, leAudioDevice);
+  VerifyDeviceHasNoAssignedCis(group, secondDevice);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 }
 
@@ -3316,6 +3341,9 @@ TEST_F(StateMachineTest, testStreamMultipleMedia_OneMemberHasNoAsesAndNotConnect
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyDeviceHasAssignedCis(group, leAudioDevice);
+  VerifyDeviceHasNoAssignedCis(group, secondDevice);
+
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Validate direcions
@@ -3378,6 +3406,7 @@ TEST_F(StateMachineTest, testStreamSingleConversational_TwsWithTwoBidirectional)
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyAllTheCisesAreAssigned(group);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Validate direcions
@@ -3435,6 +3464,7 @@ TEST_F(StateMachineTest, testStreamMultipleConversational) {
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 MATCHER_P(dataPathDirIsEq, expected, "") { return arg.data_path_dir == expected; }
@@ -3865,6 +3895,7 @@ TEST_F(StateMachineTest, testStreamMultiple) {
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testUpdateMetadataMultiple) {
@@ -3917,6 +3948,7 @@ TEST_F(StateMachineTest, testUpdateMetadataMultiple) {
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -3990,9 +4022,9 @@ TEST_F(StateMachineTest, testUpdateMetadataMultiple_NoUpdatesOnKeyTouch) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&gatt_queue);
-
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -4066,6 +4098,8 @@ TEST_F(StateMachineTest, testDisableSingle) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
+
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
 
@@ -4444,6 +4478,7 @@ TEST_F(StateMachineTest, testReleaseCachingSingle) {
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -5531,6 +5566,7 @@ TEST_F(StateMachineTest, testHandlingAutonomousCodecConfigStateOnConnection) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testHandlingInvalidRemoteAseStateHandling) {
@@ -5589,6 +5625,7 @@ TEST_F(StateMachineTest, testHandlingInvalidRemoteAseStateHandling) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testHandlingCachedCodecConfig2Devices) {
@@ -5642,6 +5679,7 @@ TEST_F(StateMachineTest, testHandlingCachedCodecConfig2Devices) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   /* Two disconnect as it is two bidirectional Cises */
   EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(2);
@@ -6636,6 +6674,7 @@ TEST_F(StateMachineTest, testQoSConfigureWhileStreaming) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::info(" Moving to QoS state");
 
@@ -8377,6 +8416,7 @@ TEST_F(StateMachineTest, ReconfigureGroupWhenSecondDeviceConnectsAndFirstIsInQoS
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest,
@@ -8475,6 +8515,7 @@ TEST_F(StateMachineTest,
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS) {
@@ -8537,6 +8578,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_invalidateCacheInBetween) {
@@ -8612,6 +8654,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_invalidateCacheInBetween
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_UnknownMetatadaDuringConfiguration) {
@@ -8673,6 +8716,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_UnknownMetatadaDuringCon
   StartStream_onMainloop(group, context_type, {.sink = metadata, .source = metadata});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   // Verify that metadata were stored in the group object.
   auto group_metadata = group->GetMetadataContexts();
@@ -8740,6 +8784,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigureToQoS_ConfigurationCaching) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StopStreamAfterConfigureToQoS) {
@@ -8860,6 +8905,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_enableOnlyRemoteSinkFirst) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -8935,6 +8981,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_enableOnlyRemoteSourceFirst) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -9014,6 +9061,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSink) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -9108,6 +9156,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndEnableSource) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -9201,6 +9250,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_DisableAndReleaseSource) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   auto streaming_contexts = group->GetStreamingMetadataContexts();
 
@@ -9304,6 +9354,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSink) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -9383,6 +9434,7 @@ TEST_F(StateMachineTest, StartStreamBidirectional_QuickDisableAndEnableSource) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::debug("Make sure both directions are configured");
   auto group_config = group->GetActiveConfiguration();
@@ -9465,6 +9517,7 @@ TEST_F(StateMachineTest, StartStreamAfterConfigure) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StartStreamCachedConfig) {
@@ -9514,6 +9567,7 @@ TEST_F(StateMachineTest, StartStreamCachedConfig) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -9544,6 +9598,8 @@ TEST_F(StateMachineTest, StartStreamCachedConfig) {
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
+
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StartStreamCachedConfig_invalidCigConfiguration) {
@@ -9628,6 +9684,7 @@ TEST_F(StateMachineTest, StartStreamCachedConfig_invalidCigConfiguration) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -9677,6 +9734,7 @@ TEST_F(StateMachineTest, StartStreamCachedConfig_invalidCigConfiguration) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 }
 
@@ -9754,6 +9812,7 @@ TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_GmapEnab
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -9843,6 +9902,7 @@ TEST_F(StateMachineTest, StartGameWithMissingContextsFromAudioFramework_NoGmapEn
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -9889,6 +9949,7 @@ TEST_F(StateMachineTest, StartStreamCachedConfigReconfigInvalidBehavior) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -10006,6 +10067,7 @@ TEST_F(StateMachineTest, BoundedHeadphonesConversationalToMediaChannelCount_2) {
                           .source = types::AudioContexts(initial_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   auto current_config = group->GetCachedConfiguration(initial_context_type);
   ASSERT_NE(nullptr, current_config);
@@ -10034,6 +10096,7 @@ TEST_F(StateMachineTest, BoundedHeadphonesConversationalToMediaChannelCount_2) {
                           .source = types::AudioContexts(new_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   current_config = group->GetCachedConfiguration(new_context_type);
   ASSERT_NE(nullptr, current_config);
@@ -10102,6 +10165,7 @@ TEST_F(StateMachineTest, BoundedHeadphonesConversationalToMediaChannelCount_1_Mo
                           .source = types::AudioContexts(initial_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   auto current_config = group->GetCachedConfiguration(initial_context_type);
   ASSERT_NE(nullptr, current_config);
@@ -10137,6 +10201,7 @@ TEST_F(StateMachineTest, BoundedHeadphonesConversationalToMediaChannelCount_1_Mo
                           .source = types::AudioContexts(new_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   current_config = group->GetCachedConfiguration(new_context_type);
@@ -10206,6 +10271,7 @@ TEST_F(StateMachineTest, DISABLED_BoundedHeadphonesConversationalToMediaChannelC
                           .source = types::AudioContexts(initial_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   reset_mock_function_count_map();
@@ -10239,6 +10305,7 @@ TEST_F(StateMachineTest, DISABLED_BoundedHeadphonesConversationalToMediaChannelC
                           .source = types::AudioContexts(new_context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   current_config = group->GetCachedConfiguration(new_context_type);
@@ -10543,6 +10610,7 @@ TEST_F(StateMachineTest, StreamReconfigureAfterCisLostTwoDevices) {
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
   EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
@@ -10605,6 +10673,7 @@ TEST_F(StateMachineTest, StreamReconfigureAfterCisLostTwoDevices) {
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
   Mock::VerifyAndClearExpectations(&gatt_queue);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StreamClearAfterReleaseAndConnectionTimeout) {
@@ -10660,6 +10729,7 @@ TEST_F(StateMachineTest, StreamClearAfterReleaseAndConnectionTimeout) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::RELEASING));
@@ -10783,6 +10853,7 @@ TEST_F(StateMachineTest, VerifyThereIsNoDoubleDataPathRemoval) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::RELEASING));
@@ -10859,6 +10930,7 @@ TEST_F(StateMachineTest, StreamStartWithDifferentContextFromConfiguredState) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, StreamStartWithSameContextFromConfiguredStateButNewMetadata) {
@@ -10929,6 +11001,7 @@ TEST_F(StateMachineTest, StreamStartWithSameContextFromConfiguredStateButNewMeta
                          ccid_lists);
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   // Verify that the joining device receives the right CCID list
   auto ccids = firstActiveDevice->GetFirstActiveAse()->metadata.Find(
@@ -11595,6 +11668,7 @@ TEST_F(StateMachineTest, testAutonomousDisable_GoToIdle) {
                           .source = types::AudioContexts(context_type)});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 
   log::info(" group {} is streaming ", group->group_id_);
 
@@ -12431,6 +12505,7 @@ TEST_F(StateMachineTest, testStreamMultipleDsa) {
 
   // Check if group has transitioned to a proper state
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  VerifyAllTheCisesAreAssigned(group);
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
 
   // Check if the config has DSA channel configuration

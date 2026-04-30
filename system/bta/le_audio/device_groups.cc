@@ -1710,8 +1710,12 @@ bool LeAudioDeviceGroup::CigConfiguration::AssignCisIds(LeAudioDevice* leAudioDe
     uint8_t cis_id = kInvalidCisId;
     /* CIS ID already set */
     if (ase->cis_id != kInvalidCisId) {
-      log::info("ASE ID: {}, is already assigned CIS ID: {}, type {}", ase->id, ase->cis_id,
-                cises[ase->cis_id].type);
+      log::info("ASE ID: {}, is already assigned CIS ID: {}, type {}, addr: {}", ase->id,
+                ase->cis_id, cises[ase->cis_id].type, cises[ase->cis_id].addr);
+      log::assert_that(cises[ase->cis_id].addr.IsEmpty() ||
+                               cises[ase->cis_id].addr == leAudioDevice->address_,
+                       "Misconfiguration:  {} != {} ", cises[ase->cis_id].addr,
+                       leAudioDevice->address_);
       if (!cises[ase->cis_id].addr.IsEmpty()) {
         log::info("Bi-Directional CIS already assigned");
         continue;
@@ -1744,8 +1748,11 @@ bool LeAudioDeviceGroup::CigConfiguration::AssignCisIds(LeAudioDevice* leAudioDe
         matching_bidir_ase->cis_id = cis_id;
         cises[cis_id].addr = leAudioDevice->address_;
 
-        log::info("ASE ID: {} and ASE ID: {}, assigned Bi-Directional CIS ID: {}", ase->id,
-                  matching_bidir_ase->id, ase->cis_id);
+        log::info(
+                "{} (cis_entry.addr: {}), ASE ID: {} and ASE ID: {}, assigned Bi-Directional CIS "
+                "ID: {}",
+                leAudioDevice->address_, cises[cis_id].addr, ase->id, matching_bidir_ase->id,
+                ase->cis_id);
         continue;
       }
 
@@ -1779,6 +1786,9 @@ bool LeAudioDeviceGroup::CigConfiguration::AssignCisIds(LeAudioDevice* leAudioDe
 
       ase->cis_id = cis_id;
       cises[cis_id].addr = leAudioDevice->address_;
+      log::info("{} (cis_entry.addr: {}) ASE ID: {}, CIS ID: {}", leAudioDevice->address_,
+                cises[cis_id].addr, ase->id, cis_id);
+
       continue;
     }
 
@@ -1809,6 +1819,8 @@ bool LeAudioDeviceGroup::CigConfiguration::AssignCisIds(LeAudioDevice* leAudioDe
 
     ase->cis_id = cis_id;
     cises[cis_id].addr = leAudioDevice->address_;
+    log::info("{} (cis_entry.addr: {}) ASE ID: {}, CIS ID: {}", leAudioDevice->address_,
+              cises[cis_id].addr, ase->id, cis_id);
   }
 
   return true;

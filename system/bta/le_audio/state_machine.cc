@@ -371,6 +371,24 @@ public:
     return PrepareAndSendCodecConfigure(group, leAudioDevice);
   }
 
+  bool AssignCisIdsToTheGroup(LeAudioDeviceGroup* group) {
+    log::info("group_id: {}", group->group_id_);
+    auto leAudioDevice = group->GetFirstActiveDevice();
+    if (!leAudioDevice) {
+      log::error("group has no active devices");
+      return false;
+    }
+
+    for (; leAudioDevice; leAudioDevice = group->GetNextActiveDevice(leAudioDevice)) {
+      if (!group->cig.AssignCisIds(leAudioDevice)) {
+        log::error("Could not assign cis ids to the {}", leAudioDevice->address_);
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   bool StartStream(LeAudioDeviceGroup* group, LeAudioContextType context_type,
                    const BidirectionalPair<AudioContexts>& metadata_context_types,
                    BidirectionalPair<std::vector<uint8_t>> ccid_lists) override {
@@ -381,6 +399,7 @@ public:
         if (group->IsConfiguredForContext(context_type)) {
           if (group->Activate(context_type, metadata_context_types, ccid_lists)) {
             SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+            bool ok_to_create_cig = true;
             if (com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig()) {
               if (group->cig.GetState() == CigState::CREATED) {
                 if (PrepareAndSendQoSToTheGroup(group)) {
@@ -389,9 +408,11 @@ public:
                 ClearGroup(group, true);
                 return false;
               }
+              /* We try to recreate the CIG. Generate new CisIds and assign it to ASEs */
               group->cig.GenerateCisIds(context_type);
+              ok_to_create_cig = AssignCisIdsToTheGroup(group);
             }
-            if (CigCreate(group)) {
+            if (ok_to_create_cig && CigCreate(group)) {
               return true;
             }
           }
