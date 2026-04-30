@@ -1434,6 +1434,10 @@ types::LeAudioConfigurationStrategy LeAudioDeviceGroup::FindGroupStrategyForConf
   auto strategy_selector = [&, this](uint8_t direction) {
     int expected_group_size = Size();
 
+    if (com_android_bluetooth_flags_leaudio_game_handling_fixes()) {
+      expected_group_size = DesiredSize();
+    }
+
     if (!audio_locations_.get(direction)) {
       log::error("No audio locations for direction: {} available in the group {}", +direction,
                  group_id_);

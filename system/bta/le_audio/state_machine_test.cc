@@ -2166,6 +2166,15 @@ protected:
             }));
   }
 
+  void VerifyNumberOfUnassignedCises(LeAudioDeviceGroup* group, int cnt) {
+    for (auto& cis_entry : group->cig.GetCises()) {
+      if (cis_entry.addr.IsEmpty()) {
+        cnt--;
+      }
+    }
+    ASSERT_EQ(cnt, 0);
+  }
+
   void VerifyAllTheCisesAreAssigned(LeAudioDeviceGroup* group) {
     for (auto& cis_entry : group->cig.GetCises()) {
       ASSERT_TRUE(!cis_entry.addr.IsEmpty());
@@ -8072,6 +8081,10 @@ TEST_F(StateMachineTest, testConfigurationForOneDeviceBonded) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
+  /* Group size is 2 but only one is bonded and connected, therefore only 1 device is assgned to
+   * CIS, the other one is empty */
+  VerifyDeviceHasAssignedCis(group, group->GetFirstDevice());
+  VerifyNumberOfUnassignedCises(group, 1);
 }
 
 TEST_F(StateMachineTest, testConfigurationForOneDeviceBondedThenAttachSecondOne) {
@@ -8114,6 +8127,9 @@ TEST_F(StateMachineTest, testConfigurationForOneDeviceBondedThenAttachSecondOne)
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
 
+  VerifyDeviceHasAssignedCis(group, group->GetFirstDevice());
+  VerifyNumberOfUnassignedCises(group, 1);
+
   EXPECT_CALL(mock_callbacks_,
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
   // Bond another device
@@ -8124,6 +8140,7 @@ TEST_F(StateMachineTest, testConfigurationForOneDeviceBondedThenAttachSecondOne)
 
   AttachToStream_onMainloop(group, second_device.get(), {.sink = {media_ccid}, .source = {}});
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  VerifyAllTheCisesAreAssigned(group);
 }
 
 TEST_F(StateMachineTest, testStreamToGettingReadyDevice) {
