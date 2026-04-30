@@ -125,7 +125,7 @@ extern ::ScanningCallbacks* bluetooth::shim::default_scanning_callback;
 using bluetooth::shim::BleScannerInterfaceImpl;
 
 void BleScannerInterfaceImpl::Init() {
-  log::info("init BleScannerInterfaceImpl");
+  log::verbose("init BleScannerInterfaceImpl");
   bluetooth::shim::GetScanning()->RegisterScanningCallback(this);
 
   if (bluetooth::shim::GetMsftExtensionManager()) {
@@ -135,19 +135,19 @@ void BleScannerInterfaceImpl::Init() {
 
 /** Registers a scanner with the stack */
 void BleScannerInterfaceImpl::RegisterScanner(const bluetooth::Uuid& app_uuid) {
-  log::info("in shim layer, UUID={}", app_uuid);
+  log::verbose("in shim layer, UUID={}", app_uuid);
   bluetooth::shim::GetScanning()->RegisterScanner(app_uuid);
 }
 
 /** Unregister a scanner from the stack */
 void BleScannerInterfaceImpl::Unregister(int scanner_id) {
-  log::info("in shim layer, scannerId={}", scanner_id);
+  log::verbose("in shim layer, scannerId={}", scanner_id);
   bluetooth::shim::GetScanning()->Unregister(scanner_id);
 }
 
 /** Start or stop LE device scanning */
 void BleScannerInterfaceImpl::Scan(bool start) {
-  log::info("in shim layer {}", (start) ? "started" : "stopped");
+  log::verbose("in shim layer {}", (start) ? "started" : "stopped");
   bluetooth::shim::GetScanning()->Scan(start);
   if (!com_android_bluetooth_flags_migrate_btm_scan_to_gd()) {
     // TODO(b/459944050): Remove BTM scan related code when Scan Multiplexing feature is complete.
@@ -179,7 +179,7 @@ void BleScannerInterfaceImpl::Scan(bool start) {
 void BleScannerInterfaceImpl::ScanFilterParamSetup(
         uint8_t app_id, uint8_t action, uint8_t filter_index,
         std::unique_ptr<btgatt_filt_param_setup_t> filt_param, FilterParamSetupCallback cb) {
-  log::info("in shim layer, clientIf={}", app_id);
+  log::verbose("in shim layer, clientIf={}", app_id);
 
   auto apcf_action = static_cast<bluetooth::hci::ApcfAction>(action);
   bluetooth::hci::AdvertisingFilterParameter advertising_filter_parameter;
@@ -212,7 +212,6 @@ void BleScannerInterfaceImpl::ScanFilterParamSetup(
 /** Configure a scan filter condition  */
 void BleScannerInterfaceImpl::ScanFilterAdd(int filter_index, std::vector<ApcfCommand> filters,
                                             FilterConfigCallback cb) {
-  log::info("in shim layer");
   std::vector<bluetooth::hci::AdvertisingPacketContentFilterCommand> new_filters = {};
   for (size_t i = 0; i < filters.size(); i++) {
     bluetooth::hci::AdvertisingPacketContentFilterCommand command{};
@@ -230,13 +229,11 @@ void BleScannerInterfaceImpl::ScanFilterAdd(int filter_index, std::vector<ApcfCo
 /** Clear all scan filter conditions for specific filter index*/
 void BleScannerInterfaceImpl::ScanFilterClear(int /* filter_index */,
                                               FilterConfigCallback /* cb */) {
-  log::info("in shim layer");
   // This function doesn't used in java layer
 }
 
 /** Enable / disable scan filter feature*/
 void BleScannerInterfaceImpl::ScanFilterEnable(bool enable, EnableCallback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->ScanFilterEnable(enable);
 
   uint8_t action = enable ? 1 : 0;
@@ -246,15 +243,12 @@ void BleScannerInterfaceImpl::ScanFilterEnable(bool enable, EnableCallback cb) {
 
 /** Is MSFT Extension supported? */
 bool BleScannerInterfaceImpl::IsMsftSupported() {
-  log::info("in shim layer");
-
   return bluetooth::shim::GetMsftExtensionManager()->SupportsMsftExtensions();
 }
 
 /** Adds MSFT filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorAdd(MsftAdvMonitor monitor,
                                                 MsftAdvMonitorAddCallback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorAdd(
           monitor, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorAdd,
                                   base::Unretained(this), std::move(cb)));
@@ -263,7 +257,6 @@ void BleScannerInterfaceImpl::MsftAdvMonitorAdd(MsftAdvMonitor monitor,
 /** Removes MSFT filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorRemove(uint8_t monitor_handle,
                                                    MsftAdvMonitorRemoveCallback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorRemove(
           monitor_handle, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorRemove,
                                          base::Unretained(this), std::move(cb)));
@@ -271,7 +264,6 @@ void BleScannerInterfaceImpl::MsftAdvMonitorRemove(uint8_t monitor_handle,
 
 /** Enable / disable MSFT scan filter */
 void BleScannerInterfaceImpl::MsftAdvMonitorEnable(bool enable, MsftAdvMonitorEnableCallback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetMsftExtensionManager()->MsftAdvMonitorEnable(
           enable, base::BindOnce(&BleScannerInterfaceImpl::OnMsftAdvMonitorEnable,
                                  base::Unretained(this), std::move(cb), enable));
@@ -281,22 +273,18 @@ void BleScannerInterfaceImpl::MsftAdvMonitorEnable(bool enable, MsftAdvMonitorEn
 void BleScannerInterfaceImpl::OnMsftAdvMonitorAdd(MsftAdvMonitorAddCallback cb,
                                                   uint8_t monitor_handle,
                                                   bluetooth::hci::ErrorCode status) {
-  log::info("in shim layer");
   do_in_jni_thread(base::BindOnce(std::move(cb), monitor_handle, (uint8_t)status));
 }
 
 /** Callback of removing MSFT filter */
 void BleScannerInterfaceImpl::OnMsftAdvMonitorRemove(MsftAdvMonitorRemoveCallback cb,
                                                      bluetooth::hci::ErrorCode status) {
-  log::info("in shim layer");
   do_in_jni_thread(base::BindOnce(std::move(cb), (uint8_t)status));
 }
 
 /** Callback of enabling / disabling MSFT scan filter */
 void BleScannerInterfaceImpl::OnMsftAdvMonitorEnable(MsftAdvMonitorEnableCallback cb, bool enable,
                                                      bluetooth::hci::ErrorCode status) {
-  log::info("in shim layer");
-
   if (status == bluetooth::hci::ErrorCode::SUCCESS) {
     bluetooth::shim::GetScanning()->SetScanFilterPolicy(
             enable ? bluetooth::hci::LeScanningFilterPolicy::FILTER_ACCEPT_LIST_ONLY
@@ -312,7 +300,7 @@ void BleScannerInterfaceImpl::SetScanParameters(uint8_t scan_type, int scanner_i
                                                 int scan_interval_1m, int scan_window_1m,
                                                 int scanner_id_coded, int scan_interval_coded,
                                                 int scan_window_coded, int scan_phy) {
-  log::info("in shim layer, scannerId1m={}, scannerIdCoded={}", scanner_id_1m, scanner_id_coded);
+  log::verbose("in shim layer, scannerId1m={}, scannerIdCoded={}", scanner_id_1m, scanner_id_coded);
   bool validated = true;
   // clear out any scan_phy bits that aren't valid
   scan_phy = scan_phy & (k1mPhyMask | kCodedPhyMask);
@@ -347,16 +335,13 @@ void BleScannerInterfaceImpl::SetScanParameters(uint8_t scan_type, int scanner_i
 void BleScannerInterfaceImpl::BatchScanConfigStorage(int app_id, int batch_scan_full_max,
                                                      int batch_scan_trunc_max,
                                                      int batch_scan_notify_threshold, Callback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->BatchScanConfigStorage(batch_scan_full_max, batch_scan_trunc_max,
                                                          batch_scan_notify_threshold, app_id);
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
-
 /* Enable batchscan */
 void BleScannerInterfaceImpl::BatchScanEnable(int scan_mode, int scan_interval, int scan_window,
                                               int /* addr_type */, int discard_rule, Callback cb) {
-  log::info("in shim layer");
   auto batch_scan_mode = static_cast<bluetooth::hci::BatchScanMode>(scan_mode);
   auto batch_scan_discard_rule = static_cast<bluetooth::hci::BatchScanDiscardRule>(discard_rule);
   bluetooth::shim::GetScanning()->BatchScanEnable(batch_scan_mode, scan_window, scan_interval,
@@ -366,14 +351,12 @@ void BleScannerInterfaceImpl::BatchScanEnable(int scan_mode, int scan_interval, 
 
 /* Disable batchscan */
 void BleScannerInterfaceImpl::BatchScanDisable(Callback cb) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->BatchScanDisable();
   do_in_jni_thread(base::BindOnce(std::move(cb), btm_status_value(tBTM_STATUS::BTM_SUCCESS)));
 }
 
 /* Read out batchscan reports */
 void BleScannerInterfaceImpl::BatchScanReadReports(int app_id, int scan_mode) {
-  log::info("in shim layer");
   auto batch_scan_mode = static_cast<bluetooth::hci::BatchScanMode>(scan_mode);
   auto scanner_id = static_cast<bluetooth::hci::ScannerId>(app_id);
   bluetooth::shim::GetScanning()->BatchScanReadReport(scanner_id, batch_scan_mode);
@@ -382,7 +365,7 @@ void BleScannerInterfaceImpl::BatchScanReadReports(int app_id, int scan_mode) {
 void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
                                         tBLE_ADDR_TYPE address_type, uint16_t skip,
                                         uint16_t timeout, int reg_id, uint8_t app_id) {
-  log::info("in shim layer, app_id={}", app_id);
+  log::verbose("in shim layer, app_id={}", app_id);
   if (!is_ble_addr_type_valid(address_type)) {
     address_type = BLE_ADDR_RANDOM;
   }
@@ -398,18 +381,15 @@ void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
 }
 
 void BleScannerInterfaceImpl::StopSync(uint16_t handle) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->StopSync(handle);
 }
 
 void BleScannerInterfaceImpl::CancelCreateSync(uint8_t sid, RawAddress address) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->CancelCreateSync(sid, address);
 }
 
 void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_data,
                                            uint16_t sync_handle, int pa_source) {
-  log::info("in shim layer");
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
   if (p_acl == NULL || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
@@ -425,7 +405,6 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
 
 void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t service_data,
                                               uint8_t adv_handle, int pa_source) {
-  log::info("in shim layer");
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
   if (p_acl == NULL || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
@@ -441,19 +420,17 @@ void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t servi
 
 void BleScannerInterfaceImpl::SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip,
                                                uint16_t timeout, int reg_id) {
-  log::info("in shim layer");
   bluetooth::shim::GetScanning()->SyncTxParameters(addr, mode, skip, timeout, reg_id);
 }
 
 void BleScannerInterfaceImpl::RegisterCallbacks(ScanningCallbacks* callbacks) {
-  log::info("in shim layer");
   scanning_callbacks_ = callbacks;
   RegisterCallbacksNative(callbacks, kScannerClientIdJni);
 }
 
 void BleScannerInterfaceImpl::RegisterCallbacksNative(ScanningCallbacks* callbacks,
                                                       uint8_t app_id) {
-  log::info("in shim layer, app_id={}", app_id);
+  log::verbose("in shim layer, app_id={}", app_id);
   if (callbacks) {
     native_client_to_callbacks_map_[app_id] = callbacks;
   }
@@ -759,7 +736,7 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
   if (p_eir_remote_name) {
     if (remote_name_len > BD_NAME_LEN + 1 ||
         (remote_name_len == BD_NAME_LEN + 1 && p_eir_remote_name[BD_NAME_LEN] != '\0')) {
-      log::info("dropping invalid packet - device name too long: {}", remote_name_len);
+      log::verbose("dropping invalid packet - device name too long: {}", remote_name_len);
       return;
     }
 
@@ -849,7 +826,7 @@ void bluetooth::shim::set_empty_filter(bool enable) {
 void bluetooth::shim::set_target_announcements_filter(bool enable) {
   uint8_t filter_index = 0x03;
 
-  log::debug("enable {}", enable);
+  log::verbose("enable {}", enable);
 
   bluetooth::hci::AdvertisingFilterParameter advertising_filter_parameter = {};
   bluetooth::shim::GetScanning()->ScanFilterParameterSetup(
