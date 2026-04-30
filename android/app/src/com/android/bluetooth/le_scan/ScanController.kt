@@ -1272,7 +1272,7 @@ constructor(
         }
     }
 
-    fun <T> fetchOnScanThread(supplier: Supplier<T>, defaultValue: T): T {
+    fun <T> fetchSync(supplier: Supplier<T>, defaultValue: T): T {
         enforceThreadIsNotUsed()
 
         if (!isAvailable) return defaultValue

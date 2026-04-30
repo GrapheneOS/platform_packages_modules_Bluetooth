@@ -126,7 +126,7 @@ class ScanBinderTest {
                 supplier.get()
             }
             .whenever(scanController)
-            .fetchOnScanThread<Any>(any(), any())
+            .fetchSync<Any>(any(), any())
 
         binder = ScanBinder(adapterService, scanController)
     }
