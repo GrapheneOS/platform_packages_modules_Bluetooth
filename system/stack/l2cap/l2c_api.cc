@@ -106,9 +106,9 @@ uint16_t L2CA_Register(uint16_t psm, const tL2CAP_APPL_INFO& p_cb_info, bool ena
                        tL2CAP_ERTM_INFO* p_ertm_info, uint16_t my_mtu, uint16_t required_remote_mtu,
                        uint16_t /* sec_level */) {
   const bool config_cfm_cb = (p_cb_info.pL2CA_ConfigCfm_Cb != nullptr);
-  const bool config_ind_cb = (p_cb_info.pL2CA_ConfigInd_Cb != nullptr);
   const bool data_ind_cb = (p_cb_info.pL2CA_DataInd_Cb != nullptr);
   const bool disconnect_ind_cb = (p_cb_info.pL2CA_DisconnectInd_Cb != nullptr);
+  const bool error_cb = (p_cb_info.pL2CA_Error_Cb != nullptr);
 
   tL2C_RCB* p_rcb;
   uint16_t vpsm = psm;
@@ -118,11 +118,11 @@ uint16_t L2CA_Register(uint16_t psm, const tL2CAP_APPL_INFO& p_cb_info, bool ena
   **             for here because it is possible to be only a client
   **             or only a server.
   */
-  if (!config_cfm_cb || !data_ind_cb || !disconnect_ind_cb) {
+  if (!config_cfm_cb || !data_ind_cb || !disconnect_ind_cb || !error_cb) {
     log::error(
-            "L2CAP - no cb registering PSM: 0x{:04x} cfg_cfm:{} cfg_ind:{} "
-            "data_ind:{} discon_int:{}",
-            psm, config_cfm_cb, config_ind_cb, data_ind_cb, disconnect_ind_cb);
+            "L2CAP - no cb registering PSM: 0x{:04x} cfg_cfm:{} data_ind:{} discon_ind:{} "
+            "error_cb:{}",
+            psm, config_cfm_cb, data_ind_cb, disconnect_ind_cb, error_cb);
     return 0;
   }
 
