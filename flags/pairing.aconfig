@@ -272,3 +272,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "guest_mode_remove_bond_handling"
+    namespace: "bluetooth"
+    description: "Remove bond request from the guest users should just disconnect and reset its own storage for the devices bonded by other users"
+    bug: "508364392"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
