@@ -381,5 +381,3 @@ private fun ScanBinder.getController(source: AttributionSource, method: String):
     if (!adapterService.enforceScanForDataDelivery(source, TAG, method)) return null
     return scanController
 }
-
-private fun ScanController.dispatch(block: ScanController.() -> Unit) = post { block() }

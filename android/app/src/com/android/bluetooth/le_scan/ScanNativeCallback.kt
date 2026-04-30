@@ -26,7 +26,7 @@ private const val TAG = ScanUtil.TAG_PREFIX + "ScanNativeCallback"
 
 class ScanNativeCallback(
     adapterService: AdapterService,
-    internal val scanController: ScanController,
+    private val scanController: ScanController,
 ) : NativeCallback(adapterService) {
 
     fun onScanResult(
@@ -41,7 +41,7 @@ class ScanNativeCallback(
         periodicAdvInt: Int,
         advData: ByteArray,
         originalAddress: String,
-    ) = dispatch {
+    ) = scanController.dispatch {
         onScanResult(
             eventType,
             addressType,
@@ -57,9 +57,10 @@ class ScanNativeCallback(
         )
     }
 
-    fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) = dispatch {
-        onScannerRegistered(status, scannerId, UUID(uuidMsb, uuidLsb))
-    }
+    fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) =
+        scanController.dispatch {
+            onScannerRegistered(status, scannerId, UUID(uuidMsb, uuidLsb))
+        }
 
     fun onScanFilterEnableDisabled(action: Int, status: Int, scannerId: Int) {
         Log.d(
@@ -120,10 +121,12 @@ class ScanNativeCallback(
             "onBatchScanReports(): status=$status, scannerId=$scannerId, reportType=$reportType," +
                 " reportType=$reportType",
         )
-        dispatch { onBatchScanReports(status, scannerId, reportType, numRecords, recordData) }
+        scanController.dispatch {
+            onBatchScanReports(status, scannerId, reportType, numRecords, recordData)
+        }
     }
 
-    fun onBatchScanThresholdCrossed(scannerId: Int) = dispatch {
+    fun onBatchScanThresholdCrossed(scannerId: Int) = scanController.dispatch {
         onBatchScanThresholdCrossed(scannerId)
     }
 
@@ -158,7 +161,7 @@ class ScanNativeCallback(
             timeStamp,
         )
 
-    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = dispatch {
+    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = scanController.dispatch {
         onTrackAdvFoundLost(trackingInfo)
     }
 
@@ -166,19 +169,16 @@ class ScanNativeCallback(
         Log.d(TAG, "onScanParamSetupCompleted(status=$status, scannerId=$scannerId)")
     }
 
-    fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) = dispatch {
-        onMsftAdvMonitorAdd(filter_index, monitor_handle, status)
-    }
+    fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) =
+        scanController.dispatch {
+            onMsftAdvMonitorAdd(filter_index, monitor_handle, status)
+        }
 
-    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = dispatch {
+    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = scanController.dispatch {
         onMsftAdvMonitorRemove(filter_index, status)
     }
 
-    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = dispatch {
+    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = scanController.dispatch {
         onMsftAdvMonitorEnable(enable, status)
     }
-}
-
-private fun ScanNativeCallback.dispatch(block: ScanController.() -> Unit) {
-    scanController.post { scanController.block() }
 }

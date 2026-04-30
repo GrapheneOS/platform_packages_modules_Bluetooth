@@ -24,7 +24,7 @@ private const val TAG = ScanUtil.TAG_PREFIX + "PeriodicScanNativeCallback"
 
 class PeriodicScanNativeCallback(
     adapterService: AdapterService,
-    internal val manager: PeriodicScanManager,
+    private val manager: PeriodicScanManager,
 ) : NativeCallback(adapterService) {
 
     fun onSyncStarted(
@@ -38,32 +38,28 @@ class PeriodicScanNativeCallback(
         status: Int,
     ) {
         Log.d(TAG, "onSyncStarted(): regId=$regId syncHandle=$syncHandle status=$status")
-        dispatch {
+        manager.dispatch {
             onSyncStarted(regId, syncHandle, sid, addressType, address, phy, interval, status)
         }
     }
 
     fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) {
         Log.d(TAG, "onSyncReport(): syncHandle=$syncHandle")
-        dispatch { onSyncReport(syncHandle, txPower, rssi, dataStatus, data) }
+        manager.dispatch { onSyncReport(syncHandle, txPower, rssi, dataStatus, data) }
     }
 
     fun onSyncLost(syncHandle: Int) {
         Log.d(TAG, "onSyncLost(): syncHandle=$syncHandle")
-        dispatch { onSyncLost(syncHandle) }
+        manager.dispatch { onSyncLost(syncHandle) }
     }
 
     fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
         Log.d(TAG, "onSyncTransferredCallback()")
-        dispatch { onSyncTransferredCallback(paSource, status, bda) }
+        manager.dispatch { onSyncTransferredCallback(paSource, status, bda) }
     }
 
     fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {
         Log.d(TAG, "onBigInfoReport(): syncHandle=$syncHandle encrypted=$encrypted")
-        dispatch { onBigInfoReport(syncHandle, encrypted) }
+        manager.dispatch { onBigInfoReport(syncHandle, encrypted) }
     }
 }
-
-private inline fun PeriodicScanNativeCallback.dispatch(
-    crossinline block: PeriodicScanManager.() -> Unit
-) = manager.scanController.post { manager.block() }

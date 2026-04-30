@@ -1324,6 +1324,8 @@ constructor(
     }
 }
 
+fun ScanController.dispatch(block: ScanController.() -> Unit) = post { block() }
+
 internal inline fun <T> ScanController.enforceThread(block: () -> T): T {
     enforceThread()
     return block()
