@@ -218,7 +218,8 @@ public:
                      uint8_t* number_of_already_active_group_ase,
                      types::AudioLocations& group_audio_locations_out,
                      const types::AudioContexts& metadata_context_types,
-                     const std::vector<uint8_t>& ccid_lists, bool reuse_cis_id);
+                     const std::vector<uint8_t>& ccid_lists, bool reuse_cis_id,
+                     std::optional<types::BidirectionalPair<uint16_t>> active_sdu = std::nullopt);
 
   inline types::AudioContexts GetSupportedContexts(
           int direction = types::kLeAudioDirectionBoth) const {

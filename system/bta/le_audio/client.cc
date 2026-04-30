@@ -1255,7 +1255,7 @@ public:
     BidirectionalPair<std::vector<uint8_t>> ccids = {
             .sink = ContentControlIdKeeper::GetInstance()->GetAllCcids(ccid_contexts.sink),
             .source = ContentControlIdKeeper::GetInstance()->GetAllCcids(ccid_contexts.source)};
-    if (group->IsPendingConfiguration()) {
+    if (group->IsPendingConfiguration() || group->IsAbrPending()) {
       return groupStateMachine_->ConfigureStream(group, configuration_context_type_,
                                                  remote_contexts, ccids);
     } else if (!group_is_streaming) {
@@ -7127,10 +7127,11 @@ public:
             notifyAudioLocalSource(UnicastMonitorModeStatus::SUSPENDED);
           }
 
-          if (group->IsPendingConfiguration()) {
+          if (group->IsPendingConfiguration() || group->IsAbrPending()) {
             if (!is_active_group_operation) {
               log::info("Clear pending configuration flag for group {}", group->group_id_);
               group->ClearPendingConfiguration();
+              group->ClearAbrPending();
             } else {
               log::debug(
                       "Pending configuration for group_id: {} pre_configuration_context_type_ : {} "
@@ -7150,7 +7151,8 @@ public:
                       "configuration_context_type_ {}",
                       ToString(pre_configuration_context_type_),
                       ToString(configuration_context_type_));
-              if ((configuration_context_type_ != pre_configuration_context_type_) &&
+              if ((group->IsAbrPending() ||
+                   (configuration_context_type_ != pre_configuration_context_type_)) &&
                   (remote_contexts.sink.any() || remote_contexts.source.any()) &&
                   GroupStream(group, configuration_context_type_, remote_contexts)) {
                 /* If configuration succeed wait for new status. */
@@ -7202,7 +7204,8 @@ public:
             (active_group_id_ == group->group_id_) && !group->IsPendingConfiguration() &&
             (audio_sender_state_ == AudioState::STARTED ||
              audio_receiver_state_ == AudioState::STARTED) &&
-            group->GetTargetState() != AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) {
+            group->GetTargetState() != AseState::BTA_LE_AUDIO_ASE_STATE_IDLE &&
+            !group->IsAbrPending()) {
           /* If releasing state is happening but it was not initiated either by
            * reconfiguration or Audio Framework actions either by the Active group change,
            * it means that it is some internal state machine error. This is very unlikely and
@@ -7233,7 +7236,7 @@ public:
         }
 
         if (is_active_group_operation) {
-          if (group && group->IsPendingConfiguration()) {
+          if (group && (group->IsPendingConfiguration() || group->IsAbrPending())) {
             bool suspension_required = IsoUpdatePolicy::IsSuspensionRequired(*group);
             if (suspension_required || status == GroupStreamStatus::RELEASING) {
               log::info("Releasing for reconfiguration, don't send anything on CISes");
@@ -7298,6 +7301,20 @@ public:
             group->stream_conf.stream_params, update_receiver,
             ::bluetooth::le_audio::types::kLeAudioDirectionSink, true,
             update_packet_sequence_number, updated_sdu);
+  }
+
+  void OnAbrTransitionInitiated(int group_id) {
+    log::debug("group_id: {}", group_id);
+    LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
+    if (group) {
+      InitAbrTransition(group);
+    }
+  }
+
+  void InitAbrTransition(LeAudioDeviceGroup* group) {
+    log::debug("group_id: {}", group->group_id_);
+    group->SetAbrPending();
+    groupStateMachine_->SuspendStream(group);
   }
 
   void OnIsoConfigurationUpdateCompleted(int group_id) {
@@ -7761,6 +7778,17 @@ public:
               }
             },
             group_id, status));
+  }
+
+  void OnAbrTransitionInitiated(int group_id) override {
+    log::debug("group_id: {}", group_id);
+    do_in_main_thread(base::BindOnce(
+            [](int group_id) {
+              if (instance) {
+                instance->OnAbrTransitionInitiated(group_id);
+              }
+            },
+            group_id));
   }
 
   void OnStateTransitionTimeout(int group_id) override {

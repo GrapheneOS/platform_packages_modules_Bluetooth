@@ -337,7 +337,8 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
                                   uint8_t* number_of_already_active_group_ase,
                                   AudioLocations& group_audio_locations_memo,
                                   const AudioContexts& metadata_context_types,
-                                  const std::vector<uint8_t>& ccid_lists, bool reuse_cis_id) {
+                                  const std::vector<uint8_t>& ccid_lists, bool reuse_cis_id,
+                                  std::optional<types::BidirectionalPair<uint16_t>> active_sdu) {
   if (num_of_devices == 0) {
     log::error("No devices available for configuration.");
     return false;
@@ -505,7 +506,21 @@ bool LeAudioDevice::ConfigureAses(const types::AudioSetConfiguration* audio_set_
       }
 
       ase->qos_config.sdu_interval = ase_cfg.qos.sduIntervalUs;
-      ase->qos_config.max_sdu_size = ase_cfg.qos.maxSdu;
+      uint16_t sdu_size = ase_cfg.qos.maxSdu;
+      if (active_sdu.has_value()) {
+        uint16_t active_sdu_size = (ase->direction == types::kLeAudioDirectionSink)
+                                           ? active_sdu->sink
+                                           : active_sdu->source;
+        if (active_sdu_size > 0) {
+          sdu_size = active_sdu_size;
+          if (utils::IsCodecUsingLtvFormat(ase->codec_config.id)) {
+            ase->codec_config.params.Add(
+                bluetooth::le_audio::codec_spec_conf::kLeAudioLtvTypeOctetsPerCodecFrame, sdu_size);
+            log::info("Setting OctetsPerCodecFrame size to {}", sdu_size);
+          }
+        }
+      }
+      ase->qos_config.max_sdu_size = sdu_size;
       ase->qos_config.retrans_nb = ase_cfg.qos.retransmission_number;
       ase->qos_config.max_transport_latency = ase_cfg.qos.max_transport_latency;
 

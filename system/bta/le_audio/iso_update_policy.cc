@@ -104,6 +104,16 @@ bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
     return true;
   }
 
+  if (group.IsInTransitionTo(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE)) {
+    log::info("group_id={}: transition to IDLE, requiring CIG teardown", group.group_id_);
+    return true;
+  }
+
+  if (group.IsAbrPending()) {
+    log::info("group_id={}: ABR pending, bypassing CIG teardown", group.group_id_);
+    return false;
+  }
+
   auto audio_context_type_manager = AudioContextTypeManager::Get();
   log::assert_that(audio_context_type_manager != nullptr,
                    "audio_context_type_manager must not be null");
@@ -123,15 +133,9 @@ bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
     return true;
   }
 
-  bool is_transition_to_idle = group.IsInTransitionTo(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
   bool is_pending_config = group.IsPendingConfiguration();
 
-  log::info("group_id={}, is_transition_to_idle={}, is_pending_config={}", group.group_id_,
-            is_transition_to_idle, is_pending_config);
-
-  if (is_transition_to_idle) {
-    return true;
-  }
+  log::info("group_id={}, is_pending_config={}", group.group_id_, is_pending_config);
 
   return !is_pending_config;
 }
@@ -139,6 +143,11 @@ bool IsoUpdatePolicy::IsTeardownCisRequired(const LeAudioDeviceGroup& group) {
 bool IsoUpdatePolicy::IsSuspensionRequired(const LeAudioDeviceGroup& group) {
   if (!group.IsIsoParameterUpdateSupported()) {
     return true;
+  }
+
+  if (group.IsAbrPending()) {
+    log::info("group_id={}: ABR pending, bypassing suspension", group.group_id_);
+    return false;
   }
 
   auto audio_context_type_manager = AudioContextTypeManager::Get();
@@ -287,6 +296,13 @@ uint16_t IsoUpdatePolicy::GetUpdateOffsetFromHalLatencySetting(const LeAudioDevi
 }
 
 bool IsoUpdatePolicy::IsAbrSduUpdateAllowed(const LeAudioDeviceGroup& group) {
+  // ABR SDU updates are currently only supported for sink-only streams.
+  auto current_direction = group.GetConfiguredDirections();
+  bool is_sink_only = current_direction.sink && !current_direction.source;
+  if (!is_sink_only) {
+    return false;
+  }
+
   if (group.GetTargetUpdatePacketSequenceNumber() == kUpdatePacketSequenceNumberUninitialized) {
     return false;
   }

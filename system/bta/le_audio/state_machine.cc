@@ -1620,7 +1620,11 @@ public:
         state_machine_callbacks_->OnActiveConfigUpdatedWithUpdatePacketSeqNum(
                 group->group_id_, target_upsn, updated_sdu);
         group->ClearPendingUpdatePacketSequenceNumbers();
-        PrepareAndSendQoSToTheGroup(group);
+        if (updated_sdu.has_value()) {
+          state_machine_callbacks_->OnAbrTransitionInitiated(group->group_id_);
+        } else {
+          PrepareAndSendQoSToTheGroup(group);
+        }
         break;
       }
       case CisUpdateState::CIS_CONFIG_COMPLETED: {
@@ -1640,6 +1644,7 @@ public:
 
         if (group->GetNotifyStreamingWhenCisUpdateCompleted()) {
           group->ClearPendingConfiguration();
+          group->ClearAbrPending();
           group->SetNotifyStreamingWhenCisUpdateCompleted(false);
           log::info("CIS update complete, move to Streaming and notify HAL.");
           MoveToStreamingState(group);
@@ -1654,6 +1659,7 @@ public:
       default: {
         log::warn("Not handle state {}", static_cast<int>(event->state));
         group->ClearPendingConfiguration();
+        group->ClearAbrPending();
         RemoveCigForGroup(group);
         state_machine_callbacks_->OnStateMachineInvalidStatusCb(
                 group->group_id_, StateMachineInvalidStatus::INVALID_CIS_UPDATE_EVENT);
@@ -2512,6 +2518,7 @@ private:
 
     bluetooth::hci::iso_manager::cig_config_params cig_cfg_params = {
             .config_id = *entry->config_id,
+            .config_group_id = entry->config_group_id,
             .tl_group_id = entry->tl_group_id,
             .sdu_interval_c_to_p = qos_config->sdu_interval_c_to_p,
             .sdu_interval_p_to_c = qos_config->sdu_interval_p_to_c,
@@ -3006,7 +3013,7 @@ private:
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING ||
             group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
           if (cig_state == CigState::CREATED) {
-            if (!AddOrUpdateCigConfiguration(group)) {
+            if (!group->IsAbrPending() && !AddOrUpdateCigConfiguration(group)) {
               return;
             }
             /* It can happen on the earbuds switch scenario. When one device
@@ -3286,6 +3293,7 @@ private:
     /* Clear group pending status */
     group->ClearStreamingMetadataContexts();
     group->ClearPendingConfiguration();
+    group->ClearAbrPending();
     group->SetNotifyStreamingWhenCisUpdateCompleted(false);
 
     cancel_watchdog_if_needed(group->group_id_);
@@ -3919,8 +3927,10 @@ private:
             log::info("CIS update pending, defer MoveToStreamingState");
           } else {
             MoveToStreamingState(group);
-            if (group->IsIsoParameterUpdateSupported() && group->IsPendingConfiguration()) {
+            if (group->IsIsoParameterUpdateSupported() &&
+                (group->IsPendingConfiguration() || group->IsAbrPending())) {
               group->ClearPendingConfiguration();
+              group->ClearAbrPending();
               state_machine_callbacks_->OnIsoConfigurationUpdateCompleted(group->group_id_);
             }
           }
@@ -4205,7 +4215,7 @@ private:
     if (should_teardown &&
         group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
       ReleaseDataPath(group);
-    } else if (group->IsPendingConfiguration()) {
+    } else if (group->IsPendingConfiguration() || group->IsAbrPending()) {
       cancel_watchdog_if_needed(group->group_id_);
 
       state_machine_callbacks_->StatusReportCb(group->group_id_,

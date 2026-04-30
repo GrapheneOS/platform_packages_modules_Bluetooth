@@ -204,6 +204,7 @@ public:
               (int group_id, uint16_t update_packet_sequence_number,
                std::optional<types::BidirectionalPair<uint16_t>> updated_sdu),
               (override));
+  MOCK_METHOD((void), OnAbrTransitionInitiated, (int group_id), (override));
 };
 // clang-format on
 
@@ -14733,6 +14734,85 @@ TEST_F(StateMachineIpuTest, testAbrUpdate_Success) {
 
   ASSERT_EQ(config_id_manager->GetConfigIdState(abr_config_id),
             types::ConfigIdState::PENDING_UPDATE);
+
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+TEST_F(StateMachineIpuTest, testAbrTransitionFlow) {
+  const auto context_type = kContextTypeMedia;
+  const int leaudio_group_id = 4;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Start Stream
+  PrepareConfigureCodecHandler(group, 1);
+  PrepareConfigureQosHandler(group, 1);
+  PrepareEnableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(1);
+
+  InjectInitialIdleNotification(group);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // Now we are streaming.
+  auto* config_id_manager = ConfigIdManager::GetInstance();
+  uint16_t cis_handle = group->cig.GetCises()[0].conn_handle;
+
+  types::BidirectionalPair<uint16_t> target_sdu = {.sink = 100, .source = 100};
+  auto entry = config_id_manager->AcquireAbrConfigEntry(group, target_sdu);
+  ASSERT_TRUE(entry.has_value());
+  uint8_t abr_config_id = *entry->config_id;
+
+  config_id_manager->SetCisConfigIdState(group, abr_config_id, types::ConfigIdState::CREATED,
+                                         cis_handle);
+  ASSERT_EQ(config_id_manager->GetConfigIdState(abr_config_id), types::ConfigIdState::CREATED);
+
+  // We expect OnAbrTransitionInitiated to be called
+  EXPECT_CALL(mock_callbacks_, OnAbrTransitionInitiated(leaudio_group_id)).Times(1);
+  EXPECT_CALL(mock_callbacks_, OnActiveConfigUpdatedWithUpdatePacketSeqNum(leaudio_group_id, _, _))
+          .Times(1);
+
+  InjectHciNotifyCisUpdated(
+          group, leAudioDevice,
+          {.status = HCI_SUCCESS,
+           .cig_id = static_cast<uint8_t>(group->group_id_),
+           .cis_conn_hdl = cis_handle,
+           .config_id = abr_config_id,
+           .tl_group_id = 0,
+           .state = static_cast<uint8_t>(types::CisUpdateState::CIS_CONFIG_INITIATED),
+           .max_sdu_c_to_p = 100,
+           .max_sdu_p_to_c = 100});
+  SyncOnMainLoop();
+
+  ASSERT_EQ(config_id_manager->GetConfigIdState(abr_config_id),
+            types::ConfigIdState::PENDING_UPDATE);
+
+  // Simulate client's reaction: call SuspendStream
+  // Since we are suspending, we expect Disable to be sent to the group
+  // We expect StatusReportCb with SUSPENDING
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::SUSPENDING))
+          .Times(1);
+
+  PrepareDisableHandler(group, 1);
+
+  LeAudioGroupStateMachine::Get()->SuspendStream(group);
+  SyncOnMainLoop();
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }

@@ -573,6 +573,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_UninitializedTarget) {
 TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Downscaling) {
   LeAudioDeviceGroup group(1);
   group.SetTargetUpdatePacketSequenceNumber(100);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
 
   // Downscaling: current SDU <= last SDU
   group.SetCurrentActiveSdu({.sink = 40, .source = 40});
@@ -588,6 +589,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Upscaling_TargetNotReac
   LeAudioDeviceGroup group(1);
   uint16_t target_upsn = 100;
   group.SetTargetUpdatePacketSequenceNumber(target_upsn);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
 
   // Upscaling: current SDU > last SDU
   group.SetCurrentActiveSdu({.sink = 120, .source = 120});
@@ -613,6 +615,7 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Upscaling_TargetReached
   LeAudioDeviceGroup group(1);
   uint16_t target_upsn = 100;
   group.SetTargetUpdatePacketSequenceNumber(target_upsn);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz, 0);
 
   // Upscaling: current SDU > last SDU
   group.SetCurrentActiveSdu({.sink = 120, .source = 120});
@@ -629,6 +632,41 @@ TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_Upscaling_TargetReached
   EXPECT_TRUE(IsoUpdatePolicy::IsAbrSduUpdateAllowed(group));
 
   bluetooth::hci::IsoManager::GetInstance()->Stop();
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsAbrSduUpdateAllowed_NotSinkOnly) {
+  LeAudioDeviceGroup group(1);
+  group.SetTargetUpdatePacketSequenceNumber(100);
+  group.stream_conf.conf = CreateConfig("Current", codec_spec_conf::kLeAudioSamplingFreq16000Hz,
+                                        codec_spec_conf::kLeAudioSamplingFreq16000Hz);
+
+  // Downscaling: current SDU <= last SDU
+  group.SetCurrentActiveSdu({.sink = 40, .source = 40});
+  group.SetLastActiveSdu({.sink = 120, .source = 120});
+
+  EXPECT_FALSE(IsoUpdatePolicy::IsAbrSduUpdateAllowed(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_AbrPending) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+
+  group.SetAbrPending();
+  EXPECT_FALSE(IsoUpdatePolicy::IsTeardownCisRequired(group));
+}
+
+TEST_F(LeAudioIsoUpdatePolicyTest, IsTeardownCisRequired_AbrPendingTargetIdle) {
+  LeAudioDeviceGroup group(1);
+  auto device = AddDummyDevice(&group, GetTestAddress(0),
+                               types::AudioContexts(types::LeAudioContextType::MEDIA));
+  SetIpuSupport(device, true);
+
+  group.SetAbrPending();
+  group.SetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  group.SetTargetState(types::AseState::BTA_LE_AUDIO_ASE_STATE_IDLE);
+  EXPECT_TRUE(IsoUpdatePolicy::IsTeardownCisRequired(group));
 }
 
 }  // namespace
