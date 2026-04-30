@@ -82,7 +82,7 @@ class ScannerApp(
         class PendingIntent(val intent: android.app.PendingIntent) : Type()
     }
 
-    override fun toString() = "ScannerApp(uid=$uid, name=$name, scannerId=$scannerId)"
+    override fun toString() = "ScannerApp(uid=$uid, name=$name, $scannerId)"
 
     fun cleanup() {
         if (type is Type.Callback) type.unlinkDeathRecipient(toString())

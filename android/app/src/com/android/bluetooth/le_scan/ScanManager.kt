@@ -393,7 +393,7 @@ constructor(
                 it.scannerId == scannerId
             }
         if (client == null) {
-            Log.d(TAG, "stopScan(): No client found for scannerId=$scannerId")
+            Log.d(TAG, "stopScan(): No client found for $scannerId")
             return
         }
         stopScan(client)

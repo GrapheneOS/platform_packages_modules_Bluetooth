@@ -558,8 +558,7 @@ constructor(
 
     /** Callback method for scanner registration. */
     fun onScannerRegistered(status: Int, scannerId: ScannerId, uuid: UUID) = enforceThread {
-        val header =
-            "onScannerRegistered(${ScanCallbackStatus(status)}, scannerId=$scannerId, UUID=$uuid)"
+        val header = "onScannerRegistered(${ScanCallbackStatus(status)}, $scannerId, UUID=$uuid)"
 
         val app = scannerMap.findAwaitingRegistration(uuid)
         if (app == null) {
@@ -671,10 +670,10 @@ constructor(
         val results = BatchScanUtil.parseResults(adapterService, numRecords, reportType, recordData)
         if (reportType == SCAN_RESULT_TYPE_TRUNCATED) {
             // We only support single client for truncated mode.
-            val header = "onBatchScanReportsInternal(): "
+            val header = "onBatchScanReportsInternal():"
             val app = scannerMap.getById(scannerId)
             if (app == null) {
-                Log.e(TAG, "${header}App not found for scannerId=$scannerId")
+                Log.e(TAG, "$header App not found for $scannerId")
                 return
             }
 
@@ -701,7 +700,7 @@ constructor(
                         CALLBACK_TYPE_ALL_MATCHES,
                     )
                 } catch (e: PendingIntent.CanceledException) {
-                    Log.e(TAG, "${header}Error sending result via PendingIntent: $e")
+                    Log.e(TAG, "$header Error sending result via PendingIntent: $e")
                     onDeadScanClient(client)
                 }
             }
@@ -717,7 +716,7 @@ constructor(
     private fun deliverBatchScan(client: ScanClient, allResults: Set<ScanResult>) {
         val app = scannerMap.getById(client.scannerId)
         if (app == null) {
-            Log.e(TAG, "deliverBatchScan(): App not found for scannerId=${client.scannerId}")
+            Log.e(TAG, "deliverBatchScan(): App not found for ${client.scannerId}")
             return
         }
 
@@ -768,7 +767,7 @@ constructor(
     }
 
     fun onBatchScanThresholdCrossed(scannerId: ScannerId) = enforceThread {
-        Log.d(TAG, "onBatchScanThresholdCrossed(scannerId=$scannerId)")
+        Log.d(TAG, "onBatchScanThresholdCrossed($scannerId)")
         flushPendingBatchResults(scannerId)
     }
 
@@ -777,14 +776,14 @@ constructor(
         val address = trackingInfo.address
         Log.d(
             TAG,
-            "onTrackAdvFoundLost(): scannerId=$scannerId, address=$address" +
+            "onTrackAdvFoundLost(): $scannerId, address=$address" +
                 ", addressType=${trackingInfo.addressType}" +
                 ", adv_state=${trackingInfo.advState}",
         )
 
         val app = scannerMap.getById(scannerId)
         if (app == null) {
-            Log.e(TAG, "onTrackAdvFoundLost(): App not found for scannerId=$scannerId")
+            Log.e(TAG, "onTrackAdvFoundLost(): App not found for $scannerId")
             return
         }
 
@@ -837,8 +836,7 @@ constructor(
                     Log.d(
                         TAG,
                         "Not reporting onlost/onfound - advertiserState=$advertiserState" +
-                            ", scannerId=${client.scannerId}" +
-                            ", callbackType=${settings.callbackType}",
+                            ", ${client.scannerId}, callbackType=${settings.callbackType}",
                     )
                 }
             }
@@ -847,10 +845,10 @@ constructor(
 
     // callback from ScanManager for dispatch of errors apps.
     fun onScanManagerErrorCallback(scannerId: ScannerId, errorCode: Int) = enforceThread {
-        val header = "onScanManagerErrorCallback(): "
+        val header = "onScanManagerErrorCallback():"
         val app = scannerMap.getById(scannerId)
         if (app == null) {
-            Log.e(TAG, "${header}App not found for scannerId=$scannerId")
+            Log.e(TAG, "$header App not found for $scannerId")
             return
         }
         if (app.type is ScannerApp.Type.Callback) {
@@ -859,7 +857,7 @@ constructor(
             try {
                 sendErrorByPendingIntent(app.type.intent, errorCode)
             } catch (e: PendingIntent.CanceledException) {
-                Log.e(TAG, "${header}Error sending error code via PendingIntent: $e")
+                Log.e(TAG, "$header Error sending error code via PendingIntent: $e")
                 onDeadScanClient(scannerId)
             }
         }
@@ -970,7 +968,7 @@ constructor(
     }
 
     fun unregisterScanner(scannerId: ScannerId) = enforceThread {
-        Log.d(TAG, "unregisterScanner(scannerId=$scannerId)")
+        Log.d(TAG, "unregisterScanner($scannerId)")
         scanManager.stopScan(scannerId)
         scannerMap.remove(scannerId)
         scanManager.unregisterScanner(scannerId)
@@ -1144,7 +1142,7 @@ constructor(
     fun flushPendingBatchResults(scannerId: ScannerId) = enforceThread {
         val client = scanManager.batchScanQueue.find { it.scannerId == scannerId }
         if (client == null) {
-            Log.e(TAG, "Unexpectedly cannot find batch scan client for scannerId=$scannerId")
+            Log.e(TAG, "Unexpectedly cannot find batch scan client for $scannerId")
             return
         }
         scanManager.flushBatchScanResults(client)
@@ -1160,8 +1158,7 @@ constructor(
     private fun stopScan(scannerId: ScannerId) = enforceThread {
         Log.d(
             TAG,
-            "stopScan(scannerId=$scannerId): " +
-                "regularScanQueueSize=${scanManager.regularScanQueue.size}" +
+            "stopScan($scannerId): regularScanQueueSize=${scanManager.regularScanQueue.size}" +
                 ", batchScanQueueSize=${scanManager.batchScanQueue.size}",
         )
         val appScanStats = scannerMap.getAppScanStatsById(scannerId)

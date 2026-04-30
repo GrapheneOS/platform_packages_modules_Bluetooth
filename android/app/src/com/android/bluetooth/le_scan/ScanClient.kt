@@ -139,8 +139,8 @@ private constructor(
     }
 
     override fun toString() =
-        "ScanClient(${appScanStats.name}, id=$scannerId" +
-            ", mode[${ScanMode(scanModeApp)}, used=${ScanMode(settings.scanMode)}])"
+        "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(scanModeApp)}" +
+            ", used=${ScanMode(settings.scanMode)}])"
 
     /**
      * Update scan settings with the new scan mode.
