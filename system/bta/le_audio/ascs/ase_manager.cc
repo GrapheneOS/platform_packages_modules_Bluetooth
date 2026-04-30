@@ -978,12 +978,8 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     log::debug("");
 
     for (auto const& ase_id : ase_ids) {
-      auto is_caching_configured =
-              android::sysprop::bluetooth::LeAudio::is_peripheral_caching_supported().has_value();
-      bool use_caching =
-              android::sysprop::bluetooth::LeAudio::is_peripheral_caching_supported().value_or(
-                      true);
-      log::debug("use_caching_property: {}, use_caching: {}", is_caching_configured, use_caching);
+      bool use_caching = android::sysprop::bluetooth::LeAudio::is_peripheral_caching_supported();
+      log::debug("is_peripheral_caching_supported: {}", use_caching);
       auto* sm =
               GetStateMachineFiltered(AseFilters::AseId(ase_id) | AseFilters::PeerDevice(address));
       if (sm == nullptr) {

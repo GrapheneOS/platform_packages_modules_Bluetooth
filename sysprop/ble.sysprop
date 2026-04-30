@@ -314,6 +314,7 @@ prop {
 prop {
     api_name: "lecoc_fixed_psm_slots"
     type: Integer
+    default_value: "0"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.ble.lecoc.fixed_psm_slots.config"

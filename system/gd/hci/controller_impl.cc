@@ -37,9 +37,6 @@ namespace hci {
 constexpr int kMinEncryptionKeySize = 7;
 constexpr int kMaxEncryptionKeySize = 16;
 
-constexpr bool kDefaultVendorCapabilitiesEnabled = true;
-constexpr bool kDefaultRpaOffload = false;
-
 using os::Handler;
 
 struct ControllerImpl::impl {
@@ -239,8 +236,7 @@ struct ControllerImpl::impl {
     }
 
     // Skip vendor capabilities check if configured.
-    if (android::sysprop::bluetooth::Core::getLeVendorCapabilitiesEnabled().value_or(
-                kDefaultVendorCapabilitiesEnabled)) {
+    if (android::sysprop::bluetooth::Core::getLeVendorCapabilitiesEnabled()) {
       // More commands can be enqueued from le_get_vendor_capabilities_handler
       std::promise<void> vendor_promise;
       auto vendor_future = vendor_promise.get_future();
@@ -1565,7 +1561,7 @@ uint64_t ControllerImpl::MaskLeEventMask(HciVersion version, uint64_t mask) {
 
 bool ControllerImpl::IsRpaGenerationSupported(void) const {
   static const bool rpa_supported =
-          android::sysprop::bluetooth::Core::le_rpa_offload().value_or(kDefaultRpaOffload) &&
+          android::sysprop::bluetooth::Core::le_rpa_offload() &&
           IsSupported(OpCode::LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2);
 
   return rpa_supported;

@@ -965,9 +965,7 @@ static BtStatus btsock_l2cap_listen_or_connect(const char* name, const RawAddres
   sock->channel = channel;
   sock->app_uid = app_uid;
   sock->is_le_coc = is_le_coc;
-  sock->lecoc_fixed_psm_slots =
-          android::sysprop::bluetooth::Ble::lecoc_fixed_psm_slots().value_or(
-                  LECOC_FIXED_PSM_SLOTS_DEFAULT);
+  sock->lecoc_fixed_psm_slots = android::sysprop::bluetooth::Ble::lecoc_fixed_psm_slots();
   log::info("fixed psm range : {}", sock->lecoc_fixed_psm_slots);
   if (sock->lecoc_fixed_psm_slots < LECOC_FIXED_PSM_RANGE_MIN ||
       sock->lecoc_fixed_psm_slots > LECOC_FIXED_PSM_RANGE_MAX) {

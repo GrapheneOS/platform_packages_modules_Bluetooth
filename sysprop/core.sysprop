@@ -29,6 +29,7 @@ prop {
 prop {
     api_name: "getLeVendorCapabilitiesEnabled"
     type: Boolean
+    default_value: "true"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.le.vendor_capabilities.enabled"
@@ -37,6 +38,7 @@ prop {
 prop {
     api_name: "le_rpa_offload"
     type: Boolean
+    default_value: "false"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.core.le.rpa_offload"

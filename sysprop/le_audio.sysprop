@@ -20,6 +20,7 @@ prop {
 prop {
     api_name: "iso_interleaved_packing_enabled"
     type: Boolean
+    default_value: "false"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.le_audio.iso_interleaved_packing.enabled"
@@ -28,6 +29,7 @@ prop {
 prop {
     api_name: "is_peripheral_caching_supported"
     type: Boolean
+    default_value: "true"
     scope: Internal
     access: Readonly
     prop_name: "bluetooth.le_audio.peripheral.caching.enabled"
