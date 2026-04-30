@@ -29,6 +29,7 @@
 #include <queue>
 #include <string>
 
+#include "common/stop_watch.h"
 #include "main/shim/hci_layer.h"
 #include "main/shim/le_advertising_manager.h"
 #include "main/shim/le_scanning_manager.h"
@@ -312,6 +313,7 @@ void StackImpl::Dump(int fd, std::promise<void> promise) const {
               bluetooth::shim::GetAdvertising()->Dump(fd);
               bluetooth::os::WakelockManager::Get().Dump(fd);
               bluetooth::shim::GetSnoopLogger()->DumpSnoozLogToFile();
+              bluetooth::common::StopWatch::DumpStopWatchLog();
               promise.set_value();
             },
             fd, std::move(promise));

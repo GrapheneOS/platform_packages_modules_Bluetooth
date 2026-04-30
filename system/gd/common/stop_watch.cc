@@ -20,6 +20,7 @@
 
 #include <bluetooth/log.h>
 #include <bluetooth/types/string_helpers.h>
+#include <time.h>
 
 #include <algorithm>
 #include <array>
@@ -40,15 +41,22 @@ std::string StopWatchLog::ToString() const {
           common::ToHexString(prefix.begin(), prefix.begin() + std::min(packet_len, size_t(5))));
 }
 
+uint64_t StopWatchLog::GetElapsedBoottimeUs() const {
+  return (end_boottime.tv_sec - start_boottime.tv_sec) * 1000000ULL +
+         (end_boottime.tv_nsec - start_boottime.tv_nsec) / 1000ULL;
+}
+
+uint64_t StopWatchLog::GetElapsedMonotonicUs() const {
+  return (end_monotonic_time.tv_sec - start_monotonic_time.tv_sec) * 1000000ULL +
+         (end_monotonic_time.tv_nsec - start_monotonic_time.tv_nsec) / 1000ULL;
+}
+
 void StopWatchBuffer::RecordLog(StopWatchLog log) {
   std::unique_lock<std::recursive_mutex> lock(stopwatch_log_mutex_, std::defer_lock);
 
   if (!lock.try_lock()) {
-    log::info("try_lock fail. log content: {}, took {} us", log.ToString(),
-              static_cast<size_t>(std::chrono::duration_cast<std::chrono::microseconds>(
-                                          stopwatch_logs_[current_buffer_index_].end_timestamp -
-                                          stopwatch_logs_[current_buffer_index_].start_timestamp)
-                                          .count()));
+    log::info("try_lock fail. content: {}, monotonic took {} us, boottime took {} us",
+              log.ToString(), log.GetElapsedMonotonicUs(), log.GetElapsedBoottimeUs());
     return;
   }
 
@@ -78,12 +86,10 @@ void StopWatchBuffer::Dump() {
     ss << '.' << std::setfill('0') << std::setw(3) << millis.count();
     std::string start_timestamp = ss.str();
 
-    log::info("{}: {}: took {} us", start_timestamp,
+    log::info("{}: {}: monotonic took {} us, boottime took {} us", start_timestamp,
               stopwatch_logs_[current_buffer_index].ToString(),
-              static_cast<size_t>(std::chrono::duration_cast<std::chrono::microseconds>(
-                                          stopwatch_logs_[current_buffer_index].end_timestamp -
-                                          stopwatch_logs_[current_buffer_index].start_timestamp)
-                                          .count()));
+              stopwatch_logs_[current_buffer_index].GetElapsedMonotonicUs(),
+              stopwatch_logs_[current_buffer_index].GetElapsedBoottimeUs());
     current_buffer_index = (current_buffer_index + 1) % LOG_BUFFER_LENGTH;
   }
   log::info("=-----------------------------------=");
@@ -99,10 +105,11 @@ StopWatch::StopWatch(StopWatchBuffer& buffer, const char* func_name, size_t len,
     : buffer_(buffer),
       log_({
               .timestamp = std::chrono::system_clock::now(),
-              .start_timestamp = std::chrono::high_resolution_clock::now(),
               .func_name = func_name,
               .packet_len = len,
       }) {
+  clock_gettime(CLOCK_BOOTTIME, &log_.start_boottime);
+  clock_gettime(CLOCK_MONOTONIC, &log_.start_monotonic_time);
   std::copy_n(data, std::min(len, size_t(5)), log_.prefix.begin());
   log::assert_that(
           &buffer_ == &StopWatch::hciHalTxBuffer_ || &buffer_ == &StopWatch::hciHalRxBuffer_,
@@ -110,7 +117,8 @@ StopWatch::StopWatch(StopWatchBuffer& buffer, const char* func_name, size_t len,
 }
 
 StopWatch::~StopWatch() {
-  log_.end_timestamp = std::chrono::high_resolution_clock::now();
+  clock_gettime(CLOCK_MONOTONIC, &log_.end_monotonic_time);
+  clock_gettime(CLOCK_BOOTTIME, &log_.end_boottime);
   buffer_.RecordLog(log_);
 }
 

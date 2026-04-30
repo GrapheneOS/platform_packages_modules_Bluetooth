@@ -27,8 +27,8 @@ static const int LOG_BUFFER_LENGTH = 10;
 
 struct StopWatchLog {
   std::chrono::system_clock::time_point timestamp;
-  std::chrono::high_resolution_clock::time_point start_timestamp;
-  std::chrono::high_resolution_clock::time_point end_timestamp;
+  struct timespec start_boottime{}, end_boottime{};
+  struct timespec start_monotonic_time{}, end_monotonic_time{};
   const char* func_name{nullptr};
   // Actual packet length.
   size_t packet_len{0};
@@ -36,6 +36,8 @@ struct StopWatchLog {
   std::array<uint8_t, 5> prefix{};
 
   std::string ToString() const;
+  uint64_t GetElapsedBoottimeUs() const;
+  uint64_t GetElapsedMonotonicUs() const;
 };
 
 class StopWatchBuffer {
