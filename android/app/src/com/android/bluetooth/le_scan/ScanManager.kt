@@ -243,6 +243,10 @@ constructor(
             )
         }
         Log.d(TAG, "MSFT: isSupported=$isMsftSupported, useFiltering=$useMsftFiltering")
+        Log.d(
+            TAG,
+            "Number of scan filter hardware offload slots: ${numOfOffloadedScanFilterSupported()}",
+        )
     }
 
     fun cleanup() {
@@ -1336,11 +1340,9 @@ constructor(
                     trackEntries = getNumOfTrackingAdvertisements(client.settings)
                     if (!manageAllocationOfTrackingAdvertisement(trackEntries, true)) {
                         Log.e(TAG, "No hardware resources for onfound/onlost filter $trackEntries")
-                        val mumOfOffloadedScanFilterSupported =
-                            adapterService.numOfOffloadedScanFilterSupported.toLong()
                         client.appScanStats.recordHwFilterNotAvailableCountMetrics(
                             scannerId,
-                            mumOfOffloadedScanFilterSupported,
+                            numOfOffloadedScanFilterSupported().toLong(),
                         )
                         scanController.onScanManagerErrorCallback(
                             scannerId,
@@ -1414,25 +1416,30 @@ constructor(
         if (client.filters.size > filterIndexStack.size) {
             client.appScanStats.recordHwFilterNotAvailableCountMetrics(
                 client.scannerId,
-                adapterService.numOfOffloadedScanFilterSupported.toLong(),
+                numOfOffloadedScanFilterSupported().toLong(),
             )
             return true
         }
         return false
     }
 
-    private fun initFilterIndexStack() {
-        var maxFiltersSupported = adapterService.numOfOffloadedScanFilterSupported
-        if (useMsftFiltering) {
-            // Hardcoded minimum number of hardware adv monitor slots, because this value
-            // cannot be queried from the controller for MSFT enabled devices
-            maxFiltersSupported = MIN_NUM_MSFT_MONITOR_SLOTS
+    private fun numOfOffloadedScanFilterSupported(): Int {
+        // In the MSFT case, we cannot query the controller for the number of
+        // monitor slots, so use the hardcoded minimum value.
+        return if (useMsftFiltering) {
+            MIN_NUM_MSFT_MONITOR_SLOTS
+        } else {
+            adapterService.numOfOffloadedScanFilterSupported
         }
+    }
+
+    private fun initFilterIndexStack() {
         // Start from index 4 as:
         // index 0 is reserved for ALL_PASS filter in Settings app.
         // index 1 is reserved for ALL_PASS filter for regular scan apps.
         // index 2 is reserved for ALL_PASS filter for batch scan apps.
         // index 3 is reserved for BAP/CAP Announcements
+        var maxFiltersSupported = numOfOffloadedScanFilterSupported()
         for (i in 4 until maxFiltersSupported) {
             filterIndexStack.add(i)
         }
@@ -1523,11 +1530,17 @@ constructor(
     private fun addFiltersMsft(client: ScanClient) {
         // Do not add any filters set by opportunistic scan clients
         if (client.isOpportunistic) {
+            Log.d(TAG, "MSFT: Skipping filters for opportunistic scan client: ${client.scannerId}")
             return
         }
 
         if (!client.isFiltered || client.filters.size > filterIndexStack.size) {
             // Use all-pass filter
+            Log.d(
+                TAG,
+                "MSFT: Using all-pass filter. isFiltered=${client.isFiltered}, " +
+                    "filters size=${client.filters.size}, filterIndexStack size=${filterIndexStack.size}",
+            )
             updateScanMsft()
             return
         }
@@ -1605,11 +1618,15 @@ constructor(
                 it.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC &&
                     !clientFilterIndexMap.containsKey(it.scannerId)
             }
-        Log.d(TAG, "MSFT: updateScanMsft: shouldEnableScanMsft=$shouldEnableScanMsft")
+        val action =
+            if (scanEnabledMsft == shouldEnableScanMsft) "Not toggling"
+            else if (shouldEnableScanMsft) "Enabling" else "Disabling"
+        Log.d(TAG, "MSFT: $action MSFT scan")
         if (scanEnabledMsft != shouldEnableScanMsft) {
             nativeInterface.msftAdvMonitorEnable(shouldEnableScanMsft)
             scanEnabledMsft = shouldEnableScanMsft
-            // Restart LE scan in callback to apply filter policy change.
+            // Restart LE scan in the ScanController.onMsftAdvMonitorEnable
+            // callback to apply filter policy change.
         }
     }
 

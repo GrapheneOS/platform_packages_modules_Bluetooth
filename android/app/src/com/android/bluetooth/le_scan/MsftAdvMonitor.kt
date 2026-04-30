@@ -38,6 +38,13 @@ class MsftAdvMonitor(filter: ScanFilter) {
         @JvmField var rssi_threshold_low_time_interval: Byte = 0
         @JvmField var rssi_sampling_period: Byte = 0
         @JvmField var condition_type: Byte = 0
+
+        override fun toString(): String {
+            return "Monitor(condition_type=$condition_type, rssi_threshold_high=$rssi_threshold_high, " +
+                "rssi_threshold_low=$rssi_threshold_low, " +
+                "rssi_threshold_low_time_interval=$rssi_threshold_low_time_interval, " +
+                "rssi_sampling_period=$rssi_sampling_period)"
+        }
     }
 
     class Pattern {
@@ -54,15 +61,27 @@ class MsftAdvMonitor(filter: ScanFilter) {
         }
 
         override fun hashCode() = Objects.hash(ad_type, start_byte, pattern?.contentHashCode())
+
+        override fun toString(): String {
+            return "Pattern(ad_type=$ad_type, start_byte=$start_byte, pattern=${pattern?.contentToString()})"
+        }
     }
 
     class Uuid {
         @JvmField var uuid: ByteArray? = null
+
+        override fun toString(): String {
+            return "Uuid(uuid=${uuid?.contentToString()})"
+        }
     }
 
     class Address {
         @JvmField var addr_type: Byte = 0
         @JvmField var bd_addr: String? = null
+
+        override fun toString(): String {
+            return "Address(addr_type=$addr_type, bd_addr=$bd_addr)"
+        }
     }
 
     @get:JvmName("getMonitor") val monitor = Monitor()
@@ -152,6 +171,11 @@ class MsftAdvMonitor(filter: ScanFilter) {
                 monitor.condition_type = MSFT_CONDITION_TYPE_PATTERNS
             }
         }
+        Log.d(TAG, "MSFT: Created $this")
+    }
+
+    override fun toString(): String {
+        return "MsftAdvMonitor(monitor=$monitor, patterns=$patterns, uuid=$uuid, address=$address)"
     }
 
     private fun dataIsEmpty(data: ByteArray?): Boolean {
