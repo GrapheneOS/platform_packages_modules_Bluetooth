@@ -199,6 +199,19 @@ mod test {
     const TEST_BROADCAST_ID: BroadcastId = BroadcastId::from_masked(1);
     const TEST_ADVERTISING_SID: AdvertisingSid = AdvertisingSid::from_masked(1);
 
+    fn create_test_pa_sync_params(
+        broadcast_id: BroadcastId,
+    ) -> PeriodicAdvertisingCreateSyncParameters {
+        PeriodicAdvertisingCreateSyncParameters {
+            broadcast_id,
+            advertising_sid: TEST_ADVERTISING_SID,
+            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser_addr: Address::default(),
+            skip: 0,
+            sync_timeout: Duration::from_secs(2),
+        }
+    }
+
     #[googletest::test]
     fn test_new_initializes_manager_with_valid_shim() {
         // Verify that creating a new manager correctly initializes the underlying FFI shim.
@@ -284,20 +297,11 @@ mod test {
         // Verify that a synchronization request that times out is properly removed from the
         // pending requests registry.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
-            advertising_sid: TEST_ADVERTISING_SID,
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::default(),
-            skip: 0,
-            sync_timeout: Duration::from_millis(2000),
-        };
+        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
 
         // This will timeout because we don't trigger the FFI callback.
         let result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
-        expect_that!(result, ok(err(anything())));
-
-        // Verify pending request is removed after timeout.
+        expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
         expect_that!(
             manager.sync_registry.lock().unwrap().pending_requests.start_sync.is_empty(),
             is_true()
@@ -330,41 +334,11 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_start_sync_returns_timeout_error_when_no_response() {
-        // Verify that start_sync returns a timeout error if the underlying stack does not respond
-        // within the expected duration.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
-            advertising_sid: TEST_ADVERTISING_SID,
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
-            skip: 0,
-            sync_timeout: Duration::from_secs(2),
-        };
-
-        let result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
-        expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
-        expect_that!(
-            manager.sync_registry.lock().unwrap().pending_requests.start_sync.is_empty(),
-            is_true()
-        );
-    }
-
-    #[googletest::test]
-    #[tokio::test]
     async fn test_start_sync_fails_when_duplicate_broadcast_id_provided() {
         // Verify that attempting to start a second synchronization with the same broadcast ID
         // while one is already in progress returns an `AlreadyInProgress` error.
         let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
-            advertising_sid: TEST_ADVERTISING_SID,
-            advertiser_addr_type: AddressType::PublicDeviceAddress,
-            advertiser_addr: Address::from_be_bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
-            skip: 0,
-            sync_timeout: Duration::from_secs(2),
-        };
+        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
 
         let manager_clone = manager.clone();
         let params_clone = params.clone();
