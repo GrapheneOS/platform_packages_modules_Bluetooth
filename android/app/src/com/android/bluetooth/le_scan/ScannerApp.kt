@@ -39,15 +39,15 @@ class ScannerApp(
     val filters: List<ScanFilter>,
     val source: AttributionSource,
     val isInternal: Boolean,
+    val hasLocationPermission: Boolean = false,
+    val hasNetworkSettingsPermission: Boolean = false,
+    val hasNetworkSetupWizardPermission: Boolean = false,
+    val hasScanWithoutLocationPermission: Boolean = false,
+    val hasDisavowedLocation: Boolean = false,
+    val eligibleForSanitizedExposureNotification: Boolean = false,
+    val associatedDevices: List<String> = emptyList(),
 ) {
     var scannerId = ScannerId(0)
-    var hasLocationPermission = false
-    var hasNetworkSettingsPermission = false
-    var hasNetworkSetupWizardPermission = false
-    var hasScanWithoutLocationPermission = false
-    var hasDisavowedLocation = false
-    var eligibleForSanitizedExposureNotification = false
-    var associatedDevices: MutableList<String>? = null
 
     val uid = appScanStats.uid
     val pid = appScanStats.pid

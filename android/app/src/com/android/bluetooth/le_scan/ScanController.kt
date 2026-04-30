@@ -47,6 +47,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.RemoteException
 import android.os.SystemClock
+import android.os.UserHandle
 import android.os.WorkSource
 import android.text.format.DateUtils
 import android.util.Log
@@ -1075,7 +1076,7 @@ constructor(
     ) = enforceThread {
         val header = "startScanPendingIntent():"
         val enforcedSettings = BatchScanUtil.enforceReportDelayFloor(settings)
-        val callingPackage = source.packageName!!
+        val packageName = source.packageName!!
         Log.d(TAG, "$header source=$source")
 
         // Don't start scan if `pendingIntent` is already in `scannerMap`
@@ -1084,32 +1085,45 @@ constructor(
             return
         }
 
-        val app = scannerMap.addWithPendingIntent(source, pendingIntent, enforcedSettings, filters)
         if (!Flags.enforceCorrectPackageInScanBinder()) {
             @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
-            appOps.checkPackage(source.uid, callingPackage)
+            appOps.checkPackage(source.uid, packageName)
         }
-        app.eligibleForSanitizedExposureNotification = callingPackage == exposureNotificationPackage
-        app.hasDisavowedLocation =
+
+        val hasDisavowedLocation =
             adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)
-        if (!app.hasDisavowedLocation) {
-            try {
-                if (adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)) {
-                    app.hasLocationPermission =
-                        adapterService.callerHasFineLocation(source, app.userHandle!!)
-                } else {
-                    app.hasLocationPermission =
-                        adapterService.callerHasCoarseOrFineLocation(source, app.userHandle!!)
+        var hasLocationPermission = false // Unacted upon if `hasDisavowedLocation` is true
+        if (!hasDisavowedLocation) {
+            val userHandle = UserHandle.getUserHandleForUid(source.uid)
+            hasLocationPermission =
+                try {
+                    if (adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)) {
+                        adapterService.callerHasFineLocation(source, userHandle)
+                    } else {
+                        adapterService.callerHasCoarseOrFineLocation(source, userHandle)
+                    }
+                } catch (se: SecurityException) {
+                    // No need to throw here. Just mark as not granted.
+                    false
                 }
-            } catch (se: SecurityException) {
-                // No need to throw here. Just mark as not granted.
-                app.hasLocationPermission = false
-            }
         }
-        app.hasNetworkSettingsPermission = adapterService.callerHasNetworkSettings()
-        app.hasNetworkSetupWizardPermission = adapterService.callerHasNetworkSetupWizard()
-        app.hasScanWithoutLocationPermission = adapterService.callerHasScanWithoutLocation()
-        app.associatedDevices = getAssociatedDevices(callingPackage).toMutableList()
+
+        val app =
+            scannerMap.addWithPendingIntent(
+                source,
+                pendingIntent,
+                enforcedSettings,
+                filters,
+                hasLocationPermission =
+                    hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
+                hasNetworkSettingsPermission = adapterService.callerHasNetworkSettings(),
+                hasNetworkSetupWizardPermission = adapterService.callerHasNetworkSetupWizard(),
+                hasScanWithoutLocationPermission = adapterService.callerHasScanWithoutLocation(),
+                hasDisavowedLocation = hasDisavowedLocation,
+                eligibleForSanitizedExposureNotification =
+                    packageName == exposureNotificationPackage,
+                associatedDevices = getAssociatedDevices(packageName),
+            )
 
         scanManager.registerScanner(app.uuid)
         // If this fails, we should stop the scan immediately.

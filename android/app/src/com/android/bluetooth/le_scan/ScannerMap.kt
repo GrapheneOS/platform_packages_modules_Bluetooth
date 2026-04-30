@@ -78,6 +78,13 @@ class ScannerMap(
         pendingIntent: PendingIntent,
         settings: ScanSettings,
         filters: List<ScanFilter>,
+        hasLocationPermission: Boolean = false,
+        hasNetworkSettingsPermission: Boolean = false,
+        hasNetworkSetupWizardPermission: Boolean = false,
+        hasScanWithoutLocationPermission: Boolean = false,
+        hasDisavowedLocation: Boolean = false,
+        eligibleForSanitizedExposureNotification: Boolean = false,
+        associatedDevices: List<String> = emptyList(),
     ): ScannerApp {
         val appScanStats = getOrCreateAppScanStats(source, workSource = null)
         val app =
@@ -91,6 +98,13 @@ class ScannerMap(
                 filters,
                 source,
                 isInternal = false,
+                hasLocationPermission,
+                hasNetworkSettingsPermission,
+                hasNetworkSetupWizardPermission,
+                hasScanWithoutLocationPermission,
+                hasDisavowedLocation,
+                eligibleForSanitizedExposureNotification,
+                associatedDevices,
             )
         apps.add(app)
         appScanStats.isRegistered = true
