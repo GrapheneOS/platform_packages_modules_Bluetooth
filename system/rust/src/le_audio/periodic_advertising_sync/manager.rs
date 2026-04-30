@@ -22,9 +22,11 @@
 //! into Rust asynchronous streams for higher-level consumption.
 
 use cxx::UniquePtr;
-use log::{error, info, warn};
-use std::collections::{HashMap, HashSet};
+use log::{error, info};
+use once_cell::sync::Lazy;
+use std::collections::HashMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -35,16 +37,18 @@ use crate::le_audio::periodic_advertising_sync::ffi::{
     PeriodicAdvertisingSyncCallbacks, inner_ffi as pa_ffi,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
-    PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncError,
+    PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync, PeriodicAdvertisingSyncError,
     PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo, PeriodicAdvertisingSyncManager,
     Result, SyncHandle,
 };
+use crate::le_audio::types::BroadcastId;
 
 // Pending requests for the manager to process.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps reg_id to sender.
-    pub start_sync: HashMap<i32, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>,
+    // Maps reg_id (BroadcastId) to map of request_id -> sender.
+    pub start_sync:
+        HashMap<i32, HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>>,
 }
 
 // Registration information of periodic synchronization.
@@ -52,8 +56,10 @@ pub(super) struct PendingRequests {
 pub(super) struct SyncRegistry {
     // Ongoing PA sync requests.
     pub pending_requests: PendingRequests,
-    // Currently established PA sync handles.
-    pub active_handles: HashSet<SyncHandle>,
+    // Currently established PA syncs by broadcast id.
+    pub active_syncs: HashMap<BroadcastId, PeriodicAdvertisingSyncInfo>,
+    // Reference counts for sync handles.
+    pub ref_counts: HashMap<SyncHandle, usize>,
     // Active event subscribers mapped by SyncHandle.
     pub event_subscribers:
         HashMap<SyncHandle, Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>>,
@@ -84,9 +90,19 @@ impl fmt::Debug for PeriodicAdvertisingSyncManagerImpl {
     }
 }
 
+static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(0);
+
+static GLOBAL_MANAGER: Lazy<Arc<PeriodicAdvertisingSyncManagerImpl>> =
+    Lazy::new(|| Arc::new(PeriodicAdvertisingSyncManagerImpl::new()));
+
 impl PeriodicAdvertisingSyncManagerImpl {
-    /// Creates a new `PeriodicAdvertisingSyncManager` instance.
-    pub fn new() -> Self {
+    /// Returns the global instance of the manager.
+    pub fn get_instance() -> Arc<Self> {
+        GLOBAL_MANAGER.clone()
+    }
+
+    // Creates a new `PeriodicAdvertisingSyncManager` instance.
+    fn new() -> Self {
         let shim = Mutex::new(pa_ffi::get_ble_scanner_interface_shim());
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
 
@@ -98,6 +114,56 @@ impl PeriodicAdvertisingSyncManagerImpl {
             .register_callbacks_native(callbacks, SCANNER_CLIENT_ID_LE_AUDIO);
 
         Self { shim, sync_registry }
+    }
+
+    fn stop_sync_internal(&self, handle: SyncHandle, broadcast_id: BroadcastId) -> Result<()> {
+        info!("stop_sync_internal: handle: {}, broadcast_id: {}", handle, broadcast_id);
+        let mut sync_registry = self.sync_registry.lock().unwrap();
+
+        // Check if the physical sync still exists (hasn't been lost).
+        let new_count = {
+            let count = match sync_registry.ref_counts.get_mut(&handle) {
+                Some(c) => c,
+                None => {
+                    info!(
+                        "stop_sync_internal: handle {} already gone (sync lost), skipping",
+                        handle
+                    );
+                    return Ok(());
+                }
+            };
+            *count = count.saturating_sub(1);
+            *count
+        };
+
+        if new_count > 0 {
+            info!("stop_sync_internal: handle {} still has {} active leases", handle, new_count);
+            return Ok(());
+        }
+
+        // Final cleanup for this handle (count is 0).
+        sync_registry.ref_counts.remove(&handle);
+        sync_registry.event_subscribers.remove(&handle);
+        sync_registry.active_syncs.remove(&broadcast_id);
+
+        info!("stop_sync_internal: count reached 0, calling shim.terminate_sync for {}", handle);
+        self.shim.lock().unwrap().pin_mut().stop_sync(handle.into());
+        Ok(())
+    }
+
+    fn subscribe_events_internal(
+        &self,
+        handle: SyncHandle,
+    ) -> UnboundedReceiverStream<PeriodicAdvertisingSyncEvent> {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        self.sync_registry
+            .lock()
+            .unwrap()
+            .event_subscribers
+            .entry(handle)
+            .or_default()
+            .push(sender);
+        UnboundedReceiverStream::new(receiver)
     }
 }
 
@@ -111,74 +177,108 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
 const HCI_TIMEOUT_UNIT_MS: u128 = 10;
 
 impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
-    type EventStream = UnboundedReceiverStream<PeriodicAdvertisingSyncEvent>;
+    type Sync = PeriodicAdvertisingSyncImpl;
 
     async fn start_sync(
         &self,
         params: PeriodicAdvertisingCreateSyncParameters,
-    ) -> Result<PeriodicAdvertisingSyncInfo> {
-        // Use broadcast_id (which maps to reg_id in start_sync) for pending request tracking.
-        let reg_id = u32::from(params.broadcast_id) as i32;
+    ) -> Result<Arc<Self::Sync>> {
+        let broadcast_id = params.broadcast_id;
+        let reg_id = u32::from(broadcast_id) as i32;
 
         info!("start_sync: reg_id: {}, addr: {}", reg_id, params.advertiser_addr);
 
-        let (sender, receiver) = oneshot::channel();
+        let request_id = NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed);
 
-        {
+        let receiver = {
             let mut sync_registry = self.sync_registry.lock().unwrap();
-            if sync_registry.pending_requests.start_sync.contains_key(&reg_id) {
-                warn!("Sync request for reg_id {} is already in progress", reg_id);
-                return Err(PeriodicAdvertisingSyncError::AlreadyInProgress);
-            }
-            sync_registry.pending_requests.start_sync.insert(reg_id, sender);
-        }
 
-        self.shim.lock().unwrap().pin_mut().start_sync(
-            params.advertising_sid.into(),
-            params.advertiser_addr,
-            params.advertiser_addr_type.into(),
-            params.skip,
-            (params.sync_timeout.as_millis() / HCI_TIMEOUT_UNIT_MS) as u16,
-            reg_id,
-        );
+            // Check if already active.
+            if let Some(info) = sync_registry.active_syncs.get(&broadcast_id).cloned() {
+                info!("start_sync: returning existing sync for broadcast_id {}", broadcast_id);
+                let handle = info.sync_handle;
+                *sync_registry.ref_counts.entry(handle).or_insert(0) += 1;
+                return Ok(Arc::new(PeriodicAdvertisingSyncImpl {
+                    manager: Self::get_instance(),
+                    info,
+                }));
+            }
+
+            let (sender, receiver) = oneshot::channel();
+
+            // Check if already in progress.
+            let senders_map = sync_registry.pending_requests.start_sync.entry(reg_id).or_default();
+            if !senders_map.is_empty() {
+                info!("start_sync: attaching to in-progress sync for reg_id {}", reg_id);
+            } else {
+                self.shim.lock().unwrap().pin_mut().start_sync(
+                    params.advertising_sid.into(),
+                    params.advertiser_addr,
+                    params.advertiser_addr_type.into(),
+                    params.skip,
+                    (params.sync_timeout.as_millis() / HCI_TIMEOUT_UNIT_MS) as u16,
+                    reg_id,
+                );
+            }
+            senders_map.insert(request_id, sender);
+            receiver
+        };
 
         let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
-            Ok(Ok(res)) => res,
+            Ok(Ok(Ok(info))) => {
+                Ok(Arc::new(PeriodicAdvertisingSyncImpl { manager: Self::get_instance(), info }))
+            }
+            Ok(Ok(Err(hci_err))) => Err(hci_err),
             Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
             Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
         };
 
-        self.sync_registry.lock().unwrap().pending_requests.start_sync.remove(&reg_id);
+        // Cleanup pending requests on any exit.
+        let mut registry = self.sync_registry.lock().unwrap();
+        if let Some(senders_map) = registry.pending_requests.start_sync.get_mut(&reg_id) {
+            senders_map.remove(&request_id);
+            if senders_map.is_empty() {
+                registry.pending_requests.start_sync.remove(&reg_id);
+            }
+        }
 
         if let Err(error) = &result {
-            error!("start_sync failed: reg_id: {}, error: {:?}", reg_id, error);
+            error!(
+                "start_sync failed: reg_id: {}, addr: {}, error: {:?}",
+                reg_id, params.advertiser_addr, error
+            );
         }
         result
     }
+}
 
-    async fn stop_sync(&self, handle: SyncHandle) -> Result<()> {
-        info!("stop_sync: handle: {}", handle);
-        let mut sync_registry = self.sync_registry.lock().unwrap();
-        if !sync_registry.active_handles.remove(&handle) {
-            error!("stop_sync failed: invalid handle: {}", handle);
-            return Err(PeriodicAdvertisingSyncError::InvalidHandle);
-        }
-        // Cleanup subscribers for this handle
-        sync_registry.event_subscribers.remove(&handle);
-        self.shim.lock().unwrap().pin_mut().stop_sync(handle.into());
-        Ok(())
+/// Implementation of the PeriodicAdvertisingSync lease.
+#[derive(Debug)]
+pub struct PeriodicAdvertisingSyncImpl {
+    manager: Arc<PeriodicAdvertisingSyncManagerImpl>,
+    info: PeriodicAdvertisingSyncInfo,
+}
+
+impl PeriodicAdvertisingSync for PeriodicAdvertisingSyncImpl {
+    type EventStream = UnboundedReceiverStream<PeriodicAdvertisingSyncEvent>;
+
+    fn handle(&self) -> SyncHandle {
+        self.info.sync_handle
     }
 
-    fn subscribe_events(&self, handle: SyncHandle) -> Self::EventStream {
-        let (sender, receiver) = mpsc::unbounded_channel();
-        self.sync_registry
-            .lock()
-            .unwrap()
-            .event_subscribers
-            .entry(handle)
-            .or_default()
-            .push(sender);
-        UnboundedReceiverStream::new(receiver)
+    fn info(&self) -> &PeriodicAdvertisingSyncInfo {
+        &self.info
+    }
+
+    fn subscribe_events(&self) -> Self::EventStream {
+        self.manager.subscribe_events_internal(self.info.sync_handle)
+    }
+}
+
+impl Drop for PeriodicAdvertisingSyncImpl {
+    fn drop(&mut self) {
+        let broadcast_id = BroadcastId::from_masked(self.info.reg_id as u32);
+        let _ = self.manager.stop_sync_internal(self.info.sync_handle, broadcast_id);
     }
 }
 
@@ -199,6 +299,19 @@ mod test {
     const TEST_BROADCAST_ID: BroadcastId = BroadcastId::from_masked(1);
     const TEST_ADVERTISING_SID: AdvertisingSid = AdvertisingSid::from_masked(1);
 
+    async fn wait_for_condition<F>(mut predicate: F) -> bool
+    where
+        F: FnMut() -> bool,
+    {
+        for _ in 0..1000 {
+            if predicate() {
+                return true;
+            }
+            tokio::task::yield_now().await;
+        }
+        false
+    }
+
     fn create_test_pa_sync_params(
         broadcast_id: BroadcastId,
     ) -> PeriodicAdvertisingCreateSyncParameters {
@@ -209,6 +322,18 @@ mod test {
             advertiser_addr: Address::default(),
             skip: 0,
             sync_timeout: Duration::from_secs(2),
+        }
+    }
+
+    fn create_test_info_with_id(handle: SyncHandle, reg_id: i32) -> PeriodicAdvertisingSyncInfo {
+        PeriodicAdvertisingSyncInfo {
+            reg_id,
+            sync_handle: handle,
+            advertising_sid: AdvertisingSid::from_masked(1),
+            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser_addr: Address::default(),
+            advertiser_phy: 1,
+            periodic_advertising_interval: Duration::from_millis(100),
         }
     }
 
@@ -225,8 +350,8 @@ mod test {
         // Verify that events are only delivered to subscribers of the specific handle.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
 
-        let mut stream1 = manager.subscribe_events(TEST_SYNC_HANDLE_1);
-        let mut stream2 = manager.subscribe_events(TEST_SYNC_HANDLE_2);
+        let mut stream1 = Box::pin(manager.subscribe_events_internal(TEST_SYNC_HANDLE_1));
+        let mut stream2 = Box::pin(manager.subscribe_events_internal(TEST_SYNC_HANDLE_2));
 
         // Broadcast event for handle1
         let event = PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
@@ -243,10 +368,7 @@ mod test {
                 }
             )))
         );
-        expect_that!(
-            time::timeout(Duration::from_millis(50), stream2.next()).await,
-            err(anything())
-        );
+        expect_that!(time::timeout(DEFAULT_TIMEOUT, stream2.next()).await, err(anything()));
     }
 
     #[googletest::test]
@@ -257,7 +379,7 @@ mod test {
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
 
         {
-            let _stream = manager.subscribe_events(TEST_SYNC_HANDLE_1);
+            let _stream = manager.subscribe_events_internal(TEST_SYNC_HANDLE_1);
             expect_that!(
                 manager
                     .sync_registry
@@ -310,52 +432,226 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_stop_sync_removes_active_handle_on_success() {
-        // Verify that stopping a synchronization with a valid handle successfully removes it from
-        // the active handles set.
+    async fn test_start_sync_shared_increments_ref_count() {
+        // Verify that starting a sync for an already active broadcast ID returns the same info
+        // and increments the reference count.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        manager.sync_registry.lock().unwrap().active_handles.insert(TEST_SYNC_HANDLE_1);
+        let info =
+            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
 
-        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(TEST_SYNC_HANDLE_1)).await;
-        expect_that!(result, ok(ok(anything())));
-        expect_that!(manager.sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
+        {
+            let mut sync_registry = manager.sync_registry.lock().unwrap();
+            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+        }
+
+        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
+
+        let result = manager.start_sync(params).await;
+        expect_that!(result, ok(anything()));
+
+        expect_that!(
+            manager.sync_registry.lock().unwrap().ref_counts.get(&TEST_SYNC_HANDLE_1),
+            some(eq(&2))
+        );
     }
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_stop_sync_returns_error_for_unknown_handle() {
-        // Verify that attempting to stop synchronization with a handle that is not active returns
-        // an invalid handle error.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
-
-        let result = time::timeout(DEFAULT_TIMEOUT, manager.stop_sync(TEST_SYNC_HANDLE_1)).await;
-        expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::InvalidHandle))));
-    }
-
-    #[googletest::test]
-    #[tokio::test]
-    async fn test_start_sync_fails_when_duplicate_broadcast_id_provided() {
-        // Verify that attempting to start a second synchronization with the same broadcast ID
-        // while one is already in progress returns an `AlreadyInProgress` error.
+    async fn test_multiple_concurrent_waiters_for_same_id_are_all_satisfied() {
+        // Verify that when multiple components concurrently request synchronization for the same
+        // source, they all receive a valid lease when the underlying sync is established.
         let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
         let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
 
-        let manager_clone = manager.clone();
-        let params_clone = params.clone();
-        // Start the first sync in a background task.
-        tokio::spawn(async move {
-            let _ = time::timeout(DEFAULT_TIMEOUT, manager_clone.start_sync(params_clone)).await;
-        });
+        // Start multiple concurrent sync requests.
+        let mut handlers = Vec::new();
+        for _ in 0..3 {
+            let m = manager.clone();
+            let p = params.clone();
+            handlers.push(tokio::spawn(async move { m.start_sync(p).await }));
+        }
 
-        // Ensure the first task has enough time to acquire the lock and register.
-        time::sleep(Duration::from_millis(20)).await;
+        // Wait for all requests to register themselves in the pending queue.
+        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
+        let registered = wait_for_condition(|| {
+            manager
+                .sync_registry
+                .lock()
+                .unwrap()
+                .pending_requests
+                .start_sync
+                .get(&reg_id)
+                .map_or(0, |v| v.len())
+                == 3
+        })
+        .await;
+        expect_that!(registered, is_true());
 
-        // Attempt a second sync with the same broadcast_id.
-        let second_sync_result = time::timeout(DEFAULT_TIMEOUT, manager.start_sync(params)).await;
+        // Trigger the FFI callback.
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        callbacks.on_periodic_advertising_sync_started(
+            reg_id,
+            crate::pdl::hci::HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_1.into(),
+            TEST_ADVERTISING_SID.into(),
+            AddressType::PublicDeviceAddress.into(),
+            Address::default(),
+            1,
+            100,
+        );
+
+        // Verify all received a valid lease for the same handle.
+        for h in handlers {
+            let lease = h.await.expect("Join failed").expect("Should succeed");
+            expect_that!(lease.handle(), eq(TEST_SYNC_HANDLE_1));
+        }
 
         expect_that!(
-            second_sync_result,
-            ok(err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)))
+            manager.sync_registry.lock().unwrap().ref_counts.get(&TEST_SYNC_HANDLE_1),
+            some(eq(&3))
         );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_drop_and_restart_sync_race() {
+        // Verify that restarting a synchronization immediately after dropping the last lease
+        // correctly manages the reference count.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info =
+            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+
+        // 1. Setup an active sync with 1 lease.
+        {
+            let mut sync_registry = manager.sync_registry.lock().unwrap();
+            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+        }
+
+        // 2. Drop the lease and wait for the background cleanup task to finish.
+        let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
+        drop(lease);
+        let cleared = wait_for_condition(|| {
+            let reg = manager.sync_registry.lock().unwrap();
+            !reg.ref_counts.contains_key(&TEST_SYNC_HANDLE_1)
+                && !reg.active_syncs.contains_key(&TEST_BROADCAST_ID)
+        })
+        .await;
+        expect_that!(cleared, is_true());
+
+        // 3. Now start sync again. It should be recognized as a fresh request (pending).
+        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
+        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
+        let start_fut = manager.start_sync(params);
+
+        // Wrap in timeout and verify it remains pending (waiting for FFI).
+        let result = time::timeout(Duration::from_millis(100), start_fut).await;
+        expect_that!(result, err(anything())); // Should timeout as it is now pending.
+
+        expect_that!(
+            manager.sync_registry.lock().unwrap().pending_requests.start_sync.contains_key(&reg_id),
+            is_true()
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_ref_count_manages_physical_sync_lifecycle() {
+        // Verify that physical synchronization is only stopped when the last lease is dropped.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
+
+        {
+            let mut sync_registry = manager.sync_registry.lock().unwrap();
+            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 0);
+        }
+
+        // Create two leases manually.
+        let lease1 =
+            Arc::new(PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() });
+        *manager.sync_registry.lock().unwrap().ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() +=
+            1;
+
+        let _lease2 =
+            Arc::new(PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() });
+        *manager.sync_registry.lock().unwrap().ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() +=
+            1;
+
+        // Drop first lease and yield control.
+        drop(lease1);
+        let reduced = wait_for_condition(|| {
+            manager.sync_registry.lock().unwrap().ref_counts.get(&TEST_SYNC_HANDLE_1).copied()
+                == Some(1)
+        })
+        .await;
+        expect_that!(reduced, is_true());
+
+        // Drop second lease and wait for full removal.
+        drop(_lease2);
+        let removed = wait_for_condition(|| {
+            !manager.sync_registry.lock().unwrap().ref_counts.contains_key(&TEST_SYNC_HANDLE_1)
+        })
+        .await;
+        expect_that!(removed, is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_drop_lease_after_sync_lost_is_ignored() {
+        // Verify that if synchronization is lost, dropping leases is safe.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
+
+        {
+            let mut sync_registry = manager.sync_registry.lock().unwrap();
+            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+        }
+        let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
+
+        // Simulate Sync Lost.
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE_1.into());
+
+        // Drop lease and yield.
+        drop(lease);
+        let consistent = wait_for_condition(|| {
+            let reg = manager.sync_registry.lock().unwrap();
+            reg.active_syncs.is_empty() && reg.ref_counts.is_empty()
+        })
+        .await;
+        expect_that!(consistent, is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_concurrent_drop_and_sync_lost() {
+        // Verify race condition stability using yielding.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
+
+        {
+            let mut sync_registry = manager.sync_registry.lock().unwrap();
+            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+        }
+        let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
+
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        let drop_task = tokio::spawn(async move { drop(lease) });
+        let lost_task = tokio::spawn(async move {
+            callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE_1.into())
+        });
+
+        let _ = tokio::join!(drop_task, lost_task);
+
+        let cleaned = wait_for_condition(|| {
+            let reg = manager.sync_registry.lock().unwrap();
+            reg.active_syncs.is_empty() && reg.ref_counts.is_empty()
+        })
+        .await;
+        expect_that!(cleaned, is_true());
     }
 }

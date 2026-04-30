@@ -25,6 +25,7 @@ use crate::le_audio::periodic_advertising_sync::traits::{
     AdvertisingSid, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
     PeriodicAdvertisingSyncInfo, SyncHandle,
 };
+use crate::le_audio::types::BroadcastId;
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
 #[cxx::bridge]
@@ -123,7 +124,7 @@ impl PeriodicAdvertisingSyncCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn on_periodic_advertising_sync_started(
+    pub fn on_periodic_advertising_sync_started(
         &self,
         reg_id: i32,
         status_raw: u8,
@@ -135,6 +136,13 @@ impl PeriodicAdvertisingSyncCallbacks {
         periodic_advertising_interval: u16,
     ) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
+        log::info!(
+            "on_periodic_advertising_sync_started: reg_id: {}, status: {:?}, handle: {}, addr: {}",
+            reg_id,
+            status,
+            sync_handle_raw,
+            advertiser_addr
+        );
         let advertiser_addr_type = AddressType::try_from(advertiser_addr_type_raw)
             .unwrap_or(AddressType::PublicDeviceAddress);
 
@@ -147,8 +155,8 @@ impl PeriodicAdvertisingSyncCallbacks {
                 let advertising_sid = AdvertisingSid::try_from(advertising_sid_raw)
                     .map_err(|_| PeriodicAdvertisingSyncError::InvalidHandle)?;
 
-                sync_registry.active_handles.insert(sync_handle);
-                Ok(PeriodicAdvertisingSyncInfo {
+                let broadcast_id = BroadcastId::from_masked(reg_id as u32);
+                let info = PeriodicAdvertisingSyncInfo {
                     reg_id,
                     sync_handle,
                     advertising_sid,
@@ -159,15 +167,25 @@ impl PeriodicAdvertisingSyncCallbacks {
                         periodic_advertising_interval as u64
                             * HCI_PERIODIC_ADVERTISING_INTERVAL_UNIT_US,
                     ),
-                })
+                };
+
+                sync_registry.active_syncs.insert(broadcast_id, info.clone());
+                Ok(info)
             });
 
-        if let Some(sender) = sync_registry.pending_requests.start_sync.remove(&reg_id) {
-            let _ = sender.send(result);
+        if let Some(senders_map) = sync_registry.pending_requests.start_sync.remove(&reg_id) {
+            if let Ok(info) = &result {
+                // Increment ref_count for EACH waiter that is about to receive a lease.
+                let count = sync_registry.ref_counts.entry(info.sync_handle).or_insert(0);
+                *count = count.saturating_add(senders_map.len());
+            }
+            for sender in senders_map.into_values() {
+                let _ = sender.send(result.clone());
+            }
         }
     }
 
-    fn on_periodic_advertising_report(
+    pub fn on_periodic_advertising_report(
         &self,
         sync_handle_raw: u16,
         tx_power: i8,
@@ -196,7 +214,8 @@ impl PeriodicAdvertisingSyncCallbacks {
         });
     }
 
-    fn on_periodic_advertising_sync_lost(&self, sync_handle_raw: u16) {
+    pub fn on_periodic_advertising_sync_lost(&self, sync_handle_raw: u16) {
+        log::info!("on_periodic_advertising_sync_lost: handle: {}", sync_handle_raw);
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
             Err(_) => {
@@ -205,13 +224,19 @@ impl PeriodicAdvertisingSyncCallbacks {
             }
         };
         let mut sync_registry = self.sync_registry.lock().unwrap();
-        sync_registry.active_handles.remove(&sync_handle);
+
+        // Broadcast the loss event first while subscribers are still registered.
         sync_registry.broadcast_event(PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
             sync_handle,
         });
+
+        // Cleanup all associated registration ids and the physical handle state.
+        sync_registry.active_syncs.retain(|_, info| info.sync_handle != sync_handle);
+        sync_registry.ref_counts.remove(&sync_handle);
+        sync_registry.event_subscribers.remove(&sync_handle);
     }
 
-    fn on_biginfo_advertising_report(&self, sync_handle_raw: u16, encryption: bool) {
+    pub fn on_biginfo_advertising_report(&self, sync_handle_raw: u16, encryption: bool) {
         let sync_handle = match SyncHandle::try_from(sync_handle_raw) {
             Ok(h) => h,
             Err(_) => {
@@ -233,6 +258,7 @@ impl PeriodicAdvertisingSyncCallbacks {
 #[cfg(test)]
 mod test {
     use super::*;
+    use std::collections::HashMap;
 
     use googletest::prelude::*;
 
@@ -242,7 +268,21 @@ mod test {
 
     const SUBSCRIBER_EVENT_BUFFER: usize = 10;
     const TEST_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(1);
+    const TEST_BROADCAST_ID: BroadcastId = BroadcastId::from_masked(1);
     const TEST_REG_ID: i32 = 1;
+    const TEST_TIMEOUT: Duration = Duration::from_secs(2);
+
+    fn create_test_info_with_id(handle: SyncHandle, reg_id: i32) -> PeriodicAdvertisingSyncInfo {
+        PeriodicAdvertisingSyncInfo {
+            reg_id,
+            sync_handle: handle,
+            advertising_sid: AdvertisingSid::from_masked(1),
+            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser_addr: Address::default(),
+            advertiser_phy: 1,
+            periodic_advertising_interval: Duration::from_millis(100),
+        }
+    }
 
     #[googletest::test]
     #[tokio::test]
@@ -255,7 +295,9 @@ mod test {
         let advertising_sid = AdvertisingSid::from_masked(2);
 
         let (sender, receiver) = oneshot::channel();
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, sender);
+        let mut senders_map = HashMap::new();
+        senders_map.insert(0u64, sender);
+        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, senders_map);
 
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
         callbacks.on_periodic_advertising_sync_started(
@@ -284,7 +326,7 @@ mod test {
             })))
         );
         expect_that!(
-            sync_registry.lock().unwrap().active_handles.contains(&TEST_SYNC_HANDLE),
+            sync_registry.lock().unwrap().active_syncs.contains_key(&TEST_BROADCAST_ID),
             is_true()
         );
     }
@@ -298,7 +340,9 @@ mod test {
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
 
         let (sender, receiver) = oneshot::channel();
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, sender);
+        let mut senders_map = HashMap::new();
+        senders_map.insert(0u64, sender);
+        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, senders_map);
 
         callbacks.on_periodic_advertising_sync_started(
             TEST_REG_ID,
@@ -317,7 +361,7 @@ mod test {
                 HciStatus::UnknownHciCommand
             )))))
         );
-        expect_that!(sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
+        expect_that!(sync_registry.lock().unwrap().active_syncs.is_empty(), is_true());
     }
 
     #[googletest::test]
@@ -347,7 +391,7 @@ mod test {
         );
 
         expect_that!(
-            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(PeriodicAdvertisingSyncEvent::PeriodicAdvertisingReport {
                 sync_handle: eq(&TEST_SYNC_HANDLE),
                 tx_power: eq(&20),
@@ -361,34 +405,61 @@ mod test {
     #[googletest::test]
     #[tokio::test]
     async fn test_on_periodic_advertising_sync_lost_removes_handle_and_broadcasts_event() {
-        // Verify that when synchronization is lost, the manager removes the handle from it s
-        // active set and broadcasts a lost event to all subscribers.
+        // Verify that when synchronization is lost, the manager broadcasts the event to
+        // subscribers BEFORE removing them from the registry, ensuring they receive the
+        // notification while also cleaning up all associated mappings.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
         let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
 
-        sync_registry.lock().unwrap().active_handles.insert(TEST_SYNC_HANDLE);
-
         let (subscriber_sender, mut subscriber_receiver) = mpsc::unbounded_channel();
-        sync_registry
-            .lock()
-            .unwrap()
-            .event_subscribers
-            .entry(TEST_SYNC_HANDLE)
-            .or_default()
-            .push(subscriber_sender);
+        {
+            let mut reg = sync_registry.lock().unwrap();
+            reg.active_syncs
+                .insert(TEST_BROADCAST_ID, create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID));
+            reg.event_subscribers.entry(TEST_SYNC_HANDLE).or_default().push(subscriber_sender);
+            reg.ref_counts.insert(TEST_SYNC_HANDLE, 1);
+        }
 
+        // Trigger sync loss.
         callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE.into());
 
-        expect_that!(sync_registry.lock().unwrap().active_handles.is_empty(), is_true());
-
+        // 1. Assert: The subscriber MUST receive the event before the channel is implicitly closed.
         expect_that!(
-            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(
                 &PeriodicAdvertisingSyncEvent::PeriodicAdvertisingSyncLost {
                     sync_handle: eq(TEST_SYNC_HANDLE)
                 }
             )))
         );
+
+        // 2. Assert: The registry MUST be cleaned up.
+        let reg = sync_registry.lock().unwrap();
+        expect_that!(reg.active_syncs.is_empty(), is_true());
+        expect_that!(reg.event_subscribers.contains_key(&TEST_SYNC_HANDLE), is_false());
+        expect_that!(reg.ref_counts.contains_key(&TEST_SYNC_HANDLE), is_false());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_on_sync_lost_cleans_up_mapped_id() {
+        // Verify that when a physical synchronization is lost, the manager identifies and
+        // cleans up the logical broadcast ID associated with that hardware handle.
+        let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
+        // Simulate a broadcast ID mapped to a hardware handle in active_syncs.
+        {
+            let mut reg = sync_registry.lock().unwrap();
+            reg.active_syncs
+                .insert(TEST_BROADCAST_ID, create_test_info_with_id(TEST_SYNC_HANDLE, TEST_REG_ID));
+        }
+
+        // Trigger sync loss for the handle.
+        callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE.into());
+
+        // Verify the ID mapping is removed from active_syncs.
+        let reg = sync_registry.lock().unwrap();
+        expect_that!(reg.active_syncs.contains_key(&TEST_BROADCAST_ID), is_false());
     }
 
     #[googletest::test]
@@ -411,7 +482,7 @@ mod test {
         callbacks.on_biginfo_advertising_report(TEST_SYNC_HANDLE.into(), true);
 
         expect_that!(
-            time::timeout(Duration::from_secs(2), subscriber_receiver.recv()).await,
+            time::timeout(TEST_TIMEOUT, subscriber_receiver.recv()).await,
             ok(some(matches_pattern!(&PeriodicAdvertisingSyncEvent::BigInfoAdvertisingReport {
                 sync_handle: eq(TEST_SYNC_HANDLE),
                 encryption: eq(true)

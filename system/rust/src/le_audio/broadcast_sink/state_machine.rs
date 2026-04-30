@@ -23,11 +23,10 @@ use std::fmt;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 use tokio::task::AbortHandle;
 
 use super::BackendContext;
-use crate::Address;
 use crate::le_audio::broadcast_sink::configuration_provider::{
     BroadcastConfiguration, BroadcastConfigurationProvider,
 };
@@ -40,11 +39,11 @@ use crate::le_audio::iso_manager::traits::{
     IsoDataStream, IsoManager, IsoManagerError, RemoveIsoDataPathDirection, Result as IsoResult,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
-    AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSyncEvent,
-    PeriodicAdvertisingSyncManager, SyncHandle,
+    PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync, PeriodicAdvertisingSyncEvent,
+    PeriodicAdvertisingSyncManager,
 };
 use crate::le_audio::types as lea_types;
-use crate::pdl::hci::{AddressType, HciStatus};
+use crate::pdl::hci::HciStatus;
 
 const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -59,7 +58,7 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     StopPaSync {
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
-    PaSyncEstablished(Arc<PaSyncData>),
+    PaSyncEstablished(Arc<PaSyncData<Backend>>),
     PaSyncFailed,
 
     // --- BIG related ---
@@ -126,25 +125,24 @@ impl Drop for ManagedTask {
 }
 
 // Context for a synced Periodic Advertisement.
-#[derive(Debug, Clone)]
-pub struct PaSyncData {
-    pub sync_handle: SyncHandle,
-    pub advertiser_addr: Address,
-    pub advertiser_addr_type: AddressType,
-    pub advertising_sid: AdvertisingSid,
-    pub broadcast_metadata: Option<lea_types::BroadcastMetadata>,
+#[derive(Debug)]
+pub struct PaSyncData<Backend: BroadcastSinkBackend> {
+    pub pa_sync: Arc<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync>,
+    pub broadcast_metadata: Mutex<Option<lea_types::BroadcastMetadata>>,
 }
 
 // Internal representation of PA synchronization state.
 #[derive(Debug)]
-enum PaSyncState {
+enum PaSyncState<Backend: BroadcastSinkBackend> {
     Idle,
     Syncing(ManagedTask),
-    Synced(Arc<PaSyncData>),
+    Synced(Arc<PaSyncData<Backend>>),
 }
 
-impl From<&PaSyncState> for lea_types::PeriodicAdvertisingSyncState {
-    fn from(state: &PaSyncState) -> Self {
+impl<Backend: BroadcastSinkBackend> From<&PaSyncState<Backend>>
+    for lea_types::PeriodicAdvertisingSyncState
+{
+    fn from(state: &PaSyncState<Backend>) -> Self {
         match state {
             PaSyncState::Idle => Self::Idle,
             PaSyncState::Syncing(_) => Self::Syncing,
@@ -198,7 +196,7 @@ pub struct StateMachine<Backend: BroadcastSinkBackend> {
     message_receiver: mpsc::Receiver<StateMachineMessage<Backend>>,
     config_provider: BroadcastConfigurationProvider,
 
-    pa_sync_state: PaSyncState,
+    pa_sync_state: PaSyncState<Backend>,
     big_sync_state: BigSyncState<Backend>,
 }
 
@@ -237,7 +235,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn loop_main(&mut self) {
         let mut pa_sync_event_stream: Option<
-            Pin<Box<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::EventStream>>,
+            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
         > = None;
 
         loop {
@@ -270,7 +268,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         &mut self,
         message: StateMachineMessage<Backend>,
         pa_sync_event_stream: &mut Option<
-            Pin<Box<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::EventStream>>,
+            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
         >,
     ) -> bool {
         match message {
@@ -316,7 +314,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         &mut self,
         event: PeriodicAdvertisingSyncEvent,
         pa_sync_event_stream: &mut Option<
-            Pin<Box<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::EventStream>>,
+            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
         >,
     ) {
         match event {
@@ -333,13 +331,6 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
     }
 
-    fn get_synced_metadata(&self) -> Option<&lea_types::BroadcastMetadata> {
-        match &self.pa_sync_state {
-            PaSyncState::Synced(pa_sync_data) => pa_sync_data.broadcast_metadata.as_ref(),
-            _ => None,
-        }
-    }
-
     async fn notify_sync_status_changed(
         &self,
         reason: lea_types::BroadcastSinkStatusChangedReason,
@@ -348,8 +339,15 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let mut subgroup_index = None;
         let mut bis_sync_state = lea_types::BisIndexMask::from_bits(0);
 
-        if let Some(metadata) = self.get_synced_metadata() {
-            for (idx, subgroup) in metadata.base.subgroups.iter().enumerate() {
+        let broadcast_metadata = match &self.pa_sync_state {
+            PaSyncState::Synced(pa_sync_data) => {
+                pa_sync_data.broadcast_metadata.lock().await.clone()
+            }
+            _ => None,
+        };
+
+        if let Some(broadcast_metadata) = broadcast_metadata {
+            for (idx, subgroup) in broadcast_metadata.base.subgroups.iter().enumerate() {
                 let mut current_subgroup_mask = lea_types::BisIndexMask::from_bits(0);
                 for bis in &subgroup.bis_configs {
                     let is_synced = conn_handle_to_bis_index
@@ -381,7 +379,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn transition_pa(
         &mut self,
-        new_state: PaSyncState,
+        new_state: PaSyncState<Backend>,
         reason: lea_types::BroadcastSinkStatusChangedReason,
     ) {
         self.pa_sync_state = new_state;
@@ -442,13 +440,8 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
-        if let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state {
-            let sync_handle = pa_sync_data.sync_handle;
-            let context = self.context.clone();
-            tokio::spawn(async move {
-                let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
-            });
-        }
+        // RAII: Dropping the PaSyncData (contained in the state) will automatically
+        // trigger stop_sync_internal if it's the last lease.
         self.transition_pa(
             PaSyncState::Idle,
             lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
@@ -460,9 +453,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_pa_sync_established(
         &mut self,
-        pa_sync_data: Arc<PaSyncData>,
+        pa_sync_data: Arc<PaSyncData<Backend>>,
         pa_sync_event_stream: &mut Option<
-            Pin<Box<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::EventStream>>,
+            Pin<Box<<<Backend::PaSyncManager as PeriodicAdvertisingSyncManager>::Sync as PeriodicAdvertisingSync>::EventStream>>,
         >,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Syncing(_)) {
@@ -471,18 +464,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 (current PA state: {:?})",
                 self.pa_sync_state
             );
-            let sync_handle = pa_sync_data.sync_handle;
-            let context = self.context.clone();
-            tokio::spawn(async move {
-                let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
-            });
+            // RAII: pa_sync_data will be dropped here, triggering cleanup if needed.
             return;
         }
 
         // Automatically subscribe to handle-specific events once established.
-        *pa_sync_event_stream = Some(Box::pin(
-            self.context.backend.pa_sync_manager.subscribe_events(pa_sync_data.sync_handle),
-        ));
+        *pa_sync_event_stream = Some(Box::pin(pa_sync_data.pa_sync.subscribe_events()));
 
         self.transition_pa(
             PaSyncState::Synced(pa_sync_data),
@@ -525,7 +512,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_pa_sync_report(&mut self, data: &[u8]) {
         let state_name = self.to_string();
-        let PaSyncState::Synced(pa_sync_data) = &mut self.pa_sync_state else {
+        let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
             return;
         };
 
@@ -535,23 +522,25 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         };
 
-        let pa_sync_data_mut: &mut PaSyncData = Arc::make_mut(pa_sync_data);
+        let info = pa_sync_data.pa_sync.info();
+        let mut broadcast_metadata_guard = pa_sync_data.broadcast_metadata.lock().await;
 
         let mut changed = false;
-        let broadcast_metadata = pa_sync_data_mut.broadcast_metadata.get_or_insert_with(|| {
-            changed = true;
-            lea_types::BroadcastMetadata {
-                broadcast_id: self.context.broadcast_id,
-                source_addr_type: pa_sync_data_mut.advertiser_addr_type,
-                source_addr: pa_sync_data_mut.advertiser_addr,
-                advertising_sid: pa_sync_data_mut.advertising_sid,
-                broadcast_code: None,
-                periodic_advertising_interval: Duration::from_millis(0),
-                broadcast_name: String::new(),
-                public_announcement: None,
-                base: base.clone(),
-            }
-        });
+        let broadcast_metadata: &mut lea_types::BroadcastMetadata = broadcast_metadata_guard
+            .get_or_insert_with(|| {
+                changed = true;
+                lea_types::BroadcastMetadata {
+                    broadcast_id: self.context.broadcast_id,
+                    source_addr_type: info.advertiser_addr_type,
+                    source_addr: info.advertiser_addr,
+                    advertising_sid: info.advertising_sid,
+                    broadcast_code: None,
+                    periodic_advertising_interval: Duration::from_millis(0),
+                    broadcast_name: String::new(),
+                    public_announcement: None,
+                    base: base.clone(),
+                }
+            });
 
         if !changed && broadcast_metadata.base != base {
             broadcast_metadata.base = base;
@@ -560,35 +549,43 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         if changed {
             info!("{state_name}: on_source_metadata_changed: {broadcast_metadata}");
+            let broadcast_metadata_clone: lea_types::BroadcastMetadata = broadcast_metadata.clone();
+            drop(broadcast_metadata_guard);
             self.context
                 .backend
                 .callbacks
                 .lock()
                 .await
-                .on_source_metadata_changed(broadcast_metadata);
+                .on_source_metadata_changed(&broadcast_metadata_clone);
         }
     }
 
     async fn on_big_info_report(&mut self, encrypted: bool) {
-        let PaSyncState::Synced(pa_sync_data) = &mut self.pa_sync_state else {
+        let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
             return;
         };
 
-        let pa_sync_data_mut = Arc::make_mut(pa_sync_data);
+        let mut broadcast_metadata_guard = pa_sync_data.broadcast_metadata.lock().await;
 
-        let changed =
-            pa_sync_data_mut.broadcast_metadata.as_mut().is_some_and(|broadcast_metadata| {
-                if broadcast_metadata.broadcast_code.is_some() != encrypted {
-                    broadcast_metadata.broadcast_code =
-                        if encrypted { Some(lea_types::BroadcastCode::default()) } else { None };
-                    true
-                } else {
-                    false
-                }
-            });
+        let changed = broadcast_metadata_guard.as_mut().is_some_and(|broadcast_metadata| {
+            if broadcast_metadata.broadcast_code.is_some() != encrypted {
+                broadcast_metadata.broadcast_code =
+                    if encrypted { Some(lea_types::BroadcastCode::default()) } else { None };
+                true
+            } else {
+                false
+            }
+        });
 
-        if changed && let Some(metadata) = &pa_sync_data_mut.broadcast_metadata {
-            self.context.backend.callbacks.lock().await.on_source_metadata_changed(metadata);
+        if changed && let Some(broadcast_metadata) = broadcast_metadata_guard.as_ref() {
+            let broadcast_metadata_clone = broadcast_metadata.clone();
+            drop(broadcast_metadata_guard);
+            self.context
+                .backend
+                .callbacks
+                .lock()
+                .await
+                .on_source_metadata_changed(&broadcast_metadata_clone);
         }
     }
 
@@ -609,19 +606,19 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         })
     }
 
-    fn get_pa_sync_data_and_config(
+    async fn get_pa_sync_data_and_config(
         &self,
         bis_index_mask: lea_types::BisIndexMask,
-    ) -> Option<(Arc<PaSyncData>, BroadcastConfiguration)> {
+    ) -> Option<(Arc<PaSyncData<Backend>>, BroadcastConfiguration)> {
         let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state else {
             warn!("{self}: Operation ignored, PA not synced.");
             return None;
         };
 
-        Self::validate_and_get_subgroup_index(&pa_sync_data.broadcast_metadata, bis_index_mask)
+        let broadcast_metadata_guard = pa_sync_data.broadcast_metadata.lock().await;
+        Self::validate_and_get_subgroup_index(&broadcast_metadata_guard, bis_index_mask)
             .and_then(|idx| {
-                pa_sync_data
-                    .broadcast_metadata
+                broadcast_metadata_guard
                     .as_ref()
                     .map(|broadcast_metadata| &broadcast_metadata.base.subgroups[idx])
             })
@@ -648,7 +645,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         }
 
-        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask) {
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask).await {
             Some(res) => res,
             None => {
                 let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
@@ -754,7 +751,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             return;
         };
 
-        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask) {
+        let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask).await {
             Some(res) => res,
             None => {
                 let _ = responder.send(Err(BroadcastSinkError::InvalidParameter(
@@ -942,14 +939,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             let _ = big_sync_data.big_sync.terminate().await;
         }
 
-        if let PaSyncState::Synced(pa_sync_data) = &self.pa_sync_state {
-            let sync_handle = pa_sync_data.sync_handle;
-            let context = self.context.clone();
-            tokio::spawn(async move {
-                let _ = context.backend.pa_sync_manager.stop_sync(sync_handle).await;
-            });
-        }
-
+        // RAII: PaSyncData drop handles stopping PA sync.
         self.pa_sync_state = PaSyncState::Idle;
         self.big_sync_state = BigSyncState::Idle;
         self.notify_sync_status_changed(
@@ -967,14 +957,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         state_name: &str,
     ) {
         match context.backend.pa_sync_manager.start_sync(params).await {
-            Ok(res) => {
-                let pa_sync_data = Arc::new(PaSyncData {
-                    sync_handle: res.sync_handle,
-                    advertiser_addr: res.advertiser_addr,
-                    advertiser_addr_type: res.advertiser_addr_type,
-                    advertising_sid: res.advertising_sid,
-                    broadcast_metadata: None,
-                });
+            Ok(pa_sync) => {
+                let pa_sync_data =
+                    Arc::new(PaSyncData { pa_sync, broadcast_metadata: Mutex::new(None) });
                 let _ = context
                     .message_sender
                     .send(StateMachineMessage::PaSyncEstablished(pa_sync_data))
@@ -990,14 +975,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     #[allow(clippy::too_many_arguments)]
     async fn task_join_source(
         context: Arc<StateMachineContext<Backend>>,
-        pa_sync_data: Arc<PaSyncData>,
+        pa_sync_data: Arc<PaSyncData<Backend>>,
         bis_indices: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         config: BroadcastConfiguration,
         state_name: &str,
     ) -> IsoResult<BigSyncData<Backend>> {
         let params = BigCreateSyncParameters {
-            sync_handle: pa_sync_data.sync_handle,
+            sync_handle: pa_sync_data.pa_sync.handle(),
             encryption: broadcast_code.is_some(),
             broadcast_code: broadcast_code.unwrap_or_default().into(),
             mse: 0,
@@ -1097,7 +1082,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     async fn task_update_source(
         context: Arc<StateMachineContext<Backend>>,
         last_big_sync_data: BigSyncData<Backend>,
-        pa_sync_data: Arc<PaSyncData>,
+        pa_sync_data: Arc<PaSyncData<Backend>>,
         bis_indices: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
         config: BroadcastConfiguration,

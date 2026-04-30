@@ -16,15 +16,30 @@
 
 //! Core traits and event definitions for Periodic Advertising Synchronization.
 //!
-//! This module defines the high-level abstractions, data structures, and event types
-//! used to manage periodic advertising (PA) synchronization. It establishes the interface
-//! between the LE Audio broadcast components and the underlying Bluetooth scanner,
-//! providing strongly-typed identifiers and asynchronous event streams.
+//! This module implements a **Shared PA Synchronization** architecture. It allows multiple
+//! independent components (e.g., Broadcast Sink, BASS clients) to share a single periodic
+//! advertising synchronization train, optimizing radio usage and preventing command conflicts.
+//!
+//! ## RAII Lease Model
+//!
+//! Synchronization is managed via a lease-based API:
+//! *   [`PeriodicAdvertisingSyncManager`]: Acts as a factory that establishes or retrieves
+//!     existing synchronizations.
+//! *   [`PeriodicAdvertisingSync`]: Represents an active "lease" on a synchronization train.
+//!     This trait uses **RAII (Resource Acquisition Is Initialization)**: when the last
+//!     `Arc` reference to a sync object is dropped, the manager automatically decrements
+//!     the internal reference count and terminates the physical synchronization on the radio.
+//!
+//! This design removes the need for manual handle management and ensures that the PA
+//! synchronization remains active as long as at least one component is interested in its
+//! data or metadata.
 
 use bluetooth_macros::bt_handle;
 #[cfg(test)]
 use mockall::automock;
+use std::fmt;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
 #[cfg(test)]
@@ -148,33 +163,43 @@ pub enum PeriodicAdvertisingSyncError {
 /// A specialized Result type for PeriodicAdvertisingSyncManager operations.
 pub type Result<T> = std::result::Result<T, PeriodicAdvertisingSyncError>;
 
-/// Trait defining the interface for Periodic Sync Manager.
+/// Trait defining the interface for a single Periodic Advertising synchronization.
 ///
-/// TODO: b/488209682 - Refactor this into an object-oriented API where `start_sync` returns a
-/// `PeriodicAdvertisingSync` instance. This instance should implement a trait providing its own
-/// `reports()` stream and `lost()` future, enabling RAII for resource management
-/// and removing the need for manual handle-based event demuxing in the worker.
+/// This represents a "lease" on a synchronization train. When the object is dropped,
+/// the lease is released. The physical synchronization is only terminated when all
+/// leases are released.
 #[cfg_attr(test, automock(type EventStream = ReceiverStream<PeriodicAdvertisingSyncEvent>;))]
-pub trait PeriodicAdvertisingSyncManager: Send + Sync {
+pub trait PeriodicAdvertisingSync: Send + Sync + fmt::Debug + 'static {
     /// The type of the stream returned by subscribe_events.
     type EventStream: futures::Stream<Item = PeriodicAdvertisingSyncEvent> + Send + 'static;
+
+    /// Returns the sync handle for this synchronization.
+    fn handle(&self) -> SyncHandle;
+
+    /// Returns the information for this synchronization.
+    fn info(&self) -> &PeriodicAdvertisingSyncInfo;
+
+    /// Subscribes to periodic sync events for this synchronization.
+    fn subscribe_events(&self) -> Self::EventStream;
+}
+
+/// Trait defining the interface for Periodic Sync Manager.
+///
+/// The manager acts as a factory for `PeriodicAdvertisingSync` objects.
+#[cfg_attr(test, automock(type Sync = MockPeriodicAdvertisingSync;))]
+pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
+    /// The type of the synchronization object returned by start_sync.
+    type Sync: PeriodicAdvertisingSync + ?Sized + 'static;
 
     /// Starts synchronization with a periodic advertiser.
     /// This method is procedural: it waits for the synchronization to be physically
     /// established on the radio (triggered by the `OnPeriodicAdvertisingSyncStarted` callback
     /// with status success) or for the sync timeout to expire.
-    /// Returns the sync handle and other details on success.
+    ///
+    /// If a synchronization for the same source is already active, this returns a new
+    /// lease on the existing synchronization.
     fn start_sync(
         &self,
         params: PeriodicAdvertisingCreateSyncParameters,
-    ) -> impl Future<Output = Result<PeriodicAdvertisingSyncInfo>> + Send;
-
-    /// Stops a periodic synchronization.
-    /// This method only waits for the command status: it returns immediately once
-    /// the Bluetooth stack has accepted the request to stop. It DOES NOT wait
-    /// for a radio-level confirmation event.
-    fn stop_sync(&self, handle: SyncHandle) -> impl Future<Output = Result<()>> + Send;
-
-    /// Subscribes to periodic sync events for a specific handle.
-    fn subscribe_events(&self, handle: SyncHandle) -> Self::EventStream;
+    ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send;
 }

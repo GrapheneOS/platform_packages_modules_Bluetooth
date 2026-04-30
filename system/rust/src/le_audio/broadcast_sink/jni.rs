@@ -138,7 +138,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         }));
 
         let iso_manager = Arc::new(IsoManagerImpl::new());
-        let pa_sync_manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let pa_sync_manager = PeriodicAdvertisingSyncManagerImpl::get_instance();
 
         let worker = Worker::<LeAudioBroadcastSinkBackendImpl>::new(
             worker_message_receiver,
