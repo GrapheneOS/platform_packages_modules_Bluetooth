@@ -419,7 +419,7 @@ public class BassClientServiceTest {
                             return null;
                         })
                 .when(mScanController)
-                .doOnScanThread(any(Runnable.class));
+                .post(any(Runnable.class));
 
         doAnswer(
                         invocation -> {

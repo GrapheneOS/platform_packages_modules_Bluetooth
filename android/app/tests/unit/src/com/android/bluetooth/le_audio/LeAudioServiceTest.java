@@ -30,7 +30,6 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
-import static android.bluetooth.IBluetoothLeAudio.LE_AUDIO_GROUP_ID_INVALID;
 import static android.bluetooth.IBluetoothVolumeControl.VOLUME_CONTROL_UNKNOWN_VOLUME;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
@@ -296,7 +295,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                             return null;
                         })
                 .when(mScanController)
-                .doOnScanThread(any(Runnable.class));
+                .post(any(Runnable.class));
         mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
         doReturn(BOND_BONDED).when(mAdapterService).getBondState(any(BluetoothDevice.class));
         doReturn(

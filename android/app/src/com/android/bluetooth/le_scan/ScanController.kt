@@ -1226,8 +1226,6 @@ constructor(
         return handler.looper.isCurrentThread
     }
 
-    fun doOnScanThread(r: Runnable) = post(r)
-
     fun post(r: Runnable) {
         enforceThreadIsNotUsed()
 

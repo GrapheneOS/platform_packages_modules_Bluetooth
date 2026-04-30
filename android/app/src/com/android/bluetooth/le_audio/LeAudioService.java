@@ -2318,7 +2318,7 @@ public class LeAudioService extends ConnectableProfile {
                             .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
                             .setPhy(BluetoothDevice.PHY_LE_1M)
                             .build();
-            mScanController.doOnScanThread(
+            mScanController.post(
                     () ->
                             mScanController.registerAndStartScanInternal(
                                     this, source, settings, List.of(filter)));
@@ -2330,7 +2330,7 @@ public class LeAudioService extends ConnectableProfile {
                 return;
             }
             mIsRegistered = false;
-            mScanController.doOnScanThread(
+            mScanController.post(
                     () -> {
                         mScanController.stopScan(this);
                         mScanController.unregisterScanner(this);

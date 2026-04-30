@@ -474,7 +474,7 @@ class BassClientStateMachine extends StateMachine {
                                 + ", serviceData: "
                                 + serviceData);
                 final int sd = serviceData;
-                mScanController.doOnScanThread(
+                mScanController.post(
                         () ->
                                 mScanController.transferSetInfo(
                                         mDevice, sd, advHandle, mLocalPeriodicAdvCallback));
@@ -515,8 +515,7 @@ class BassClientStateMachine extends StateMachine {
                             + ", serviceData: "
                             + serviceData);
             final int sd = serviceData;
-            mScanController.doOnScanThread(
-                    () -> mScanController.transferSync(mDevice, sd, syncHandle));
+            mScanController.post(() -> mScanController.transferSync(mDevice, sd, syncHandle));
         } else {
             Log.e(
                     TAG,

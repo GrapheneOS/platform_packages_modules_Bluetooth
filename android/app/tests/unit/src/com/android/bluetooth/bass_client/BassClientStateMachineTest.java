@@ -175,7 +175,7 @@ public class BassClientStateMachineTest {
                             return null;
                         })
                 .when(mScanController)
-                .doOnScanThread(any(Runnable.class));
+                .post(any(Runnable.class));
 
         mStateMachine =
                 new StubBassClientStateMachine(

@@ -52,7 +52,7 @@ class DisplayListener(
         Log.d(TAG, "Display=$displayId isScreenOn=$isScreenOn isInteractive=$isInteractive")
 
         adapterService.bluetoothScanController?.let { scan ->
-            scan.doOnScanThread { scan.onDisplayChanged(isScreenOn) }
+            scan.post { scan.onDisplayChanged(isScreenOn) }
         }
 
         if (isInteractive == isScreenOn) {

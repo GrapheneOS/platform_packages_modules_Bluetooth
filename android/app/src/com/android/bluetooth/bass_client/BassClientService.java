@@ -768,7 +768,7 @@ public class BassClientService extends ConnectableProfile {
         if (mScanController.isOnScanThread()) {
             action.run();
         } else {
-            mScanController.doOnScanThread(action);
+            mScanController.post(action);
         }
     }
 

@@ -4465,7 +4465,7 @@ public class AdapterService extends Service {
     public void notifyProfileConnectionStateChangeToScan(int profile, int fromState, int toState) {
         final var scanController = getBluetoothScanController();
         if (scanController == null) return;
-        scanController.doOnScanThread(
+        scanController.post(
                 () ->
                         scanController.notifyProfileConnectionStateChange(
                                 profile, fromState, toState));
