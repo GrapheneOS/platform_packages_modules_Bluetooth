@@ -24,21 +24,24 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <format>
 #include <memory>
 #include <string>
 
 #include "gd/os/rand.h"
+#include "osi/include/alarm.h"
 #include "osi/include/allocator.h"
+#include "stack/eatt/eatt.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/gatt_api.h"
 #include "stack/include/l2cap_types.h"
 #include "stack/include/stack_app.h"
+#include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/mock/mock_stack_sdp_legacy_api.h"
 
 #define TEST_BT com::android::bluetooth::flags
-
 using namespace bluetooth;
 
 namespace bluetooth {
@@ -183,7 +186,7 @@ TEST_F(StackGattTest, gatt_status_text) {
   ASSERT_STREQ(unknown.c_str(), gatt_status_text(static_cast<tGATT_STATUS>(0xfc)).c_str());
 }
 
-const static std::map<uint8_t, uint16_t> gatt_min_value_cmd_size{
+static const std::map<uint8_t, uint16_t> gatt_min_value_cmd_size{
         {GATT_RSP_READ_BY_TYPE, 4},  // op_code (1) + pair_len (1) + handle (2)
         {GATT_RSP_READ_BLOB, 1},     // op_code (1)
         {GATT_RSP_READ, 1},
@@ -220,7 +223,6 @@ static void attp_build_value_cmd_test_with_p_data(uint16_t payload_size, uint8_t
     STREAM_TO_UINT16(handle_read, p);
     ASSERT_EQ(handle_read, handle);
   } else if (op_code == GATT_RSP_READ_BLOB || op_code == GATT_RSP_READ) {
-    ;
   } else if (op_code == GATT_REQ_PREPARE_WRITE || op_code == GATT_RSP_PREPARE_WRITE) {
     STREAM_TO_UINT16(handle_read, p);
     ASSERT_EQ(handle_read, handle);
@@ -317,16 +319,116 @@ TEST_F(StackGattTest, attp_build_value_cmd_read_by_type_test_long_data) {
   uint16_t handle = 0x1;
   const uint8_t op_code = GATT_RSP_READ_BY_TYPE;
 
-  const int data_size = 255;
-  uint16_t payload_size = data_size + 4;
+  constexpr int kDataSize = 255;
+  uint16_t payload_size = kDataSize + 4;
 
-  uint8_t data[data_size];
+  uint8_t data[kDataSize];
 
-  for (int i = 0; i < data_size; i++) {
+  for (int i = 0; i < kDataSize; i++) {
     data[i] = 'A';
   }
 
   BT_HDR* ret = bluetooth::legacy::testing::attp_build_value_cmd(payload_size, op_code, handle,
-                                                                 offset_0, data_size, data);
+                                                                 offset_0, kDataSize, data);
   ASSERT_EQ(ret, nullptr);
+}
+
+// Forward declare the function to test
+bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb);
+
+// Global mock variables to track the callback
+static int gatt_cmpl_cb_call_count = 0;
+static tGATT_STATUS gatt_cmpl_cb_last_status = GATT_SUCCESS;
+
+static void test_gatt_cmpl_cback(uint16_t /*conn_id*/, tGATTC_OPTYPE /*op*/, tGATT_STATUS status,
+                                 tGATT_CL_COMPLETE* /*p_data*/) {
+  gatt_cmpl_cb_call_count++;
+  gatt_cmpl_cb_last_status = status;
+}
+
+class GattClTest : public ::testing::Test {
+protected:
+  void SetUp() override {
+    bluetooth::testing::stack::l2cap::set_interface(&mock_stack_l2cap_interface_);
+    gatt_cmpl_cb_call_count = 0;
+    gatt_cmpl_cb_last_status = GATT_SUCCESS;
+    gatt_cb.cl_rcb_map.clear();
+    dummy_alarm_ = alarm_new("dummy");
+
+    // Mock L2CAP to allow EATT to start
+    ON_CALL(mock_stack_l2cap_interface_,
+            L2CA_RegisterLECoc(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+            .WillByDefault(::testing::Return(1));
+    ON_CALL(mock_stack_l2cap_interface_, L2CA_LeCreditDefault())
+            .WillByDefault(::testing::Return(0xffff));
+    ON_CALL(mock_stack_l2cap_interface_, L2CA_LeCreditThreshold())
+            .WillByDefault(::testing::Return(0x0040));
+
+    bluetooth::eatt::EattExtension::GetInstance()->Start();
+  }
+  void TearDown() override {
+    bluetooth::eatt::EattExtension::GetInstance()->Stop();
+    alarm_free(dummy_alarm_);
+    bluetooth::testing::stack::l2cap::reset_interface();
+    gatt_cb.cl_rcb_map.clear();
+  }
+  ::testing::NiceMock<bluetooth::testing::stack::l2cap::Mock> mock_stack_l2cap_interface_;
+  alarm_t* dummy_alarm_;
+};
+
+TEST_F(GattClTest, test_gatt_cl_send_next_cmd_inq_l2cap_failure) {
+  // Enable the feature flag
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_fix_gatt_cl_send_next_cmd_inq_l2cap_failure(true);
+
+  // Set up tcb
+  tGATT_TCB tcb{};
+  tcb.att_lcid = L2CAP_ATT_CID;
+
+  // Set up app registration so gatt_end_operation can find the callback
+  AppId app_id = 1;
+  std::unique_ptr<tGATT_REG> p_reg = std::make_unique<tGATT_REG>();
+  p_reg->in_use = true;
+  p_reg->app_id = app_id;
+  p_reg->app_cb.p_cmpl_cb = test_gatt_cmpl_cback;
+  gatt_cb.cl_rcb_map.emplace(app_id, std::move(p_reg));
+
+  // Set up clcb
+  tGATT_CLCB clcb{};
+  clcb.conn_id = gatt_create_conn_id(0, app_id);
+  clcb.cid = L2CAP_ATT_CID;
+  clcb.operation = GATTC_OPTYPE_WRITE;
+  clcb.p_tcb = &tcb;
+  clcb.p_reg = gatt_cb.cl_rcb_map[app_id].get();
+
+  // Set up command queue
+  tGATT_CMD_Q cmd{};
+  cmd.to_send = true;
+  cmd.cid = L2CAP_ATT_CID;
+  cmd.p_cmd = (BT_HDR*)osi_malloc(sizeof(BT_HDR) +
+                                  10);  // Allocate dummy buffer so it doesn't crash if freed
+  cmd.p_clcb = &clcb;
+  cmd.op_code = GATT_REQ_WRITE;
+
+  tcb.cl_cmd_q.push_back(cmd);
+
+  // Mock L2CAP to return FAILED when trying to send
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_SendFixedChnlData(L2CAP_ATT_CID, ::testing::_, ::testing::_))
+          .WillOnce([](uint16_t /*fixed_cid*/, const RawAddress& /*bd_addr*/, BT_HDR* p_buf) {
+            osi_free(p_buf);
+            return tL2CAP_DW_RESULT::FAILED;
+          });
+
+  bool result = gatt_cl_send_next_cmd_inq(tcb);
+
+  // Verify that the command is removed from the queue
+  EXPECT_TRUE(tcb.cl_cmd_q.empty());
+
+  // Verify that the completion callback was triggered with GATT_INTERNAL_ERROR
+  EXPECT_EQ(gatt_cmpl_cb_call_count, 1);
+  EXPECT_EQ(gatt_cmpl_cb_last_status, GATT_INTERNAL_ERROR);
+
+  // Function returns false because the queue is now empty and there's no more commands to send
+  EXPECT_FALSE(result);
 }

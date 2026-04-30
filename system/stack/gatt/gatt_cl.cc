@@ -1182,7 +1182,13 @@ bool gatt_cl_send_next_cmd_inq(tGATT_TCB& tcb) {
 
     if (att_ret != GATT_SUCCESS && att_ret != GATT_CONGESTED) {
       log::error("L2CAP sent error");
+      tGATT_CLCB* p_clcb = cmd.p_clcb;
       cl_cmd_q->pop_front();
+      if (com_android_bluetooth_flags_fix_gatt_cl_send_next_cmd_inq_l2cap_failure()) {
+        if (p_clcb != nullptr) {
+          gatt_end_operation(p_clcb, att_ret, nullptr);
+        }
+      }
       continue;
     }
 
