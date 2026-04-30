@@ -176,10 +176,10 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val app = addScannerApp(callback = callback)
         scanController.onScannerRegistered(errorCode, INVALID_SCANNER_ID, app.uuid)
 
-        assertThat(scanController.getScannerMap().findAwaitingRegistration(app.uuid)).isNull()
+        assertThat(scanController.getScannerMap().findAppAwaitingRegistration(app.uuid)).isNull()
         verify(callback).onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
 
-        assertThat(scanController.getScannerMap().getById(INVALID_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findApp(INVALID_SCANNER_ID)).isNull()
         verify(scanManager).unregisterScanner(INVALID_SCANNER_ID)
     }
 
@@ -395,7 +395,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             recordData,
         )
 
-        assertThat(scanController.getScannerMap().getById(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
     }
 
     private fun verifyOnBatchScanReportsInternal(expectResults: Boolean, isTruncated: Boolean) {
@@ -538,14 +538,14 @@ class ScanControllerTest(flags: FlagsWrapper) {
             mock<WorkSource>(),
             false,
         )
-        assertThat(scanController.getScannerMap().getAppScanStatsByUid(source.uid)).isNotNull()
+        assertThat(scanController.getScannerMap().findAppScanStats(source.uid)).isNotNull()
         verify(scanManager).registerScanner(any())
     }
 
     @Test
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
-        assertThat(scanController.getScannerMap().getById(TEST_SCANNER_ID)).isNull()
+        assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
         verify(scanManager).stopScan(TEST_SCANNER_ID)
         verify(scanManager).unregisterScanner(TEST_SCANNER_ID)
     }

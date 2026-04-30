@@ -67,71 +67,68 @@ class ScannerMapTest {
     }
 
     @Test
-    fun findAwaitingRegistration() {
+    fun findAppAwaitingRegistration() {
         val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
 
-        assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isEqualTo(app)
+        assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isEqualTo(app)
 
         // Verify a non-existent UUID returns null
-        assertThat(scannerMap.findAwaitingRegistration(UUID.randomUUID())).isNull()
+        assertThat(scannerMap.findAppAwaitingRegistration(UUID.randomUUID())).isNull()
     }
 
     @Test
-    fun removeAwaitingRegistration() {
+    fun removeAppAwaitingRegistration() {
         val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
 
-        scannerMap.removeAwaitingRegistration(app.uuid)
-        assertThat(scannerMap.findAwaitingRegistration(app.uuid)).isNull()
+        scannerMap.removeAppAwaitingRegistration(app.uuid)
+        assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isNull()
 
         // Verify removing a non-existent UUID doesn't throw an exception
-        scannerMap.removeAwaitingRegistration(UUID.randomUUID())
+        scannerMap.removeAppAwaitingRegistration(UUID.randomUUID())
     }
 
     @Test
-    fun removeByScannerId_verifiesCleanup() {
-        val app1 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
-        app1.scannerId = SCANNER_ID
+    fun findApp_withCallback() {
+        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        app.scannerId = SCANNER_ID_1
 
-        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
+        assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
+        assertThat((scannerMap.findApp(SCANNER_ID_1)?.type as ScannerApp.Type.Callback).callback)
+            .isEqualTo(callback)
+        assertThat(scannerMap.findAppScanStats(SCANNER_ID_1)).isEqualTo(app.appScanStats)
+        assertThat(scannerMap.findAppScanStats(UID)).isEqualTo(app.appScanStats)
+    }
+
+    @Test
+    fun findApp_withPendingIntent() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val app = scannerMap.addWithPendingIntent(source, intent, defaultSettings, emptyFilters)
+        app.scannerId = SCANNER_ID_1
+
+        assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
+        assertThat(scannerMap.findApp(intent)?.name).isEqualTo(APP_NAME)
+        assertThat(scannerMap.findAppScanStats(SCANNER_ID_1)).isEqualTo(app.appScanStats)
+        assertThat(scannerMap.findAppScanStats(UID)).isEqualTo(app.appScanStats)
+    }
+
+    @Test
+    fun removeApp_withCallback_verifyCleanup() {
+        val app1 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        app1.scannerId = SCANNER_ID_1
+
+        assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
 
         val app2 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
-        val scannerId2 = ScannerId(2)
-        app2.scannerId = scannerId2
+        app2.scannerId = SCANNER_ID_2
 
-        scannerMap.remove(SCANNER_ID)
+        scannerMap.removeApp(SCANNER_ID_1)
 
-        assertThat(scannerMap.getById(SCANNER_ID)).isNull()
+        assertThat(scannerMap.findApp(SCANNER_ID_1)).isNull()
         // This ensures ScannerApp#cleanup was called
         assertThat(app1.appScanStats.isRegistered).isFalse()
 
-        assertThat(scannerMap.getById(scannerId2)).isNotNull()
-    }
-
-    @Test
-    fun getByMethodsWithPii() {
-        val context = InstrumentationRegistry.getInstrumentation().context
-        val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val scanSettings = ScanSettings.Builder().build()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scannerMap.addWithPendingIntent(source, intent, scanSettings, filters)
-        app.scannerId = SCANNER_ID
-
-        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getByPendingIntent(intent)?.name).isEqualTo(APP_NAME)
-        assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
-        assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
-    }
-
-    @Test
-    fun getByMethodsWithoutPii() {
-        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
-        app.scannerId = SCANNER_ID
-
-        assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
-        assertThat((scannerMap.getById(SCANNER_ID)?.type as ScannerApp.Type.Callback).callback)
-            .isEqualTo(callback)
-        assertThat(scannerMap.getAppScanStatsById(SCANNER_ID)).isEqualTo(app.appScanStats)
-        assertThat(scannerMap.getAppScanStatsByUid(UID)).isEqualTo(app.appScanStats)
+        assertThat(scannerMap.findApp(SCANNER_ID_2)).isNotNull()
     }
 
     @Test
@@ -145,6 +142,7 @@ class ScannerMapTest {
         private const val APP_NAME = "com.android.what.a.name"
         private const val UID = 12345
         private const val PID = 19435
-        private val SCANNER_ID = ScannerId(1)
+        private val SCANNER_ID_1 = ScannerId(1)
+        private val SCANNER_ID_2 = ScannerId(2)
     }
 }

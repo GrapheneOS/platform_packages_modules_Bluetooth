@@ -1624,7 +1624,7 @@ constructor(
     private fun getUidImportanceListener(): ActivityManager.OnUidImportanceListener {
         return ActivityManager.OnUidImportanceListener { uid, importance ->
             scanController.post {
-                if (scanController.getScannerMap().getAppScanStatsByUid(uid) != null) {
+                if (scanController.getScannerMap().findAppScanStats(uid) != null) {
                     onImportanceChange(UidImportance(uid, importance))
                 }
             }

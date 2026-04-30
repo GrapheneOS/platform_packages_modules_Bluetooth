@@ -24,7 +24,6 @@ import android.content.AttributionSource
 import android.os.BatteryStatsManager
 import android.os.UserHandle
 import android.os.WorkSource
-import android.util.Log
 import com.android.bluetooth.Util.appNameOrUnknown
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.util.Column
@@ -103,16 +102,26 @@ class ScannerMap(
         apps.clear()
     }
 
-    fun findAwaitingRegistration(uuid: UUID) = apps.find { it.uuid == uuid }
+    fun findAppAwaitingRegistration(uuid: UUID) = apps.find { it.uuid == uuid }
 
-    fun removeAwaitingRegistration(uuid: UUID) {
-        findAwaitingRegistration(uuid)?.let { app ->
+    fun removeAppAwaitingRegistration(uuid: UUID) {
+        findAppAwaitingRegistration(uuid)?.let { app ->
             app.cleanup()
             apps.remove(app)
         }
     }
 
-    fun remove(scannerId: ScannerId) {
+    fun findApp(scannerId: ScannerId) = apps.firstOrNull { it.scannerId == scannerId }
+
+    fun findApp(callback: IScannerCallback) = apps.firstOrNull {
+        it.type is ScannerApp.Type.Callback && it.type.callback.asBinder() == callback.asBinder()
+    }
+
+    fun findApp(pendingIntent: PendingIntent) = apps.firstOrNull {
+        it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
+    }
+
+    fun removeApp(scannerId: ScannerId) {
         val app = apps.find { it.scannerId == scannerId }
         if (app != null) {
             app.cleanup()
@@ -120,29 +129,9 @@ class ScannerMap(
         }
     }
 
-    fun getAppScanStatsByUid(uid: Int) = appScanStatsMap[uid]
+    fun findAppScanStats(scannerId: ScannerId) = findApp(scannerId)?.appScanStats
 
-    fun getAppScanStatsById(scannerId: ScannerId) = getById(scannerId)?.appScanStats
-
-    fun getById(scannerId: ScannerId) = findBy("scannerId=$scannerId") { it.scannerId == scannerId }
-
-    fun getByCallback(callback: IScannerCallback) =
-        findBy("callback=$callback") {
-            it.type is ScannerApp.Type.Callback &&
-                it.type.callback.asBinder() == callback.asBinder()
-        }
-
-    fun getByPendingIntent(pendingIntent: PendingIntent) = apps.firstOrNull {
-        it.type is ScannerApp.Type.PendingIntent && it.type.intent == pendingIntent
-    }
-
-    private fun findBy(criteria: String, predicate: (ScannerApp) -> Boolean): ScannerApp? {
-        val app = apps.find(predicate)
-        if (app == null) {
-            Log.e(TAG, "Context not found for $criteria")
-        }
-        return app
-    }
+    fun findAppScanStats(uid: Int) = appScanStatsMap[uid]
 
     fun dump(sb: StringBuilder) {
         sb.appendLine("LE Scanner:")

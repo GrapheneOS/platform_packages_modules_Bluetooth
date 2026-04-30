@@ -388,7 +388,7 @@ constructor(
         }
 
         for (client in scanManager.regularScanQueue) {
-            val app = scannerMap.getById(client.scannerId)
+            val app = scannerMap.findApp(client.scannerId)
             if (app == null) {
                 Log.v(TAG, "App not found for $client; Skip")
                 continue
@@ -560,7 +560,7 @@ constructor(
     fun onScannerRegistered(status: Int, scannerId: ScannerId, uuid: UUID) = enforceThread {
         val header = "onScannerRegistered(${ScanCallbackStatus(status)}, $scannerId, UUID=$uuid)"
 
-        val app = scannerMap.findAwaitingRegistration(uuid)
+        val app = scannerMap.findAppAwaitingRegistration(uuid)
         if (app == null) {
             Log.e(TAG, "$header: Awaiting registration app not found")
             unregisterScanner(scannerId)
@@ -568,7 +568,7 @@ constructor(
         }
         if (status != ScanCallback.NO_ERROR) {
             Log.e(TAG, "$header: Removing awaiting registration $app")
-            scannerMap.removeAwaitingRegistration(uuid)
+            scannerMap.removeAppAwaitingRegistration(uuid)
             if (app.type is ScannerApp.Type.Callback) {
                 callbackToApp(app.type.callback) { cb: IScannerCallback ->
                     cb.onError(ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED)
@@ -671,7 +671,7 @@ constructor(
         if (reportType == SCAN_RESULT_TYPE_TRUNCATED) {
             // We only support single client for truncated mode.
             val header = "onBatchScanReportsInternal():"
-            val app = scannerMap.getById(scannerId)
+            val app = scannerMap.findApp(scannerId)
             if (app == null) {
                 Log.e(TAG, "$header App not found for $scannerId")
                 return
@@ -714,7 +714,7 @@ constructor(
 
     // Check and deliver scan results for different scan clients.
     private fun deliverBatchScan(client: ScanClient, allResults: Set<ScanResult>) {
-        val app = scannerMap.getById(client.scannerId)
+        val app = scannerMap.findApp(client.scannerId)
         if (app == null) {
             Log.e(TAG, "deliverBatchScan(): App not found for ${client.scannerId}")
             return
@@ -781,7 +781,7 @@ constructor(
                 ", adv_state=${trackingInfo.advState}",
         )
 
-        val app = scannerMap.getById(scannerId)
+        val app = scannerMap.findApp(scannerId)
         if (app == null) {
             Log.e(TAG, "onTrackAdvFoundLost(): App not found for $scannerId")
             return
@@ -846,7 +846,7 @@ constructor(
     // callback from ScanManager for dispatch of errors apps.
     fun onScanManagerErrorCallback(scannerId: ScannerId, errorCode: Int) = enforceThread {
         val header = "onScanManagerErrorCallback():"
-        val app = scannerMap.getById(scannerId)
+        val app = scannerMap.findApp(scannerId)
         if (app == null) {
             Log.e(TAG, "$header App not found for $scannerId")
             return
@@ -918,7 +918,7 @@ constructor(
         hasPrivilegedPermission: Boolean,
     ) = enforceThread {
         if (!hasPrivilegedPermission) {
-            val appScanStats = scannerMap.getAppScanStatsByUid(source.uid)
+            val appScanStats = scannerMap.findAppScanStats(source.uid)
             if (appScanStats != null && appScanStats.isScanningTooFrequently()) {
                 Log.e(TAG, "registerAndStartScan(): $appScanStats is scanning too frequently")
                 callbackToApp(callback) { cb: IScannerCallback ->
@@ -961,7 +961,7 @@ constructor(
 
     fun unregisterScanner(callback: IScannerCallback) = enforceThread {
         Log.d(TAG, "unregisterScanner(callback=$callback)")
-        val app = scannerMap.getByCallback(callback)
+        val app = scannerMap.findApp(callback)
         if (app != null) {
             unregisterScanner(app.scannerId)
         }
@@ -970,7 +970,7 @@ constructor(
     fun unregisterScanner(scannerId: ScannerId) = enforceThread {
         Log.d(TAG, "unregisterScanner($scannerId)")
         scanManager.stopScan(scannerId)
-        scannerMap.remove(scannerId)
+        scannerMap.removeApp(scannerId)
         scanManager.unregisterScanner(scannerId)
     }
 
@@ -1078,7 +1078,7 @@ constructor(
         Log.d(TAG, "$header source=$source")
 
         // Don't start scan if `pendingIntent` is already in `scannerMap`
-        if (scannerMap.getByPendingIntent(pendingIntent) != null) {
+        if (scannerMap.findApp(pendingIntent) != null) {
             Log.d(TAG, "$header Scan already started for intent=$pendingIntent")
             return
         }
@@ -1133,7 +1133,7 @@ constructor(
     }
 
     fun flushPendingBatchResults(callback: IScannerCallback) = enforceThread {
-        val app = scannerMap.getByCallback(callback)
+        val app = scannerMap.findApp(callback)
         if (app != null) {
             flushPendingBatchResults(app.scannerId)
         }
@@ -1149,7 +1149,7 @@ constructor(
     }
 
     fun stopScan(callback: IScannerCallback) = enforceThread {
-        val app = scannerMap.getByCallback(callback)
+        val app = scannerMap.findApp(callback)
         if (app != null) {
             stopScan(app.scannerId)
         }
@@ -1161,13 +1161,13 @@ constructor(
             "stopScan($scannerId): regularScanQueueSize=${scanManager.regularScanQueue.size}" +
                 ", batchScanQueueSize=${scanManager.batchScanQueue.size}",
         )
-        val appScanStats = scannerMap.getAppScanStatsById(scannerId)
+        val appScanStats = scannerMap.findAppScanStats(scannerId)
         appScanStats?.recordScanStop(scannerId)
         scanManager.stopScan(scannerId)
     }
 
     fun stopScanForIntent(intent: PendingIntent): Unit = enforceThread {
-        val app = scannerMap.getByPendingIntent(intent)
+        val app = scannerMap.findApp(intent)
         if (app == null) {
             Log.e(TAG, "stopScanForIntent(intent=$intent): App not found")
             return
