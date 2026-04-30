@@ -576,7 +576,7 @@ static bool gatt_svc_read_cl_supp_feat_req(tCONN_ID conn_id) {
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_CLIENT_SUP_FEAT);
 
@@ -848,7 +848,7 @@ static bool read_sr_supported_feat_req(tCONN_ID conn_id,
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_SERVER_SUP_FEAT);
 
@@ -875,7 +875,7 @@ static bool read_sr_sirk_req(tCONN_ID conn_id,
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   param.service.uuid = bluetooth::Uuid::From16Bit(GATT_UUID_CSIS_SIRK);
 

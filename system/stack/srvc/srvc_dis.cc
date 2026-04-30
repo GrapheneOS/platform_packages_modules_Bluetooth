@@ -122,7 +122,7 @@ static bool dis_gatt_c_read_dis_req(tCONN_ID conn_id) {
 
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   while (dis_cb.dis_read_uuid_idx < (sizeof(dis_attr_uuid) / sizeof(dis_attr_uuid[0]))) {
     if (dis_uuid_to_attr(dis_attr_uuid[dis_cb.dis_read_uuid_idx]) & dis_cb.request_mask) {

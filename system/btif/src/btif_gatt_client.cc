@@ -474,7 +474,8 @@ void read_char_cb(uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16
 static BtStatus btif_gattc_read_char(int conn_id, uint16_t handle, int auth_req) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(&BTA_GATTC_ReadCharacteristic, static_cast<tCONN_ID>(conn_id),
-                                    handle, auth_req, read_char_cb, nullptr));
+                                    handle, static_cast<tGATT_AUTH_REQ>(auth_req), read_char_cb,
+                                    nullptr));
 }
 
 void read_using_char_uuid_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -497,8 +498,8 @@ static BtStatus btif_gattc_read_using_char_uuid(int conn_id, const Uuid& uuid, u
                                                 uint16_t e_handle, int auth_req) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(&BTA_GATTC_ReadUsingCharUuid, static_cast<tCONN_ID>(conn_id),
-                                    uuid, s_handle, e_handle, auth_req, read_using_char_uuid_cb,
-                                    nullptr));
+                                    uuid, s_handle, e_handle, static_cast<tGATT_AUTH_REQ>(auth_req),
+                                    read_using_char_uuid_cb, nullptr));
 }
 
 void read_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -518,7 +519,8 @@ void read_desc_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16
 static BtStatus btif_gattc_read_char_descr(int conn_id, uint16_t handle, int auth_req) {
   CHECK_BTGATT_INIT();
   return do_in_main_thread(BindOnce(&BTA_GATTC_ReadCharDescr, static_cast<tCONN_ID>(conn_id),
-                                    handle, auth_req, read_desc_cb, nullptr));
+                                    handle, static_cast<tGATT_AUTH_REQ>(auth_req), read_desc_cb,
+                                    nullptr));
 }
 
 void write_char_cb(tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -547,8 +549,8 @@ static BtStatus btif_gattc_write_char(int conn_id, uint16_t handle, int write_ty
   }
 
   return do_in_main_thread(BindOnce(&BTA_GATTC_WriteCharValue, static_cast<tCONN_ID>(conn_id),
-                                    handle, write_type, std::move(value), auth_req, write_char_cb,
-                                    nullptr));
+                                    handle, write_type, std::move(value),
+                                    static_cast<tGATT_AUTH_REQ>(auth_req), write_char_cb, nullptr));
 }
 
 void write_descr_cb(uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
@@ -577,7 +579,8 @@ static BtStatus btif_gattc_write_char_descr(int conn_id, uint16_t handle, int au
   }
 
   return do_in_main_thread(BindOnce(&BTA_GATTC_WriteCharDescr, static_cast<tCONN_ID>(conn_id),
-                                    handle, std::move(value), auth_req, write_descr_cb, nullptr));
+                                    handle, std::move(value), static_cast<tGATT_AUTH_REQ>(auth_req),
+                                    write_descr_cb, nullptr));
 }
 
 static BtStatus btif_gattc_execute_write(int conn_id, int execute) {

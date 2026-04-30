@@ -283,7 +283,7 @@ static bool send_cl_read_request(tGAP_CLCB& clcb) {
   param.service.uuid = Uuid::From16Bit(uuid);
   param.service.s_handle = 1;
   param.service.e_handle = 0xFFFF;
-  param.service.auth_req = 0;
+  param.service.auth_req = tGATT_AUTH_REQ::NONE;
 
   if (GATTC_Read(clcb.conn_id, GATT_READ_BY_TYPE, &param) == GATT_SUCCESS) {
     clcb.cl_op_uuid = uuid;

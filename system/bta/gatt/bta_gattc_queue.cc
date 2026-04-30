@@ -173,27 +173,27 @@ void BtaGattQueue::gatt_execute_next_op(tCONN_ID conn_id) {
     gatt_read_op_data* data = (gatt_read_op_data*)osi_malloc(sizeof(gatt_read_op_data));
     data->cb = op.read_cb;
     data->cb_data = op.read_cb_data;
-    BTA_GATTC_ReadCharacteristic(conn_id, op.handle, GATT_AUTH_REQ_NONE, gatt_read_op_finished,
+    BTA_GATTC_ReadCharacteristic(conn_id, op.handle, tGATT_AUTH_REQ::NONE, gatt_read_op_finished,
                                  data);
 
   } else if (op.type == GATT_READ_DESC) {
     gatt_read_op_data* data = (gatt_read_op_data*)osi_malloc(sizeof(gatt_read_op_data));
     data->cb = op.read_cb;
     data->cb_data = op.read_cb_data;
-    BTA_GATTC_ReadCharDescr(conn_id, op.handle, GATT_AUTH_REQ_NONE, gatt_read_op_finished, data);
+    BTA_GATTC_ReadCharDescr(conn_id, op.handle, tGATT_AUTH_REQ::NONE, gatt_read_op_finished, data);
 
   } else if (op.type == GATT_WRITE_CHAR) {
     gatt_write_op_data* data = (gatt_write_op_data*)osi_malloc(sizeof(gatt_write_op_data));
     data->cb = op.write_cb;
     data->cb_data = op.write_cb_data;
     BTA_GATTC_WriteCharValue(conn_id, op.handle, op.write_type, std::move(op.value),
-                             GATT_AUTH_REQ_NONE, gatt_write_op_finished, data);
+                             tGATT_AUTH_REQ::NONE, gatt_write_op_finished, data);
 
   } else if (op.type == GATT_WRITE_DESC) {
     gatt_write_op_data* data = (gatt_write_op_data*)osi_malloc(sizeof(gatt_write_op_data));
     data->cb = op.write_cb;
     data->cb_data = op.write_cb_data;
-    BTA_GATTC_WriteCharDescr(conn_id, op.handle, std::move(op.value), GATT_AUTH_REQ_NONE,
+    BTA_GATTC_WriteCharDescr(conn_id, op.handle, std::move(op.value), tGATT_AUTH_REQ::NONE,
                              gatt_write_op_finished, data);
   } else if (op.type == GATT_CONFIG_MTU) {
     gatt_configure_mtu_op_data* data =
@@ -208,7 +208,7 @@ void BtaGattQueue::gatt_execute_next_op(tCONN_ID conn_id) {
               (gatt_read_multi_op_data*)osi_malloc(sizeof(gatt_read_multi_op_data));
       data->cb = op.read_multi_cb;
       data->cb_data = op.read_cb_data;
-      BTA_GATTC_ReadMultiple(conn_id, op.handles, true, GATT_AUTH_REQ_NONE,
+      BTA_GATTC_ReadMultiple(conn_id, op.handles, true, tGATT_AUTH_REQ::NONE,
                              gatt_read_multi_op_finished, data);
     }
   }

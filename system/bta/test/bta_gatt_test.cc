@@ -121,7 +121,7 @@ protected:
                           .handle = 2,
                           .offset = 3,
                           .len = 4,  // length of value below
-                          .auth_req = GATT_AUTH_REQ_NONE,
+                          .auth_req = tGATT_AUTH_REQ::NONE,
                           .value = {10, 11, 12, 13},
                   },
   };

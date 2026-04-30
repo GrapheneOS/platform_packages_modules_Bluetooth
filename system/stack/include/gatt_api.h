@@ -476,12 +476,13 @@ typedef uint16_t tGATT_SVR_CHAR_CONFIG;
 
 /* authentication requirement
  */
-#define GATT_AUTH_REQ_NONE 0
-#define GATT_AUTH_REQ_NO_MITM 1 /* unauthenticated encryption */
-#define GATT_AUTH_REQ_MITM 2    /* authenticated encryption */
-#define GATT_AUTH_REQ_SIGNED_NO_MITM 3
-#define GATT_AUTH_REQ_SIGNED_MITM 4
-typedef uint8_t tGATT_AUTH_REQ;
+enum class tGATT_AUTH_REQ : uint8_t {
+  NONE = 0,
+  NO_MITM = 1, /* unauthenticated encryption */
+  MITM = 2,    /* authenticated encryption */
+  SIGNED_NO_MITM = 3,
+  SIGNED_MITM = 4,
+};
 
 /* Attribute Value structure
  */

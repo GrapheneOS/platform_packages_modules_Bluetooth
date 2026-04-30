@@ -220,7 +220,7 @@ public:
                  vendor_specific_characteristic.characteristicUuid_,
                  vendor_specific_characteristic.value_.size());
       BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                               vendor_specific_characteristic.value_, GATT_AUTH_REQ_NO_MITM,
+                               vendor_specific_characteristic.value_, tGATT_AUTH_REQ::NO_MITM,
                                GattWriteCallback, &gatt_write_callback_data_);
     }
   }
@@ -342,7 +342,7 @@ public:
         auto characteristic = tracker->FindCharacteristicByUuid(
                 vendor_specific_characteristic.characteristicUuid_);
         BTA_GATTC_ReadCharacteristic(
-                tracker->conn_id_, characteristic->value_handle, GATT_AUTH_REQ_NO_MITM,
+                tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
                 [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                    uint8_t* value, void* data) {
                   instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -360,7 +360,7 @@ public:
         return;
       }
       BTA_GATTC_ReadCharacteristic(
-              tracker->conn_id_, characteristic->value_handle, GATT_AUTH_REQ_NO_MITM,
+              tracker->conn_id_, characteristic->value_handle, tGATT_AUTH_REQ::NO_MITM,
               [](uint16_t conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                  uint8_t* value, void* data) {
                 instance->OnReadCharacteristicCallback(conn_id, status, handle, len, value, data);
@@ -518,7 +518,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
     SetTimeOutAlarm(tracker, kFirstSegmentRangingDataTimeoutMs, TimeoutType::FIRST_SEGMENT);
   }
 
@@ -535,7 +535,7 @@ public:
     value[1] = (uint8_t)(ranging_counter & 0xFF);
     value[2] = (uint8_t)((ranging_counter >> 8) & 0xFF);
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
     if (ranging_counter != tracker->latest_ranging_counter_) {
       GetRangingData(tracker->latest_ranging_counter_, tracker);
     }
@@ -551,7 +551,7 @@ public:
     tracker->handling_on_demand_data_ = false;
     std::vector<uint8_t> value{static_cast<uint8_t>(Opcode::ABORT_OPERATION)};
     BTA_GATTC_WriteCharValue(tracker->conn_id_, characteristic->value_handle, GATT_WRITE_NO_RSP,
-                             value, GATT_AUTH_REQ_NO_MITM, GattWriteCallback, nullptr);
+                             value, tGATT_AUTH_REQ::NO_MITM, GattWriteCallback, nullptr);
   }
 
   void GattWriteCallbackForVendorSpecificData(tCONN_ID conn_id, tGATT_STATUS status,
@@ -652,7 +652,7 @@ public:
       UINT16_TO_STREAM(value_ptr, GATT_CHAR_CLIENT_CONFIG_INDICTION);
     }
     BTA_GATTC_WriteCharDescr(
-            tracker->conn_id_, ccc_handle, value, GATT_AUTH_REQ_NONE,
+            tracker->conn_id_, ccc_handle, value, tGATT_AUTH_REQ::NONE,
             [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                const uint8_t* value, void* data) {
               if (instance) {
@@ -685,7 +685,7 @@ public:
 
     std::vector<uint8_t> ccc_none(2, 0);
     BTA_GATTC_WriteCharDescr(
-            tracker->conn_id_, ccc_handle, ccc_none, GATT_AUTH_REQ_NONE,
+            tracker->conn_id_, ccc_handle, ccc_none, tGATT_AUTH_REQ::NONE,
             [](tCONN_ID conn_id, tGATT_STATUS status, uint16_t handle, uint16_t len,
                const uint8_t* value, void* data) {
               if (instance) {

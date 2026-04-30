@@ -416,7 +416,7 @@ tGATT_STATUS GATTS_HandleValueIndication(tCONN_ID conn_id, uint16_t attr_handle,
   indication.handle = attr_handle;
   indication.len = val_len;
   memcpy(indication.value, p_val, val_len);
-  indication.auth_req = GATT_AUTH_REQ_NONE;
+  indication.auth_req = tGATT_AUTH_REQ::NONE;
 
   uint16_t* indicate_handle_p = NULL;
   uint16_t cid;
@@ -519,7 +519,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
       p_gatt_notif->len = val_len;
       std::copy(p_val, p_val + val_len, p_gatt_notif->value);
 
-      notif.auth_req = GATT_AUTH_REQ_NONE;
+      notif.auth_req = tGATT_AUTH_REQ::NONE;
 
       cached_tcb_idx = tcb_idx;
       return GATT_SUCCESS;
@@ -534,7 +534,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
       p_gatt_notif->len = val_len;
       std::copy(p_val, p_val + val_len, p_gatt_notif->value);
 
-      notif.auth_req = GATT_AUTH_REQ_NONE;
+      notif.auth_req = tGATT_AUTH_REQ::NONE;
 
       return GATTS_HandleMultipleValueNotification(p_tcb, gatt_notif_vector);
     }
@@ -547,7 +547,7 @@ tGATT_STATUS GATTS_HandleValueNotification(tCONN_ID conn_id, uint16_t attr_handl
   notif.handle = attr_handle;
   notif.len = val_len;
   memcpy(notif.value, p_val, val_len);
-  notif.auth_req = GATT_AUTH_REQ_NONE;
+  notif.auth_req = tGATT_AUTH_REQ::NONE;
 
   tGATT_STATUS cmd_sent;
   tGATT_SR_MSG gatt_sr_msg;

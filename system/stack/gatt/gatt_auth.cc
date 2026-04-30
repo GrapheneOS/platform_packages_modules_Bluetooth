@@ -278,15 +278,15 @@ static tGATT_SEC_ACTION gatt_determine_sec_act(tGATT_CLCB* p_clcb) {
   bool is_key_mitm = false;
   uint8_t key_type;
 
-  if (auth_req == GATT_AUTH_REQ_NONE) {
+  if (auth_req == tGATT_AUTH_REQ::NONE) {
     return act;
   }
 
-  tBTM_BLE_SEC_REQ_ACT sec_act =
-          get_security_client_interface().BTM_BleLinkSecCheck(p_tcb->peer_bda, auth_req);
+  tBTM_BLE_SEC_REQ_ACT sec_act = get_security_client_interface().BTM_BleLinkSecCheck(
+          p_tcb->peer_bda, static_cast<tBTM_LE_AUTH_REQ>(auth_req));
 
   /* if a encryption is pending, need to wait */
-  if (sec_act == BTM_BLE_SEC_REQ_ACT_DISCARD && auth_req != GATT_AUTH_REQ_NONE) {
+  if (sec_act == BTM_BLE_SEC_REQ_ACT_DISCARD && auth_req != tGATT_AUTH_REQ::NONE) {
     return GATT_SEC_ENC_PENDING;
   }
 
@@ -298,15 +298,15 @@ static tGATT_SEC_ACTION gatt_determine_sec_act(tGATT_CLCB* p_clcb) {
 
   /* first check link key upgrade required or not */
   switch (auth_req) {
-    case GATT_AUTH_REQ_MITM:
-    case GATT_AUTH_REQ_SIGNED_MITM:
+    case tGATT_AUTH_REQ::MITM:
+    case tGATT_AUTH_REQ::SIGNED_MITM:
       if (!is_key_mitm) {
         act = GATT_SEC_ENCRYPT_MITM;
       }
       break;
 
-    case GATT_AUTH_REQ_NO_MITM:
-    case GATT_AUTH_REQ_SIGNED_NO_MITM:
+    case tGATT_AUTH_REQ::NO_MITM:
+    case tGATT_AUTH_REQ::SIGNED_NO_MITM:
       if (!is_link_key_known) {
         act = GATT_SEC_ENCRYPT_NO_MITM;
       }
@@ -325,8 +325,8 @@ static tGATT_SEC_ACTION gatt_determine_sec_act(tGATT_CLCB* p_clcb) {
       if (!is_link_encrypted) {
         get_security_client_interface().BTM_BleGetEncKeyType(p_tcb->peer_bda, &key_type);
 
-        if ((key_type & BTM_LE_KEY_LCSRK) && ((auth_req == GATT_AUTH_REQ_SIGNED_NO_MITM) ||
-                                              (auth_req == GATT_AUTH_REQ_SIGNED_MITM))) {
+        if ((key_type & BTM_LE_KEY_LCSRK) && ((auth_req == tGATT_AUTH_REQ::SIGNED_NO_MITM) ||
+                                              (auth_req == tGATT_AUTH_REQ::SIGNED_MITM))) {
           act = GATT_SEC_SIGN_DATA;
         } else {
           act = GATT_SEC_ENCRYPT;

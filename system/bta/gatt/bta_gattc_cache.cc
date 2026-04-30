@@ -243,7 +243,7 @@ static void bta_gattc_explore_next_service(tCONN_ID conn_id, tBTA_GATTC_SERV* p_
 
     if (p_srvc_cb->read_multiple_not_supported || descriptors.size() == 1) {
       tGATT_READ_PARAM read_param{
-              .by_handle = {.auth_req = GATT_AUTH_REQ_NONE, .handle = descriptors.front()}};
+              .by_handle = {.auth_req = tGATT_AUTH_REQ::NONE, .handle = descriptors.front()}};
       if (GATTC_Read(conn_id, GATT_READ_BY_HANDLE, &read_param) != GATT_SUCCESS) {
         log::warn("Unable to read GATT client conn_id:{}", conn_id);
       }
@@ -261,7 +261,7 @@ static void bta_gattc_explore_next_service(tCONN_ID conn_id, tBTA_GATTC_SERV* p_
     memset(&read_param, 0, sizeof(tGATT_READ_PARAM));
 
     read_param.read_multiple.num_handles = num_handles;
-    read_param.read_multiple.auth_req = GATT_AUTH_REQ_NONE;
+    read_param.read_multiple.auth_req = tGATT_AUTH_REQ::NONE;
     memcpy(&read_param.read_multiple.handles, descriptors.data(), sizeof(uint16_t) * num_handles);
     if (GATTC_Read(conn_id, GATT_READ_MULTIPLE, &read_param) != GATT_SUCCESS) {
       log::warn("Unable to read GATT client conn_id:{}", conn_id);
@@ -599,7 +599,7 @@ bool bta_gattc_read_db_hash(tBTA_GATTC_CLCB* p_clcb, bool is_svc_chg) {
   read_param.char_type.s_handle = 0x0001;
   read_param.char_type.e_handle = 0xFFFF;
   read_param.char_type.uuid = Uuid::From16Bit(GATT_UUID_DATABASE_HASH);
-  read_param.char_type.auth_req = GATT_AUTH_REQ_NONE;
+  read_param.char_type.auth_req = tGATT_AUTH_REQ::NONE;
   tGATT_STATUS status = GATTC_Read(p_clcb->bta_conn_id, GATT_READ_BY_TYPE, &read_param);
 
   if (status != GATT_SUCCESS) {

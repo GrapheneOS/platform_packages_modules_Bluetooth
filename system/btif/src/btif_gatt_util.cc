@@ -25,7 +25,7 @@
  * BTIF -> BTA conversion functions
  ******************************************************************************/
 void btif_to_bta_response(tGATTS_RSP* p_dest, btgatt_response_t* p_src) {
-  p_dest->attr_value.auth_req = p_src->attr_value.auth_req;
+  p_dest->attr_value.auth_req = static_cast<tGATT_AUTH_REQ>(p_src->attr_value.auth_req);
   p_dest->attr_value.handle = p_src->attr_value.handle;
   p_dest->attr_value.len = std::min<uint16_t>(p_src->attr_value.len, GATT_MAX_ATTR_LEN);
   p_dest->attr_value.offset = p_src->attr_value.offset;
