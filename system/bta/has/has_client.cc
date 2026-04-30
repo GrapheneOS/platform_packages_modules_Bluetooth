@@ -1682,8 +1682,9 @@ private:
     auto device_iter =
             std::find_if(devices_.begin(), devices_.end(), HasDevice::MatchConnId(conn_id));
     if (device_iter != devices_.end()) {
+      auto addr = device_iter->addr;
       DoDisconnectCleanUp(*device_iter);
-      devices_.erase(device_iter);
+      callbacks_->OnConnectionState(ConnectionState::DISCONNECTED, addr);
     }
     BTA_GATTC_Close(conn_id);
   }

@@ -35,6 +35,7 @@
 #include "bta_csis_api.h"
 #include "bta_gatt_queue_mock.h"
 #include "bta_has_api.h"
+#include "btif_status.h"
 #include "btif_storage_mock.h"
 #include "btm_api_mock.h"
 #include "gatt/database_builder.h"
@@ -44,6 +45,7 @@
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/btm_status.h"
+#include "stack/include/main_thread.h"
 #include "stack/mock/mock_stack_btm_interface.h"
 #include "stack/mock/mock_stack_security_client_interface.h"
 #include "test/common/mock_functions.h"
@@ -83,6 +85,47 @@ using ::testing::SaveArg;
 using ::testing::Sequence;
 using ::testing::SetArgPointee;
 using ::testing::WithArg;
+
+std::atomic<int> num_async_tasks;
+bluetooth::common::MessageLoopThread message_loop_thread(
+        "test message loop", bluetooth::os::Thread::Priority::REAL_TIME);
+
+BtStatus do_in_main_thread(base::OnceClosure task) {
+  // Wrap the task with task counter so we could later know if there are
+  // any callbacks scheduled and we should wait before performing some actions
+  if (!message_loop_thread.DoInThread(base::BindOnce(
+              [](base::OnceClosure task, std::atomic<int>& num_async_tasks) {
+                std::move(task).Run();
+                num_async_tasks--;
+              },
+              std::move(task), std::ref(num_async_tasks)))) {
+    log::error("failed to post task to task runner!");
+    return BtifStatus(FAIL);
+  }
+  num_async_tasks++;
+  return BtifStatus();
+}
+
+static void init_message_loop_thread() {
+  num_async_tasks = 0;
+  message_loop_thread.StartUp();
+  if (!message_loop_thread.IsRunning()) {
+    FAIL() << "unable to create message loop thread.";
+  }
+
+  if (!message_loop_thread.EnableRealTimeScheduling()) {
+    log::error("Unable to set real time scheduling");
+  }
+}
+
+static void cleanup_message_loop_thread() { message_loop_thread.ShutDown(); }
+
+void SyncOnMainLoop() {
+  // Wait for the main loop to flush
+  // WARNING: Not tested with Timers pushing periodic tasks to the main loop
+  while (num_async_tasks > 0) {
+  }
+}
 
 static RawAddress GetTestAddress(uint8_t index) {
   EXPECT_LT(index, UINT8_MAX);
@@ -629,6 +672,7 @@ protected:
     bluetooth::storage::SetMockBtifStorageInterface(&btif_storage_interface_);
     gatt::SetMockBtaGattInterface(&gatt_interface);
     gatt::SetMockBtaGattQueue(&gatt_queue);
+    init_message_loop_thread();
 
     set_security_client_interface(mock_btm_security_);
 
@@ -731,6 +775,7 @@ protected:
 
     current_peer_active_preset_idx_.clear();
     current_peer_features_val_.clear();
+    cleanup_message_loop_thread();
   }
 
   void TestAppRegister(void) {
@@ -1426,6 +1471,78 @@ TEST_F(HasClientTest, test_load_from_storage_and_connect) {
     }
     ASSERT_EQ(preset->GetName(), info.preset_name);
   }
+}
+
+TEST_F(HasClientTest, test_load_from_storage_and_connect_fail_write_ccc_device_disconnected) {
+  const RawAddress test_address = GetTestAddress(1);
+  SetSampleDatabaseHasPresetsNtf(test_address, kFeatureBitDynamicPresets);
+  SetEncryptionResult(test_address, true);
+
+  std::set<HasPreset, HasPreset::ComparatorDesc> has_presets = {{
+          HasPreset(5, HasPreset::kPropertyAvailable | HasPreset::kPropertyWritable,
+                    "YourWritablePreset5"),
+          HasPreset(55, HasPreset::kPropertyAvailable, "YourPreset55"),
+  }};
+
+  /* Load persistent storage data */
+  ON_CALL(btif_storage_interface_, GetLeaudioHasPresets(test_address, _, _))
+          .WillByDefault([&has_presets](const RawAddress& address,
+                                        std::vector<uint8_t>& presets_bin, uint8_t& active_preset) {
+            /* Generate presets binary to be used instead the attribute values */
+            HasDevice device(address, 0);
+            device.has_presets = has_presets;
+            active_preset = 55;
+
+            if (device.SerializePresets(presets_bin)) {
+              return true;
+            }
+
+            return false;
+          });
+
+  EXPECT_CALL(gatt_interface, RegisterForNotifications(app_id, _, _))
+          .Times(1      // preset control point
+                 + 1    // active preset
+                 + 1);  // features
+
+  EXPECT_CALL(callbacks,
+              OnDeviceAvailable(test_address, kFeatureBitWritablePresets |
+                                                      kFeatureBitPresetSynchronizationSupported |
+                                                      kFeatureBitHearingAidTypeBanded));
+
+  std::vector<PresetInfo> loaded_preset_details;
+  EXPECT_CALL(callbacks, OnPresetInfo(std::variant<RawAddress, int>(test_address),
+                                      PresetInfoReason::ALL_PRESET_INFO, _))
+          .WillOnce(SaveArg<2>(&loaded_preset_details));
+
+  EXPECT_CALL(callbacks, OnActivePresetSelected(test_address, 55));
+
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::CONNECTED, test_address));
+
+  /* Expect no read or write operations when loading from storage */
+  EXPECT_CALL(gatt_queue, ReadCharacteristic(1, _, _, _)).Times(0);
+  EXPECT_CALL(gatt_queue, WriteDescriptor(1, _, _, _, _, _)).Times(AtLeast(1));
+
+  EXPECT_CALL(callbacks, OnConnectionState(ConnectionState::DISCONNECTED, test_address));
+
+  /* Fail WriteDescriptor operations */
+  ON_CALL(gatt_queue, WriteDescriptor(_, _, _, _, _, _))
+          .WillByDefault(Invoke([](uint16_t conn_id, uint16_t handle, std::vector<uint8_t> value,
+                                   tGATT_WRITE_TYPE /*write_type*/, GATT_WRITE_OP_CB cb,
+                                   void* cb_data) -> void {
+            do_in_main_thread(base::BindOnce(
+                    [](GATT_WRITE_OP_CB cb, uint16_t conn_id, uint16_t handle,
+                       std::vector<uint8_t> value, void* cb_data) {
+                      cb(conn_id, GATT_ERROR, handle, value.size(), value.data(), cb_data);
+                    },
+                    cb, conn_id, handle, std::move(value), cb_data));
+          }));
+
+  TestAddFromStorage(test_address,
+                     kFeatureBitWritablePresets | kFeatureBitPresetSynchronizationSupported |
+                             kFeatureBitHearingAidTypeBanded,
+                     true);
+  SyncOnMainLoop();
 }
 
 TEST_F(HasClientTest, test_load_from_storage) {

@@ -1444,6 +1444,7 @@ cc_test {
         "libbt-common",
         "libbt-stack-mock",
         "libchrome",
+        "libevent",
         "libgmock",
         "libosi_stub",
         "server_configurable_flags",
