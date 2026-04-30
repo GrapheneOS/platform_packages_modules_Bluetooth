@@ -222,17 +222,6 @@ flag {
     }
 }
 
-
-flag {
-    name: "remove_bond_caller_info"
-    namespace: "bluetooth"
-    description: "Remove bond caller information when bonding is concluded"
-    bug: "492665910"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
 flag {
     name: "check_bond_before_repairing"
     namespace: "bluetooth"
