@@ -362,9 +362,5 @@ class PeriodicScanManager {
         }
 }
 
-fun PeriodicScanManager.dispatch(block: PeriodicScanManager.() -> Unit) = scanController.post {
-    block()
-}
-
 private inline fun <T> PeriodicScanManager.enforceThread(block: () -> T): T =
     scanController.enforceThread(block)

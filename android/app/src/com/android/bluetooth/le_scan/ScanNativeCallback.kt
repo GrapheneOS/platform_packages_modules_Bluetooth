@@ -41,7 +41,7 @@ class ScanNativeCallback(
         periodicAdvInt: Int,
         advData: ByteArray,
         originalAddress: String,
-    ) = scanController.dispatch {
+    ) = scanController.post {
         onScanResult(
             eventType,
             addressType,
@@ -58,7 +58,7 @@ class ScanNativeCallback(
     }
 
     fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) =
-        scanController.dispatch {
+        scanController.post {
             onScannerRegistered(status, ScannerId(scannerId), UUID(uuidMsb, uuidLsb))
         }
 
@@ -121,12 +121,12 @@ class ScanNativeCallback(
             "onBatchScanReports(): status=$status, scannerId=$scannerId, reportType=$reportType," +
                 " reportType=$reportType",
         )
-        scanController.dispatch {
+        scanController.post {
             onBatchScanReports(status, ScannerId(scannerId), reportType, numRecords, recordData)
         }
     }
 
-    fun onBatchScanThresholdCrossed(scannerId: Int) = scanController.dispatch {
+    fun onBatchScanThresholdCrossed(scannerId: Int) = scanController.post {
         onBatchScanThresholdCrossed(ScannerId(scannerId))
     }
 
@@ -161,7 +161,7 @@ class ScanNativeCallback(
             timeStamp,
         )
 
-    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = scanController.dispatch {
+    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = scanController.post {
         onTrackAdvFoundLost(trackingInfo)
     }
 
@@ -170,15 +170,15 @@ class ScanNativeCallback(
     }
 
     fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) =
-        scanController.dispatch {
+        scanController.post {
             onMsftAdvMonitorAdd(filter_index, monitor_handle, status)
         }
 
-    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = scanController.dispatch {
+    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = scanController.post {
         onMsftAdvMonitorRemove(filter_index, status)
     }
 
-    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = scanController.dispatch {
+    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = scanController.post {
         onMsftAdvMonitorEnable(enable, status)
     }
 }

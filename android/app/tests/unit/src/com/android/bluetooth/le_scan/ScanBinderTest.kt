@@ -116,11 +116,12 @@ class ScanBinderTest {
             .whenever(permissionManager)
             .checkPermissionForDataDeliveryFromDataSource(eq(ACCESS_FINE_LOCATION), any(), any())
         doAnswer { invocation ->
-                (invocation.getArgument(0) as Runnable).run()
+                val block = invocation.getArgument<ScanController.() -> Unit>(0)
+                scanController.block()
                 null
             }
             .whenever(scanController)
-            .post(any())
+            .post(any<ScanController.() -> Unit>())
         doAnswer { invocation ->
                 val supplier = invocation.getArgument<Supplier<*>>(0)
                 supplier.get()

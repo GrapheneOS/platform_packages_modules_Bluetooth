@@ -149,8 +149,9 @@ constructor(
             ?: PeriodicScanManager(adapterService, this, periodicScanNativeInterface)
 
     @Volatile private var isAvailable = true
-    @Volatile internal var isTestModeEnabled = false
     @Volatile private var isMsftAdvMonitorEnabled = false
+
+    @Volatile internal var isTestModeEnabled = false
     private var testModeHandler: Handler? = null
 
     init {
@@ -1221,14 +1222,16 @@ constructor(
         return handler.looper.isCurrentThread
     }
 
-    fun post(r: Runnable) {
+    fun post(runnable: Runnable) = post { runnable.run() } // Helper function for Java callers
+
+    fun post(block: ScanController.() -> Unit) {
         enforceThreadIsNotUsed()
 
         if (!isAvailable) return
 
         val posted = handler.post {
             if (isAvailable) {
-                r.run()
+                block()
             }
         }
         if (!posted) {
@@ -1318,8 +1321,6 @@ constructor(
         private const val ET_LEGACY_MASK = 0x10
     }
 }
-
-fun ScanController.dispatch(block: ScanController.() -> Unit) = post { block() }
 
 internal inline fun <T> ScanController.enforceThread(block: () -> T): T {
     enforceThread()
