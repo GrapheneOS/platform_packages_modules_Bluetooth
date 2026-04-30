@@ -516,3 +516,13 @@ flag {
     description: "LE audio Auracast entrypoints feature"
     bug: "507049968"
 }
+
+flag {
+    name: "leaudio_use_nonzero_sdu_interval"
+    namespace: "bluetooth"
+    description: "Send a non-reserved sdu_interval value for HCI_LE_Set_CIG_Parameters command"
+    bug: "508055931"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
