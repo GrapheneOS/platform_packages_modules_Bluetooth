@@ -590,7 +590,7 @@ public class BluetoothOppObexClientSession implements BluetoothOppObexSession {
         public void shutdown() {
             synchronized (this) {
                 if (mWaitingForRemote) {
-                    Log.v(TAG, "Interrupted when waitingForRemote");
+                    Log.d(TAG, "Interrupted when waitingForRemote");
                     try {
                         mTransport.close();
                     } catch (IOException e) {

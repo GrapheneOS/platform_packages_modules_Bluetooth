@@ -123,7 +123,7 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
             onTimeout();
         }
 
-        Log.v(TAG, "BluetoothIncomingFileConfirmActivity: Got uri:" + mUri);
+        Log.d(TAG, "BluetoothIncomingFileConfirmActivity: Got uri:" + mUri);
 
         mReceiver =
                 new BroadcastReceiver() {
@@ -187,7 +187,7 @@ public class BluetoothOppIncomingFileConfirmActivity extends AlertActivity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            Log.d(TAG, "onKeyDown() called; Key: back key");
+            Log.v(TAG, "onKeyDown() called; Key: back key");
             finish();
             return true;
         }

@@ -351,7 +351,7 @@ public class BluetoothOppTransferHistory extends Activity
     private void updateNotificationWhenBtDisabled() {
         BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
         if (!adapter.isEnabled()) {
-            Log.v(TAG, "Bluetooth is not enabled, update notification manually.");
+            Log.d(TAG, "Bluetooth is not enabled, update notification manually.");
             mNotifier.updateNotification();
         }
     }

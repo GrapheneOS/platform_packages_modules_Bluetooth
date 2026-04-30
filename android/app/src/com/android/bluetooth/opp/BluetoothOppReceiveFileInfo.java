@@ -117,7 +117,7 @@ public class BluetoothOppReceiveFileInfo {
         }
 
         if (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-            Log.d(Constants.TAG, "Receive File aborted - no external storage");
+            Log.w(Constants.TAG, "Receive File aborted - no external storage");
             return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_NO_SDCARD);
         }
 

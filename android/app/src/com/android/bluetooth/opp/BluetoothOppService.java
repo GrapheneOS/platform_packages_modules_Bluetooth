@@ -261,7 +261,7 @@ public class BluetoothOppService extends ProfileService
         if (mListenStarted || !getAdapterService().isEnabled()) {
             return;
         }
-        Log.v(TAG, "Starting RfcommListener");
+        Log.d(TAG, "Starting RfcommListener");
         mHandler.sendMessage(mHandler.obtainMessage(START_LISTENER));
         mListenStarted = true;
     }

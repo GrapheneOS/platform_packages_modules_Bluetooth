@@ -106,7 +106,7 @@ public class BluetoothOppBatch {
         mStatus = Constants.BATCH_STATUS_PENDING;
         mShares.add(info);
 
-        Log.v(TAG, "New Batch created for info " + info.mId);
+        Log.d(TAG, "New Batch created for info " + info.mId);
     }
 
     /** Add one share into the batch. */
@@ -126,7 +126,7 @@ public class BluetoothOppBatch {
      * 3) update ContentProvider for these canceled transfer
      */
     public void cancelBatch() {
-        Log.v(TAG, "batch " + this.mId + " is canceled");
+        Log.d(TAG, "batch " + this.mId + " is canceled");
 
         if (mListener != null) {
             mListener.onBatchCanceled();
