@@ -169,9 +169,7 @@ constructor(
                 val action = intent.action
                 if (LocationManager.MODE_CHANGED_ACTION == action) {
                     val locationEnabled = locationManager.isLocationEnabled
-                    scanController.doOnScanThread {
-                        if (locationEnabled) resumeScans() else suspendScans()
-                    }
+                    scanController.post { if (locationEnabled) resumeScans() else suspendScans() }
                 }
             }
         }
@@ -214,7 +212,7 @@ constructor(
                         Log.d(TAG, "Awakened up at=$time (${elapsed}ms)")
                         val isActionRefreshBatchedScan =
                             intent.action == ACTION_REFRESH_BATCHED_SCAN
-                        scanController.doOnScanThread {
+                        scanController.post {
                             if (isActionRefreshBatchedScan && batchClients.isNotEmpty()) {
                                 // Note this actually flushes all pending batch data.
                                 flushBatchScanResults(batchClients.iterator().next())
@@ -225,7 +223,7 @@ constructor(
             batchAlarmReceiver.set(receiver)
             adapterService.registerReceiver(receiver, filter)
         }
-        scanController.doOnScanThread {
+        scanController.post {
             AppScanStats.setScreenState(screenOn)
             scanRadioStats.setScreenState(screenOn)
         }
@@ -1621,7 +1619,7 @@ constructor(
 
     private fun getUidImportanceListener(): ActivityManager.OnUidImportanceListener {
         return ActivityManager.OnUidImportanceListener { uid, importance ->
-            scanController.doOnScanThread {
+            scanController.post {
                 if (scanController.getScannerMap().getAppScanStatsByUid(uid) != null) {
                     onImportanceChange(UidImportance(uid, importance))
                 }

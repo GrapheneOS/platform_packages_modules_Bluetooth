@@ -358,7 +358,7 @@ class PeriodicScanManager {
 
     private fun syncDeathRecipient(callback: IPeriodicAdvertisingCallback) =
         ActionOnDeathRecipient(TAG, "Unregistering advertising set for $callback") {
-            scanController.doOnScanThread { stopSync(callback) }
+            scanController.post { stopSync(callback) }
         }
 }
 

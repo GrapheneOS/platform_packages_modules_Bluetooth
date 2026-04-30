@@ -95,7 +95,7 @@ constructor(
 
     private val scanIntentCancelListener = PendingIntent.CancelListener { intent ->
         Log.d(TAG, "onCanceled(): Scanning PendingIntent canceled")
-        doOnScanThread { stopScanForIntent(intent) }
+        post { stopScanForIntent(intent) }
     }
 
     private val filterIndexToMsftAdvMonitorMap = mutableMapOf<Int, Int>()
@@ -583,7 +583,7 @@ constructor(
         // If app is callback based, set up a death recipient and start scan.
         // Otherwise, if PendingIntent based, start the scan directly.
         if (app.type is ScannerApp.Type.Callback) {
-            app.type.linkToDeath(app.toString()) { doOnScanThread { onDeadScanClient(scannerId) } }
+            app.type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
             if (app.isInternal) {
                 startScanInternal(app)
             } else {
@@ -1226,7 +1226,9 @@ constructor(
         return handler.looper.isCurrentThread
     }
 
-    fun doOnScanThread(r: Runnable) {
+    fun doOnScanThread(r: Runnable) = post(r)
+
+    fun post(r: Runnable) {
         enforceThreadIsNotUsed()
 
         if (!isAvailable) return

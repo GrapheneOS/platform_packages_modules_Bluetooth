@@ -120,7 +120,7 @@ class ScanBinderTest {
                 null
             }
             .whenever(scanController)
-            .doOnScanThread(any())
+            .post(any())
         doAnswer { invocation ->
                 val supplier = invocation.getArgument<Supplier<*>>(0)
                 supplier.get()

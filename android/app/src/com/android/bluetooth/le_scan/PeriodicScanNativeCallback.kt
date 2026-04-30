@@ -66,4 +66,4 @@ class PeriodicScanNativeCallback(
 
 private inline fun PeriodicScanNativeCallback.dispatch(
     crossinline block: PeriodicScanManager.() -> Unit
-) = manager.scanController.doOnScanThread { manager.block() }
+) = manager.scanController.post { manager.block() }

@@ -180,5 +180,5 @@ class ScanNativeCallback(
 }
 
 private fun ScanNativeCallback.dispatch(block: ScanController.() -> Unit) {
-    scanController.doOnScanThread { scanController.block() }
+    scanController.post { scanController.block() }
 }

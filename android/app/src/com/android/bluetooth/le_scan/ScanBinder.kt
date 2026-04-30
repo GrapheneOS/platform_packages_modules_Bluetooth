@@ -382,4 +382,4 @@ private fun ScanBinder.getController(source: AttributionSource, method: String):
     return scanController
 }
 
-private fun ScanController.dispatch(block: ScanController.() -> Unit) = doOnScanThread { block() }
+private fun ScanController.dispatch(block: ScanController.() -> Unit) = post { block() }
