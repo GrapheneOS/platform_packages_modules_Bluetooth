@@ -265,7 +265,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 addScannerApp(
                     callback = matchingCallback,
                     filters = listOf(ScanFilter.Builder().setDeviceName("TestDevice").build()),
-                    scannerId = 1,
+                    scannerId = ScannerId(1),
                 ),
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
@@ -278,7 +278,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                     source = mock<AttributionSource>(),
                     callback = nonMatchingCallback,
                     filters = listOf(ScanFilter.Builder().setDeviceName("OtherDevice").build()),
-                    scannerId = 2, // Different from above
+                    scannerId = ScannerId(2), // Different from above
                 ),
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
@@ -505,7 +505,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
         val advtFilterOnFoundOnLostInfo =
             AdvtFilterOnFoundOnLostInfo(
-                scannerId = TEST_SCANNER_ID,
+                scannerId = TEST_SCANNER_ID.value,
                 advPacketLen = 1,
                 advPacket = ByteString.copyFrom(byteArrayOf(0x02)),
                 scanResponseLen = 3,
@@ -793,7 +793,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         callback: IScannerCallback = mock<IScannerCallback>(),
         settings: ScanSettings = createSettings(),
         filters: List<ScanFilter> = listOf(ScanFilter.Builder().build()),
-        scannerId: Int = TEST_SCANNER_ID,
+        scannerId: ScannerId = TEST_SCANNER_ID,
     ) =
         scanController
             .getScannerMap()
@@ -821,8 +821,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
         )
 
     companion object {
-        private const val INVALID_SCANNER_ID = 0
-        private const val TEST_SCANNER_ID = 1
+        private val INVALID_SCANNER_ID = ScannerId(0)
+        private val TEST_SCANNER_ID = ScannerId(1)
         private const val TEST_ADDRESS = "00:11:22:33:FF:EE"
 
         @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()

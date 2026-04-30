@@ -112,7 +112,7 @@ class ScannerMap(
         }
     }
 
-    fun remove(scannerId: Int) {
+    fun remove(scannerId: ScannerId) {
         val app = apps.find { it.scannerId == scannerId }
         if (app != null) {
             app.cleanup()
@@ -120,11 +120,11 @@ class ScannerMap(
         }
     }
 
-    fun getAppScanStatsByUid(uid: Int): AppScanStats? = appScanStatsMap[uid]
+    fun getAppScanStatsByUid(uid: Int) = appScanStatsMap[uid]
 
-    fun getAppScanStatsById(id: Int): AppScanStats? = getById(id)?.appScanStats
+    fun getAppScanStatsById(scannerId: ScannerId) = getById(scannerId)?.appScanStats
 
-    fun getById(id: Int) = findBy("ID=$id") { it.scannerId == id }
+    fun getById(scannerId: ScannerId) = findBy("scannerId=$scannerId") { it.scannerId == scannerId }
 
     fun getByCallback(callback: IScannerCallback) =
         findBy("callback=$callback") {

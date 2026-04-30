@@ -566,6 +566,15 @@ value class ResultType(val value: Int) {
 }
 
 @JvmInline
+value class ScannerId(val value: Int) {
+    override fun toString() = "ScannerId($value)"
+
+    companion object {
+        val UNSET = ScannerId(-1)
+    }
+}
+
+@JvmInline
 value class ScanMode(val value: Int) {
     override fun toString() =
         when (value) {

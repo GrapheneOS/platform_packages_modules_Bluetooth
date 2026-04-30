@@ -28,7 +28,7 @@ class ScanClient
 private constructor(
     val app: ScannerApp,
     val appUid: Int,
-    val scannerId: Int,
+    val scannerId: ScannerId,
     var settings: ScanSettings,
     val scanModeApp: Int,
     val filters: List<ScanFilter>,

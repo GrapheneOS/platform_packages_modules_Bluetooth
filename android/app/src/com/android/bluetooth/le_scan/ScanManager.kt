@@ -99,11 +99,11 @@ constructor(
     private val filterIndexStack = ArrayDeque<Int>()
 
     // Map of scannerId and Filter indices used by client.
-    private val clientFilterIndexMap = mutableMapOf<Int, ArrayDeque<Int>>()
+    private val clientFilterIndexMap = mutableMapOf<ScannerId, ArrayDeque<Int>>()
 
     // Keep track of the clients that uses ALL_PASS filters.
-    private val allPassRegularClients = mutableSetOf<Int>()
-    private val allPassBatchClients = mutableSetOf<Int>()
+    private val allPassRegularClients = mutableSetOf<ScannerId>()
+    private val allPassBatchClients = mutableSetOf<ScannerId>()
 
     // TODO(b/503452212): Delete on flag cleanup
     private val batchAlarmReceiver = AtomicReference<BroadcastReceiver>()
@@ -288,7 +288,7 @@ constructor(
 
     fun registerScanner(uuid: UUID) = nativeInterface.registerScanner(uuid)
 
-    fun unregisterScanner(scannerId: Int) = nativeInterface.unregisterScanner(scannerId)
+    fun unregisterScanner(scannerId: ScannerId) = nativeInterface.unregisterScanner(scannerId)
 
     fun getFullBatchScanQueue(): Set<ScanClient> {
         // TODO: split full batch scan clients and truncated batch clients so we don't need to
@@ -387,7 +387,7 @@ constructor(
         client.started = true
     }
 
-    fun stopScan(scannerId: Int) {
+    fun stopScan(scannerId: ScannerId) {
         val client =
             sequenceOf(batchClients, regularScanClients, suspendedScanClients).flatten().find {
                 it.scannerId == scannerId
@@ -993,10 +993,10 @@ constructor(
                     ", $client1m / $clientCoded",
             )
             nativeInterface.setScanParameters(
-                client1m?.scannerId ?: 0,
+                client1m?.scannerId ?: ScannerId(0),
                 scanInterval1m,
                 scanWindow1m,
-                clientCoded?.scannerId ?: 0,
+                clientCoded?.scannerId ?: ScannerId(0),
                 scanIntervalCoded,
                 scanWindowCoded,
                 scanPhyMask,
@@ -1131,8 +1131,8 @@ constructor(
         }
 
         var scanMode = -1
-        var fullScanScannerId = -1
-        var truncatedScanScannerId = -1
+        var fullScanScannerId = ScannerId.UNSET
+        var truncatedScanScannerId = ScannerId.UNSET
 
         val winner = getAggressiveClient(batchClients, use1mPhy = true, isBatch = true)
         if (winner != null) {
@@ -1283,11 +1283,11 @@ constructor(
     private fun flushBatchResults(client: ScanClient) {
         batchScanParams?.let {
             val fullScanScannerId = it.fullScanScannerId
-            if (fullScanScannerId != -1) {
+            if (fullScanScannerId != ScannerId.UNSET) {
                 nativeInterface.readScanReports(fullScanScannerId, SCAN_RESULT_TYPE_FULL)
             }
             val truncatedScanScannerId = it.truncatedScanScannerId
-            if (truncatedScanScannerId != -1) {
+            if (truncatedScanScannerId != ScannerId.UNSET) {
                 nativeInterface.readScanReports(truncatedScanScannerId, SCAN_RESULT_TYPE_TRUNCATED)
             }
         }
@@ -1378,7 +1378,7 @@ constructor(
         }
     }
 
-    private fun removeScanFilters(scannerId: Int) {
+    private fun removeScanFilters(scannerId: ScannerId) {
         val filterIndices = clientFilterIndexMap.remove(scannerId)
         if (filterIndices != null) {
             filterIndexStack.addAll(filterIndices)
@@ -1391,7 +1391,11 @@ constructor(
         removeFilterIfExists(allPassBatchClients, scannerId, ALL_PASS_FILTER_INDEX_BATCH_SCAN)
     }
 
-    private fun removeFilterIfExists(clients: MutableSet<Int>, scannerId: Int, filterIndex: Int) {
+    private fun removeFilterIfExists(
+        clients: MutableSet<ScannerId>,
+        scannerId: ScannerId,
+        filterIndex: Int,
+    ) {
         if (!clients.contains(scannerId)) {
             return
         }
@@ -1435,7 +1439,7 @@ constructor(
     }
 
     private fun configureFilterParameter(
-        scannerId: Int,
+        scannerId: ScannerId,
         client: ScanClient,
         featureSelection: Int,
         filterIndex: Int,
@@ -1455,7 +1459,7 @@ constructor(
         )
         val filtValue =
             FilterParams(
-                scannerId,
+                scannerId.value,
                 filterIndex,
                 featureSelection,
                 LIST_LOGIC_TYPE,

@@ -27,7 +27,9 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.le_scan.ScannerId
 import com.google.common.truth.Truth.assertThat
+import org.mockito.Mockito
 import org.mockito.Mockito.lenient
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -102,4 +104,31 @@ internal fun Context.mockPrivilegedPermission(granted: Boolean) {
     val res = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
     doReturn(res).whenever(this).checkPermission(eq(BLUETOOTH_PRIVILEGED), any(), any())
     doReturn(res).whenever(this).checkCallingOrSelfPermission(eq(BLUETOOTH_PRIVILEGED))
+}
+
+/**
+ * Workarounds to support equality matching of value classes in Mockito-Kotlin < 6.2.0.
+ * https://github.com/mockito/mockito-kotlin/issues/456
+ * https://github.com/mockito/mockito-kotlin/pull/569
+ */
+inline fun <Outer, reified Inner> eqValueClass(
+    expected: Outer,
+    crossinline access: (Outer) -> Inner,
+): Outer {
+    val assertion: (Any) -> Boolean = { actual ->
+        // Compare the unboxed actual value against the expected unboxed value
+        if (actual is Inner) {
+            access(expected) == actual
+        } else {
+            expected == actual
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    return org.mockito.kotlin.argWhere(assertion) as Outer? ?: expected
+}
+
+fun anyScannerId(): ScannerId {
+    Mockito.anyInt()
+    return ScannerId(0)
 }

@@ -105,16 +105,17 @@ class AppScanStatsTest {
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_OPPORTUNISTIC).build()
         val filters1 = listOf(ScanFilter.Builder().setDeviceName("TestName").build())
         appScanStats.appImportance = IMPORTANCE_FOREGROUND_SERVICE - 1
+        val scannerId1 = ScannerId(1)
         appScanStats.recordScanStart(
             settings = settings1,
             filters = filters1,
             isFilterScan = true,
             isCallbackScan = true,
-            scannerId = 1,
+            scannerId = scannerId1,
             attributionTag = "tag1",
         )
-        appScanStats.recordScanSuspend(1)
-        appScanStats.setScanTimeout(1)
+        appScanStats.recordScanSuspend(scannerId1)
+        appScanStats.setScanTimeout(scannerId1)
 
         // Scan 2: Completed, Batch, Low Power, PI, Normal Importance
         val settings2 =
@@ -122,62 +123,66 @@ class AppScanStatsTest {
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_POWER)
                 .setReportDelay(5000) // Makes it a batch scan
                 .build()
+        val scannerId2 = ScannerId(2)
         appScanStats.appImportance = IMPORTANCE_FOREGROUND_SERVICE
         appScanStats.recordScanStart(
             settings = settings2,
             filters = emptyList(),
             isFilterScan = false,
             isCallbackScan = false,
-            scannerId = 2,
+            scannerId = scannerId2,
             attributionTag = null,
         )
-        appScanStats.recordScanStop(2)
+        appScanStats.recordScanStop(scannerId2)
 
         // Scan 3: Ongoing, Active, AutoBatch, Balanced, CB, Low Importance
         val settings3 = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
+        val scannerId3 = ScannerId(3)
         appScanStats.appImportance = IMPORTANCE_FOREGROUND_SERVICE + 1
         appScanStats.recordScanStart(
             settings = settings3,
             filters = emptyList(),
             isFilterScan = false,
             isCallbackScan = true,
-            scannerId = 3,
+            scannerId = scannerId3,
             attributionTag = "tag3",
         )
-        appScanStats.setAutoBatchScan(3, true)
+        appScanStats.setAutoBatchScan(scannerId3, true)
 
         // Scan 4: Completed, Suspended/Resumed, Low Latency
         val settings4 =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        val scannerId4 = ScannerId(4)
         appScanStats.appImportance = IMPORTANCE_FOREGROUND_SERVICE + 1
         appScanStats.recordScanStart(
             settings = settings4,
             filters = emptyList(),
             isFilterScan = false,
             isCallbackScan = true,
-            scannerId = 4,
+            scannerId = scannerId4,
             attributionTag = "tag4",
         )
-        appScanStats.recordScanSuspend(4)
-        appScanStats.recordScanResume(4)
-        appScanStats.recordScanStop(4)
+        appScanStats.recordScanSuspend(scannerId4)
+        appScanStats.recordScanResume(scannerId4)
+        appScanStats.recordScanStop(scannerId4)
 
         // Scan 5: Ongoing, Ambient Discovery
         val settings5 =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY).build()
+        val scannerId5 = ScannerId(5)
         appScanStats.recordScanStart(
             settings = settings5,
             filters = emptyList(),
             isFilterScan = false,
             isCallbackScan = true,
-            scannerId = 5,
+            scannerId = scannerId5,
             attributionTag = "tag5",
         )
 
-        appScanStats.addResults(1, 50, true)
+        appScanStats.addResults(scannerId1, 50, true)
         AppScanStats.setScreenState(false)
-        appScanStats.addResults(2, 60, true)
-        appScanStats.addResults(1, 70, true)
+        appScanStats.addResults(scannerId2, 60, true)
+        appScanStats.addResults(scannerId1, 70, true)
         AppScanStats.setScreenState(true)
 
         appScanStats.dump(listOf(app1, app2))

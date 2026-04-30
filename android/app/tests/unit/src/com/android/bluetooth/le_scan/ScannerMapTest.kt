@@ -95,7 +95,7 @@ class ScannerMapTest {
         assertThat(scannerMap.getById(SCANNER_ID)?.name).isEqualTo(APP_NAME)
 
         val app2 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
-        val scannerId2 = SCANNER_ID + 1
+        val scannerId2 = ScannerId(2)
         app2.scannerId = scannerId2
 
         scannerMap.remove(SCANNER_ID)
@@ -145,6 +145,6 @@ class ScannerMapTest {
         private const val APP_NAME = "com.android.what.a.name"
         private const val UID = 12345
         private const val PID = 19435
-        private const val SCANNER_ID = 1
+        private val SCANNER_ID = ScannerId(1)
     }
 }

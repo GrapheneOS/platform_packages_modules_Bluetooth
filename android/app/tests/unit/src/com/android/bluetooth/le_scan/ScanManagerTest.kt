@@ -49,8 +49,10 @@ import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.mockSystemPropertyGet
 import com.android.bluetooth.Util
+import com.android.bluetooth.anyScannerId
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.btservice.DisplayListener
+import com.android.bluetooth.eqValueClass
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanMetricsReporter.Companion.convertScanMode
 import com.android.bluetooth.le_scan.ScanThrottler.Companion.ALLOWANCE_REFILL_WINDOW
@@ -139,7 +141,7 @@ class ScanManagerTest {
     private lateinit var inOrder: InOrder
 
     private var scanReportDelay = 0L
-    private var scannerId = 0
+    private var scannerIdCounter = 0
 
     @Before
     fun setUp() {
@@ -196,7 +198,7 @@ class ScanManagerTest {
         doReturn(context.packageName).whenever(adapterService).packageName
         adapterService.mockPrivilegedPermission(granted = false)
 
-        scannerId = 0
+        scannerIdCounter = 0
         looper = TestLooper()
         scanManager =
             ScanManager(
@@ -241,7 +243,7 @@ class ScanManagerTest {
         val isFiltered = false
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn off screen
             setScreenOffAndAdvanceTime()
@@ -293,7 +295,7 @@ class ScanManagerTest {
         val isEmptyFilter = true
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
             // Turn off screen
@@ -314,7 +316,7 @@ class ScanManagerTest {
         val isFiltered = false
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
             // Turn on screen
@@ -335,7 +337,7 @@ class ScanManagerTest {
         val isFiltered = true
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
             // Turn on screen
@@ -430,7 +432,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_OPPORTUNISTIC
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -470,7 +472,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -516,7 +518,7 @@ class ScanManagerTest {
 
         // Put a timeout runnable in the map to emulate the scan being started already
         val fakeTimeoutRunnable = Runnable {}
-        scanManager.scanTimeoutRunnables!![client] = fakeTimeoutRunnable
+        scanManager.scanTimeoutRunnables[client] = fakeTimeoutRunnable
         scanManager.handler.postDelayed(
             fakeTimeoutRunnable,
             DEFAULT_SCAN_TIMEOUT.dividedBy(2).toMillis(),
@@ -556,7 +558,7 @@ class ScanManagerTest {
             )
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -715,7 +717,7 @@ class ScanManagerTest {
 
     @Test
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
-    fun testScanAllowance__appImportanceChange_recordUsage(@TestParameter isBatch: Boolean) {
+    fun testScanAllowance_appImportanceChange_recordUsage(@TestParameter isBatch: Boolean) {
         mockSystemPropertyGet(
             ScanUtil.SCAN_ALLOWANCE_SECONDS_PROPERTY,
             6.minutes.inWholeSeconds.toInt(),
@@ -853,7 +855,7 @@ class ScanManagerTest {
 
         // Put a record usage runnable in the map to emulate the scan being started already
         val fakeStepDownRunnable = Runnable {}
-        scanManager.scanThrottler.recordUsageRunnables!![client] = fakeStepDownRunnable
+        scanManager.scanThrottler.recordUsageRunnables[client] = fakeStepDownRunnable
         scanManager.handler.postDelayed(
             fakeStepDownRunnable,
             (convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode) / 2)
@@ -940,7 +942,7 @@ class ScanManagerTest {
         var scannerCount = 0
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -980,7 +982,7 @@ class ScanManagerTest {
             )
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1063,7 +1065,7 @@ class ScanManagerTest {
             24.hours.inWholeSeconds.toInt(),
         )
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
             setScreenOn(true)
@@ -1098,7 +1100,7 @@ class ScanManagerTest {
     fun testScanWithPrivilegedPermission_skipAllowanceCheck(@TestParameter isFiltered: Boolean) {
         adapterService.mockPrivilegedPermission(granted = true)
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
             setScreenOn(true)
@@ -1124,7 +1126,7 @@ class ScanManagerTest {
     @EnableFlags(Flags.FLAG_SCAN_ALLOWANCE_THROTTLING_ENABLED)
     fun testScanWithForegroundUi_skipAllowanceCheck(@TestParameter isFiltered: Boolean) {
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
             setScreenOn(true)
@@ -1166,7 +1168,7 @@ class ScanManagerTest {
                     ScanSettings.SCAN_MODE_SCREEN_OFF_BALANCED,
             )
         scanModeMap.forEach { (scanMode, throttledScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode throttledScanMode: $throttledScanMode")
             // Turn on screen
@@ -1202,7 +1204,7 @@ class ScanManagerTest {
                     ScanSettings.SCAN_MODE_SCREEN_OFF_BALANCED,
             )
         scanModeMap.forEach { (scanMode, throttledScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode throttledScanMode: $throttledScanMode")
             // Turn on screen
@@ -1236,7 +1238,7 @@ class ScanManagerTest {
                 ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY to ScanSettings.SCAN_MODE_LOW_POWER,
             )
         scanModeMap.forEach { (scanMode, throttledScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode throttledScanMode: $throttledScanMode")
             // Turn on screen and set as foreground app
@@ -1272,7 +1274,7 @@ class ScanManagerTest {
                 ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY to ScanSettings.SCAN_MODE_LOW_POWER,
             )
         scanModeMap.forEach { (scanMode, throttledScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             Log.d(TAG, "ScanMode: $scanMode throttledScanMode: $throttledScanMode")
             // Turn on screen
@@ -1299,7 +1301,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1331,7 +1333,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1405,7 +1407,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_BALANCED
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1536,7 +1538,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_LOW_POWER
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1585,7 +1587,7 @@ class ScanManagerTest {
             )
         scanModeMap.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
             // Turn on screen
@@ -1817,7 +1819,7 @@ class ScanManagerTest {
                 ScanSettings.SCAN_MODE_LOW_LATENCY,
             )
         scanModes.forEach { scanMode ->
-            scannerId += 1
+            scannerIdCounter += 1
             scannerCount += 1
             // Turn on screen
             setScreenOn(true)
@@ -2038,7 +2040,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
@@ -2080,7 +2082,7 @@ class ScanManagerTest {
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
             var expectedScanMode = expectedScanMode
-            scannerId += 1
+            scannerIdCounter += 1
             expectedScanMode = ScanSettings.SCAN_MODE_SCREEN_OFF
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
@@ -2238,7 +2240,7 @@ class ScanManagerTest {
 
             advanceTime(scanTestDuration)
             // Record scan stop
-            client.appScanStats.recordScanStop(scannerId)
+            client.appScanStats.recordScanStop(ScannerId(scannerIdCounter))
             // Verify that the app scan stop is logged
             inOrder
                 .verify(metricsLogger)
@@ -2944,9 +2946,9 @@ class ScanManagerTest {
     fun startScan_withPhy1M() {
         verifyPhyScanForAllScanModes(
             BluetoothDevice.PHY_LE_1M,
-            /* expectedPhyMask= */ BluetoothDevice.PHY_LE_1M_MASK,
-            /* expect1m= */ true,
-            /* expectCoded= */ false,
+            expectedPhyMask = BluetoothDevice.PHY_LE_1M_MASK,
+            expect1m = true,
+            expectCoded = false,
         )
     }
 
@@ -2954,9 +2956,9 @@ class ScanManagerTest {
     fun startScan_withPhyCoded() {
         verifyPhyScanForAllScanModes(
             BluetoothDevice.PHY_LE_CODED,
-            /* expectedPhyMask= */ BluetoothDevice.PHY_LE_CODED_MASK,
-            /* expect1m= */ false,
-            /* expectCoded= */ true,
+            expectedPhyMask = BluetoothDevice.PHY_LE_CODED_MASK,
+            expect1m = false,
+            expectCoded = true,
         )
     }
 
@@ -2964,10 +2966,9 @@ class ScanManagerTest {
     fun startScan_withAllSupportedPhys() {
         verifyPhyScanForAllScanModes(
             ScanSettings.PHY_LE_ALL_SUPPORTED,
-            /* expectedPhyMask= */ BluetoothDevice.PHY_LE_1M_MASK or
-                BluetoothDevice.PHY_LE_CODED_MASK,
-            /* expect1m= */ true,
-            /* expectCoded= */ true,
+            expectedPhyMask = BluetoothDevice.PHY_LE_1M_MASK or BluetoothDevice.PHY_LE_CODED_MASK,
+            expect1m = true,
+            expectCoded = true,
         )
     }
 
@@ -2982,29 +2983,31 @@ class ScanManagerTest {
         val isEmptyFilter = false
 
         defaultScanMode.forEach { (scanMode, expectedScanMode) ->
-            scannerId += 1
+            scannerIdCounter += 1
             Log.d(TAG, "ScanMode: $scanMode expectedScanMode: $expectedScanMode")
 
             // Turn on screen
             setScreenOn(true)
             // Create scan client
+            val scannerId = ScannerId(scannerIdCounter)
             val client =
                 createScanClient(
                     isFiltered,
                     scanMode,
                     isEmptyFilter,
-                    scannerIdPar = scannerId,
+                    scannerId = scannerId,
                     phy = phy,
                 )
             startScan(client)
 
             assertThat(client.settings.phy).isEqualTo(phy)
+
             verify(nativeInterface)
                 .setScanParameters(
-                    eq(if (expect1m) scannerId else 0),
+                    eqValueClass(if (expect1m) scannerId else ScannerId(0)) { it.value },
                     any<Int>(),
                     any<Int>(),
-                    eq(if (expectCoded) scannerId else 0),
+                    eqValueClass(if (expectCoded) scannerId else ScannerId(0)) { it.value },
                     any<Int>(),
                     any<Int>(),
                     eq(expectedPhyMask),
@@ -3017,8 +3020,8 @@ class ScanManagerTest {
 
     @Test
     fun startScan_phyTestMultiplexing() {
-        val scannerId1m = ++scannerId
-        val scannerIdCoded = ++scannerId
+        val scannerId1m = ScannerId(++scannerIdCounter)
+        val scannerIdCoded = ScannerId(++scannerIdCounter)
 
         // Turn on screen
         setScreenOn(true)
@@ -3029,7 +3032,7 @@ class ScanManagerTest {
                 true,
                 ScanSettings.SCAN_MODE_LOW_LATENCY,
                 false,
-                scannerIdPar = scannerId1m,
+                scannerId = scannerId1m,
                 phy = BluetoothDevice.PHY_LE_1M,
             )
 
@@ -3039,10 +3042,10 @@ class ScanManagerTest {
         assertThat(client1m.settings.phy).isEqualTo(BluetoothDevice.PHY_LE_1M)
         verify(nativeInterface)
             .setScanParameters(
-                eq(scannerId1m),
+                eqValueClass(scannerId1m) { it.value },
                 eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
                 eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
-                eq(0),
+                eqValueClass(ScannerId(0)) { it.value },
                 any<Int>(),
                 any<Int>(),
                 eq(BluetoothDevice.PHY_LE_1M_MASK),
@@ -3054,7 +3057,7 @@ class ScanManagerTest {
                 true,
                 ScanSettings.SCAN_MODE_BALANCED,
                 false,
-                scannerIdPar = scannerIdCoded,
+                scannerId = scannerIdCoded,
                 phy = BluetoothDevice.PHY_LE_CODED,
             )
 
@@ -3064,10 +3067,10 @@ class ScanManagerTest {
         assertThat(clientCoded.settings.phy).isEqualTo(BluetoothDevice.PHY_LE_CODED)
         verify(nativeInterface)
             .setScanParameters(
-                eq(scannerId1m),
+                eqValueClass(scannerId1m) { it.value },
                 eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_INTERVAL_MS)),
                 eq(Util.millsToUnit(SCAN_MODE_LOW_LATENCY_WINDOW_MS)),
-                eq(scannerIdCoded),
+                eqValueClass(scannerIdCoded) { it.value },
                 eq(Util.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
                 eq(Util.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
                 eq(BluetoothDevice.PHY_LE_1M_MASK or BluetoothDevice.PHY_LE_CODED_MASK),
@@ -3078,10 +3081,10 @@ class ScanManagerTest {
 
         verify(nativeInterface)
             .setScanParameters(
-                eq(0),
+                eqValueClass(ScannerId(0)) { it.value },
                 any<Int>(),
                 any<Int>(),
-                eq(scannerIdCoded),
+                eqValueClass(scannerIdCoded) { it.value },
                 eq(Util.millsToUnit(SCAN_MODE_BALANCED_INTERVAL_MS)),
                 eq(Util.millsToUnit(SCAN_MODE_BALANCED_WINDOW_MS)),
                 eq(BluetoothDevice.PHY_LE_CODED_MASK),
@@ -3093,10 +3096,10 @@ class ScanManagerTest {
         verify(nativeInterface, atLeastOnce()).scan(eq(false), any<String>())
         verify(nativeInterface, never())
             .setScanParameters(
+                anyScannerId(),
                 any<Int>(),
                 any<Int>(),
-                any<Int>(),
-                any<Int>(),
+                anyScannerId(),
                 any<Int>(),
                 any<Int>(),
                 eq(0),
@@ -3195,6 +3198,7 @@ class ScanManagerTest {
         // Create scan client with service data
         val scanFilterList =
             listOf(ScanFilter.Builder().setServiceData(serviceUuid, serviceData).build())
+        val scannerId = ScannerId(1)
         val client =
             createScanClient(
                 isFiltered,
@@ -3204,6 +3208,7 @@ class ScanManagerTest {
                 uid = Binder.getCallingUid(),
                 appScanStatsPar = appScanStats,
                 filterList = scanFilterList,
+                scannerId = scannerId,
             )
         // Start scan
         startScan(client)
@@ -3226,7 +3231,8 @@ class ScanManagerTest {
         stopScan(client)
 
         // Verify APCF APIs are called
-        verify(nativeInterface).scanFilterParamDelete(any<Int>(), any<Int>())
+        verify(nativeInterface)
+            .scanFilterParamDelete(eqValueClass(scannerId) { it.value }, any<Int>())
 
         // Verify MSFT APIs are never called
         verify(nativeInterface, never()).msftAdvMonitorRemove(any<Int>(), any<Int>())
@@ -3309,11 +3315,13 @@ class ScanManagerTest {
     @Test
     @EnableFlags(Flags.FLAG_BATCH_SCAN_USES_ON_ALARM_LISTENER)
     fun testBatchScanAlarm_triggerListener_flushesResults() {
+        val scannerId = ScannerId(1)
         val client =
             createScanClient(
                 isFiltered = true,
                 scanMode = ScanSettings.SCAN_MODE_LOW_POWER,
                 isBatch = true,
+                scannerId = scannerId,
             )
         val listenerCaptor = argumentCaptor<AlarmManager.OnAlarmListener>()
         startScan(client)
@@ -3321,7 +3329,7 @@ class ScanManagerTest {
         verify(alarmManager).setWindow(any(), any(), any(), any(), listenerCaptor.capture(), any())
         listenerCaptor.firstValue.onAlarm()
         looper.dispatchAll()
-        verify(nativeInterface).readScanReports(any(), any())
+        verify(nativeInterface).readScanReports(scannerId, ScanUtil.SCAN_RESULT_TYPE_FULL)
     }
 
     @Test
@@ -3349,7 +3357,7 @@ class ScanManagerTest {
         isAutoBatch: Boolean = false,
         uid: Int = Binder.getCallingUid(),
         appScanStatsPar: AppScanStats = this@ScanManagerTest.appScanStats,
-        scannerIdPar: Int? = null,
+        scannerId: ScannerId? = null,
         phy: Int? = null,
         filterList: List<ScanFilter>? = null,
         callback: IScannerCallback? = null,
@@ -3378,7 +3386,7 @@ class ScanManagerTest {
                 } else {
                     emptyList()
                 }
-        val scannerIdForClient = scannerIdPar ?: ++scannerId
+        val scannerIdForClient = scannerId ?: ScannerId(++scannerIdCounter)
         return ScanClient(
                 mock<ScannerApp> {
                     doReturn(scannerIdForClient).whenever(it).scannerId

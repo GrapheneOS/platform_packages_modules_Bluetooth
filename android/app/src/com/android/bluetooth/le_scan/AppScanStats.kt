@@ -73,7 +73,7 @@ class AppScanStats(
     class LastScan(
         internal val startTimestamp: Long,
         internal var endTimestamp: Long = 0,
-        internal val scannerId: Int,
+        internal val scannerId: ScannerId,
         internal val settings: ScanSettings,
         internal val scanMode: ScanMode,
         internal val callbackType: CallbackType,
@@ -100,7 +100,7 @@ class AppScanStats(
     }
 
     private val lastScans = mutableListOf<LastScan>()
-    private val ongoingScans = mutableMapOf<Int, LastScan>()
+    private val ongoingScans = mutableMapOf<ScannerId, LastScan>()
 
     private val consumptionStats = AppCurrentConsumptionStats(timeProvider)
 
@@ -136,9 +136,9 @@ class AppScanStats(
 
     override fun toString() = "AppScanStats(uid=$uid, name=$name)"
 
-    fun getScanFromScannerId(scannerId: Int) = ongoingScans[scannerId]
+    fun getScanFromScannerId(scannerId: ScannerId) = ongoingScans[scannerId]
 
-    fun addResults(scannerId: Int, numberOfNewResults: Int, isBatch: Boolean) {
+    fun addResults(scannerId: ScannerId, numberOfNewResults: Int, isBatch: Boolean) {
         val isScreenOn = sIsScreenOn.get()
         if (isScreenOn) {
             resultsScreenOn += numberOfNewResults
@@ -176,18 +176,18 @@ class AppScanStats(
 
     fun isScanning() = ongoingScans.isNotEmpty()
 
-    fun isScanTimeout(scannerId: Int) = getScanFromScannerId(scannerId)?.isTimeout ?: false
+    fun isScanTimeout(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isTimeout ?: false
 
-    fun isScanDowngraded(scannerId: Int) = getScanFromScannerId(scannerId)?.isDowngraded ?: false
+    fun isScanDowngraded(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isDowngraded ?: false
 
-    fun isAutoBatchScan(scannerId: Int) = getScanFromScannerId(scannerId)?.isAutoBatchScan ?: false
+    fun isAutoBatchScan(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isAutoBatchScan ?: false
 
     fun recordScanStart(
         settings: ScanSettings,
         filters: List<ScanFilter>,
         isFilterScan: Boolean,
         isCallbackScan: Boolean,
-        scannerId: Int,
+        scannerId: ScannerId,
         attributionTag: String?,
     ) {
         val existingScan = getScanFromScannerId(scannerId)
@@ -237,7 +237,7 @@ class AppScanStats(
         ongoingScans[scannerId] = scan
     }
 
-    fun recordScanStop(scannerId: Int) {
+    fun recordScanStop(scannerId: ScannerId) {
         val scan = getScanFromScannerId(scannerId) ?: return
         scansStopped++
         val stopTime = timeProvider.elapsedRealtime()
@@ -275,17 +275,17 @@ class AppScanStats(
         )
     }
 
-    fun recordScanTimeoutCountMetrics(scannerId: Int, scanTimeoutMillis: Long) {
+    fun recordScanTimeoutCountMetrics(scannerId: ScannerId, scanTimeoutMillis: Long) {
         val scan = getScanFromScannerId(scannerId)
         scanMetricsReporter.recordScanTimeoutCount(scan, scanTimeoutMillis)
     }
 
-    fun recordHwFilterNotAvailableCountMetrics(scannerId: Int, numOfFilterSupported: Long) {
+    fun recordHwFilterNotAvailableCountMetrics(scannerId: ScannerId, numOfFilterSupported: Long) {
         val scan = getScanFromScannerId(scannerId)
         scanMetricsReporter.recordHwFilterNotAvailableCount(scan, numOfFilterSupported)
     }
 
-    fun recordScanSuspend(scannerId: Int) {
+    fun recordScanSuspend(scannerId: ScannerId) {
         val scan = getScanFromScannerId(scannerId)
         if (scan == null || scan.isSuspended) {
             return
@@ -294,7 +294,7 @@ class AppScanStats(
         scan.isSuspended = true
     }
 
-    fun recordScanResume(scannerId: Int) {
+    fun recordScanResume(scannerId: ScannerId) {
         val scan = getScanFromScannerId(scannerId)
         if (scan == null || !scan.isSuspended) {
             return
@@ -306,21 +306,21 @@ class AppScanStats(
         totalSuspendTime += suspendDuration
     }
 
-    fun setScanTimeout(scannerId: Int) {
+    fun setScanTimeout(scannerId: ScannerId) {
         if (!isScanning()) {
             return
         }
         getScanFromScannerId(scannerId)?.isTimeout = true
     }
 
-    fun setScanDowngrade(scannerId: Int, isDowngrade: Boolean) {
+    fun setScanDowngrade(scannerId: ScannerId, isDowngrade: Boolean) {
         if (!isScanning()) {
             return
         }
         getScanFromScannerId(scannerId)?.isDowngraded = isDowngrade
     }
 
-    fun setAutoBatchScan(scannerId: Int, isBatchScan: Boolean) {
+    fun setAutoBatchScan(scannerId: ScannerId, isBatchScan: Boolean) {
         getScanFromScannerId(scannerId)?.isAutoBatchScan = isBatchScan
     }
 
@@ -353,7 +353,7 @@ class AppScanStats(
         scheduledBatchAlarmCount++
     }
 
-    fun getAttributionTagFromScannerId(scannerId: Int): String =
+    fun getAttributionTagFromScannerId(scannerId: ScannerId): String =
         getScanFromScannerId(scannerId)?.attributionTag ?: ""
 
     fun dump(apps: List<ScannerApp>) = buildString {

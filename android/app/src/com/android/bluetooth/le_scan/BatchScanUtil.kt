@@ -45,8 +45,8 @@ private const val TAG = ScanUtil.TAG_PREFIX + "BatchScanUtil"
 
 data class BatchScanParams(
     val scanMode: Int,
-    val fullScanScannerId: Int,
-    val truncatedScanScannerId: Int,
+    val fullScanScannerId: ScannerId,
+    val truncatedScanScannerId: ScannerId,
 )
 
 object BatchScanUtil {
@@ -64,10 +64,10 @@ object BatchScanUtil {
     /** Return batch scan result type value defined in bt stack. */
     fun resultType(params: BatchScanParams) =
         when {
-            params.fullScanScannerId != -1 && params.truncatedScanScannerId != -1 ->
-                ScanUtil.SCAN_RESULT_TYPE_BOTH
-            params.truncatedScanScannerId != -1 -> ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
-            params.fullScanScannerId != -1 -> ScanUtil.SCAN_RESULT_TYPE_FULL
+            params.fullScanScannerId != ScannerId.UNSET &&
+                params.truncatedScanScannerId != ScannerId.UNSET -> ScanUtil.SCAN_RESULT_TYPE_BOTH
+            params.truncatedScanScannerId != ScannerId.UNSET -> ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
+            params.fullScanScannerId != ScannerId.UNSET -> ScanUtil.SCAN_RESULT_TYPE_FULL
             else -> -1
         }
 

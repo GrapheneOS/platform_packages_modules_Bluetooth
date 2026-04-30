@@ -40,7 +40,7 @@ class ScannerApp(
     val source: AttributionSource,
     val isInternal: Boolean,
 ) {
-    var scannerId = 0
+    var scannerId = ScannerId(0)
     var hasLocationPermission = false
     var hasNetworkSettingsPermission = false
     var hasNetworkSetupWizardPermission = false

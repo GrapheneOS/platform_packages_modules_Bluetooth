@@ -55,7 +55,7 @@ class ScanRadioStats(private val timeProvider: TimeProvider) {
 
     fun recordScanRadioStart(
         scanMode: Int,
-        scannerId: Int,
+        scannerId: ScannerId,
         stats: AppScanStats,
         scanWindowMs: Int,
         scanIntervalMs: Int,

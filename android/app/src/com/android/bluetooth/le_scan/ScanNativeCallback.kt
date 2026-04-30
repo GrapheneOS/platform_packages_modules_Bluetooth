@@ -59,7 +59,7 @@ class ScanNativeCallback(
 
     fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) =
         scanController.dispatch {
-            onScannerRegistered(status, scannerId, UUID(uuidMsb, uuidLsb))
+            onScannerRegistered(status, ScannerId(scannerId), UUID(uuidMsb, uuidLsb))
         }
 
     fun onScanFilterEnableDisabled(action: Int, status: Int, scannerId: Int) {
@@ -122,12 +122,12 @@ class ScanNativeCallback(
                 " reportType=$reportType",
         )
         scanController.dispatch {
-            onBatchScanReports(status, scannerId, reportType, numRecords, recordData)
+            onBatchScanReports(status, ScannerId(scannerId), reportType, numRecords, recordData)
         }
     }
 
     fun onBatchScanThresholdCrossed(scannerId: Int) = scanController.dispatch {
-        onBatchScanThresholdCrossed(scannerId)
+        onBatchScanThresholdCrossed(ScannerId(scannerId))
     }
 
     fun createOnTrackAdvFoundLostObject(

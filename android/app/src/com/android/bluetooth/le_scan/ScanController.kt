@@ -557,7 +557,7 @@ constructor(
     }
 
     /** Callback method for scanner registration. */
-    fun onScannerRegistered(status: Int, scannerId: Int, uuid: UUID) = enforceThread {
+    fun onScannerRegistered(status: Int, scannerId: ScannerId, uuid: UUID) = enforceThread {
         val header =
             "onScannerRegistered(${ScanCallbackStatus(status)}, scannerId=$scannerId, UUID=$uuid)"
 
@@ -625,7 +625,7 @@ constructor(
         return false
     }
 
-    private fun onDeadScanClient(scannerId: Int) {
+    private fun onDeadScanClient(scannerId: ScannerId) {
         val client =
             sequenceOf(scanManager.regularScanQueue, scanManager.batchScanQueue).flatten().find {
                 it.scannerId == scannerId
@@ -648,7 +648,7 @@ constructor(
     /** Callback method for batch scan reports */
     fun onBatchScanReports(
         status: Int,
-        scannerId: Int,
+        scannerId: ScannerId,
         reportType: Int,
         numRecords: Int,
         recordData: ByteArray,
@@ -663,7 +663,7 @@ constructor(
     @VisibleForTesting
     fun onBatchScanReportsInternal(
         status: Int,
-        scannerId: Int,
+        scannerId: ScannerId,
         reportType: Int,
         numRecords: Int,
         recordData: ByteArray,
@@ -767,13 +767,13 @@ constructor(
         scanManager.batchScanResultDelivered()
     }
 
-    fun onBatchScanThresholdCrossed(scannerId: Int) = enforceThread {
+    fun onBatchScanThresholdCrossed(scannerId: ScannerId) = enforceThread {
         Log.d(TAG, "onBatchScanThresholdCrossed(scannerId=$scannerId)")
         flushPendingBatchResults(scannerId)
     }
 
     fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = enforceThread {
-        val scannerId = trackingInfo.scannerId
+        val scannerId = ScannerId(trackingInfo.scannerId)
         val address = trackingInfo.address
         Log.d(
             TAG,
@@ -846,7 +846,7 @@ constructor(
     }
 
     // callback from ScanManager for dispatch of errors apps.
-    fun onScanManagerErrorCallback(scannerId: Int, errorCode: Int) = enforceThread {
+    fun onScanManagerErrorCallback(scannerId: ScannerId, errorCode: Int) = enforceThread {
         val header = "onScanManagerErrorCallback(): "
         val app = scannerMap.getById(scannerId)
         if (app == null) {
@@ -969,7 +969,7 @@ constructor(
         }
     }
 
-    fun unregisterScanner(scannerId: Int) = enforceThread {
+    fun unregisterScanner(scannerId: ScannerId) = enforceThread {
         Log.d(TAG, "unregisterScanner(scannerId=$scannerId)")
         scanManager.stopScan(scannerId)
         scannerMap.remove(scannerId)
@@ -1141,7 +1141,7 @@ constructor(
         }
     }
 
-    fun flushPendingBatchResults(scannerId: Int) = enforceThread {
+    fun flushPendingBatchResults(scannerId: ScannerId) = enforceThread {
         val client = scanManager.batchScanQueue.find { it.scannerId == scannerId }
         if (client == null) {
             Log.e(TAG, "Unexpectedly cannot find batch scan client for scannerId=$scannerId")
@@ -1157,7 +1157,7 @@ constructor(
         }
     }
 
-    private fun stopScan(scannerId: Int) = enforceThread {
+    private fun stopScan(scannerId: ScannerId) = enforceThread {
         Log.d(
             TAG,
             "stopScan(scannerId=$scannerId): " +

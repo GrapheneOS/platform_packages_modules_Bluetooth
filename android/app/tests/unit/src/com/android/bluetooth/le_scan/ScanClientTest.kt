@@ -43,7 +43,7 @@ class ScanClientTest {
 
     @Test
     fun constructor_external() {
-        val scannerId = 5
+        val scannerId = ScannerId(5)
         val uid = 1000
         val settings =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -68,7 +68,7 @@ class ScanClientTest {
 
     @Test
     fun constructor_internal() {
-        val scannerId = 10
+        val scannerId = ScannerId(10)
         val uid = 1002
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
         val filters = emptyList<ScanFilter>()
@@ -108,7 +108,7 @@ class ScanClientTest {
 
     @Test
     fun constructor_pendingIntentInfo() {
-        val scannerId = 77
+        val scannerId = ScannerId(17)
         val uid = 54321
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
         val filters = emptyList<ScanFilter>()
