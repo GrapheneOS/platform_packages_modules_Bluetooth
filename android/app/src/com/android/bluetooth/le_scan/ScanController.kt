@@ -1221,22 +1221,13 @@ constructor(
         periodicScanManager.transferSetInfo(device, serviceData, advHandle, callback)
     }
 
-    /** THREADING */
-    private fun enforceScanThreadIsNotUsed() {
-        if (Util.isInstrumentationTestMode) return
-
-        if (handler.looper.isCurrentThread) {
-            throw IllegalStateException("Must NOT be on scan thread")
-        }
-    }
-
     fun isOnScanThread(): Boolean {
         if (Util.isInstrumentationTestMode) return false
         return handler.looper.isCurrentThread
     }
 
     fun doOnScanThread(r: Runnable) {
-        enforceScanThreadIsNotUsed()
+        enforceThreadIsNotUsed()
 
         if (!isAvailable) return
 
@@ -1256,7 +1247,7 @@ constructor(
             return
         }
 
-        enforceScanThreadIsNotUsed()
+        enforceThreadIsNotUsed()
 
         val future = CompletableFuture<Void?>()
         val posted = handler.postAtFrontOfQueue {
@@ -1282,7 +1273,7 @@ constructor(
     }
 
     fun <T> fetchOnScanThread(supplier: Supplier<T>, defaultValue: T): T {
-        enforceScanThreadIsNotUsed()
+        enforceThreadIsNotUsed()
 
         if (!isAvailable) return defaultValue
 
@@ -1334,12 +1325,16 @@ constructor(
 }
 
 internal inline fun <T> ScanController.enforceThread(block: () -> T): T {
-    enforceScanThread()
+    enforceThread()
     return block()
 }
 
-private fun ScanController.enforceScanThread() {
+private fun ScanController.enforceThread() {
     if (Util.isInstrumentationTestMode) return
+    check(handler.looper.isCurrentThread) { "Thread mismatch: Must be on dedicated thread" }
+}
 
-    check(handler.looper.isCurrentThread) { "Not on scan thread" }
+private fun ScanController.enforceThreadIsNotUsed() {
+    if (Util.isInstrumentationTestMode) return
+    check(!handler.looper.isCurrentThread) { "Thread violation: Must NOT be dedicated thread" }
 }
