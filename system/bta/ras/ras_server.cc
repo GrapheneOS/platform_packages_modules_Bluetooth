@@ -315,7 +315,7 @@ public:
       bool use_notification = ccc_real_time & GATT_CLT_CONFIG_NOTIFICATION;
       uint16_t attr_id =
               GetCharacteristic(kRasRealTimeRangingDataCharacteristic)->attribute_handle_;
-      log::debug("Send Real-time Ranging Data is_last {}", is_last);
+      log::verbose("Send Real-time Ranging Data is_last {}", is_last);
       if (use_notification) {
         BTA_GATTS_HandleValueNotification(tracker.conn_id_, attr_id, data);
       } else {

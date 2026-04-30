@@ -1732,7 +1732,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                 cs_event_result.GetFrequencyCompensation());
       }
       // RAS
-      log::debug("RAS Update subevent_header counter:{}", procedure_data->ras_subevent_counter_++);
+      log::verbose("RAS Update subevent_header counter:{}",
+                   procedure_data->ras_subevent_counter_++);
       auto& ras_subevent_header = procedure_data->ras_subevent_header_;
       ras_subevent_header.start_acl_conn_event_ = cs_event_result.GetStartAclConnEvent();
       ras_subevent_header.frequency_compensation_ = cs_event_result.GetFrequencyCompensation();
@@ -1817,7 +1818,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
     }
     ProcedureAbortReason procedure_abort_reason =
             procedure_data->procedure_data_v2_.local_procedure_abort_reason_;
-    log::debug(
+    log::verbose(
             "Connection_handle {}, procedure_done_status: {}, subevent_done_status: {}, counter: "
             "{}",
             connection_handle, CsProcedureDoneStatusText(procedure_done_status),
@@ -1914,8 +1915,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
 
   void handle_remote_data(const Address address, uint16_t connection_handle,
                           const std::vector<uint8_t> raw_data) {
-    log::debug("address:{}, connection_handle 0x{:04x}, size:{}", address.ToString(),
-               connection_handle, raw_data.size());
+    log::verbose("address:{}, connection_handle 0x{:04x}, size:{}", address.ToString(),
+                 connection_handle, raw_data.size());
 
     if (cs_requester_trackers_.find(connection_handle) == cs_requester_trackers_.end()) {
       log::warn("can't find tracker for 0x{:04x}", connection_handle);
@@ -1937,8 +1938,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       return;
     }
 
-    log::debug("Receive segment for segment counter {}, size {}",
-               segmentation_header.rolling_segment_counter_, raw_data.size());
+    log::verbose("Receive segment for segment counter {}, size {}",
+                 segmentation_header.rolling_segment_counter_, raw_data.size());
 
     PacketView<kLittleEndian> segment_data(std::make_shared<std::vector<uint8_t>>(raw_data));
     if (segmentation_header.first_segment_) {
@@ -2433,7 +2434,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
         }
       }
       remaining_data_size = std::distance(parse_index, segment_data.end());
-      log::debug("Parse subevent done with remaining data size {}", remaining_data_size);
+      log::verbose("Parse subevent done with remaining data size {}", remaining_data_size);
       procedure_data->remote_status = (CsProcedureDoneStatus)subevent_header.ranging_done_status_;
     }
     check_cs_procedure_complete(&cs_requester_trackers_[connection_handle], procedure_data,
@@ -2590,12 +2591,12 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
       // do this only for responder, as the procedure_counter for initiator could be rewind when it
       // was waiting for the remote data; and the data should be cleared on stop.
       while (data_list.size() > 0 && data_list.begin()->counter > current_counter) {
-        log::debug("remove the trailing procedures from the last session for safe.");
+        log::verbose("remove the trailing procedures from the last session for safe.");
         data_list.erase(data_list.begin());
       }
     }
     while (data_list.size() > 0 && data_list.begin()->counter <= current_counter) {
-      log::debug("Delete obsolete procedure data, counter:{}", data_list.begin()->counter);
+      log::verbose("Delete obsolete procedure data, counter:{}", data_list.begin()->counter);
       data_list.erase(data_list.begin());
     }
   }

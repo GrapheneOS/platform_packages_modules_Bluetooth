@@ -424,8 +424,8 @@ public:
     }
 
     uint16_t uuid_16bit = characteristic->uuid.As16Bit();
-    log::debug("Handle uuid 0x{:04x}, {}, size {}", uuid_16bit, getUuidName(characteristic->uuid),
-               len);
+    log::verbose("Handle uuid 0x{:04x}, {}, size {}", uuid_16bit, getUuidName(characteristic->uuid),
+                 len);
 
     switch (uuid_16bit) {
       case kRasRealTimeRangingDataCharacteristic16bit:
@@ -914,8 +914,8 @@ public:
         return;
       }
     }
-    log::debug("ranging_type_: {}, timeout_type: {}", (uint8_t)tracker->ranging_type_,
-               (uint8_t)timeout_type);
+    log::verbose("ranging_type_: {}, timeout_type: {}", (uint8_t)tracker->ranging_type_,
+                 (uint8_t)timeout_type);
     // Clean up any previous timer first
     CancelRangingTimer(tracker);
     tracker->timeout_type_ = timeout_type;
