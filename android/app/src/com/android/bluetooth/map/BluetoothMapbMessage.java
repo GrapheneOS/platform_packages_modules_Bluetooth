@@ -881,7 +881,7 @@ public abstract class BluetoothMapbMessage {
     protected byte[] decodeBinary(String data) {
         byte[] out = new byte[data.length() / 2];
         String value;
-        Log.d(TAG, "Decoding binary data: START:" + data + ":END");
+        Log.v(TAG, "Decoding binary data: START:" + data + ":END");
         for (int i = 0, j = 0, n = out.length; i < n; i++, j += 2) {
             value = data.substring(j, j + 2);
             out[i] = (byte) (Integer.valueOf(value, 16) & 0xff);
@@ -889,12 +889,12 @@ public abstract class BluetoothMapbMessage {
 
         // The following is a large enough debug operation such that we want to guard it with an
         // isLoggable check
-        if (Log.isLoggable(TAG, Log.DEBUG)) {
+        if (Log.isLoggable(TAG, Log.VERBOSE)) {
             StringBuilder sb = new StringBuilder(out.length);
             for (int i = 0, n = out.length; i < n; i++) {
                 sb.append(String.format("%02X", out[i] & 0xff));
             }
-            Log.d(TAG, "Decoded binary data: START:" + sb.toString() + ":END");
+            Log.v(TAG, "Decoded binary data: START:" + sb.toString() + ":END");
         }
 
         return out;

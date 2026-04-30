@@ -55,7 +55,7 @@ public class BluetoothMapbMessageSms extends BluetoothMapbMessage {
     @Override
     public void parseMsgPart(String msgPart) {
         if (mAppParamCharset == BluetoothMapAppParams.CHARSET_NATIVE) {
-            Log.d(TAG, "Decoding \"" + msgPart + "\" as native PDU");
+            Log.v(TAG, "Decoding \"" + msgPart + "\" as native PDU");
             byte[] msgBytes = decodeBinary(msgPart);
             if (msgBytes.length > 0
                     && msgBytes[0] < msgBytes.length - 1

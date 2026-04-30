@@ -22,7 +22,6 @@ import android.util.Base64;
 import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
-import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
@@ -474,19 +473,19 @@ public class BluetoothMapUtils {
                                 + encodedText);
                 if (encoding.equalsIgnoreCase("Q")) {
                     // quoted printable
-                    Log.d(TAG, "StripEncoding: Quoted Printable string : " + encodedText);
+                    Log.v(TAG, "StripEncoding: Quoted Printable string : " + encodedText);
                     str = new String(quotedPrintableToUtf8(encodedText, charset));
                     in = in.replace(match, str);
                 } else if (encoding.equalsIgnoreCase("B")) {
                     // base64
                     try {
-                        Log.d(TAG, "StripEncoding: base64 string : " + encodedText);
+                        Log.v(TAG, "StripEncoding: base64 string : " + encodedText);
                         final Charset cs = Charset.forName(charset);
                         str =
                                 new String(
                                         Base64.decode(encodedText.getBytes(cs), Base64.DEFAULT),
                                         cs);
-                        Log.d(TAG, "StripEncoding: decoded string : " + str);
+                        Log.v(TAG, "StripEncoding: decoded string : " + str);
                         in = in.replace(match, str);
                     } catch (IllegalArgumentException e) {
                         Log.e(TAG, "stripEncoding: string not encoded as base64: " + encodedText);

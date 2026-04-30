@@ -230,7 +230,7 @@ public class BluetoothMapFolderElement implements Comparable<BluetoothMapFolderE
      * @return the added folder element.
      */
     public BluetoothMapFolderElement addEmailFolder(String name, long emailFolderId) {
-        Log.v(TAG, "addEmailFolder() id = " + emailFolderId);
+        Log.d(TAG, "addEmailFolder() id = " + emailFolderId);
         BluetoothMapFolderElement newFolder = addFolder(name);
         newFolder.setFolderId(emailFolderId);
         newFolder.setHasEmailContent(true);

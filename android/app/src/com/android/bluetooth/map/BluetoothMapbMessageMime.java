@@ -543,7 +543,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
 
         for (int i = 0, c = headers.length; i < c; i++) {
             header = headers[i];
-            Log.d(TAG, "Header[" + i + "]: " + header);
+            Log.v(TAG, "Header[" + i + "]: " + header);
             /* We need to figure out if any headers are present, in cases where devices do
              * not follow the e-mail RFCs.
              * Skip empty lines, and then parse headers until a non-header line is found,
@@ -611,7 +611,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                                 && (mBoundary.charAt(mBoundary.length() - 1) == '\"')) {
                             mBoundary = mBoundary.substring(1, mBoundary.length() - 1);
                         }
-                        Log.d(TAG, "Boundary tag=" + mBoundary);
+                        Log.v(TAG, "Boundary tag=" + mBoundary);
                     } else if (contentTypeParts[j].contains("charset")) {
                         mCharset = CHARSET_PATTERN.split(contentTypeParts[j], 2)[1].trim();
                     }
@@ -632,7 +632,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
         String body;
 
         String[] headers = NEW_LINE.split(parts[0]);
-        Log.d(TAG, "parseMimePart: headers count=" + headers.length);
+        Log.v(TAG, "parseMimePart: headers count=" + headers.length);
 
         if (parts.length != 2) {
             body = partStr;
@@ -650,7 +650,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
                     Log.w(TAG, "part-Header not formatted correctly: ");
                     continue;
                 }
-                Log.d(TAG, "parseMimePart: header=" + header);
+                Log.v(TAG, "parseMimePart: header=" + header);
                 String headerType = headerParts[0].toUpperCase(Locale.ROOT);
                 String headerValue = headerParts[1].trim();
                 if (headerType.contains("CONTENT-TYPE")) {
@@ -738,7 +738,7 @@ public class BluetoothMapbMessageMime extends BluetoothMapbMessage {
             // If we have some text not being a header, add it to the message body.
             if (remaining != null) {
                 messageBody = remaining + messageParts[1];
-                Log.d(TAG, "parseMime remaining=" + remaining);
+                Log.v(TAG, "parseMime remaining=" + remaining);
             } else {
                 messageBody = messageParts[1];
             }
