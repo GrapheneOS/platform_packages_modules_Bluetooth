@@ -38,30 +38,32 @@ class PeriodicScanNativeCallback(
         status: Int,
     ) {
         Log.d(TAG, "onSyncStarted(): regId=$regId syncHandle=$syncHandle status=$status")
-        post { onSyncStarted(regId, syncHandle, sid, addressType, address, phy, interval, status) }
+        dispatch {
+            onSyncStarted(regId, syncHandle, sid, addressType, address, phy, interval, status)
+        }
     }
 
     fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) {
         Log.d(TAG, "onSyncReport(): syncHandle=$syncHandle")
-        post { onSyncReport(syncHandle, txPower, rssi, dataStatus, data) }
+        dispatch { onSyncReport(syncHandle, txPower, rssi, dataStatus, data) }
     }
 
     fun onSyncLost(syncHandle: Int) {
         Log.d(TAG, "onSyncLost(): syncHandle=$syncHandle")
-        post { onSyncLost(syncHandle) }
+        dispatch { onSyncLost(syncHandle) }
     }
 
     fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
         Log.d(TAG, "onSyncTransferredCallback()")
-        post { onSyncTransferredCallback(paSource, status, bda) }
+        dispatch { onSyncTransferredCallback(paSource, status, bda) }
     }
 
     fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {
         Log.d(TAG, "onBigInfoReport(): syncHandle=$syncHandle encrypted=$encrypted")
-        post { onBigInfoReport(syncHandle, encrypted) }
+        dispatch { onBigInfoReport(syncHandle, encrypted) }
     }
 }
 
-private inline fun PeriodicScanNativeCallback.post(
+private inline fun PeriodicScanNativeCallback.dispatch(
     crossinline block: PeriodicScanManager.() -> Unit
 ) = manager.scanController.doOnScanThread { manager.block() }

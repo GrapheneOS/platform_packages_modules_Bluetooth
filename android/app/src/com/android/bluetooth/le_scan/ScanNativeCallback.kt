@@ -41,7 +41,7 @@ class ScanNativeCallback(
         periodicAdvInt: Int,
         advData: ByteArray,
         originalAddress: String,
-    ) = post {
+    ) = dispatch {
         onScanResult(
             eventType,
             addressType,
@@ -57,7 +57,7 @@ class ScanNativeCallback(
         )
     }
 
-    fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) = post {
+    fun onScannerRegistered(status: Int, scannerId: Int, uuidMsb: Long, uuidLsb: Long) = dispatch {
         onScannerRegistered(status, scannerId, UUID(uuidMsb, uuidLsb))
     }
 
@@ -120,10 +120,10 @@ class ScanNativeCallback(
             "onBatchScanReports(): status=$status, scannerId=$scannerId, reportType=$reportType," +
                 " reportType=$reportType",
         )
-        post { onBatchScanReports(status, scannerId, reportType, numRecords, recordData) }
+        dispatch { onBatchScanReports(status, scannerId, reportType, numRecords, recordData) }
     }
 
-    fun onBatchScanThresholdCrossed(scannerId: Int) = post {
+    fun onBatchScanThresholdCrossed(scannerId: Int) = dispatch {
         onBatchScanThresholdCrossed(scannerId)
     }
 
@@ -158,7 +158,7 @@ class ScanNativeCallback(
             timeStamp,
         )
 
-    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = post {
+    fun onTrackAdvFoundLost(trackingInfo: AdvtFilterOnFoundOnLostInfo) = dispatch {
         onTrackAdvFoundLost(trackingInfo)
     }
 
@@ -166,19 +166,19 @@ class ScanNativeCallback(
         Log.d(TAG, "onScanParamSetupCompleted(status=$status, scannerId=$scannerId)")
     }
 
-    fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) = post {
+    fun onMsftAdvMonitorAdd(filter_index: Int, monitor_handle: Int, status: Int) = dispatch {
         onMsftAdvMonitorAdd(filter_index, monitor_handle, status)
     }
 
-    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = post {
+    fun onMsftAdvMonitorRemove(filter_index: Int, status: Int) = dispatch {
         onMsftAdvMonitorRemove(filter_index, status)
     }
 
-    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = post {
+    fun onMsftAdvMonitorEnable(enable: Boolean, status: Int) = dispatch {
         onMsftAdvMonitorEnable(enable, status)
     }
 }
 
-private fun ScanNativeCallback.post(block: ScanController.() -> Unit) {
+private fun ScanNativeCallback.dispatch(block: ScanController.() -> Unit) {
     scanController.doOnScanThread { scanController.block() }
 }

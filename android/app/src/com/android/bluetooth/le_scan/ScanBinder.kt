@@ -132,7 +132,7 @@ class ScanBinder(
             return SCAN_FAILED_APPLICATION_REGISTRATION_FAILED
         }
 
-        getController(source, method)?.post {
+        getController(source, method)?.dispatch {
             registerAndStartScan(
                 source,
                 callback,
@@ -147,7 +147,7 @@ class ScanBinder(
     }
 
     override fun unregisterScanner(callback: IScannerCallback, source: AttributionSource) {
-        getController(source, "unregisterScanner")?.post { unregisterScanner(callback) }
+        getController(source, "unregisterScanner")?.dispatch { unregisterScanner(callback) }
     }
 
     override fun startScanPendingIntent(
@@ -183,7 +183,7 @@ class ScanBinder(
         enforceTransportBlockFilterSupported(filters)
         enforcePrivilegedPermissionIfNeeded(settings, filters)
 
-        getController(source, method)?.post {
+        getController(source, method)?.dispatch {
             startScanPendingIntent(source, intent, filters, settings)
         }
 
@@ -191,15 +191,15 @@ class ScanBinder(
     }
 
     override fun stopScan(callback: IScannerCallback, source: AttributionSource) {
-        getController(source, "stopScan")?.post { stopScan(callback) }
+        getController(source, "stopScan")?.dispatch { stopScan(callback) }
     }
 
     override fun stopScanForIntent(intent: PendingIntent, source: AttributionSource) {
-        getController(source, "stopScanForIntent")?.post { stopScanForIntent(intent) }
+        getController(source, "stopScanForIntent")?.dispatch { stopScanForIntent(intent) }
     }
 
     override fun flushPendingBatchResults(callback: IScannerCallback, source: AttributionSource) {
-        getController(source, "flushPendingBatchResults")?.post {
+        getController(source, "flushPendingBatchResults")?.dispatch {
             flushPendingBatchResults(callback)
         }
     }
@@ -211,13 +211,13 @@ class ScanBinder(
         callback: IPeriodicAdvertisingCallback,
         source: AttributionSource,
     ) {
-        getController(source, "registerSync")?.post {
+        getController(source, "registerSync")?.dispatch {
             registerSync(scanResult, skip, timeout, callback)
         }
     }
 
     override fun unregisterSync(callback: IPeriodicAdvertisingCallback, source: AttributionSource) {
-        getController(source, "unregisterSync")?.post { unregisterSync(callback) }
+        getController(source, "unregisterSync")?.dispatch { unregisterSync(callback) }
     }
 
     override fun transferSync(
@@ -226,7 +226,7 @@ class ScanBinder(
         syncHandle: Int,
         source: AttributionSource,
     ) {
-        getController(source, "transferSync")?.post {
+        getController(source, "transferSync")?.dispatch {
             transferSync(device, serviceData, syncHandle)
         }
     }
@@ -238,7 +238,7 @@ class ScanBinder(
         callback: IPeriodicAdvertisingCallback,
         source: AttributionSource,
     ) {
-        getController(source, "transferSetInfo")?.post {
+        getController(source, "transferSetInfo")?.dispatch {
             transferSetInfo(device, serviceData, advHandle, callback)
         }
     }
@@ -382,4 +382,4 @@ private fun ScanBinder.getController(source: AttributionSource, method: String):
     return scanController
 }
 
-private fun ScanController.post(block: ScanController.() -> Unit) = doOnScanThread { block() }
+private fun ScanController.dispatch(block: ScanController.() -> Unit) = doOnScanThread { block() }
