@@ -35,7 +35,6 @@
 #include "include/bt_status.h"
 #include "include/hardware/bt_rc.h"
 #include "osi/mock/mock_osi_alarm.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "osi/mock/mock_osi_list.h"
 #include "stack/include/main_thread.h"
 #include "test/common/mock_functions.h"
@@ -1123,7 +1122,7 @@ TEST_F(BtifTrackChangeCBTest, handle_get_metadata_attr_response) {
           .rc_handle = kRcHandle,
           .len = 0,
           .label = 0,
-          .code{},
+          .code = 0,
           .company_id = 0,
           .p_data = {},
           .p_msg = nullptr,
@@ -1139,8 +1138,6 @@ TEST_F(BtifTrackChangeCBTest, handle_get_metadata_attr_response) {
 
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_get_metadata_attr_response(
           &meta_msg, &rsp);
-
-  ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
 }
 
 TEST_F(BtifRcTest, btif_rc_handler_no_op_events) {
@@ -1957,8 +1954,9 @@ TEST_F(BtifRcHandlerTest, handle_app_cur_val_response_success) {
   btif_rc_device_cb_t* p_dev =
           bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->get_device_cb(0);
   tBTA_AV_META_MSG meta_msg = {.rc_handle = kRcHandle};
-  tAVRC_APP_SETTING setting = {.attr_id = 1, .attr_val = 2};
-  tAVRC_GET_CUR_APP_VALUE_RSP rsp = {.status = AVRC_STS_NO_ERROR, .num_val = 1, .p_vals = &setting};
+  auto setting = reinterpret_cast<tAVRC_APP_SETTING*>(osi_calloc(sizeof(tAVRC_APP_SETTING)));
+  *setting = {.attr_id = 1, .attr_val = 2};
+  tAVRC_GET_CUR_APP_VALUE_RSP rsp = {.status = AVRC_STS_NO_ERROR, .num_val = 1, .p_vals = setting};
   bluetooth::testing::avrc::btif_rc_ctrl_get_interface()->handle_app_cur_val_response(&meta_msg,
                                                                                       &rsp);
   ASSERT_EQ(std::future_status::ready, future.wait_for(std::chrono::seconds(2)));

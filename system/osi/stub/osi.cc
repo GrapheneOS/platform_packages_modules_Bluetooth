@@ -45,22 +45,6 @@
 
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 
-OsiObject::OsiObject(void* ptr) : ptr_(ptr) {}
-
-OsiObject::OsiObject(const void* ptr) : ptr_(const_cast<void*>(ptr)) {}
-
-OsiObject::~OsiObject() {
-  if (ptr_ != nullptr) {
-    osi_free(ptr_);
-  }
-}
-
-void* OsiObject::Release() {
-  void* ptr = ptr_;
-  ptr_ = nullptr;
-  return ptr;
-}
-
 std::list<entry_t>::iterator section_t::Find(const std::string& key) {
   inc_func_call_count(__func__);
   return std::find_if(entries.begin(), entries.end(),
@@ -236,25 +220,6 @@ thread_t* thread_new_sized(const char* name, size_t work_queue_capacity) {
 void thread_free(thread_t* thread) { inc_func_call_count(__func__); }
 void thread_join(thread_t* thread) { inc_func_call_count(__func__); }
 void thread_stop(thread_t* thread) { inc_func_call_count(__func__); }
-
-char* osi_strdup(const char* str) {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-char* osi_strndup(const char* str, size_t len) {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-void osi_free(void* ptr) { inc_func_call_count(__func__); }
-void osi_free_and_reset(void** p_ptr) { inc_func_call_count(__func__); }
-void* osi_calloc(size_t size) {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
-void* osi_malloc(size_t size) {
-  inc_func_call_count(__func__);
-  return nullptr;
-}
 
 bool fixed_queue_is_empty(fixed_queue_t* queue) {
   inc_func_call_count(__func__);

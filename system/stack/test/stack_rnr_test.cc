@@ -20,7 +20,6 @@
 #include <gtest/gtest.h>
 
 #include "hci/hci_layer_fake.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "osi/mock/mock_osi_thread.h"
 #include "stack/btm/btm_int_types.h"
 #include "stack/btm/internal/btm_api.h"

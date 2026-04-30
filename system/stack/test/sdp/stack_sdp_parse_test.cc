@@ -25,7 +25,6 @@
 #include "gd/os/rand.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_uuid16.h"
 #include "stack/include/sdp_api.h"

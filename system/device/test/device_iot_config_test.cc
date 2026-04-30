@@ -27,7 +27,6 @@
 #include "btif_status.h"
 #include "device/src/device_iot_config_int.h"
 #include "osi/mock/mock_osi_alarm.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "osi/mock/mock_osi_config.h"
 #include "osi/mock/mock_osi_future.h"
 #include "test/common/mock_functions.h"
@@ -103,8 +102,6 @@ protected:
             [&](config_t* /*config*/, const std::string& /*section*/, const std::string& /*key*/,
                 const std::string& /*value*/) { return; };
 
-    test::mock::osi_allocator::osi_free.body = [&](void* /*ptr*/) {};
-
     reset_mock_function_count_map();
   }
 
@@ -120,7 +117,6 @@ protected:
     test::mock::osi_config::config_set_int = {};
     test::mock::osi_config::config_get_string = {};
     test::mock::osi_config::config_set_string = {};
-    test::mock::osi_allocator::osi_free = {};
   }
 };
 
@@ -758,8 +754,6 @@ protected:
             [&](config_t* /*config*/, const std::string& /*section*/, const std::string& /*key*/,
                 const std::string& /*value*/) { return; };
 
-    test::mock::osi_allocator::osi_free.body = [&](void* /*ptr*/) {};
-
     device_iot_config_module_init();
     device_iot_config_module_start_up();
 
@@ -778,7 +772,6 @@ protected:
     test::mock::osi_config::config_set_int = {};
     test::mock::osi_config::config_get_string = {};
     test::mock::osi_config::config_set_string = {};
-    test::mock::osi_allocator::osi_free = {};
   }
 };
 
@@ -2492,8 +2485,6 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_set_bin) {
   test::mock::osi_alarm::alarm_set.body = [&](alarm_t* /*alarm*/, uint64_t /*interval_ms*/,
                                               alarm_callback_t /*cb*/, void* /*data*/) {};
 
-  test::mock::osi_allocator::osi_calloc.body = [&](size_t size) { return new char[size](); };
-
   {
     reset_mock_function_count_map();
     string_return_value = "010203";
@@ -2506,11 +2497,9 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 0);
     EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
   {
@@ -2525,11 +2514,9 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 0);
     EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
   {
@@ -2544,31 +2531,11 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 1);
     EXPECT_EQ(get_func_call_count("alarm_set"), 1);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
-  {
-    reset_mock_function_count_map();
-    test::mock::osi_allocator::osi_calloc.body = [&](size_t /*size*/) { return nullptr; };
-
-    uint8_t input_value[] = {0x01, 0x02, 0x03};
-    size_t length = sizeof(input_value);
-
-    EXPECT_FALSE(device_iot_config_set_bin(expected_section, expected_key, input_value, length));
-
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
-    EXPECT_EQ(get_func_call_count("config_get_string"), 0);
-    EXPECT_EQ(get_func_call_count("config_set_string"), 0);
-    EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 0);
-  }
-
-  test::mock::osi_allocator::osi_calloc.body = {};
-  test::mock::osi_allocator::osi_free.body = {};
   test::mock::osi_config::config_get_string.body = {};
   test::mock::osi_config::config_set_string.body = {};
   test::mock::osi_alarm::alarm_set.body = {};
@@ -2599,8 +2566,6 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_addr_set_bin) {
   test::mock::osi_alarm::alarm_set.body = [&](alarm_t* /*alarm*/, uint64_t /*interval_ms*/,
                                               alarm_callback_t /*cb*/, void* /*data*/) {};
 
-  test::mock::osi_allocator::osi_calloc.body = [&](size_t size) { return new char[size](); };
-
   {
     reset_mock_function_count_map();
     string_return_value = "010203";
@@ -2613,11 +2578,9 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_addr_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 0);
     EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
   {
@@ -2632,11 +2595,9 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_addr_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 0);
     EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
   {
@@ -2651,31 +2612,11 @@ TEST_F(DeviceIotConfigTest, test_device_iot_config_addr_set_bin) {
     EXPECT_EQ(actual_section, expected_section);
     EXPECT_EQ(actual_key, expected_key);
 
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
     EXPECT_EQ(get_func_call_count("config_get_string"), 1);
     EXPECT_EQ(get_func_call_count("config_set_string"), 1);
     EXPECT_EQ(get_func_call_count("alarm_set"), 1);
-    EXPECT_EQ(get_func_call_count("osi_free"), 1);
   }
 
-  {
-    reset_mock_function_count_map();
-    test::mock::osi_allocator::osi_calloc.body = [&](size_t /*size*/) { return nullptr; };
-
-    uint8_t input_value[] = {0x01, 0x02, 0x03};
-    size_t length = sizeof(input_value);
-
-    EXPECT_FALSE(DEVICE_IOT_CONFIG_ADDR_SET_BIN(peer_addr, expected_key, input_value, length));
-
-    EXPECT_EQ(get_func_call_count("osi_calloc"), 1);
-    EXPECT_EQ(get_func_call_count("config_get_string"), 0);
-    EXPECT_EQ(get_func_call_count("config_set_string"), 0);
-    EXPECT_EQ(get_func_call_count("alarm_set"), 0);
-    EXPECT_EQ(get_func_call_count("osi_free"), 0);
-  }
-
-  test::mock::osi_allocator::osi_calloc.body = {};
-  test::mock::osi_allocator::osi_free.body = {};
   test::mock::osi_config::config_get_string.body = {};
   test::mock::osi_config::config_set_string.body = {};
   test::mock::osi_alarm::alarm_set.body = {};

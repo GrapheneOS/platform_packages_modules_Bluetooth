@@ -168,6 +168,7 @@ cc_library_static {
         ":TestCommonMockFunctions",
         "fake/fake_osi.cc",
         "mock/mock_osi_*.cc",
+        "src/allocator.cc",
         "src/compat.cc",
     ],
     static_libs: [
@@ -194,6 +195,7 @@ cc_library_static {
     defaults: ["fluoride_osi_defaults"],
     host_supported: true,
     srcs: [
+        "src/allocator.cc",
         "stub/osi.cc",
     ],
     static_libs: [

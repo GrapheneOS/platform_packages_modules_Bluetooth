@@ -25,7 +25,6 @@
 #include "btif/include/btif_common.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/sdp_api.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "stack/sdp/sdpint.h"

@@ -39,7 +39,6 @@
 #include "hci/controller_mock.h"
 #include "hci/le_rand_callback.h"
 #include "osi/mock/mock_osi_alarm.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/btm_status.h"
 #include "stack/mock/mock_stack_acl.h"
 #include "stack/mock/mock_stack_btm_interface.h"

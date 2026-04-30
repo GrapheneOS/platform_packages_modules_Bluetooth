@@ -18,7 +18,6 @@
 #include <bluetooth/log.h>
 
 #include "osi/mock/mock_osi_alarm.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "osi/mock/mock_osi_fixed_queue.h"
 #include "osi/mock/mock_osi_list.h"
 
@@ -106,14 +105,6 @@ FakeOsi::FakeOsi() {
       alarm->data = nullptr;
     }
   };
-
-  test::mock::osi_allocator::osi_calloc.body = [](size_t size) { return calloc(1UL, size); };
-  test::mock::osi_allocator::osi_free.body = [](void* ptr) { free(ptr); };
-  test::mock::osi_allocator::osi_free_and_reset.body = [](void** ptr) {
-    free(*ptr);
-    *ptr = nullptr;
-  };
-  test::mock::osi_allocator::osi_malloc.body = [](size_t size) { return malloc(size); };
 
   test::mock::osi_list::list_new.body = [](list_free_cb callback) { return new list_t(callback); };
 
@@ -369,11 +360,6 @@ FakeOsi::FakeOsi() {
 FakeOsi::~FakeOsi() {
   test::mock::osi_alarm::alarm_free = {};
   test::mock::osi_alarm::alarm_new = {};
-
-  test::mock::osi_allocator::osi_calloc = {};
-  test::mock::osi_allocator::osi_free = {};
-  test::mock::osi_allocator::osi_free_and_reset = {};
-  test::mock::osi_allocator::osi_malloc = {};
 
   test::mock::osi_list::list_new = {};
   test::mock::osi_list::list_free = {};

@@ -25,7 +25,6 @@
 #include "mmc/codec_server/lc3_utils.h"
 #include "mmc/proto/mmc_config.pb.h"
 #include "mmc/test/mock/mock_embdrv_lc3.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "test/common/mock_functions.h"
 
 namespace {
@@ -55,20 +54,12 @@ class HfpLc3EncoderWithInitTest : public HfpLc3EncoderTest {
 public:
 protected:
   void SetUp() override {
-    test::mock::osi_allocator::osi_malloc.body = [&](size_t size) {
-      this->lc3_encoder_ = new struct lc3_encoder;
-      return (void*)this->lc3_encoder_;
-    };
-    test::mock::embdrv_lc3::lc3_setup_encoder.body =
-            [this](int dt_us, int sr_hz, int sr_pcm_hz, void* mem) { return this->lc3_encoder_; };
-    test::mock::osi_allocator::osi_free_and_reset.body = [&](void** p_ptr) {
-      delete this->lc3_encoder_;
-      lc3_encoder_ = nullptr;
-      *p_ptr = nullptr;
-      return;
+    test::mock::embdrv_lc3::lc3_setup_encoder.body = [this](int dt_us, int sr_hz, int sr_pcm_hz,
+                                                            void* mem) {
+      this->lc3_encoder_ = (struct lc3_encoder*)mem;
+      return this->lc3_encoder_;
     };
     std::fill(kOutputBuf, kOutputBuf + kOutputLen, 1);
-
     HfpLc3EncoderTest::SetUp();
     mmc::ConfigParam config;
     *config.mutable_hfp_lc3_encoder_param() = mmc::Lc3Param();
@@ -77,8 +68,6 @@ protected:
   void TearDown() override {
     HfpLc3EncoderTest::TearDown();
     test::mock::embdrv_lc3::lc3_setup_encoder = {};
-    test::mock::osi_allocator::osi_malloc = {};
-    test::mock::osi_allocator::osi_free_and_reset = {};
     std::fill(kOutputBuf, kOutputBuf + kOutputLen, 0);
   }
   struct lc3_encoder* lc3_encoder_ = nullptr;

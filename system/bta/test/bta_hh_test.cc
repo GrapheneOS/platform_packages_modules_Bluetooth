@@ -23,7 +23,6 @@
 #include "bta/include/bta_hh_api.h"
 #include "bta/include/bta_le_audio_api.h"
 #include "osi/include/allocator.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "stack/include/hiddefs.h"
 #include "test/common/mock_functions.h"
 
@@ -37,25 +36,9 @@ std::array<uint8_t, 32> data32 = {
 
 class BtaHhTest : public ::testing::Test {
 protected:
-  void SetUp() override {
-    reset_mock_function_count_map();
-    test::mock::osi_allocator::osi_malloc.body = [](size_t size) { return malloc(size); };
-    test::mock::osi_allocator::osi_calloc.body = [](size_t size) { return calloc(1UL, size); };
-    test::mock::osi_allocator::osi_free.body = [](void* ptr) { free(ptr); };
-    test::mock::osi_allocator::osi_free_and_reset.body = [](void** ptr) {
-      free(*ptr);
-      *ptr = nullptr;
-    };
-  }
+  void SetUp() override { reset_mock_function_count_map(); }
 
-  void TearDown() override {
-    bta_hh_cb.p_cback = nullptr;
-
-    test::mock::osi_allocator::osi_malloc = {};
-    test::mock::osi_allocator::osi_calloc = {};
-    test::mock::osi_allocator::osi_free = {};
-    test::mock::osi_allocator::osi_free_and_reset = {};
-  }
+  void TearDown() override { bta_hh_cb.p_cback = nullptr; }
 };
 
 TEST_F(BtaHhTest, simple) {}

@@ -113,7 +113,7 @@ executable("mmc_service") {
 if (use.test) {
   executable("hfp_lc3_mmc_encoder_test") {
     sources = [
-      "//bt/system/osi/mock/mock_osi_allocator.cc",
+      "//bt/system/osi/src/allocator.cc",
       "//bt/system/test/common/mock_functions.cc",
       "//bt/system/test/mock/mock_common_address_obfuscator.cc",
       "codec_server/hfp_lc3_mmc_encoder.cc",
@@ -138,7 +138,7 @@ if (use.test) {
 
   executable("hfp_lc3_mmc_decoder_test") {
     sources = [
-      "//bt/system/osi/mock/mock_osi_allocator.cc",
+      "//bt/system/osi/src/allocator.cc",
       "//bt/system/test/common/mock_functions.cc",
       "//bt/system/test/mock/mock_common_address_obfuscator.cc",
       "codec_server/hfp_lc3_mmc_decoder.cc",

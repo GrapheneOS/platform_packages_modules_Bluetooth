@@ -27,7 +27,6 @@
 #include "device/include/interop_config.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
-#include "osi/mock/mock_osi_allocator.h"
 #include "profile/avrcp/avrcp_config.h"
 #include "stack/include/avrc_api.h"
 #include "stack/include/avrc_defs.h"

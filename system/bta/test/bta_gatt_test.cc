@@ -129,19 +129,18 @@ protected:
   tBTA_GATTC_SERV service_control_block = {
           .mtu = 456,
   };
-  tBTA_GATTC_DATA command_queue;
 
   tBTA_GATTC_CLCB client_channel_control_block = {
           .bta_conn_id = 456,
           .p_rcb = &app_control_block,
           .p_srcb = &service_control_block,
-          .p_q_cmd = &command_queue,
+          .p_q_cmd = nullptr,
   };
 };
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
-  command_queue = {
-          .api_read =  // tBTA_GATTC_API_READ
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_read =  // tBTA_GATTC_API_READ
           {
                   .hdr =
                           {
@@ -150,10 +149,9 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
                   .handle = 123,
                   .read_cb = bta_gatt_read_complete_callback,
                   .read_cb_data = static_cast<void*>(this),
-          },
-  };
+          };
 
-  client_channel_control_block.p_q_cmd = &command_queue;
+  client_channel_control_block.p_q_cmd = command_queue;
 
   tBTA_GATTC_DATA data = {
           .op_cmpl =
@@ -165,7 +163,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
   };
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
-  ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
   ASSERT_EQ(456, param::bta_gatt_read_complete_callback.conn_id);
   ASSERT_EQ(GATT_OUT_OF_RANGE, param::bta_gatt_read_complete_callback.status);
   ASSERT_EQ(123, param::bta_gatt_read_complete_callback.handle);
@@ -175,8 +172,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read) {
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
-  command_queue = {
-          .api_write =  // tBTA_GATTC_API_WRITE
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_write =  // tBTA_GATTC_API_WRITE
           {
                   .hdr =
                           {
@@ -185,10 +182,9 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
                   .handle = 123,
                   .write_cb = bta_gatt_write_complete_callback,
                   .write_cb_data = static_cast<void*>(this),
-          },
-  };
+          };
 
-  client_channel_control_block.p_q_cmd = &command_queue;
+  client_channel_control_block.p_q_cmd = command_queue;
 
   tBTA_GATTC_DATA data = {
           .op_cmpl =
@@ -200,7 +196,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
   };
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
-  ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
   ASSERT_EQ(456, param::bta_gatt_write_complete_callback.conn_id);
   ASSERT_EQ(2, param::bta_gatt_write_complete_callback.handle);
   ASSERT_EQ(GATT_OUT_OF_RANGE, param::bta_gatt_write_complete_callback.status);
@@ -208,8 +203,8 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_write) {
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
-  command_queue = {
-          .api_mtu =  // tBTA_GATTC_API_CFG_MTU
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_mtu =  // tBTA_GATTC_API_CFG_MTU
           {
                   .hdr =
                           {
@@ -217,10 +212,9 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
                           },
                   .mtu_cb = bta_gatt_configure_mtu_complete_callback,
                   .mtu_cb_data = static_cast<void*>(this),
-          },
-  };
+          };
 
-  client_channel_control_block.p_q_cmd = &command_queue;
+  client_channel_control_block.p_q_cmd = command_queue;
 
   tBTA_GATTC_DATA data = {
           .op_cmpl =
@@ -231,7 +225,6 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
   };
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
-  ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
   ASSERT_EQ(456, param::bta_gatt_configure_mtu_complete_callback.conn_id);
 
   ASSERT_EQ(GATT_PRC_IN_PROGRESS, param::bta_gatt_configure_mtu_complete_callback.status);
@@ -239,17 +232,16 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config) {
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {
-  command_queue = {
-          .api_exec =  // tBTA_GATTC_API_EXEC
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_exec =  // tBTA_GATTC_API_EXEC
           {
                   .hdr =
                           {
                                   .event = BTA_GATTC_API_EXEC_EVT,
                           },
-          },
-  };
+          };
 
-  client_channel_control_block.p_q_cmd = &command_queue;
+  client_channel_control_block.p_q_cmd = command_queue;
 
   tBTA_GATTC_DATA data = {
           .op_cmpl =
@@ -260,12 +252,11 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_execute) {
 
   bta_gattc_op_cmpl(&client_channel_control_block, &data);
   ASSERT_EQ(true, param::bta_gattc_event_complete_callback.event_is_p_exec_cb);
-  ASSERT_EQ(1, get_func_call_count("osi_free_and_reset"));
 }
 
 TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
-  command_queue = {
-          .api_read =  // tBTA_GATTC_API_READ
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_read =  // tBTA_GATTC_API_READ
           {
                   .hdr =
                           {
@@ -274,10 +265,9 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_read_interrupted) {
                   .handle = 123,
                   .read_cb = bta_gatt_read_complete_callback,
                   .read_cb_data = static_cast<void*>(this),
-          },
-  };
+          };
 
-  client_channel_control_block.p_q_cmd = &command_queue;
+  client_channel_control_block.p_q_cmd = command_queue;
 
   // Create interrupt condition
   client_channel_control_block.auto_update = BTA_GATTC_DISC_WAITING;

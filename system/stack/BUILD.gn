@@ -241,7 +241,7 @@ if (use.test) {
   executable("sco_hci_linux_test") {
     sources = [
       "//bt/system/osi/mock/mock_osi_alarm.cc",
-      "//bt/system/osi/mock/mock_osi_allocator.cc",
+      "//bt/system/osi/src/allocator.cc",
       "//bt/system/osi/mock/mock_osi_fixed_queue.cc",
       "//bt/system/osi/mock/mock_osi_list.cc",
       "//bt/system/test/common/core_interface.cc",
