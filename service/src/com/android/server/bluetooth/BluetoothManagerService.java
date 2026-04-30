@@ -900,7 +900,10 @@ public class BluetoothManagerService {
 
         mQuietEnable = Optional.of(false);
         mEnableExternal = true;
-        mAirplaneModeController.notifyUserToggledBluetooth(true);
+
+        if (AirplaneModeListener.isOn()) {
+            mAirplaneModeController.notifyUserToggledBluetooth(true);
+        }
         sendEnableMsg(reason, packageName);
         return true;
     }
@@ -915,7 +918,9 @@ public class BluetoothManagerService {
                         + (" isBinding=" + isBinding())
                         + (" mState=" + mState));
 
-        mAirplaneModeController.notifyUserToggledBluetooth(false);
+        if (AirplaneModeListener.isOn()) {
+            mAirplaneModeController.notifyUserToggledBluetooth(false);
+        }
 
         if (persist) {
             setBluetoothPersistedState(BLUETOOTH_OFF);
