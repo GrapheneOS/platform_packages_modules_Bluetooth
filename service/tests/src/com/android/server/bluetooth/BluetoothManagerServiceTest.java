@@ -80,6 +80,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.util.TimeProvider;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.server.bluetooth.airplane.AirplaneModeListener;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
@@ -109,7 +110,8 @@ public class BluetoothManagerServiceTest {
 
     @Rule
     public final StaticMockitoRule mMockitoRule =
-            new StaticMockitoRule(BluetoothProperties.class, ActivityManager.class);
+            new StaticMockitoRule(
+                    BluetoothProperties.class, ActivityManager.class, AirplaneModeListener.class);
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -1427,6 +1429,35 @@ public class BluetoothManagerServiceTest {
         supervisor.onUserStartingFromJava(OTHER_USER);
         assertThrows(
                 IllegalStateException.class, () -> supervisor.onUserStoppingFromJava(mCurrentUser));
+
+        endTest();
+    }
+
+    @Test
+    public void enable_whenAirplaneModeIsOn_success() throws Exception {
+        // Verifies that enabling Bluetooth succeeds when Airplane Mode is on
+        ExtendedMockito.doReturn(true).when(() -> AirplaneModeListener.isOn());
+
+        assertThat(mManagerService.enable(0, "enable_whenAirplaneModeIsOn")).isTrue();
+
+        transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        endTest();
+    }
+
+    @Test
+    public void disable_whenAirplaneModeIsOn_success() throws Exception {
+        // Verifies that disabling Bluetooth succeeds when Airplane Mode is on
+        mManagerService.enable(0, "disable_whenAirplaneModeIsOn");
+        IBluetoothCallback btCallback = transition_offToOn();
+
+        ExtendedMockito.doReturn(true).when(() -> AirplaneModeListener.isOn());
+
+        assertThat(mManagerService.disable("disable_whenAirplaneModeIsOn", true)).isTrue();
+
+        transition_onToOff(btCallback);
+        assertThat(mManagerService.getState()).isEqualTo(State.OFF);
 
         endTest();
     }
