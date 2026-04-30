@@ -142,3 +142,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "fix_gatt_cl_send_next_cmd_inq_l2cap_failure"
+    namespace: "bluetooth"
+    description: "Ensure gatt_end_operation is called when L2CAP fails to send an ATT message"
+    bug: "508073693"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
