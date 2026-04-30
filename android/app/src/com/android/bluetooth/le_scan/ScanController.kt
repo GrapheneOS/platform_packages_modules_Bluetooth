@@ -919,17 +919,15 @@ constructor(
         workSource: WorkSource?,
         hasPrivilegedPermission: Boolean,
     ) = enforceThread {
-        val appScanStats = scannerMap.getAppScanStatsByUid(source.uid)
-        if (
-            appScanStats != null &&
-                appScanStats.isScanningTooFrequently() &&
-                !hasPrivilegedPermission
-        ) {
-            Log.e(TAG, "registerAndStartScan(): $appScanStats is scanning too frequently")
-            callbackToApp(callback) { cb: IScannerCallback ->
-                cb.onError(SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+        if (!hasPrivilegedPermission) {
+            val appScanStats = scannerMap.getAppScanStatsByUid(source.uid)
+            if (appScanStats != null && appScanStats.isScanningTooFrequently()) {
+                Log.e(TAG, "registerAndStartScan(): $appScanStats is scanning too frequently")
+                callbackToApp(callback) { cb: IScannerCallback ->
+                    cb.onError(SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+                }
+                return
             }
-            return
         }
         registerAndStartScan(callback, workSource, source, settings, filters, isInternal = false)
     }
