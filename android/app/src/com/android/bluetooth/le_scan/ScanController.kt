@@ -193,7 +193,7 @@ constructor(
         Log.i(TAG, "cleanup()")
         isAvailable = false
         handler.removeCallbacksAndMessages(null)
-        forceRunSyncOnScanThread {
+        postSync {
             binder.cleanup()
             scannerMap.clear()
             deferredScanResults.clear()
@@ -1241,7 +1241,7 @@ constructor(
         }
     }
 
-    fun forceRunSyncOnScanThread(r: Runnable) {
+    fun postSync(r: Runnable) {
         if (Util.isInstrumentationTestMode) {
             r.run()
             return

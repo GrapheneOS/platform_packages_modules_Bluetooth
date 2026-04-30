@@ -60,7 +60,6 @@ import android.bluetooth.BluetoothActivityEnergyInfo;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothAdapter.ActiveDeviceProfile;
 import android.bluetooth.BluetoothAdapter.ActiveDeviceUse;
-import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothDevice.BluetoothAddress;
 import android.bluetooth.BluetoothFrameworkInitializer;
@@ -4821,7 +4820,7 @@ public class AdapterService extends Service {
 
         final var scanController = getBluetoothScanController();
         if (scanController != null) {
-            scanController.forceRunSyncOnScanThread(() -> scanController.dump(stringBuilder));
+            scanController.postSync(() -> scanController.dump(stringBuilder));
         }
 
         writer.write(stringBuilder.toString());
