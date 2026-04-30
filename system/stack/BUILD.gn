@@ -240,13 +240,13 @@ source_set("stack") {
 if (use.test) {
   executable("sco_hci_linux_test") {
     sources = [
+      "//bt/system/osi/fake/fake_osi.cc",
       "//bt/system/osi/mock/mock_osi_alarm.cc",
       "//bt/system/osi/src/allocator.cc",
       "//bt/system/osi/mock/mock_osi_fixed_queue.cc",
       "//bt/system/osi/mock/mock_osi_list.cc",
       "//bt/system/test/common/core_interface.cc",
       "//bt/system/test/common/mock_functions.cc",
-      "//bt/system/test/fake/fake_osi.cc",
       "//bt/system/test/mock/mock_bluetooth_interface.cc",
       "//bt/system/test/mock/mock_btif_stack_manager.cc",
       "//bt/system/stack/mock/mock_stack_rnr_interface.cc",
