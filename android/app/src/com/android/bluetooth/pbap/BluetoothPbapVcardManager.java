@@ -1350,7 +1350,7 @@ public class BluetoothPbapVcardManager {
                 previousContactId = contactId;
             }
         }
-        Log.v(TAG, "getDistinctContactIdSize result: " + count);
+        Log.d(TAG, "getDistinctContactIdSize result: " + count);
         return count;
     }
 

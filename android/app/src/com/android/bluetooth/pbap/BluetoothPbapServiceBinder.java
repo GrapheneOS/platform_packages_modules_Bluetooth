@@ -66,7 +66,7 @@ class BluetoothPbapServiceBinder extends IBluetoothPbap.Stub implements IProfile
 
     @Override
     public List<BluetoothDevice> getConnectedDevices(AttributionSource source) {
-        Log.d(TAG, "getConnectedDevices");
+        Log.v(TAG, "getConnectedDevices");
         BluetoothPbapService service = getService(source);
         if (service == null) {
             return Collections.emptyList();
@@ -77,7 +77,7 @@ class BluetoothPbapServiceBinder extends IBluetoothPbap.Stub implements IProfile
     @Override
     public List<BluetoothDevice> getDevicesMatchingConnectionStates(
             int[] states, AttributionSource source) {
-        Log.d(TAG, "getDevicesMatchingConnectionStates");
+        Log.v(TAG, "getDevicesMatchingConnectionStates");
         BluetoothPbapService service = getService(source);
         if (service == null) {
             return Collections.emptyList();

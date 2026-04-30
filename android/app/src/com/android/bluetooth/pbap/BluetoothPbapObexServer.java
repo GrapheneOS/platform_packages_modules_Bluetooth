@@ -471,7 +471,7 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
             if (mVcardSimManager.isSimPhoneBook(
                     name, type, PB, SIM1, TYPE_PB, TYPE_LISTING, mCurrentPath)) {
                 appParamValue.needTag = ContentType.SIM_PHONEBOOK;
-                Log.d(TAG, "download SIM phonebook request");
+                Log.v(TAG, "download SIM phonebook request");
                 if (!isSimEnabled) {
                     // Not support SIM card currently
                     Log.w(TAG, "Not support access SIM card info!");

@@ -337,7 +337,7 @@ public class PbapStateMachine extends StateMachine {
         }
 
         private void startObexServerSession() throws IOException {
-            Log.v(TAG, "Pbap Service startObexServerSession");
+            Log.d(TAG, "Pbap Service startObexServerSession");
 
             // acquire the wakeLock before start Obex transaction thread
             mServiceHandler.sendEmptyMessage(BluetoothPbapService.MSG_ACQUIRE_WAKE_LOCK);
@@ -361,7 +361,7 @@ public class PbapStateMachine extends StateMachine {
         }
 
         private void stopObexServerSession() {
-            Log.v(TAG, "Pbap Service stopObexServerSession");
+            Log.d(TAG, "Pbap Service stopObexServerSession");
             transitionTo(mFinished);
         }
 
