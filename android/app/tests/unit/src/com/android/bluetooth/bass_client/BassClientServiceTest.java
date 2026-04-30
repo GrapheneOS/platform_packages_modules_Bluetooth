@@ -87,7 +87,6 @@ import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.core.app.ApplicationProvider;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
@@ -101,6 +100,7 @@ import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.mcp.McpService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.common.truth.Expect;
@@ -131,7 +131,7 @@ import java.util.stream.Collectors;
 
 /** Test cases for {@link BassClientService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BassClientServiceTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();

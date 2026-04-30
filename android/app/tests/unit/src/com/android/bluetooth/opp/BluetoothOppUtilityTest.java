@@ -45,7 +45,6 @@ import android.os.ParcelFileDescriptor;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
@@ -54,6 +53,7 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.opp.BluetoothOppTestUtils.CursorMockData;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -70,7 +70,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** Test cases for {@link BluetoothOppUtility}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppUtilityTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();

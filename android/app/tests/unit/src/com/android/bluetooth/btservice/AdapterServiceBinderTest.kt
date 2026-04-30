@@ -32,10 +32,10 @@ import android.content.Context
 import android.os.Bundle
 import android.os.ParcelUuid
 import android.os.UserManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestUtils.mockGetSystemService
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.FileDescriptor
@@ -60,7 +60,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [AdapterServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdapterServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

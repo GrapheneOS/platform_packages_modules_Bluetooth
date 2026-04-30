@@ -31,12 +31,12 @@ import android.database.Cursor;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test cases for {@link BluetoothPbapVcardManager}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapVcardManagerTest {
     private static final String TAG = BluetoothPbapVcardManagerTest.class.getSimpleName();
 

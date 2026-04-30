@@ -18,11 +18,11 @@ package com.android.bluetooth.mcp
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.media_audio.sink.MediaAudioServer
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.Optional
@@ -37,7 +37,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class McpClientServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

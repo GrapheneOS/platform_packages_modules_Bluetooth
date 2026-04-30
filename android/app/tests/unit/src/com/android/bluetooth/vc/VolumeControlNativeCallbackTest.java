@@ -38,6 +38,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -51,13 +52,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.List;
 
 @SmallTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class VolumeControlNativeCallbackTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
     @Rule public Expect expect = Expect.create();

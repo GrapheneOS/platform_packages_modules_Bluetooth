@@ -16,8 +16,8 @@
 
 package com.android.bluetooth.pbapclient
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [PbapClientObexAuthenticator]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PbapClientObexAuthenticatorTest {
 
     private lateinit var authenticator: PbapClientObexAuthenticator

@@ -53,7 +53,6 @@ import android.os.Handler;
 import android.os.Message;
 import android.os.UserManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -63,6 +62,7 @@ import com.android.obex.ApplicationParameter;
 import com.android.obex.HeaderSet;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -79,7 +79,7 @@ import java.io.OutputStream;
 
 /** Test cases for {@link BluetoothPbapObexServer}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapObexServerTest {
     private static final String TAG = BluetoothPbapObexServerTest.class.getSimpleName();
 

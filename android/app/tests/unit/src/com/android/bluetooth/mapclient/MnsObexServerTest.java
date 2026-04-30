@@ -23,12 +23,12 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.obex.HeaderSet;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -42,7 +42,7 @@ import java.io.DataInputStream;
 
 /** Test cases for {@link MnsObexServer}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MnsObexServerTest {
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();

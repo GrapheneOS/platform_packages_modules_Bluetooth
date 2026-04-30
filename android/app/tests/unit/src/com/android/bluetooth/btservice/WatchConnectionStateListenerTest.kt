@@ -20,12 +20,12 @@ import android.bluetooth.BluetoothClass.Device.WEARABLE_WRIST_WATCH
 import android.bluetooth.BluetoothDevice.TRANSPORT_BREDR
 import android.bluetooth.BluetoothDevice.TRANSPORT_LE
 import android.companion.CompanionDeviceManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.Before
 import org.junit.Rule
@@ -40,7 +40,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.whenever
 
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class WatchConnectionStateListenerTest {
     @get:Rule val mockitoRule = MockitoRule()
 

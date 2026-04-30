@@ -16,9 +16,9 @@
 
 package com.android.bluetooth.pbap
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.obex.Operation
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
@@ -37,7 +37,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [HandlerForStringBuffer]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HandlerForStringBufferTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -39,11 +39,11 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Looper;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.After;
@@ -59,7 +59,7 @@ import java.util.ArrayList;
 
 /** Test cases for {@link MediaPlayerList}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MediaPlayerListTest {
     @Rule
     public final StaticMockitoRule mStaticMockitoRule =

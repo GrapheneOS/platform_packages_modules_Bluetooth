@@ -16,19 +16,19 @@
 
 package com.android.bluetooth.pbapclient
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.FakeObexServer
 import com.android.obex.ClientSession
 import com.android.obex.HeaderSet
 import com.android.obex.Operation
 import com.android.obex.ResponseCodes
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Test cases for {@link PullPhonebookRequestTest}. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PullPhonebookRequestTest {
 
     private lateinit var server: FakePbapObexServer

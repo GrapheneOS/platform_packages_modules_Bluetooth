@@ -29,6 +29,8 @@ import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
+import com.android.tests.bluetooth.MockitoRule
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
@@ -40,16 +42,15 @@ import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
-import org.mockito.junit.MockitoJUnitRunner
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
 @SmallTest
-@RunWith(MockitoJUnitRunner::class)
+@RunWith(BluetoothTestRunner::class)
 class PeripheralPolicyManagerTest {
-
+    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
     @Mock private lateinit var service: LeAudioPeripheralService

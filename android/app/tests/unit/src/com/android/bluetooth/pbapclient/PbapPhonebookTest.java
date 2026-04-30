@@ -18,8 +18,7 @@ package com.android.bluetooth.pbapclient;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -33,7 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /** Test cases for {@link PbapPhonebook}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapPhonebookTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

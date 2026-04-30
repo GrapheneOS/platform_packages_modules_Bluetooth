@@ -22,9 +22,8 @@ import static org.junit.Assert.assertThrows;
 
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.primitives.Bytes;
 
@@ -35,7 +34,7 @@ import org.junit.runner.RunWith;
 import java.util.Random;
 
 /** Test cases for {@link BaseData}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BaseDataTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

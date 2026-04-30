@@ -16,9 +16,9 @@
 
 package com.android.bluetooth.obex
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.obex.HeaderSet
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.ByteBuffer
@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [ObexAppParameters]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ObexAppParametersTest {
     @Test
     fun constructorWithByteArrays_withOneInvalidElement() {

@@ -21,9 +21,9 @@ import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.IBluetoothHidDeviceCallback
 import android.content.AttributionSource
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.Before
 import org.junit.Rule
@@ -38,7 +38,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [HidDeviceServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HidDeviceServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

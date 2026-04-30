@@ -21,11 +21,11 @@ import android.bluetooth.BluetoothDevice.TRANSPORT_LE
 import android.bluetooth.IBluetoothGattCallback
 import android.content.AttributionSource
 import android.os.Binder
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.rule.ServiceTestRule
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.util.getLastAttributionTag
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
@@ -36,7 +36,7 @@ import org.mockito.Mock
 
 /** Test cases for [ContextMap]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ContextMapTest {
     @get:Rule val serviceRule = ServiceTestRule()
     @get:Rule val mockitoRule = MockitoRule()

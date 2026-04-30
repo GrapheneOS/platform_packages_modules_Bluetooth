@@ -18,11 +18,11 @@ package com.android.bluetooth.opp
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.BluetoothMethodProxy
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -38,7 +38,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothOppPreference]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothOppPreferenceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

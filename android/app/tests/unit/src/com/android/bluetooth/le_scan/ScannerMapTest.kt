@@ -24,11 +24,11 @@ import android.content.AttributionSource
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryStatsManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.mockPackageManager
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
@@ -43,7 +43,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [ScannerMap]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ScannerMapTest {
     @get:Rule val mockitoRule = MockitoRule()
 

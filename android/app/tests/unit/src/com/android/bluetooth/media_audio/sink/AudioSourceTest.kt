@@ -18,8 +18,8 @@ package com.android.bluetooth.media_audio.sink
 
 import android.bluetooth.BluetoothDevice
 import android.media.AudioManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestUtils.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -33,7 +33,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AudioSourceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

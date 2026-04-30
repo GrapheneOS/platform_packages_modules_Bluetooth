@@ -40,9 +40,9 @@ import android.provider.ContactsContract;
 import android.test.mock.MockContentResolver;
 import android.util.SparseArray;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardConfig;
 import com.android.vcard.VCardConstants;
@@ -68,7 +68,7 @@ import java.util.List;
 
 /** Test cases for {@link PbapClientContactsStorage}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientContactsStorageTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

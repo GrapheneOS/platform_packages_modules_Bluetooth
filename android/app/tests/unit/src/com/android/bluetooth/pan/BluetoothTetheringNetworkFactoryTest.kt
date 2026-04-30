@@ -19,10 +19,10 @@ package com.android.bluetooth.pan
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Looper
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -36,7 +36,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothTetheringNetworkFactory]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothTetheringNetworkFactoryTest {
     @get:Rule val mockitoRule = MockitoRule()
 

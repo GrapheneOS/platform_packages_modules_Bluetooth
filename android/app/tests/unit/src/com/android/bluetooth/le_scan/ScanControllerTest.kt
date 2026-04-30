@@ -57,6 +57,7 @@ import com.android.bluetooth.mockGetRemoteDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.mockPackageManager
 import com.android.bluetooth.mockResources
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FakeTimeProvider
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
@@ -81,12 +82,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4
 import platform.test.runner.parameterized.Parameters
 
 /** Test cases for [ScanController]. */
 @SmallTest
-@RunWith(ParameterizedAndroidJunit4::class)
+@RunWith(BluetoothTestRunner::class)
 @OptIn(ExperimentalTime::class)
 class ScanControllerTest(flags: FlagsWrapper) {
     @get:Rule val mockitoRule = MockitoRule()

@@ -18,14 +18,14 @@ package com.android.bluetooth.map;
 
 import static com.google.common.truth.Truth.assertThat;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link BluetoothMapFolderElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapFolderElementTest {
     private static final boolean TEST_HAS_SMS_MMS_CONTENT = true;
     private static final boolean TEST_HAS_IM_CONTENT = true;

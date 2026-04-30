@@ -36,6 +36,7 @@ import android.telecom.TelecomManager;
 
 import androidx.test.filters.MediumTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -43,13 +44,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
 
 import java.util.Set;
 
 /** Test cases for {@link HfpClientConnection}. */
 @MediumTest
-@RunWith(MockitoJUnitRunner.class)
+@RunWith(BluetoothTestRunner.class)
 public class HfpClientConnectionTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

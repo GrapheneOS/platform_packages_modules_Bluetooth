@@ -21,9 +21,9 @@ import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.AttributionSource
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -39,7 +39,7 @@ import org.mockito.kotlin.verify
 
 /** Test cases for [PbapClientServiceBinder]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PbapClientServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

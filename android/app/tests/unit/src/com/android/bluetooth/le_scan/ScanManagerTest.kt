@@ -79,11 +79,11 @@ import com.android.bluetooth.mockPackageManager
 import com.android.bluetooth.mockPrivilegedPermission
 import com.android.bluetooth.mockResources
 import com.android.bluetooth.util.WorkSourceUtil
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FakeTimeProvider
 import com.android.tests.bluetooth.staticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
-import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.time.Duration
 import java.util.UUID
 import kotlin.time.Duration.Companion.hours
@@ -117,7 +117,7 @@ private const val TAG = "ScanManagerTest"
 /** Test cases for [ScanManager]. */
 @OptIn(ExperimentalTime::class)
 @SmallTest
-@RunWith(TestParameterInjector::class)
+@RunWith(BluetoothTestRunner::class)
 class ScanManagerTest {
     @get:Rule val mockitoRule = staticMockitoRule<SystemProperties>()
     @get:Rule val setFlagsRule = SetFlagsRule()

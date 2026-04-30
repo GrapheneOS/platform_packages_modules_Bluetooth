@@ -64,6 +64,7 @@ import com.android.bluetooth.hearingaid.HearingAidService;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -79,7 +80,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.util.ArrayList;
@@ -90,7 +90,7 @@ import java.util.Optional;
 
 /** Test cases for {@link ActiveDeviceManager}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class ActiveDeviceManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();

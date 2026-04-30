@@ -45,10 +45,10 @@ import static org.mockito.Mockito.verify;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.hamcrest.Matcher;
@@ -63,7 +63,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 /** Test cases for {@link HapClientStateMachine}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HapClientStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

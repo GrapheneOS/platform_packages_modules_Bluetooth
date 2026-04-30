@@ -27,9 +27,10 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -40,7 +41,7 @@ import java.util.List;
 
 /** Test cases for {@link GPMWrapper}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class GPMWrapperTest {
     private final Context mContext = InstrumentationRegistry.getInstrumentation().getContext();
 

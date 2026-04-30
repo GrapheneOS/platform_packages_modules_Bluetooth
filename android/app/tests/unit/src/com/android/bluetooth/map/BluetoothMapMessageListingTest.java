@@ -20,9 +20,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.Util;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -41,7 +40,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /** Test cases for {@link BluetoothMapMessageListing}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapMessageListingTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

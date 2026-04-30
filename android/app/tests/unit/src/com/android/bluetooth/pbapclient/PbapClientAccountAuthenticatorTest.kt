@@ -19,9 +19,9 @@ package com.android.bluetooth.pbapclient
 import android.accounts.Account
 import android.accounts.AccountAuthenticatorResponse
 import android.accounts.AccountManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
@@ -33,7 +33,7 @@ import org.mockito.Mock
 
 /** Test cases for [PbapClientAccountAuthenticator]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PbapClientAccountAuthenticatorTest {
     @get:Rule val mockitoRule = MockitoRule()
 

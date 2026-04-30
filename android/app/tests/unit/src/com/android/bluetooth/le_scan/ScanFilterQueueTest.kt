@@ -20,8 +20,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothUuid
 import android.bluetooth.le.ScanFilter
 import android.os.ParcelUuid
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.primitives.Bytes
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
@@ -33,7 +33,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [ScanFilterQueue]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ScanFilterQueueTest {
     @Test
     fun scanFilterQueueParams() {

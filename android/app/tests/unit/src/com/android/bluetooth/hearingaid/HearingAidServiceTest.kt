@@ -39,13 +39,13 @@ import android.os.ParcelUuid
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.ActiveDeviceManager
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getRealDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.hamcrest.Matcher
@@ -69,7 +69,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [HearingAidService]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HearingAidServiceTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val mockitoRule = MockitoRule()

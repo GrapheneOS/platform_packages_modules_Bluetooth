@@ -29,10 +29,10 @@ import android.os.UserManager;
 import android.telephony.TelephonyManager;
 import android.test.mock.MockContentResolver;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -40,7 +40,7 @@ import org.junit.runner.RunWith;
 
 /** Test cases for {@link Event}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class EventTest {
     private static final String TEST_EVENT_TYPE = "test_event_type";
     private static final long TEST_HANDLE = 1;

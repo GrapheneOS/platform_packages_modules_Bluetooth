@@ -34,12 +34,12 @@ import android.os.Bundle
 import android.os.Looper
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.hamcrest.Matcher
@@ -63,7 +63,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [HidDeviceService]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HidDeviceServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

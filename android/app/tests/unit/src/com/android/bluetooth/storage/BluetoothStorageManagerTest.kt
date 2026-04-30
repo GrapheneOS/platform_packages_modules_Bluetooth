@@ -30,6 +30,7 @@ import android.platform.test.flag.junit.SetFlagsRule
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.TestUtils.mockGetRemoteDevice
 import com.android.bluetooth.beta.flags.Flags
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FlagsWrapper
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
@@ -43,10 +44,9 @@ import org.mockito.Mock
 import org.mockito.Mockito.anyInt
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4
 import platform.test.runner.parameterized.Parameters
 
-@RunWith(ParameterizedAndroidJunit4::class)
+@RunWith(BluetoothTestRunner::class)
 @ExperimentalCoroutinesApi
 class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerTest() {
     @get:Rule val mockitoRule = MockitoRule()

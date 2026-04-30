@@ -5,13 +5,13 @@ import static com.google.common.truth.Truth.assertThat;
 import android.bluetooth.BluetoothAvrcp;
 import android.view.KeyEvent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link AvrcpPassthrough}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public final class AvrcpPassthroughTest {
 
     @Test

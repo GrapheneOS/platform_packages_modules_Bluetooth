@@ -23,8 +23,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.avrcpcontroller.BipEncoding;
@@ -33,6 +31,7 @@ import com.android.bluetooth.avrcpcontroller.BipImageFormat;
 import com.android.bluetooth.avrcpcontroller.BipImageProperties;
 import com.android.bluetooth.avrcpcontroller.BipPixel;
 import com.android.bluetooth.tests.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.After;
 import org.junit.Before;
@@ -45,7 +44,7 @@ import java.io.InputStream;
 import java.util.Arrays;
 
 /** Test cases for {@link CoverArt}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class CoverArtTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

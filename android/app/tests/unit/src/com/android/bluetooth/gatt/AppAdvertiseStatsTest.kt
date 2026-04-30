@@ -23,10 +23,10 @@ import android.bluetooth.le.AdvertisingSetParameters
 import android.bluetooth.le.PeriodicAdvertisingParameters
 import android.content.AttributionSource
 import android.util.Log
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.BluetoothStatsLog
 import com.android.bluetooth.metrics.MetricsLogger
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
@@ -47,7 +47,7 @@ private const val TAG = "AppAdvertiseStatsTest"
 
 /** Test cases for [AppAdvertiseStats]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AppAdvertiseStatsTest {
     @get:Rule val mockitoRule = MockitoRule()
 

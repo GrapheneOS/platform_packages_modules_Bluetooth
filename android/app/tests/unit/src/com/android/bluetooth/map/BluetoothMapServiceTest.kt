@@ -19,12 +19,12 @@ package com.android.bluetooth.map
 import android.app.AlarmManager
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.telephony.TelephonyManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -38,7 +38,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothMapService]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothMapServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

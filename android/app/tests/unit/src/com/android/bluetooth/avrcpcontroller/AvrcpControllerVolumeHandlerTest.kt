@@ -22,13 +22,13 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.sysprop.bluetooth.AvrcpController
 import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values as Strategy
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.mockGetSystemService
 import com.android.dx.mockito.inline.extended.ExtendedMockito
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.staticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -46,7 +46,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /** Test cases for [AvrcpControllerStateMachine]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AvrcpControllerVolumeHandlerTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val staticMockitoRule = staticMockitoRule<AvrcpController>()

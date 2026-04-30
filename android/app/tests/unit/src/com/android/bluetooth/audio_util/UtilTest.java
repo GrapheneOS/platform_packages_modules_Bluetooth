@@ -26,14 +26,15 @@ import android.media.browse.MediaBrowser;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link Util}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class UtilTest {
     private static final String SONG_MEDIA_ID = "abc123";
     private static final String SONG_TITLE = "BT Test Song";

@@ -17,13 +17,13 @@
 package com.android.bluetooth.btservice.storage
 
 import android.bluetooth.BluetoothSinkAudioPolicy
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Test cases for [AudioPolicyEntity]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AudioPolicyEntityTest {
 
     @Test

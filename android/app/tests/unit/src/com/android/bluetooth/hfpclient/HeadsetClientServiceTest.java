@@ -47,11 +47,11 @@ import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.BatteryManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -68,7 +68,7 @@ import java.util.Map;
 
 /** Test cases for {@link HeadsetClientService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetClientServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

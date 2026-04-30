@@ -28,12 +28,12 @@ import static org.junit.Assert.assertThrows;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.rule.ServiceTestRule;
 
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -45,7 +45,7 @@ import org.mockito.Mock;
 
 /** Test cases for {@link AvrcpBipClient}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpBipClientTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

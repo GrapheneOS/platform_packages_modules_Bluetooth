@@ -19,9 +19,9 @@ package com.android.bluetooth.a2dpsink
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.content.AttributionSource
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.After
 import org.junit.Before
@@ -33,7 +33,7 @@ import org.mockito.kotlin.verify
 
 /** Test cases for [A2dpSinkServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class A2dpSinkServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

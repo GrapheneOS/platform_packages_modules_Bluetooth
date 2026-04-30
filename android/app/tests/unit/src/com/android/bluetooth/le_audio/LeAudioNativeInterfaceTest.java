@@ -28,9 +28,8 @@ import static org.mockito.Mockito.verify;
 import android.bluetooth.BluetoothLeAudio;
 import android.bluetooth.BluetoothLeAudioCodecConfig;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -41,7 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 /** Test cases for {@link LeAudioNativeInterface}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class LeAudioNativeInterfaceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

@@ -20,8 +20,8 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile.STATE_CONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.AttributionSource
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.Before
 import org.junit.Rule
@@ -36,7 +36,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [SapServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class SapServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

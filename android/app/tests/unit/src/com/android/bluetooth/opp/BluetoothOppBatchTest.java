@@ -28,12 +28,12 @@ import static org.mockito.Mockito.spy;
 
 import android.content.Context;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -44,7 +44,7 @@ import org.mockito.Mock;
 
 /** Test cases for {@link BluetoothOppBatch}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppBatchTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

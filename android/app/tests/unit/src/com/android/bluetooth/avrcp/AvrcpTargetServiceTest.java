@@ -47,7 +47,6 @@ import android.os.SystemProperties;
 import android.os.UserManager;
 import android.view.KeyEvent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -57,6 +56,7 @@ import com.android.bluetooth.audio_util.Image;
 import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.storage.BluetoothStorageManager;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.After;
@@ -76,7 +76,7 @@ import java.util.Optional;
 
 /** Test cases for {@link AvrcpTargetService}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpTargetServiceTest {
     @Rule
     public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(SystemProperties.class);

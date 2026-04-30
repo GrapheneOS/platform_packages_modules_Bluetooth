@@ -20,14 +20,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.map.BluetoothMapMessageListing;
 import com.android.bluetooth.map.BluetoothMapMessageListingElement;
 import com.android.bluetooth.map.BluetoothMapService;
 import com.android.bluetooth.map.BluetoothMapUtils;
 import com.android.bluetooth.obex.ObexAppParameters;
 import com.android.obex.HeaderSet;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -43,7 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class RequestGetMessagesListingForOwnNumberTest {
     private static final String TAG =
             RequestGetMessagesListingForOwnNumberTest.class.getSimpleName();

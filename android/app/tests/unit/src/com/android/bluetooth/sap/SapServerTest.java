@@ -64,10 +64,10 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.telephony.TelephonyManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -85,7 +85,7 @@ import java.io.OutputStream;
 
 /** Test cases for {@link SapServer}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class SapServerTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

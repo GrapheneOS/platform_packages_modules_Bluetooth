@@ -33,10 +33,10 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.media.AudioManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -49,7 +49,7 @@ import java.util.Arrays;
 
 /** Test cases for {@link A2dpCodecConfig}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class A2dpCodecConfigTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

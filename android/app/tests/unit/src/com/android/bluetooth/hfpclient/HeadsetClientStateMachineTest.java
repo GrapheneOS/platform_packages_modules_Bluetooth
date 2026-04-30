@@ -64,7 +64,6 @@ import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.R;
@@ -75,6 +74,7 @@ import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.pbapclient.PbapClientService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.hamcrest.Matcher;
@@ -96,7 +96,7 @@ import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientStateMachine}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetClientStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

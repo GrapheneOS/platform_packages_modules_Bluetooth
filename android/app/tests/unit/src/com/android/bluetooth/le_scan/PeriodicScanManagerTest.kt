@@ -21,11 +21,11 @@ import android.bluetooth.le.IPeriodicAdvertisingCallback
 import android.bluetooth.le.ScanResult
 import android.os.IBinder
 import android.platform.test.flag.junit.SetFlagsRule
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getRealDevice
 import com.android.bluetooth.mockGetRemoteDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.After
 import org.junit.Before
@@ -50,7 +50,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [PeriodicScanManager]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PeriodicScanManagerTest {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()

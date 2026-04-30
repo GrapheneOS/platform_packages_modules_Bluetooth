@@ -24,10 +24,10 @@ import static org.mockito.Mockito.doReturn;
 import android.content.ContentResolver;
 import android.database.MatrixCursor;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -40,7 +40,7 @@ import org.mockito.Spy;
 
 /** Test cases for {@link SmsMmsContacts}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class SmsMmsContactsTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

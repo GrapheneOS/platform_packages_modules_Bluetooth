@@ -16,7 +16,7 @@
 
 package com.android.bluetooth.gatt
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
@@ -24,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HandleMapTest {
     @get:Rule val expect = Expect.create()
 

@@ -17,10 +17,10 @@
 package com.android.bluetooth.vcp
 
 import android.bluetooth.BluetoothDevice
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.Util
 import com.android.bluetooth.btservice.AdapterService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.Before
 import org.junit.Rule
@@ -33,7 +33,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class VcpRendererNativeCallbackTest {
     @get:Rule val mockitoRule = MockitoRule()
 

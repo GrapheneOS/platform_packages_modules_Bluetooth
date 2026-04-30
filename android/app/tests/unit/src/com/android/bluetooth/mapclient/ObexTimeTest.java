@@ -20,7 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.annotation.SuppressLint;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -30,7 +30,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /** Test cases for {@link ObexTime}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 @SuppressLint("UndefinedEquals")
 public class ObexTimeTest {
     private static final String TAG = ObexTimeTest.class.getSimpleName();

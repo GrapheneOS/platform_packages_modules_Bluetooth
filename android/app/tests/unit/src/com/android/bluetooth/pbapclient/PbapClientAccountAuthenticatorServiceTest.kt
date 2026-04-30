@@ -19,10 +19,10 @@ package com.android.bluetooth.pbapclient
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.ServiceTestRule
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [PbapClientAccountAuthenticatorService]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PbapClientAccountAuthenticatorServiceTest {
 
     @get:Rule val serviceRule = ServiceTestRule()

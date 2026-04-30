@@ -17,10 +17,10 @@
 package com.android.bluetooth.map
 
 import android.graphics.drawable.ColorDrawable
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.mockBluetoothManager
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -31,7 +31,7 @@ import org.mockito.kotlin.mock
 
 /** Test cases for [BluetoothMapMasInstance]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothMapMasInstanceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

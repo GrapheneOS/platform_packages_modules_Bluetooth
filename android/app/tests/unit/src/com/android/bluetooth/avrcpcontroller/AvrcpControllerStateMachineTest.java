@@ -59,7 +59,6 @@ import android.sysprop.bluetooth.AvrcpController;
 import android.sysprop.bluetooth.AvrcpController.GetVolumeStrategy_values;
 import android.util.SparseArray;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.rule.ServiceTestRule;
@@ -74,6 +73,7 @@ import com.android.bluetooth.media_audio.sink.BluetoothMediaBrowserService;
 import com.android.bluetooth.media_audio.sink.MediaAudioServer;
 import com.android.bluetooth.media_audio.sink.MediaSource;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.After;
@@ -92,7 +92,7 @@ import java.util.UUID;
 
 /** Test cases for {@link AvrcpControllerStateMachine}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class AvrcpControllerStateMachineTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

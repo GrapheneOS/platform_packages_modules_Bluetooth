@@ -22,15 +22,16 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.bluetooth.BluetoothDevice;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link HeadsetStackEvent}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetStackEventTest {
 
     @Test

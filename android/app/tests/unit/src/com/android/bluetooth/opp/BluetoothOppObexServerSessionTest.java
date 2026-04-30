@@ -41,7 +41,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.PowerManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
@@ -49,6 +48,7 @@ import com.android.bluetooth.obex.BluetoothObexTransport;
 import com.android.obex.HeaderSet;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -64,7 +64,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /** Test cases for {@link BluetoothOppObexServerSession}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppObexServerSessionTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

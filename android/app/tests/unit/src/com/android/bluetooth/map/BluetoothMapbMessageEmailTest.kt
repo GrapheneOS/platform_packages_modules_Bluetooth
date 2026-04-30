@@ -16,9 +16,9 @@
 
 package com.android.bluetooth.map
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
@@ -29,7 +29,7 @@ import org.mockito.Mock
 
 /** Test cases for [BluetoothMapbMessageEmail]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothMapbMessageEmailTest {
     @get:Rule val mockitoRule = MockitoRule()
 

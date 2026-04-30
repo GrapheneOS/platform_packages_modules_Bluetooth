@@ -20,8 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.graphics.drawable.ColorDrawable;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -30,7 +29,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
 /** Test cases for {@link BluetoothMapAccountItem}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapAccountItemTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

@@ -34,7 +34,6 @@ import android.media.AudioManager;
 import android.os.HandlerThread;
 import android.os.Looper;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -42,6 +41,7 @@ import com.android.bluetooth.R;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -54,7 +54,7 @@ import java.util.Optional;
 
 /** Test cases for {@link A2dpSinkStreamHandler}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class A2dpSinkStreamHandlerTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

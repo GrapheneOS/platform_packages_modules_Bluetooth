@@ -19,9 +19,9 @@ package com.android.bluetooth.le_audio
 import android.bluetooth.BluetoothLeAudio
 import android.os.ParcelUuid
 import android.platform.test.flag.junit.SetFlagsRule
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.android.bluetooth.btservice.AdapterService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.Optional
@@ -40,7 +40,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [ContentControlIdKeeper]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ContentControlIdKeeperTest {
     @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val mockitoRule = MockitoRule()

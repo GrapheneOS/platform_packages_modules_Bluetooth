@@ -82,6 +82,7 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.obex.ObexAppParameters;
 import com.android.obex.HeaderSet;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.FlagsWrapper;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardConstants;
@@ -103,7 +104,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.hamcrest.MockitoHamcrest;
 
-import platform.test.runner.parameterized.ParameterizedAndroidJunit4;
 import platform.test.runner.parameterized.Parameters;
 
 import java.time.Instant;
@@ -116,7 +116,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Test cases for {@link MapClientStateMachine}. */
 @MediumTest
-@RunWith(ParameterizedAndroidJunit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MapClientStateMachineTest {
     private static final String TAG = MapClientStateMachineTest.class.getSimpleName();
 

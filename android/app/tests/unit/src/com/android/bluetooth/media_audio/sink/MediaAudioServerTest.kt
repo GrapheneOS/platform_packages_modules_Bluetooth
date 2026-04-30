@@ -21,12 +21,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.ServiceTestRule
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.a2dpsink.A2dpSinkService
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerService
 import com.android.dx.mockito.inline.extended.ExtendedMockito
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.StaticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executors
@@ -49,7 +49,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class MediaAudioServerTest {
     @get:Rule
     val staticMockitoRule =

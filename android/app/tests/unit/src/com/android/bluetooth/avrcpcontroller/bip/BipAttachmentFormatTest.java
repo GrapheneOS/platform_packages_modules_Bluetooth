@@ -20,7 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.annotation.SuppressLint;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.testing.EqualsTester;
 
@@ -32,7 +32,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /** Test cases for {@link BipAttachmentFormat}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BipAttachmentFormatTest {
 
     private static Date makeDate(

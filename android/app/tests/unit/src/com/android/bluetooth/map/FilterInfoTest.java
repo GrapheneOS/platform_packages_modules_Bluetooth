@@ -23,8 +23,9 @@ import android.provider.BaseColumns;
 import android.provider.Telephony.Mms;
 import android.provider.Telephony.Sms;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -32,7 +33,7 @@ import org.junit.runner.RunWith;
 
 /** Test cases for {@link FilterInfo}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class FilterInfoTest {
     private BluetoothMapContent.FilterInfo mFilterInfo;
 

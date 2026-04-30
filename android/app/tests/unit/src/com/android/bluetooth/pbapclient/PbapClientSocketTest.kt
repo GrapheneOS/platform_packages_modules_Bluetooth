@@ -17,8 +17,8 @@
 package com.android.bluetooth.pbapclient
 
 import android.bluetooth.BluetoothSocket
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.InputStream
@@ -31,7 +31,7 @@ import org.mockito.Mock
 import org.mockito.Mockito.verify
 
 /** Test cases for {@link PbapClientSocket}. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class PbapClientSocketTest {
     @get:Rule val mockitoRule = MockitoRule()
 

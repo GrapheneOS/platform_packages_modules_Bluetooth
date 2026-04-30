@@ -22,9 +22,9 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.IBluetoothLeBroadcastAssistantCallback
 import android.bluetooth.le.ScanFilter
 import android.content.AttributionSource
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -39,7 +39,7 @@ import org.mockito.kotlin.verify
 
 /** Test cases for [BassClientServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BassClientServiceBinderTest {
 
     @get:Rule val mockitoRule = MockitoRule()

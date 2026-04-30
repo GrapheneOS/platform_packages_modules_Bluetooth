@@ -26,7 +26,6 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.ParcelUuid
 import android.os.UserHandle
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.PermissionUtil.blockedByLocationOff
@@ -44,6 +43,7 @@ import com.android.bluetooth.Util.formatSimple
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService
 import com.android.bluetooth.util.truncateUtf8String
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
@@ -66,7 +66,7 @@ private const val TAG = "UtilTest"
 
 /** Test cases for [Util]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class UtilTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -16,8 +16,8 @@
 
 package com.android.bluetooth.le_scan
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FakeTimeProvider
 import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration.Companion.hours
@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 
 @OptIn(ExperimentalTime::class)
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AppCurrentConsumptionStatsTest {
 
     private lateinit var timeProvider: FakeTimeProvider

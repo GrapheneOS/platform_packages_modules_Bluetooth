@@ -22,8 +22,9 @@ import static org.junit.Assert.assertThrows;
 
 import android.telecom.Call;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -35,7 +36,7 @@ import java.util.UUID;
 
 /** Test cases for {@link BluetoothCall}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothCallTest {
 
     private BluetoothCall mBluetoothCall;

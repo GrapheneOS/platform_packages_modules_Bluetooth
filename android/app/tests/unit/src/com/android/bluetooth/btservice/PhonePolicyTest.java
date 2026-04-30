@@ -51,7 +51,6 @@ import android.os.SystemProperties;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
@@ -66,6 +65,7 @@ import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.mcp.McpClientService;
 import com.android.bluetooth.storage.BaseRealStorageManagerTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.After;
@@ -85,7 +85,7 @@ import java.util.Set;
 
 /** Test cases for {@link PhonePolicy}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PhonePolicyTest extends BaseRealStorageManagerTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

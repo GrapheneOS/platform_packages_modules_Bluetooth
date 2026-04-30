@@ -25,11 +25,11 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.hearingaid.HearingAidStateMachine.MESSAGE_CONNECTION_STATE_CHANGED
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.hamcrest.Matcher
@@ -51,7 +51,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [HearingAidStateMachine]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HearingAidStateMachineTest {
     @get:Rule val mockitoRule = MockitoRule()
 

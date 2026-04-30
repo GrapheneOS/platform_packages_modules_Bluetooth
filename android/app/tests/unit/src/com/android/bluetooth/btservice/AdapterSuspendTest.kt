@@ -23,7 +23,6 @@ import android.bluetooth.BluetoothProfile
 import android.hardware.devicestate.DeviceStateManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
@@ -35,6 +34,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.gatt.AdvertiseManager
 import com.android.bluetooth.gatt.GattService
 import com.android.bluetooth.hid.HidHostService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import java.util.Optional
 import org.junit.Before
@@ -52,7 +52,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [AdapterSuspend]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdapterSuspendTest {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()

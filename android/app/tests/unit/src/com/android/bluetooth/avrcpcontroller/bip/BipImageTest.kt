@@ -17,15 +17,15 @@
 package com.android.bluetooth.avrcpcontroller
 
 import android.graphics.BitmapFactory
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.tests.R
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Test cases for [BipImage]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BipImageTest {
 
     private val testResources = TestUtils.getTestApplicationResources()

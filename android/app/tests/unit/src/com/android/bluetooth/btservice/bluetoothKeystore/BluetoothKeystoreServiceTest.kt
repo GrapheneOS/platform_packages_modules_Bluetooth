@@ -19,7 +19,7 @@ package com.android.bluetooth.btservice.bluetoothkeystore
 import android.os.Binder
 import android.os.Process
 import android.util.Log
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
@@ -37,7 +37,7 @@ import org.mockito.Mock
 private const val TAG = "BluetoothKeystoreServiceTest"
 
 /** Test cases for [BluetoothKeystoreService]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothKeystoreServiceTest {
 
     @get:Rule val mockitoRule = MockitoRule()

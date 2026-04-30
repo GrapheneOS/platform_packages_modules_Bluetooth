@@ -41,10 +41,10 @@ import android.os.Looper;
 import android.sysprop.BluetoothProperties;
 
 import androidx.test.espresso.intent.Intents;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.common.base.Objects;
@@ -61,7 +61,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Test cases for {@link BluetoothOppReceiver}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppReceiverTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

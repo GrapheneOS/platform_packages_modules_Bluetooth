@@ -22,10 +22,10 @@ import android.content.Intent
 import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.BluetoothMethodProxy
 import com.android.bluetooth.opp.BluetoothOppTestUtils.enableActivity
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,7 +44,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
 /** Test cases for [BluetoothOppBtEnablingActivity]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothOppBtEnablingActivityTest {
     @get:Rule val mockitoRule = MockitoRule()
 

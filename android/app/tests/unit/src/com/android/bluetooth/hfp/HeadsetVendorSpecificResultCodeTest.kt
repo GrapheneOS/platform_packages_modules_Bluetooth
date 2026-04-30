@@ -16,16 +16,16 @@
 
 package com.android.bluetooth.hfp
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Test cases for [HeadsetVendorSpecificResultCode]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HeadsetVendorSpecificResultCodeTest {
     private val device = getTestDevice(78)
 

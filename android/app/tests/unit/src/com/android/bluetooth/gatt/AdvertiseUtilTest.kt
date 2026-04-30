@@ -19,8 +19,8 @@ package com.android.bluetooth.gatt
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.TransportDiscoveryData
 import android.os.ParcelUuid
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
 import org.junit.Test
@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [AdvertiseUtil]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdvertiseUtilTest {
 
     @Test

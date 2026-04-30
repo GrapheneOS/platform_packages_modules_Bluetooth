@@ -20,10 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.SignedLongLong;
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -39,7 +38,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** Test cases for {@link BluetoothMapConvoListingElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapConvoListingElementTest {
     private static final long TEST_ID = 1111;
     private static final String TEST_NAME = "test_name";

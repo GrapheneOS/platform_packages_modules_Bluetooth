@@ -26,8 +26,7 @@ import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.SdpPseRecord;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -35,7 +34,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link PbapSdpRecord}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapSdpRecordTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

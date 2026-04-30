@@ -20,9 +20,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.SignedLongLong;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -35,7 +34,7 @@ import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 
 /** Test cases for {@link BluetoothMapConvoContactElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapConvoContactElementTest {
     private static final String TEST_UCI = "test_bt_uci";
     private static final String TEST_NAME = "test_name";

@@ -24,9 +24,9 @@ import android.bluetooth.IBluetoothGattServerCallback
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.os.ParcelUuid
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import java.util.UUID
 import java.util.function.Supplier
@@ -44,7 +44,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [GattServiceBinder]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class GattServiceBinderTest {
     @get:Rule val mockitoRule = MockitoRule()
 

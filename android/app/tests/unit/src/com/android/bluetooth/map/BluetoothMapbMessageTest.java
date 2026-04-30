@@ -22,10 +22,9 @@ import static org.junit.Assert.assertThrows;
 
 import android.telephony.PhoneNumberUtils;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
 import com.android.bluetooth.map.BluetoothMapbMessage.VCard;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -38,7 +37,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /** Test cases for {@link BluetoothMapbMessage}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapbMessageTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

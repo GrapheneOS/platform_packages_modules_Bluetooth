@@ -23,13 +23,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import android.os.ParcelUuid
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.Util
 import com.android.bluetooth.Util.getByteAddress
 import com.android.bluetooth.btservice.AbstractionLayer
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -46,7 +46,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class DipTest {
     @get:Rule val mockitoRule = MockitoRule()
 

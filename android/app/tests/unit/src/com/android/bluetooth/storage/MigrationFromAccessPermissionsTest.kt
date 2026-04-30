@@ -18,13 +18,13 @@ package com.android.bluetooth.storage
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.storage.MigrationFromAccessPermissions.Companion.MESSAGE_ACCESS_PERMISSION_PREFERENCE_FILE as MESSAGE_FILE
 import com.android.bluetooth.storage.MigrationFromAccessPermissions.Companion.PHONEBOOK_ACCESS_PERMISSION_PREFERENCE_FILE as PHONEBOOK_FILE
 import com.android.bluetooth.storage.MigrationFromAccessPermissions.Companion.SIM_ACCESS_PERMISSION_PREFERENCE_FILE as SIM_FILE
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.io.File
@@ -38,7 +38,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.whenever
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 @SmallTest
 class MigrationFromAccessPermissionsTest {
     @get:Rule val mockitoRule = MockitoRule()

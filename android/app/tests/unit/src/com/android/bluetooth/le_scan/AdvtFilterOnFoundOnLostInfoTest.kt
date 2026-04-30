@@ -16,8 +16,8 @@
 
 package com.android.bluetooth.le_scan
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Expect
 import com.google.protobuf.ByteString
 import org.junit.Rule
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [AdvtFilterOnFoundOnLostInfo]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdvtFilterOnFoundOnLostInfoTest {
     @get:Rule val expect = Expect.create()
 

@@ -26,9 +26,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.FEATURE_WATCH
 import android.os.SystemProperties
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.TestUtils
 import com.android.dx.mockito.inline.extended.ExtendedMockito
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.StaticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -47,7 +47,7 @@ import org.mockito.kotlin.whenever
 // It is usually found at com.android.modules.utils.testing.StaticMockitoRule
 // or com.android.bluetooth.testing.StaticMockitoRule.
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class HeadsetClientAudioRoutePolicyTest {
     @get:Rule val mockitoRule = StaticMockitoRule(SystemProperties::class.java)
 

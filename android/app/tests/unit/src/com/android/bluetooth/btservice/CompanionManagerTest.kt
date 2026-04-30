@@ -22,7 +22,6 @@ import android.bluetooth.BluetoothGatt
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.HandlerThread
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.CompanionManager.GATT_CONN_INTERVAL_MAX
@@ -32,6 +31,7 @@ import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockBluetoothManager
 import com.android.bluetooth.mockGetRemoteDevice
 import com.android.bluetooth.mockResources
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -49,7 +49,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [CompanionManager]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class CompanionManagerTest {
     @get:Rule val mockitoRule = MockitoRule()
 

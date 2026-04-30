@@ -54,9 +54,9 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Message;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -73,7 +73,7 @@ import java.util.Arrays;
 
 /** Test cases for {@link SapRilReceiverHidl}. */
 @LargeTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class SapRilReceiverHidlTest {
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();

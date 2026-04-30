@@ -38,10 +38,10 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.content.Intent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.*;
@@ -53,7 +53,7 @@ import org.mockito.Mockito;
 
 /** Test cases for {@link CsipSetCoordinatorStateMachine}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class CsipSetCoordinatorStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

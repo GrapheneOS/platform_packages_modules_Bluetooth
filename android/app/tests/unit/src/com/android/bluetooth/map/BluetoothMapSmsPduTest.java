@@ -34,11 +34,11 @@ import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 import android.telephony.TelephonyManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.map.BluetoothMapSmsPdu.SmsPdu;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -53,7 +53,7 @@ import java.util.List;
 
 /** Test cases for {@link BluetoothMapSmsPdu}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapSmsPduTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

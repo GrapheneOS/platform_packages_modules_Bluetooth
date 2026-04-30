@@ -19,9 +19,9 @@ package com.android.bluetooth.gatt
 import android.bluetooth.BluetoothDevice.TRANSPORT_LE
 import android.bluetooth.IBluetoothGattCallback
 import android.os.IBinder
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.protobuf.ByteString
@@ -41,7 +41,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [ContextApp]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ContextAppTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -28,7 +28,6 @@ import android.os.IBinder
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
-import androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils.getTestDevice
 import com.android.bluetooth.btservice.AdapterService
@@ -36,6 +35,7 @@ import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_CONNECTED
 import com.android.bluetooth.le_audio.LeAudioPeripheralNativeCallback.Companion.CONNECTION_STATE_DISCONNECTED
 import com.android.bluetooth.mockGetSystemService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -57,7 +57,7 @@ import org.mockito.kotlin.whenever
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
 @SmallTest
-@RunWith(AndroidJUnit4ClassRunner::class)
+@RunWith(BluetoothTestRunner::class)
 class LeAudioPeripheralServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()

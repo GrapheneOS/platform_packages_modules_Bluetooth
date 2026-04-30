@@ -45,12 +45,12 @@ import android.bluetooth.BluetoothUuid;
 import android.bluetooth.SdpMasRecord;
 import android.telephony.SubscriptionManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -66,7 +66,7 @@ import java.util.Set;
 
 /** Test cases for {@link MapClientService}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MapClientServiceTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

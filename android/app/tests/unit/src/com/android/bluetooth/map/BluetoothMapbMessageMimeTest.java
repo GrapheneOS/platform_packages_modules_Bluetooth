@@ -20,8 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.text.util.Rfc822Token;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
+
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -35,7 +36,7 @@ import java.util.Locale;
 
 /** Test cases for {@link BluetoothMapbMessageMime}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapbMessageMimeTest {
     private static final String TAG = BluetoothMapbMessageMimeTest.class.getSimpleName();
 

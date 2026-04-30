@@ -17,7 +17,6 @@
 package com.android.bluetooth.btservice
 
 import android.os.SystemProperties
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils
@@ -29,6 +28,7 @@ import com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_SCREEN_ON
 import com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_WAKELOCK_ACQUIRED
 import com.android.bluetooth.btservice.AdapterSuspendStateMachine.MSG_WAKELOCK_RELEASED
 import com.android.bluetooth.btservice.AdapterSuspendStateMachine.SuspendedState
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.StaticMockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -41,7 +41,7 @@ import org.mockito.kotlin.verify
 
 /** Test cases for [AdapterSuspendStateMachine]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdapterSuspendStateMachineTest {
     @get:Rule val mockitoRule = StaticMockitoRule(SystemProperties::class.java)
 

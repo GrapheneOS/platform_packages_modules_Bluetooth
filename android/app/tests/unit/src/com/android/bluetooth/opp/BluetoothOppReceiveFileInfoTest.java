@@ -30,10 +30,10 @@ import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -42,7 +42,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Test cases for {@link BluetoothOppReceiveFileInfo}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppReceiveFileInfoTest {
     private Context mContext;
     private BluetoothMethodProxy mCallProxy;

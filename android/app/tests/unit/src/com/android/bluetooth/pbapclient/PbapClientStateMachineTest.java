@@ -45,12 +45,12 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.SdpPseRecord;
 import android.content.Context;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardEntry;
 
@@ -66,7 +66,7 @@ import java.util.List;
 
 /** Test cases for {@link PbapClientStateMachine}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

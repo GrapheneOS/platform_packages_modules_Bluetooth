@@ -20,10 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.telephony.PhoneNumberUtils;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.map.BluetoothMapbMessage.BMsgReader;
 import com.android.bluetooth.map.BluetoothMapbMessage.VCard;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,7 +31,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
 /** Test cases for {@link BluetoothMapbMessageVCard}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapbMessageVCardTest {
     private static final String TEST_NAME = "test_name";
     private static final String TEST_FORMATTED_NAME = "test_formatted_name";

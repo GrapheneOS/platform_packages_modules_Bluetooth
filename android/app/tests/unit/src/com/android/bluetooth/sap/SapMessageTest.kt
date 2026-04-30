@@ -17,7 +17,6 @@
 package com.android.bluetooth.sap
 
 import android.hardware.radio.sap.SapTransferProtocol
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.sap.SapMessage.CON_STATUS_OK
 import com.android.bluetooth.sap.SapMessage.DISC_GRACEFUL
@@ -35,6 +34,7 @@ import com.android.bluetooth.sap.SapMessage.STATUS_CARD_INSERTED
 import com.android.bluetooth.sap.SapMessage.TEST_MODE_ENABLE
 import com.android.bluetooth.sap.SapMessage.TRANS_PROTO_T0
 import com.android.bluetooth.sap.SapMessage.TRANS_PROTO_T1
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -50,7 +50,7 @@ import org.mockito.kotlin.verify
 
 /** Test cases for [SapMessage]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class SapMessageTest {
 
     private lateinit var message: SapMessage

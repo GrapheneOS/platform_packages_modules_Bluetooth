@@ -38,7 +38,6 @@ import android.content.pm.PackageManager;
 import android.media.session.PlaybackState;
 import android.os.ParcelUuid;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.audio_util.MediaData;
@@ -46,6 +45,7 @@ import com.android.bluetooth.audio_util.MediaPlayerList;
 import com.android.bluetooth.audio_util.MediaPlayerWrapper;
 import com.android.bluetooth.audio_util.Metadata;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -62,7 +62,7 @@ import java.util.UUID;
 
 /** Test cases for {@link MediaControlProfile}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MediaControlProfileTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

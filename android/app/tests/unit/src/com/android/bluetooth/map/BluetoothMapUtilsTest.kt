@@ -17,8 +17,8 @@
 package com.android.bluetooth.map
 
 import android.database.MatrixCursor
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import java.nio.charset.StandardCharsets
 import org.junit.Test
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [BluetoothMapUtils]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothMapUtilsTest {
 
     @Test

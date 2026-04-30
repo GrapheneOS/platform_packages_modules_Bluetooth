@@ -44,10 +44,9 @@ import android.os.Bundle;
 import android.os.HandlerThread;
 import android.os.UserManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.TestUtils;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -61,7 +60,7 @@ import org.mockito.Mock;
 import java.util.List;
 
 /** Test cases for {@link PbapClientAccountManager}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientAccountManagerTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

@@ -27,12 +27,12 @@ import android.content.res.Resources;
 import android.database.Cursor;
 import android.provider.ContactsContract;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.ContactCursorFilter;
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.PropertySelector;
 import com.android.bluetooth.pbap.BluetoothPbapVcardManager.VCardFilter;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Test cases for {@link BluetoothPbapVcardManagerNestedClasses}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapVcardManagerNestedClassesTest {
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();

@@ -25,10 +25,9 @@ import static org.mockito.Mockito.doReturn;
 import android.bluetooth.BluetoothDevice;
 import android.os.Bundle;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.StaticMockitoRule;
 
 import org.junit.Before;
@@ -42,7 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Test cases for {@link HeadsetClientServiceInterface}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class HeadsetClientServiceInterfaceTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
 

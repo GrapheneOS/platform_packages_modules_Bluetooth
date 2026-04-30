@@ -47,10 +47,10 @@ import static org.mockito.Mockito.verify;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.MediumTest;
 
 import com.android.bluetooth.TestLooper;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.hamcrest.Matcher;
@@ -65,7 +65,7 @@ import org.mockito.hamcrest.MockitoHamcrest;
 
 /** Test cases for {@link VolumeControlStateMachine}. */
 @MediumTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class VolumeControlStateMachineTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

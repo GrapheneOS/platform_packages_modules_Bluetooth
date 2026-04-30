@@ -37,8 +37,6 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.util.Log;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.FakeObexServer;
 import com.android.bluetooth.TestLooper;
 import com.android.bluetooth.obex.ObexAppParameters;
@@ -47,6 +45,7 @@ import com.android.obex.HeaderSet;
 import com.android.obex.ObexTransport;
 import com.android.obex.Operation;
 import com.android.obex.ResponseCodes;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 import com.android.vcard.VCardEntry;
 
@@ -67,7 +66,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Test cases for {@link PbapClientObexClient}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PbapClientObexClientTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

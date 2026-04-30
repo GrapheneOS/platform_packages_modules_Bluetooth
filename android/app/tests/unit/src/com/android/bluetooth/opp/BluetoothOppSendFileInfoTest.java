@@ -36,10 +36,10 @@ import android.provider.OpenableColumns;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import com.google.testing.junit.testparameterinjector.TestParameter;
-import com.google.testing.junit.testparameterinjector.TestParameterInjector;
 
 import org.junit.After;
 import org.junit.Before;
@@ -52,7 +52,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 
 /** Test cases for {@link BluetoothOppSendFileInfo}. */
-@RunWith(TestParameterInjector.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothOppSendFileInfoTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

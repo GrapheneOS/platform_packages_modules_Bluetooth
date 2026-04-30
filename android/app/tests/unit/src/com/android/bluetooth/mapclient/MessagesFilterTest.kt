@@ -16,8 +16,8 @@
 
 package com.android.bluetooth.mapclient
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import java.util.Calendar
 import org.junit.Test
@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 
 /** Test cases for [MessagesFilter]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class MessagesFilterTest {
     @Test
     fun setOriginator() {

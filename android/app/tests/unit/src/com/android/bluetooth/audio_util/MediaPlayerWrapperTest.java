@@ -36,12 +36,12 @@ import android.media.session.PlaybackState;
 import android.os.HandlerThread;
 import android.os.TestLooperManager;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.TestUtils;
 import com.android.bluetooth.tests.R;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.After;
@@ -61,7 +61,7 @@ import java.util.List;
 
 /** Test cases for {@link MediaPlayerWrapper}. */
 @SmallTest
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class MediaPlayerWrapperTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

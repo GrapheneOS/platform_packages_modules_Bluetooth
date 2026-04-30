@@ -25,7 +25,6 @@ import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.net.TetheringInterface
 import android.net.TetheringManager
 import android.os.UserManager
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.TestLooper
@@ -33,6 +32,7 @@ import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.mockGetSystemService
 import com.android.bluetooth.pan.PanNativeCallback.Companion.convertHalState
 import com.android.bluetooth.storage.BaseRealStorageManagerTest
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -49,7 +49,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [PanService]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class PanServiceTest : BaseRealStorageManagerTest() {
     @get:Rule val mockitoRule = MockitoRule()

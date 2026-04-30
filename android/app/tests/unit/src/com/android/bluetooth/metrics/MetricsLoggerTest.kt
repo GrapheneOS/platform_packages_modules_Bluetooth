@@ -22,7 +22,6 @@ import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothUuid
 import android.provider.Settings
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.BluetoothMetricsProto
@@ -36,6 +35,7 @@ import com.android.bluetooth.TestUtils
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.btservice.RemoteDevices
 import com.android.bluetooth.getTestDevice
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.hash.BloomFilter
 import com.google.common.hash.Funnels
@@ -62,7 +62,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [MetricsLogger]. */
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class MetricsLoggerTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -20,9 +20,8 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.util.Xml;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.map.BluetoothMapUtils.TYPE;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Before;
@@ -39,7 +38,7 @@ import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 
 /** Test cases for {@link BluetoothMapMessageListingElement}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class BluetoothMapMessageListingElementTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 

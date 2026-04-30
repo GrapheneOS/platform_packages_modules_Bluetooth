@@ -23,11 +23,11 @@ import android.bluetooth.le.PeriodicAdvertisingParameters
 import android.content.AttributionSource
 import android.content.pm.PackageManager
 import android.os.IBinder
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.mockPackageManager
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import org.junit.After
 import org.junit.Before
@@ -45,7 +45,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [AdvertiseManager]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class AdvertiseManagerTest {
     @get:Rule val mockitoRule = MockitoRule()
 

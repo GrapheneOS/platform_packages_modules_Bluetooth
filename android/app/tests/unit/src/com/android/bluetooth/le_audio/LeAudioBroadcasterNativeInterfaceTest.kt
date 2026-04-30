@@ -17,8 +17,8 @@
 package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothLeBroadcastMetadata
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bluetooth.btservice.AdapterService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -32,7 +32,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.whenever
 
 /** Test cases for [LeAudioBroadcasterNativeInterface]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class LeAudioBroadcasterNativeInterfaceTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -22,11 +22,11 @@ import android.os.UserHandle
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.le_scan.BatchScanThrottler.Companion.SCREEN_OFF_MINIMUM_DELAY_FLOOR_DEFAULT
 import com.android.bluetooth.le_scan.BatchScanUtil.DEFAULT_REPORT_DELAY_FLOOR_MS
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.FakeTimeProvider
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
-import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.time.Duration
 import kotlin.math.max
 import kotlin.time.ExperimentalTime
@@ -40,7 +40,7 @@ import org.mockito.kotlin.whenever
 /** Test cases for [BatchScanThrottler]. */
 @OptIn(ExperimentalTime::class)
 @SmallTest
-@RunWith(TestParameterInjector::class)
+@RunWith(BluetoothTestRunner::class)
 class BatchScanThrottlerTest {
     @get:Rule val mockitoRule = MockitoRule()
 

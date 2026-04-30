@@ -18,10 +18,10 @@ package com.android.bluetooth.profile
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.profile.ProfileService.IProfileServiceBinder
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -35,7 +35,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [ConnectableProfile]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class ConnectableProfileTest {
     @get:Rule val mockitoRule = MockitoRule()
 

@@ -29,9 +29,8 @@ import android.bluetooth.BluetoothLeBroadcastMetadata;
 import android.bluetooth.BluetoothLeBroadcastSubgroup;
 import android.platform.test.flag.junit.SetFlagsRule;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
 import com.android.bluetooth.flags.Flags;
+import com.android.tests.bluetooth.BluetoothTestRunner;
 
 import com.google.common.primitives.Bytes;
 
@@ -42,7 +41,7 @@ import org.junit.runner.RunWith;
 import java.util.Random;
 
 /** Test cases for {@link PublicBroadcastData}. */
-@RunWith(AndroidJUnit4.class)
+@RunWith(BluetoothTestRunner.class)
 public class PublicBroadcastDataTest {
     @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 

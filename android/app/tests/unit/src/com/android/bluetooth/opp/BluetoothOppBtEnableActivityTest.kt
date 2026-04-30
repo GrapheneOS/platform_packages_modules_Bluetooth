@@ -28,10 +28,10 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.R
 import com.android.bluetooth.opp.BluetoothOppTestUtils.enableActivity
+import com.android.tests.bluetooth.BluetoothTestRunner
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Before
@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 
 /** Test cases for [BluetoothOppBtEnableActivity]. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class BluetoothOppBtEnableActivityTest {
 
     private lateinit var intent: Intent

@@ -32,10 +32,10 @@ import com.android.bluetooth.TestUtils
 import com.android.bluetooth.a2dp.A2dpService
 import com.android.bluetooth.getTestDevice
 import com.android.bluetooth.hfp.HeadsetService
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import com.google.testing.junit.testparameterinjector.TestParameter
-import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import java.util.Optional
 import org.hamcrest.Matcher
 import org.hamcrest.core.AllOf.allOf
@@ -56,7 +56,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [SilenceDeviceManager]. */
 @SmallTest
-@RunWith(TestParameterInjector::class)
+@RunWith(BluetoothTestRunner::class)
 class SilenceDeviceManagerTest {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()

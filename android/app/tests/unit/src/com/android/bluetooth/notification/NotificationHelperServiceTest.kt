@@ -27,7 +27,6 @@ import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import android.test.mock.MockContentProvider
 import android.test.mock.MockContentResolver
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.mockGetSystemService
@@ -37,6 +36,7 @@ import com.android.bluetooth.notification.NotificationHelperService.NOTIFICATION
 import com.android.bluetooth.notification.NotificationHelperService.NOTIFICATION_EXTRA
 import com.android.bluetooth.notification.NotificationHelperService.NOTIFICATION_TAG
 import com.android.internal.messages.SystemMessageProto.SystemMessage
+import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -54,7 +54,7 @@ import org.mockito.kotlin.whenever
 
 /** Test cases for [NotificationHelperService]. */
 @SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(BluetoothTestRunner::class)
 class NotificationHelperServiceTest {
     @get:Rule val mockitoRule = MockitoRule()
 
