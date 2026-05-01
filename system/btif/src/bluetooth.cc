@@ -687,7 +687,7 @@ static int remove_bond(const RawAddress bd_addr) {
       return BT_STATUS_SUCCESS;
     }
     disconnect_acl(bd_addr, BT_TRANSPORT_AUTO);  // Disconnect all ACL connections to the device
-    return BT_STATUS_SUCCESS;
+    return BT_STATUS_UNSUPPORTED;
   }
 
   if (!interface_ready()) {

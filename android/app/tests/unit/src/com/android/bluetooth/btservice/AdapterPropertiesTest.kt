@@ -87,7 +87,9 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         doReturn(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES))
             .whenever(adapterService)
             .getIdentityAddress(Util.getAddressStringFromByte(TEST_BT_ADDR_BYTES_2))
-        doReturn(true).whenever(nativeInterface).removeBond(any<ByteArray>())
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
+            .whenever(nativeInterface)
+            .removeBond(any<ByteArray>())
 
         remoteDevices = RemoteDevices(adapterService, handlerThread.looper)
         verify(adapterService).getSystemService(BluetoothManager::class.java)

@@ -1239,7 +1239,7 @@ static jboolean createBondOutOfBandNative(JNIEnv* env, jobject /* obj */, jbyteA
                  : JNI_FALSE;
 }
 
-static jboolean removeBondNative(JNIEnv* env, jobject /* obj */, jbyteArray address) {
+static jint removeBondNative(JNIEnv* env, jobject /* obj */, jbyteArray address) {
   log::verbose("");
 
   if (!sBluetoothInterface) {
@@ -1247,8 +1247,7 @@ static jboolean removeBondNative(JNIEnv* env, jobject /* obj */, jbyteArray addr
   }
 
   RawAddress bd_addr = addressFromJByteArray(env, address);
-  int ret = sBluetoothInterface->remove_bond(bd_addr);
-  return (ret == BT_STATUS_SUCCESS) ? JNI_TRUE : JNI_FALSE;
+  return sBluetoothInterface->remove_bond(bd_addr);
 }
 
 static jboolean cancelBondNative(JNIEnv* env, jobject /* obj */, jbyteArray address) {
@@ -1879,7 +1878,7 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
           {"createBondOutOfBandNative",
            "([BILandroid/bluetooth/OobData;Landroid/bluetooth/OobData;)Z",
            reinterpret_cast<void*>(createBondOutOfBandNative)},
-          {"removeBondNative", "([B)Z", reinterpret_cast<void*>(removeBondNative)},
+          {"removeBondNative", "([B)I", reinterpret_cast<void*>(removeBondNative)},
           {"cancelBondNative", "([B)Z", reinterpret_cast<void*>(cancelBondNative)},
           {"pairingIsBusyNative", "()Z", reinterpret_cast<void*>(pairingIsBusyNative)},
           {"generateLocalOobDataNative", "(I)V",

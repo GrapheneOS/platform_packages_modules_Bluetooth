@@ -431,7 +431,9 @@ public class AdapterProperties {
             if (removeExisting) {
                 // Found an existing LE-only device with the same identity address but different
                 // pseudo address
-                if (mService.getNative().removeBond(Util.getBytesFromAddress(existingAddress))) {
+                int status =
+                        mService.getNative().removeBond(Util.getBytesFromAddress(existingAddress));
+                if (status == AbstractionLayer.BT_STATUS_SUCCESS) {
                     iterator.remove();
                     infoLog(
                             "Removing old bond"
@@ -440,7 +442,9 @@ public class AdapterProperties {
                 } else {
                     Log.e(
                             TAG,
-                            "Unexpected error while removing old bond"
+                            "Error ("
+                                    + status
+                                    + ") while removing old bond"
                                     + (" record:" + existingDevice)
                                     + (" for the device: " + device));
                 }

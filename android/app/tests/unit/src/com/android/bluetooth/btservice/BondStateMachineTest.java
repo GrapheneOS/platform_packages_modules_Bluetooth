@@ -191,7 +191,9 @@ public class BondStateMachineTest {
         deviceProperties1.mBondState = BOND_BONDED;
         deviceProperties2.mBondState = BOND_BONDED;
 
-        doReturn(true).when(mNativeInterface).removeBond(any(byte[].class));
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
+                .when(mNativeInterface)
+                .removeBond(any(byte[].class));
         doReturn(true)
                 .when(mNativeInterface)
                 .createBond(any(byte[].class), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
@@ -913,7 +915,9 @@ public class BondStateMachineTest {
         BluetoothDevice device2 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES_2);
         deviceProperties2.mBondState = BOND_BONDED;
 
-        doReturn(true).when(mNativeInterface).removeBond(any(byte[].class));
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
+                .when(mNativeInterface)
+                .removeBond(any(byte[].class));
 
         // Send remove bond message for device 1
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device1);
@@ -1031,7 +1035,9 @@ public class BondStateMachineTest {
         BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
         deviceProperties.mBondState = BOND_BONDED;
 
-        doReturn(true).when(mNativeInterface).removeBond(any(byte[].class));
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
+                .when(mNativeInterface)
+                .removeBond(any(byte[].class));
         doReturn(true).when(mNativeInterface).createBond(any(byte[].class), anyInt(), anyInt());
 
         // Send first remove bond message

@@ -100,7 +100,7 @@ public class AdapterNativeInterface {
         return createBondOutOfBandNative(address, transport, p192Data, p256Data);
     }
 
-    boolean removeBond(byte[] address) {
+    int removeBond(byte[] address) {
         return removeBondNative(address);
     }
 
@@ -307,7 +307,7 @@ public class AdapterNativeInterface {
     private native boolean createBondOutOfBandNative(
             byte[] address, int transport, OobData p192Data, OobData p256Data);
 
-    private native boolean removeBondNative(byte[] address);
+    private native int removeBondNative(byte[] address);
 
     private native boolean cancelBondNative(byte[] address);
 

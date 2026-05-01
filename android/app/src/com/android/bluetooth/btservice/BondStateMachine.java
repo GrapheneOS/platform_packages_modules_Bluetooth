@@ -421,8 +421,18 @@ public final class BondStateMachine extends StateMachine {
             return false;
         }
 
-        if (!mAdapterService.getNative().removeBond(Util.getByteAddress(dev))) {
-            logW("removeBond: Unexpected error while removing " + dev);
+        int status = mAdapterService.getNative().removeBond(Util.getByteAddress(dev));
+        if (status != AbstractionLayer.BT_STATUS_SUCCESS) {
+            if (Flags.guestModeRemoveBondHandling()
+                    && status == AbstractionLayer.BT_STATUS_UNSUPPORTED) {
+                logW("removeBond: Device can't be removed by this user");
+                // Removes user storage for this device
+                mAdapterService.handleBondStateChanged(
+                        dev, BluetoothDevice.BOND_BONDED, BluetoothDevice.BOND_NONE);
+                return false;
+            }
+
+            logW("removeBond: Error (" + status + ") while removing " + dev);
             return false;
         }
 
