@@ -21,6 +21,10 @@ import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @RunWith(BluetoothTestRunner::class)
 class AuracastUtilsTest {
@@ -151,5 +155,63 @@ class AuracastUtilsTest {
         assertThat(info).isNotNull()
         assertThat(info?.name).isEqualTo("TestName")
         assertThat(info?.broadcastId).isEqualTo(LeAudioConstants.INVALID_BROADCAST_ID)
+    }
+
+    @Test
+    fun showNotification_postsNotificationWithCorrectActionsAndIntents() {
+        val context =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<
+                android.content.Context
+            >()
+        val mockNotificationManager = mock<android.app.NotificationManager>()
+        val mockConnectPending = mock<android.app.PendingIntent>()
+        val mockContentIntent = mock<android.app.PendingIntent>()
+
+        AuracastUtils.showNotification(
+            context,
+            mockNotificationManager,
+            "Test Title",
+            "Test Message",
+            mockConnectPending,
+            mockContentIntent,
+        )
+
+        val captor = argumentCaptor<android.app.Notification>()
+        verify(mockNotificationManager).notify(eq(AuracastUtils.NOTIFICATION_ID), captor.capture())
+
+        val notification = captor.firstValue
+        assertThat(notification.extras.getString(android.app.Notification.EXTRA_TITLE))
+            .isEqualTo("Test Title")
+        assertThat(notification.extras.getString(android.app.Notification.EXTRA_TEXT))
+            .isEqualTo("Test Message")
+        assertThat(notification.contentIntent).isEqualTo(mockContentIntent)
+        assertThat(notification.actions).isNotNull()
+        assertThat(notification.actions.size).isEqualTo(1)
+        assertThat(notification.actions[0].actionIntent).isEqualTo(mockConnectPending)
+    }
+
+    @Test
+    fun showNotification_withoutIntents_postsNotification() {
+        val context =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<
+                android.content.Context
+            >()
+        val mockNotificationManager = mock<android.app.NotificationManager>()
+
+        AuracastUtils.showNotification(
+            context,
+            mockNotificationManager,
+            "Test Title",
+            "Test Message",
+            null,
+            null,
+        )
+
+        val captor = argumentCaptor<android.app.Notification>()
+        verify(mockNotificationManager).notify(eq(AuracastUtils.NOTIFICATION_ID), captor.capture())
+
+        val notification = captor.firstValue
+        assertThat(notification.contentIntent).isNull()
+        assertThat(notification.actions).isNull()
     }
 }

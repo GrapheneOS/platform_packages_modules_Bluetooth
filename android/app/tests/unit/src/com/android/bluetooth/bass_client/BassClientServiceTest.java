@@ -40,6 +40,7 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
@@ -77,7 +78,9 @@ import android.bluetooth.le.PeriodicAdvertisingReport;
 import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.Message;
@@ -9776,10 +9779,10 @@ public class BassClientServiceTest {
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_CREDENTIAL_EXTENSION)
     public void testAddSourceByUri_emptyName() {
-        mBassClientService.addSourceByUri(
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, "", LeAudioConstants.INVALID_BROADCAST_ID, null);
         // Since the name is empty, it should return early and not add to the pending list
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
     }
 
     @Test
@@ -9790,7 +9793,7 @@ public class BassClientServiceTest {
                 ApplicationProvider.getApplicationContext(), intent);
 
         // Should not crash and pending list should remain empty
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
     }
 
     @Test
@@ -9804,8 +9807,8 @@ public class BassClientServiceTest {
         doReturn(true).when(mLeAudioService).isPlaying(TEST_BROADCAST_ID);
 
         // Add a device to the pending list to ensure it actually gets cleared
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice);
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isNotEmpty();
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice);
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isNotEmpty();
 
         // Simulate adding a broadcast receiver. This triggers the update logic twice.
         // The first call is from the setup, and the second from this action.
@@ -9813,7 +9816,7 @@ public class BassClientServiceTest {
         injectRemoteSourceStateSourceAdded(mBroadcastMetadata1, true, true);
 
         // Success should clear the pending join list completely
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
     }
 
     @Test
@@ -9838,7 +9841,7 @@ public class BassClientServiceTest {
         doReturn("Test Alias").when(mockRemoteDevices).getAlias(device);
         doReturn("Test Name").when(mockRemoteDevices).getName(device);
 
-        mBassClientService.mPendingNfcJoiningDevices.add(device);
+        mBassClientService.mPendingAuracastJoiningDevices.add(device);
 
         BluetoothLeBroadcastMetadata metadata = mock(BluetoothLeBroadcastMetadata.class);
         doReturn(1).when(metadata).getBroadcastId();
@@ -9848,7 +9851,7 @@ public class BassClientServiceTest {
                 .getCallbacks()
                 .notifySourceAddFailed(device, metadata, BluetoothStatusCodes.ERROR_UNKNOWN);
 
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
 
         // Capture the notification passed to the NotificationManager
         ArgumentCaptor<Notification> notificationCaptor =
@@ -9872,8 +9875,8 @@ public class BassClientServiceTest {
         byte[] broadcastCode = new byte[] {1, 2, 3, 4};
         String broadcastName = "Test"; // "Test" is hardcoded in getScanRecord()
 
-        // 1. addSourceByUri triggers the initial background scan and queues the source
-        mBassClientService.addSourceByUri(
+        // 1. addSourceByUriInternal triggers the initial background scan and queues the source
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice,
                 broadcastName,
                 LeAudioConstants.INVALID_BROADCAST_ID,
@@ -9899,9 +9902,9 @@ public class BassClientServiceTest {
         String correctBroadcastName = "Test"; // "Test" is hardcoded in getScanRecord()
         String wrongBroadcastName = "WrongName";
 
-        // 1. addSourceByUri triggers the initial background scan and queues the source
+        // 1. addSourceByUriInternal triggers the initial background scan and queues the source
         // We test with TEST_BROADCAST_ID to verify explicit ID matching instead of name matching
-        mBassClientService.addSourceByUri(
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, wrongBroadcastName, TEST_BROADCAST_ID, broadcastCode);
 
         // 2. Scan result matches the exact broadcast ID and registers sync
@@ -10043,13 +10046,13 @@ public class BassClientServiceTest {
         byte[] broadcastCode2 = new byte[] {5, 6, 7, 8};
         String broadcastName = "Test"; // "Test" is hardcoded in getScanRecord()
 
-        // 1. Queue addSourceByUri for devices across two different groups
-        mBassClientService.addSourceByUri(
+        // 1. Queue addSourceByUriInternal for devices across two different groups
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice,
                 broadcastName,
                 LeAudioConstants.INVALID_BROADCAST_ID,
                 broadcastCode1);
-        mBassClientService.addSourceByUri(
+        mBassClientService.addSourceByUriInternal(
                 device3, broadcastName, LeAudioConstants.INVALID_BROADCAST_ID, broadcastCode2);
 
         // 2. Scan result matches the broadcast name and updates the broadcast ID in pending list.
@@ -10076,17 +10079,17 @@ public class BassClientServiceTest {
     public void testDeviceDisconnection_clearsPendingNfcData() {
         prepareConnectedDeviceGroup();
 
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice);
-        mBassClientService.addSourceByUri(
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice);
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, "Test", LeAudioConstants.INVALID_BROADCAST_ID, null);
 
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).contains(mCurrentDevice);
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).contains(mCurrentDevice);
 
         // Disconnect device
         injectDeviceDisconnection(mCurrentDevice);
 
         // Verify device is removed from NFC joining devices
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).doesNotContain(mCurrentDevice);
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).doesNotContain(mCurrentDevice);
 
         // Verify device is removed from pending sources by name.
         // Re-connect the device to test that it doesn't process the stale pending source.
@@ -10111,9 +10114,9 @@ public class BassClientServiceTest {
     @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_CREDENTIAL_EXTENSION)
     public void testCleanup_clearsPendingNfcData() {
         prepareConnectedDeviceGroup();
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice);
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice);
         mBassClientService.cleanup();
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
     }
 
     @Test
@@ -10134,11 +10137,11 @@ public class BassClientServiceTest {
         doReturn(mockRemoteDevices).when(mAdapterService).getRemoteDevices();
         doReturn("Test Alias").when(mockRemoteDevices).getAlias(mCurrentDevice);
 
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice);
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice1);
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice);
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice1);
 
         String broadcastName = "TestBroadcast";
-        mBassClientService.addSourceByUri(
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, broadcastName, LeAudioConstants.INVALID_BROADCAST_ID, null);
 
         if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
@@ -10149,7 +10152,7 @@ public class BassClientServiceTest {
         mLooper.moveTimeForward(BassClientService.sAddSourceByUriTimeout.toMillis());
         mLooper.dispatchAll();
 
-        assertThat(mBassClientService.mPendingNfcJoiningDevices).isEmpty();
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices).isEmpty();
         assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
         verify(mockNm).notify(eq(AuracastUtils.NOTIFICATION_ID), any(Notification.class));
     }
@@ -10162,11 +10165,11 @@ public class BassClientServiceTest {
         NotificationManager mockNm = mock(NotificationManager.class);
         mockGetSystemService(mAdapterService, NotificationManager.class, mockNm);
 
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice);
-        mBassClientService.mPendingNfcJoiningDevices.add(mCurrentDevice1);
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice);
+        mBassClientService.mPendingAuracastJoiningDevices.add(mCurrentDevice1);
 
         String broadcastName = "Test"; // Matches getScanRecord()
-        mBassClientService.addSourceByUri(
+        mBassClientService.addSourceByUriInternal(
                 mCurrentDevice, broadcastName, LeAudioConstants.INVALID_BROADCAST_ID, null);
 
         // Simulate broadcast found and synced before timeout
@@ -10181,5 +10184,38 @@ public class BassClientServiceTest {
 
         // Notification should NOT be shown because the timeout was canceled
         verify(mockNm, never()).notify(eq(AuracastUtils.NOTIFICATION_ID), any(Notification.class));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AURACAST_ENTRYPOINTS_FEATURE)
+    public void testAuracastDiscoveryManagerStartedWhenFlagEnabled() {
+        // Re-initialize BassClientService to trigger constructor with the flag enabled
+        mBassClientService =
+                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+
+        // Verify that AuracastDiscoveryManager registers its receivers via adapterService
+        verify(mAdapterService, atLeast(1))
+                .registerReceiver(
+                        any(BroadcastReceiver.class),
+                        argThat((IntentFilter filter) -> filter.hasAction(Intent.ACTION_USER_PRESENT)),
+                        anyInt());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_LEAUDIO_AURACAST_ENTRYPOINTS_FEATURE)
+    public void testAuracastDiscoveryManagerNotStartedWhenFlagDisabled() {
+        // Clear any previous invocations
+        clearInvocations(mAdapterService);
+
+        // Re-initialize BassClientService to trigger constructor with the flag disabled
+        mBassClientService =
+                new BassClientService(mAdapterService, mScanController, mLooper.getLooper());
+
+        // Verify that AuracastDiscoveryManager does NOT register its receivers
+        verify(mAdapterService, never())
+                .registerReceiver(
+                        any(BroadcastReceiver.class),
+                        argThat((IntentFilter filter) -> filter.hasAction(Intent.ACTION_USER_PRESENT)),
+                        anyInt());
     }
 }

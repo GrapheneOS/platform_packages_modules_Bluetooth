@@ -264,12 +264,18 @@
     <string name="auracast_connect_device_message">Connect an LE Audio device to start listening</string>
     <!-- Message telling the user they can listen to the stream on their connected device [CHAR LIMIT=80] -->
     <string name="auracast_listen_on_device_message">Listen to <xliff:g id="stream_name" example="Airport TV">%1$s</xliff:g> audio stream on your <xliff:g id="device_name" example="Google Buds">%2$s</xliff:g></string>
+    <!-- Title for the Auracast notification when multiple streams are discovered [CHAR LIMIT=50] -->
+    <string name="auracast_multiple_notification_title">Open Audio Streams available</string>
+    <!-- Message telling the user they can listen to one of the streams on their connected device [CHAR LIMIT=80] -->
+    <string name="auracast_multiple_listen_on_device_message">Select an audio stream to listen on your <xliff:g id="device_name" example="Google Buds">%1$s</xliff:g></string>
     <!-- Action button text to connect to the Auracast stream [CHAR LIMIT=20] -->
     <string name="auracast_connect_action">Connect</string>
     <!-- Message shown when an attempt to connect to an Auracast stream fails [CHAR LIMIT=80] -->
     <string name="auracast_connection_failed_message">Failed to connect to <xliff:g id="stream_name" example="Airport TV">%1$s</xliff:g> audio stream on your <xliff:g id="device_name" example="Google Buds">%2$s</xliff:g>.</string>
     <!-- Fallback name for an Auracast stream when the actual name is unknown [CHAR LIMIT=30] -->
     <string name="auracast_default_stream_name">Nearby</string>
+    <!-- Fallback name for an Auracast stream name when it is null [CHAR LIMIT=30] -->
+    <string name="auracast_unknown_stream_name">Unknown Stream</string>
     <!-- Fallback name for a connected Bluetooth device when the specific name is unknown [CHAR LIMIT=30] -->
     <string name="auracast_default_device_name">devices</string>
 </resources>

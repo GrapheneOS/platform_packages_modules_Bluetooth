@@ -119,6 +119,7 @@ object AuracastUtils {
         title: String,
         message: String,
         connectPending: PendingIntent?,
+        contentIntent: PendingIntent? = null,
     ) {
         val builder =
             Notification.Builder(context, CHANNEL_ID)
@@ -128,6 +129,10 @@ object AuracastUtils {
                 .setContentTitle(title)
                 .setContentText(message)
                 .setTimeoutAfter(NOTIF_AUTO_DISMISS_MILLIS)
+
+        if (contentIntent != null) {
+            builder.setContentIntent(contentIntent)
+        }
 
         if (connectPending != null) {
             val connectText = context.getString(R.string.auracast_connect_action)

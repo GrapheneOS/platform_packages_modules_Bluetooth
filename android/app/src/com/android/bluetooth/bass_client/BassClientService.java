@@ -68,6 +68,7 @@ import android.util.Pair;
 import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
+import com.android.bluetooth.auracast.AuracastDiscoveryManager;
 import com.android.bluetooth.auracast.AuracastUtils;
 import com.android.bluetooth.auracast.BroadcastStreamInfo;
 import com.android.bluetooth.btservice.AdapterService;
@@ -98,6 +99,7 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -201,9 +203,13 @@ public class BassClientService extends ConnectableProfile {
     private final Looper mStateMachinesLooper;
     private final HandlerThread mCallbackHandlerThread;
     private final Callbacks mCallbacks;
+    private AuracastDiscoveryManager mAuracastDiscoveryManager;
+    // Holds the list of internal callbacks.
+    private final List<BassClientScanCallback> mInternalScanCallbacks =
+            new CopyOnWriteArrayList<>();
 
     @VisibleForTesting
-    final Set<BluetoothDevice> mPendingNfcJoiningDevices = ConcurrentHashMap.newKeySet();
+    final Set<BluetoothDevice> mPendingAuracastJoiningDevices = ConcurrentHashMap.newKeySet();
 
     private DialingOutTimeoutEvent mDialingOutTimeoutEvent = null;
     private final Map<Integer, ReactivateGroupMonitor> mReactivateGroupMonitors =
@@ -216,6 +222,34 @@ public class BassClientService extends ConnectableProfile {
             List<Byte> code,
             int broadcastId,
             Runnable timeout) {}
+
+    /**
+     * Interface for internal components, such as AuracastDiscoveryManager,
+     * to receive scan event notifications and status updates from BassClientService.
+     */
+    public interface BassClientScanCallback {
+
+        // Constants for failure reasons
+        int REASON_UNKNOWN = 0;
+        int REASON_BLUETOOTH_DISABLED = 1;
+        int REASON_INTERNAL_ERROR = 2;
+        int REASON_SCAN_ALREADY_STARTED = 3;
+        int REASON_SCAN_NOT_STARTED = 4;
+
+        void onScanStarted();
+
+        void onScanStartFailed(int reason);
+
+        void onScanStopped();
+
+        void onScanStopFailed(int reason);
+
+        void onSourceFound(BluetoothDevice device, BluetoothLeBroadcastMetadata metadata);
+
+        void onSourceUpdated(BluetoothDevice device, BluetoothLeBroadcastMetadata metadata);
+
+        void onSourceLost(int broadcastId);
+    }
 
     @VisibleForTesting
     final BroadcastReceiver mEncryptionStateReceiver =
@@ -296,27 +330,10 @@ public class BassClientService extends ConnectableProfile {
                     int bId = info.getBroadcastId();
                     byte[] bCode = info.getCode();
 
-                    final var leAudio = getAdapterService().getLeAudioService();
-                    if (leAudio.isEmpty()) {
-                        Log.e(TAG, "No available LeAudioService to determine primary device.");
-                        return;
-                    }
 
-                    // Track pending devices and initiate the search/join
-                    List<BluetoothDevice> connectedSinks = getConnectedDevices();
-                    for (BluetoothDevice sink : connectedSinks) {
-                        // Only trigger the group operation on the primary device
-                        if (leAudio.get().isPrimaryDevice(sink)) {
-                            // Ensure local track is paused before joining the broadcast
-                            getAdapterService()
-                                    .getMcpService()
-                                    .ifPresent(mcpService -> mcpService.pauseRequest());
 
-                            addSourceByUri(sink, bName, bId, bCode);
-                            mPendingNfcJoiningDevices.addAll(leAudio.get().getGroupDevices(sink));
-                            break;
-                        }
-                    }
+                    // Initiate the search/join via centralized logic
+                    addAuracastSource(bName, bId, bCode);
 
                     NotificationManager nm = context.getSystemService(NotificationManager.class);
                     nm.cancel(AuracastUtils.NOTIFICATION_ID);
@@ -354,22 +371,56 @@ public class BassClientService extends ConnectableProfile {
     private static final BluetoothEventLogger sEventLogger =
             new BluetoothEventLogger(LOG_NB_EVENTS, TAG + " event log");
 
+    /**
+     * Registers an internal callback for scan events.
+     * Expected to be called by components within the Bluetooth process, like
+     * AuracastDiscoveryManager.
+     *
+     * @param callback The callback instance to register.
+     */
+    public void registerInternalScanCallback(BassClientScanCallback callback) {
+        if (callback != null && !mInternalScanCallbacks.contains(callback)) {
+            mInternalScanCallbacks.add(callback);
+            Log.d(TAG, "Registered internal scan callback: " + callback);
+        }
+    }
+
+    /**
+     * Unregisters an internal callback for scan events.
+     *
+     * @param callback The callback instance to unregister.
+     */
+    public void unregisterInternalScanCallback(BassClientScanCallback callback) {
+        if (callback != null) {
+            mInternalScanCallbacks.remove(callback);
+            Log.d(TAG, "Unregistered internal scan callback: " + callback);
+        }
+    }
+
     private class BassScanCallbackWrapper extends IScannerCallback.Stub {
         private final List<ScanFilter> mBaasUuidFilters = new ArrayList<>();
+        private int mCurrentScanMode = ScanSettings.SCAN_MODE_LOW_POWER;
 
         @GuardedBy("this")
         private boolean mIsRegistered = false;
 
-        synchronized void start(List<ScanFilter> filters) {
+        synchronized void start(List<ScanFilter> filters, int scanMode) {
             if (mIsRegistered) {
-                Log.v(TAG, "ScanCallback.start: Scanner is already initialized");
-                if (mIsForegroundScan) {
-                    mCallbacks.notifySearchStartFailed(ERROR_ALREADY_IN_TARGET_STATE);
+                if (mCurrentScanMode == ScanSettings.SCAN_MODE_LOW_POWER
+                        && scanMode == ScanSettings.SCAN_MODE_LOW_LATENCY) {
+                    Log.d(TAG, "ScanCallback.start: Upgrading scan mode to LOW_LATENCY");
+                    stop();
+                } else {
+                    Log.v(TAG, "ScanCallback.start: Scanner is already initialized");
+                    if (mIsForegroundScan) {
+                        mCallbacks.notifySearchStartFailed(ERROR_ALREADY_IN_TARGET_STATE);
+                    }
+                    return;
                 }
-                return;
             }
 
             mIsRegistered = true;
+            mCurrentScanMode = scanMode;
 
             mBaasUuidFilters.addAll(filters);
 
@@ -389,7 +440,7 @@ public class BassClientService extends ConnectableProfile {
             final var settings =
                     new ScanSettings.Builder()
                             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
-                            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                            .setScanMode(scanMode)
                             .setLegacy(false)
                             .build();
             runOnScanThread(
@@ -720,6 +771,12 @@ public class BassClientService extends ConnectableProfile {
         }
 
         setBassClientService(this);
+
+        if (Flags.leaudioAuracastEntrypointsFeature()) {
+            mAuracastDiscoveryManager = new AuracastDiscoveryManager(adapterService, this);
+            mAuracastDiscoveryManager.start();
+        }
+
         IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE);
         if (Flags.leaudioBassReadCharacteristicsAfterEncryption())
             adapterService.registerReceiver(
@@ -960,6 +1017,11 @@ public class BassClientService extends ConnectableProfile {
     public void cleanup() {
         Log.i(TAG, "cleanup()");
 
+        if (mAuracastDiscoveryManager != null) {
+            mAuracastDiscoveryManager.stop();
+            mAuracastDiscoveryManager = null;
+        }
+
         mUnicastSourceStreamStatus = Optional.empty();
 
         if (mDialingOutTimeoutEvent != null) {
@@ -1059,7 +1121,7 @@ public class BassClientService extends ConnectableProfile {
             }
             mPendingSourcesToAddByUri.clear();
         }
-        mPendingNfcJoiningDevices.clear();
+        mPendingAuracastJoiningDevices.clear();
         mAudioActiveStates.clear();
         mIsUnicastAutoResuming = false;
     }
@@ -1750,7 +1812,7 @@ public class BassClientService extends ConnectableProfile {
 
         if (Flags.leaudioAuracastCredentialExtension()) {
             Log.i(TAG, "Source successfully added. Clearing wait state.");
-            mPendingNfcJoiningDevices.clear();
+            mPendingAuracastJoiningDevices.clear();
         }
     }
 
@@ -1763,7 +1825,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        if (!mPendingNfcJoiningDevices.remove(sink)) {
+        if (!mPendingAuracastJoiningDevices.remove(sink)) {
             Log.d(
                     TAG,
                     "Ignoring SOURCE_ADD_FAILED because the user did not initiate a join or it"
@@ -1775,12 +1837,12 @@ public class BassClientService extends ConnectableProfile {
 
         // Only show the error notification if ALL connected devices failed.
         // If the other earbud succeeded, the Set would already be empty.
-        if (mPendingNfcJoiningDevices.isEmpty()) {
-            showNfcJoiningFailureNotification(sink, source.getBroadcastName());
+        if (mPendingAuracastJoiningDevices.isEmpty()) {
+            showJoiningFailureNotification(sink, source.getBroadcastName());
         }
     }
 
-    private void showNfcJoiningFailureNotification(BluetoothDevice sink, String broadcastName) {
+    private void showJoiningFailureNotification(BluetoothDevice sink, String broadcastName) {
         String streamName =
                 broadcastName != null
                         ? broadcastName
@@ -1802,7 +1864,7 @@ public class BassClientService extends ConnectableProfile {
         String title = getString(R.string.auracast_notification_title, streamName);
         String text =
                 getString(R.string.auracast_connection_failed_message, streamName, deviceName);
-        AuracastUtils.showNotification(this, nm, title, text, null);
+        AuracastUtils.showNotification(this, nm, title, text, null, null);
     }
 
     private void setSourceGroupManaged(BluetoothDevice sink, int sourceId, boolean isGroupOp) {
@@ -2256,7 +2318,7 @@ public class BassClientService extends ConnectableProfile {
                     }
                 }
             }
-            mPendingNfcJoiningDevices.remove(device);
+            mPendingAuracastJoiningDevices.remove(device);
             synchronized (mPendingSourcesToAdd) {
                 mPendingSourcesToAdd.removeIf(
                         pendingSourcesToAdd -> pendingSourcesToAdd.sink.equals(device));
@@ -2516,7 +2578,22 @@ public class BassClientService extends ConnectableProfile {
         startSearchingForSources(filters, /* foreground= */ true);
     }
 
+    /**
+     * Starts searching for sources with low power scan mode.
+     *
+     * @param filters ScanFilters for finding exact Broadcast Source
+     */
+    public void startLowPowerSearchingForSources(List<ScanFilter> filters) {
+        startSearchingForSources(
+                filters, /* foreground= */ true, ScanSettings.SCAN_MODE_LOW_POWER);
+    }
+
     private void startSearchingForSources(List<ScanFilter> filters, boolean foreground) {
+        startSearchingForSources(filters, foreground, ScanSettings.SCAN_MODE_LOW_LATENCY);
+    }
+
+    private void startSearchingForSources(
+            List<ScanFilter> filters, boolean foreground, int scanMode) {
         synchronized (mSearchScanCallbackLock) {
             if (Flags.leaudioBroadcastAlwaysUseBackgroundScanner()) {
                 boolean firstForegroundStart = foreground && !mIsForegroundScan;
@@ -2678,7 +2755,7 @@ public class BassClientService extends ConnectableProfile {
                 }
             }
 
-            mBassScanCallback.start(filters);
+            mBassScanCallback.start(filters, scanMode);
             // Invoke search callbacks in onScannerRegistered
             sEventLogger.logi(
                     TAG,
@@ -4101,6 +4178,57 @@ public class BassClientService extends ConnectableProfile {
     }
 
     /**
+     * Adds a Broadcast Source automatically tracking it to the primary device.
+     * This pauses any currently playing local media and ensures a failure
+     * notification is shown if the connection fails.
+     */
+    public void addAuracastSource(
+            BluetoothLeBroadcastMetadata sourceMetadata,
+            byte[] broadcastCode) {
+        final var leAudio = getAdapterService().getLeAudioService();
+        if (leAudio.isEmpty()) {
+            Log.e(TAG, "No available LeAudioService to add Auracast source.");
+            return;
+        }
+
+        BluetoothDevice targetSink = findTargetSinkForAuracastJoin();
+
+        if (targetSink == null) {
+            Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
+            return;
+        }
+
+        if (sourceMetadata.isEncrypted() && broadcastCode != null && broadcastCode.length > 0) {
+            sourceMetadata =
+                    new BluetoothLeBroadcastMetadata.Builder(sourceMetadata)
+                            .setBroadcastCode(broadcastCode)
+                            .build();
+        }
+
+        getAdapterService()
+                .getMcpService()
+                .ifPresent(mcpService -> mcpService.pauseRequest());
+
+        addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
+        mPendingAuracastJoiningDevices.addAll(
+                leAudio.get().getGroupDevices(targetSink));
+    }
+
+    public BluetoothDevice findTargetSinkForAuracastJoin() {
+        final var leAudio = getAdapterService().getLeAudioService();
+        List<BluetoothDevice> connectedSinks = getConnectedDevices();
+        for (BluetoothDevice sink : connectedSinks) {
+            if (leAudio.isPresent() && leAudio.get().isPrimaryDevice(sink)) {
+                return sink;
+            }
+        }
+        if (!connectedSinks.isEmpty()) {
+            return connectedSinks.get(0);
+        }
+        return null;
+    }
+
+    /**
      * Add a Broadcast Source to the Broadcast Sink
      *
      * @param sink Broadcast Sink to which the Broadcast Source should be added
@@ -4311,12 +4439,43 @@ public class BassClientService extends ConnectableProfile {
     }
 
     /**
+     * Adds an Auracast source automatically tracking it to the primary device
+     * using the Broadcast Name and/or Broadcast ID.
+     * This pauses any currently playing local media and ensures a failure
+     * notification is shown if the connection fails.
+     */
+    public void addAuracastSource(
+            String broadcastName, int broadcastId, byte[] broadcastCode) {
+        final var leAudio = getAdapterService().getLeAudioService();
+        if (leAudio.isEmpty()) {
+            Log.e(TAG, "No available LeAudioService to add Auracast source.");
+            return;
+        }
+
+        BluetoothDevice targetSink = findTargetSinkForAuracastJoin();
+
+        if (targetSink == null) {
+            Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
+            return;
+        }
+
+        getAdapterService()
+                .getMcpService()
+                .ifPresent(mcpService -> mcpService.pauseRequest());
+
+        addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
+
+        mPendingAuracastJoiningDevices.addAll(
+                leAudio.get().getGroupDevices(targetSink));
+    }
+
+    /**
      * Add a Broadcast Source using the Broadcast Name and/or Broadcast ID (e.g., from a parsed
      * URI). It scans for the matching broadcast, retrieves the missing metadata, and completes the
      * addSource operation.
      */
     @VisibleForTesting
-    void addSourceByUri(
+    void addSourceByUriInternal(
             BluetoothDevice sink, String broadcastName, int broadcastId, byte[] broadcastCode) {
         if (broadcastName == null || broadcastName.isEmpty()) {
             Log.e(TAG, "addSourceByUri: broadcastName cannot be null or empty");
@@ -4362,10 +4521,10 @@ public class BassClientService extends ConnectableProfile {
                                             leAudio -> {
                                                 for (BluetoothDevice device :
                                                         leAudio.getGroupDevices(sink)) {
-                                                    mPendingNfcJoiningDevices.remove(device);
+                                                    mPendingAuracastJoiningDevices.remove(device);
                                                 }
                                             });
-                            showNfcJoiningFailureNotification(sink, broadcastName);
+                            showJoiningFailureNotification(sink, broadcastName);
                         }
                     }
                 };
@@ -5887,9 +6046,35 @@ public class BassClientService extends ConnectableProfile {
                 }
                 mCallbacksList.finishBroadcast();
             }
+
+            if (sService != null) {
+                for (BassClientScanCallback callback : sService.mInternalScanCallbacks) {
+                    invokeInternalCallback(callback, msg);
+                }
+            }
         }
 
         private record ObjParams(BluetoothDevice device, Object obj2) {}
+
+        private static void invokeInternalCallback(BassClientScanCallback callback, Message msg) {
+            final int reason = msg.arg1;
+
+            switch (msg.what) {
+                case MSG_SEARCH_STARTED -> callback.onScanStarted();
+                case MSG_SEARCH_STARTED_FAILED -> callback.onScanStartFailed(reason);
+                case MSG_SEARCH_STOPPED -> callback.onScanStopped();
+                case MSG_SEARCH_STOPPED_FAILED -> callback.onScanStopFailed(reason);
+                case MSG_SOURCE_FOUND -> {
+                    BluetoothLeBroadcastMetadata metadata =
+                            (BluetoothLeBroadcastMetadata) msg.obj;
+                    callback.onSourceFound(metadata.getSourceDevice(), metadata);
+                }
+                case MSG_SOURCE_LOST ->
+                    // arg2 is used for broadcastId in notifySourceLost
+                    callback.onSourceLost(msg.arg2);
+                default -> {}
+            }
+        }
 
         private static void invokeCallback(
                 IBluetoothLeBroadcastAssistantCallback callback, Message msg)
