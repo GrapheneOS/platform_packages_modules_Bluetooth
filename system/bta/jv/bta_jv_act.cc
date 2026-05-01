@@ -39,14 +39,12 @@
 #include "bta/include/bta_rfcomm_scn.h"
 #include "bta/jv/bta_jv_int.h"
 #include "bta/sys/bta_sys.h"
-#include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"
-#include "stack/btm/btm_sec.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
-#include "stack/include/btm_client_interface.h"
+#include "stack/include/btm_sec_api.h"
 #include "stack/include/gap_api.h"
 #include "stack/include/l2cap_interface.h"
 #include "stack/include/l2cdefs.h"
@@ -1766,7 +1764,7 @@ static void bta_jv_port_mgmt_sr_cback(const tPORT_RESULT code, uint8_t port_hand
                p_cb->handle, p_pcb->rfcomm_slot_id);
 
   int status = PORT_CheckConnection(port_handle, &rem_bda, &lcid);
-  int failed = true;
+  bool failed = true;
   if (code == PORT_SUCCESS) {
     if (status != PORT_SUCCESS) {
       log::error("PORT_CheckConnection returned {}, although port is supposed to be connected",
