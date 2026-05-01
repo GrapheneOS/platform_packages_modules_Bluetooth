@@ -187,6 +187,19 @@ class BluetoothManagerServiceNew(
         localAddress = address
     }
 
+    internal fun getBluetoothPersistedState(): Int {
+        return Global.getInt(contentResolver, Global.BLUETOOTH_ON, BLUETOOTH_ON)
+    }
+
+    internal fun setBluetoothPersistedState(state: Int) {
+        Log.i(TAG, "setBluetoothPersistedState($state)")
+        Global.putInt(contentResolver, Global.BLUETOOTH_ON, state)
+    }
+
+    internal fun isBluetoothPersistedStateOn(): Boolean {
+        return getBluetoothPersistedState() != BLUETOOTH_OFF
+    }
+
     fun getName() = localName
 
     fun setName(name: String?) {
@@ -289,6 +302,9 @@ class BluetoothManagerServiceNew(
 
     companion object {
         private const val TAG = "BluetoothManagerServiceNew"
+
+        const val BLUETOOTH_OFF = 0
+        const val BLUETOOTH_ON = 1
 
         fun getTempAllowlistBroadcastOptions() =
             BroadcastOptions.makeBasic()

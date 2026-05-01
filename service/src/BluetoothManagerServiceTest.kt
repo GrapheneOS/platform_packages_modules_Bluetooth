@@ -200,6 +200,51 @@ class BluetoothManagerServiceTest {
         }
     }
 
+    @Test
+    fun getBluetoothPersistedState_default_returnsOne() = runTest {
+        val m = createBms()
+        assertThat(m.getBluetoothPersistedState())
+            .isEqualTo(BluetoothManagerServiceNew.BLUETOOTH_ON)
+    }
+
+    @Test
+    fun getBluetoothPersistedState_whenSet_returnsValue() = runTest {
+        val m = createBms()
+        Global.putInt(resolver, Global.BLUETOOTH_ON, BluetoothManagerServiceNew.BLUETOOTH_OFF)
+        assertThat(m.getBluetoothPersistedState())
+            .isEqualTo(BluetoothManagerServiceNew.BLUETOOTH_OFF)
+    }
+
+    @Test
+    fun setBluetoothPersistedState_updatesSettings() = runTest {
+        val m = createBms()
+        m.setBluetoothPersistedState(BluetoothManagerServiceNew.BLUETOOTH_OFF)
+        assertThat(Global.getInt(resolver, Global.BLUETOOTH_ON, -1))
+            .isEqualTo(BluetoothManagerServiceNew.BLUETOOTH_OFF)
+    }
+
+    @Test
+    fun isBluetoothPersistedStateOn_whenZero_false() = runTest {
+        val m = createBms()
+        Global.putInt(resolver, Global.BLUETOOTH_ON, BluetoothManagerServiceNew.BLUETOOTH_OFF)
+        assertThat(m.isBluetoothPersistedStateOn()).isFalse()
+    }
+
+    @Test
+    fun isBluetoothPersistedStateOn_whenOne_true() = runTest {
+        val m = createBms()
+        Global.putInt(resolver, Global.BLUETOOTH_ON, BluetoothManagerServiceNew.BLUETOOTH_ON)
+        assertThat(m.isBluetoothPersistedStateOn()).isTrue()
+    }
+
+    @Test
+    fun isBluetoothPersistedStateOn_whenTwo_true_forwardCompatibility() = runTest {
+        val BLUETOOTH_ON_AIRPLANE = 2 // Legacy value that is no longer used
+        val m = createBms()
+        Global.putInt(resolver, Global.BLUETOOTH_ON, BLUETOOTH_ON_AIRPLANE)
+        assertThat(m.isBluetoothPersistedStateOn()).isTrue()
+    }
+
     companion object {
         @BeforeClass
         @JvmStatic
