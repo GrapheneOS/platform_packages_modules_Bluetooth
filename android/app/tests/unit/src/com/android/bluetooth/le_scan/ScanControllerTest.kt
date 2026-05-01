@@ -575,7 +575,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             scanController
                 .getScannerMap()
                 .add(
-                    ScannerApp.Type.PendingIntent(source, intent),
+                    ScannerApp.Type.PendingIntent(intent),
                     UID,
                     PID,
                     APP_TAG,

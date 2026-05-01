@@ -1117,7 +1117,7 @@ constructor(
 
         val app =
             scannerMap.add(
-                ScannerApp.Type.PendingIntent(source, pendingIntent),
+                ScannerApp.Type.PendingIntent(pendingIntent),
                 source.uid,
                 source.pid,
                 source.getLastAttributionTag(),

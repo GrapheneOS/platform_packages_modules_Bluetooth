@@ -91,8 +91,7 @@ class ScannerApp(
             }
         }
 
-        class PendingIntent(val source: AttributionSource, val intent: android.app.PendingIntent) :
-            Type()
+        class PendingIntent(val intent: android.app.PendingIntent) : Type()
     }
 
     override fun toString() = "ScannerApp(uid=$uid, name=$name, $scannerId)"

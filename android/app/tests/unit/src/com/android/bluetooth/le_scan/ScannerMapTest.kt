@@ -132,7 +132,7 @@ class ScannerMapTest {
     fun findApp_withPendingIntent() {
         val context = InstrumentationRegistry.getInstrumentation().context
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val typePendingIntent = ScannerApp.Type.PendingIntent(source, intent)
+        val typePendingIntent = ScannerApp.Type.PendingIntent(intent)
         val app =
             scannerMap.add(typePendingIntent, UID, PID, APP_TAG, defaultSettings, emptyFilters)
         app.scannerId = SCANNER_ID_1

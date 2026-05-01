@@ -3398,7 +3398,7 @@ class ScanManagerTest {
                     if (callback != null) {
                         doReturn(ScannerApp.Type.Callback(source, callback)).whenever(it).type
                     } else {
-                        doReturn(ScannerApp.Type.PendingIntent(source, mock<PendingIntent>()))
+                        doReturn(ScannerApp.Type.PendingIntent(mock<PendingIntent>()))
                             .whenever(it)
                             .type
                     }
