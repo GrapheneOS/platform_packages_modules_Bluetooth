@@ -57,31 +57,22 @@ private constructor(
     var startUseAllowanceTimestamp: Long? = null
 
     constructor(
-        app: ScannerApp,
-        settings: ScanSettings,
-        userHandle: UserHandle,
-        eligibleForSanitizedExposureNotification: Boolean = false,
-        hasDisavowedLocation: Boolean = false,
-        hasLocationPermission: Boolean = false,
-        hasNetworkSettingsPermission: Boolean = false,
-        hasNetworkSetupWizardPermission: Boolean = false,
-        hasScanWithoutLocationPermission: Boolean = false,
-        associatedDevices: List<String> = emptyList(),
+        app: ScannerApp
     ) : this(
         app = app,
         appUid = app.uid,
         scannerId = app.scannerId,
-        settings = settings,
-        scanModeApp = settings.scanMode,
+        settings = app.settings,
+        scanModeApp = app.settings.scanMode,
         filters = app.filters,
-        userHandle = userHandle,
-        isEligibleForSanitizedExposureNotification = eligibleForSanitizedExposureNotification,
-        hasDisavowedLocation = hasDisavowedLocation,
-        hasLocationPermission = hasLocationPermission,
-        hasNetworkSettingsPermission = hasNetworkSettingsPermission,
-        hasNetworkSetupWizardPermission = hasNetworkSetupWizardPermission,
-        hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
-        associatedDevices = associatedDevices,
+        userHandle = app.userHandle,
+        hasLocationPermission = app.hasLocationPermission,
+        isEligibleForSanitizedExposureNotification = app.eligibleForSanitizedExposureNotification,
+        hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
+        hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
+        hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
+        associatedDevices = app.associatedDevices,
+        hasDisavowedLocation = app.hasDisavowedLocation,
     )
 
     // Constructor to be used for internal clients only
@@ -104,25 +95,6 @@ private constructor(
         hasNetworkSettingsPermission = hasNetworkSettingsPermission,
         hasNetworkSetupWizardPermission = hasNetworkSetupWizardPermission,
         hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
-    )
-
-    constructor(
-        app: ScannerApp
-    ) : this(
-        app = app,
-        appUid = app.uid,
-        scannerId = app.scannerId,
-        settings = app.settings,
-        scanModeApp = app.settings.scanMode,
-        filters = app.filters,
-        userHandle = app.userHandle,
-        hasLocationPermission = app.hasLocationPermission,
-        isEligibleForSanitizedExposureNotification = app.eligibleForSanitizedExposureNotification,
-        hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
-        hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
-        hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
-        associatedDevices = app.associatedDevices,
-        hasDisavowedLocation = app.hasDisavowedLocation,
     )
 
     override fun equals(other: Any?): Boolean {

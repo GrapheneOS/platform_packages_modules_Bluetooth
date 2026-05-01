@@ -3393,7 +3393,9 @@ class ScanManagerTest {
                 mock<ScannerApp> {
                     doReturn(scannerIdForClient).whenever(it).scannerId
                     doReturn(uid).whenever(it).uid
+                    doReturn(settings).whenever(it).settings
                     doReturn(filters).whenever(it).filters
+                    doReturn(mock<UserHandle>()).whenever(it).userHandle
                     doReturn(appScanStatsPar).whenever(it).appScanStats
                     if (callback != null) {
                         doReturn(ScannerApp.Type.Callback(source, callback)).whenever(it).type
@@ -3402,9 +3404,7 @@ class ScanManagerTest {
                             .whenever(it)
                             .type
                     }
-                },
-                settings,
-                mock<UserHandle>(),
+                }
             )
             .apply {
                 appScanStats.recordScanStart(

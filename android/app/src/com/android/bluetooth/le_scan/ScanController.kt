@@ -1044,21 +1044,7 @@ constructor(
 
     private fun startScan(app: ScannerApp) {
         Log.d(TAG, "startScan($app)")
-        val client =
-            ScanClient(
-                app,
-                app.settings,
-                app.userHandle,
-                eligibleForSanitizedExposureNotification =
-                    app.eligibleForSanitizedExposureNotification,
-                hasDisavowedLocation = app.hasDisavowedLocation,
-                hasLocationPermission =
-                    app.hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
-                hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
-                hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
-                hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
-                associatedDevices = app.associatedDevices,
-            )
+        val client = ScanClient(app)
         dispatchStartScan(app, client)
     }
 

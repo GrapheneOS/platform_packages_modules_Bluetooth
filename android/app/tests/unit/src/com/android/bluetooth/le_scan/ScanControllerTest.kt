@@ -201,13 +201,13 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun onScanResult_remoteException_clientDied() {
         val callback = mock<IScannerCallback>()
-        val app = addScannerApp(callback = callback)
-        val client =
-            createScanClient(
-                app,
+        val app =
+            addScannerApp(
+                callback = callback,
                 settings = createSettings(legacy = false),
-                hasNetworkSettingsPermission = true, // Bypass permission checks
+                hasNetworkSettingsPermission = true,
             )
+        val client = ScanClient(app)
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
         doReturn(setOf(client)).whenever(scanManager).regularScanQueue
 
@@ -261,19 +261,19 @@ class ScanControllerTest(flags: FlagsWrapper) {
         // Setup matching client
         val matchingCallback = mock<IScannerCallback>()
         val matchingClient =
-            createScanClient(
+            ScanClient(
                 addScannerApp(
                     callback = matchingCallback,
                     filters = listOf(ScanFilter.Builder().setDeviceName("TestDevice").build()),
                     scannerId = ScannerId(1),
-                ),
-                hasNetworkSettingsPermission = true, // Bypass permission checks
+                    hasNetworkSettingsPermission = true,
+                )
             )
 
         // Setup non-matching client
         val nonMatchingCallback = mock<IScannerCallback>()
         val nonMatchingClient =
-            createScanClient(
+            ScanClient(
                 addScannerApp(
                     source = mock<AttributionSource>(),
                     callback = nonMatchingCallback,
@@ -282,8 +282,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
                     uid = UID_2,
                     pid = PID_2,
                     tag = APP_TAG_2,
-                ),
-                hasNetworkSettingsPermission = true, // Bypass permission checks
+                    hasNetworkSettingsPermission = true,
+                )
             )
 
         doReturn(setOf(matchingClient, nonMatchingClient)).whenever(scanManager).regularScanQueue
@@ -454,22 +454,20 @@ class ScanControllerTest(flags: FlagsWrapper) {
         adapterService.mockGetRemoteDevice(
             getTestDevice("02:00:00:00:00:00", expectedConvertedAddressType)
         )
-        val scanClientSet = mutableSetOf<ScanClient>()
         val associatedDevices =
             if (expectResults && isTruncated) listOf("02:00:00:00:00:00") else emptyList()
         val hasScanWithoutLocationPermission = expectResults && isTruncated.not()
         val callback = mock<IScannerCallback>()
-        val client =
-            createScanClient(
-                app = addScannerApp(callback = callback),
+        val app =
+            addScannerApp(
+                callback = callback,
                 hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
                 associatedDevices = associatedDevices,
             )
-        scanClientSet.add(client)
         if (isTruncated) {
-            doReturn(scanClientSet).whenever(scanManager).batchScanQueue
+            doReturn(setOf(ScanClient(app))).whenever(scanManager).batchScanQueue
         } else {
-            doReturn(scanClientSet).whenever(scanManager).getFullBatchScanQueue()
+            doReturn(setOf(ScanClient(app))).whenever(scanManager).getFullBatchScanQueue()
         }
 
         scanController.onBatchScanReportsInternal(
@@ -496,13 +494,13 @@ class ScanControllerTest(flags: FlagsWrapper) {
     fun onTrackAdvFoundLost() {
         val addrType = ADDRESS_TYPE_RANDOM
         val callback = mock<IScannerCallback>()
-        val client =
-            createScanClient(
-                app = addScannerApp(callback = callback),
+        val app =
+            addScannerApp(
+                callback = callback,
                 settings = createSettings(callbackType = CALLBACK_TYPE_FIRST_MATCH, legacy = false),
-                hasNetworkSettingsPermission = true, // Bypass permission checks
+                hasNetworkSettingsPermission = true,
             )
-        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
+        doReturn(setOf(ScanClient(app))).whenever(scanManager).regularScanQueue
         doReturn(addrType).whenever(device).addressType
         doReturn(device).whenever(adapterService).getRemoteDevice(TEST_ADDRESS, addrType)
 
@@ -589,8 +587,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
 
     @Test
     fun flushPendingBatchResults() {
-        val client =
-            createScanClient(mock<ScannerApp> { doReturn(TEST_SCANNER_ID).whenever(it).scannerId })
+        val app = addScannerApp(scannerId = TEST_SCANNER_ID)
+        val client = ScanClient(app)
         doReturn(setOf(client)).whenever(scanManager).batchScanQueue
 
         scanController.flushPendingBatchResults(TEST_SCANNER_ID)
@@ -675,8 +673,8 @@ class ScanControllerTest(flags: FlagsWrapper) {
     fun matchesFilters_rssiThreshold() {
         val rssiAboveThreshold = -40
         val rssiBelowThreshold = -60
-        val client =
-            createScanClient(settings = ScanSettings.Builder().setRssiThreshold(-50).build())
+        val app = addScannerApp(settings = ScanSettings.Builder().setRssiThreshold(-50).build())
+        val client = ScanClient(app)
 
         val resultAboveThreshold =
             ScanResult(device, 0, 0, 0, 0, 0, rssiAboveThreshold, 0, mock<ScanRecord>(), 0)
@@ -692,12 +690,9 @@ class ScanControllerTest(flags: FlagsWrapper) {
         // This address is different from device.getAddress()
         val originalAddress = "00:11:22:33:CC:DD"
         val mockScanRecord = mock<ScanRecord>()
-        val client =
-            createScanClient(
-                addScannerApp(
-                    filters = listOf(ScanFilter.Builder().setDeviceAddress(originalAddress).build())
-                )
-            )
+        val filter = ScanFilter.Builder().setDeviceAddress(originalAddress).build()
+        val app = addScannerApp(filters = listOf(filter))
+        val client = ScanClient(app)
         val scanResult = ScanResult(device, 0, 0, 0, 0, 0, 0, 0, mockScanRecord, 0)
 
         assertThat(scanController.matchesFilters(client, scanResult, originalAddress)).isTrue()
@@ -717,17 +712,13 @@ class ScanControllerTest(flags: FlagsWrapper) {
         val app =
             addScannerApp(
                 callback = callback,
-                filters = listOf(ScanFilter.Builder().setDeviceAddress(TEST_ADDRESS).build()),
-            )
-        val client =
-            createScanClient(
-                app,
                 settings =
                     ScanSettings.Builder().setScanType(ScanSettings.SCAN_TYPE_ACTIVE).build(),
+                filters = listOf(ScanFilter.Builder().setDeviceAddress(TEST_ADDRESS).build()),
                 hasNetworkSettingsPermission = true,
             )
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
-        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
+        doReturn(setOf(ScanClient(app))).whenever(scanManager).regularScanQueue
 
         // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
         scanController.onScanResult(
@@ -761,16 +752,15 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @EnableFlags(Flags.FLAG_SCAN_RESULT_WITHOUT_SCAN_RESPONSE)
     fun onScanResult_scannable_dispatchedWhenResponseReceived() {
         val callback = mock<IScannerCallback>()
-        val app = addScannerApp(callback = callback)
-        val client =
-            createScanClient(
-                app,
+        val app =
+            addScannerApp(
+                callback = callback,
                 settings =
                     ScanSettings.Builder().setScanType(ScanSettings.SCAN_TYPE_ACTIVE).build(),
                 hasNetworkSettingsPermission = true,
             )
         doReturn(TEST_ADDRESS).whenever(adapterService).getIdentityAddress(any<String>())
-        doReturn(setOf(client)).whenever(scanManager).regularScanQueue
+        doReturn(setOf(ScanClient(app))).whenever(scanManager).regularScanQueue
 
         // 1. Receive scannable ADV (0x13: legacy, connectable, scannable)
         scanController.onScanResult(
@@ -822,6 +812,9 @@ class ScanControllerTest(flags: FlagsWrapper) {
         uid: Int = UID,
         pid: Int = PID,
         tag: String = APP_TAG,
+        hasNetworkSettingsPermission: Boolean = false,
+        hasScanWithoutLocationPermission: Boolean = false,
+        associatedDevices: List<String> = emptyList(),
     ) =
         scanController
             .getScannerMap()
@@ -834,28 +827,11 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 settings,
                 filters,
                 mock<UserHandle>(),
+                hasNetworkSettingsPermission = hasNetworkSettingsPermission,
+                hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
+                associatedDevices = associatedDevices,
             )
             .apply { this.scannerId = scannerId }
-
-    private fun createScanClient(
-        app: ScannerApp = addScannerApp(),
-        settings: ScanSettings = ScanSettings.Builder().build(),
-        hasNetworkSettingsPermission: Boolean = false,
-        hasScanWithoutLocationPermission: Boolean = false,
-        associatedDevices: List<String> = emptyList(),
-    ) =
-        ScanClient(
-            app,
-            settings,
-            mock<UserHandle>(),
-            eligibleForSanitizedExposureNotification = false,
-            hasDisavowedLocation = false,
-            hasLocationPermission = false,
-            hasNetworkSettingsPermission = hasNetworkSettingsPermission,
-            hasNetworkSetupWizardPermission = false,
-            hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
-            associatedDevices = associatedDevices,
-        )
 
     companion object {
         private val INVALID_SCANNER_ID = ScannerId(0)

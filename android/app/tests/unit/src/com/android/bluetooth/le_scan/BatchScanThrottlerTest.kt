@@ -163,18 +163,22 @@ class BatchScanThrottlerTest {
         ScanClient(
             mock<ScannerApp> {
                 doReturn(
+                        ScanSettings.Builder()
+                            .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
+                            .setReportDelay(DEFAULT_REPORT_DELAY_FLOOR_MS)
+                            .build()
+                    )
+                    .whenever(it)
+                    .settings
+                doReturn(
                         if (isFiltered)
                             listOf(ScanFilter.Builder().setDeviceName("TestName").build())
                         else emptyList()
                     )
                     .whenever(it)
                     .filters
-            },
-            ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
-                .setReportDelay(DEFAULT_REPORT_DELAY_FLOOR_MS)
-                .build(),
-            mock<UserHandle>(),
+                doReturn(mock<UserHandle>()).whenever(it).userHandle
+            }
         )
 
     private fun advanceTime(amountToAdvanceMillis: Int) =

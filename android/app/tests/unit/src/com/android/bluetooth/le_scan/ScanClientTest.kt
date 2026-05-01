@@ -48,15 +48,17 @@ class ScanClientTest {
         val settings =
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         val filters = emptyList<ScanFilter>()
+        val userHandle = UserHandle.getUserHandleForUid(uid)
         val app =
             mock<ScannerApp> {
                 doReturn(scannerId).whenever(it).scannerId
                 doReturn(uid).whenever(it).uid
+                doReturn(settings).whenever(it).settings
                 doReturn(filters).whenever(it).filters
+                doReturn(userHandle).whenever(it).userHandle
             }
-        val userHandle = UserHandle.getUserHandleForUid(uid)
 
-        val client = ScanClient(app, settings, userHandle)
+        val client = ScanClient(app)
         assertThat(client.scannerId).isEqualTo(scannerId)
         assertThat(client.appUid).isEqualTo(uid)
         assertThat(client.settings).isEqualTo(settings)
@@ -181,17 +183,10 @@ class ScanClientTest {
     ) =
         ScanClient(
             mock<ScannerApp> {
+                doReturn(settings).whenever(it).settings
                 doReturn(filters).whenever(it).filters
+                doReturn(mock<UserHandle>()).whenever(it).userHandle
                 doReturn(mock<AppScanStats>()).whenever(it).appScanStats
-            },
-            settings,
-            mock<UserHandle>(),
-            eligibleForSanitizedExposureNotification = false,
-            hasDisavowedLocation = false,
-            hasLocationPermission = false,
-            hasNetworkSettingsPermission = false,
-            hasNetworkSetupWizardPermission = false,
-            hasScanWithoutLocationPermission = false,
-            associatedDevices = emptyList(),
+            }
         )
 }
