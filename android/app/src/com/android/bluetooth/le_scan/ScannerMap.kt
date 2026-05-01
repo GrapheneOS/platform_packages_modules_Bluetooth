@@ -54,7 +54,7 @@ class ScannerMap(
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ): ScannerApp {
-        val appScanStats = getOrCreateAppScanStats(source, workSource)
+        val appScanStats = getOrCreateAppScanStats(source.uid, source.pid, workSource)
         val app =
             ScannerApp(
                 typeCallback,
@@ -83,7 +83,7 @@ class ScannerMap(
         associatedDevices: List<String> = emptyList(),
     ): ScannerApp {
         val source = typePendingIntent.source
-        val appScanStats = getOrCreateAppScanStats(source, workSource = null)
+        val appScanStats = getOrCreateAppScanStats(source.uid, source.pid, workSource = null)
         val app =
             ScannerApp(
                 typePendingIntent,
@@ -169,15 +169,15 @@ class ScannerMap(
         }
     }
 
-    private fun getOrCreateAppScanStats(source: AttributionSource, workSource: WorkSource?) =
-        appScanStatsMap.getOrPut(source.uid) {
-            val appName = adapterService.appNameOrUnknown(source.uid)
+    private fun getOrCreateAppScanStats(uid: Int, pid: Int, workSource: WorkSource?) =
+        appScanStatsMap.getOrPut(uid) {
+            val appName = adapterService.appNameOrUnknown(uid)
             // Bill the caller uid if the work source isn't passed through
-            val finalWorkSource = workSource ?: WorkSource(source.uid, appName)
+            val finalWorkSource = workSource ?: WorkSource(uid, appName)
             val workSourceUtil = WorkSourceUtil(finalWorkSource)
             AppScanStats(
-                source.uid,
-                source.pid,
+                uid,
+                pid,
                 appName,
                 workSourceUtil,
                 adapterService,
