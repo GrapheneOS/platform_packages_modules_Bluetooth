@@ -18,7 +18,7 @@ use std::cmp::{max, min};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, RwLock};
-use std::thread::{self, JoinHandle, sleep};
+use std::thread::{self, sleep, JoinHandle};
 use std::time::{Duration, Instant};
 
 pub struct Streamer<Cb: Callbacks> {
@@ -437,9 +437,7 @@ impl std::ops::Deref for Fifo {
 
 impl Drop for Fifo {
     fn drop(&mut self) {
-        if bluetooth_swoffload_aconfig_flags_rust::swoff_streamer_deadlock_protection() {
-            self.inner.shutdown();
-        }
+        self.inner.shutdown();
     }
 }
 
@@ -470,17 +468,14 @@ impl Fifo {
 
 impl InnerFifo {
     fn is_shutdown(&self) -> bool {
-        bluetooth_swoffload_aconfig_flags_rust::swoff_streamer_deadlock_protection()
-            && self.is_shutdown.load(Ordering::Relaxed)
+        self.is_shutdown.load(Ordering::Relaxed)
     }
 
     fn shutdown(&self) {
-        if bluetooth_swoffload_aconfig_flags_rust::swoff_streamer_deadlock_protection() {
-            let _lock = self.queue.lock().unwrap();
-            self.is_shutdown.store(true, Ordering::Relaxed);
-            self.cvar_wr.notify_all();
-            self.cvar_rd.notify_all();
-        }
+        let _lock = self.queue.lock().unwrap();
+        self.is_shutdown.store(true, Ordering::Relaxed);
+        self.cvar_wr.notify_all();
+        self.cvar_rd.notify_all();
     }
 
     fn get(&self, length: usize, timeout: Duration) -> Option<FifoFrame<'_>> {
