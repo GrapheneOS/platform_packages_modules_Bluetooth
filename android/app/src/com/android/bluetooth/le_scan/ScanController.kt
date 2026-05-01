@@ -945,13 +945,14 @@ constructor(
     fun registerAndStartScanInternal(
         uid: Int,
         pid: Int,
+        attributionTag: String,
         callback: IScannerCallback,
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ) = enforceThread {
         Log.d(
             TAG,
-            "registerAndStartScanInternal(uid=$uid, pid=$pid" +
+            "registerAndStartScanInternal(uid=$uid, pid=$pid, attributionTag=$attributionTag" +
                 ", ${settings.toStringShort()}, filters=$filters)",
         )
         val app =
@@ -960,7 +961,7 @@ constructor(
                 uid,
                 pid,
                 workSource = null,
-                attributionTag = null,
+                attributionTag,
                 settings,
                 filters,
             )

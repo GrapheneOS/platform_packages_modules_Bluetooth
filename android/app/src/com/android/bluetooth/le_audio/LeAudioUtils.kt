@@ -24,6 +24,8 @@ import android.util.Log
 object LeAudioUtils {
     private const val TAG = "LeAudioUtils"
 
+    const val ATTRIBUTION_TAG = "LeAudio"
+
     /**
      * Parse the broadcast ID from the raw bytes.
      *

@@ -47,6 +47,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
@@ -3158,7 +3159,7 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
 
         verify(mScanController, atLeastOnce())
                 .registerAndStartScanInternal(
-                        anyInt(), anyInt(), scanCallbacks.capture(), any(), any());
+                        anyInt(), anyInt(), anyString(), scanCallbacks.capture(), any(), any());
 
         ScanResult scanResult = new ScanResult(mRightDevice, null, 0, 0);
 

@@ -39,6 +39,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
@@ -388,7 +389,7 @@ public class BassClientServiceTest {
 
         mInOrderScanController
                 .verify(mScanController)
-                .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
+                .registerAndStartScanInternal(anyInt(), anyInt(), anyString(), any(), any(), any());
     }
 
     @Before
@@ -465,7 +466,12 @@ public class BassClientServiceTest {
         doAnswer(invocation -> null)
                 .when(mScanController)
                 .registerAndStartScanInternal(
-                        anyInt(), anyInt(), mBassScanCallbackCaptor.capture(), any(), any());
+                        anyInt(),
+                        anyInt(),
+                        anyString(),
+                        mBassScanCallbackCaptor.capture(),
+                        any(),
+                        any());
 
         doReturn(mBinder).when(mCallback).asBinder();
         mBassClientService.registerCallback(mCallback);
@@ -610,7 +616,7 @@ public class BassClientServiceTest {
         mBassClientService.startSearchingForSources(scanFilters);
         mInOrderScanController
                 .verify(mScanController)
-                .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
+                .registerAndStartScanInternal(anyInt(), anyInt(), anyString(), any(), any(), any());
         assertThat(mBassClientService.isSearchInProgress()).isTrue();
         for (BassClientStateMachine sm : mStateMachines.values()) {
             verify(sm).sendMessage(BassClientStateMachine.START_SCAN_OFFLOAD);
@@ -686,7 +692,8 @@ public class BassClientServiceTest {
         if (!mBassClientService.isAnySearchInProgress()) {
             mInOrderScanController
                     .verify(mScanController)
-                    .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
+                    .registerAndStartScanInternal(
+                            anyInt(), anyInt(), anyString(), any(), any(), any());
             for (BassClientStateMachine sm : mStateMachines.values()) {
                 verify(sm).sendMessage(BassClientStateMachine.START_SCAN_OFFLOAD);
             }

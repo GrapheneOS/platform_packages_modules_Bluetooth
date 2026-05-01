@@ -395,7 +395,12 @@ public class BassClientService extends ConnectableProfile {
             runOnScanThread(
                     () -> {
                         mScanController.registerAndStartScanInternal(
-                                uid, pid, this, settings, mBaasUuidFilters);
+                                uid,
+                                pid,
+                                BassUtils.ATTRIBUTION_TAG,
+                                this,
+                                settings,
+                                mBaasUuidFilters);
                         if (mIsForegroundScan) {
                             mCallbacks.notifySearchStarted(
                                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);

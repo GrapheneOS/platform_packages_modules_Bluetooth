@@ -550,6 +550,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
         scanController.registerAndStartScanInternal(
             UID,
             PID,
+            APP_TAG,
             mock<IScannerCallback>(),
             createSettings(),
             listOf(ScanFilter.Builder().build()),

@@ -33,6 +33,8 @@ import java.util.Objects;
 class BassUtils {
     private static final String TAG = BassUtils.class.getSimpleName();
 
+    public static final String ATTRIBUTION_TAG = "BassClient";
+
     private BassUtils() {}
 
     static boolean containUuid(List<ScanFilter> filters, ParcelUuid uuid) {

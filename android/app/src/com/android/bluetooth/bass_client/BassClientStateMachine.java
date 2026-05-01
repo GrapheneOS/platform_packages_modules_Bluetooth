@@ -1160,7 +1160,7 @@ class BassClientStateMachine extends StateMachine {
 
         mDevice.setAttributionSource(
                 (new AttributionSource.Builder(AttributionSource.myAttributionSource()))
-                        .setAttributionTag("BassClient")
+                        .setAttributionTag(BassUtils.ATTRIBUTION_TAG)
                         .build());
         BluetoothGatt gatt =
                 mDevice.connectGatt(

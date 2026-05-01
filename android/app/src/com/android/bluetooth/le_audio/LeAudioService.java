@@ -2322,7 +2322,12 @@ public class LeAudioService extends ConnectableProfile {
             mScanController.post(
                     () ->
                             mScanController.registerAndStartScanInternal(
-                                    uid, pid, this, settings, List.of(filter)));
+                                    uid,
+                                    pid,
+                                    LeAudioUtils.ATTRIBUTION_TAG,
+                                    this,
+                                    settings,
+                                    List.of(filter)));
         }
 
         synchronized void stop() {
