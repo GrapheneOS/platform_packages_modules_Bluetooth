@@ -57,7 +57,8 @@ private constructor(
     var startUseAllowanceTimestamp: Long? = null
 
     constructor(
-        app: ScannerApp
+        app: ScannerApp,
+        isInternal: Boolean = false,
     ) : this(
         app = app,
         appUid = app.uid,
@@ -66,6 +67,7 @@ private constructor(
         scanModeApp = app.settings.scanMode,
         filters = app.filters,
         userHandle = app.userHandle,
+        isInternal = isInternal,
         hasLocationPermission = app.hasLocationPermission,
         isEligibleForSanitizedExposureNotification = app.eligibleForSanitizedExposureNotification,
         hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
@@ -73,28 +75,6 @@ private constructor(
         hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
         associatedDevices = app.associatedDevices,
         hasDisavowedLocation = app.hasDisavowedLocation,
-    )
-
-    // Constructor to be used for internal clients only
-    constructor(
-        app: ScannerApp,
-        appUid: Int,
-        userHandle: UserHandle,
-        hasNetworkSettingsPermission: Boolean,
-        hasNetworkSetupWizardPermission: Boolean,
-        hasScanWithoutLocationPermission: Boolean,
-    ) : this(
-        app = app,
-        appUid = appUid,
-        scannerId = app.scannerId,
-        settings = app.settings,
-        scanModeApp = app.settings.scanMode,
-        filters = app.filters,
-        userHandle = userHandle,
-        isInternal = true,
-        hasNetworkSettingsPermission = hasNetworkSettingsPermission,
-        hasNetworkSetupWizardPermission = hasNetworkSetupWizardPermission,
-        hasScanWithoutLocationPermission = hasScanWithoutLocationPermission,
     )
 
     override fun equals(other: Any?): Boolean {

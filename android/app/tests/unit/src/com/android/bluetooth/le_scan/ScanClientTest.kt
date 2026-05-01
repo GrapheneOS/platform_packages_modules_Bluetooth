@@ -42,7 +42,7 @@ class ScanClientTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Test
-    fun constructor_external() {
+    fun constructor() {
         val scannerId = ScannerId(5)
         val uid = 1000
         val settings =
@@ -74,26 +74,27 @@ class ScanClientTest {
         val uid = 1002
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
         val filters = emptyList<ScanFilter>()
-        val app =
-            mock<ScannerApp> {
-                doReturn(scannerId).whenever(it).scannerId
-                doReturn(settings).whenever(it).settings
-                doReturn(filters).whenever(it).filters
-            }
         val userHandle = UserHandle.getUserHandleForUid(uid)
         val hasNetworkSettingsPermission = true
         val hasNetworkSetupWizardPermission = true
         val hasScanWithoutLocationPermission = true
+        val app =
+            mock<ScannerApp> {
+                doReturn(scannerId).whenever(it).scannerId
+                doReturn(uid).whenever(it).uid
+                doReturn(settings).whenever(it).settings
+                doReturn(filters).whenever(it).filters
+                doReturn(userHandle).whenever(it).userHandle
+                doReturn(hasNetworkSettingsPermission).whenever(it).hasNetworkSettingsPermission
+                doReturn(hasNetworkSetupWizardPermission)
+                    .whenever(it)
+                    .hasNetworkSetupWizardPermission
+                doReturn(hasScanWithoutLocationPermission)
+                    .whenever(it)
+                    .hasScanWithoutLocationPermission
+            }
 
-        val client =
-            ScanClient(
-                app,
-                uid,
-                userHandle,
-                hasNetworkSettingsPermission,
-                hasNetworkSetupWizardPermission,
-                hasScanWithoutLocationPermission,
-            )
+        val client = ScanClient(app, isInternal = true)
         assertThat(client.scannerId).isEqualTo(scannerId)
         assertThat(client.appUid).isEqualTo(uid)
         assertThat(client.settings).isEqualTo(settings)
@@ -109,7 +110,7 @@ class ScanClientTest {
     }
 
     @Test
-    fun constructor_pendingIntentInfo() {
+    fun constructor_pendingIntent() {
         val scannerId = ScannerId(17)
         val uid = 54321
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()

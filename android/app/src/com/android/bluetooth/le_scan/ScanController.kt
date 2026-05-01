@@ -994,8 +994,10 @@ constructor(
                 attributionTag,
                 settings,
                 filters,
-                userHandle =
-                    Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
+                Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
+                hasNetworkSettingsPermission = adapterService.callerHasNetworkSettings(),
+                hasNetworkSetupWizardPermission = adapterService.callerHasNetworkSetupWizard(),
+                hasScanWithoutLocationPermission = adapterService.callerHasScanWithoutLocation(),
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -1051,15 +1053,7 @@ constructor(
     /** Intended for internal use within the Bluetooth app. Bypass permission check */
     private fun startScanInternal(app: ScannerApp) {
         // This ScanClient will be billed to the Bluetooth app due to its internal usage
-        val client =
-            ScanClient(
-                app,
-                Binder.getCallingUid(),
-                Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
-                adapterService.callerHasNetworkSettings(),
-                adapterService.callerHasNetworkSetupWizard(),
-                adapterService.callerHasScanWithoutLocation(),
-            )
+        val client = ScanClient(app, isInternal = true)
         dispatchStartScan(app, client)
     }
 
@@ -1134,7 +1128,6 @@ constructor(
                     packageName == exposureNotificationPackage,
                 associatedDevices = getAssociatedDevices(packageName),
             )
-
         scanManager.registerScanner(app.uuid)
         // If this fails, we should stop the scan immediately.
         if (!pendingIntent.addCancelListener(Runnable::run, scanIntentCancelListener)) {
