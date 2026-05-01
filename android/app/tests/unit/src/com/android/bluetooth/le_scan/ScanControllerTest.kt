@@ -833,6 +833,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 tag,
                 settings,
                 filters,
+                mock<UserHandle>(),
             )
             .apply { this.scannerId = scannerId }
 

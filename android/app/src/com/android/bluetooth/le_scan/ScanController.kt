@@ -588,7 +588,7 @@ constructor(
         }
         when (type) {
             is ScannerApp.Type.Callback.Internal -> startScanInternal(app)
-            is ScannerApp.Type.Callback.External -> startScan(type.source, app)
+            is ScannerApp.Type.Callback.External -> startScan(app)
             is ScannerApp.Type.PendingIntent -> dispatchPendingIntentStartScan(app)
         }
     }
@@ -928,6 +928,27 @@ constructor(
             }
         }
         Log.d(TAG, "registerAndStartScan($source, ${settings.toStringShort()}, filters=$filters)")
+
+        val callingPackage = source.packageName!!
+        val settings = BatchScanUtil.enforceReportDelayFloor(settings)
+        if (!Flags.enforceCorrectPackageInScanBinder()) {
+            @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
+            appOps.checkPackage(source.uid, callingPackage)
+        }
+        val hasDisavowedLocation =
+            adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)
+        val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)
+        val userHandle = Binder.getCallingUserHandle() // TODO: Retrieve before post on scan thread
+        var hasLocationPermission = false // Unacted upon if `hasDisavowedLocation` is true
+        if (!hasDisavowedLocation) {
+            hasLocationPermission =
+                if (isQApp) {
+                    adapterService.callerHasFineLocation(source, userHandle)
+                } else {
+                    adapterService.callerHasCoarseOrFineLocation(source, userHandle)
+                }
+        }
+
         val app =
             scannerMap.add(
                 ScannerApp.Type.Callback(source, callback),
@@ -937,6 +958,15 @@ constructor(
                 source.getLastAttributionTag(),
                 settings,
                 filters,
+                userHandle,
+                hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
+                hasNetworkSettingsPermission = adapterService.callerHasNetworkSettings(),
+                hasNetworkSetupWizardPermission = adapterService.callerHasNetworkSetupWizard(),
+                hasScanWithoutLocationPermission = adapterService.callerHasScanWithoutLocation(),
+                hasDisavowedLocation = hasDisavowedLocation,
+                eligibleForSanitizedExposureNotification =
+                    callingPackage == exposureNotificationPackage,
+                associatedDevices = getAssociatedDevices(callingPackage),
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -964,6 +994,8 @@ constructor(
                 attributionTag,
                 settings,
                 filters,
+                userHandle =
+                    Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -1010,39 +1042,22 @@ constructor(
         }
     }
 
-    private fun startScan(source: AttributionSource, app: ScannerApp) {
-        Log.d(TAG, "startScan($source, $app)")
-        val callingPackage = source.packageName!!
-        val settings = BatchScanUtil.enforceReportDelayFloor(app.settings)
-        if (!Flags.enforceCorrectPackageInScanBinder()) {
-            @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
-            appOps.checkPackage(app.uid, callingPackage)
-        }
-        val hasDisavowedLocation =
-            adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)
-        val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)
-        val userHandle = Binder.getCallingUserHandle()
-        var hasLocationPermission = false // Unacted upon if `hasDisavowedLocation` is true
-        if (!hasDisavowedLocation) {
-            hasLocationPermission =
-                if (isQApp) {
-                    adapterService.callerHasFineLocation(source, userHandle)
-                } else {
-                    adapterService.callerHasCoarseOrFineLocation(source, userHandle)
-                }
-        }
+    private fun startScan(app: ScannerApp) {
+        Log.d(TAG, "startScan($app)")
         val client =
             ScanClient(
                 app,
-                settings,
-                userHandle,
-                callingPackage == exposureNotificationPackage,
-                hasDisavowedLocation,
-                hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
-                adapterService.callerHasNetworkSettings(),
-                adapterService.callerHasNetworkSetupWizard(),
-                adapterService.callerHasScanWithoutLocation(),
-                getAssociatedDevices(callingPackage),
+                app.settings,
+                app.userHandle,
+                eligibleForSanitizedExposureNotification =
+                    app.eligibleForSanitizedExposureNotification,
+                hasDisavowedLocation = app.hasDisavowedLocation,
+                hasLocationPermission =
+                    app.hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
+                hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
+                hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
+                hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
+                associatedDevices = app.associatedDevices,
             )
         dispatchStartScan(app, client)
     }
@@ -1054,7 +1069,7 @@ constructor(
             ScanClient(
                 app,
                 Binder.getCallingUid(),
-                Binder.getCallingUserHandle(),
+                Binder.getCallingUserHandle(), // TODO: Retrieve before post on scan thread
                 adapterService.callerHasNetworkSettings(),
                 adapterService.callerHasNetworkSetupWizard(),
                 adapterService.callerHasScanWithoutLocation(),

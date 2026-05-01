@@ -53,6 +53,14 @@ class ScannerMap(
         attributionTag: String?,
         settings: ScanSettings,
         filters: List<ScanFilter>,
+        userHandle: UserHandle,
+        hasLocationPermission: Boolean = false,
+        hasNetworkSettingsPermission: Boolean = false,
+        hasNetworkSetupWizardPermission: Boolean = false,
+        hasScanWithoutLocationPermission: Boolean = false,
+        hasDisavowedLocation: Boolean = false,
+        eligibleForSanitizedExposureNotification: Boolean = false,
+        associatedDevices: List<String> = emptyList(),
     ): ScannerApp {
         val appScanStats = getOrCreateAppScanStats(uid, pid, workSource)
         val app =
@@ -60,10 +68,17 @@ class ScannerMap(
                 typeCallback,
                 appScanStats,
                 UUID.randomUUID(),
-                userHandle = null,
+                userHandle,
                 attributionTag,
                 settings,
                 filters,
+                hasLocationPermission,
+                hasNetworkSettingsPermission,
+                hasNetworkSetupWizardPermission,
+                hasScanWithoutLocationPermission,
+                hasDisavowedLocation,
+                eligibleForSanitizedExposureNotification,
+                associatedDevices,
             )
         apps.add(app)
         appScanStats.isRegistered = true

@@ -33,7 +33,7 @@ class ScannerApp(
     val type: Type,
     val appScanStats: AppScanStats,
     val uuid: UUID,
-    val userHandle: UserHandle?, // User handle of the scanning app
+    val userHandle: UserHandle,
     val attributionTag: String?, // Final attribution tag in chain
     val settings: ScanSettings,
     val filters: List<ScanFilter>,

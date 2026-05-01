@@ -24,6 +24,7 @@ import android.content.AttributionSource
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryStatsManager
+import android.os.UserHandle
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
@@ -52,6 +53,7 @@ class ScannerMapTest {
     @Mock private lateinit var batteryStatsManager: BatteryStatsManager
     @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var callback: IScannerCallback
+    @Mock private lateinit var userHandle: UserHandle
 
     private val emptyFilters = emptyList<ScanFilter>()
     private val defaultSettings = ScanSettings.Builder().build()
@@ -77,6 +79,7 @@ class ScannerMapTest {
                 APP_TAG,
                 defaultSettings,
                 emptyFilters,
+                userHandle,
             )
 
         assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isEqualTo(app)
@@ -97,6 +100,7 @@ class ScannerMapTest {
                 APP_TAG,
                 defaultSettings,
                 emptyFilters,
+                userHandle,
             )
 
         scannerMap.removeAppAwaitingRegistration(app.uuid)
@@ -118,6 +122,7 @@ class ScannerMapTest {
                 APP_TAG,
                 defaultSettings,
                 emptyFilters,
+                userHandle,
             )
         app.scannerId = SCANNER_ID_1
 
@@ -155,6 +160,7 @@ class ScannerMapTest {
                 APP_TAG,
                 defaultSettings,
                 emptyFilters,
+                userHandle,
             )
         app1.scannerId = SCANNER_ID_1
 
@@ -170,6 +176,7 @@ class ScannerMapTest {
                 APP_TAG,
                 defaultSettings,
                 emptyFilters,
+                userHandle,
             )
         app2.scannerId = SCANNER_ID_2
 
@@ -194,6 +201,7 @@ class ScannerMapTest {
             APP_TAG,
             defaultSettings,
             emptyFilters,
+            userHandle,
         )
         scannerMap.dump(sb)
     }
