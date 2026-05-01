@@ -17,7 +17,9 @@
 package com.android.server.bluetooth.test
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings.Global
@@ -25,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.truth.content.IntentSubject.assertThat
 import com.android.server.bluetooth.BluetoothAdapterState
 import com.android.server.bluetooth.BluetoothManagerServiceNew
+import com.android.server.bluetooth.SharingRestriction
 import com.android.server.bluetooth.airplane.test.ModeListenerTest as AirplaneModeListenerTest
 import com.android.server.bluetooth.satellite.test.ModeListenerTest as SatelliteModeListenerTest
 import com.google.common.truth.Truth.assertThat
@@ -177,6 +180,24 @@ class BluetoothManagerServiceTest {
         enableBleScanSetting()
         enableSatelliteMode()
         assertThat(m.isBleScanAvailable()).isFalse()
+    }
+
+    @Test
+    fun onRestrictionChange_whenBluetoothDisallowed_disablesSharing() = runTest {
+        val m = createBms()
+
+        BluetoothRestrictionTest.disallowBluetooth()
+
+        m.onRestrictionChange()
+
+        val pm = context.packageManager
+        val bluetoothPackageName = "com.android.bluetooth"
+
+        SharingRestriction.oppActivities.forEach { activityName ->
+            val state =
+                pm.getComponentEnabledSetting(ComponentName(bluetoothPackageName, activityName))
+            assertThat(state).isEqualTo(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        }
     }
 
     companion object {

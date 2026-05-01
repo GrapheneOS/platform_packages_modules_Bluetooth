@@ -66,6 +66,7 @@ class BluetoothManagerServiceNew(
     private val state = BluetoothAdapterState()
     private val airplaneController: AirplaneModeController
     private val autoOn: AutoOn? // Null when config doesn't allow
+    private val sharingRestriction: SharingRestriction
 
     private var localAddress = readLocalAddress()
     private var localName = validateLocalName(Secure.getString(contentResolver, BLUETOOTH_NAME))
@@ -94,6 +95,8 @@ class BluetoothManagerServiceNew(
                 )
             } else null
 
+        sharingRestriction = SharingRestriction(context, looper, bluetoothComponent, userHandle)
+
         Log.i(
             TAG,
             "Starting for user $userHandle (boot completed=$isBootCompleted) Name=$localName AutoOnEnabled=${autoOn != null}",
@@ -102,6 +105,7 @@ class BluetoothManagerServiceNew(
 
     fun shutdown() {
         Log.i(TAG, "Shutting down for user $userHandle")
+        sharingRestriction.stop()
     }
 
     suspend fun awaitShutdown() {
@@ -110,6 +114,7 @@ class BluetoothManagerServiceNew(
 
     fun onRestrictionChange() {
         Log.i(TAG, "onRestrictionChange")
+        sharingRestriction.updateRestriction()
     }
 
     /** Send Intent to the Notification Service in the Bluetooth app */
