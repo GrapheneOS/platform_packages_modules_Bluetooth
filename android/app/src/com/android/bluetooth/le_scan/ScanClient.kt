@@ -26,7 +26,7 @@ import java.util.Objects
 /** Helper class identifying a client that has requested LE scan results. */
 class ScanClient
 private constructor(
-    val app: ScannerApp,
+    private val app: ScannerApp,
     val appUid: Int,
     val scannerId: ScannerId,
     var settings: ScanSettings,
@@ -43,6 +43,7 @@ private constructor(
     val associatedDevices: List<String> = emptyList(),
 ) {
     val appScanStats = app.appScanStats
+
     val isFiltered: Boolean
         get() =
             if (Flags.treatEmptyFiltersAsUnfiltered()) hasNonEmptyFilters else filters.isNotEmpty()
@@ -120,7 +121,7 @@ private constructor(
         hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
         hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
         hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
-        associatedDevices = app.associatedDevices ?: emptyList(),
+        associatedDevices = app.associatedDevices,
         hasDisavowedLocation = app.hasDisavowedLocation,
     )
 
@@ -155,6 +156,9 @@ private constructor(
         settings = settings.toBuilder().setScanMode(newScanMode).build()
         return true
     }
+
+    val isPendingIntentScan: Boolean
+        get() = app.type is ScannerApp.Type.PendingIntent
 
     val isAllMatchesAutoBatch: Boolean
         get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
