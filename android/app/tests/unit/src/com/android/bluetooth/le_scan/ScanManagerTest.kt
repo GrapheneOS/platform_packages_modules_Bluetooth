@@ -25,6 +25,7 @@ import android.bluetooth.BluetoothProtoEnums
 import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
+import android.content.AttributionSource
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.BatteryStatsManager
@@ -121,6 +122,7 @@ class ScanManagerTest {
     @get:Rule val mockitoRule = staticMockitoRule<SystemProperties>()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
+    @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var displayListener: DisplayListener
     @Mock private lateinit var locationManager: LocationManager
@@ -3394,10 +3396,11 @@ class ScanManagerTest {
                     doReturn(filters).whenever(it).filters
                     doReturn(appScanStatsPar).whenever(it).appScanStats
                     if (callback != null) {
-                        doReturn(ScannerApp.Type.Callback(callback)).whenever(it).type
+                        doReturn(ScannerApp.Type.Callback(source, callback)).whenever(it).type
                     } else {
-                        val intent = mock<PendingIntent>()
-                        doReturn(ScannerApp.Type.PendingIntent(intent)).whenever(it).type
+                        doReturn(ScannerApp.Type.PendingIntent(source, mock<PendingIntent>()))
+                            .whenever(it)
+                            .type
                     }
                 },
                 settings,

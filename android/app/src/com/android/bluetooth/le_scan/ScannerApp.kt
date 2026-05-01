@@ -37,8 +37,6 @@ class ScannerApp(
     val attributionTag: String?, // Final attribution tag in chain
     val settings: ScanSettings,
     val filters: List<ScanFilter>,
-    val source: AttributionSource,
-    val isInternal: Boolean,
     val hasLocationPermission: Boolean = false,
     val hasNetworkSettingsPermission: Boolean = false,
     val hasNetworkSetupWizardPermission: Boolean = false,
@@ -54,7 +52,7 @@ class ScannerApp(
     val name = appScanStats.name
 
     sealed class Type {
-        class Callback(val callback: IScannerCallback) : Type() {
+        sealed class Callback(val callback: IScannerCallback) : Type() {
             @VisibleForTesting var deathRecipient: ActionOnDeathRecipient? = null
 
             fun linkToDeath(app: String, action: () -> Unit) {
@@ -77,9 +75,24 @@ class ScannerApp(
                 }
                 deathRecipient = null
             }
+
+            class Internal(callback: IScannerCallback) : Callback(callback)
+
+            class External(val source: AttributionSource, callback: IScannerCallback) :
+                Callback(callback)
+
+            companion object {
+                /**
+                 * Convenient way to create an [External] callback. Allows using `Callback(source,
+                 * callback)` as a shorthand and a way to default to an [External] type.
+                 */
+                operator fun invoke(source: AttributionSource, callback: IScannerCallback) =
+                    External(source, callback)
+            }
         }
 
-        class PendingIntent(val intent: android.app.PendingIntent) : Type()
+        class PendingIntent(val source: AttributionSource, val intent: android.app.PendingIntent) :
+            Type()
     }
 
     override fun toString() = "ScannerApp(uid=$uid, name=$name, $scannerId)"

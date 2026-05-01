@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_scan
 
 import android.bluetooth.le.IScannerCallback
+import android.content.AttributionSource
 import android.os.IBinder
 import android.os.RemoteException
 import com.android.bluetooth.ActionOnDeathRecipient
@@ -38,6 +39,7 @@ class ScannerAppTest {
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var binder: IBinder
+    @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var callback: IScannerCallback
 
     @Before
@@ -47,7 +49,7 @@ class ScannerAppTest {
 
     @Test
     fun typeCallback_linkToDeath_invokesActionOnDeath() {
-        val typeCallback = ScannerApp.Type.Callback(callback)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
 
         var actionInvoked = false
         typeCallback.linkToDeath("TestApp") { actionInvoked = true }
@@ -64,7 +66,7 @@ class ScannerAppTest {
 
     @Test
     fun typeCallback_linkToDeath_remoteException_cleansUp() {
-        val typeCallback = ScannerApp.Type.Callback(callback)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
         // Simulate a crash during linking
         doThrow(RemoteException()).whenever(binder).linkToDeath(any(), any())
 
@@ -75,7 +77,7 @@ class ScannerAppTest {
 
     @Test
     fun typeCallback_unlinkDeathRecipient() {
-        val typeCallback = ScannerApp.Type.Callback(callback)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
 
         typeCallback.linkToDeath("TestApp") {}
         val recipient = typeCallback.deathRecipient

@@ -47,35 +47,31 @@ class ScannerMap(
 
     private val apps = ArrayDeque<ScannerApp>()
 
-    fun addWithCallback(
+    fun add(
+        typeCallback: ScannerApp.Type.Callback,
         source: AttributionSource,
         workSource: WorkSource?,
-        callback: IScannerCallback,
         settings: ScanSettings,
         filters: List<ScanFilter>,
-        isInternal: Boolean = false,
     ): ScannerApp {
         val appScanStats = getOrCreateAppScanStats(source, workSource)
         val app =
             ScannerApp(
-                ScannerApp.Type.Callback(callback),
+                typeCallback,
                 appScanStats,
                 UUID.randomUUID(),
                 userHandle = null,
                 source.getLastAttributionTag(),
                 settings,
                 filters,
-                source,
-                isInternal,
             )
         apps.add(app)
         appScanStats.isRegistered = true
         return app
     }
 
-    fun addWithPendingIntent(
-        source: AttributionSource,
-        pendingIntent: PendingIntent,
+    fun add(
+        typePendingIntent: ScannerApp.Type.PendingIntent,
         settings: ScanSettings,
         filters: List<ScanFilter>,
         hasLocationPermission: Boolean = false,
@@ -86,18 +82,17 @@ class ScannerMap(
         eligibleForSanitizedExposureNotification: Boolean = false,
         associatedDevices: List<String> = emptyList(),
     ): ScannerApp {
+        val source = typePendingIntent.source
         val appScanStats = getOrCreateAppScanStats(source, workSource = null)
         val app =
             ScannerApp(
-                ScannerApp.Type.PendingIntent(pendingIntent),
+                typePendingIntent,
                 appScanStats,
                 UUID.randomUUID(),
                 UserHandle.getUserHandleForUid(source.uid),
                 source.getLastAttributionTag(),
                 settings,
                 filters,
-                source,
-                isInternal = false,
                 hasLocationPermission,
                 hasNetworkSettingsPermission,
                 hasNetworkSetupWizardPermission,

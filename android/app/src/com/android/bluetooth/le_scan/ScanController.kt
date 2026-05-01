@@ -581,17 +581,14 @@ constructor(
         }
         Log.d(TAG, header)
         app.scannerId = scannerId
-        // If app is callback based, set up a death recipient and start scan.
-        // Otherwise, if PendingIntent based, start the scan directly.
-        if (app.type is ScannerApp.Type.Callback) {
-            app.type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
-            if (app.isInternal) {
-                startScanInternal(app)
-            } else {
-                startScan(app)
-            }
-        } else if (app.type is ScannerApp.Type.PendingIntent) {
-            dispatchPendingIntentStartScan(app)
+        val type = app.type
+        if (type is ScannerApp.Type.Callback) {
+            type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
+        }
+        when (type) {
+            is ScannerApp.Type.Callback.Internal -> startScanInternal(app)
+            is ScannerApp.Type.Callback.External -> startScan(type.source, app)
+            is ScannerApp.Type.PendingIntent -> dispatchPendingIntentStartScan(app)
         }
     }
 
@@ -931,13 +928,12 @@ constructor(
         }
         Log.d(TAG, "registerAndStartScan($source, ${settings.toStringShort()}, filters=$filters)")
         val app =
-            scannerMap.addWithCallback(
+            scannerMap.add(
+                ScannerApp.Type.Callback(source, callback),
                 source,
                 workSource,
-                callback,
                 settings,
                 filters,
-                isInternal = false,
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -952,13 +948,12 @@ constructor(
         val settingsShort = settings.toStringShort()
         Log.d(TAG, "registerAndStartScanInternal($source, $settingsShort, filters=$filters)")
         val app =
-            scannerMap.addWithCallback(
+            scannerMap.add(
+                ScannerApp.Type.Callback.Internal(callback),
                 source,
                 workSource = null,
-                callback,
                 settings,
                 filters,
-                isInternal = true,
             )
         scanManager.registerScanner(app.uuid)
     }
@@ -1005,25 +1000,25 @@ constructor(
         }
     }
 
-    private fun startScan(app: ScannerApp) {
-        Log.d(TAG, "startScan($app)")
-        val callingPackage = app.source.packageName!!
+    private fun startScan(source: AttributionSource, app: ScannerApp) {
+        Log.d(TAG, "startScan($source, $app)")
+        val callingPackage = source.packageName!!
         val settings = BatchScanUtil.enforceReportDelayFloor(app.settings)
         if (!Flags.enforceCorrectPackageInScanBinder()) {
             @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
             appOps.checkPackage(app.uid, callingPackage)
         }
         val hasDisavowedLocation =
-            adapterService.hasDisavowedLocationForScan(app.source, isTestModeEnabled)
-        val isQApp = adapterService.callerTargetSdk(app.source, Build.VERSION_CODES.Q)
+            adapterService.hasDisavowedLocationForScan(source, isTestModeEnabled)
+        val isQApp = adapterService.callerTargetSdk(source, Build.VERSION_CODES.Q)
         val userHandle = Binder.getCallingUserHandle()
         var hasLocationPermission = false // Unacted upon if `hasDisavowedLocation` is true
         if (!hasDisavowedLocation) {
             hasLocationPermission =
                 if (isQApp) {
-                    adapterService.callerHasFineLocation(app.source, userHandle)
+                    adapterService.callerHasFineLocation(source, userHandle)
                 } else {
-                    adapterService.callerHasCoarseOrFineLocation(app.source, userHandle)
+                    adapterService.callerHasCoarseOrFineLocation(source, userHandle)
                 }
         }
         val client =
@@ -1111,9 +1106,8 @@ constructor(
         }
 
         val app =
-            scannerMap.addWithPendingIntent(
-                source,
-                pendingIntent,
+            scannerMap.add(
+                ScannerApp.Type.PendingIntent(source, pendingIntent),
                 enforcedSettings,
                 filters,
                 hasLocationPermission =

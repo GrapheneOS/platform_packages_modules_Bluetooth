@@ -38,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /** Test cases for [ScannerMap]. */
@@ -68,7 +69,8 @@ class ScannerMapTest {
 
     @Test
     fun findAppAwaitingRegistration() {
-        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
+        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
 
         assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isEqualTo(app)
 
@@ -78,7 +80,8 @@ class ScannerMapTest {
 
     @Test
     fun removeAppAwaitingRegistration() {
-        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
+        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
 
         scannerMap.removeAppAwaitingRegistration(app.uuid)
         assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isNull()
@@ -89,7 +92,8 @@ class ScannerMapTest {
 
     @Test
     fun findApp_withCallback() {
-        val app = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
+        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
         app.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
@@ -103,7 +107,8 @@ class ScannerMapTest {
     fun findApp_withPendingIntent() {
         val context = InstrumentationRegistry.getInstrumentation().context
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val app = scannerMap.addWithPendingIntent(source, intent, defaultSettings, emptyFilters)
+        val typePendingIntent = ScannerApp.Type.PendingIntent(source, intent)
+        val app = scannerMap.add(typePendingIntent, defaultSettings, emptyFilters)
         app.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
@@ -114,12 +119,14 @@ class ScannerMapTest {
 
     @Test
     fun removeApp_withCallback_verifyCleanup() {
-        val app1 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
+        val app1 = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
         app1.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
 
-        val app2 = scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        val typeCallbackForApp2 = ScannerApp.Type.Callback(source, mock<IScannerCallback>())
+        val app2 = scannerMap.add(typeCallbackForApp2, source, null, defaultSettings, emptyFilters)
         app2.scannerId = SCANNER_ID_2
 
         scannerMap.removeApp(SCANNER_ID_1)
@@ -133,8 +140,9 @@ class ScannerMapTest {
 
     @Test
     fun dump_doesNotCrash() {
+        val typeCallback = ScannerApp.Type.Callback(source, callback)
         val sb = StringBuilder()
-        scannerMap.addWithCallback(source, null, callback, defaultSettings, emptyFilters)
+        scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
         scannerMap.dump(sb)
     }
 

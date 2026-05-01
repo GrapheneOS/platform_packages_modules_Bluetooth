@@ -553,10 +553,10 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun dispatchPendingIntentStartScanCheckUid() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val typePendingIntent = ScannerApp.Type.PendingIntent(source, intent)
         val settings = createSettings()
         val filters = listOf(ScanFilter.Builder().build())
-        val app =
-            scanController.getScannerMap().addWithPendingIntent(source, intent, settings, filters)
+        val app = scanController.getScannerMap().add(typePendingIntent, settings, filters)
         // The following will call dispatchPendingIntentStartScan as the app has a pendingIntent
         scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
         verify(scanManager).startScan(argThat { client -> app.uid == client.appUid })
@@ -797,7 +797,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     ) =
         scanController
             .getScannerMap()
-            .addWithCallback(source, null, callback, settings, filters)
+            .add(ScannerApp.Type.Callback(source, callback), source, null, settings, filters)
             .apply { this.scannerId = scannerId }
 
     private fun createScanClient(
