@@ -188,6 +188,8 @@ static constexpr int CONFIG_COMPARE_ALL_PASS = 0b11;
 static int common_criteria_config_compare_result = CONFIG_COMPARE_ALL_PASS;
 static bool is_local_device_atv = false;
 
+static int disconnect_acl(RawAddress bd_addr, int transport);
+
 /*******************************************************************************
  *  Callbacks from bluetooth::core (see go/invisalign-bt)
  ******************************************************************************/
@@ -681,6 +683,10 @@ static int cancel_bond(const RawAddress bd_addr) {
 static int remove_bond(const RawAddress bd_addr) {
   if (is_restricted_mode() && !btif_storage_is_restricted_device(bd_addr)) {
     log::info("{} cannot be removed in restricted mode", bd_addr);
+    if (!com_android_bluetooth_flags_guest_mode_remove_bond_handling()) {
+      return BT_STATUS_SUCCESS;
+    }
+    disconnect_acl(bd_addr, BT_TRANSPORT_AUTO);  // Disconnect all ACL connections to the device
     return BT_STATUS_SUCCESS;
   }
 
