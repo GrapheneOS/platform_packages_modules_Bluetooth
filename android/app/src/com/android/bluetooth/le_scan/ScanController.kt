@@ -930,7 +930,7 @@ constructor(
         Log.d(TAG, "registerAndStartScan($source, ${settings.toStringShort()}, filters=$filters)")
 
         val callingPackage = source.packageName!!
-        val settings = BatchScanUtil.enforceReportDelayFloor(settings)
+        val enforcedSettings = BatchScanUtil.enforceReportDelayFloor(settings)
         if (!Flags.enforceCorrectPackageInScanBinder()) {
             @Suppress("DEPRECATION") // TODO(b/507238988) Being removed
             appOps.checkPackage(source.uid, callingPackage)
@@ -956,7 +956,7 @@ constructor(
                 source.pid,
                 workSource,
                 source.getLastAttributionTag(),
-                settings,
+                enforcedSettings,
                 filters,
                 userHandle,
                 hasLocationPermission, // Unacted upon if `hasDisavowedLocation` is true
