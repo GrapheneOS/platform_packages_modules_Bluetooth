@@ -109,7 +109,7 @@ struct EattExtension::impl {
     }
   }
 
-  static void eatt_error_cb(uint16_t lcid, uint16_t reason) {
+  static void eatt_error_cb(uint16_t lcid, tL2CAP_CONN reason) {
     auto p_eatt_impl = GetImplInstance();
     if (p_eatt_impl) {
       p_eatt_impl->eatt_l2cap_error_cb(lcid, reason);

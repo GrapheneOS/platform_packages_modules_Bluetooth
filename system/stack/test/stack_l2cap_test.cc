@@ -278,53 +278,6 @@ TEST_F(StackL2capChannelTest, l2c_link_init) {
   ASSERT_EQ(kAclBufferCountClassic, l2cb.controller_xmit_window);
 }
 
-TEST_F(StackL2capTest, l2cap_result_code_text) {
-  std::vector<std::pair<tL2CAP_CONN, std::string>> results = {
-          std::make_pair(tL2CAP_CONN::OK, "tL2CAP_CONN::OK(0x0000)"),
-          std::make_pair(tL2CAP_CONN::PENDING, "tL2CAP_CONN::PENDING(0x0001)"),
-          std::make_pair(tL2CAP_CONN::NO_PSM, "tL2CAP_CONN::NO_PSM(0x0002)"),
-          std::make_pair(tL2CAP_CONN::SECURITY_BLOCK, "tL2CAP_CONN::SECURITY_BLOCK(0x0003)"),
-          std::make_pair(tL2CAP_CONN::NO_RESOURCES, "tL2CAP_CONN::NO_RESOURCES(0x0004)"),
-          std::make_pair(tL2CAP_CONN::TIMEOUT, "tL2CAP_CONN::TIMEOUT(0xeeee)"),
-          std::make_pair(tL2CAP_CONN::OTHER_ERROR, "tL2CAP_CONN::OTHER_ERROR(0xf000)"),
-          std::make_pair(tL2CAP_CONN::ACL_CONNECTION_FAILED,
-
-                         "tL2CAP_CONN::ACL_CONNECTION_FAILED(0xf001)"),
-          std::make_pair(tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED,
-                         "tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED(0xf002)"),
-          std::make_pair(tL2CAP_CONN::NO_LINK, "tL2CAP_CONN::NO_LINK(0xf003)"),
-          std::make_pair(tL2CAP_CONN::CFG_FAILED_NO_REASON,
-                         "tL2CAP_CONN::CFG_FAILED_NO_REASON(0xf102)"),
-          std::make_pair(tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION,
-                         "tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION(0xff05)"),
-          std::make_pair(tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION,
-                         "tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION(0xff06)"),
-          std::make_pair(tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE,
-                         "tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE(0xff07)"),
-          std::make_pair(tL2CAP_CONN::INSUFFICIENT_ENCRYP,
-                         "tL2CAP_CONN::INSUFFICIENT_ENCRYP(0xff08)"),
-          std::make_pair(tL2CAP_CONN::INVALID_SOURCE_CID,
-                         "tL2CAP_CONN::INVALID_SOURCE_CID(0xff09)"),
-          std::make_pair(tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED,
-                         "tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED(0xff0a)"),
-          std::make_pair(tL2CAP_CONN::UNACCEPTABLE_PARAMETERS,
-
-                         "tL2CAP_CONN::UNACCEPTABLE_PARAMETERS(0xff0b)"),
-          std::make_pair(tL2CAP_CONN::INVALID_PARAMETERS,
-                         "tL2CAP_CONN::INVALID_PARAMETERS(0xff0c)"),
-  };
-  for (const auto& result : results) {
-    ASSERT_STREQ(result.second.c_str(), l2cap_result_code_text(result.first).c_str());
-  }
-  std::ostringstream oss;
-  oss << "Unknown tL2CAP_CONN(" << std::hex << "0x" << std::numeric_limits<std::uint16_t>::max()
-      << ")";
-  ASSERT_STREQ(oss.str().c_str(),
-               l2cap_result_code_text(
-                       static_cast<tL2CAP_CONN>(std::numeric_limits<std::uint16_t>::max()))
-                       .c_str());
-}
-
 TEST_F(StackL2capTest, L2CA_Dumpsys) {
   int sv[2];
   char buf[32];
@@ -379,7 +332,7 @@ TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
                                   .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
                                   .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
                                   .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},
-                                  .pL2CA_Error_Cb = [](uint16_t, uint16_t) {},
+                                  .pL2CA_Error_Cb = [](uint16_t, tL2CAP_CONN) {},
                                   .pL2CA_CreditBasedConnectInd_Cb = nullptr,
                                   .pL2CA_CreditBasedConnectCfm_Cb = nullptr,
                                   .pL2CA_CreditBasedReconfigCompleted_Cb = nullptr,

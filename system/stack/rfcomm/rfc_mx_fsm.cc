@@ -610,7 +610,7 @@ void rfc_mx_sm_state_disc_wait_ua(tRFC_MCB* p_mcb, RfcommMuxEvent event, void* p
                rfcomm_mx_state_text(p_mcb->state));
 }
 
-void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
+void rfc_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
   tRFC_MCB* p_mcb = rfc_find_lcid_mcb(lcid);
   if (p_mcb == nullptr) {
     for (auto& [cid, mcb] : rfc_lcid_mcb) {
@@ -628,24 +628,46 @@ void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
     return;
   }
 
-  bluetooth::metrics::LogRfcommL2capEvent(p_mcb->bd_addr,
-                                          bluetooth::metrics::EventType::RFCOMM_ON_L2CAP_ERROR,
-                                          to_l2cap_result_code(result));
+  bluetooth::metrics::LogRfcommL2capEvent(
+          p_mcb->bd_addr, bluetooth::metrics::EventType::RFCOMM_ON_L2CAP_ERROR, result);
 
-  if (result == static_cast<uint16_t>(tL2CAP_CONN::CFG_FAILED_NO_REASON)) {
-    log::error("failed to configure L2CAP for {}", p_mcb->bd_addr);
-    if (p_mcb->is_initiator) {
-      log::error("disconnect L2CAP due to config failure for {}", p_mcb->bd_addr);
-      PORT_StartCnf(p_mcb, static_cast<uint16_t>(result));
-      if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
-        log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
-                  p_mcb->lcid);
+  switch (result) {
+    case tL2CAP_CONN::OK:
+    case tL2CAP_CONN::PENDING:
+    case tL2CAP_CONN::NO_PSM:
+    case tL2CAP_CONN::SECURITY_BLOCK:
+    case tL2CAP_CONN::NO_RESOURCES:
+    case tL2CAP_CONN::TIMEOUT:
+      break;
+
+    case tL2CAP_CONN::OTHER_ERROR:
+    case tL2CAP_CONN::ACL_CONNECTION_FAILED:
+    case tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED:
+    case tL2CAP_CONN::NO_LINK:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION:
+    case tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE:
+    case tL2CAP_CONN::INSUFFICIENT_ENCRYP:
+    case tL2CAP_CONN::INVALID_SOURCE_CID:
+    case tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED:
+    case tL2CAP_CONN::UNACCEPTABLE_PARAMETERS:
+    case tL2CAP_CONN::INVALID_PARAMETERS:
+      p_mcb->lcid = lcid;
+      rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
+      break;
+
+    case tL2CAP_CONN::CFG_FAILED_NO_REASON: {
+      log::error("failed to configure L2CAP for {}", p_mcb->bd_addr);
+      if (p_mcb->is_initiator) {
+        log::error("disconnect L2CAP due to config failure for {}", p_mcb->bd_addr);
+        PORT_StartCnf(p_mcb, static_cast<uint16_t>(result));
+        if (!stack::l2cap::get_interface().L2CA_DisconnectReq(p_mcb->lcid)) {
+          log::warn("Unable to send L2CAP disconnect request peer:{} cid:0x{:x}", p_mcb->bd_addr,
+                    p_mcb->lcid);
+        }
       }
+      rfc_release_multiplexer_channel(p_mcb);
     }
-    rfc_release_multiplexer_channel(p_mcb);
-  } else if (static_cast<uint16_t>(result) & L2CAP_CONN_INTERNAL_MASK) {
-    p_mcb->lcid = lcid;
-    rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
   }
 }
 

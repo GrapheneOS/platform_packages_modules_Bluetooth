@@ -109,7 +109,7 @@ typedef void(tL2CA_TX_COMPLETE_CB)(uint16_t, uint16_t);
  *              Local CID
  *              Error code
  */
-typedef void(tL2CA_ERROR_CB)(uint16_t, uint16_t);
+typedef void(tL2CA_ERROR_CB)(uint16_t, tL2CAP_CONN);
 
 /* Create credit based connection request callback prototype. Parameters are
  *              BD Address of remote

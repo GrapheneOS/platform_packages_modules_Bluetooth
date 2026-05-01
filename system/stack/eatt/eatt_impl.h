@@ -458,7 +458,7 @@ struct eatt_impl {
     eatt_dev->collision = true;
   }
 
-  void eatt_l2cap_error_cb(uint16_t lcid, uint16_t reason) {
+  void eatt_l2cap_error_cb(uint16_t lcid, tL2CAP_CONN reason) {
     EattChannel* channel = find_channel_by_cid(lcid);
     if (!channel) {
       log::error("Unknown cid: 0x{:x}, reason: 0x{:x}", lcid, reason);

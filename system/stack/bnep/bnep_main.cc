@@ -65,7 +65,7 @@ static void bnep_config_cfm(uint16_t l2cap_cid, uint16_t result, tL2CAP_CFG_INFO
 static void bnep_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
 static void bnep_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void bnep_congestion_ind(uint16_t lcid, bool is_congested);
-static void bnep_on_l2cap_error(uint16_t l2cap_cid, uint16_t result);
+static void bnep_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
 /*******************************************************************************
  *
  * Function         bnep_register_with_l2cap
@@ -138,7 +138,7 @@ static void bnep_connect_ind(const RawAddress& bd_addr, uint16_t l2cap_cid, uint
   log::debug("BNEP - Rcvd L2CAP conn ind, CID: 0x{:x}", p_bcb->l2cap_cid);
 }
 
-static void bnep_on_l2cap_error(uint16_t l2cap_cid, uint16_t /* result */) {
+static void bnep_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   tBNEP_CONN* p_bcb = bnepu_find_bcb_by_cid(l2cap_cid);
   if (p_bcb == nullptr) {
     return;

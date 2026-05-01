@@ -48,7 +48,7 @@ static void avct_l2c_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg);
 static void avct_l2c_disconnect_ind_cback(uint16_t lcid, bool ack_needed);
 static void avct_l2c_congestion_ind_cback(uint16_t lcid, bool is_congested);
 static void avct_l2c_data_ind_cback(uint16_t lcid, BT_HDR* p_buf);
-static void avct_on_l2cap_error(uint16_t lcid, uint16_t result);
+static void avct_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result);
 
 /* L2CAP callback function structure */
 const tL2CAP_APPL_INFO avct_l2c_appl = {
@@ -163,29 +163,32 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
   }
 }
 
-static void avct_on_l2cap_error(uint16_t lcid, uint16_t result) {
+static void avct_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
   tAVCT_LCB* p_lcb = avct_lcb_by_lcid(lcid);
   if (p_lcb == nullptr) {
     return;
   }
   if (p_lcb->ch_state == AVCT_CH_CONN) {
-    log::verbose("avct_l2c_connect_cfm_cback conflict_lcid:0x{:x}", p_lcb->conflict_lcid);
+    log::verbose("avct_l2c_connect_cfm_cback conflict_lcid:0x{:x} result:{}", p_lcb->conflict_lcid,
+                 result);
     if (p_lcb->conflict_lcid == lcid) {
       p_lcb->conflict_lcid = 0;
     } else {
-      tAVCT_LCB_EVT avct_lcb_evt;
-      avct_lcb_evt.result = result;
+      tAVCT_LCB_EVT avct_lcb_evt = {
+              .result = static_cast<uint16_t>(result),
+      };
       avct_lcb_event(p_lcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
     }
   } else if (p_lcb->ch_state == AVCT_CH_CFG) {
-    log::verbose("ERROR avct_l2c_config_cfm_cback L2CA_DisconnectReq {}", p_lcb->ch_state);
+    log::verbose("ERROR avct_l2c_config_cfm_cback L2CA_DisconnectReq state:{} result:{}",
+                 p_lcb->ch_state, result);
     /* store result value */
-    p_lcb->ch_result = to_l2cap_result_code(result);
+    p_lcb->ch_result = result;
 
     /* Send L2CAP disconnect req */
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
-      log::warn("Unable to send L2CAP disconnect request peer:{} lcid:0x{:04x}", p_lcb->peer_addr,
-                lcid);
+      log::warn("Unable to send L2CAP disconnect request peer:{} lcid:0x{:04x} result:{}",
+                p_lcb->peer_addr, lcid, result);
     }
   }
 }
@@ -216,8 +219,7 @@ void avct_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
         p_lcb->ch_state = AVCT_CH_CFG;
       } else {
         /* else failure */
-        log::error("invoked with non OK status lcid:0x{:04x} result:{}", lcid,
-                   l2cap_result_code_text(result));
+        log::error("invoked with non OK status lcid:0x{:04x} result:{}", lcid, result);
       }
     } else if (p_lcb->conflict_lcid == lcid) {
       /* we must be in AVCT_CH_CFG state for the ch_lcid channel */

@@ -62,8 +62,8 @@ tL2CAP_APPL_INFO cb_info = {
         .pL2CA_DataInd_Cb = [](uint16_t lcid, BT_HDR* data) {},           // tL2CA_DATA_IND_CB
         .pL2CA_CongestionStatus_Cb = [](uint16_t lcid,
                                         bool is_congested) {},  // tL2CA_CONGESTION_STATUS_CB
-        .pL2CA_TxComplete_Cb = [](uint16_t lcid, uint16_t num_sdu) {},  // tL2CA_TX_COMPLETE_CB
-        .pL2CA_Error_Cb = [](uint16_t lcid, uint16_t error_type) {},    // tL2CA_ERROR_CB
+        .pL2CA_TxComplete_Cb = [](uint16_t lcid, uint16_t num_sdu) {},   // tL2CA_TX_COMPLETE_CB
+        .pL2CA_Error_Cb = [](uint16_t lcid, tL2CAP_CONN error_type) {},  // tL2CA_ERROR_CB
         .pL2CA_CreditBasedConnectInd_Cb =
                 [](const RawAddress& bdaddr, std::vector<uint16_t>& lcids, uint16_t psm,
                    uint16_t peer_mtu, uint8_t identifier) {},  // tL2CA_CREDIT_BASED_CONNECT_IND_CB

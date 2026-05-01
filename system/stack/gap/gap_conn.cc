@@ -99,7 +99,7 @@ static void gap_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
 static void gap_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void gap_congestion_ind(uint16_t lcid, bool is_congested);
 static void gap_tx_complete_ind(uint16_t l2cap_cid, uint16_t sdu_sent);
-static void gap_on_l2cap_error(uint16_t l2cap_cid, uint16_t result);
+static void gap_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
 static tGAP_CCB* gap_find_ccb_by_cid(uint16_t cid);
 static tGAP_CCB* gap_find_ccb_by_handle(uint16_t handle);
 static tGAP_CCB* gap_allocate_ccb(void);
@@ -781,18 +781,19 @@ static void gap_sec_check_complete(tGAP_CCB* p_ccb) {
   gap_checks_con_flags(p_ccb);
 }
 
-static void gap_on_l2cap_error(uint16_t l2cap_cid, uint16_t result) {
+static void gap_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
   tGAP_CCB* p_ccb = gap_find_ccb_by_cid(l2cap_cid);
   if (p_ccb == nullptr) {
     return;
   }
 
-  /* Propagate the l2cap result upward */
-  tGAP_CB_DATA cb_data;
-  cb_data.l2cap_result = to_l2cap_result_code(result);
-
   /* Tell the user if there is a callback */
   if (p_ccb->p_callback) {
+    /* Propagate the l2cap result upward */
+    tGAP_CB_DATA cb_data = {
+            .l2cap_result = result,
+    };
+
     (*p_ccb->p_callback)(p_ccb->gap_handle, GAP_EVT_CONN_CLOSED, &cb_data);
   }
 

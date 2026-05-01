@@ -211,7 +211,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
                   },
           .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
           .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},
-          .pL2CA_Error_Cb = [](uint16_t, uint16_t) {},
+          .pL2CA_Error_Cb = [](uint16_t, tL2CAP_CONN) {},
           .pL2CA_CreditBasedConnectInd_Cb = [](const RawAddress&, std::vector<uint16_t>&, uint16_t,
                                                uint16_t, uint8_t) {},
           .pL2CA_CreditBasedConnectCfm_Cb = [](const RawAddress&, uint16_t, uint16_t,

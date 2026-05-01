@@ -54,7 +54,7 @@ static void avdt_l2c_config_ind_cback(uint16_t lcid, tL2CAP_CFG_INFO* p_cfg);
 static void avdt_l2c_disconnect_ind_cback(uint16_t lcid, bool ack_needed);
 static void avdt_l2c_congestion_ind_cback(uint16_t lcid, bool is_congested);
 static void avdt_l2c_data_ind_cback(uint16_t lcid, BT_HDR* p_buf);
-static void avdt_on_l2cap_error(uint16_t lcid, uint16_t result);
+static void avdt_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result);
 static void avdt_ad_init_tc(AvdtpCcb* p_ccb, AvdtpTransportChannel* p_tbl, uint16_t lcid);
 
 /* L2CAP callback function structure */
@@ -186,7 +186,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
 
   /* If we reject the connection, send DisconnectReq */
   if (result != tL2CAP_CONN::OK) {
-    log::warn("lcid: 0x{:04x}, result: {}", lcid, l2cap_result_code_text(result));
+    log::warn("lcid: 0x{:04x}, result: {}", lcid, result);
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
       log::warn("Unable to disconnect L2CAP lcid: 0x{:04x}", lcid);
     }
@@ -202,11 +202,11 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
   p_tbl->state = AVDT_AD_ST_CFG;
 }
 
-static void avdt_on_l2cap_error(uint16_t lcid, uint16_t result) {
+static void avdt_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
   AvdtpTransportChannel* p_tbl;
   AvdtpCcb* p_ccb;
 
-  log::warn("lcid: 0x{:04x}, result: {}", lcid, to_l2cap_result_code(result));
+  log::warn("lcid: 0x{:04x}, result: {}", lcid, result);
   if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
     log::warn("Unable to disconnect L2CAP lcid: 0x{:04x}", lcid);
   }
@@ -220,7 +220,7 @@ static void avdt_on_l2cap_error(uint16_t lcid, uint16_t result) {
 
   p_ccb = avdt_ccb_by_idx(p_tbl->ccb_idx);
   if (p_ccb != NULL) {
-    bluetooth::metrics::LogAvdtpL2capErrorEvent(p_ccb->peer_addr, to_l2cap_result_code(result));
+    bluetooth::metrics::LogAvdtpL2capErrorEvent(p_ccb->peer_addr, result);
   }
   avdt_ad_tc_close_ind(p_tbl);
 }
@@ -239,7 +239,7 @@ static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
   AvdtpTransportChannel* p_tbl;
   AvdtpCcb* p_ccb;
 
-  log::verbose("lcid: 0x{:04x}, result: {}", lcid, l2cap_result_code_text(result));
+  log::verbose("lcid: 0x{:04x}, result: {}", lcid, result);
   p_tbl = avdt_ad_tc_tbl_by_lcid(lcid);
   if (p_tbl == NULL) {
     log::warn("Adaptation layer transport channel table is NULL");
@@ -259,7 +259,7 @@ static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
   }
 
   if (result != tL2CAP_CONN::OK) {
-    log::warn("lcid: 0x{:04x}, result: {}", lcid, l2cap_result_code_text(result));
+    log::warn("lcid: 0x{:04x}, result: {}", lcid, result);
     return;
   }
 

@@ -42,7 +42,7 @@ static void gatt_l2cif_disconnect_ind_cback(uint16_t l2cap_cid, bool ack_needed)
 static void gatt_l2cif_disconnect(uint16_t l2cap_cid);
 static void gatt_l2cif_data_ind_cback(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void gatt_l2cif_congest_cback(uint16_t cid, bool congested);
-static void gatt_on_l2cap_error(uint16_t lcid, uint16_t result);
+static void gatt_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result);
 
 const tL2CAP_APPL_INFO dyn_info = {gatt_l2cif_connect_ind_cback,
                                    gatt_l2cif_connect_cfm_cback,
@@ -126,7 +126,7 @@ static void gatt_l2cif_connect_ind_cback(const RawAddress& bd_addr, uint16_t lci
   gatt_set_ch_state(p_tcb, GATT_CH_CFG);
 }
 
-static void gatt_on_l2cap_error(uint16_t lcid, uint16_t /* result */) {
+static void gatt_on_l2cap_error(uint16_t lcid, tL2CAP_CONN /* result */) {
   tGATT_TCB* p_tcb = gatt_find_tcb_by_cid(lcid);
   if (p_tcb == nullptr) {
     return;
@@ -154,7 +154,7 @@ static void gatt_l2cif_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
   if (gatt_get_ch_state(p_tcb) == GATT_CH_CONN && result == tL2CAP_CONN::OK) {
     gatt_set_ch_state(p_tcb, GATT_CH_CFG);
   } else {
-    gatt_on_l2cap_error(lcid, static_cast<uint16_t>(result));
+    gatt_on_l2cap_error(lcid, result);
   }
 }
 

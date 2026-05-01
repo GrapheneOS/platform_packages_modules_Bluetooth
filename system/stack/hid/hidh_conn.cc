@@ -76,7 +76,7 @@ static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
 static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, uint16_t result);
 static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void hidh_l2cif_cong_ind(uint16_t l2cap_cid, bool congested);
-static void hidh_on_l2cap_error(uint16_t l2cap_cid, uint16_t result);
+static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
 
 static const tL2CAP_APPL_INFO hst_reg_info = {
         .pL2CA_ConnectInd_Cb = hidh_l2cif_connect_ind,
@@ -354,33 +354,34 @@ static void hidh_try_repage(uint8_t dhandle) {
   hh_cb.callback(dhandle, device->addr, HID_HDEV_EVT_RETRYING, device->conn_tries, NULL);
 }
 
-static void hidh_on_l2cap_error(uint16_t l2cap_cid, uint16_t result) {
+static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result) {
   auto dhandle = find_conn_by_cid(l2cap_cid);
   if (dhandle == kHID_HOST_MAX_DEVICES) {
-    log::warn("Received error for unknown device cid:0x{:04x} reason:{}", l2cap_cid,
-              hci_reason_code_text(to_hci_reason_code(result)));
+    log::warn("Received error for unknown device cid:0x{:04x} result:{}", l2cap_cid, result);
     return;
   }
 
-  log::warn("device:{} reason:{} retries:{}", hh_cb.devices[dhandle].addr,
-            hci_reason_code_text(to_hci_reason_code(result)), hh_cb.devices[dhandle].conn_tries);
+  log::warn("device:{} result:{} retries:{}", hh_cb.devices[dhandle].addr, result,
+            hh_cb.devices[dhandle].conn_tries);
 
   hidh_conn_disconnect(dhandle);
 
-  if (result != static_cast<uint16_t>(tL2CAP_CONN::CFG_FAILED_NO_REASON)) {
+  // TODO(b/513592019) stack::hid::hidh_on_l2cap_error Uses incorrect return code type
+  const uint16_t hci_result = static_cast<uint16_t>(result);
+  if (result != tL2CAP_CONN::CFG_FAILED_NO_REASON) {
 #if (HID_HOST_MAX_CONN_RETRY > 0)
     if (hh_cb.devices[dhandle].conn_tries <= HID_HOST_MAX_CONN_RETRY &&
-        (result == HCI_ERR_CONNECTION_TOUT || result == HCI_ERR_UNSPECIFIED ||
-         result == HCI_ERR_PAGE_TIMEOUT)) {
+        (hci_result == HCI_ERR_CONNECTION_TOUT || hci_result == HCI_ERR_UNSPECIFIED ||
+         hci_result == HCI_ERR_PAGE_TIMEOUT)) {
       hidh_conn_retry(dhandle);
     } else
 #endif
     {
-      uint32_t reason = HID_L2CAP_CONN_FAIL | (uint32_t)result;
+      uint32_t reason = HID_L2CAP_CONN_FAIL | (uint32_t)hci_result;
       hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, NULL);
     }
   } else {
-    uint32_t reason = HID_L2CAP_CFG_FAIL | (uint32_t)result;
+    uint32_t reason = HID_L2CAP_CFG_FAIL | (uint32_t)hci_result;
     hh_cb.callback(dhandle, hh_cb.devices[dhandle].addr, HID_HDEV_EVT_CLOSE, reason, NULL);
   }
 }

@@ -108,9 +108,6 @@
 #define L2CAP_PKT_CONTINUE 1
 #define L2CAP_PKT_TYPE_SHIFT 12
 
-#define L2CAP_CONN_INTERNAL_MASK 0xF000
-#define L2CAP_CONN_LE_MASK 0xFF00
-
 /* Define the LE L2CAP Connection Response Result codes
  */
 enum class tL2CAP_LE_RESULT_CODE : uint16_t {
@@ -178,31 +175,6 @@ enum class tL2CAP_CONN : uint16_t {
   INVALID_PARAMETERS = 0xFF0C,
 };
 
-inline std::string l2cap_result_code_text(const tL2CAP_CONN& result) {
-  switch (result) {
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::OK);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::PENDING);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::NO_PSM);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::SECURITY_BLOCK);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::NO_RESOURCES);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::TIMEOUT);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::OTHER_ERROR);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::ACL_CONNECTION_FAILED);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::NO_LINK);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::CFG_FAILED_NO_REASON);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INSUFFICIENT_ENCRYP);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INVALID_SOURCE_CID);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::UNACCEPTABLE_PARAMETERS);
-    CASE_RETURN_STRING_HEX04(tL2CAP_CONN::INVALID_PARAMETERS);
-  };
-  RETURN_UNKNOWN_TYPE_STRING(tL2CAP_CONN, result);
-}
-
 static inline std::string l2cap_command_code_text(uint8_t cmd) {
   switch (cmd) {
     CASE_RETURN_TEXT(L2CAP_CMD_REJECT);
@@ -230,55 +202,6 @@ static inline std::string l2cap_command_code_text(uint8_t cmd) {
     default:
       return std::string("UNKNOWN L2CAP CMD[") + std::to_string(cmd) + std::string("]");
   }
-}
-
-inline tL2CAP_CONN to_l2cap_result_code(uint16_t result) {
-  switch (result) {
-    case 0x0000:
-      return tL2CAP_CONN::OK;
-    case 0x0001:
-      return tL2CAP_CONN::PENDING;
-    case 0x0002:
-      return tL2CAP_CONN::NO_PSM;
-    case 0x0003:
-      return tL2CAP_CONN::SECURITY_BLOCK;
-    case 0x0004:
-      return tL2CAP_CONN::NO_RESOURCES;
-    case 0xEEEE:
-      return tL2CAP_CONN::TIMEOUT;
-    case 0xF000:
-      return tL2CAP_CONN::OTHER_ERROR;
-    case 0xF001:
-      return tL2CAP_CONN::ACL_CONNECTION_FAILED;
-    case 0xF002:
-      return tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED;
-    case 0xF003:
-      return tL2CAP_CONN::NO_LINK;
-    case 0xF102:
-      return tL2CAP_CONN::CFG_FAILED_NO_REASON;
-    case 0xF005:
-      return tL2CAP_CONN::INSUFFICIENT_AUTHENTICATION;
-    case 0xF006:
-      return tL2CAP_CONN::INSUFFICIENT_AUTHORIZATION;
-    case 0xF007:
-      return tL2CAP_CONN::INSUFFICIENT_ENCRYP_KEY_SIZE;
-    case 0xF008:
-      return tL2CAP_CONN::INSUFFICIENT_ENCRYP;
-    case 0xF009:
-      return tL2CAP_CONN::INVALID_SOURCE_CID;
-    case 0xF00A:
-      return tL2CAP_CONN::SOURCE_CID_ALREADY_ALLOCATED;
-    case 0xF00B:
-      return tL2CAP_CONN::UNACCEPTABLE_PARAMETERS;
-    case 0xF00C:
-      return tL2CAP_CONN::INVALID_PARAMETERS;
-  }
-  bluetooth::log::warn("Received unsupported l2cap result:0x{:04x}", result);
-  return static_cast<tL2CAP_CONN>(result);
-}
-
-inline std::string l2cap_result_code_text(uint16_t result) {
-  return l2cap_result_code_text(to_l2cap_result_code(result));
 }
 
 /* Credit based reconfig results code */

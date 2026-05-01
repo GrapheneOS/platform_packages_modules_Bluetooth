@@ -340,8 +340,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         btm_acl_notif_conn_collision(p_ccb->p_lcb->remote_bd_addr);
       } else {
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
-                local_cid, static_cast<uint16_t>(tL2CAP_CONN::ACL_CONNECTION_FAILED));
+        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::ACL_CONNECTION_FAILED);
         bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONNECT_CONFIRM_NEG);
       }
       break;
@@ -374,8 +373,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         /* Need to have at least one compatible channel to continue */
         if (!l2c_fcr_chk_chan_modes(p_ccb)) {
           l2cu_release_ccb(p_ccb);
-          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                              static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
           bluetooth::metrics::Counter(
                   bluetooth::metrics::CounterKey::L2CAP_NO_COMPATIBLE_CHANNEL_AT_CSM_CLOSED);
         } else {
@@ -388,8 +386,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
 
     case L2CEVT_SEC_COMP_NEG: /* something is really bad with security */
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
-              local_cid, static_cast<uint16_t>(tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED));
+      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_SECURITY_NEG_AT_CSM_CLOSED);
       break;
 
@@ -445,8 +442,7 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
 
     case L2CEVT_TIMEOUT:
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                          static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_TIMEOUT_AT_CSM_CLOSED);
       break;
 
@@ -526,8 +522,7 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
           /* Need to have at least one compatible channel to continue */
           if (!l2c_fcr_chk_chan_modes(p_ccb)) {
             l2cu_release_ccb(p_ccb);
-            (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                                static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+            (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
             bluetooth::metrics::Counter(
                     bluetooth::metrics::CounterKey::L2CAP_NO_COMPATIBLE_CHANNEL_AT_W4_SEC);
           } else {
@@ -548,8 +543,7 @@ static void l2c_csm_orig_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
       }
 
       l2cu_release_ccb(p_ccb);
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
-              local_cid, static_cast<uint16_t>(tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED));
+      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::CLIENT_SECURITY_CLEARANCE_FAILED);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_SECURITY_NEG_AT_W4_SEC);
       break;
 
@@ -803,16 +797,15 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       alarm_cancel(p_ccb->l2c_ccb_timer);
       p_ccb->chnl_state = CST_OPEN;
       log::verbose("Calling credit_based_connect_cfm(),cid {}, result:{}", p_ccb->local_cid,
-                   l2cap_result_code_text(tL2CAP_CONN::OK));
+                   tL2CAP_CONN::OK);
 
       (*credit_based_connect_cfm)(p_lcb->remote_bd_addr, p_ccb->local_cid, p_ci->peer_mtu,
                                   tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK);
       break;
 
     case L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG:
-      log::verbose("Calling pL2CA_Error_Cb(),cid {}, result {}",
-        local_cid, l2cap_result_code_text(p_ci->l2cap_result));
-      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, static_cast<uint16_t>(p_ci->l2cap_result));
+      log::verbose("Calling pL2CA_Error_Cb(),cid {}, result {}", local_cid, p_ci->l2cap_result);
+      (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, p_ci->l2cap_result);
       bluetooth::metrics::Counter(
               bluetooth::metrics::CounterKey::L2CAP_CREDIT_BASED_CONNECT_RSP_NEG);
 
@@ -820,14 +813,13 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       break;
 
     case L2CEVT_L2CAP_CONNECT_RSP_NEG: /* Peer rejected connection */
-      log::warn("L2CAP connection rejected, lcid=0x{:x}, reason={}", p_ccb->local_cid,
-                l2cap_result_code_text(p_ci->l2cap_result));
+      log::warn("L2CAP connection rejected, lcid=0x{:x}, result={}", p_ccb->local_cid,
+                p_ci->l2cap_result);
       l2cu_release_ccb(p_ccb);
       if (p_lcb->transport == BT_TRANSPORT_LE) {
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, static_cast<uint16_t>(p_ci->l2cap_result));
+        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, p_ci->l2cap_result);
       } else {
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                            static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
       }
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONNECT_RSP_NEG);
       break;
@@ -840,8 +832,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
           uint16_t cid = p_lcb->pending_ecoc_connection_cids[i];
           tL2C_CCB* temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
           log::warn("lcid= 0x{:x}", cid);
-          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(p_ccb->local_cid,
-                                              static_cast<uint16_t>(tL2CAP_CONN::TIMEOUT));
+          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(p_ccb->local_cid, tL2CAP_CONN::TIMEOUT);
           bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_TIMEOUT_AT_CONNECT_RSP);
           l2cu_release_ccb(temp_p_ccb);
         }
@@ -851,8 +842,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       } else {
         log::warn("lcid= 0x{:x}", p_ccb->local_cid);
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                            static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::L2CAP_CONN_OTHER_ERROR_AT_CONNECT_RSP);
       }
@@ -883,8 +873,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
       /* Need to have at least one compatible channel to continue */
       if (!l2c_fcr_chk_chan_modes(p_ccb)) {
         l2cu_release_ccb(p_ccb);
-        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid,
-                                            static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+        (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(local_cid, tL2CAP_CONN::OTHER_ERROR);
         bluetooth::metrics::Counter(
                 bluetooth::metrics::CounterKey::L2CAP_INFO_NO_COMPATIBLE_CHANNEL_AT_RSP);
       } else {
@@ -990,8 +979,8 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
                              p_ccb);
         } else {
           /* If pending, stay in same state and start extended timer */
-          log::debug("Sending connection result {} and status {}",
-            l2cap_result_code_text(p_ci->l2cap_result), p_ci->l2cap_status);
+          log::debug("Sending connection result:{} and status:{}", p_ci->l2cap_result,
+                     p_ci->l2cap_status);
           l2cu_send_peer_connect_rsp(p_ccb, p_ci->l2cap_result, p_ci->l2cap_status);
           alarm_set_on_mloop(p_ccb->l2c_ccb_timer, L2CAP_CHNL_CONNECT_EXT_TIMEOUT_MS,
                              l2c_ccb_timer_timeout, p_ccb);
@@ -1129,8 +1118,8 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
             l2c_csm_indicate_connection_open(p_ccb);
           } else {
             if (p_ccb->connection_initiator == L2CAP_INITIATOR_LOCAL) {
-              (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
-                      p_ccb->local_cid, static_cast<uint16_t>(tL2CAP_CONN::CFG_FAILED_NO_REASON));
+              (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(p_ccb->local_cid,
+                                                  tL2CAP_CONN::CFG_FAILED_NO_REASON);
               bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONFIG_REQ_FAILURE);
             }
           }
@@ -1232,8 +1221,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         log::verbose("Calling Config_Rsp_Cb(), CID: 0x{:04x}, cfg_result:{}", p_ccb->local_cid,
                    l2cap_cfg_result_text(p_cfg->result));
         if (p_ccb->connection_initiator == L2CAP_INITIATOR_LOCAL) {
-          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
-                  p_ccb->local_cid, static_cast<uint16_t>(tL2CAP_CONN::CFG_FAILED_NO_REASON));
+          (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(p_ccb->local_cid, tL2CAP_CONN::CFG_FAILED_NO_REASON);
           bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONFIG_RSP_NEG);
         }
       }

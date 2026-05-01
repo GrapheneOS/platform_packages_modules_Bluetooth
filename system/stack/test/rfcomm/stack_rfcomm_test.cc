@@ -387,7 +387,7 @@ TEST_F(StackRfcommTest, collide_then_err_outgoing_conn) {
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_WAIT_SABME);
 
   log::verbose("Step 3");
-  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, tL2CAP_CONN::OTHER_ERROR);
   log::verbose("Step 4");
   ASSERT_EQ(p_mcb->collision_outgoing_lcid, 0);
 }
@@ -455,7 +455,7 @@ TEST_F(StackRfcommTest, collide_then_err_outgoing_after_timeout) {
   EXPECT_CALL(rfcomm_callback_,
               PortManagementCallback(tPORT_RESULT::PORT_START_FAILED, client_handle, 1));
   log::verbose("Step 5");
-  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
+  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, tL2CAP_CONN::OTHER_ERROR);
   log::verbose("Step 6");
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_IDLE);
 }
