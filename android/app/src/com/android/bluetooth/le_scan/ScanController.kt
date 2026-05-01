@@ -929,7 +929,17 @@ constructor(
                 return
             }
         }
-        registerAndStartScan(callback, workSource, source, settings, filters, isInternal = false)
+        Log.d(TAG, "registerAndStartScan($source, ${settings.toStringShort()}, filters=$filters)")
+        val app =
+            scannerMap.addWithCallback(
+                source,
+                workSource,
+                callback,
+                settings,
+                filters,
+                isInternal = false,
+            )
+        scanManager.registerScanner(app.uuid)
     }
 
     /** Intended for internal use within the Bluetooth app. Bypass permission check */
@@ -939,25 +949,17 @@ constructor(
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ) = enforceThread {
-        registerAndStartScan(callback, workSource = null, source, settings, filters, true)
-    }
-
-    private fun registerAndStartScan(
-        callback: IScannerCallback,
-        workSource: WorkSource?,
-        source: AttributionSource,
-        settings: ScanSettings,
-        filters: List<ScanFilter>,
-        isInternal: Boolean,
-    ) {
-        Log.d(
-            TAG,
-            "registerAndStartScan(): source=$source" +
-                ", settings=${settings.toStringShort()}" +
-                ", filters=$filters, isInternal=$isInternal",
-        )
+        val settingsShort = settings.toStringShort()
+        Log.d(TAG, "registerAndStartScanInternal($source, $settingsShort, filters=$filters)")
         val app =
-            scannerMap.addWithCallback(source, workSource, callback, settings, filters, isInternal)
+            scannerMap.addWithCallback(
+                source,
+                workSource = null,
+                callback,
+                settings,
+                filters,
+                isInternal = true,
+            )
         scanManager.registerScanner(app.uuid)
     }
 
