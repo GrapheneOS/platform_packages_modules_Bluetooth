@@ -178,9 +178,11 @@ class AppScanStats(
 
     fun isScanTimeout(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isTimeout ?: false
 
-    fun isScanDowngraded(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isDowngraded ?: false
+    fun isScanDowngraded(scannerId: ScannerId) =
+        getScanFromScannerId(scannerId)?.isDowngraded ?: false
 
-    fun isAutoBatchScan(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isAutoBatchScan ?: false
+    fun isAutoBatchScan(scannerId: ScannerId) =
+        getScanFromScannerId(scannerId)?.isAutoBatchScan ?: false
 
     fun recordScanStart(
         settings: ScanSettings,
@@ -482,8 +484,7 @@ class AppScanStats(
         if (active && isSuspended) append("(Suspended) ")
 
         val results = resultsScreenOff + resultsScreenOn
-        append("Results: ($resultsScreenOff / $resultsScreenOn / $results) | ")
-            .append("id: ($scannerId) | ")
+        append("Results: ($resultsScreenOff / $resultsScreenOn / $results) | $scannerId | ")
 
         attributionTag?.let { append("[$it] | ") }
 

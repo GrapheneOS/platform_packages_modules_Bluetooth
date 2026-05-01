@@ -166,7 +166,7 @@ class ScannerMap(
                 mutableListOf<Column<ScannerApp>>(
                     Column("UID", width = 5) { it.uid },
                     Column("PID", width = 5) { it.pid },
-                    Column("ID", width = 2) { it.scannerId },
+                    Column("SCANNER_ID", width = 10) { it.scannerId.value },
                     Column("PACKAGE") { it.name },
                 )
 
