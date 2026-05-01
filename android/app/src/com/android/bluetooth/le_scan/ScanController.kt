@@ -68,6 +68,7 @@ import com.android.bluetooth.le_scan.ScanTestUtil.runTestCycle
 import com.android.bluetooth.le_scan.ScanUtil.SCAN_RESULT_TYPE_TRUNCATED
 import com.android.bluetooth.le_scan.ScanUtil.toStringShort
 import com.android.bluetooth.util.TimeProvider
+import com.android.bluetooth.util.getLastAttributionTag
 import com.android.internal.annotations.VisibleForTesting
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -930,8 +931,10 @@ constructor(
         val app =
             scannerMap.add(
                 ScannerApp.Type.Callback(source, callback),
-                source,
+                source.uid,
+                source.pid,
                 workSource,
+                source.getLastAttributionTag(),
                 settings,
                 filters,
             )
@@ -940,18 +943,24 @@ constructor(
 
     /** Intended for internal use within the Bluetooth app. Bypass permission check */
     fun registerAndStartScanInternal(
+        uid: Int,
+        pid: Int,
         callback: IScannerCallback,
-        source: AttributionSource,
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ) = enforceThread {
-        val settingsShort = settings.toStringShort()
-        Log.d(TAG, "registerAndStartScanInternal($source, $settingsShort, filters=$filters)")
+        Log.d(
+            TAG,
+            "registerAndStartScanInternal(uid=$uid, pid=$pid" +
+                ", ${settings.toStringShort()}, filters=$filters)",
+        )
         val app =
             scannerMap.add(
                 ScannerApp.Type.Callback.Internal(callback),
-                source,
+                uid,
+                pid,
                 workSource = null,
+                attributionTag = null,
                 settings,
                 filters,
             )
@@ -1108,6 +1117,9 @@ constructor(
         val app =
             scannerMap.add(
                 ScannerApp.Type.PendingIntent(source, pendingIntent),
+                source.uid,
+                source.pid,
+                source.getLastAttributionTag(),
                 enforcedSettings,
                 filters,
                 hasLocationPermission =

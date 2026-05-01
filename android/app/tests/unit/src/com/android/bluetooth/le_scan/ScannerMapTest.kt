@@ -62,15 +62,22 @@ class ScannerMapTest {
     fun setUp() {
         adapterService.mockPackageManager(packageManager)
         doReturn(APP_NAME).whenever(packageManager).getNameForUid(UID)
-        doReturn(UID).whenever(source).uid
-        doReturn(PID).whenever(source).pid
         scannerMap = ScannerMap(adapterService, batteryStatsManager)
     }
 
     @Test
     fun findAppAwaitingRegistration() {
         val typeCallback = ScannerApp.Type.Callback(source, callback)
-        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
+        val app =
+            scannerMap.add(
+                typeCallback,
+                UID,
+                PID,
+                workSource = null,
+                APP_TAG,
+                defaultSettings,
+                emptyFilters,
+            )
 
         assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isEqualTo(app)
 
@@ -81,7 +88,16 @@ class ScannerMapTest {
     @Test
     fun removeAppAwaitingRegistration() {
         val typeCallback = ScannerApp.Type.Callback(source, callback)
-        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
+        val app =
+            scannerMap.add(
+                typeCallback,
+                UID,
+                PID,
+                workSource = null,
+                APP_TAG,
+                defaultSettings,
+                emptyFilters,
+            )
 
         scannerMap.removeAppAwaitingRegistration(app.uuid)
         assertThat(scannerMap.findAppAwaitingRegistration(app.uuid)).isNull()
@@ -93,7 +109,16 @@ class ScannerMapTest {
     @Test
     fun findApp_withCallback() {
         val typeCallback = ScannerApp.Type.Callback(source, callback)
-        val app = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
+        val app =
+            scannerMap.add(
+                typeCallback,
+                UID,
+                PID,
+                workSource = null,
+                APP_TAG,
+                defaultSettings,
+                emptyFilters,
+            )
         app.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
@@ -108,7 +133,8 @@ class ScannerMapTest {
         val context = InstrumentationRegistry.getInstrumentation().context
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val typePendingIntent = ScannerApp.Type.PendingIntent(source, intent)
-        val app = scannerMap.add(typePendingIntent, defaultSettings, emptyFilters)
+        val app =
+            scannerMap.add(typePendingIntent, UID, PID, APP_TAG, defaultSettings, emptyFilters)
         app.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
@@ -120,13 +146,31 @@ class ScannerMapTest {
     @Test
     fun removeApp_withCallback_verifyCleanup() {
         val typeCallback = ScannerApp.Type.Callback(source, callback)
-        val app1 = scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
+        val app1 =
+            scannerMap.add(
+                typeCallback,
+                UID,
+                PID,
+                workSource = null,
+                APP_TAG,
+                defaultSettings,
+                emptyFilters,
+            )
         app1.scannerId = SCANNER_ID_1
 
         assertThat(scannerMap.findApp(SCANNER_ID_1)?.name).isEqualTo(APP_NAME)
 
         val typeCallbackForApp2 = ScannerApp.Type.Callback(source, mock<IScannerCallback>())
-        val app2 = scannerMap.add(typeCallbackForApp2, source, null, defaultSettings, emptyFilters)
+        val app2 =
+            scannerMap.add(
+                typeCallbackForApp2,
+                UID,
+                PID,
+                workSource = null,
+                APP_TAG,
+                defaultSettings,
+                emptyFilters,
+            )
         app2.scannerId = SCANNER_ID_2
 
         scannerMap.removeApp(SCANNER_ID_1)
@@ -142,7 +186,15 @@ class ScannerMapTest {
     fun dump_doesNotCrash() {
         val typeCallback = ScannerApp.Type.Callback(source, callback)
         val sb = StringBuilder()
-        scannerMap.add(typeCallback, source, null, defaultSettings, emptyFilters)
+        scannerMap.add(
+            typeCallback,
+            UID,
+            PID,
+            workSource = null,
+            APP_TAG,
+            defaultSettings,
+            emptyFilters,
+        )
         scannerMap.dump(sb)
     }
 
@@ -150,6 +202,7 @@ class ScannerMapTest {
         private const val APP_NAME = "com.android.what.a.name"
         private const val UID = 12345
         private const val PID = 19435
+        private const val APP_TAG = "what-a-tag"
         private val SCANNER_ID_1 = ScannerId(1)
         private val SCANNER_ID_2 = ScannerId(2)
     }

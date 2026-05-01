@@ -58,6 +58,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelUuid;
+import android.os.Process;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.sysprop.BluetoothProperties;
@@ -383,9 +384,9 @@ public class BassClientService extends ConnectableProfile {
                 mBaasUuidFilters.add(scanFilter);
             }
 
-            var source = getAttributionSource(); // TODO we should not use source internally
-
-            ScanSettings settings =
+            final int uid = Process.myUid();
+            final int pid = Process.myPid();
+            final var settings =
                     new ScanSettings.Builder()
                             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -394,7 +395,7 @@ public class BassClientService extends ConnectableProfile {
             runOnScanThread(
                     () -> {
                         mScanController.registerAndStartScanInternal(
-                                this, source, settings, mBaasUuidFilters);
+                                uid, pid, this, settings, mBaasUuidFilters);
                         if (mIsForegroundScan) {
                             mCallbacks.notifySearchStarted(
                                     BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST);

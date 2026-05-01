@@ -279,6 +279,9 @@ class ScanControllerTest(flags: FlagsWrapper) {
                     callback = nonMatchingCallback,
                     filters = listOf(ScanFilter.Builder().setDeviceName("OtherDevice").build()),
                     scannerId = ScannerId(2), // Different from above
+                    uid = UID_2,
+                    pid = PID_2,
+                    tag = APP_TAG_2,
                 ),
                 hasNetworkSettingsPermission = true, // Bypass permission checks
             )
@@ -543,6 +546,20 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
+    fun registerAndStartScanInternal() {
+        scanController.registerAndStartScanInternal(
+            UID,
+            PID,
+            mock<IScannerCallback>(),
+            createSettings(),
+            listOf(ScanFilter.Builder().build()),
+        )
+
+        assertThat(scanController.getScannerMap().findAppScanStats(UID)).isNotNull()
+        verify(scanManager).registerScanner(any())
+    }
+
+    @Test
     fun unregisterScanner() {
         scanController.unregisterScanner(TEST_SCANNER_ID)
         assertThat(scanController.getScannerMap().findApp(TEST_SCANNER_ID)).isNull()
@@ -553,10 +570,17 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Test
     fun dispatchPendingIntentStartScanCheckUid() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val typePendingIntent = ScannerApp.Type.PendingIntent(source, intent)
-        val settings = createSettings()
-        val filters = listOf(ScanFilter.Builder().build())
-        val app = scanController.getScannerMap().add(typePendingIntent, settings, filters)
+        val app =
+            scanController
+                .getScannerMap()
+                .add(
+                    ScannerApp.Type.PendingIntent(source, intent),
+                    UID,
+                    PID,
+                    APP_TAG,
+                    createSettings(),
+                    listOf(ScanFilter.Builder().build()),
+                )
         // The following will call dispatchPendingIntentStartScan as the app has a pendingIntent
         scanController.onScannerRegistered(NO_ERROR, TEST_SCANNER_ID, app.uuid)
         verify(scanManager).startScan(argThat { client -> app.uid == client.appUid })
@@ -794,10 +818,21 @@ class ScanControllerTest(flags: FlagsWrapper) {
         settings: ScanSettings = createSettings(),
         filters: List<ScanFilter> = listOf(ScanFilter.Builder().build()),
         scannerId: ScannerId = TEST_SCANNER_ID,
+        uid: Int = UID,
+        pid: Int = PID,
+        tag: String = APP_TAG,
     ) =
         scanController
             .getScannerMap()
-            .add(ScannerApp.Type.Callback(source, callback), source, null, settings, filters)
+            .add(
+                ScannerApp.Type.Callback(source, callback),
+                uid,
+                pid,
+                workSource = null,
+                tag,
+                settings,
+                filters,
+            )
             .apply { this.scannerId = scannerId }
 
     private fun createScanClient(
@@ -824,6 +859,12 @@ class ScanControllerTest(flags: FlagsWrapper) {
         private val INVALID_SCANNER_ID = ScannerId(0)
         private val TEST_SCANNER_ID = ScannerId(1)
         private const val TEST_ADDRESS = "00:11:22:33:FF:EE"
+        private const val UID = 12345
+        private const val PID = 19435
+        private const val APP_TAG = "what-a-tag"
+        private const val UID_2 = 98765
+        private const val PID_2 = 91675
+        private const val APP_TAG_2 = "what-a-tag-2"
 
         @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }

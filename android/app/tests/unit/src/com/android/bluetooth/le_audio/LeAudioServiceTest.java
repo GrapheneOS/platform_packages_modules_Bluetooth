@@ -3157,7 +3157,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         injectAudioConfChanged(mSingleDevice, TEST_GROUP_ID, availableContexts, direction);
 
         verify(mScanController, atLeastOnce())
-                .registerAndStartScanInternal(scanCallbacks.capture(), any(), any(), any());
+                .registerAndStartScanInternal(
+                        anyInt(), anyInt(), scanCallbacks.capture(), any(), any());
 
         ScanResult scanResult = new ScanResult(mRightDevice, null, 0, 0);
 

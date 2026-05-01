@@ -20,7 +20,6 @@ import android.app.PendingIntent
 import android.bluetooth.le.IScannerCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
-import android.content.AttributionSource
 import android.os.BatteryStatsManager
 import android.os.UserHandle
 import android.os.WorkSource
@@ -29,7 +28,6 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.TimeProvider
 import com.android.bluetooth.util.WorkSourceUtil
-import com.android.bluetooth.util.getLastAttributionTag
 import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import java.util.UUID
@@ -49,19 +47,21 @@ class ScannerMap(
 
     fun add(
         typeCallback: ScannerApp.Type.Callback,
-        source: AttributionSource,
+        uid: Int,
+        pid: Int,
         workSource: WorkSource?,
+        attributionTag: String?,
         settings: ScanSettings,
         filters: List<ScanFilter>,
     ): ScannerApp {
-        val appScanStats = getOrCreateAppScanStats(source.uid, source.pid, workSource)
+        val appScanStats = getOrCreateAppScanStats(uid, pid, workSource)
         val app =
             ScannerApp(
                 typeCallback,
                 appScanStats,
                 UUID.randomUUID(),
                 userHandle = null,
-                source.getLastAttributionTag(),
+                attributionTag,
                 settings,
                 filters,
             )
@@ -72,6 +72,9 @@ class ScannerMap(
 
     fun add(
         typePendingIntent: ScannerApp.Type.PendingIntent,
+        uid: Int,
+        pid: Int,
+        attributionTag: String?,
         settings: ScanSettings,
         filters: List<ScanFilter>,
         hasLocationPermission: Boolean = false,
@@ -82,15 +85,14 @@ class ScannerMap(
         eligibleForSanitizedExposureNotification: Boolean = false,
         associatedDevices: List<String> = emptyList(),
     ): ScannerApp {
-        val source = typePendingIntent.source
-        val appScanStats = getOrCreateAppScanStats(source.uid, source.pid, workSource = null)
+        val appScanStats = getOrCreateAppScanStats(uid, pid, workSource = null)
         val app =
             ScannerApp(
                 typePendingIntent,
                 appScanStats,
                 UUID.randomUUID(),
-                UserHandle.getUserHandleForUid(source.uid),
-                source.getLastAttributionTag(),
+                UserHandle.getUserHandleForUid(uid),
+                attributionTag,
                 settings,
                 filters,
                 hasLocationPermission,

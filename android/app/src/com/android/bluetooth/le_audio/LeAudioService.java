@@ -72,6 +72,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Parcel;
 import android.os.ParcelUuid;
+import android.os.Process;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.os.SystemClock;
@@ -2305,13 +2306,13 @@ public class LeAudioService extends ConnectableProfile {
 
             mIsRegistered = true;
 
-            var source = getAttributionSource();
-
-            ScanFilter filter =
+            final int uid = Process.myUid();
+            final int pid = Process.myPid();
+            final var filter =
                     new ScanFilter.Builder()
                             .setServiceData(BluetoothUuid.CAP, CAP_TARGETED_ANNOUNCEMENT_PAYLOAD)
                             .build();
-            ScanSettings settings =
+            final var settings =
                     new ScanSettings.Builder()
                             .setLegacy(false)
                             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
@@ -2321,7 +2322,7 @@ public class LeAudioService extends ConnectableProfile {
             mScanController.post(
                     () ->
                             mScanController.registerAndStartScanInternal(
-                                    this, source, settings, List.of(filter)));
+                                    uid, pid, this, settings, List.of(filter)));
         }
 
         synchronized void stop() {

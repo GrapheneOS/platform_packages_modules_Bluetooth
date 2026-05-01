@@ -388,7 +388,7 @@ public class BassClientServiceTest {
 
         mInOrderScanController
                 .verify(mScanController)
-                .registerAndStartScanInternal(any(), any(), any(), any());
+                .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
     }
 
     @Before
@@ -465,7 +465,7 @@ public class BassClientServiceTest {
         doAnswer(invocation -> null)
                 .when(mScanController)
                 .registerAndStartScanInternal(
-                        mBassScanCallbackCaptor.capture(), any(), any(), any());
+                        anyInt(), anyInt(), mBassScanCallbackCaptor.capture(), any(), any());
 
         doReturn(mBinder).when(mCallback).asBinder();
         mBassClientService.registerCallback(mCallback);
@@ -610,7 +610,7 @@ public class BassClientServiceTest {
         mBassClientService.startSearchingForSources(scanFilters);
         mInOrderScanController
                 .verify(mScanController)
-                .registerAndStartScanInternal(any(), any(), any(), any());
+                .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
         assertThat(mBassClientService.isSearchInProgress()).isTrue();
         for (BassClientStateMachine sm : mStateMachines.values()) {
             verify(sm).sendMessage(BassClientStateMachine.START_SCAN_OFFLOAD);
@@ -686,7 +686,7 @@ public class BassClientServiceTest {
         if (!mBassClientService.isAnySearchInProgress()) {
             mInOrderScanController
                     .verify(mScanController)
-                    .registerAndStartScanInternal(any(), any(), any(), any());
+                    .registerAndStartScanInternal(anyInt(), anyInt(), any(), any(), any());
             for (BassClientStateMachine sm : mStateMachines.values()) {
                 verify(sm).sendMessage(BassClientStateMachine.START_SCAN_OFFLOAD);
             }
