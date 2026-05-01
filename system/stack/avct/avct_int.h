@@ -29,7 +29,6 @@
 #include <string>
 
 #include "include/macros.h"
-#include "internal_include/bt_target.h"
 #include "osi/include/fixed_queue.h"
 #include "stack/include/avct_api.h"
 #include "stack/include/bt_hdr.h"
@@ -38,6 +37,12 @@
 /*****************************************************************************
  * constants
  ****************************************************************************/
+
+// Number of simultaneous ACL links to different peer devices.
+constexpr uint8_t AVCT_NUM_LINKS = 6;
+
+// Number of simultaneous AVCTP connections.
+constexpr uint8_t AVCT_NUM_CONN = 14;  // 2 * MaxDevices + 2
 
 /* lcb state machine events */
 enum {

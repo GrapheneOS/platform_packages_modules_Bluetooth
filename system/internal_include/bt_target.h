@@ -669,22 +669,6 @@
 
 /******************************************************************************
  *
- * AVCTP
- *
- *****************************************************************************/
-
-/* Number of simultaneous ACL links to different peer devices. */
-#ifndef AVCT_NUM_LINKS
-#define AVCT_NUM_LINKS 6
-#endif
-
-/* Number of simultaneous AVCTP connections. */
-#ifndef AVCT_NUM_CONN
-#define AVCT_NUM_CONN 14  // 2 * MaxDevices + 2
-#endif
-
-/******************************************************************************
- *
  * BTA
  *
  *****************************************************************************/
