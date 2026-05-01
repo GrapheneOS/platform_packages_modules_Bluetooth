@@ -25,10 +25,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.truth.content.IntentSubject.assertThat
 import com.android.server.bluetooth.BluetoothAdapterState
 import com.android.server.bluetooth.BluetoothManagerServiceNew
+import com.android.server.bluetooth.airplane.test.ModeListenerTest as AirplaneModeListenerTest
+import com.android.server.bluetooth.satellite.test.ModeListenerTest as SatelliteModeListenerTest
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.AfterClass
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +48,31 @@ class BluetoothManagerServiceTest {
 
     private val user = UserHandle.of(10)
     private val userContext = context.createContextAsUser(user, 0)
+    private val resolver = context.contentResolver
+
+    @Before
+    fun setup() {
+        com.android.server.bluetooth.airplane.initialize(looper, resolver) {}
+        com.android.server.bluetooth.satellite.initialize(looper, resolver) {}
+        BleScanSettingListenerTest.startListener(looper, resolver) {}
+        BluetoothRestrictionTest.setup()
+    }
+
+    private fun enableBleScanSetting() {
+        BleScanSettingListenerTest.enableSetting(resolver, looper)
+    }
+
+    private fun disableBleScanSetting() {
+        BleScanSettingListenerTest.disableSetting(resolver, looper)
+    }
+
+    private fun enableAirplaneMode() {
+        AirplaneModeListenerTest.setupAirplaneModeToOn(resolver, looper)
+    }
+
+    private fun enableSatelliteMode() {
+        SatelliteModeListenerTest.setupSatelliteModeToOn(resolver, looper)
+    }
 
     private fun createBms() =
         BluetoothManagerServiceNew(userContext, looper, user, BluetoothComponentTest.setup(), false)
@@ -111,6 +139,44 @@ class BluetoothManagerServiceTest {
         // reboot
         m = createBms()
         assertThat(m.getName()).isEqualTo(defaultName)
+    }
+
+    @Test
+    fun isBleScanAvailable_default_false() = runTest {
+        val m = createBms()
+        assertThat(m.isBleScanAvailable()).isFalse()
+    }
+
+    @Test
+    fun isBleScanAvailable_whenScanAllowed_true() = runTest {
+        val m = createBms()
+        enableBleScanSetting()
+        assertThat(m.isBleScanAvailable()).isTrue()
+    }
+
+    @Test
+    fun isBleScanAvailable_whenAirplaneModeOn_false() = runTest {
+        val m = createBms()
+        enableBleScanSetting()
+        enableAirplaneMode()
+        assertThat(m.isBleScanAvailable()).isFalse()
+    }
+
+    @Test
+    fun isBleScanAvailable_whenAirplaneModeOnButEnabled_true() = runTest {
+        val m = createBms()
+        enableBleScanSetting()
+        enableAirplaneMode()
+        m.enable(0, "test")
+        assertThat(m.isBleScanAvailable()).isTrue()
+    }
+
+    @Test
+    fun isBleScanAvailable_whenSatelliteModeOn_false() = runTest {
+        val m = createBms()
+        enableBleScanSetting()
+        enableSatelliteMode()
+        assertThat(m.isBleScanAvailable()).isFalse()
     }
 
     companion object {

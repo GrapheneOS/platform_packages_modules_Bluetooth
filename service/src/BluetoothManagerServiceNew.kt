@@ -36,6 +36,8 @@ import android.provider.Settings.Global
 import android.provider.Settings.Secure
 import com.android.bluetooth.util.truncateUtf8String
 import com.android.server.bluetooth.airplane.AirplaneModeController
+import com.android.server.bluetooth.airplane.isOn as isAirplaneModeOn
+import com.android.server.bluetooth.satellite.isOn as isSatelliteModeOn
 import java.io.FileDescriptor
 import java.io.PrintWriter
 import kotlin.text.Regex
@@ -68,6 +70,7 @@ class BluetoothManagerServiceNew(
     private var localAddress = readLocalAddress()
     private var localName = validateLocalName(Secure.getString(contentResolver, BLUETOOTH_NAME))
     private val callbacks = RemoteCallbackList<IBluetoothManagerCallback>()
+    private var goalState: Int = State.OFF
 
     init {
         airplaneController =
@@ -226,9 +229,23 @@ class BluetoothManagerServiceNew(
         localName = name
     }
 
-    fun isBleScanAvailable(): Boolean = false
+    fun isBleScanAvailable(): Boolean {
+        if (!BluetoothRestriction.isBluetoothAllowed) {
+            return false
+        }
+        if (isAirplaneModeOn && goalState != State.ON) {
+            return false
+        }
+        if (isSatelliteModeOn) {
+            return false
+        }
+        return BleScanSettingListener.isScanAllowed
+    }
 
-    fun enable(reason: Int, packageName: String): Boolean = false
+    fun enable(reason: Int, packageName: String): Boolean {
+        goalState = State.ON
+        return false
+    }
 
     fun enableBle(packageName: String, token: IBinder): Boolean = false
 
@@ -244,7 +261,10 @@ class BluetoothManagerServiceNew(
         // enable(ENABLE_DISABLE_REASON_AUTO_ON, mContext.packageName)
     }
 
-    fun disable(packageName: String, persist: Boolean): Boolean = false
+    fun disable(packageName: String, persist: Boolean): Boolean {
+        goalState = State.OFF
+        return false
+    }
 
     fun disableBle(packageName: String, token: IBinder): Boolean = false
 
