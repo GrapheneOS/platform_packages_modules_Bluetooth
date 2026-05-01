@@ -19,6 +19,7 @@ package com.android.bluetooth
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.collect.ImmutableList
 import com.google.common.truth.Truth.assertThat
+import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameters
 import com.google.testing.junit.testparameterinjector.TestParameters.TestParametersValues
 import com.google.testing.junit.testparameterinjector.TestParameters.TestParametersValuesProvider
@@ -74,6 +75,13 @@ class BluetoothTestRunnerTest(private val globalParam: String) {
                     .build(),
             )
         }
+    }
+
+    @Test
+    fun testWithTestParameter(@TestParameter param: Boolean) {
+        assertThat(param).isNotNull()
+        assertThat(Thread.currentThread().threadId()).isEqualTo(beforeThreadId)
+        assertThat(globalParam).isNotNull()
     }
 
     companion object {

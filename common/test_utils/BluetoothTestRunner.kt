@@ -105,7 +105,7 @@ class BluetoothTestRunner(klass: Class<*>) : BlockJUnit4ClassRunner(klass) {
                 if (testParametersAnnotation != null) {
                     getMethodParameters(testParametersAnnotation)
                 } else {
-                    null
+                    getTestParameterValues(method.method)
                 }
 
             if (classParameters == null && methodParameters == null) {
@@ -143,15 +143,79 @@ class BluetoothTestRunner(klass: Class<*>) : BlockJUnit4ClassRunner(klass) {
         return emptyList()
     }
 
+    private fun getTestParameterValues(method: Method): List<TestParametersValues>? {
+        val parameters = method.parameters
+        val annotations = method.parameterAnnotations
+
+        val paramLists = mutableListOf<List<Any>>()
+        val paramNames = mutableListOf<String>()
+        for (i in parameters.indices) {
+            val p = parameters[i]
+            val a = annotations[i]
+            val hasTestParam = a.any { annot ->
+                val javaAnno = annot as? java.lang.annotation.Annotation
+                javaAnno?.annotationType()?.name ==
+                    "com.google.testing.junit.testparameterinjector.TestParameter"
+            }
+
+            if (hasTestParam) {
+                paramNames.add(p.name)
+                if (p.type == Boolean::class.java || p.type == java.lang.Boolean::class.java) {
+                    paramLists.add(listOf(true, false))
+                } else {
+                    return null
+                }
+            }
+        }
+        if (paramLists.isEmpty()) return null
+        val combinations = cartesianProduct(paramLists)
+        return combinations.map { combination ->
+            val builder = TestParametersValues.builder()
+            val nameBuilder = StringBuilder()
+            for (i in combination.indices) {
+                builder.addParameter(paramNames[i], combination[i])
+                if (i > 0) nameBuilder.append(",")
+                nameBuilder.append(paramNames[i]).append("=").append(combination[i])
+            }
+            builder.name(nameBuilder.toString())
+            builder.build()
+        }
+    }
+
+    private fun <T> cartesianProduct(lists: List<List<T>>): List<List<T>> {
+        if (lists.isEmpty()) return listOf(emptyList())
+        val result = mutableListOf<List<T>>()
+        val first = lists[0]
+        val rest = cartesianProduct(lists.drop(1))
+        for (item in first) {
+            for (r in rest) {
+                result.add(listOf(item) + r)
+            }
+        }
+        return result
+    }
+
     override fun validateTestMethods(errors: MutableList<Throwable>) {
         val methods = testClass.getAnnotatedMethods(org.junit.Test::class.java)
         for (method in methods) {
-            if (method.getAnnotation(TestParameters::class.java) != null) {
-                try {
-                    val annotation = method.getAnnotation(TestParameters::class.java)
-                    getMethodParameters(annotation)
-                } catch (t: Throwable) {
-                    errors.add(t)
+            val hasTestParameters = method.getAnnotation(TestParameters::class.java) != null
+            val hasTestParameter =
+                method.method.parameterAnnotations.any { annotations ->
+                    annotations.any { annot ->
+                        val javaAnno = annot as? java.lang.annotation.Annotation
+                        javaAnno?.annotationType()?.name ==
+                            "com.google.testing.junit.testparameterinjector.TestParameter"
+                    }
+                }
+
+            if (hasTestParameters || hasTestParameter) {
+                if (hasTestParameters) {
+                    try {
+                        val annotation = method.getAnnotation(TestParameters::class.java)
+                        getMethodParameters(annotation)
+                    } catch (t: Throwable) {
+                        errors.add(t)
+                    }
                 }
             } else {
                 method.validatePublicVoidNoArg(false, errors)
