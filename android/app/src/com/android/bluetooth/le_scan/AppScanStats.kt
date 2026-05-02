@@ -208,7 +208,7 @@ class AppScanStats(
                 isBatchScan = settings.isBatchScan(),
                 isCallbackScan = isCallbackScan,
                 isFilterScan = isFilterScan,
-                isOpportunisticScan = settings.isOpportunisticScan(),
+                isOpportunisticScan = settings.scanMode == SCAN_MODE_OPPORTUNISTIC,
                 appImportanceOnStart = appImportance,
                 attributionTag = attributionTag,
             )

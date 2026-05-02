@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_scan
 
 import android.bluetooth.le.ScanSettings
+import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.toBuilder
 import java.util.Objects
@@ -96,5 +97,5 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
         get() = (adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
     val isOpportunistic: Boolean
-        get() = adjustedSettings.isOpportunisticScan()
+        get() = adjustedSettings.scanMode == SCAN_MODE_OPPORTUNISTIC
 }

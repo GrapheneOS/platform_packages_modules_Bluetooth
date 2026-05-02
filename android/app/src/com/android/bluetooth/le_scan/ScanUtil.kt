@@ -50,8 +50,6 @@ fun ScanSettings.isBackgroundScan() = (callbackType and ScanSettings.CALLBACK_TY
 fun ScanSettings.isBatchScan() =
     callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES && reportDelayMillis != 0L
 
-fun ScanSettings.isOpportunisticScan() = scanMode == SCAN_MODE_OPPORTUNISTIC
-
 object ScanUtil {
     const val TAG_PREFIX = "BtScan."
 
