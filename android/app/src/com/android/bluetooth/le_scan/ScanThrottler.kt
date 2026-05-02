@@ -106,7 +106,7 @@ class ScanThrottler(
         val targetScanMode = client.requestedScanMode
         if (throttleScanMode(client, targetScanMode, isScreenOn = false)) {
             val from = ScanMode(targetScanMode)
-            val to = ScanMode(client.settings.scanMode)
+            val to = ScanMode(client.adjustedSettings.scanMode)
             Log.d(TAG, "throttleScanModeScreenOff(): for $client from=$from to=$to")
             return true
         }
@@ -132,7 +132,7 @@ class ScanThrottler(
         val targetScanMode = client.requestedScanMode
         if (throttleScanMode(client, targetScanMode, isScreenOn = true)) {
             val from = ScanMode(targetScanMode)
-            val to = ScanMode(client.settings.scanMode)
+            val to = ScanMode(client.adjustedSettings.scanMode)
             Log.d(TAG, "throttleScanModeScreenOn(): for $client from=$from to=$to")
             return true
         }
@@ -155,7 +155,7 @@ class ScanThrottler(
                 TAG,
                 "throttleScanModeForegroundUid(): for $client uid=$uid " +
                     "isForeground=${scanManager.isAppForeground(client)} " +
-                    "scanMode=${ScanMode(client.settings.scanMode)}",
+                    "scanMode=${ScanMode(client.adjustedSettings.scanMode)}",
             )
             return true
         }
@@ -164,7 +164,7 @@ class ScanThrottler(
 
     fun throttleScanModeBackgroundUid(client: ScanClient, uid: Int, isScreenOn: Boolean): Boolean {
         // TODO(b/478349128): Implement Event Debouncing for background uid
-        var scanMode = client.settings.scanMode
+        var scanMode = client.adjustedSettings.scanMode
         val targetScanMode =
             if (isScreenOn) {
                 minScanMode(ScanSettings.SCAN_MODE_LOW_POWER, scanMode)
@@ -182,7 +182,7 @@ class ScanThrottler(
                 TAG,
                 "throttleScanModeBackgroundUid(): for $client uid=$uid " +
                     "isForeground=${scanManager.isAppForeground(client)} " +
-                    "scanMode=${ScanMode(client.settings.scanMode)}",
+                    "scanMode=${ScanMode(client.adjustedSettings.scanMode)}",
             )
             return true
         }
@@ -194,7 +194,8 @@ class ScanThrottler(
             return false
         }
 
-        val updatedScanMode = minScanMode(client.settings.scanMode, ScanSettings.SCAN_MODE_BALANCED)
+        val updatedScanMode =
+            minScanMode(client.adjustedSettings.scanMode, ScanSettings.SCAN_MODE_BALANCED)
 
         val isUpdated =
             if (isScanAllowanceThrottlingEnabled())
@@ -340,7 +341,7 @@ class ScanThrottler(
                 client,
                 client.startUseAllowanceTimestamp?.let { timeProvider.elapsedRealtime() - it }
                     ?: 0L,
-                client.settings.scanMode,
+                client.adjustedSettings.scanMode,
             )
         }
 

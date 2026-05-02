@@ -294,7 +294,7 @@ constructor(
         // TODO: split full batch scan clients and truncated batch clients so we don't need to
         // construct this every time.
         return batchClients
-            .filter { it.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL }
+            .filter { it.adjustedSettings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL }
             .toSet()
     }
 
@@ -368,9 +368,9 @@ constructor(
             batchClients.add(client)
             if (
                 scanThrottler.isScanAllowanceThrottlingEnabled() &&
-                    scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
+                    scanThrottler.applyAllowanceThrottling(client, client.adjustedSettings.scanMode)
             ) {
-                val scanModeString = ScanMode(client.settings.scanMode)
+                val scanModeString = ScanMode(client.adjustedSettings.scanMode)
                 Log.d(TAG, "Throttled batch scan mode for $client scanMode=$scanModeString")
             }
             startBatchScan(client)
@@ -494,8 +494,8 @@ constructor(
         if (useMsftFiltering && !client.isBatch) {
             return true
         }
-        return (client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
-            client.settings.reportDelayMillis == 0L)
+        return (client.adjustedSettings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
+            client.adjustedSettings.reportDelayMillis == 0L)
     }
 
     fun screenOff() {
@@ -651,7 +651,8 @@ constructor(
                 continue
             }
             changed =
-                changed or scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
+                changed or
+                    scanThrottler.applyAllowanceThrottling(client, client.adjustedSettings.scanMode)
         }
         // Use first batch client as representative client, and attribute scheduled alarm to it
         if (changed && !batchClients.isEmpty()) {
@@ -721,7 +722,7 @@ constructor(
             }
             revertScanModeUpgradeRunnables[client] = revertRunnable
             handler.postDelayed(revertRunnable, adapterService.scanUpgradeDuration.toMillis())
-            val scanModeString = ScanMode(client.settings.scanMode)
+            val scanModeString = ScanMode(client.adjustedSettings.scanMode)
             Log.d(TAG, "upgradeScanModeBeforeStart(): for $client to=$scanModeString")
             return true
         }
@@ -731,7 +732,8 @@ constructor(
     private fun revertScanModeUpgrade(client: ScanClient) {
         val requestedScanMode = client.requestedScanMode
         if (
-            priorityForScanMode(client.settings.scanMode) <= priorityForScanMode(requestedScanMode)
+            priorityForScanMode(client.adjustedSettings.scanMode) <=
+                priorityForScanMode(requestedScanMode)
         ) {
             return
         }
@@ -902,7 +904,8 @@ constructor(
         var changed = false
         for (client in getUidScanClients(regularScanClients, uids)) {
             changed =
-                changed or scanThrottler.applyAllowanceThrottling(client, client.settings.scanMode)
+                changed or
+                    scanThrottler.applyAllowanceThrottling(client, client.adjustedSettings.scanMode)
         }
         if (changed) {
             configureRegularScanParams()
@@ -946,10 +949,10 @@ constructor(
         val client1m = getAggressiveClient(regularScanClients, use1mPhy = true, isBatch = false)
         val clientCoded = getAggressiveClient(regularScanClients, use1mPhy = false, isBatch = false)
         if (client1m != null) {
-            newScanSetting1m = client1m.settings.scanMode
+            newScanSetting1m = client1m.adjustedSettings.scanMode
         }
         if (clientCoded != null) {
-            newScanSettingCoded = clientCoded.settings.scanMode
+            newScanSettingCoded = clientCoded.adjustedSettings.scanMode
         }
 
         val curPhyMask =
@@ -1025,7 +1028,7 @@ constructor(
                 else -> clientCoded
             }
         chosenClient?.let {
-            val chosenClientSettings = it.settings
+            val chosenClientSettings = it.adjustedSettings
             scanRadioStats.recordScanRadioStart(
                 it.requestedScanMode,
                 it.scannerId,
@@ -1053,7 +1056,7 @@ constructor(
         // Start scan native only for the first client.
         if (
             numRegularScanClients() == 1 &&
-                client.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC
+                client.adjustedSettings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC
         ) {
             nativeInterface.scan(true, "startRegularScan")
         }
@@ -1062,7 +1065,7 @@ constructor(
     private fun numRegularScanClients(): Int {
         var num = 0
         for (client in regularScanClients) {
-            if (client.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC) {
+            if (client.adjustedSettings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC) {
                 num++
             }
         }
@@ -1137,13 +1140,13 @@ constructor(
 
         val winner = getAggressiveClient(batchClients, use1mPhy = true, isBatch = true)
         if (winner != null) {
-            scanMode = winner.settings.scanMode
+            scanMode = winner.adjustedSettings.scanMode
         }
 
         // TODO: split full batch scan results and truncated batch scan results to different
         // collections.
         for (client in batchClients) {
-            if (client.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL) {
+            if (client.adjustedSettings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL) {
                 fullScanScannerId = client.scannerId
             } else {
                 truncatedScanScannerId = client.scannerId
@@ -1205,7 +1208,7 @@ constructor(
         val deliveryMode = ScanUtil.deliveryMode(client)
         if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
             // Decrement the count of trackable advertisements in use
-            val entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.settings)
+            val entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.adjustedSettings)
             for (i in client.filters.indices) {
                 if (!manageAllocationOfTrackingAdvertisement(entriesToFreePerFilter, false)) {
                     Log.e(
@@ -1248,7 +1251,8 @@ constructor(
                 removeScanFilters(client.scannerId)
             } else {
                 Log.w(TAG, header + "Moving filtered scan to downgraded scan")
-                val scanMode = minScanMode(client.settings.scanMode, SCAN_MODE_FORCE_DOWNGRADED)
+                val scanMode =
+                    minScanMode(client.adjustedSettings.scanMode, SCAN_MODE_FORCE_DOWNGRADED)
                 if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
                     scanThrottler.applyAllowanceThrottling(client, scanMode)
                 } else {
@@ -1331,7 +1335,7 @@ constructor(
                 nativeInterface.scanFilterAdd(scannerId, queue.toArray(), filterIndex)
 
                 if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
-                    trackEntries = getNumOfTrackingAdvertisements(client.settings)
+                    trackEntries = getNumOfTrackingAdvertisements(client.adjustedSettings)
                     if (!manageAllocationOfTrackingAdvertisement(trackEntries, true)) {
                         Log.e(TAG, "No hardware resources for onfound/onlost filter $trackEntries")
                         client.appScanStats.recordHwFilterNotAvailableCountMetrics(
@@ -1447,7 +1451,7 @@ constructor(
         numOfTrackingEntries: Int,
     ) {
         val deliveryMode = ScanUtil.deliveryMode(client)
-        val settings = client.settings
+        val settings = client.adjustedSettings
         val rssiThreshold = settings.rssiThreshold
         val onFoundTimeout = ScanUtil.onFoundOnLostTimeoutMillis(settings, true)
         val onFoundCount = ScanUtil.onFoundOnLostSightings(settings)
@@ -1609,7 +1613,7 @@ constructor(
     private fun updateScanMsft() {
         val shouldEnableScanMsft =
             !regularScanClients.any {
-                it.settings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC &&
+                it.adjustedSettings.scanMode != ScanSettings.SCAN_MODE_OPPORTUNISTIC &&
                     !clientFilterIndexMap.containsKey(it.scannerId)
             }
         val action =

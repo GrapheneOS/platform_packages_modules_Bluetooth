@@ -398,7 +398,7 @@ constructor(
                 continue
             }
 
-            val settings = client.settings
+            val settings = client.adjustedSettings
             val scanRecordData: ByteArray
 
             if (
@@ -601,7 +601,7 @@ constructor(
         scanResult: ScanResult,
         originalAddress: String? = null,
     ): Boolean {
-        val settings = client.settings
+        val settings = client.adjustedSettings
         if (scanResult.rssi < settings.rssiThreshold) {
             return false
         }
@@ -803,7 +803,7 @@ constructor(
                 continue
             }
 
-            val settings = client.settings
+            val settings = client.adjustedSettings
             if (
                 advertiserState == ADVT_STATE_ONFOUND &&
                     (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
@@ -1063,7 +1063,7 @@ constructor(
     private fun dispatchStartScan(app: ScannerApp, client: ScanClient) {
         scanManager.fetchAppForegroundState(client)
         client.appScanStats.recordScanStart(
-            client.settings,
+            client.adjustedSettings,
             client.filters,
             client.isFiltered,
             app.type is ScannerApp.Type.Callback,

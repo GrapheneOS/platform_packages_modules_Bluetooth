@@ -137,10 +137,12 @@ object ScanUtil {
 
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
     fun scanWindow(adapterService: AdapterService, client: ScanClient?) =
-        if (client == null) 0 else millsToUnit(windowMillis(adapterService, client.settings))
+        if (client == null) 0
+        else millsToUnit(windowMillis(adapterService, client.adjustedSettings))
 
     fun scanInterval(adapterService: AdapterService, client: ScanClient?) =
-        if (client == null) 0 else millsToUnit(intervalMillis(adapterService, client.settings))
+        if (client == null) 0
+        else millsToUnit(intervalMillis(adapterService, client.adjustedSettings))
 
     fun windowMillis(adapterService: AdapterService, settings: ScanSettings) =
         when (settings.scanMode) {
@@ -244,8 +246,10 @@ object ScanUtil {
     fun deliveryMode(client: ScanClient): Int {
         val header = "deliveryMode($client):"
         return when {
-            (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
-                (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0 -> {
+            (client.adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) !=
+                0 ||
+                (client.adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) !=
+                    0 -> {
                 val types = "CALLBACK_TYPE_FIRST_MATCH OR CALLBACK_TYPE_MATCH_LOST"
                 Log.d(TAG, "$header Callback type is $types, using DELIVERY_MODE_ON_FOUND_LOST")
                 DELIVERY_MODE_ON_FOUND_LOST
@@ -257,7 +261,7 @@ object ScanUtil {
                 if (enabled) DELIVERY_MODE_BATCH else DELIVERY_MODE_IMMEDIATE
             }
             else -> {
-                val delay = client.settings.reportDelayMillis
+                val delay = client.adjustedSettings.reportDelayMillis
                 val mode = if (delay == 0L) "DELIVERY_MODE_IMMEDIATE" else "DELIVERY_MODE_BATCH"
                 Log.d(TAG, "$header Using report delay=${delay}ms to set delivery mode to $mode")
                 if (delay == 0L) DELIVERY_MODE_IMMEDIATE else DELIVERY_MODE_BATCH
@@ -351,7 +355,7 @@ object ScanUtil {
             if (client.isOpportunistic) {
                 continue
             }
-            val priority = priorityForScanMode(client.settings.scanMode)
+            val priority = priorityForScanMode(client.adjustedSettings.scanMode)
             if (priority > currentScanModePriority) {
                 result = client
                 currentScanModePriority = priority
@@ -361,8 +365,8 @@ object ScanUtil {
     }
 
     private fun isPhyConfigured(client: ScanClient, use1mPhy: Boolean) =
-        client.settings.phy == ScanSettings.PHY_LE_ALL_SUPPORTED ||
-            client.settings.phy ==
+        client.adjustedSettings.phy == ScanSettings.PHY_LE_ALL_SUPPORTED ||
+            client.adjustedSettings.phy ==
                 if (use1mPhy) BluetoothDevice.PHY_LE_1M else BluetoothDevice.PHY_LE_CODED
 
     fun shouldUpdateScan(newScanSetting: Int, oldScanSetting: Int) =
@@ -379,7 +383,8 @@ object ScanUtil {
         }
 
     fun setOpportunisticScanClient(client: ScanClient) {
-        client.settings = client.settings.toBuilder().setScanMode(SCAN_MODE_OPPORTUNISTIC).build()
+        client.adjustedSettings =
+            client.adjustedSettings.toBuilder().setScanMode(SCAN_MODE_OPPORTUNISTIC).build()
     }
 
     fun setAutoBatchScanClient(client: ScanClient) {

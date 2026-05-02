@@ -37,7 +37,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val hasDisavowedLocation = app.hasDisavowedLocation
     val associatedDevices = app.associatedDevices
 
-    var settings = app.settings
+    var adjustedSettings = app.settings // TODO: Remove in favor of a simple int: `assignedScanMode`
 
     val isFiltered: Boolean
         get() =
@@ -67,7 +67,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
 
     override fun toString() =
         "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(requestedScanMode)}" +
-            ", used=${ScanMode(settings.scanMode)}])"
+            ", used=${ScanMode(adjustedSettings.scanMode)}])"
 
     /**
      * Update scan settings with the new scan mode.
@@ -75,11 +75,11 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
      * @return true if scan settings are updated, false otherwise.
      */
     fun updateScanMode(newScanMode: Int): Boolean {
-        if (settings.scanMode == newScanMode) {
+        if (adjustedSettings.scanMode == newScanMode) {
             return false
         }
 
-        settings = settings.toBuilder().setScanMode(newScanMode).build()
+        adjustedSettings = adjustedSettings.toBuilder().setScanMode(newScanMode).build()
         return true
     }
 
@@ -87,14 +87,14 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
         get() = app.type is ScannerApp.Type.PendingIntent
 
     val isAllMatchesAutoBatch: Boolean
-        get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+        get() = adjustedSettings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
     val isBatch: Boolean
-        get() = settings.isBatchScan()
+        get() = adjustedSettings.isBatchScan()
 
     val isFirstMatch: Boolean
-        get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
+        get() = (adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
     val isOpportunistic: Boolean
-        get() = settings.isOpportunisticScan()
+        get() = adjustedSettings.isOpportunisticScan()
 }
