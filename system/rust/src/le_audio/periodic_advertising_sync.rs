@@ -28,6 +28,7 @@
 //! *   [`manager`]: Concrete implementation that wraps the native BLE scanner interface.
 
 mod ffi;
+mod jni;
 pub mod manager;
 pub mod traits;
 
