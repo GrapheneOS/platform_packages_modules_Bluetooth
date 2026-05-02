@@ -138,14 +138,14 @@ object ScanUtil {
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
     fun scanWindow(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0
-        else millsToUnit(windowMillis(adapterService, client.adjustedSettings))
+        else millsToUnit(windowMillis(adapterService, client.adjustedSettings.scanMode))
 
     fun scanInterval(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0
-        else millsToUnit(intervalMillis(adapterService, client.adjustedSettings))
+        else millsToUnit(intervalMillis(adapterService, client.adjustedSettings.scanMode))
 
-    fun windowMillis(adapterService: AdapterService, settings: ScanSettings) =
-        when (settings.scanMode) {
+    fun windowMillis(adapterService: AdapterService, scanMode: Int) =
+        when (scanMode) {
             SCAN_MODE_LOW_LATENCY ->
                 Settings.Global.getInt(
                     adapterService.contentResolver,
@@ -176,8 +176,8 @@ object ScanUtil {
                 )
         }
 
-    fun intervalMillis(adapterService: AdapterService, settings: ScanSettings) =
-        when (settings.scanMode) {
+    fun intervalMillis(adapterService: AdapterService, scanMode: Int) =
+        when (scanMode) {
             SCAN_MODE_LOW_LATENCY ->
                 Settings.Global.getInt(
                     adapterService.contentResolver,

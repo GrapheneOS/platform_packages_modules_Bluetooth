@@ -1028,13 +1028,13 @@ constructor(
                 else -> clientCoded
             }
         chosenClient?.let {
-            val chosenClientSettings = it.adjustedSettings
+            val chosenClientScanMode = it.adjustedSettings.scanMode
             scanRadioStats.recordScanRadioStart(
                 it.requestedScanMode,
                 it.scannerId,
                 it.appScanStats,
-                ScanUtil.windowMillis(adapterService, chosenClientSettings),
-                ScanUtil.intervalMillis(adapterService, chosenClientSettings),
+                ScanUtil.windowMillis(adapterService, chosenClientScanMode),
+                ScanUtil.intervalMillis(adapterService, chosenClientScanMode),
             )
         }
     }
