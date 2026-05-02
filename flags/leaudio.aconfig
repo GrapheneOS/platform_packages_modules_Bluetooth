@@ -537,3 +537,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_vap_persistent_storage"
+    namespace: "bluetooth"
+    description: "Persistent storage for VAP profile"
+    bug: "508992511"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
