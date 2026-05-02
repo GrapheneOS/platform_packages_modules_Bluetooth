@@ -3002,7 +3002,7 @@ class ScanManagerTest {
                 )
             startScan(client)
 
-            assertThat(client.adjustedSettings.phy).isEqualTo(phy)
+            assertThat(client.settings.phy).isEqualTo(phy)
 
             verify(nativeInterface)
                 .setScanParameters(
@@ -3041,7 +3041,7 @@ class ScanManagerTest {
         // Start scan on 1m
         startScan(client1m)
 
-        assertThat(client1m.adjustedSettings.phy).isEqualTo(BluetoothDevice.PHY_LE_1M)
+        assertThat(client1m.settings.phy).isEqualTo(BluetoothDevice.PHY_LE_1M)
         verify(nativeInterface)
             .setScanParameters(
                 eqValueClass(scannerId1m) { it.value },
@@ -3066,7 +3066,7 @@ class ScanManagerTest {
         // Start scan on coded
         startScan(clientCoded)
 
-        assertThat(clientCoded.adjustedSettings.phy).isEqualTo(BluetoothDevice.PHY_LE_CODED)
+        assertThat(clientCoded.settings.phy).isEqualTo(BluetoothDevice.PHY_LE_CODED)
         verify(nativeInterface)
             .setScanParameters(
                 eqValueClass(scannerId1m) { it.value },

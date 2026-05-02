@@ -118,8 +118,8 @@ class BatchScanThrottler(private val timeProvider: TimeProvider, screenOn: Boole
             (if (screenOffThrottling) unfilteredScreenOffDelayFloorMs else unfilteredDelayFloorMs)
         var minimumReportDelayMs = Long.MAX_VALUE
         for (client in batchClients) {
-            if (client.adjustedSettings.reportDelayMillis > 0) {
-                var clientReportDelayMs = client.adjustedSettings.reportDelayMillis
+            if (client.settings.reportDelayMillis > 0) {
+                var clientReportDelayMs = client.settings.reportDelayMillis
                 if (!client.isFiltered && clientReportDelayMs < unfilteredFloor) {
                     clientReportDelayMs = unfilteredFloor.toLong()
                 }

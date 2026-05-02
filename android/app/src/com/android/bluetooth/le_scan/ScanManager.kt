@@ -293,7 +293,7 @@ constructor(
         // TODO: split full batch scan clients and truncated batch clients so we don't need to
         // construct this every time.
         return batchClients
-            .filter { it.adjustedSettings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL }
+            .filter { it.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL }
             .toSet()
     }
 
@@ -493,8 +493,8 @@ constructor(
         if (useMsftFiltering && !client.isBatch) {
             return true
         }
-        return (client.adjustedSettings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
-            client.adjustedSettings.reportDelayMillis == 0L)
+        return (client.settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES &&
+            client.settings.reportDelayMillis == 0L)
     }
 
     fun screenOff() {
@@ -1142,7 +1142,7 @@ constructor(
         // TODO: split full batch scan results and truncated batch scan results to different
         // collections.
         for (client in batchClients) {
-            if (client.adjustedSettings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL) {
+            if (client.settings.scanResultType == ScanSettings.SCAN_RESULT_TYPE_FULL) {
                 fullScanScannerId = client.scannerId
             } else {
                 truncatedScanScannerId = client.scannerId
@@ -1204,7 +1204,7 @@ constructor(
         val deliveryMode = ScanUtil.deliveryMode(client)
         if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
             // Decrement the count of trackable advertisements in use
-            val entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.adjustedSettings)
+            val entriesToFreePerFilter = getNumOfTrackingAdvertisements(client.settings)
             for (i in client.filters.indices) {
                 if (!manageAllocationOfTrackingAdvertisement(entriesToFreePerFilter, false)) {
                     Log.e(
@@ -1330,7 +1330,7 @@ constructor(
                 nativeInterface.scanFilterAdd(scannerId, queue.toArray(), filterIndex)
 
                 if (deliveryMode == ScanUtil.DELIVERY_MODE_ON_FOUND_LOST) {
-                    trackEntries = getNumOfTrackingAdvertisements(client.adjustedSettings)
+                    trackEntries = getNumOfTrackingAdvertisements(client.settings)
                     if (!manageAllocationOfTrackingAdvertisement(trackEntries, true)) {
                         Log.e(TAG, "No hardware resources for onfound/onlost filter $trackEntries")
                         client.appScanStats.recordHwFilterNotAvailableCountMetrics(
@@ -1446,7 +1446,7 @@ constructor(
         numOfTrackingEntries: Int,
     ) {
         val deliveryMode = ScanUtil.deliveryMode(client)
-        val settings = client.adjustedSettings
+        val settings = client.settings
         val rssiThreshold = settings.rssiThreshold
         val onFoundTimeout = ScanUtil.onFoundOnLostTimeoutMillis(settings, true)
         val onFoundCount = ScanUtil.onFoundOnLostSightings(settings)

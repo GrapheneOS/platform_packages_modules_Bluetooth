@@ -26,7 +26,8 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val appScanStats = app.appScanStats
     val appUid = app.uid
     val scannerId = app.scannerId
-    val requestedScanMode = app.settings.scanMode
+    val settings = app.settings
+    val requestedScanMode = settings.scanMode
     val filters = app.filters
     val userHandle = app.userHandle
     val hasLocationPermission = app.hasLocationPermission
@@ -37,8 +38,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val hasDisavowedLocation = app.hasDisavowedLocation
     val associatedDevices = app.associatedDevices
 
-    val adjustedSettings = app.settings // TODO: Remove in favor of a simple int: `assignedScanMode`
-    var adjustedScanMode = adjustedSettings.scanMode
+    var adjustedScanMode = settings.scanMode
 
     val isFiltered: Boolean
         get() =
@@ -88,13 +88,13 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
         get() = app.type is ScannerApp.Type.PendingIntent
 
     val isAllMatchesAutoBatch: Boolean
-        get() = adjustedSettings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+        get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
     val isBatch: Boolean
-        get() = adjustedSettings.isBatchScan()
+        get() = settings.isBatchScan()
 
     val isFirstMatch: Boolean
-        get() = (adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
+        get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
     val isOpportunistic: Boolean
         get() = adjustedScanMode == SCAN_MODE_OPPORTUNISTIC

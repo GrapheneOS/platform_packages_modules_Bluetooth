@@ -244,10 +244,8 @@ object ScanUtil {
     fun deliveryMode(client: ScanClient): Int {
         val header = "deliveryMode($client):"
         return when {
-            (client.adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) !=
-                0 ||
-                (client.adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) !=
-                    0 -> {
+            (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
+                (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0 -> {
                 val types = "CALLBACK_TYPE_FIRST_MATCH OR CALLBACK_TYPE_MATCH_LOST"
                 Log.d(TAG, "$header Callback type is $types, using DELIVERY_MODE_ON_FOUND_LOST")
                 DELIVERY_MODE_ON_FOUND_LOST
@@ -259,7 +257,7 @@ object ScanUtil {
                 if (enabled) DELIVERY_MODE_BATCH else DELIVERY_MODE_IMMEDIATE
             }
             else -> {
-                val delay = client.adjustedSettings.reportDelayMillis
+                val delay = client.settings.reportDelayMillis
                 val mode = if (delay == 0L) "DELIVERY_MODE_IMMEDIATE" else "DELIVERY_MODE_BATCH"
                 Log.d(TAG, "$header Using report delay=${delay}ms to set delivery mode to $mode")
                 if (delay == 0L) DELIVERY_MODE_IMMEDIATE else DELIVERY_MODE_BATCH
@@ -363,8 +361,8 @@ object ScanUtil {
     }
 
     private fun isPhyConfigured(client: ScanClient, use1mPhy: Boolean) =
-        client.adjustedSettings.phy == ScanSettings.PHY_LE_ALL_SUPPORTED ||
-            client.adjustedSettings.phy ==
+        client.settings.phy == ScanSettings.PHY_LE_ALL_SUPPORTED ||
+            client.settings.phy ==
                 if (use1mPhy) BluetoothDevice.PHY_LE_1M else BluetoothDevice.PHY_LE_CODED
 
     fun shouldUpdateScan(newScanSetting: Int, oldScanSetting: Int) =
