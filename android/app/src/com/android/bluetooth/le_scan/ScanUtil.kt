@@ -371,7 +371,7 @@ object ScanUtil {
             newScanSetting != oldScanSetting
 
     fun upgradeScanModeByOneLevel(client: ScanClient) =
-        when (client.scanModeApp) {
+        when (client.requestedScanMode) {
             SCAN_MODE_LOW_POWER -> client.updateScanMode(SCAN_MODE_BALANCED)
             SCAN_MODE_BALANCED,
             SCAN_MODE_AMBIENT_DISCOVERY -> client.updateScanMode(SCAN_MODE_LOW_LATENCY)
@@ -396,9 +396,9 @@ object ScanUtil {
         if (!isAutoBatchScanClientEnabled(client)) {
             return
         }
-        val scanMode = ScanMode(client.scanModeApp)
+        val scanMode = ScanMode(client.requestedScanMode)
         Log.d(TAG, "clearAutoBatchScanClient($client): Update scan mode to $scanMode")
-        client.updateScanMode(client.scanModeApp)
+        client.updateScanMode(client.requestedScanMode)
         client.appScanStats.setAutoBatchScan(client.scannerId, false)
     }
 

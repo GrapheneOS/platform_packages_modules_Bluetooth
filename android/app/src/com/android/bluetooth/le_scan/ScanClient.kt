@@ -26,7 +26,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val appScanStats = app.appScanStats
     val appUid = app.uid
     val scannerId = app.scannerId
-    val scanModeApp = app.settings.scanMode
+    val requestedScanMode = app.settings.scanMode
     val filters = app.filters
     val userHandle = app.userHandle
     val hasLocationPermission = app.hasLocationPermission
@@ -66,7 +66,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     }
 
     override fun toString() =
-        "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(scanModeApp)}" +
+        "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(requestedScanMode)}" +
             ", used=${ScanMode(settings.scanMode)}])"
 
     /**

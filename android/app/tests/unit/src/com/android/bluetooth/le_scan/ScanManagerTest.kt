@@ -2521,7 +2521,7 @@ class ScanManagerTest {
                 eq(intArrayOf(mostAggressiveClient.appUid)),
                 eq(arrayOf(TEST_PACKAGE_NAME + mostAggressiveClient.appUid)),
                 eq(BluetoothStatsLog.LE_APP_SCAN_STATE_CHANGED__LE_SCAN_TYPE__SCAN_TYPE_REGULAR),
-                eq(convertScanMode(mostAggressiveClient.scanModeApp)),
+                eq(convertScanMode(mostAggressiveClient.requestedScanMode)),
                 eq(SCAN_MODE_SCREEN_OFF_LOW_POWER_INTERVAL.toMillis()),
                 eq(SCAN_MODE_SCREEN_OFF_LOW_POWER_WINDOW.toMillis()),
                 eq(false),

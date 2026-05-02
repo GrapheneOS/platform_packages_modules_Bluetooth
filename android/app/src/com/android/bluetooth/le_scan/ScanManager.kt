@@ -729,18 +729,20 @@ constructor(
     }
 
     private fun revertScanModeUpgrade(client: ScanClient) {
-        val scanModeApp = client.scanModeApp
-        if (priorityForScanMode(client.settings.scanMode) <= priorityForScanMode(scanModeApp)) {
+        val requestedScanMode = client.requestedScanMode
+        if (
+            priorityForScanMode(client.settings.scanMode) <= priorityForScanMode(requestedScanMode)
+        ) {
             return
         }
         val isUpdated =
             if (scanThrottler.isScanAllowanceThrottlingEnabled()) {
-                scanThrottler.throttleScanMode(client, scanModeApp, screenOn)
+                scanThrottler.throttleScanMode(client, requestedScanMode, screenOn)
             } else {
-                client.updateScanMode(scanModeApp)
+                client.updateScanMode(requestedScanMode)
             }
         if (isUpdated) {
-            Log.d(TAG, "revertScanModeUpgrade($client) to=${ScanMode(scanModeApp)}")
+            Log.d(TAG, "revertScanModeUpgrade($client) to=${ScanMode(requestedScanMode)}")
             configureRegularScanParams()
         }
     }
@@ -912,7 +914,8 @@ constructor(
         var changed = false
         for (client in getUidScanClients(regularScanClients, uids)) {
             changed =
-                changed or scanThrottler.throttleScanMode(client, client.scanModeApp, screenOn)
+                changed or
+                    scanThrottler.throttleScanMode(client, client.requestedScanMode, screenOn)
         }
         if (changed) {
             configureRegularScanParams()
@@ -927,7 +930,8 @@ constructor(
             if (client.isOpportunistic) {
                 continue
             }
-            changed = changed or scanThrottler.applyAllowanceThrottling(client, client.scanModeApp)
+            changed =
+                changed or scanThrottler.applyAllowanceThrottling(client, client.requestedScanMode)
         }
         // Use first batch client as representative client, and attribute scheduled alarm to it
         if (changed && !uidBatchClients.isEmpty()) {
@@ -1023,7 +1027,7 @@ constructor(
         chosenClient?.let {
             val chosenClientSettings = it.settings
             scanRadioStats.recordScanRadioStart(
-                it.scanModeApp,
+                it.requestedScanMode,
                 it.scannerId,
                 it.appScanStats,
                 ScanUtil.windowMillis(adapterService, chosenClientSettings),

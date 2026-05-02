@@ -103,7 +103,7 @@ class ScanThrottler(
     }
 
     fun throttleScanModeScreenOff(client: ScanClient): Boolean {
-        val targetScanMode = client.scanModeApp
+        val targetScanMode = client.requestedScanMode
         if (throttleScanMode(client, targetScanMode, isScreenOn = false)) {
             val from = ScanMode(targetScanMode)
             val to = ScanMode(client.settings.scanMode)
@@ -129,7 +129,7 @@ class ScanThrottler(
     }
 
     fun throttleScanModeScreenOn(client: ScanClient): Boolean {
-        val targetScanMode = client.scanModeApp
+        val targetScanMode = client.requestedScanMode
         if (throttleScanMode(client, targetScanMode, isScreenOn = true)) {
             val from = ScanMode(targetScanMode)
             val to = ScanMode(client.settings.scanMode)
@@ -140,7 +140,7 @@ class ScanThrottler(
     }
 
     fun throttleScanModeForegroundUid(client: ScanClient, uid: Int, isScreenOn: Boolean): Boolean {
-        var targetScanMode = client.scanModeApp
+        var targetScanMode = client.requestedScanMode
         if (isForceDowngradedScanClient(client)) {
             targetScanMode = minScanMode(ScanSettings.SCAN_MODE_LOW_POWER, targetScanMode)
         }
