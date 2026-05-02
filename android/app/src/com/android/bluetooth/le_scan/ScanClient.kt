@@ -19,7 +19,6 @@ package com.android.bluetooth.le_scan
 import android.bluetooth.le.ScanSettings
 import android.bluetooth.le.ScanSettings.SCAN_MODE_OPPORTUNISTIC
 import com.android.bluetooth.flags.Flags
-import com.android.bluetooth.le_scan.ScanUtil.toBuilder
 import java.util.Objects
 
 /** Helper class identifying a client that has requested LE scan results. */
@@ -38,7 +37,8 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val hasDisavowedLocation = app.hasDisavowedLocation
     val associatedDevices = app.associatedDevices
 
-    var adjustedSettings = app.settings // TODO: Remove in favor of a simple int: `assignedScanMode`
+    val adjustedSettings = app.settings // TODO: Remove in favor of a simple int: `assignedScanMode`
+    var adjustedScanMode = adjustedSettings.scanMode
 
     val isFiltered: Boolean
         get() =
@@ -68,7 +68,7 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
 
     override fun toString() =
         "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(requestedScanMode)}" +
-            ", used=${ScanMode(adjustedSettings.scanMode)}])"
+            ", used=${ScanMode(adjustedScanMode)}])"
 
     /**
      * Update scan settings with the new scan mode.
@@ -76,11 +76,11 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
      * @return true if scan settings are updated, false otherwise.
      */
     fun updateScanMode(newScanMode: Int): Boolean {
-        if (adjustedSettings.scanMode == newScanMode) {
+        if (adjustedScanMode == newScanMode) {
             return false
         }
 
-        adjustedSettings = adjustedSettings.toBuilder().setScanMode(newScanMode).build()
+        adjustedScanMode = newScanMode
         return true
     }
 
@@ -97,5 +97,5 @@ class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
         get() = (adjustedSettings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
 
     val isOpportunistic: Boolean
-        get() = adjustedSettings.scanMode == SCAN_MODE_OPPORTUNISTIC
+        get() = adjustedScanMode == SCAN_MODE_OPPORTUNISTIC
 }

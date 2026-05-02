@@ -255,7 +255,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -286,7 +286,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -308,7 +308,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -329,7 +329,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -350,7 +350,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -380,12 +380,12 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).doesNotContain(client)
             assertThat(scanManager.suspendedScanClients).contains(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Turn on screen
             setScreenOn(true)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -415,12 +415,12 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -443,24 +443,24 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode, callback = callback)
             // Start scan
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Wait for scan timeout
             advanceTime(2.minutes)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -483,29 +483,27 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode, callback = callback)
             // Start scan, this sends scan timeout message with delay
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so scan timeout message can be dispatched
             advanceTime(2.minutes)
             // Since we are using a TestLooper, need to mock AppScanStats.isScanningTooLong
             // to return true because no real time is elapsed
             doReturn(true).whenever(appScanStats).isScanningTooLong()
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(client.adjustedSettings.scanMode)
-                .isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+            assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode)
-                .isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+            assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
             // Turn on screen
             setScreenOn(true)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -543,7 +541,7 @@ class ScanManagerTest {
         // Dispatching should now execute the real timeout.
         looper.dispatchAll()
         // Verify the client was moved to opportunistic mode, proving the timeout logic ran.
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_OPPORTUNISTIC)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_OPPORTUNISTIC)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
     }
 
@@ -571,27 +569,27 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance >= getScanAllowance()
                 )
                 .isTrue()
             // Turn off screen
             setScreenOffAndAdvanceTime()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Turn on screen
             setScreenOn(true)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Move time forward to clear any pending refill job
             advanceTime(
                 ALLOWANCE_REFILL_WINDOW -
@@ -826,7 +824,7 @@ class ScanManagerTest {
         expectedSpentAllowance +=
             convertRealTimeToAllowance(client, allowanceMins.minutes.inWholeMilliseconds, scanMode)
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isFalse()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -836,7 +834,7 @@ class ScanManagerTest {
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
         // Mode remains SCREEN_OFF (the more restrictive state), but timeout is now recorded
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance)
             .isEqualTo(expectedSpentAllowance)
@@ -882,7 +880,7 @@ class ScanManagerTest {
         // Dispatching should now record allowance usage.
         looper.dispatchAll()
         // Verify the client was moved to SCREEN_OFF mode
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
         assertThat(client.appScanStats.scanAllowanceLedger.spentScanAllowance >= getScanAllowance())
             .isTrue()
     }
@@ -904,7 +902,7 @@ class ScanManagerTest {
         // Verify that there is no record usage runnable in the map.
         assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
 
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
         assertThat(
                 client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
                     kotlin.time.Duration.ZERO
@@ -927,7 +925,7 @@ class ScanManagerTest {
         // Create scan client
         val client = createScanClient(isFiltered, scanMode)
         startScan(client)
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+        assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         // Verify that there is no record usage runnable in the map.
         assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
         // Verify that there is no refill runnable in the map.
@@ -955,7 +953,7 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Verify that the record usage runnable is in the map.
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(scannerCount)
             // Verify that there is no refill runnable in the map.
@@ -997,13 +995,13 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(scannerCount)
             assertThat(scanManager.scanThrottler.refillRunnables).hasSize(0)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so record usage message can be dispatched
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.scanThrottler.refillRunnables).hasSize(1)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance >= getScanAllowance()
                 )
@@ -1018,7 +1016,7 @@ class ScanManagerTest {
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(scannerCount)
             assertThat(scanManager.scanThrottler.refillRunnables).hasSize(0)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
                         kotlin.time.Duration.ZERO
@@ -1085,11 +1083,11 @@ class ScanManagerTest {
             this@ScanManagerTest.looper.dispatchAll()
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so scan allowance check message can be dispatched
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Allowance is refilled right after record allowance usage
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
@@ -1112,12 +1110,12 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.scanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
                         kotlin.time.Duration.ZERO
@@ -1143,12 +1141,12 @@ class ScanManagerTest {
             val client = createScanClient(isFiltered, scanMode)
             // Start scan
             startScan(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(0)
             assertThat(scanManager.scanThrottler.refillRunnables).hasSize(0)
             // Move time forward to assert there is no scheduled jobs on the handler thread
             advanceTime(convertAllowanceToRemainingTime(client, getScanAllowance(), scanMode))
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
                         kotlin.time.Duration.ZERO
@@ -1184,12 +1182,12 @@ class ScanManagerTest {
             setScreenOn(false)
             assertThat(scanManager.handler.hasCallbacks(scanManager.screenOffTask)).isTrue()
             // Scan mode is not throttled yet
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so delayed screen off throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.handler.hasCallbacks(scanManager.screenOffTask)).isFalse()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(throttledScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(throttledScanMode)
         }
     }
 
@@ -1220,11 +1218,11 @@ class ScanManagerTest {
             setScreenOn(false)
             assertThat(scanManager.handler.hasCallbacks(scanManager.screenOffTask)).isTrue()
             // Scan mode is not throttled yet
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Turn on screen, this cancel any pending delayed screen off throttle job
             setScreenOn(true)
             assertThat(scanManager.handler.hasCallbacks(scanManager.screenOffTask)).isFalse()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1255,12 +1253,12 @@ class ScanManagerTest {
             setAppImportance(false, Binder.getCallingUid())
             assertThat(scanManager.backgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Move time forward so delayed background uid throttle job can run
             advanceTime(ScanUtil.DEFAULT_SCAN_THROTTLE_DELAY)
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.backgroundUidThrottleRunnables).hasSize(0)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(throttledScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(throttledScanMode)
         }
     }
 
@@ -1290,11 +1288,11 @@ class ScanManagerTest {
             setAppImportance(false, Binder.getCallingUid())
             assertThat(scanManager.backgroundUidThrottleRunnables).hasSize(1)
             // Scan mode is not throttled yet
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set as foreground app, this cancel any pending delayed background uid throttle job
             setAppImportance(true, Binder.getCallingUid())
             assertThat(scanManager.backgroundUidThrottleRunnables).hasSize(0)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1316,17 +1314,17 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1348,17 +1346,17 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set as background app
             setAppBackgroundAndAdvanceTime(Binder.getCallingUid())
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set as foreground app
             setAppImportance(true, Binder.getCallingUid())
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1391,11 +1389,11 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Wait for upgrade duration
             advanceTime(DEFAULT_SCAN_UPGRADE_DURATION)
             looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1426,7 +1424,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Wait for upgrade and downgrade duration
             val maxDuration: Duration =
                 if (
@@ -1438,7 +1436,7 @@ class ScanManagerTest {
                 else DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING
             advanceTime(maxDuration)
             this@ScanManagerTest.looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1474,14 +1472,14 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set connecting state
             setConnectingState(true)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Wait for downgrade duration
             advanceTime(DEFAULT_SCAN_DOWNGRADE_DURATION_BT_CONNECTING)
             looper.dispatchAll()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
         }
     }
 
@@ -1517,7 +1515,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set connecting state
             setConnectingState(true)
             // Turn off screen
@@ -1527,7 +1525,7 @@ class ScanManagerTest {
             looper.dispatchAll()
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -1555,7 +1553,7 @@ class ScanManagerTest {
             startScan(client)
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             // Set connecting state
             setConnectingState(true)
             // Set as background app
@@ -1565,7 +1563,7 @@ class ScanManagerTest {
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -1611,7 +1609,7 @@ class ScanManagerTest {
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance >= getScanAllowance()
                 )
                 .isTrue()
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
             // Set connecting state
             setConnectingState(true)
             // Wait for downgrade duration
@@ -1619,7 +1617,7 @@ class ScanManagerTest {
             this@ScanManagerTest.looper.dispatchAll()
             assertThat(scanManager.regularScanQueue).contains(client)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(expectedScanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(expectedScanMode)
         }
     }
 
@@ -1832,7 +1830,7 @@ class ScanManagerTest {
             // Start scan, this sends scan allowance check message with delay
             startScan(client)
             // There is no usage record
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(scanManager.scanThrottler.recordUsageRunnables).hasSize(1)
             assertThat(
                     client.appScanStats.scanAllowanceLedger.spentScanAllowance ==
@@ -1893,23 +1891,23 @@ class ScanManagerTest {
         advanceTime(5.minutes)
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
 
         // Slightly advance time, record usage job should not be triggered
         advanceTime(1.minutes)
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
 
         // Fast-forward another 9 mins -> Hits Allowance Exhaustion
         advanceTime(9.minutes)
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
 
         // Trigger Refill (1 hour later)
         advanceTime(ALLOWANCE_REFILL_WINDOW)
         this@ScanManagerTest.looper.dispatchAll()
         // Upgrades to LOW_POWER (Timeout level), NOT LOW_LATENCY (Original level)
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
     }
 
     @Test
@@ -1930,7 +1928,7 @@ class ScanManagerTest {
         advanceTime(5.minutes)
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
 
         // Restart Scan
         stopScan(client)
@@ -1938,13 +1936,13 @@ class ScanManagerTest {
             createScanClient(isFiltered, ScanSettings.SCAN_MODE_LOW_LATENCY, callback = callback)
         startScan(client)
         // New session starts at LL because Timeout reset
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
 
         // Fast-forward 1 minute
         advanceTime(1.minutes)
         this@ScanManagerTest.looper.dispatchAll()
         // Allowance hits (5 previous + 1 current = 6 total)
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
     }
 
     @Test
@@ -1965,7 +1963,7 @@ class ScanManagerTest {
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
         // Ensure we are in the most restrictive mode (Allowance wins as it's SCREEN_OFF)
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_SCREEN_OFF)
     }
 
     @Test
@@ -1988,7 +1986,7 @@ class ScanManagerTest {
         advanceTime(DEFAULT_SCAN_TIMEOUT)
         doReturn(true).whenever(appScanStats).isScanningTooLong()
         this@ScanManagerTest.looper.dispatchAll()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
     }
 
     @Test
@@ -2013,7 +2011,7 @@ class ScanManagerTest {
         this@ScanManagerTest.looper.dispatchAll()
 
         // Verify privileged apps are only subjected to the 5-minute timeout penalty
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_POWER)
         assertThat(client.appScanStats.isScanTimeout(client.scannerId)).isTrue()
     }
 
@@ -2062,7 +2060,7 @@ class ScanManagerTest {
             // Turn on screen
             setScreenOn(true)
             assertThat(scanManager.regularScanQueue).contains(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
@@ -2104,7 +2102,7 @@ class ScanManagerTest {
             // Turn on screen
             setScreenOn(true)
             assertThat(scanManager.regularScanQueue).contains(client)
-            assertThat(client.adjustedSettings.scanMode).isEqualTo(scanMode)
+            assertThat(client.adjustedScanMode).isEqualTo(scanMode)
             assertThat(scanManager.suspendedScanClients).doesNotContain(client)
             assertThat(scanManager.batchScanQueue).doesNotContain(client)
             assertThat(scanManager.batchScanParams).isNull()
@@ -2886,11 +2884,11 @@ class ScanManagerTest {
         startScan(client)
         assertThat(scanManager.regularScanQueue).contains(client)
         assertThat(scanManager.suspendedScanClients).doesNotContain(client)
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
         // Set connecting state
         setConnectingState(true)
         // SCAN_MODE_LOW_LATENCY is now downgraded to SCAN_MODE_BALANCED
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_BALANCED)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_BALANCED)
     }
 
     @Test

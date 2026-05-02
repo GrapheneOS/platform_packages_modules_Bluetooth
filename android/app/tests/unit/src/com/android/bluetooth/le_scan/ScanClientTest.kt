@@ -144,7 +144,7 @@ class ScanClientTest {
         val result = client.updateScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
 
         assertThat(result).isTrue()
-        assertThat(client.adjustedSettings.scanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(client.adjustedScanMode).isEqualTo(ScanSettings.SCAN_MODE_LOW_LATENCY)
     }
 
     @Test

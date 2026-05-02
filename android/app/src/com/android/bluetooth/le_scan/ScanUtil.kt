@@ -136,11 +136,11 @@ object ScanUtil {
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
     fun scanWindow(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0
-        else millsToUnit(windowMillis(adapterService, client.adjustedSettings.scanMode))
+        else millsToUnit(windowMillis(adapterService, client.adjustedScanMode))
 
     fun scanInterval(adapterService: AdapterService, client: ScanClient?) =
         if (client == null) 0
-        else millsToUnit(intervalMillis(adapterService, client.adjustedSettings.scanMode))
+        else millsToUnit(intervalMillis(adapterService, client.adjustedScanMode))
 
     fun windowMillis(adapterService: AdapterService, scanMode: Int) =
         when (scanMode) {
@@ -353,7 +353,7 @@ object ScanUtil {
             if (client.isOpportunistic) {
                 continue
             }
-            val priority = priorityForScanMode(client.adjustedSettings.scanMode)
+            val priority = priorityForScanMode(client.adjustedScanMode)
             if (priority > currentScanModePriority) {
                 result = client
                 currentScanModePriority = priority
@@ -379,11 +379,6 @@ object ScanUtil {
             SCAN_MODE_AMBIENT_DISCOVERY -> client.updateScanMode(SCAN_MODE_LOW_LATENCY)
             else -> false
         }
-
-    fun setOpportunisticScanClient(client: ScanClient) {
-        client.adjustedSettings =
-            client.adjustedSettings.toBuilder().setScanMode(SCAN_MODE_OPPORTUNISTIC).build()
-    }
 
     fun setAutoBatchScanClient(client: ScanClient) {
         if (isAutoBatchScanClientEnabled(client)) {
