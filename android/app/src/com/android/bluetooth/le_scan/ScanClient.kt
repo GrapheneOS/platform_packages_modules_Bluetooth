@@ -16,33 +16,28 @@
 
 package com.android.bluetooth.le_scan
 
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
-import android.os.UserHandle
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.le_scan.ScanUtil.toBuilder
 import java.util.Objects
 
 /** Helper class identifying a client that has requested LE scan results. */
-class ScanClient
-private constructor(
-    private val app: ScannerApp,
-    val appUid: Int,
-    val scannerId: ScannerId,
-    var settings: ScanSettings,
-    val scanModeApp: Int,
-    val filters: List<ScanFilter>,
-    val userHandle: UserHandle?,
-    val isInternal: Boolean = false,
-    val hasLocationPermission: Boolean = false,
-    val isEligibleForSanitizedExposureNotification: Boolean = false,
-    val hasNetworkSettingsPermission: Boolean = false,
-    val hasNetworkSetupWizardPermission: Boolean = false,
-    val hasScanWithoutLocationPermission: Boolean = false,
-    val hasDisavowedLocation: Boolean = false,
-    val associatedDevices: List<String> = emptyList(),
-) {
+class ScanClient(private val app: ScannerApp, val isInternal: Boolean = false) {
     val appScanStats = app.appScanStats
+    val appUid = app.uid
+    val scannerId = app.scannerId
+    val scanModeApp = app.settings.scanMode
+    val filters = app.filters
+    val userHandle = app.userHandle
+    val hasLocationPermission = app.hasLocationPermission
+    val isEligibleForSanitizedExposureNotification = app.eligibleForSanitizedExposureNotification
+    val hasNetworkSettingsPermission = app.hasNetworkSettingsPermission
+    val hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission
+    val hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission
+    val hasDisavowedLocation = app.hasDisavowedLocation
+    val associatedDevices = app.associatedDevices
+
+    var settings = app.settings
 
     val isFiltered: Boolean
         get() =
@@ -55,27 +50,6 @@ private constructor(
     var started = false
     var appDied = false
     var startUseAllowanceTimestamp: Long? = null
-
-    constructor(
-        app: ScannerApp,
-        isInternal: Boolean = false,
-    ) : this(
-        app = app,
-        appUid = app.uid,
-        scannerId = app.scannerId,
-        settings = app.settings,
-        scanModeApp = app.settings.scanMode,
-        filters = app.filters,
-        userHandle = app.userHandle,
-        isInternal = isInternal,
-        hasLocationPermission = app.hasLocationPermission,
-        isEligibleForSanitizedExposureNotification = app.eligibleForSanitizedExposureNotification,
-        hasNetworkSettingsPermission = app.hasNetworkSettingsPermission,
-        hasNetworkSetupWizardPermission = app.hasNetworkSetupWizardPermission,
-        hasScanWithoutLocationPermission = app.hasScanWithoutLocationPermission,
-        associatedDevices = app.associatedDevices,
-        hasDisavowedLocation = app.hasDisavowedLocation,
-    )
 
     override fun equals(other: Any?): Boolean {
         if (this === other) {

@@ -132,7 +132,7 @@ object ScanUtil {
                 client.hasDisavowedLocation -> true
             else ->
                 client.hasLocationPermission &&
-                    !adapterService.blockedByLocationOff(client.userHandle!!)
+                    !adapterService.blockedByLocationOff(client.userHandle)
         }
 
     // Convert scanWindow and scanInterval from ms to LE scan units(0.625ms)
