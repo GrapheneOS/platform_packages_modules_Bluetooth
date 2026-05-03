@@ -223,10 +223,6 @@ constructor(
             batchAlarmReceiver.set(receiver)
             adapterService.registerReceiver(receiver, filter)
         }
-        scanController.post {
-            AppScanStats.setScreenState(screenOn)
-            scanRadioStats.setScreenState(screenOn)
-        }
         activityManager?.addOnUidImportanceListener(
             foregroundServiceImportanceListener,
             FOREGROUND_SERVICE_IMPORTANCE_CUTOFF,

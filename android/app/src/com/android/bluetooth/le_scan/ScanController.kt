@@ -158,6 +158,7 @@ constructor(
 
     init {
         Log.i(TAG, "Created in Kotlin")
+        post { onDisplayChanged(adapterService.displayListener.isScreenOn()) }
     }
 
     @VisibleForTesting
