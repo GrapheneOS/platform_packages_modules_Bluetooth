@@ -25,8 +25,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS
+import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.SETTINGS_PACKAGE
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
+import com.android.bluetooth.mockGetSystemService
 import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -34,14 +37,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
-import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.anyInt
-import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mock
-import org.mockito.Mockito.times
-import org.mockito.Mockito.verify
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @SmallTest
@@ -57,12 +59,9 @@ class AuracastDiscoveryManagerTest {
 
     @Before
     fun setUp() {
-        org.mockito.kotlin
-            .doReturn(mockNotificationManager)
-            .whenever(mockContext)
-            .getSystemService(NotificationManager::class.java)
-        org.mockito.kotlin.doReturn("com.android.bluetooth").whenever(mockContext).packageName
-        org.mockito.kotlin.doReturn("MockString").whenever(mockContext).getString(anyInt())
+        mockContext.mockGetSystemService(mockNotificationManager)
+        doReturn("com.android.bluetooth").whenever(mockContext).packageName
+        doReturn("MockString").whenever(mockContext).getString(any<Int>())
 
         manager = AuracastDiscoveryManager(mockContext, mockBassClientService)
     }
@@ -77,11 +76,7 @@ class AuracastDiscoveryManagerTest {
         manager.start()
 
         verify(mockContext, times(2))
-            .registerReceiver(
-                any(BroadcastReceiver::class.java),
-                any(IntentFilter::class.java),
-                anyInt(),
-            )
+            .registerReceiver(any<BroadcastReceiver>(), any<IntentFilter>(), any<Int>())
         verify(mockBassClientService).registerInternalScanCallback(any())
     }
 
@@ -90,7 +85,7 @@ class AuracastDiscoveryManagerTest {
         manager.start()
         manager.stop()
 
-        verify(mockContext, times(2)).unregisterReceiver(any(BroadcastReceiver::class.java))
+        verify(mockContext, times(2)).unregisterReceiver(any<BroadcastReceiver>())
         verify(mockBassClientService).unregisterInternalScanCallback(any())
     }
 
@@ -98,8 +93,8 @@ class AuracastDiscoveryManagerTest {
     fun screenUnlocked_startsScan() {
         manager.start()
 
-        val receiverCaptor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), anyInt())
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val screenStateReceiver = receiverCaptor.allValues[0]
 
@@ -112,8 +107,8 @@ class AuracastDiscoveryManagerTest {
     fun screenOff_stopsScan() {
         manager.start()
 
-        val receiverCaptor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), anyInt())
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val screenStateReceiver = receiverCaptor.allValues[0]
 
@@ -126,20 +121,20 @@ class AuracastDiscoveryManagerTest {
     fun actionConnectToStream_addAuracastSource() {
         manager.start()
 
-        val receiverCaptor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), anyInt())
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val actionReceiver = receiverCaptor.allValues[1]
 
-        val callbackCaptor = ArgumentCaptor.forClass(BassClientScanCallback::class.java)
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
 
-        val scanCallback = callbackCaptor.value
+        val scanCallback = callbackCaptor.firstValue
 
         // Setup mock source found
         val mockDevice = mock<BluetoothDevice>()
         val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
-        org.mockito.kotlin.doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(42).whenever(mockMetadata).broadcastId
         scanCallback.onSourceFound(mockDevice, mockMetadata)
 
         // Populate cachedMetadata directly as handler.post in onSourceFound doesn't run in unit
@@ -157,7 +152,7 @@ class AuracastDiscoveryManagerTest {
 
         actionReceiver.onReceive(mockContext, intent)
 
-        verify(mockBassClientService).addAuracastSource(eq(mockMetadata), eq(null))
+        verify(mockBassClientService).addAuracastSource(mockMetadata, null)
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
     }
@@ -166,8 +161,8 @@ class AuracastDiscoveryManagerTest {
     fun actionNotificationTappedConnectDevice_launchesBluetoothSettings() {
         manager.start()
 
-        val receiverCaptor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), anyInt())
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val actionReceiver = receiverCaptor.allValues[1]
 
@@ -178,21 +173,21 @@ class AuracastDiscoveryManagerTest {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = ArgumentCaptor.forClass(Intent::class.java)
+        val launchIntentCaptor = argumentCaptor<Intent>()
         verify(mockContext).startActivity(launchIntentCaptor.capture())
 
-        val launchIntent = launchIntentCaptor.value
+        val launchIntent = launchIntentCaptor.firstValue
         assertThat(launchIntent.action)
             .isEqualTo(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-        assertThat(launchIntent.`package`).isEqualTo("com.android.settings")
+        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
     }
 
     @Test
     fun actionNotificationTappedSettings_launchesSettings() {
         manager.start()
 
-        val receiverCaptor = ArgumentCaptor.forClass(BroadcastReceiver::class.java)
-        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), anyInt())
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val actionReceiver = receiverCaptor.allValues[1]
 
@@ -203,12 +198,11 @@ class AuracastDiscoveryManagerTest {
         verify(mockNotificationManager).cancel(AuracastUtils.NOTIFICATION_ID)
         verify(mockBassClientService).stopSearchingForSources()
 
-        val launchIntentCaptor = ArgumentCaptor.forClass(Intent::class.java)
+        val launchIntentCaptor = argumentCaptor<Intent>()
         verify(mockContext).startActivity(launchIntentCaptor.capture())
 
-        val launchIntent = launchIntentCaptor.value
-        assertThat(launchIntent.action)
-            .isEqualTo("android.settings.BLUETOOTH_AUDIO_STREAMS_SETTINGS")
-        assertThat(launchIntent.`package`).isEqualTo("com.android.settings")
+        val launchIntent = launchIntentCaptor.firstValue
+        assertThat(launchIntent.action).isEqualTo(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
+        assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
     }
 }

@@ -33,6 +33,7 @@ import android.util.Log
 import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
+import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -430,31 +431,34 @@ class AuracastDiscoveryManager(
 
     companion object {
         private const val TAG = "AuracastDiscoveryManager"
-        private const val ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS =
+        @VisibleForTesting
+        const val ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS =
             "android.settings.BLUETOOTH_AUDIO_STREAMS_SETTINGS"
-        private const val SETTINGS_PACKAGE = "com.android.settings"
+        @VisibleForTesting const val SETTINGS_PACKAGE = "com.android.settings"
 
-        const val RESULT_TYPE_FOUND = 0
-        const val RESULT_TYPE_UPDATED = 1
-        const val RESULT_TYPE_LOST = 2
-
+        @VisibleForTesting
         const val ACTION_CONNECT_TO_STREAM =
             "com.android.bluetooth.auracast.action.CONNECT_TO_STREAM"
+        @VisibleForTesting
         const val ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE =
             "com.android.bluetooth.auracast.action.NOTIFICATION_TAPPED_CONNECT_DEVICE"
+        @VisibleForTesting
         const val ACTION_NOTIFICATION_TAPPED_SETTINGS =
             "com.android.bluetooth.auracast.action.NOTIFICATION_TAPPED_SETTINGS"
-        const val EXTRA_BROADCAST_ID = "extra_broadcast_id"
+        @VisibleForTesting const val EXTRA_BROADCAST_ID = "extra_broadcast_id"
 
         private val NOTIFICATION_DELAY = 10.seconds
 
-        private fun actionToString(resultType: Int): String {
-            return when (resultType) {
+        private const val RESULT_TYPE_FOUND = 0
+        private const val RESULT_TYPE_UPDATED = 1
+        private const val RESULT_TYPE_LOST = 2
+
+        private fun actionToString(resultType: Int) =
+            when (resultType) {
                 RESULT_TYPE_FOUND -> "FOUND"
                 RESULT_TYPE_UPDATED -> "UPDATED"
                 RESULT_TYPE_LOST -> "LOST"
-                else -> "UNKNOWN"
+                else -> "UNKNOWN($resultType)"
             }
-        }
     }
 }
