@@ -43,14 +43,17 @@ import kotlin.time.Duration.Companion.seconds
  * on system events like screen unlock. It also listens for scan results from BassClientService and
  * creates notifications when appropriate.
  */
-class AuracastDiscoveryManager(
+class AuracastDiscoveryManager
+@JvmOverloads
+constructor(
     private val context: Context,
     private val bassClientService: BassClientService,
+    looper: Looper? = null,
 ) {
     private var isStarted = false
     private var isScanRequested = false
     private val cachedMetadata = HashMap<Int, BluetoothLeBroadcastMetadata>()
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler = Handler(looper ?: Looper.getMainLooper())
     private var notificationRunnable: Runnable? = null
 
     private val actionReceiver: BroadcastReceiver =

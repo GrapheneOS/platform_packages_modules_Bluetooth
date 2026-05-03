@@ -25,6 +25,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.TestLooper
 import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS
 import com.android.bluetooth.auracast.AuracastDiscoveryManager.Companion.SETTINGS_PACKAGE
 import com.android.bluetooth.bass_client.BassClientService
@@ -55,6 +56,7 @@ class AuracastDiscoveryManagerTest {
     @Mock private lateinit var mockContext: Context
     @Mock private lateinit var mockNotificationManager: NotificationManager
 
+    private lateinit var looper: TestLooper
     private lateinit var manager: AuracastDiscoveryManager
 
     @Before
@@ -63,7 +65,8 @@ class AuracastDiscoveryManagerTest {
         doReturn("com.android.bluetooth").whenever(mockContext).packageName
         doReturn("MockString").whenever(mockContext).getString(any<Int>())
 
-        manager = AuracastDiscoveryManager(mockContext, mockBassClientService)
+        looper = TestLooper()
+        manager = AuracastDiscoveryManager(mockContext, mockBassClientService, looper.looper)
     }
 
     @After
@@ -137,14 +140,7 @@ class AuracastDiscoveryManagerTest {
         doReturn(42).whenever(mockMetadata).broadcastId
         scanCallback.onSourceFound(mockDevice, mockMetadata)
 
-        // Populate cachedMetadata directly as handler.post in onSourceFound doesn't run in unit
-        // test
-        val cachedMetadataField =
-            AuracastDiscoveryManager::class.java.getDeclaredField("cachedMetadata")
-        cachedMetadataField.isAccessible = true
-        val cachedMetadata =
-            cachedMetadataField.get(manager) as HashMap<Int, BluetoothLeBroadcastMetadata>
-        cachedMetadata[42] = mockMetadata
+        assertThat(looper.dispatchAll()).isEqualTo(1)
 
         // Connect action
         val intent = Intent(AuracastDiscoveryManager.ACTION_CONNECT_TO_STREAM)
