@@ -1244,7 +1244,10 @@ constructor(
     fun post(block: ScanController.() -> Unit) {
         enforceThreadIsNotUsed()
 
-        if (!isAvailable) return
+        if (!isAvailable) {
+            Log.w(TAG, "post() called while ScanController is unavailable")
+            return
+        }
 
         val posted = handler.post {
             if (isAvailable) {
