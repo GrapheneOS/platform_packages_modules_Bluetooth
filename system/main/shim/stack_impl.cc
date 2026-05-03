@@ -306,6 +306,7 @@ os::Handler* StackImpl::GetHandler() {
 void StackImpl::Dump(int fd, std::promise<void> promise) const {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (is_running_ && fd >= 0) {
+    log::debug("Posted dump tasks to the stack handler");
     stack_handler_->Call(
             [](int fd, std::promise<void> promise) {
               bluetooth::shim::GetController()->Dump(fd);
@@ -318,6 +319,7 @@ void StackImpl::Dump(int fd, std::promise<void> promise) const {
             },
             fd, std::move(promise));
   } else {
+    log::debug("Stack is not running, not dumping, fulfilling promise immediately");
     promise.set_value();
   }
 }

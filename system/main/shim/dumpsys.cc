@@ -29,6 +29,7 @@
 namespace {
 
 constexpr char kModuleName[] = "shim::legacy::dumpsys";
+constexpr std::chrono::milliseconds kDumpsysTimeout = std::chrono::milliseconds(10000);  // 10s
 static std::unordered_map<const void*, bluetooth::shim::DumpsysFunction> dumpsys_functions_;
 
 }  // namespace
@@ -59,6 +60,10 @@ void bluetooth::shim::Dump(int fd) {
   bluetooth::shim::Stack::GetInstance()->Dump(fd, std::move(promise));
 
   log::info("Waiting for the dump to complete");
-  future.wait();
+  // wait for only up to 10s for the dump to complete
+  if (future.wait_for(kDumpsysTimeout) != std::future_status::ready) {
+    log::error("Waited for {}ms, but the dump did not complete in time", kDumpsysTimeout.count());
+    return;
+  }
   log::info("Dump completed");
 }
