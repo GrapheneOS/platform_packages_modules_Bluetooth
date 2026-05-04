@@ -25,6 +25,7 @@ import static java.util.Objects.requireNonNull;
 
 import android.annotation.BroadcastBehavior;
 import android.annotation.CallbackExecutor;
+import android.annotation.CheckResult;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
@@ -2261,6 +2262,46 @@ public final class BluetoothDevice implements Parcelable, Attributable {
         if (DBG) log("disconnect()");
         return callServiceIfEnabled(
                 s -> s.disconnectAllEnabledProfiles(this, mAttributionSource),
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
+    }
+
+    /**
+     * Disconnects ACL links for this device.
+     *
+     * <p>If {@code transport} is {@link #TRANSPORT_AUTO}, it disconnects all ACL links for the
+     * device. Otherwise, it disconnects the ACL link for the specified transport.
+     *
+     * <p>Disconnection is asynchronous, so apps should listen to {@link #ACTION_ACL_DISCONNECTED}
+     * to verify whether disconnection was successful.
+     *
+     * <p>This method requires the calling app to have the {@link
+     * android.Manifest.permission#BLUETOOTH_CONNECT} permission. Additionally, an app must either
+     * have {@link android.Manifest.permission#BLUETOOTH_PRIVILEGED} or have a Companion Device
+     * Manager association with this device (see {@link
+     * android.companion.CompanionDeviceManager#associate(AssociationRequest,
+     * android.companion.CompanionDeviceManager.Callback, Handler)}).
+     *
+     * @param transport the transport to disconnect (e.g. {@link #TRANSPORT_AUTO}, {@link
+     *     #TRANSPORT_BREDR}, {@link #TRANSPORT_LE})
+     * @return {@link BluetoothStatusCodes#SUCCESS} upon successful setting, otherwise an error
+     *     code.
+     * @throws IllegalArgumentException if the transport is invalid
+     */
+    @CheckResult
+    @FlaggedApi(Flags.FLAG_ADD_FORCE_DISCONNECT_API)
+    @RequiresBluetoothConnectPermission
+    @RequiresPermission(
+            allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
+            conditional = true)
+    public @ConnectionReturnValues int disconnectAcl(@Transport int transport) {
+        if (DBG) log("disconnectAcl(transport=" + transport + ")");
+        if (transport != TRANSPORT_AUTO
+                && transport != TRANSPORT_BREDR
+                && transport != TRANSPORT_LE) {
+            throw new IllegalArgumentException("Invalid transport value: " + transport);
+        }
+        return callServiceIfEnabled(
+                s -> s.disconnectAcl(this, transport, mAttributionSource),
                 BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
     }
 

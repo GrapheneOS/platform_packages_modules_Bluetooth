@@ -10,3 +10,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "add_force_disconnect_api"
+    namespace: "bluetooth"
+    description: "Adds a new API to BluetoothDevice to force ACL disconnection"
+    bug: "509417232"
+    is_exported: true
+}

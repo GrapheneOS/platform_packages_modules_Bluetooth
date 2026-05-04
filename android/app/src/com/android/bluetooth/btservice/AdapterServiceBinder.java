@@ -712,16 +712,16 @@ class AdapterServiceBinder extends IBluetooth.Stub {
     }
 
     @Override
-    public int disconnectAllAcl(BluetoothDevice device, AttributionSource source) {
+    public int disconnectAcl(BluetoothDevice device, int transport, AttributionSource source) {
         requireNonNull(device);
         AdapterService service = getService();
         if (service == null) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;
         }
-        if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "disconnectAllAcl")) {
+        if (!callerIsSystemOrActiveOrManagedUser(service, TAG, "disconnectAcl")) {
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED;
         }
-        if (!enforceConnectForDataDelivery(service, source, TAG, "disconnectAllAcl")) {
+        if (!enforceConnectForDataDelivery(service, source, TAG, "disconnectAcl")) {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
@@ -734,11 +734,16 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         Log.i(
                 TAG,
-                ("disconnectAllAcl: device=" + device + ", from " + getUidPidString())
+                ("disconnectAcl: device="
+                                + device
+                                + ", transport="
+                                + transport
+                                + ", from "
+                                + getUidPidString())
                         + (" packageName:" + source.getPackageName()));
 
-        return service.disconnectAllAcl(
-                device, BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST);
+        return service.disconnectAcl(
+                device, transport, BluetoothStatusCodes.ERROR_DISCONNECT_REASON_USER_REQUEST);
     }
 
     @Override

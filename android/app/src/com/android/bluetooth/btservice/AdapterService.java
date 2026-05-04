@@ -26,7 +26,6 @@ import static android.bluetooth.BluetoothAdapter.nameForState;
 import static android.bluetooth.BluetoothDevice.BATTERY_LEVEL_UNKNOWN;
 import static android.bluetooth.BluetoothDevice.BOND_BONDED;
 import static android.bluetooth.BluetoothDevice.BOND_BONDING;
-import static android.bluetooth.BluetoothDevice.TRANSPORT_AUTO;
 import static android.bluetooth.BluetoothDevice.TRANSPORT_LE;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_ALLOWED;
 import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
@@ -3863,14 +3862,15 @@ public class AdapterService extends Service {
      * Disconnects all ACL connections between the local and remote device
      *
      * @param device is the remote device with which to disconnect
+     * @param transport the transport to disconnect
      * @param reason is the reason for the disconnection
      * @return SUCCESS if successful, ERROR_UNKNOWN otherwise
      */
-    public int disconnectAllAcl(BluetoothDevice device, int reason) {
+    public int disconnectAcl(BluetoothDevice device, int transport, int reason) {
         if (reason != BluetoothStatusCodes.SUCCESS) {
             setDeviceDisconnectReason(device, reason);
         }
-        return mNativeInterface.disconnectAcl(device, TRANSPORT_AUTO)
+        return mNativeInterface.disconnectAcl(device, transport)
                 ? BluetoothStatusCodes.SUCCESS
                 : BluetoothStatusCodes.ERROR_UNKNOWN;
     }
