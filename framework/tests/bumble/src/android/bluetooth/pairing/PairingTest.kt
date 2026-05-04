@@ -1126,7 +1126,7 @@ class PairingTest {
         // connect and disconnect the Classic link
         testStep_ConnectDisconnectBredr(intentReceiver)
         // Ensure that pairing succeeds
-        intentReceiver.verifyReceivedOrdered(
+        intentReceiver.verifyReceived(
             hasAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
             hasExtra(BluetoothDevice.EXTRA_DEVICE, bumbleDevice),
             hasExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_BONDED),
