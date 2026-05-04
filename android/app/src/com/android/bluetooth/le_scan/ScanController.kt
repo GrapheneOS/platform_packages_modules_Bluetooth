@@ -439,11 +439,9 @@ constructor(
                     SystemClock.elapsedRealtimeNanos(),
                 )
 
-            if (client.hasDisavowedLocation) {
-                if (locationDenylistPredicate.test(result)) {
-                    locationDenyList.add(client)
-                    continue
-                }
+            if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
+                locationDenyList.add(client)
+                continue
             }
 
             var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
@@ -790,10 +788,11 @@ constructor(
 
         val device = adapterService.getRemoteDevice(address, trackingInfo.addressType)
         val advertiserState = trackingInfo.advState
-        val result =
+        val scanRecord = ScanRecord.parseFromBytes(trackingInfo.getResult())
+        var result =
             ScanResult(
                 device,
-                ScanRecord.parseFromBytes(trackingInfo.getResult()),
+                scanRecord,
                 trackingInfo.rssiValue,
                 SystemClock.elapsedRealtimeNanos(),
             )
@@ -802,6 +801,39 @@ constructor(
             if (client.scannerId != scannerId) {
                 continue
             }
+
+            // TODO(b/509370007): Extract these to code-reuse here and in #onScanResultInternal
+            if (Flags.enforceLocationPermissionsForTrackAdv()) {
+                if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
+                    Log.i(TAG, "onTrackAdvFoundLost(): Location deny list for $client; Skip")
+                    continue
+                }
+
+                var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
+                if (!hasPermission) {
+                    for (associatedDevice in client.associatedDevices) {
+                        if (associatedDevice.equals(address, ignoreCase = true)) {
+                            hasPermission = true
+                            break
+                        }
+                    }
+                }
+
+                if (!hasPermission && client.isEligibleForSanitizedExposureNotification) {
+                    val sanitized =
+                        ScanUtil.getSanitizedExposureNotification(scanRecord, result.rssi)
+                    if (sanitized != null) {
+                        hasPermission = true
+                        result = sanitized
+                    }
+                }
+
+                if (!hasPermission) {
+                    Log.v(TAG, "onTrackAdvFoundLost(): No permission for $client; Skip")
+                    continue
+                }
+            }
+            // TODO(b/509370007): Extract end of duplicated section
 
             val settings = client.settings
             if (
