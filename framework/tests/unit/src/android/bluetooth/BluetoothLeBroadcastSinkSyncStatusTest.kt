@@ -39,13 +39,13 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
                 BROADCAST_ID,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
             )
 
         assertThat(syncStatus.broadcastId).isEqualTo(BROADCAST_ID)
         assertThat(syncStatus.paSyncState).isEqualTo(PA_STATE_SYNCED)
         assertThat(syncStatus.bigSyncState).isEqualTo(BIG_STATE_SYNCED)
-        assertThat(syncStatus.bisSyncStates).isEqualTo(BIS_SYNC_STATES)
+        assertThat(syncStatus.channelSyncStates).isEqualTo(CHANNEL_SYNC_STATES)
     }
 
     @Test
@@ -56,7 +56,7 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
                 BROADCAST_ID,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
             )
 
         val innerParcel = state.parcel
@@ -87,7 +87,7 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
             assertThat(unparceledSyncStatus.broadcastId).isEqualTo(BROADCAST_ID)
             assertThat(unparceledSyncStatus.paSyncState).isEqualTo(PA_STATE_SYNCED)
             assertThat(unparceledSyncStatus.bigSyncState).isEqualTo(BIG_STATE_SYNCED)
-            assertThat(unparceledSyncStatus.bisSyncStates).isEqualTo(BIS_SYNC_STATES)
+            assertThat(unparceledSyncStatus.channelSyncStates).isEqualTo(CHANNEL_SYNC_STATES)
         } finally {
             parcel.recycle()
         }
@@ -119,30 +119,59 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
                 BROADCAST_ID,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
             )
         val syncStatus2 =
             BluetoothLeBroadcastSinkSyncStatus(
                 BROADCAST_ID,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
             )
-        val syncStatusDifferent =
+        val syncStatusDifferentBroadcastId =
             BluetoothLeBroadcastSinkSyncStatus(
                 newBroadcastId,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
+            )
+
+        val syncStatusDifferentPaSyncState =
+            BluetoothLeBroadcastSinkSyncStatus(
+                BROADCAST_ID,
+                BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCING,
+                BIG_STATE_SYNCED,
+                CHANNEL_SYNC_STATES,
+            )
+        val syncStatusDifferentBigSyncState =
+            BluetoothLeBroadcastSinkSyncStatus(
+                BROADCAST_ID,
+                PA_STATE_SYNCED,
+                BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_SYNCING,
+                CHANNEL_SYNC_STATES,
+            )
+        val syncStatusDifferentChannelSyncStates =
+            BluetoothLeBroadcastSinkSyncStatus(
+                BROADCAST_ID,
+                PA_STATE_SYNCED,
+                BIG_STATE_SYNCED,
+                0x1L,
             )
 
         // Test equals
         assertThat(syncStatus1).isEqualTo(syncStatus2)
-        assertThat(syncStatus1).isNotEqualTo(syncStatusDifferent)
+        assertThat(syncStatus1).isNotEqualTo(syncStatusDifferentBroadcastId)
+        assertThat(syncStatus1).isNotEqualTo(syncStatusDifferentPaSyncState)
+        assertThat(syncStatus1).isNotEqualTo(syncStatusDifferentBigSyncState)
+        assertThat(syncStatus1).isNotEqualTo(syncStatusDifferentChannelSyncStates)
 
         // Test hashCode
         assertThat(syncStatus1.hashCode()).isEqualTo(syncStatus2.hashCode())
-        assertThat(syncStatus1.hashCode()).isNotEqualTo(syncStatusDifferent.hashCode())
+        assertThat(syncStatus1.hashCode()).isNotEqualTo(syncStatusDifferentBroadcastId.hashCode())
+        assertThat(syncStatus1.hashCode()).isNotEqualTo(syncStatusDifferentPaSyncState.hashCode())
+        assertThat(syncStatus1.hashCode()).isNotEqualTo(syncStatusDifferentBigSyncState.hashCode())
+        assertThat(syncStatus1.hashCode())
+            .isNotEqualTo(syncStatusDifferentChannelSyncStates.hashCode())
     }
 
     @Test
@@ -153,14 +182,14 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
                 BROADCAST_ID,
                 PA_STATE_SYNCED,
                 BIG_STATE_SYNCED,
-                BIS_SYNC_STATES,
+                CHANNEL_SYNC_STATES,
             )
         val syncStatusString = syncStatus.toString()
 
         assertThat(syncStatusString).contains(BROADCAST_ID.toString())
         assertThat(syncStatusString).contains(PA_STATE_SYNCED.toString())
         assertThat(syncStatusString).contains(BIG_STATE_SYNCED.toString())
-        assertThat(syncStatusString).contains(BIS_SYNC_STATES.contentToString())
+        assertThat(syncStatusString).contains(CHANNEL_SYNC_STATES.toString())
     }
 
     @Test
@@ -181,6 +210,6 @@ class BluetoothLeBroadcastSinkSyncStatusTest {
         const val BROADCAST_ID = 12345
         const val PA_STATE_SYNCED = BluetoothLeBroadcastSinkSyncStatus.SINK_PA_STATE_SYNCED
         const val BIG_STATE_SYNCED = BluetoothLeBroadcastSinkSyncStatus.SINK_BIG_STATE_SYNCED
-        val BIS_SYNC_STATES = longArrayOf(1L, 0L, 1L)
+        val CHANNEL_SYNC_STATES = 0b111L
     }
 }

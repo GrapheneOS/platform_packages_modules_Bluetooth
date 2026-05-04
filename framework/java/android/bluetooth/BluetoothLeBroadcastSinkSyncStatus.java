@@ -23,15 +23,12 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
-import static java.util.Objects.requireNonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
 import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -42,6 +39,7 @@ import java.util.Objects;
  * currently active.
  */
 @Hide
+@SystemApi
 @FlaggedApi(Flags.FLAG_LEAUDIO_BROADCAST_SINK_FEATURE)
 public final class BluetoothLeBroadcastSinkSyncStatus {
 
@@ -53,15 +51,16 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
      * @param broadcastId The broadcast ID of the source.
      * @param paSyncState The PA sync state for the broadcast source.
      * @param bigSyncState The BIG sync state for the broadcast source.
-     * @param bisSyncStates A list of bitfields representing the synchronization state of each BIS.
+     * @param channelSyncStates A bitfield representing the synchronization state of each BIS. See
+     *     {@link #getChannelSyncStates()} for the format of this bitfield.
      */
     @Hide
     public BluetoothLeBroadcastSinkSyncStatus(
             int broadcastId,
             @PaSyncState int paSyncState,
             @BigSyncState int bigSyncState,
-            @NonNull long[] bisSyncStates) {
-        mParcel = new InnerParcel(broadcastId, paSyncState, bigSyncState, bisSyncStates);
+            long channelSyncStates) {
+        mParcel = new InnerParcel(broadcastId, paSyncState, bigSyncState, channelSyncStates);
     }
 
     /**
@@ -122,6 +121,7 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
     public static final int SINK_PA_STATE_SYNCED = 2;
 
     /** The overall BIG state of the Broadcast Sink for a given source. */
+    @Hide
     @IntDef(
             prefix = "SINK_BIG_STATE_",
             value = {
@@ -156,7 +156,6 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
      *
      * @return the broadcast ID of the source
      */
-    @Hide
     @RequiresNoPermission
     public int getBroadcastId() {
         return mParcel.mBroadcastId;
@@ -167,7 +166,6 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
      *
      * @return the PA sync state
      */
-    @Hide
     @RequiresNoPermission
     public @PaSyncState int getPaSyncState() {
         return mParcel.mPaSyncState;
@@ -178,22 +176,22 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
      *
      * @return the BIG sync state
      */
-    @Hide
     @RequiresNoPermission
     public @BigSyncState int getBigSyncState() {
         return mParcel.mBigSyncState;
     }
 
     /**
-     * Get a list of bitfields representing the synchronization state of each BIS. value 0 means the
-     * BIS is not synchronized. value 1 means the BIS is synchronized.
+     * This is a bitfield where Bit 0-30 represents the sync state of BIS_index[1-31] in the
+     * broadcast. Channel index stands for the BIS index in the Bluetooth Core Specification.
      *
-     * @return a list of BIS synchronization states
+     * <p>For example, if the long value is 0b111, then BIS_index 1, 2, and 3 are synchronized.
+     *
+     * @return a bitfield representing the synchronization state of each BIS.
      */
-    @Hide
     @RequiresNoPermission
-    public @NonNull long[] getBisSyncStates() {
-        return mParcel.mBisSyncStates.clone();
+    public long getChannelSyncStates() {
+        return mParcel.mChannelSyncStates;
     }
 
     @Override
@@ -206,7 +204,7 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
 
     @Override
     public int hashCode() {
-        return Objects.hash(mParcel);
+        return mParcel.hashCode();
     }
 
     /**
@@ -223,26 +221,27 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
                 + getPaSyncState()
                 + ", mBigSyncState="
                 + getBigSyncState()
-                + ", mBisSyncStates="
-                + Arrays.toString(getBisSyncStates())
+                + ", mChannelSyncStates="
+                + getChannelSyncStates()
                 + '}';
     }
 
+    @Hide
     public static final class InnerParcel implements Parcelable {
         private final int mBroadcastId;
         private final @PaSyncState int mPaSyncState;
         private final @BigSyncState int mBigSyncState;
-        private final long[] mBisSyncStates;
+        private final long mChannelSyncStates;
 
         InnerParcel(
                 int broadcastId,
                 @PaSyncState int paSyncState,
                 @BigSyncState int bigSyncState,
-                @NonNull long[] bisSyncStates) {
+                long channelSyncStates) {
             mBroadcastId = broadcastId;
             mPaSyncState = paSyncState;
             mBigSyncState = bigSyncState;
-            mBisSyncStates = bisSyncStates;
+            mChannelSyncStates = channelSyncStates;
         }
 
         @Override
@@ -253,20 +252,19 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
             return mBroadcastId == that.mBroadcastId
                     && mPaSyncState == that.mPaSyncState
                     && mBigSyncState == that.mBigSyncState
-                    && Arrays.equals(mBisSyncStates, that.mBisSyncStates);
+                    && mChannelSyncStates == that.mChannelSyncStates;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(
-                    mBroadcastId, mPaSyncState, mBigSyncState, Arrays.hashCode(mBisSyncStates));
+            return Objects.hash(mBroadcastId, mPaSyncState, mBigSyncState, mChannelSyncStates);
         }
 
         private InnerParcel(Parcel in) {
             mBroadcastId = in.readInt();
             mPaSyncState = in.readInt();
             mBigSyncState = in.readInt();
-            mBisSyncStates = requireNonNull(in.createLongArray());
+            mChannelSyncStates = in.readLong();
         }
 
         @Override
@@ -279,7 +277,7 @@ public final class BluetoothLeBroadcastSinkSyncStatus {
             out.writeInt(mBroadcastId);
             out.writeInt(mPaSyncState);
             out.writeInt(mBigSyncState);
-            out.writeLongArray(mBisSyncStates);
+            out.writeLong(mChannelSyncStates);
         }
 
         /** {@link Parcelable.Creator} interface implementation. */

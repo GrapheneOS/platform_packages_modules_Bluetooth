@@ -839,6 +839,21 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setPublicBroadcastMetadata(@Nullable android.bluetooth.BluetoothLeAudioContentMetadata);
   }
 
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public final class BluetoothLeBroadcastSinkSyncStatus {
+    method public int getBigSyncState();
+    method public int getBroadcastId();
+    method public long getChannelSyncStates();
+    method public int getPaSyncState();
+    field public static final int SINK_BIG_STATE_IDLE = 0; // 0x0
+    field public static final int SINK_BIG_STATE_LEAVING = 3; // 0x3
+    field public static final int SINK_BIG_STATE_SYNCED = 2; // 0x2
+    field public static final int SINK_BIG_STATE_SYNCING = 1; // 0x1
+    field public static final int SINK_BIG_STATE_UPDATING = 4; // 0x4
+    field public static final int SINK_PA_STATE_IDLE = 0; // 0x0
+    field public static final int SINK_PA_STATE_SYNCED = 2; // 0x2
+    field public static final int SINK_PA_STATE_SYNCING = 1; // 0x1
+  }
+
   public final class BluetoothLeBroadcastSubgroup implements android.os.Parcelable {
     method public int describeContents();
     method @NonNull public java.util.List<android.bluetooth.BluetoothLeBroadcastChannel> getChannels();
