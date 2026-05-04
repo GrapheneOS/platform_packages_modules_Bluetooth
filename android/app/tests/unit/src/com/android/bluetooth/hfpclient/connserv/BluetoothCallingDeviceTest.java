@@ -28,7 +28,6 @@ import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
-import android.content.res.Resources;
 import android.net.Uri;
 import android.telecom.PhoneAccount;
 import android.telecom.TelecomManager;
@@ -61,7 +60,6 @@ public class BluetoothCallingDeviceTest {
     @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientServiceInterface mMockServiceInterface;
     @Mock private Context mApplicationContext;
-    @Mock private Resources mResources;
 
     private static final String TEST_NUMBER = "000-111-2222";
     private static final String KEY_SCO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
@@ -74,14 +72,8 @@ public class BluetoothCallingDeviceTest {
     @Before
     public void setUp() {
         // HfpClientConnectionService.createAccount is static and can't be mocked, so the
-        // application context and resources must be mocked to avoid NPE when creating an
-        // BluetoothCallingDevice for testing.
-        doReturn(true)
-                .when(mResources)
-                .getBoolean(
-                        com.android.bluetooth.R.bool
-                                .hfp_client_connection_service_support_emergency_call);
-        doReturn(mResources).when(mApplicationContext).getResources();
+        // application context must be mocked to avoid NPE when creating a BluetoothCallingDevice
+        // for testing.
         doReturn(mApplicationContext).when(mConnServ).getApplicationContext();
         doReturn(TEST_PACKAGE).when(mConnServ).getPackageName();
 
