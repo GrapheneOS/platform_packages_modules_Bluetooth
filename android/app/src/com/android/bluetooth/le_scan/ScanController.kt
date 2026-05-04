@@ -777,9 +777,9 @@ constructor(
         val address = trackingInfo.address
         Log.d(
             TAG,
-            "onTrackAdvFoundLost(): $scannerId, address=$address" +
-                ", addressType=${trackingInfo.addressType}" +
-                ", adv_state=${trackingInfo.advState}",
+            "onTrackAdvFoundLost(): $scannerId" +
+                ", address=${BluetoothUtils.toAnonymizedAddress(address)}" +
+                ", addressType=${trackingInfo.addressType}, advState=${trackingInfo.advState}",
         )
 
         val app = scannerMap.findApp(scannerId)
