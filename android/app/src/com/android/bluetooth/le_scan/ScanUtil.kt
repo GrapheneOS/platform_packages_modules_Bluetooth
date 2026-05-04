@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_scan
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothUtils
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanRecord
@@ -491,7 +492,7 @@ object ScanUtil {
 
     fun ScanFilter.toStringWithoutNullParam() = buildString {
         append("Filter: [")
-        deviceName?.let { append(" DeviceName=").append(it) }
+        deviceName?.let { append(" DeviceName=").append(BluetoothUtils.toAnonymizedAddress(it)) }
         deviceAddress?.let { append(" DeviceAddress=").append(it) }
         serviceUuid?.let { append(" ServiceUuid=").append(it) }
         serviceUuidMask?.let { append(" ServiceUuidMask=").append(it) }
