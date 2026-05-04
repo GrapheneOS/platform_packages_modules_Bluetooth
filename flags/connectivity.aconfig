@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "fix_no_acl_disconnected_intent"
-    namespace: "bluetooth"
-    description: "Fix ACTION_ACL_DISCONNECTED will not broadcast when calling disconnect() with active RFCOMM/GATT"
-    bug: "465064128"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "skip_auto_connect_for_iop_devices"
     namespace: "bluetooth"
     description: "Skip auto connect for devices that match the IOP disable auto connect list"

@@ -2247,15 +2247,9 @@ public final class BluetoothDevice implements Parcelable, Attributable {
             conditional = true)
     public @ConnectionReturnValues int disconnect() {
         if (DBG) log("disconnect()");
-        if (Flags.fixNoAclDisconnectedIntent()) {
-            return callServiceIfEnabled(
-                    s -> s.disconnectAllAcl(this, mAttributionSource),
-                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
-        } else {
-            return callServiceIfEnabled(
-                    s -> s.disconnectAllEnabledProfiles(this, mAttributionSource),
-                    BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
-        }
+        return callServiceIfEnabled(
+                s -> s.disconnectAllEnabledProfiles(this, mAttributionSource),
+                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED);
     }
 
     /**
