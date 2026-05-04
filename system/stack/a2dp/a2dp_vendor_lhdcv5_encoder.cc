@@ -583,10 +583,10 @@ void a2dp_vendor_lhdcv5_feeding_flush(void) {
 
 // tA2DP_ENCODER_INTERFACE::(get_encoder_interval_ms)
 uint64_t a2dp_vendor_lhdcv5_get_encoder_interval_ms(void) {
-  log::debug("A2DP_LHDC_ENCODER_INTERVAL_MS {}",
-             a2dp_lhdc_encoder_cb.lhdc_encoder_params.isLLEnabled
-                     ? A2DP_LHDC_ENCODER_SHORT_INTERVAL_MS
-                     : A2DP_LHDC_ENCODER_INTERVAL_MS);
+  log::verbose("A2DP_LHDC_ENCODER_INTERVAL_MS {}",
+               a2dp_lhdc_encoder_cb.lhdc_encoder_params.isLLEnabled
+                       ? A2DP_LHDC_ENCODER_SHORT_INTERVAL_MS
+                       : A2DP_LHDC_ENCODER_INTERVAL_MS);
 
   if (a2dp_lhdc_encoder_cb.lhdc_encoder_params.isLLEnabled) {
     return A2DP_LHDC_ENCODER_SHORT_INTERVAL_MS;
@@ -603,7 +603,7 @@ void a2dp_vendor_lhdcv5_send_frames(uint64_t timestamp_us) {
   uint8_t nb_iterations = 0;
 
   a2dp_lhdcv5_get_num_frame_iteration(&nb_iterations, &nb_frame, timestamp_us);
-  log::debug("Sending {} frames per iteration, {} iterations", nb_frame, nb_iterations);
+  log::verbose("Sending {} frames per iteration, {} iterations", nb_frame, nb_iterations);
 
   if (nb_frame == 0) {
     return;
@@ -629,7 +629,7 @@ static void a2dp_lhdcv5_get_num_frame_iteration(uint8_t* num_of_iterations, uint
 
   lib_ret = lhdcv5BT_get_block_Size(a2dp_lhdc_encoder_cb.lhdc_handle, &samples_per_frame);
   if (lib_ret != LHDC_FRET_SUCCESS) {
-    log::debug("get block size error {}", lib_ret);
+    log::verbose("get block size error {}", lib_ret);
     return;
   }
 
@@ -654,8 +654,8 @@ static void a2dp_lhdcv5_get_num_frame_iteration(uint8_t* num_of_iterations, uint
   a2dp_lhdc_encoder_cb.lhdc_feeding_state.counter -= result * pcm_bytes_per_frame;
   nof = result;
 
-  log::debug("samples_per_frame={} pcm_bytes_per_frame={} nb_frame={}", samples_per_frame,
-             pcm_bytes_per_frame, nof);
+  log::verbose("samples_per_frame={} pcm_bytes_per_frame={} nb_frame={}", samples_per_frame,
+               pcm_bytes_per_frame, nof);
 
   *num_of_frames = nof;
   *num_of_iterations = noi;
@@ -740,7 +740,7 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
         a2dp_lhdc_encoder_cb.bytes_read += temp_bytes_read;
         packet = (uint8_t*)(p_buf + 1) + p_buf->offset + p_buf->len;
 
-        log::debug("nb_frame({}) to encode...", nb_frame);
+        log::verbose("nb_frame({}) to encode...", nb_frame);
         // to encode
 
 #ifdef MCPS_FRAME_ENCODE
@@ -777,13 +777,13 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
 #endif
 #endif
 
-        log::debug("nb_frame({}) - written:{}, out_frames:{}", nb_frame, written, out_frames);
+        log::verbose("nb_frame({}) - written:{}, out_frames:{}", nb_frame, written, out_frames);
         p_buf->len += written;
         all_send_bytes += written;
         nb_frame--;
         written_frame += out_frames;  // added a frame to the buffer
       } else {
-        log::debug("nb_frame({}) - underflow", nb_frame);
+        log::verbose("nb_frame({}) - underflow", nb_frame);
         a2dp_lhdc_encoder_cb.lhdc_feeding_state.counter +=
                 nb_frame * samples_per_frame * a2dp_lhdc_encoder_cb.feeding_params.channel_count *
                 a2dp_lhdc_encoder_cb.feeding_params.bits_per_sample / 8;
@@ -802,18 +802,18 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
       p_buf->layer_specific |= (written_frame << A2DP_LHDC_HDR_NUM_SHIFT);
 
       *((uint32_t*)(p_buf + 1)) = a2dp_lhdc_encoder_cb.timestamp;
-      log::debug("Timestamp ({})", a2dp_lhdc_encoder_cb.timestamp);
+      log::verbose("Timestamp ({})", a2dp_lhdc_encoder_cb.timestamp);
 
       a2dp_lhdc_encoder_cb.timestamp += (written_frame * samples_per_frame);
 
       remain_nb_frame = nb_frame;
-      log::debug("nb_frame({}) - remain_nb_frame:{}", nb_frame + 1, remain_nb_frame);
+      log::verbose("nb_frame({}) - remain_nb_frame:{}", nb_frame + 1, remain_nb_frame);
 
       mtu_usage += ((float)p_buf->len) / max_mtu_len;
       mtu_usage_cnt++;
 
-      log::debug("Bytes read for pkt({})", a2dp_lhdc_encoder_cb.bytes_read);
-      log::debug("Output frames({}) encoded pkt len({})", written_frame, p_buf->len);
+      log::verbose("Bytes read for pkt({})", a2dp_lhdc_encoder_cb.bytes_read);
+      log::verbose("Output frames({}) encoded pkt len({})", written_frame, p_buf->len);
       bytes_read = a2dp_lhdc_encoder_cb.bytes_read;
       a2dp_lhdc_encoder_cb.bytes_read = 0;
 
@@ -821,7 +821,7 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
         return;
       }
     } else {
-      log::debug("free buffer len({})", p_buf->len);
+      log::verbose("free buffer len({})", p_buf->len);
       a2dp_lhdc_encoder_cb.stats.media_read_total_dropped_packets++;
       osi_free(p_buf);
     }
@@ -852,7 +852,7 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
        *  avgUsPerfrm:  so far, the average execution time(us) of each encoded frame
        *  avgMCPS:  so far, the average MCPS
        */
-      log::debug(
+      log::verbose(
               "[MCPS_STAT]: [cnt:{} time_now_ms({})-time_prev_ms({})=({}) %.2fs] [{} {} {} kbps] "
               "frmPerTheSec({}) avgFrmPerSec(%.2f) avgUsPerfrm:(%.2f)us, avgMCPS:(%.3f)",
               (uint32_t)mcpsStat_time_dur_cnt_lhdcv5, (uint32_t)time_now_ms, (uint32_t)time_prev_ms,
@@ -878,8 +878,8 @@ static void a2dp_lhdcV5_encode_frames(uint8_t nb_frame) {
     }
     mcpsStat_enc_frm_per_sec_lhdcv5 = mcpsStat_all_enc_frm_lhdcv5;
 #endif
-    log::debug("current data rate about {} kbps, packet usage %.2f%%", (all_send_bytes * 8) / 1000,
-               (mtu_usage * 100) / mtu_usage_cnt);
+    log::verbose("current data rate about {} kbps, packet usage %.2f%%",
+                 (all_send_bytes * 8) / 1000, (mtu_usage * 100) / mtu_usage_cnt);
     all_send_bytes = 0;
     mtu_usage_cnt = 0;
     mtu_usage = 0;
@@ -901,7 +901,7 @@ static bool a2dp_lhdcv5_read_feeding(uint8_t* read_buffer, uint32_t* bytes_read)
 
   int32_t lib_ret = lhdcv5BT_get_block_Size(a2dp_lhdc_encoder_cb.lhdc_handle, &samples_per_frame);
   if (lib_ret != LHDC_FRET_SUCCESS) {
-    log::debug("[lib_ret] lhdc_get_block_size error {}", lib_ret);
+    log::verbose("[lib_ret] lhdc_get_block_size error {}", lib_ret);
     return false;
   }
   read_size = samples_per_frame * bytes_per_sample;
@@ -911,12 +911,12 @@ static bool a2dp_lhdcv5_read_feeding(uint8_t* read_buffer, uint32_t* bytes_read)
 
   /* Read Data from UIPC channel */
   nb_byte_read = a2dp_lhdc_encoder_cb.read_callback(read_buffer, read_size);
-  log::debug("expected read bytes {}, actual read bytes {}", read_size, nb_byte_read);
+  log::verbose("expected read bytes {}, actual read bytes {}", read_size, nb_byte_read);
 
   // TODO: what to do if not alignment?
   if ((nb_byte_read % bytes_per_sample) != 0) {
-    log::debug("PCM data not alignment. The audio sample is shfit {} bytes!",
-               nb_byte_read % bytes_per_sample);
+    log::verbose("PCM data not alignment. The audio sample is shfit {} bytes!",
+                 nb_byte_read % bytes_per_sample);
   }
   a2dp_lhdc_encoder_cb.stats.media_read_total_actual_read_bytes += nb_byte_read;
 

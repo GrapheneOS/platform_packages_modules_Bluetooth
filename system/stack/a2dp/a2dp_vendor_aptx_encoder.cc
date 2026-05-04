@@ -267,8 +267,9 @@ static void aptx_update_framing_params(tAPTX_FRAMING_PARAMS* framing_params) {
     }
   }
 
-  log::debug(
-          "sleep_time_ns={} aptx_bytes={} pcm_bytes_per_read={} pcm_reads={} frame_size_counter={}",
+  log::verbose(
+          "sleep_time_ns={} aptx_bytes={} pcm_bytes_per_read={} pcm_reads={} "
+          "frame_size_counter={}",
           framing_params->sleep_time_ns, framing_params->aptx_bytes,
           framing_params->pcm_bytes_per_read, framing_params->pcm_reads,
           framing_params->frame_size_counter);
