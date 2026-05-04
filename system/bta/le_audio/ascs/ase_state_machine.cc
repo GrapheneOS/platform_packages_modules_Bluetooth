@@ -177,6 +177,7 @@ bool AscsAseStateMachine::StateCodecConfigured::ProcessEvent(uint32_t event, voi
                      sm->GetHeaderString(), Events(event), is_caching);
       if (!is_caching) {
         sm->codec_configuration = std::nullopt;
+        sm->data_path_configuration = std::nullopt;
       }
       sm->AsyncTransitionTo(StateId::RELEASING);
       return true;
@@ -258,6 +259,7 @@ bool AscsAseStateMachine::StateQosConfigured::ProcessEvent(uint32_t event, void*
                      sm->GetHeaderString(), Events(event), is_caching);
       if (!is_caching) {
         sm->codec_configuration = std::nullopt;
+        sm->data_path_configuration = std::nullopt;
         log::debug("No valid cached codec configuration, going to IDLE");
       }
       sm->AsyncTransitionTo(StateId::RELEASING);
@@ -331,6 +333,7 @@ bool AscsAseStateMachine::StateEnabling::ProcessEvent(uint32_t event, void* p_da
                      sm->GetHeaderString(), Events(event), is_caching);
       if (!is_caching) {
         sm->codec_configuration = std::nullopt;
+        sm->data_path_configuration = std::nullopt;
         log::debug("No valid cached codec configuration, going to IDLE");
       }
       sm->AsyncTransitionTo(StateId::RELEASING);
@@ -400,7 +403,7 @@ void AscsAseStateMachine::StateDisabling::OnEnter() {
     sm->callbacks_->OnAseTransition(sm->ase_id_, sm->peer_);
   }
 }
-void AscsAseStateMachine::StateDisabling::OnExit() { sm->data_path_configuration = std::nullopt; }
+void AscsAseStateMachine::StateDisabling::OnExit() {}
 bool AscsAseStateMachine::StateDisabling::ProcessEvent(uint32_t event, void* p_data) {
   log::debug("{}, event: {}", sm->GetHeaderString(), Events(event));
 
@@ -418,6 +421,7 @@ bool AscsAseStateMachine::StateDisabling::ProcessEvent(uint32_t event, void* p_d
                      sm->GetHeaderString(), Events(event), is_caching);
       if (!is_caching) {
         sm->codec_configuration = std::nullopt;
+        sm->data_path_configuration = std::nullopt;
       }
       sm->AsyncTransitionTo(StateId::RELEASING);
       return true;
@@ -489,6 +493,7 @@ bool AscsAseStateMachine::StateStreaming::ProcessEvent(uint32_t event, void* p_d
                      sm->GetHeaderString(), Events(event), is_caching);
       if (!is_caching) {
         sm->codec_configuration = std::nullopt;
+        sm->data_path_configuration = std::nullopt;
       }
       sm->AsyncTransitionTo(StateId::RELEASING);
       return true;
@@ -546,7 +551,6 @@ void AscsAseStateMachine::StateReleasing::OnEnter() {
     sm->callbacks_->OnAseTransition(sm->ase_id_, sm->peer_);
   }
 
-  sm->data_path_configuration = std::nullopt;
   sm->metadata = std::nullopt;
   sm->qos_configuration = std::nullopt;
 

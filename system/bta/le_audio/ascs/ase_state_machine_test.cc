@@ -227,6 +227,7 @@ TEST_P(AseStateMachineTest, test_release_caching) {
   sync_main_handler();
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
+  ASSERT_TRUE(sm_->data_path_configuration.has_value());
 }
 
 TEST_P(AseStateMachineTest, test_invalid_transition) {
