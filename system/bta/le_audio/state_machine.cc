@@ -1680,14 +1680,20 @@ public:
 
     /* If this is peer disconnecting CIS, make sure to clear data path */
     if (event->reason != HCI_ERR_CONN_CAUSE_LOCAL_HOST) {
-      // Make sure we won't stay in STREAMING state
+      /* Make sure we won't stay in STREAMING state. Per specification, server should transition to
+       * QoS configured upon detecting a CIS link loss.
+       */
       if (ases_pair.sink && ases_pair.sink->state == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
         SetAseState(leAudioDevice, ases_pair.sink, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+        SetAseExpectedState(leAudioDevice, ases_pair.sink,
+                            AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
       }
       if (ases_pair.source &&
           ases_pair.source->state == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
         SetAseState(leAudioDevice, ases_pair.source,
                     AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+        SetAseExpectedState(leAudioDevice, ases_pair.source,
+                            AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
       }
     }
 
@@ -2262,8 +2268,7 @@ private:
 
     for (auto dev = group->GetFirstActiveDevice(); dev != nullptr;
          dev = group->GetNextActiveDevice(dev)) {
-      if (!dev->HaveAllActiveAsesSameState(AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) &&
-          !dev->HaveAnyReleasingAse()) {
+      if (dev->IsAttachingTheStream()) {
         log::debug("Attaching device {} to group_id: {}", dev->address_, group->group_id_);
         return dev;
       }

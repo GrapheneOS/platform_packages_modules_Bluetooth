@@ -197,10 +197,10 @@ public:
   bool HaveActiveAse(void);
   bool HasAllRequiredStreamingAses(void);
   bool HaveAllActiveAsesSameState(types::AseState state);
+  bool IsAttachingTheStream(void);
   bool HaveAllActiveAsesSameDataPathState(types::DataPathState state) const;
   bool HaveAnyUnconfiguredAses(void);
   bool HaveAnyStreamingAses(void);
-  bool HaveAnyReleasingAse(void);
   bool IsReadyToCreateStream(void);
   bool IsReadyToStream(void) const {
     return HaveAllActiveAsesCisEst() &&
