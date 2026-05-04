@@ -28,6 +28,7 @@ import android.os.ParcelUuid;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
 import android.telecom.ConnectionService;
+import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -253,62 +254,102 @@ public class HfpClientConnectionService extends ConnectionService {
     // TELECOM CONNECTION SERVICE FUNCTIONS                                                       //
     // -------------------------------------------------------------------------------------------//
 
-    // This method is called whenever there is a new incoming call (or right after BT connection).
+    // This method is called whenever there is a new incoming call
     @Override
     public Connection onCreateIncomingConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
         BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        ParcelUuid parcelUuid =
+                request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
+        UUID uuid = (parcelUuid != null ? parcelUuid.getUuid() : null);
         if (callingDevice == null) {
-            Log.w(TAG, "onCreateIncomingConnection(handle=" + handle + "): Device doesn't exist");
-            return null;
+            Log.w(
+                    TAG,
+                    ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
 
-        Log.d(TAG, "onCreateIncomingConnection(handle=" + handle + ")");
-
-        // We should already have a connection by this time.
-        ParcelUuid callUuid =
-                request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
-        UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
         BluetoothConnection connection = callingDevice.onCreateIncomingConnection(uuid);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Call does not exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
+
+        Log.d(
+                TAG,
+                ("onCreateIncomingConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 
-    // This method is called *only if* Dialer UI is used to place an outgoing call.
+    // This method is called *only if* our local device is used to place an outgoing call
     @Override
     public Connection onCreateOutgoingConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
         BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        Uri address = request.getAddress();
         if (callingDevice == null) {
-            Log.w(TAG, "onCreateOutgoingConnection(handle=" + handle + "): Device doesn't exist");
-            return null;
+            Log.w(
+                    TAG,
+                    ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
 
-        Log.d(TAG, "onCreateOutgoingConnection(handle=" + handle + ")");
+        BluetoothConnection connection = callingDevice.onCreateOutgoingConnection(address);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                            + "Failed to place call");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
 
-        Uri number = request.getAddress();
-        BluetoothConnection connection = callingDevice.onCreateOutgoingConnection(number);
+        Log.d(
+                TAG,
+                ("onCreateOutgoingConnection(handle=" + handle + ", address=" + address + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 
     // This method is called when:
-    // 1. Outgoing call created from the AG.
-    // 2. Call transfer from AG -> HF (on connection when existed call present).
+    // 1. An outgoing call is created from the remote device instead originating on this device
+    // 2. Existing calls are synchronized from the remote device upon connection establishment
     @Override
     public Connection onCreateUnknownConnection(
             PhoneAccountHandle handle, ConnectionRequest request) {
         BluetoothCallingDevice callingDevice = getCallingDevice(handle);
+        ParcelUuid parcelUuid =
+                request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
+        UUID uuid = (parcelUuid != null ? parcelUuid.getUuid() : null);
         if (callingDevice == null) {
-            Log.w(TAG, "onCreateUnknownConnection(handle=" + handle + "): Device doesn't exist");
-            return null;
+            Log.w(
+                    TAG,
+                    ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Device doesn't exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
         }
 
-        Log.d(TAG, "onCreateUnknownConnection(handle=" + handle + ")");
-
-        // We should already have a connection by this time.
-        ParcelUuid callUuid =
-                request.getExtras().getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
-        UUID uuid = (callUuid != null ? callUuid.getUuid() : null);
         BluetoothConnection connection = callingDevice.onCreateUnknownConnection(uuid);
+        if (connection == null) {
+            Log.w(
+                    TAG,
+                    ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                            + "Call does not exist");
+            return Connection.createFailedConnection(new DisconnectCause(DisconnectCause.ERROR));
+        }
+
+        Log.d(
+                TAG,
+                ("onCreateUnknownConnection(handle=" + handle + ", uuid=" + uuid + "): ")
+                        + ("created connection=" + connection));
+
         return connection;
     }
 

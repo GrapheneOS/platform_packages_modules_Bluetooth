@@ -38,6 +38,7 @@ import android.os.Bundle;
 import android.os.ParcelUuid;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
+import android.telecom.DisconnectCause;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -624,7 +625,7 @@ public class HfpClientConnectionServiceTest {
     }
 
     @Test
-    public void onCreateIncomingConnection_phoneAccountIsNull_returnsNull() throws Exception {
+    public void onCreateIncomingConnection_phoneAccountIsNull_returnsFailedConn() throws Exception {
         doReturn(null).when(mTelecomManager).getPhoneAccount(any());
         createService();
         setupDeviceConnection(mDevice);
@@ -652,11 +653,14 @@ public class HfpClientConnectionServiceTest {
                 mHfpClientConnectionService.onCreateIncomingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
-        assertThat(connection).isNull();
+        assertThat(connection).isNotNull();
+        assertThat(connection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
+        assertThat(connection.getDisconnectCause()).isNotNull();
+        assertThat(connection.getDisconnectCause().getCode()).isEqualTo(DisconnectCause.ERROR);
     }
 
     @Test
-    public void onCreateOutgoingConnection_phoneAccountIsNull_returnsNull() throws Exception {
+    public void onCreateOutgoingConnection_phoneAccountIsNull_returnsFailedConn() throws Exception {
         doReturn(null).when(mTelecomManager).getPhoneAccount(any());
         createService();
         setupDeviceConnection(mDevice);
@@ -687,11 +691,14 @@ public class HfpClientConnectionServiceTest {
                 mHfpClientConnectionService.onCreateOutgoingConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
-        assertThat(connection).isNull();
+        assertThat(connection).isNotNull();
+        assertThat(connection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
+        assertThat(connection.getDisconnectCause()).isNotNull();
+        assertThat(connection.getDisconnectCause().getCode()).isEqualTo(DisconnectCause.ERROR);
     }
 
     @Test
-    public void onCreateUnknownConnection_phoneAccountIsNull_returnsNull() throws Exception {
+    public void onCreateUnknownConnection_phoneAccountIsNull_returnsFailedConn() throws Exception {
         doReturn(null).when(mTelecomManager).getPhoneAccount(any());
         createService();
         setupDeviceConnection(mDevice);
@@ -722,7 +729,10 @@ public class HfpClientConnectionServiceTest {
                 mHfpClientConnectionService.onCreateUnknownConnection(
                         getPhoneAccountHandle(mDevice), connectionRequest);
 
-        assertThat(connection).isNull();
+        assertThat(connection).isNotNull();
+        assertThat(connection.getState()).isEqualTo(Connection.STATE_DISCONNECTED);
+        assertThat(connection.getDisconnectCause()).isNotNull();
+        assertThat(connection.getDisconnectCause().getCode()).isEqualTo(DisconnectCause.ERROR);
     }
 
     @Test
