@@ -436,7 +436,8 @@ TEST_F(LeAudioServerTest, StreamStartSequence_ForSink) {
           {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
   ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[stream_id] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[stream_id] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                                    le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
   ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
 
@@ -477,7 +478,8 @@ TEST_F(LeAudioServerTest, StreamStartSequence_ForSource) {
           {.ase_id = stream_id, .codec_configuration = {.codec_id = {.coding_format = 1}}}};
   ON_CALL(*mock_ase_manager_, IsSinkAse(stream_id)).WillByDefault(Return(false));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[stream_id] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[stream_id] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                                    le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_in_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
   ase_manager_callbacks_->OnCodecConfigRequest(addr, reqs);
 
@@ -522,7 +524,8 @@ TEST_F(LeAudioServerTest, OnCodecConfigRequestConfiguresAses) {
   ON_CALL(*mock_ase_manager_, IsSinkAse(1)).WillByDefault(Return(true));
 
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
 
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 
@@ -537,7 +540,8 @@ TEST_F(LeAudioServerTest, OnAllSinkAsesInIdleStopsDecodingSession) {
 
   ON_CALL(*mock_ase_manager_, IsSinkAse(1)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 
   // Start the session
@@ -560,7 +564,8 @@ TEST_F(LeAudioServerTest, OnAllSinkAsesInIdleButOneIsStillActive) {
 
   ON_CALL(*mock_ase_manager_, IsSinkAse(1)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 
   // Start the session
@@ -584,7 +589,8 @@ TEST_F(LeAudioServerTest, OnAllSourceAsesInIdleStopsEncodingSession) {
 
   ON_CALL(*mock_ase_manager_, IsSourceAse(1)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_in_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 
   // Start the session
@@ -606,7 +612,8 @@ TEST_F(LeAudioServerTest, OnSinkAsesInIdleDoesNotStopEncodingSession) {
 
   ON_CALL(*mock_ase_manager_, IsSinkAse(1)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 
   // Start the session
@@ -631,8 +638,10 @@ TEST_F(LeAudioServerTest, OnAllAsesInIdleStopsBothSessions_ForCall) {
   ON_CALL(*mock_ase_manager_, IsSinkAse(1)).WillByDefault(Return(true));
   ON_CALL(*mock_ase_manager_, IsSourceAse(2)).WillByDefault(Return(true));
   audio::le_audio::endpoint_config_rsp rsp;
-  rsp[1] = le_audio::ascs::AseStateCodecConfiguration{};
-  rsp[2] = le_audio::ascs::AseStateCodecConfiguration{};
+  rsp[1] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
+  rsp[2] = std::make_pair<>(le_audio::ascs::AseStateCodecConfiguration{},
+                            le_audio::ascs::DataPathConfiguration{});
   EXPECT_CALL(*mock_audio_out_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
   EXPECT_CALL(*mock_audio_in_, RequestAseConfigurations(_, _)).WillOnce(Return(rsp));
 

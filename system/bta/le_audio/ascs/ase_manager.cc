@@ -693,6 +693,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     log::debug("");
 
     // Before involving the SM, we should verify the requested codec parameters
+    // and get the matching data path configuration from the audio HAL implementation.
     auto ase_configs = app_callbacks_->OnCodecConfigRequest(address, params);
     for (auto const& cfg : ase_configs) {
       auto [ase_id, ase_config_result] = cfg;
@@ -717,7 +718,10 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
         continue;
       }
 
-      auto& ase_config = std::get<ascs::AseStateCodecConfiguration>(ase_config_result);
+      auto& pair =
+              std::get<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>>(
+                      ase_config_result);
+      auto& ase_config = pair.first;
       auto request = std::find_if(params.begin(), params.end(),
                                   [&ase_id](auto const& param) { return param.ase_id == ase_id; });
       // Cache the target latency for the higher layer

@@ -69,6 +69,7 @@ types::LeAudioContextType AudioContentToLeAudioContext(audio_content_type_t cont
 types::AudioContexts GetAudioContextsFromSourceMetadata(
         const std::vector<struct playback_track_metadata_v7>& source_metadata);
 size_t GetConfigurationHash(const bluetooth::le_audio::types::AudioSetConfiguration& conf);
+types::DataPathConfiguration GetDefaultDataPathConfiguration(bool offload_enabled);
 
 inline uint8_t GetTargetLatencyForAudioContext(types::LeAudioContextType ctx) {
   switch (ctx) {

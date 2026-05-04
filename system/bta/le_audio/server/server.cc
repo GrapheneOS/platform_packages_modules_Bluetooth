@@ -122,8 +122,9 @@ public:
     ascs_.reset();
   }
 
-  std::map<uint8_t, std::variant<ascs::AseStateCodecConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+  std::map<uint8_t,
+           std::variant<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>,
+                        std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
   GetCodecConfig(const std::vector<ascs::AseCodecConfigurationReq>& requests) const {
     // Split the sink and source requests
     std::vector<bluetooth::audio::le_audio::endpoint_config_req> sink_req;
@@ -152,8 +153,9 @@ public:
     return response;
   }
 
-  std::map<uint8_t, std::variant<ascs::AseStateCodecConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+  std::map<uint8_t,
+           std::variant<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>,
+                        std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
   OnCodecConfigRequest(const RawAddress& pseudo_address,
                        const std::vector<ascs::AseCodecConfigurationReq>& requests) override {
     // We need an active session to request the configurations from the provider

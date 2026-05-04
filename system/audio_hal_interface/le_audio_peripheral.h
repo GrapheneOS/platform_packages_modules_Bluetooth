@@ -34,7 +34,8 @@ namespace bluetooth::audio::le_audio {
 using endpoint_config_req = ::bluetooth::le_audio::ascs::AseCodecConfigurationReq;
 using endpoint_config_rsp =
         std::map<uint8_t,
-                 std::variant<::bluetooth::le_audio::ascs::AseStateCodecConfiguration,
+                 std::variant<std::pair<::bluetooth::le_audio::ascs::AseStateCodecConfiguration,
+                                        ::bluetooth::le_audio::ascs::DataPathConfiguration>,
                               std::pair<::bluetooth::le_audio::ascs::AseCtpResponseCode,
                                         ::bluetooth::le_audio::ascs::AseCtpResponseReason>>>;
 

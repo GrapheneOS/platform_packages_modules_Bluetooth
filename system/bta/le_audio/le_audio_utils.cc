@@ -29,6 +29,7 @@
 #include "hardware/bt_le_audio.h"
 #include "le_audio/codec_manager.h"
 #include "le_audio_types.h"
+#include "stack/include/btm_iso_api_types.h"
 
 using bluetooth::le_audio::types::AudioContexts;
 using bluetooth::le_audio::types::LeAudioContextType;
@@ -58,6 +59,19 @@ size_t GetConfigurationHash(const bluetooth::le_audio::types::AudioSetConfigurat
 
   log::verbose("{}, hash: {:#x}", conf.name, hash);
   return hash;
+}
+
+types::DataPathConfiguration GetDefaultDataPathConfiguration(bool offload_enabled) {
+  types::DataPathConfiguration data_path;
+  data_path.dataPathId = offload_enabled ? bluetooth::hci::iso_manager::kIsoDataPathPlatformDefault
+                                         : bluetooth::hci::iso_manager::kIsoDataPathHci;
+  data_path.dataPathConfig = {};
+
+  data_path.isoDataPathConfig.codecId = {bluetooth::hci::kIsoCodingFormatTransparent, 0, 0};
+  data_path.isoDataPathConfig.isTransparent = true;
+  data_path.isoDataPathConfig.controllerDelayUs = 0;
+  data_path.isoDataPathConfig.configuration = {};
+  return data_path;
 }
 
 /* The returned LeAudioContextType should have its entry in the

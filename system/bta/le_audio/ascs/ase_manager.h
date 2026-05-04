@@ -40,9 +40,10 @@ public:
     virtual void OnAsesRegistered(std::set<uint8_t> sink_ases, std::set<uint8_t> source_ases) = 0;
     virtual void OnAllSinkAsesInIdle(const RawAddress& pseudo_addr) = 0;
     virtual void OnAllSourceAsesInIdle(const RawAddress& pseudo_addr) = 0;
-    virtual std::map<uint8_t,
-                     std::variant<ascs::AseStateCodecConfiguration,
-                                  std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+    virtual std::map<
+            uint8_t,
+            std::variant<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>,
+                         std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
     OnCodecConfigRequest(const RawAddress& pseudo_address,
                          const std::vector<ascs::AseCodecConfigurationReq>& requests) = 0;
     virtual std::map<uint8_t,

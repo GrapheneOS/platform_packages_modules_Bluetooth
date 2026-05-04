@@ -22,6 +22,7 @@
 
 #include "audio_hal_interface/le_audio_software.h"
 #include "bta/le_audio/le_audio_types.h"
+#include "bta/le_audio/le_audio_utils.h"
 
 namespace bluetooth {
 namespace le_audio {
@@ -128,21 +129,12 @@ LeAudioServerConfigManager::VerifyQosParameters(
     //  gave us, using the API.
     log::debug("Qos Configuration from config manager OK for {}", ase_id);
 
-    ascs::DataPathConfiguration data_path;
-
     auto offload_enabled =
             bluetooth::os::GetSystemPropertyBool("ro.bluetooth.leaudio_offload.supported", false) &&
             !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_offload.disabled",
                                                   true);
-    data_path.dataPathId = offload_enabled
-                                   ? bluetooth::hci::iso_manager::kIsoDataPathPlatformDefault
-                                   : bluetooth::hci::iso_manager::kIsoDataPathHci;
-    data_path.dataPathConfig = {};
-
-    data_path.isoDataPathConfig.codecId = {bluetooth::hci::kIsoCodingFormatTransparent, 0, 0};
-    data_path.isoDataPathConfig.isTransparent = true;
-    data_path.isoDataPathConfig.controllerDelayUs = 0;
-    data_path.isoDataPathConfig.configuration = {};
+    ascs::DataPathConfiguration data_path =
+            bluetooth::le_audio::utils::GetDefaultDataPathConfiguration(offload_enabled);
 
     result.insert_or_assign(ase_id, std::move(data_path));
   }

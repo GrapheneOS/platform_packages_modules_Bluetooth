@@ -97,8 +97,8 @@ public:
   MOCK_METHOD((void), OnAsesRegistered, (std::set<uint8_t> sink_ases, std::set<uint8_t> source_ases), (override));
   MOCK_METHOD((void), OnAllSinkAsesInIdle, (const RawAddress& pseudo_addr), (override));
   MOCK_METHOD((void), OnAllSourceAsesInIdle, (const RawAddress& pseudo_addr), (override));
-  MOCK_METHOD((std::map<uint8_t, std::variant<ascs::AseStateCodecConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>),
+  MOCK_METHOD((std::map<uint8_t, std::variant<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>,
+                                              std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>),
               OnCodecConfigRequest,
               (const RawAddress& pseudo_address, const std::vector<ascs::AseCodecConfigurationReq>& requests), (override));
   MOCK_METHOD(
@@ -360,11 +360,14 @@ public:
 
     // Simulate BAP accepting the AseManager request for codec configuration
     EXPECT_CALL(mock_ase_manager_cb_, OnCodecConfigRequest(address, _))
-            .WillOnce(Return(std::map<uint8_t, std::variant<ascs::AseStateCodecConfiguration,
-                                                            std::pair<ascs::AseCtpResponseCode,
-                                                                      ascs::AseCtpResponseReason>>>{
-                    {ase_id,
-                     GetAseCodecConfiguredStateFromRequest(codec_req.codec_configuration)}}));
+            .WillOnce(Return(
+                    std::map<uint8_t, std::variant<std::pair<ascs::AseStateCodecConfiguration,
+                                                             ascs::DataPathConfiguration>,
+                                                   std::pair<ascs::AseCtpResponseCode,
+                                                             ascs::AseCtpResponseReason>>>{
+                            {ase_id, std::make_pair(GetAseCodecConfiguredStateFromRequest(
+                                                            codec_req.codec_configuration),
+                                                    ascs::DataPathConfiguration{})}}));
 
     // Expect success response sent via ASCSs control point
     EXPECT_CALL(*mock_ascs_, AseCtpRequestResponse(address, _)).Times(1);
@@ -1662,10 +1665,14 @@ TEST_F(AseManagerTest, ConfigureCodecAndVerifyTargetLatency) {
   };
 
   EXPECT_CALL(mock_ase_manager_cb_, OnCodecConfigRequest(test_address1_, _))
-          .WillOnce(Return(std::map<uint8_t, std::variant<ascs::AseStateCodecConfiguration,
-                                                          std::pair<ascs::AseCtpResponseCode,
-                                                                    ascs::AseCtpResponseReason>>>{
-                  {ase_id, GetAseCodecConfiguredStateFromRequest(codec_req.codec_configuration)}}));
+          .WillOnce(
+                  Return(std::map<uint8_t, std::variant<std::pair<ascs::AseStateCodecConfiguration,
+                                                                  ascs::DataPathConfiguration>,
+                                                        std::pair<ascs::AseCtpResponseCode,
+                                                                  ascs::AseCtpResponseReason>>>{
+                          {ase_id, std::make_pair(GetAseCodecConfiguredStateFromRequest(
+                                                          codec_req.codec_configuration),
+                                                  ascs::DataPathConfiguration{})}}));
   EXPECT_CALL(*mock_ascs_, AseCtpRequestResponse(test_address1_, _)).Times(1);
   ascs_callbacks_->OnAseControlPointRequest(test_address1_, codec_config_request);
   sync_main_handler();

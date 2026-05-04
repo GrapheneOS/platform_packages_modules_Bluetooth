@@ -17,6 +17,7 @@
 #include "audio_hal_interface/le_audio_peripheral.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 
 #include "bta/le_audio/le_audio_types.h"
 #include "bta/le_audio/le_audio_utils.h"
@@ -34,7 +35,10 @@ static void EndpointConfigResponseLegacyBuilder(const std::vector<endpoint_confi
   for (const auto& request : requests) {
     log::debug("ASE: {}", request.ase_id);
 
-    std::variant_alternative_t<0, endpoint_config_rsp::value_type::second_type> ase_configured;
+    std::variant_alternative_t<0, endpoint_config_rsp::value_type::second_type>
+            ase_config_datapath_pair;
+    auto& [ase_configured, datapath_configured] = ase_config_datapath_pair;
+
     ase_configured.codec_id = request.codec_configuration.codec_id;
     ase_configured.codec_spec_conf = request.codec_configuration.codec_spec_conf;
 
@@ -85,8 +89,16 @@ static void EndpointConfigResponseLegacyBuilder(const std::vector<endpoint_confi
     ase_configured.preferred_pres_delay_min = bluetooth::le_audio::types::kPresDelayNoPreference;
     ase_configured.preferred_pres_delay_max = bluetooth::le_audio::types::kPresDelayNoPreference;
 
+    // Populate the data path configuration
+    auto offload_enabled =
+            bluetooth::os::GetSystemPropertyBool("ro.bluetooth.leaudio_offload.supported", false) &&
+            !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_offload.disabled",
+                                                  true);
+    datapath_configured =
+            bluetooth::le_audio::utils::GetDefaultDataPathConfiguration(offload_enabled);
+
     // Push a static config result
-    result.insert_or_assign(request.ase_id, ase_configured);
+    result.insert_or_assign(request.ase_id, ase_config_datapath_pair);
   }
 }
 
