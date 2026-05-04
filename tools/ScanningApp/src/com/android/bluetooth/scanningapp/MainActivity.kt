@@ -80,6 +80,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.android.bluetooth.scanningapp.extensions.toCallbackTypeString
 import com.android.bluetooth.scanningapp.extensions.toScanErrorMessage
 import com.android.bluetooth.scanningapp.extensions.toScanModeString
 import com.android.bluetooth.scanningapp.extensions.toast
@@ -93,10 +94,11 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
     val scanResults = mutableStateListOf<ScanResult>()
     var rssiThreshold by mutableFloatStateOf(-100f)
     var batchScan by mutableStateOf(false)
-    var scanMode by
-        mutableIntStateOf(ScanSettings.SCAN_MODE_LOW_LATENCY) // Default changed to LOW_LATENCY
+    var scanMode by mutableIntStateOf(ScanSettings.SCAN_MODE_LOW_LATENCY)
+    var callbackType by mutableIntStateOf(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
     var isScanning by mutableStateOf(false)
     var showScanModeMenu by mutableStateOf(false)
+    var showCallbackTypeMenu by mutableStateOf(false)
     var useForegroundService by mutableStateOf(false)
     var usePendingIntent by mutableStateOf(true) // Default to toggled
     var nameFilter by mutableStateOf("")
@@ -161,6 +163,7 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
                 .setReportDelay(if (batchScan) 5000 else 0)
                 .setRssiThreshold(rssiThreshold.toInt())
                 .setScanMode(scanMode)
+                .setCallbackType(callbackType)
                 .build()
 
         val filters = mutableListOf<ScanFilter>()
@@ -218,6 +221,12 @@ class ScanSession(val id: Int, val tag: String, private val activity: MainActivi
     fun updateScanMode(mode: Int) {
         scanMode = mode
         showScanModeMenu = false
+        if (isScanning) stopScan()
+    }
+
+    fun updateCallbackType(type: Int) {
+        callbackType = type
+        showCallbackTypeMenu = false
         if (isScanning) stopScan()
     }
 }
@@ -435,48 +444,6 @@ class MainActivity : ComponentActivity() {
             }
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Foreground Service", fontWeight = FontWeight.Bold)
-                        Switch(
-                            checked = session.useForegroundService,
-                            onCheckedChange = { session.useForegroundService = it },
-                            enabled = !session.isScanning,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-
-                    Box {
-                        Button(
-                            onClick = { session.showDelayMenu = true },
-                            enabled = !session.isScanning && !session.isWaitingForDelay,
-                        ) {
-                            Text(
-                                if (session.startStopDelaySeconds == 0) "No Delay"
-                                else "${session.startStopDelaySeconds}s"
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = session.showDelayMenu,
-                            onDismissRequest = { session.showDelayMenu = false },
-                        ) {
-                            listOf(0, 1, 2, 3, 4, 5, 6).forEach { sec ->
-                                DropdownMenuItem(
-                                    text = { Text(if (sec == 0) "No Delay" else "${sec}s") },
-                                    onClick = {
-                                        session.startStopDelaySeconds = sec
-                                        session.showDelayMenu = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
                 Text(text = "RSSI threshold: ${session.rssiThreshold.toInt()} dBm")
                 Slider(
                     value = session.rssiThreshold,
@@ -531,6 +498,103 @@ class MainActivity : ComponentActivity() {
                                     session.updateScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                                 },
                             )
+                        }
+                    }
+
+                    Box {
+                        Button(
+                            onClick = { session.showCallbackTypeMenu = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Green),
+                        ) {
+                            Text(session.callbackType.toCallbackTypeString())
+                        }
+
+                        DropdownMenu(
+                            expanded = session.showCallbackTypeMenu,
+                            onDismissRequest = { session.showCallbackTypeMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("All Matches") },
+                                onClick = {
+                                    session.updateCallbackType(
+                                        ScanSettings.CALLBACK_TYPE_ALL_MATCHES
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Auto Batch") },
+                                onClick = {
+                                    session.updateCallbackType(
+                                        ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("First Match") },
+                                onClick = {
+                                    session.updateCallbackType(
+                                        ScanSettings.CALLBACK_TYPE_FIRST_MATCH
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Match Lost") },
+                                onClick = {
+                                    session.updateCallbackType(
+                                        ScanSettings.CALLBACK_TYPE_MATCH_LOST
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("First Match | Match Lost") },
+                                onClick = {
+                                    session.updateCallbackType(
+                                        ScanSettings.CALLBACK_TYPE_FIRST_MATCH or
+                                            ScanSettings.CALLBACK_TYPE_MATCH_LOST
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Foreground Service", fontWeight = FontWeight.Bold)
+                        Switch(
+                            checked = session.useForegroundService,
+                            onCheckedChange = { session.useForegroundService = it },
+                            enabled = !session.isScanning,
+                        )
+                    }
+
+                    Box {
+                        Button(
+                            onClick = { session.showDelayMenu = true },
+                            enabled = !session.isScanning && !session.isWaitingForDelay,
+                        ) {
+                            Text(
+                                if (session.startStopDelaySeconds == 0) "No Delay"
+                                else "${session.startStopDelaySeconds}s"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = session.showDelayMenu,
+                            onDismissRequest = { session.showDelayMenu = false },
+                        ) {
+                            listOf(0, 1, 2, 3, 4, 5, 6).forEach { sec ->
+                                DropdownMenuItem(
+                                    text = { Text(if (sec == 0) "No Delay" else "${sec}s") },
+                                    onClick = {
+                                        session.startStopDelaySeconds = sec
+                                        session.showDelayMenu = false
+                                    },
+                                )
+                            }
                         }
                     }
 
