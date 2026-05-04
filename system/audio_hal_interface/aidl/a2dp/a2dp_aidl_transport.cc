@@ -125,7 +125,6 @@ void A2dpTransport::UpdateSinkLatency(int64_t latency_ms) {
   if (session_type_ != SessionType::A2DP_HARDWARE_OFFLOAD_DECODING_DATAPATH) {
     return;
   }
-  log::info("latency_ms: {}", latency_ms);
   stream_callbacks_->UpdateSinkLatency(latency_ms);
 }
 
@@ -138,8 +137,6 @@ bool A2dpTransport::GetPresentationPosition(uint64_t* remote_delay_report_ns,
   *remote_delay_report_ns = remote_delay_report_ * 100000u;
   *total_bytes_read = total_bytes_read_;
   *data_position = data_position_;
-  log::debug("delay={}/10ms, data={} byte(s), timestamp={}.{}s", remote_delay_report_,
-             total_bytes_read_, data_position_.tv_sec, data_position_.tv_nsec);
   return true;
 }
 
