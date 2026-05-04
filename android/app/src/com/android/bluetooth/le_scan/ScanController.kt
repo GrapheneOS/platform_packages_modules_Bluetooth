@@ -799,47 +799,49 @@ constructor(
             )
 
         for (client in scanManager.regularScanQueue) {
-            if (client.scannerId == scannerId) {
-                val settings = client.settings
-                if (
-                    advertiserState == ADVT_STATE_ONFOUND &&
-                        (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
-                ) {
-                    if (app.type is ScannerApp.Type.Callback) {
-                        callbackToApp(app.type.callback) { cb: IScannerCallback ->
-                            cb.onFoundOrLost(true, result)
-                        }
-                    } else if (app.type is ScannerApp.Type.PendingIntent) {
-                        sendResultByPendingIntent(
-                            app.type.intent,
-                            result,
-                            CALLBACK_TYPE_FIRST_MATCH,
-                            client,
-                        )
+            if (client.scannerId != scannerId) {
+                continue
+            }
+
+            val settings = client.settings
+            if (
+                advertiserState == ADVT_STATE_ONFOUND &&
+                    (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
+            ) {
+                if (app.type is ScannerApp.Type.Callback) {
+                    callbackToApp(app.type.callback) { cb: IScannerCallback ->
+                        cb.onFoundOrLost(true, result)
                     }
-                } else if (
-                    advertiserState == ADVT_STATE_ONLOST &&
-                        (settings.callbackType and CALLBACK_TYPE_MATCH_LOST) != 0
-                ) {
-                    if (app.type is ScannerApp.Type.Callback) {
-                        callbackToApp(app.type.callback) { cb: IScannerCallback ->
-                            cb.onFoundOrLost(false, result)
-                        }
-                    } else if (app.type is ScannerApp.Type.PendingIntent) {
-                        sendResultByPendingIntent(
-                            app.type.intent,
-                            result,
-                            CALLBACK_TYPE_MATCH_LOST,
-                            client,
-                        )
-                    }
-                } else {
-                    Log.d(
-                        TAG,
-                        "Not reporting onlost/onfound - advertiserState=$advertiserState" +
-                            ", ${client.scannerId}, callbackType=${settings.callbackType}",
+                } else if (app.type is ScannerApp.Type.PendingIntent) {
+                    sendResultByPendingIntent(
+                        app.type.intent,
+                        result,
+                        CALLBACK_TYPE_FIRST_MATCH,
+                        client,
                     )
                 }
+            } else if (
+                advertiserState == ADVT_STATE_ONLOST &&
+                    (settings.callbackType and CALLBACK_TYPE_MATCH_LOST) != 0
+            ) {
+                if (app.type is ScannerApp.Type.Callback) {
+                    callbackToApp(app.type.callback) { cb: IScannerCallback ->
+                        cb.onFoundOrLost(false, result)
+                    }
+                } else if (app.type is ScannerApp.Type.PendingIntent) {
+                    sendResultByPendingIntent(
+                        app.type.intent,
+                        result,
+                        CALLBACK_TYPE_MATCH_LOST,
+                        client,
+                    )
+                }
+            } else {
+                Log.d(
+                    TAG,
+                    "Not reporting onlost/onfound - advertiserState=$advertiserState" +
+                        ", ${client.scannerId}, callbackType=${settings.callbackType}",
+                )
             }
         }
     }
