@@ -87,8 +87,8 @@ void BtaAvCoState::Reset() {
 }
 
 void BtaAvCo::Init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                   std::vector<btav_a2dp_codec_info_t>* supported_codecs,
-                   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
+                   const btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                   std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
   log::debug("");
 
   std::lock_guard<std::recursive_mutex> lock(peer_cache_->codec_lock_);
@@ -1410,9 +1410,9 @@ tA2DP_STATUS BtaAvCo::SetCodecOtaConfig(BtaAvCoPeer* p_peer, const uint8_t* p_ot
 }
 
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
-                    std::vector<btav_a2dp_codec_info_t>* supported_codecs,
-                    btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
-  bta_av_co_cb.Init(codec_priorities, supported_codecs, supported_pcm_sample_rates);
+                    btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+                    std::vector<btav_a2dp_codec_info_t>* supported_codecs) {
+  bta_av_co_cb.Init(codec_priorities, supported_pcm_sample_rates, supported_codecs);
 }
 
 bool bta_av_co_is_supported_codec(btav_a2dp_codec_index_t codec_index) {

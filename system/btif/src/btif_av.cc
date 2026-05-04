@@ -1130,7 +1130,7 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
                   ? bluetooth::audio::a2dp::get_supported_pcm_sample_rates()
                   : BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
 
-  bta_av_co_init(codec_priorities, supported_codecs, supported_pcm_sample_rates);
+  bta_av_co_init(codec_priorities, supported_pcm_sample_rates, supported_codecs);
 
   if (!btif_a2dp_source_init()) {
     complete_promise.set_value(BtifStatus(FAIL));
@@ -1398,11 +1398,9 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
                                                                    supports_a2dp_hw_offload_v2);
     }
     std::vector<btav_a2dp_codec_info_t> supported_codecs;
-    btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
-            com_android_bluetooth_flags_a2dp_get_supported_pcm_sample_rates()
-                    ? bluetooth::audio::a2dp::get_supported_pcm_sample_rates()
-                    : BTAV_A2DP_CODEC_SAMPLE_RATE_NONE;
-    bta_av_co_init(codec_priorities, &supported_codecs, supported_pcm_sample_rates);
+    // TODO: the supported sampling frequencies should be queried from the AAudio APIs
+    // before the track creation.
+    bta_av_co_init(codec_priorities, BTAV_A2DP_CODEC_SAMPLE_RATE_NONE, &supported_codecs);
   }
 
   if (!btif_a2dp_sink_init()) {
