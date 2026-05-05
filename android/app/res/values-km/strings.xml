@@ -137,8 +137,14 @@
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"ភ្ជាប់ឧបករណ៍ LE Audio ដើម្បីចាប់ផ្ដើមស្ដាប់"</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"ស្ដាប់ការផ្សាយជាសំឡេង <xliff:g id="STREAM_NAME">%1$s</xliff:g> នៅលើ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> របស់អ្នក"</string>
+    <!-- no translation found for auracast_multiple_notification_title (2349651456460128518) -->
+    <skip />
+    <!-- no translation found for auracast_multiple_listen_on_device_message (746802855378674404) -->
+    <skip />
     <string name="auracast_connect_action" msgid="7157544449029291355">"ភ្ជាប់"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"មិនអាចភ្ជាប់ទៅការផ្សាយជាសំឡេង <xliff:g id="STREAM_NAME">%1$s</xliff:g> នៅលើ <xliff:g id="DEVICE_NAME">%2$s</xliff:g> របស់អ្នកបានទេ។"</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"នៅជិត"</string>
+    <!-- no translation found for auracast_unknown_stream_name (2320757329915877836) -->
+    <skip />
     <string name="auracast_default_device_name" msgid="15748131701036354">"ឧបករណ៍"</string>
 </resources>
