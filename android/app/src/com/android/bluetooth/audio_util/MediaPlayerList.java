@@ -126,7 +126,7 @@ public class MediaPlayerList {
     }
 
     public MediaPlayerList(@NonNull Context context, @NonNull Looper looper) {
-        Log.v(TAG, "Creating MediaPlayerList");
+        v("Creating MediaPlayerList");
 
         mLooper = requireNonNull(looper);
         mContext = requireNonNull(context);
@@ -161,7 +161,7 @@ public class MediaPlayerList {
      */
     private void constructCurrentPlayers() {
         // Construct the list of current players
-        d("Initializing list of current media players");
+        v("Initializing list of current media players");
         List<android.media.session.MediaController> controllers =
                 (mMediaSessionManager != null)
                         ? mMediaSessionManager.getActiveSessions(null)
@@ -185,10 +185,10 @@ public class MediaPlayerList {
                             ? mMediaSessionManager.getMediaKeyEventSessionPackageName()
                             : "";
             if (!TextUtils.isEmpty(packageName) && haveMediaPlayer(packageName)) {
-                Log.i(TAG, "Set active player to MediaKeyEvent session = " + packageName);
+                v("Set active player to MediaKeyEvent session = " + packageName);
                 setActivePlayer(mMediaPlayerIds.get(packageName));
             } else {
-                Log.i(TAG, "Set active player to first default");
+                v("Set active player to first default");
                 setActivePlayer(1);
             }
         }
@@ -196,14 +196,14 @@ public class MediaPlayerList {
 
     /** Initiates the media and browsable players list. */
     public void init(MediaUpdateCallback callback) {
-        Log.v(TAG, "Initializing MediaPlayerList");
+        v("Initializing MediaPlayerList");
         mCallback = callback;
 
         if (!SystemProperties.getBoolean("bluetooth.avrcp.browsable_media_player.enabled", true)) {
             // Allow to disable browsable player init with systemproperties.
             // This is useful when for watches because it is not a regular use case
 
-            Log.i(TAG, "init: without Browsable Player");
+            v("init: without Browsable Player");
             constructCurrentPlayers();
             return;
         }
@@ -296,7 +296,7 @@ public class MediaPlayerList {
      */
     public void sendMediaKeyEvent(int key, boolean pushed) {
         if (mMediaSessionManager == null) {
-            Log.d(TAG, "Bluetooth is turning off, ignore it");
+            v("Bluetooth is turning off, ignore it");
             return;
         }
         int action = pushed ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP;
@@ -361,9 +361,9 @@ public class MediaPlayerList {
         if (mMediaPlayerIds.containsValue(playerId)) {
             mAddressedPlayerId = playerId;
             sendFolderUpdate(false, true, false);
-            Log.d(TAG, "setAddressedPlayer to: " + mAddressedPlayerId);
+            v("setAddressedPlayer to: " + mAddressedPlayerId);
         } else {
-            Log.d(TAG, "setAddressedPlayer not updated: " + mAddressedPlayerId);
+            v("setAddressedPlayer not updated: " + mAddressedPlayerId);
         }
         return mAddressedPlayerId;
     }
@@ -379,12 +379,12 @@ public class MediaPlayerList {
         // Add actual browsable players
         for (MediaBrowserWrapper browser : mMediaBrowserWrappers.values()) {
             var browserPackageName = browser.getPackageName();
-            Log.i(TAG, "getMediaPlayerList: Added browsable player: " + browserPackageName);
+            v("getMediaPlayerList: Added browsable player: " + browserPackageName);
             var id = mMediaPlayerIds.get(browserPackageName);
             var name = Util.getDisplayName(mContext, browserPackageName);
             ret.add(new PlayerInfo(id, name, /* browsable */ true));
         }
-        Log.i(TAG, "getMediaPlayerList: number of mediaPlayers: " + mMediaPlayers.size());
+        v("getMediaPlayerList: number of mediaPlayers: " + mMediaPlayers.size());
         // Also list non-browsable players, they can be selected if controller supports it.
         for (MediaPlayerWrapper mediaPlayer : mMediaPlayers.values()) {
             // Skip player if already added as browsable
@@ -393,7 +393,7 @@ public class MediaPlayerList {
             if (haveMediaBrowser(id)) {
                 continue;
             }
-            Log.i(TAG, "getMediaPlayerList: Added non browsable player: " + mediaPlayerPackageName);
+            v("getMediaPlayerList: Added non browsable player: " + mediaPlayerPackageName);
             var name = Util.getDisplayName(mContext, mediaPlayerPackageName);
             ret.add(new PlayerInfo(id, name, /* browsable */ false));
         }
@@ -419,7 +419,7 @@ public class MediaPlayerList {
         if (state == null
                 || state.getActiveQueueItemId() == MediaSession.QueueItem.UNKNOWN_ID
                 || queue.size() == 0) {
-            d(
+            v(
                     "getCurrentMediaId: No active queue item Id sending empty mediaId:"
                             + " PlaybackState="
                             + state);
@@ -523,7 +523,7 @@ public class MediaPlayerList {
      * <p>See {@link #playItem}.
      */
     private void playNowPlayingItem(String mediaId) {
-        d("playNowPlayingItem: mediaId=" + mediaId);
+        v("playNowPlayingItem: mediaId=" + mediaId);
 
         Pattern regex = Pattern.compile(NOW_PLAYING_ID_PATTERN);
         Matcher m = regex.matcher(mediaId);
@@ -553,7 +553,7 @@ public class MediaPlayerList {
      * <p>See {@link #playItem}.
      */
     private void playFolderItem(String mediaId) {
-        Log.d(TAG, "playFolderItem: mediaId=" + mediaId);
+        v("playFolderItem: mediaId=" + mediaId);
         if (!Util.areMultiplePlayersSupported()) {
             mBrowsingPlayerId = Integer.parseInt(mediaId.substring(0, 2));
             mediaId = mediaId.substring(2);
@@ -572,7 +572,7 @@ public class MediaPlayerList {
 
     /** Calls {@code cb} with the list of browsable players as folder items. */
     void getFolderItemsMediaPlayerList(GetFolderItemsCallback cb) {
-        Log.d(TAG, "getFolderItemsMediaPlayerList: Sending Media Player list for root directory");
+        v("getFolderItemsMediaPlayerList: Sending Media Player list for root directory");
 
         ArrayList<ListItem> playerList = new ArrayList<ListItem>();
         for (MediaBrowserWrapper browser : mMediaBrowserWrappers.values()) {
@@ -600,7 +600,7 @@ public class MediaPlayerList {
      * called with the folder items list of the {@link MediaBrowserWrapper}.
      */
     public void getFolderItems(int playerId, String mediaId, GetFolderItemsCallback cb) {
-        Log.d(TAG, "getFolderItems(): playerId=" + playerId + ", mediaId=" + mediaId);
+        v("getFolderItems(): playerId=" + playerId + ", mediaId=" + mediaId);
 
         // The device is requesting the content of the root folder. This folder contains a list of
         // Browsable Media Players displayed as folders with their contents contained within.
@@ -673,7 +673,7 @@ public class MediaPlayerList {
         // If we already have a controller for the package, then update it with this new controller
         // as the old controller has probably gone stale.
         if (haveMediaPlayer(playerId)) {
-            d("Already have a controller for the player: " + packageName + ", updating instead");
+            v("Already have a controller for the player: " + packageName + ", updating instead");
             MediaPlayerWrapper player = mMediaPlayers.get(playerId);
             player.updateMediaController(controller);
 
@@ -692,8 +692,7 @@ public class MediaPlayerList {
         MediaPlayerWrapper newPlayer =
                 MediaPlayerWrapperFactory.wrap(mContext, controller, mLooper);
 
-        Log.i(
-                TAG,
+        v(
                 "Adding wrapped media player: "
                         + packageName
                         + " at key: "
@@ -813,9 +812,9 @@ public class MediaPlayerList {
 
         final MediaPlayerWrapper wrapper = mMediaPlayers.remove(playerId);
         if (wrapper != null) {
-            d("Removing media player " + wrapper.getPackageName());
+            v("Removing media player " + wrapper.getPackageName());
             if (!haveMediaBrowser(playerId)) {
-                d(wrapper.getPackageName() + " doesn't have a browse service. Recycle player ID.");
+                v(wrapper.getPackageName() + " doesn't have a browse service. Recycle player ID.");
                 mMediaPlayerIds.remove(wrapper.getPackageName());
             }
             wrapper.cleanup();
@@ -839,7 +838,7 @@ public class MediaPlayerList {
 
         if (playerId == previousActivePlayerId) {
             if (previousPlayer != null) {
-                Log.w(TAG, previousPlayer.getPackageName() + " is already the active player");
+                v(previousPlayer.getPackageName() + " is already the active player");
             }
             return;
         }
@@ -855,7 +854,7 @@ public class MediaPlayerList {
         } else if (Util.areMultiplePlayersSupported()) {
             if (mActivePlayerId != mAddressedPlayerId) {
                 mAddressedPlayerId = mActivePlayerId;
-                Log.d(TAG, "setActivePlayer AddressedPlayer changed to " + mAddressedPlayerId);
+                v("setActivePlayer AddressedPlayer changed to " + mAddressedPlayerId);
                 sendFolderUpdate(false, true, false);
             }
         }
@@ -875,13 +874,13 @@ public class MediaPlayerList {
 
         // Ensure that metadata is synced on the new player
         if (!player.isMetadataSynced(data)) {
-            Log.w(TAG, "setActivePlayer(): Metadata not synced on new player");
+            v("setActivePlayer(): Metadata not synced on new player");
             return;
         }
 
         if (mAudioPlaybackIsActive && mCurrMediaData != null) {
             data.state = mCurrMediaData.state;
-            Log.d(TAG, "setActivePlayer mAudioPlaybackIsActive=true, state=" + data.state);
+            v("setActivePlayer mAudioPlaybackIsActive=true, state=" + data.state);
         }
         sendMediaUpdate(data);
     }
@@ -889,7 +888,7 @@ public class MediaPlayerList {
     /** Informs AVRCP service that there has been an update in browsable players. */
     private void sendFolderUpdate(
             boolean availablePlayers, boolean addressedPlayers, boolean uids) {
-        d("sendFolderUpdate");
+        v("sendFolderUpdate");
         if (mCallback == null) {
             return;
         }
@@ -899,18 +898,18 @@ public class MediaPlayerList {
 
     /** Indicates that there have been a {@link MediaData} update for the current active player. */
     private void sendMediaUpdate(MediaData data) {
-        d("sendMediaUpdate");
+        v("sendMediaUpdate");
         if (mCallback == null || data == null) {
             return;
         }
 
         // Always have items in the queue
         if (data.queue.size() == 0) {
-            Log.i(TAG, "sendMediaUpdate: Creating a one item queue for a player with no queue");
+            v("sendMediaUpdate: Creating a one item queue for a player with no queue");
             data.queue.add(data.metadata);
         }
 
-        Log.d(TAG, "sendMediaUpdate state=" + data.state);
+        v("sendMediaUpdate state=" + data.state);
         mCurrMediaData = data;
         mCallback.run(data);
     }
@@ -936,8 +935,7 @@ public class MediaPlayerList {
                 public void onActiveSessionsChanged(
                         List<android.media.session.MediaController> newControllers) {
                     synchronized (MediaPlayerList.this) {
-                        Log.v(
-                                TAG,
+                        v(
                                 "onActiveSessionsChanged: number of controllers: "
                                         + newControllers.size());
                         if (newControllers.size() == 0) {
@@ -958,15 +956,13 @@ public class MediaPlayerList {
                             if ((newControllers.get(i).getFlags()
                                             & MediaSession.FLAG_EXCLUSIVE_GLOBAL_PRIORITY)
                                     != 0) {
-                                Log.d(
-                                        TAG,
+                                v(
                                         "onActiveSessionsChanged: controller: "
                                                 + newControllers.get(i).getPackageName()
                                                 + " ignored due to global priority flag");
                                 continue;
                             }
-                            Log.d(
-                                    TAG,
+                            v(
                                     "onActiveSessionsChanged: controller: "
                                             + newControllers.get(i).getPackageName());
                             if (addedPackages.contains(newControllers.get(i).getPackageName())) {
@@ -998,7 +994,7 @@ public class MediaPlayerList {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     String action = intent.getAction();
-                    Log.v(TAG, "mPackageChangedBroadcastReceiver: action: " + action);
+                    v("mPackageChangedBroadcastReceiver: action: " + action);
 
                     if (action.equals(Intent.ACTION_PACKAGE_REMOVED)
                             || action.equals(Intent.ACTION_PACKAGE_DATA_CLEARED)) {
@@ -1042,7 +1038,7 @@ public class MediaPlayerList {
                             if (havePlayerId(packageName)) {
                                 continue;
                             }
-                            Log.i(TAG, "package added to browsable list: " + packageName);
+                            v("package added to browsable list: " + packageName);
                             int mediaId = getFreeMediaPlayerId();
                             mMediaPlayerIds.put(packageName, mediaId);
                             mMediaBrowserWrappers.put(mediaId, wrapper);
@@ -1064,7 +1060,7 @@ public class MediaPlayerList {
         MediaData currMediaData = null;
         PlaybackState currState = null;
         if (getActivePlayer() == null) {
-            Log.d(TAG, "updateMediaForAudioPlayback: no active player");
+            v("updateMediaForAudioPlayback: no active player");
             PlaybackState.Builder builder =
                     new PlaybackState.Builder().setState(PlaybackState.STATE_STOPPED, 0L, 0f);
             List<Metadata> queue = new ArrayList<Metadata>();
@@ -1076,7 +1072,7 @@ public class MediaPlayerList {
         }
 
         if (currState != null && currState.getState() == PlaybackState.STATE_PLAYING) {
-            Log.i(TAG, "updateMediaForAudioPlayback: Active player is playing, drop it");
+            v("updateMediaForAudioPlayback: Active player is playing, drop it");
             return;
         }
 
@@ -1168,18 +1164,15 @@ public class MediaPlayerList {
                 @Override
                 public void mediaUpdatedCallback(MediaData data) {
                     if (data.metadata == null) {
-                        Log.d(TAG, "mediaUpdatedCallback(): metadata is null");
                         return;
                     }
 
                     if (data.state == null) {
-                        Log.w(TAG, "mediaUpdatedCallback(): Tried to update with null state");
                         return;
                     }
 
                     if (mAudioPlaybackIsActive
                             && (data.state.getState() != PlaybackState.STATE_PLAYING)) {
-                        Log.d(TAG, "Some audio playbacks are still active, drop it");
                         return;
                     }
                     sendMediaUpdate(data);
@@ -1188,7 +1181,6 @@ public class MediaPlayerList {
                 @Override
                 public void sessionUpdatedCallback(String packageName) {
                     if (haveMediaPlayer(packageName)) {
-                        Log.d(TAG, "sessionUpdatedCallback(): packageName: " + packageName);
                         removeMediaPlayer(mMediaPlayerIds.get(packageName));
                     }
                 }
@@ -1217,11 +1209,6 @@ public class MediaPlayerList {
                         public void onMediaKeyEventSessionChanged(
                                 String packageName, MediaSession.Token token) {
                             if (mMediaSessionManager == null) {
-                                Log.w(
-                                        TAG,
-                                        "onMediaKeyEventSessionChanged(): Unexpected callback "
-                                                + "from the MediaSessionManager, pkg"
-                                                + packageName);
                                 return;
                             }
                             if (TextUtils.isEmpty(packageName)) {
@@ -1244,16 +1231,14 @@ public class MediaPlayerList {
                                     // Since we have a controller, we can try to to recover by
                                     // adding the
                                     // player and then setting it as active.
-                                    Log.w(
-                                            TAG,
+                                    v(
                                             "onMediaKeyEventSessionChanged(Token): Addressed Player"
                                                 + " changed to a player we didn't have a session"
                                                 + " for");
                                     addMediaPlayer(controller);
                                 }
 
-                                Log.i(
-                                        TAG,
+                                v(
                                         "onMediaKeyEventSessionChanged: token="
                                                 + controller.getPackageName());
                                 setActivePlayer(mMediaPlayerIds.get(controller.getPackageName()));
@@ -1266,10 +1251,7 @@ public class MediaPlayerList {
                                     return;
                                 }
 
-                                Log.i(
-                                        TAG,
-                                        "onMediaKeyEventSessionChanged: packageName="
-                                                + packageName);
+                                v("onMediaKeyEventSessionChanged: packageName=" + packageName);
                                 setActivePlayer(mMediaPlayerIds.get(packageName));
                             }
                         }
@@ -1306,7 +1288,7 @@ public class MediaPlayerList {
         Log.e(TAG, message);
     }
 
-    private static void d(String message) {
-        Log.d(TAG, message);
+    private static void v(String message) {
+        Log.v(TAG, message);
     }
 }

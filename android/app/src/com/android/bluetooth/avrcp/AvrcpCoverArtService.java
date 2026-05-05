@@ -81,7 +81,7 @@ public class AvrcpCoverArtService {
      * accepting connections.
      */
     public boolean start() {
-        debug("Starting service");
+        v("Starting service");
         if (!isShutdown()) {
             error("Service already started");
             return true;
@@ -96,7 +96,7 @@ public class AvrcpCoverArtService {
      * <p>Tear down existing connections, remove ourselves from the SDP record.
      */
     public boolean stop() {
-        debug("Stopping service");
+        v("Stopping service");
         stopBipServer();
         synchronized (mClientsLock) {
             for (ServerSession session : mClients.values()) {
@@ -109,7 +109,7 @@ public class AvrcpCoverArtService {
     }
 
     private boolean startBipServer() {
-        debug("Starting BIP OBEX server");
+        v("Starting BIP OBEX server");
         synchronized (mServerLock) {
             mServerSockets = ObexServerSockets.create(mAdapterService, mAcceptThread);
             if (mServerSockets == null) {
@@ -118,13 +118,13 @@ public class AvrcpCoverArtService {
             }
             registerBipServer(mServerSockets.getL2capPsm());
             mShutdown = false;
-            debug("Service started, psm=" + mServerSockets.getL2capPsm());
+            v("Service started, psm=" + mServerSockets.getL2capPsm());
         }
         return true;
     }
 
     private boolean stopBipServer() {
-        debug("Stopping BIP OBEX server");
+        v("Stopping BIP OBEX server");
         synchronized (mServerLock) {
             mShutdown = true;
             unregisterBipServer();
@@ -150,26 +150,26 @@ public class AvrcpCoverArtService {
 
     /** Store an image with the service and gets the image handle it's associated with. */
     public String storeImage(Image image) {
-        debug("storeImage(image='" + image + "')");
+        v("storeImage(image='" + image + "')");
         if (image == null || image.getImage() == null) return null;
         return mStorage.storeImage(new CoverArt(image));
     }
 
     /** Get the image stored at the given image handle, if it exists */
     public CoverArt getImage(String imageHandle) {
-        debug("getImage(" + imageHandle + ")");
+        v("getImage(" + imageHandle + ")");
         return mStorage.getImage(imageHandle);
     }
 
     /** Add a BIP L2CAP PSM to the AVRCP Target SDP Record */
     private void registerBipServer(int psm) {
-        debug("Add our PSM (" + psm + ") to the AVRCP Target SDP record");
+        v("Add our PSM (" + psm + ") to the AVRCP Target SDP record");
         mNativeInterface.registerBipServer(psm);
     }
 
     /** Remove any BIP L2CAP PSM from the AVRCP Target SDP Record */
     private void unregisterBipServer() {
-        debug("Remove the PSM remove the AVRCP Target SDP record");
+        v("Remove the PSM remove the AVRCP Target SDP record");
         mNativeInterface.unregisterBipServer();
     }
 
@@ -180,7 +180,7 @@ public class AvrcpCoverArtService {
      * and provides a place for us to do required book keeping when we've decided to accept a client
      */
     private boolean connect(BluetoothDevice device, BluetoothSocket socket) {
-        debug("Connect '" + device + "'");
+        v("Connect '" + device + "'");
         synchronized (mClientsLock) {
 
             // Only allow one client at all
@@ -226,7 +226,7 @@ public class AvrcpCoverArtService {
 
     /** Explicitly disconnect a device from our BIP server if its connected. */
     public void disconnect(BluetoothDevice device) {
-        debug("disconnect '" + device + "'");
+        v("disconnect '" + device + "'");
         // Closing the server session closes the underlying transport, which closes the underlying
         // socket as well. No need to maintain and close anything else.
         synchronized (mClientsLock) {
@@ -248,7 +248,7 @@ public class AvrcpCoverArtService {
     private class SocketAcceptor implements IObexConnectionHandler {
         @Override
         public synchronized boolean onConnect(BluetoothDevice device, BluetoothSocket socket) {
-            debug("onConnect() - device=" + device + ", socket=" + socket);
+            v("onConnect() - device=" + device + ", socket=" + socket);
             if (isShutdown()) return false;
             return connect(device, socket);
         }
@@ -279,7 +279,7 @@ public class AvrcpCoverArtService {
     }
 
     /** Print a message to DEBUG if debug output is enabled */
-    private static void debug(String msg) {
+    private static void v(String msg) {
         Log.d(TAG, msg);
     }
 

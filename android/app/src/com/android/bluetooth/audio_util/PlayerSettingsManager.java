@@ -83,7 +83,7 @@ public class PlayerSettingsManager {
     private void activePlayerChanged(MediaPlayerWrapper mediaPlayerWrapper) {
         if (mActivePlayerController != null) {
             boolean packageIsNotFrozen = appIsNotFrozen();
-            Log.i(
+            Log.v(
                     TAG,
                     "activePlayerChanged - current active app uid="
                             + mActiveSessionUid
@@ -94,7 +94,7 @@ public class PlayerSettingsManager {
             // If mediaPlayerWrapper is null, this means no more controller is available, so we
             // can't unregister the callback.
             if (packageIsNotFrozen && mediaPlayerWrapper != null) {
-                Log.i(TAG, "activePlayerChanged - unregistering the MediaControllerCallback");
+                Log.v(TAG, "activePlayerChanged - unregistering the MediaControllerCallback");
                 unregisterMediaControllerCallback(mActivePlayerController, mControllerCallback);
             }
         }
@@ -106,7 +106,7 @@ public class PlayerSettingsManager {
                 Log.w(TAG, "activePlayerChanged - sessionToken is null");
                 return;
             }
-            Log.i(TAG, "activePlayerChanged to " + mediaPlayerWrapper.getPackageName());
+            Log.v(TAG, "activePlayerChanged to " + mediaPlayerWrapper.getPackageName());
             mActivePlayerController = new MediaControllerCompat(mService, sessionToken);
             if (!registerMediaControllerCallback(mActivePlayerController, mControllerCallback)) {
                 Log.e(TAG, "activePlayerChanged - Couldn't register callback");
@@ -114,7 +114,7 @@ public class PlayerSettingsManager {
                 mActiveSessionUid = INVALID_UID;
             }
         } else {
-            Log.i(TAG, "activePlayerChanged - New player is null, removed active player");
+            Log.v(TAG, "activePlayerChanged - New player is null, removed active player");
             mActivePlayerController = null;
             mActiveSessionUid = INVALID_UID;
         }
@@ -140,7 +140,7 @@ public class PlayerSettingsManager {
         int repeatMode = getPlayerRepeatMode();
         int shuffleMode = getPlayerShuffleMode();
 
-        Log.i(
+        Log.v(
                 TAG,
                 "updateRemoteDevice: repeat ("
                         + getRepeatModeStringValue(currentRepeatMode)
@@ -162,10 +162,10 @@ public class PlayerSettingsManager {
     /** Called from remote device to set the active player repeat mode. */
     public boolean setPlayerRepeatMode(int repeatMode) {
         if (mActivePlayerController == null) {
-            Log.i(TAG, "setPlayerRepeatMode - no active player");
+            Log.v(TAG, "setPlayerRepeatMode - no active player");
             return false;
         }
-        Log.d(TAG, "setPlayerRepeatMode repeat=" + repeatMode);
+        Log.v(TAG, "setPlayerRepeatMode repeat=" + repeatMode);
 
         MediaControllerCompat.TransportControls controls;
         try {
@@ -194,10 +194,10 @@ public class PlayerSettingsManager {
     /** Called from remote device to set the active player shuffle mode. */
     public boolean setPlayerShuffleMode(int shuffleMode) {
         if (mActivePlayerController == null) {
-            Log.i(TAG, "setPlayerShuffleMode - no active player");
+            Log.v(TAG, "setPlayerShuffleMode - no active player");
             return false;
         }
-        Log.d(TAG, "setPlayerShuffleMode shuffle=" + shuffleMode);
+        Log.v(TAG, "setPlayerShuffleMode shuffle=" + shuffleMode);
 
         MediaControllerCompat.TransportControls controls;
         try {
@@ -226,7 +226,7 @@ public class PlayerSettingsManager {
      */
     public int getPlayerRepeatMode() {
         if (mActivePlayerController == null) {
-            Log.i(TAG, "getPlayerRepeatMode - no active player");
+            Log.v(TAG, "getPlayerRepeatMode - no active player");
             return PlayerSettingsValues.STATE_REPEAT_OFF;
         }
         int mediaFwkMode = PlaybackStateCompat.REPEAT_MODE_NONE;
@@ -254,7 +254,7 @@ public class PlayerSettingsManager {
      */
     public int getPlayerShuffleMode() {
         if (mActivePlayerController == null) {
-            Log.i(TAG, "getPlayerShuffleMode - no active player");
+            Log.v(TAG, "getPlayerShuffleMode - no active player");
             return PlayerSettingsValues.STATE_SHUFFLE_OFF;
         }
         int mediaFwkMode = PlaybackStateCompat.SHUFFLE_MODE_NONE;
@@ -310,19 +310,19 @@ public class PlayerSettingsManager {
     private class MediaControllerCallback extends MediaControllerCompat.Callback {
         @Override
         public void onRepeatModeChanged(final int repeatMode) {
-            Log.d(TAG, "onRepeatModeChanged repeatMode=" + repeatMode);
+            Log.v(TAG, "onRepeatModeChanged repeatMode=" + repeatMode);
             updateRemoteDevice();
         }
 
         @Override
         public void onSessionReady() {
-            Log.d(TAG, "onSessionReady");
+            Log.v(TAG, "onSessionReady");
             updateRemoteDevice();
         }
 
         @Override
         public void onShuffleModeChanged(final int shuffleMode) {
-            Log.d(TAG, "onShuffleModeChanged shuffleMode=" + shuffleMode);
+            Log.v(TAG, "onShuffleModeChanged shuffleMode=" + shuffleMode);
             updateRemoteDevice();
         }
     }

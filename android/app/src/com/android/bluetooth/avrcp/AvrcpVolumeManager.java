@@ -119,7 +119,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
      */
     private void switchVolumeDevice(@NonNull BluetoothDevice device) {
         // Inform the audio manager that the device has changed
-        d("switchVolumeDevice: Set Absolute volume support to " + mDeviceMap.get(device));
+        v("switchVolumeDevice: Set Absolute volume support to " + mDeviceMap.get(device));
         final AudioDeviceAttributes deviceAttributes =
                 new AudioDeviceAttributes(
                         AudioDeviceAttributes.ROLE_OUTPUT,
@@ -144,7 +144,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
         // Get the current system volume and try to get the preference volume
         int savedVolume = getVolume(device, mNewDeviceVolume);
 
-        d("switchVolumeDevice: savedVolume=" + savedVolume);
+        v("switchVolumeDevice: savedVolume=" + savedVolume);
 
         // If absolute volume for the device is supported, set the volume for the device
         if (mDeviceMap.get(device)) {
@@ -240,7 +240,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
      */
     void sendVolumeChanged(@NonNull BluetoothDevice device, int deviceVolume) {
         if (deviceVolume == getVolume(device, -1)) {
-            d("sendVolumeChanged: Skipping update volume to same as current.");
+            v("sendVolumeChanged: Skipping update volume to same as current.");
             return;
         }
         int avrcpVolume = systemToAvrcpVolume(deviceVolume);
@@ -280,14 +280,14 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
     @Override
     public synchronized void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
         if (mCurrentDevice == null) {
-            d("onAudioDevicesAdded: Not expecting device changed");
+            v("onAudioDevicesAdded: Not expecting device changed");
             return;
         }
 
         boolean foundDevice = false;
-        d("onAudioDevicesAdded: size: " + addedDevices.length);
+        v("onAudioDevicesAdded: size: " + addedDevices.length);
         for (int i = 0; i < addedDevices.length; i++) {
-            d("onAudioDevicesAdded: address=" + addedDevices[i].getAddress());
+            v("onAudioDevicesAdded: address=" + addedDevices[i].getAddress());
             if (addedDevices[i].getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
                     && Objects.equals(addedDevices[i].getAddress(), mCurrentDevice.getAddress())) {
                 foundDevice = true;
@@ -296,7 +296,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
         }
 
         if (!foundDevice) {
-            d("Didn't find deferred device in list: device=" + mCurrentDevice);
+            v("Didn't find deferred device in list: device=" + mCurrentDevice);
             return;
         }
 
@@ -316,7 +316,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
      * as {@code device}, calls {@link #switchVolumeDevice}.
      */
     synchronized void deviceConnected(@NonNull BluetoothDevice device, boolean absoluteVolume) {
-        d("deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
+        v("deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
 
         mDeviceMap.put(device, absoluteVolume);
 
@@ -332,7 +332,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
      * already know the absolute volume support of {@code device}.
      */
     synchronized void volumeDeviceSwitched(@Nullable BluetoothDevice device) {
-        d("volumeDeviceSwitched: mCurrentDevice=" + mCurrentDevice + " device=" + device);
+        v("volumeDeviceSwitched: mCurrentDevice=" + mCurrentDevice + " device=" + device);
 
         if (Objects.equals(device, mCurrentDevice)) {
             return;
@@ -347,7 +347,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
     }
 
     synchronized void deviceDisconnected(@NonNull BluetoothDevice device) {
-        d("deviceDisconnected: device=" + device);
+        v("deviceDisconnected: device=" + device);
         mDeviceMap.remove(device);
     }
 
@@ -372,7 +372,7 @@ class AvrcpVolumeManager extends AudioDeviceCallback {
         sb.append("\n");
     }
 
-    static void d(String msg) {
-        Log.d(TAG, msg);
+    static void v(String msg) {
+        Log.v(TAG, msg);
     }
 }

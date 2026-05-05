@@ -61,7 +61,7 @@ public class CoverArt {
         // It is necessary that the CoverArt Bitmap is not the same object as the Metadata Bitmap
         // as the Metadata Bitmap will be recycled.
         if (mImage == source) {
-            debug("Source image was same size as scaled, creating a copy instead.");
+            v("Source image was same size as scaled, creating a copy instead.");
             mImage = source.copy(source.getConfig(), false);
         }
     }
@@ -109,14 +109,14 @@ public class CoverArt {
             }
             hash = hexString.toString();
         } catch (NoSuchAlgorithmException e) {
-            Log.e(TAG, "Failed to hash bitmap", e);
+            error("Failed to hash bitmap" + e);
         }
         return hash;
     }
 
     /** Get the cover artwork image bytes in the native format */
     public byte[] getImage() {
-        debug("GetImage(native)");
+        v("GetImage(native)");
         if (mImage == null) return null;
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         mImage.compress(Bitmap.CompressFormat.JPEG, 100, outputStream);
@@ -125,7 +125,7 @@ public class CoverArt {
 
     /** Get the cover artwork image bytes in the given encoding and pixel size */
     public byte[] getImage(BipImageDescriptor descriptor) {
-        debug("GetImage(descriptor=" + descriptor);
+        v("GetImage(descriptor=" + descriptor);
         if (mImage == null) return null;
         if (descriptor == null) return getImage();
 
@@ -135,13 +135,13 @@ public class CoverArt {
         }
 
         if (!isDescriptorPixelValid(descriptor)) {
-            debug("getImage - descriptor pixels is not valid, returning default image.");
+            v("getImage - descriptor pixels is not valid, returning default image.");
             return getImage();
         }
 
         BipPixel pixel = descriptor.getPixel();
         int maxSize = descriptor.getMaxSize();
-        debug("pixel: " + pixel);
+        v("pixel: " + pixel);
         BipEncoding encoding = descriptor.getEncoding();
         Bitmap.CompressFormat compressFormat;
         if (encoding.getType() == BipEncoding.JPEG) {
@@ -156,11 +156,11 @@ public class CoverArt {
         // Scale the bitmap to the requested size
         Bitmap scaledBitmap = mImage;
         if (pixel != null) {
-            debug("scaleBitmap: org w: " + mImage.getWidth() + ", h: " + mImage.getHeight());
+            v("scaleBitmap: org w: " + mImage.getWidth() + ", h: " + mImage.getHeight());
             scaledBitmap =
                     Bitmap.createScaledBitmap(
                             mImage, pixel.getMinWidth(), pixel.getMinHeight(), true);
-            debug(
+            v(
                     "scaleBitmap: scaled w: "
                             + scaledBitmap.getWidth()
                             + ", h: "
@@ -170,7 +170,7 @@ public class CoverArt {
         // Compress the bitmap using a heuristic guess followed by binary search.
         byte[] imageBytes = null;
         if (maxSize > 0) {
-            debug("Starting compression with maxSize constraint: " + maxSize + " bytes");
+            v("Starting compression with maxSize constraint: " + maxSize + " bytes");
 
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             int low = 1;
@@ -181,7 +181,7 @@ public class CoverArt {
             int initialGuess = Math.max(1, Math.min(100, (int) (100.0 * maxSize / rawSize)));
             outputStream.reset();
             scaledBitmap.compress(compressFormat, initialGuess, outputStream);
-            debug("Heuristic guess: quality=" + initialGuess + ", size=" + outputStream.size());
+            v("Heuristic guess: quality=" + initialGuess + ", size=" + outputStream.size());
 
             if (outputStream.size() <= maxSize) {
                 low = initialGuess;
@@ -191,7 +191,7 @@ public class CoverArt {
                 high = initialGuess - 1;
             }
 
-            debug("Refined binary search range: [" + low + ", " + high + "]");
+            v("Refined binary search range: [" + low + ", " + high + "]");
             while (low <= high) {
                 outputStream.reset();
                 int mid = (low + high) / 2;
@@ -207,7 +207,7 @@ public class CoverArt {
             }
 
             if (bestQuality != -1) {
-                debug("Found best quality: " + bestQuality + ", final size: " + imageBytes.length);
+                v("Found best quality: " + bestQuality + ", final size: " + imageBytes.length);
             } else {
                 error(
                         "Could not compress image to be under "
@@ -216,7 +216,7 @@ public class CoverArt {
                 return null;
             }
         } else {
-            debug("No maxSize constraint, using quality 100");
+            v("No maxSize constraint, using quality 100");
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             scaledBitmap.compress(compressFormat, 100, outputStream);
             imageBytes = outputStream.toByteArray();
@@ -226,7 +226,7 @@ public class CoverArt {
 
     /** Determine if a given image descriptor pixels is valid */
     private static boolean isDescriptorPixelValid(BipImageDescriptor descriptor) {
-        debug("isDescriptorPixelValid(descriptor=" + descriptor + ")");
+        v("isDescriptorPixelValid(descriptor=" + descriptor + ")");
         if (descriptor == null) return false;
 
         BipPixel pixel = descriptor.getPixel();
@@ -240,7 +240,7 @@ public class CoverArt {
 
     /** Determine if a given image descriptor encoding is valid */
     private static boolean isDescriptorEncodingValid(BipImageDescriptor descriptor) {
-        debug("isDescriptorEncodingValid(descriptor=" + descriptor + ")");
+        v("isDescriptorEncodingValid(descriptor=" + descriptor + ")");
         if (descriptor == null) return false;
 
         BipEncoding encoding = descriptor.getEncoding();
@@ -255,7 +255,7 @@ public class CoverArt {
 
     /** Get the cover artwork image bytes as a THUMBNAIL_SIZE x THUMBNAIL_SIZE JPEG thumbnail */
     public byte[] getThumbnail() {
-        debug("GetImageThumbnail()");
+        v("GetImageThumbnail()");
         if (mImage == null) return null;
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         mImage.compress(Bitmap.CompressFormat.JPEG, 100, outputStream);
@@ -264,7 +264,7 @@ public class CoverArt {
 
     /** Get the set of image properties that the cover artwork can be turned into */
     public BipImageProperties getImageProperties() {
-        debug("GetImageProperties()");
+        v("GetImageProperties()");
         if (mImage == null) {
             error("Can't associate properties with a null image");
             return null;
@@ -309,9 +309,8 @@ public class CoverArt {
         return "{handle=" + mImageHandle + ", size=" + size() + " }";
     }
 
-    /** Print a message to DEBUG if debug output is enabled */
-    private static void debug(String msg) {
-        Log.d(TAG, msg);
+    private static void v(String msg) {
+        Log.v(TAG, msg);
     }
 
     /** Print a message to ERROR */

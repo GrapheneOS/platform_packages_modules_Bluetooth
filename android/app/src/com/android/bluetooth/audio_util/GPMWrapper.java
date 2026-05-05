@@ -56,9 +56,9 @@ class GPMWrapper extends MediaPlayerWrapper {
         Metadata qitem = Util.toMetadata(mContext, currItem);
         Metadata mdata = Util.toMetadata(mContext, getMetadata());
         if (currItem == null || !qitem.equals(mdata)) {
-            Log.d(TAG, "Metadata currently out of sync for Google Play Music");
-            Log.d(TAG, "  └ Current queueItem: " + qitem);
-            Log.d(TAG, "  └ Current metadata : " + mdata);
+            Log.v(TAG, "Metadata currently out of sync for Google Play Music");
+            Log.v(TAG, "  └ Current queueItem: " + qitem);
+            Log.v(TAG, "  └ Current metadata : " + mdata);
             return false;
         }
 

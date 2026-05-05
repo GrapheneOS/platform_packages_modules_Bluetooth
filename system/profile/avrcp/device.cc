@@ -77,12 +77,12 @@ void Device::RegisterInterfaces(MediaInterface* media_interface, A2dpInterface* 
 base::WeakPtr<Device> Device::Get() { return weak_ptr_factory_.GetWeakPtr(); }
 
 void Device::SetBrowseMtu(uint16_t browse_mtu) {
-  log::info("{}: browse_mtu = {}", address_, browse_mtu);
+  log::verbose("{}: browse_mtu = {}", address_, browse_mtu);
   browse_mtu_ = browse_mtu;
 }
 
 void Device::SetBipClientStatus(bool connected) {
-  log::info("{}: connected = {}", address_, connected);
+  log::verbose("{}: connected = {}", address_, connected);
   has_bip_client_ = connected;
 }
 
@@ -266,7 +266,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
               Packet::Specialize<ListPlayerApplicationSettingValuesRequest>(pkt);
 
       if (!list_player_setting_values_request->IsValid()) {
-        log::warn("{}: Request packet is not valid", address_);
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
         send_message(label, false, std::move(response));
         return;
@@ -274,7 +273,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
 
       PlayerAttribute attribute = list_player_setting_values_request->GetRequestedAttribute();
       if (attribute < PlayerAttribute::REPEAT || attribute > PlayerAttribute::SHUFFLE) {
-        log::warn("{}: Player Setting Attribute is not valid", address_);
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
         send_message(label, false, std::move(response));
         return;
@@ -286,7 +284,7 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
     } break;
 
     case CommandPdu::GET_CURRENT_PLAYER_APPLICATION_SETTING_VALUE: {
-      log::info("{}: Command PDU: {}", address_, pkt->GetCommandPdu());
+      log::verbose("{}: Command PDU: {}", address_, pkt->GetCommandPdu());
       if (player_settings_interface_ == nullptr) {
         log::error("Player Settings Interface not initialized.");
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_COMMAND);
@@ -297,7 +295,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
               Packet::Specialize<GetCurrentPlayerApplicationSettingValueRequest>(pkt);
 
       if (!get_current_player_setting_value_request->IsValid()) {
-        log::warn("{}: Request packet is not valid", address_);
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
         send_message(label, false, std::move(response));
         return;
@@ -307,8 +304,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
               get_current_player_setting_value_request->GetRequestedAttributes();
       for (auto attribute : attributes) {
         if (attribute < PlayerAttribute::REPEAT || attribute > PlayerAttribute::SHUFFLE) {
-          log::warn("{}: Player Setting Attribute is not valid PDU: {} attribute: {}", address_,
-                    pkt->GetCommandPdu(), (int)attribute);
           auto response =
                   RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
           send_message(label, false, std::move(response));
@@ -316,14 +311,14 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
         }
       }
 
-      log::info("{}: Get current player setting value", address_);
+      log::verbose("{}: Get current player setting value", address_);
       player_settings_interface_->GetCurrentPlayerSettingValue(
               attributes, base::Bind(&Device::GetPlayerApplicationSettingValueResponse,
                                      weak_ptr_factory_.GetWeakPtr(), label));
     } break;
 
     case CommandPdu::SET_PLAYER_APPLICATION_SETTING_VALUE: {
-      log::info("{}: Command PDU: {}", address_, pkt->GetCommandPdu());
+      log::verbose("{}: Command PDU: {}", address_, pkt->GetCommandPdu());
       if (player_settings_interface_ == nullptr) {
         log::error("Player Settings Interface not initialized.");
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_COMMAND);
@@ -334,7 +329,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
               Packet::Specialize<SetPlayerApplicationSettingValueRequest>(pkt);
 
       if (!set_player_setting_value_request->IsValid()) {
-        log::warn("{} : Request packet is not valid", address_);
         auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
         send_message(label, false, std::move(response));
         return;
@@ -347,8 +341,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
       bool invalid_request = false;
       for (size_t i = 0; i < attributes.size(); i++) {
         if (attributes[i] < PlayerAttribute::REPEAT || attributes[i] > PlayerAttribute::SHUFFLE) {
-          log::warn("{}: Player Setting Attribute is not valid PDU: {} attributes[i] = {}",
-                    address_, pkt->GetCommandPdu(), (int)attributes[i]);
           invalid_request = true;
           break;
         }
@@ -356,16 +348,12 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
         if (attributes[i] == PlayerAttribute::REPEAT) {
           PlayerRepeatValue value = static_cast<PlayerRepeatValue>(values[i]);
           if (value < PlayerRepeatValue::OFF || value > PlayerRepeatValue::GROUP) {
-            log::warn("{}: Player Repeat Value is not valid PDU: {} REPEAT value = {}", address_,
-                      pkt->GetCommandPdu(), (int)value);
             invalid_request = true;
             break;
           }
         } else if (attributes[i] == PlayerAttribute::SHUFFLE) {
           PlayerShuffleValue value = static_cast<PlayerShuffleValue>(values[i]);
           if (value < PlayerShuffleValue::OFF || value > PlayerShuffleValue::GROUP) {
-            log::warn("{}: Player Shuffle Value is not valid PDU: {} SHUFFLE value = {}", address_,
-                      pkt->GetCommandPdu(), (int)value);
             invalid_request = true;
             break;
           }
@@ -397,7 +385,6 @@ void Device::VendorPacketHandler(uint8_t label, std::shared_ptr<VendorPacket> pk
 void Device::HandleGetCapabilities(uint8_t label,
                                    const std::shared_ptr<GetCapabilitiesRequest>& pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
     send_message(label, false, std::move(response));
     return;
@@ -432,7 +419,6 @@ void Device::HandleGetCapabilities(uint8_t label,
     } break;
 
     default: {
-      log::warn("{}: Unhandled Capability: {}", address_, pkt->GetCapabilityRequested());
       auto response =
               RejectBuilder::MakeBuilder(CommandPdu::GET_CAPABILITIES, Status::INVALID_PARAMETER);
       send_message(label, false, std::move(response));
@@ -441,21 +427,19 @@ void Device::HandleGetCapabilities(uint8_t label,
 }
 
 void Device::SetRcFeatures(RcFeature feature) {
-  log::info("feature={}", static_cast<std::underlying_type_t<RcFeature>>(feature));
+  log::verbose("feature={}", static_cast<std::underlying_type_t<RcFeature>>(feature));
   peer_feature_ = feature;
 }
 
 void Device::HandleNotification(uint8_t label,
                                 const std::shared_ptr<RegisterNotificationRequest>& pkt) {
   if (pkt->GetLength() == 0) {
-    log::error("invalid param length");
     auto response =
             RejectBuilder::MakeBuilder((CommandPdu)pkt->GetCommandPdu(), Status::INTERNAL_ERROR);
     send_message(label, false, std::move(response));
     return;
   }
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
     send_message(label, false, std::move(response));
     return;
@@ -633,19 +617,19 @@ void Device::HandleVolumeChanged(uint8_t label,
     // the code path that "uses returned volume".
     // The name of the flag refers to SET_ABSOLUTE_VOLUME response packets. The intention for
     // REGISTER_NOTIFICATION packets is to prevent unnecessary updates to the app layer.
-    log::info("Volume has changed from {} to {}", (uint32_t)volume_, (uint32_t)vol);
+    log::verbose("Volume has changed from {} to {}", (uint32_t)volume_, (uint32_t)vol);
     volume_ = vol;
     volume_interface_->SetVolume(volume_);
   } else {
-    log::info("ignore same volume {}", (uint32_t)volume_);
+    log::verbose("ignore same volume {}", (uint32_t)volume_);
   }
 }
 
 void Device::SetVolume(int8_t volume) {
   // TODO (apanicke): Implement logic for Multi-AVRCP
-  log::info("volume={}", (int)volume);
+  log::verbose("volume={}", (int)volume);
   if (volume == volume_) {
-    log::warn("{}: Ignoring volume change same as current volume level", address_);
+    log::verbose("{}: Ignoring volume change same as current volume level", address_);
     return;
   }
 
@@ -655,7 +639,7 @@ void Device::SetVolume(int8_t volume) {
 
   if (use_returned_volume_flag) {
     if (set_vol_cmd_in_progress_) {
-      log::info("There is already a volume command in progress");
+      log::verbose("There is already a volume command in progress");
       pending_volume_ = std::make_optional(volume);
       return;
     }
@@ -701,7 +685,7 @@ void Device::TrackChangedNotificationResponse(uint8_t label, bool interim, std::
   // Case for browsing not supported;
   // PTS BV-04-C and BV-5-C assume browsing not supported
   if (stack_config_get_interface()->get_pts_avrcp_test()) {
-    log::warn("{}: pts test mode", address_);
+    log::verbose("{}: pts test mode", address_);
     uint64_t uid =
             (curr_song_id.empty() || curr_song_id == "Not Provided") ? 0xffffffffffffffff : 0;
     auto response = RegisterNotificationResponseBuilder::MakeTrackChangedBuilder(interim, uid);
@@ -731,7 +715,7 @@ void Device::TrackChangedNotificationResponse(uint8_t label, bool interim, std::
 
   // Send pending track changed Changed notification
   if (interim && pending_track_changed_) {
-    log::warn("{}: Sending pending TrackChange notification", address_);
+    log::verbose("{}: Sending pending TrackChange notification", address_);
     HandleTrackUpdate();
   }
 }
@@ -745,7 +729,7 @@ void Device::PlaybackStatusNotificationResponse(uint8_t label, bool interim, Pla
   if (interim) {
     play_status_changed_ = Notification(true, label);
   } else if (!play_status_changed_.first) {
-    log::verbose("Device not registered for update");
+    log::info("Device not registered for update");
     return;
   }
 
@@ -799,7 +783,7 @@ void Device::PlaybackPosNotificationResponse(uint8_t label, bool interim, PlaySt
   }
 
   if (!interim && last_play_status_.position == status.position) {
-    log::warn("{}: No update to play position", address_);
+    log::verbose("{}: No update to play position", address_);
     return;
   }
 
@@ -976,7 +960,6 @@ void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
       auto pass_through_packet = Packet::Specialize<PassThroughPacket>(pkt);
 
       if (!pass_through_packet->IsValid()) {
-        log::warn("{}: Request packet is not valid", address_);
         auto response =
                 RejectBuilder::MakeBuilder(static_cast<CommandPdu>(0), Status::INVALID_COMMAND);
         send_message(label, false, std::move(response));
@@ -1000,11 +983,11 @@ void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
                   }
 
                   if (!d->IsActive()) {
-                    log::info("Setting {} to be the active device", d->address_);
+                    log::verbose("Setting {} to be the active device", d->address_);
                     d->media_interface_->SetActiveDevice(d->address_);
 
                     if (s.state == PlayState::PLAYING) {
-                      log::info("Skipping sendKeyEvent since music is already playing");
+                      log::verbose("Skipping sendKeyEvent since music is already playing");
                       return;
                     }
                   }
@@ -1029,7 +1012,6 @@ void Device::MessageReceived(uint8_t label, std::shared_ptr<Packet> pkt) {
 
 void Device::HandlePlayItem(uint8_t label, std::shared_ptr<PlayItemRequest> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = RejectBuilder::MakeBuilder(pkt->GetCommandPdu(), Status::INVALID_PARAMETER);
     send_message(label, false, std::move(response));
     return;
@@ -1150,7 +1132,6 @@ void Device::GetPlayerApplicationSettingValueResponse(uint8_t label,
 
 void Device::SetPlayerApplicationSettingValueResponse(uint8_t label, CommandPdu pdu, bool success) {
   if (!success) {
-    log::error("{}: Set Player Application Setting Value failed", address_);
     auto response = RejectBuilder::MakeBuilder(pdu, Status::INVALID_PARAMETER);
     send_message(label, false, std::move(response));
     return;
@@ -1162,7 +1143,6 @@ void Device::SetPlayerApplicationSettingValueResponse(uint8_t label, CommandPdu 
 
 void Device::BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = GeneralRejectBuilder::MakeBuilder(Status::INVALID_COMMAND);
     send_message(label, false, std::move(response));
     return;
@@ -1187,7 +1167,6 @@ void Device::BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> 
       HandleGetTotalNumberOfItems(label, Packet::Specialize<GetTotalNumberOfItemsRequest>(pkt));
       break;
     default:
-      log::warn("{}: pdu={}", address_, pkt->GetPdu());
       auto response = GeneralRejectBuilder::MakeBuilder(Status::INVALID_COMMAND);
       send_message(label, true, std::move(response));
 
@@ -1198,7 +1177,6 @@ void Device::BrowseMessageReceived(uint8_t label, std::shared_ptr<BrowsePacket> 
 void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsRequest> pkt) {
   if (!pkt->IsValid()) {
     // The specific get folder items builder is unimportant on failure.
-    log::warn("{}: Get folder items request packet is not valid", address_);
     auto response = GetFolderItemsResponseBuilder::MakePlayerListBuilder(Status::INVALID_PARAMETER,
                                                                          0x0000, browse_mtu_);
     send_message(label, true, std::move(response));
@@ -1222,7 +1200,6 @@ void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsR
                                                      weak_ptr_factory_.GetWeakPtr(), label, pkt));
       break;
     default:
-      log::error("{}: scope={}", address_, pkt->GetScope());
       auto response = GetFolderItemsResponseBuilder::MakePlayerListBuilder(
               Status::INVALID_PARAMETER, 0, browse_mtu_);
       send_message(label, true, std::move(response));
@@ -1233,7 +1210,6 @@ void Device::HandleGetFolderItems(uint8_t label, std::shared_ptr<GetFolderItemsR
 void Device::HandleGetTotalNumberOfItems(uint8_t label,
                                          std::shared_ptr<GetTotalNumberOfItemsRequest> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response =
             GetTotalNumberOfItemsResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0x0000, 0);
     send_message(label, true, std::move(response));
@@ -1292,7 +1268,6 @@ void Device::GetTotalNumberOfItemsVFSResponse(uint8_t label, std::vector<ListIte
 
 void Device::HandleChangePath(uint8_t label, std::shared_ptr<ChangePathRequest> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = ChangePathResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0);
     send_message(label, true, std::move(response));
     return;
@@ -1355,7 +1330,6 @@ void Device::ChangePathResponse(uint8_t label, std::shared_ptr<ChangePathRequest
 
 void Device::HandleGetItemAttributes(uint8_t label, std::shared_ptr<GetItemAttributesRequest> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto builder =
             GetItemAttributesResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, browse_mtu_);
     send_message(label, true, std::move(builder));
@@ -1365,7 +1339,6 @@ void Device::HandleGetItemAttributes(uint8_t label, std::shared_ptr<GetItemAttri
   log::verbose("scope={} uid=0x{:x} uid counter=0x{:x}", pkt->GetScope(), pkt->GetUid(),
                pkt->GetUidCounter());
   if (pkt->GetUidCounter() != 0x0000) {  // For database unaware player, use 0
-    log::warn("{}: UidCounter is invalid", address_);
     auto builder = GetItemAttributesResponseBuilder::MakeBuilder(Status::UIDS_CHANGED, browse_mtu_);
     send_message(label, true, std::move(builder));
     return;
@@ -1453,7 +1426,6 @@ void Device::GetItemAttributesVFSResponse(uint8_t label,
 
   auto media_id = vfs_ids_.get_media_id(pkt->GetUid());
   if (media_id == "") {
-    log::warn("Item not found");
     auto builder =
             GetItemAttributesResponseBuilder::MakeBuilder(Status::DOES_NOT_EXIST, browse_mtu_);
     send_message(label, true, std::move(builder));
@@ -1682,7 +1654,6 @@ void Device::GetNowPlayingListResponse(uint8_t label, std::shared_ptr<GetFolderI
 
 void Device::HandleSetBrowsedPlayer(uint8_t label, std::shared_ptr<SetBrowsedPlayerRequest> pkt) {
   if (!pkt->IsValid()) {
-    log::warn("{}: Request packet is not valid", address_);
     auto response = SetBrowsedPlayerResponseBuilder::MakeBuilder(Status::INVALID_PARAMETER, 0x0000,
                                                                  0, 0, "");
     send_message(label, true, std::move(response));

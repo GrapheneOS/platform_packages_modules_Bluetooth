@@ -137,7 +137,7 @@ public class AvrcpTargetService extends ProfileService {
         userFilter.addAction(Intent.ACTION_USER_UNLOCKED);
         getApplicationContext().registerReceiver(mUserUnlockedReceiver, userFilter);
 
-        Log.i(TAG, "Starting the AVRCP Target Service");
+        Log.v(TAG, "Starting the AVRCP Target Service");
         mCurrentData = new MediaData(null, null, null);
 
         mPlayerSettingsManager = new PlayerSettingsManager(mMediaPlayerList, this);
@@ -154,7 +154,7 @@ public class AvrcpTargetService extends ProfileService {
         }
 
         if (!mAvrcpVersion.isAtLeastVersion(AvrcpVersion.AVRCP_VERSION_1_6)) {
-            Log.e(TAG, "Please use AVRCP version 1.6 to enable cover art");
+            Log.v(TAG, "Please use AVRCP version 1.6 to enable cover art");
             mAvrcpCoverArtService = null;
         } else {
             AvrcpCoverArtService coverArtService =
@@ -189,7 +189,7 @@ public class AvrcpTargetService extends ProfileService {
             boolean state = !MediaPlayerWrapper.playstateEquals(mCurrentData.state, data.state);
             boolean queue = isQueueUpdated(mCurrentData.queue, data.queue);
 
-            Log.d(
+            Log.v(
                     TAG,
                     "onMediaUpdated: track_changed="
                             + metadata
@@ -229,7 +229,7 @@ public class AvrcpTargetService extends ProfileService {
             int volume = intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_VALUE, 0);
             BluetoothDevice activeDevice = getA2dpActiveDevice();
             if (activeDevice != null && !mVolumeManager.getAbsoluteVolumeSupported(activeDevice)) {
-                Log.d(TAG, "stream volume change to " + volume + " " + activeDevice);
+                Log.v(TAG, "stream volume change to " + volume + " " + activeDevice);
                 mVolumeManager.storeVolumeForDevice(activeDevice, volume);
             }
         }
@@ -247,7 +247,7 @@ public class AvrcpTargetService extends ProfileService {
 
     @Override
     public void cleanup() {
-        Log.i(TAG, "cleanup()");
+        Log.v(TAG, "cleanup()");
 
         if (mAvrcpCoverArtService != null) {
             mAvrcpCoverArtService.stop();
@@ -280,13 +280,13 @@ public class AvrcpTargetService extends ProfileService {
 
     /** Informs {@link AvrcpVolumeManager} that a new device is connected */
     void deviceConnected(BluetoothDevice device, boolean absoluteVolume) {
-        Log.i(TAG, "deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
+        Log.v(TAG, "deviceConnected: device=" + device + " absoluteVolume=" + absoluteVolume);
         mVolumeManager.deviceConnected(device, absoluteVolume);
     }
 
     /** Informs {@link AvrcpVolumeManager} that a device is disconnected */
     void deviceDisconnected(BluetoothDevice device) {
-        Log.i(TAG, "deviceDisconnected: device=" + device);
+        Log.v(TAG, "deviceDisconnected: device=" + device);
         mVolumeManager.deviceDisconnected(device);
     }
 
@@ -311,7 +311,7 @@ public class AvrcpTargetService extends ProfileService {
         if (newState == STATE_DISCONNECTED) {
             // If there is no connection, disconnectDevice() will do nothing
             if (mNativeInterface.disconnectDevice(device)) {
-                Log.d(TAG, "request to disconnect device " + device);
+                Log.v(TAG, "request to disconnect device " + device);
             }
         }
     }
@@ -335,7 +335,7 @@ public class AvrcpTargetService extends ProfileService {
     void setVolume(int avrcpVolume) {
         BluetoothDevice activeDevice = getA2dpActiveDevice();
         if (activeDevice == null) {
-            Log.d(TAG, "setVolume: no active device");
+            Log.v(TAG, "setVolume: no active device");
             return;
         }
 
@@ -352,7 +352,7 @@ public class AvrcpTargetService extends ProfileService {
     public void sendVolumeChanged(int deviceVolume) {
         BluetoothDevice activeDevice = getA2dpActiveDevice();
         if (activeDevice == null) {
-            Log.d(TAG, "sendVolumeChanged: no active device");
+            Log.v(TAG, "sendVolumeChanged: no active device");
             return;
         }
 
@@ -503,7 +503,7 @@ public class AvrcpTargetService extends ProfileService {
         if (voiceCommunicationActive
                 && (KeyEvent.KEYCODE_MEDIA_PLAY == keyCode
                         || KeyEvent.KEYCODE_MEDIA_STOP == keyCode)) {
-            Log.w(
+            Log.v(
                     TAG,
                     "Received "
                             + KeyEvent.keyCodeToString(keyCode)
@@ -521,7 +521,7 @@ public class AvrcpTargetService extends ProfileService {
         if (addressedPlayer != null
                 && KeyEvent.KEYCODE_MEDIA_PLAY == keyCode
                 && activePlayer != addressedPlayer) {
-            Log.d(
+            Log.v(
                     TAG,
                     "Sending play event directly to addressed player: "
                             + addressedPlayer.getPackageName());
@@ -529,10 +529,10 @@ public class AvrcpTargetService extends ProfileService {
             return;
         }
 
-        Log.d(TAG, "KeyEvent dispatched to AudioManager");
+        Log.v(TAG, "KeyEvent dispatched to AudioManager");
 
         if (isA2dpConnectionForbidden(device)) {
-            Log.e(TAG, "Ignore passthrough key as media profiles disabled");
+            Log.v(TAG, "Ignore passthrough key as media profiles disabled");
             return;
         }
 
@@ -567,7 +567,7 @@ public class AvrcpTargetService extends ProfileService {
      * device. See packages/modules/Bluetooth/system/profile/avrcp/device.cc.
      */
     void setActiveDevice(BluetoothDevice device) {
-        Log.i(TAG, "setActiveDevice: device=" + device);
+        Log.v(TAG, "setActiveDevice: device=" + device);
         if (device == null) {
             Log.wtf(TAG, "setActiveDevice: could not find device " + device);
             return;
@@ -638,7 +638,7 @@ public class AvrcpTargetService extends ProfileService {
             if (audioConfig.getAudioAttributes().getUsage()
                             == AudioAttributes.USAGE_VOICE_COMMUNICATION
                     && audioConfig.isActive()) {
-                Log.d(TAG, "Voice active playback found: " + audioConfig);
+                Log.v(TAG, "Voice active playback found: " + audioConfig);
                 return true;
             }
         }
