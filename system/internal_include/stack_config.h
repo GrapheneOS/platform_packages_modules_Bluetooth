@@ -47,6 +47,7 @@ typedef struct {
   bool (*get_pts_l2cap_ecoc_reconfigure)(void);
   const std::string* (*get_pts_broadcast_audio_config_options)(void);
   bool (*get_pts_le_audio_disable_ases_before_stopping)(void);
+  bool (*get_pts_vap_notify_characteristics)(void);
 } stack_config_t;
 
 const stack_config_t* stack_config_get_interface(void);
