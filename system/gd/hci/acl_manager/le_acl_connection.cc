@@ -256,6 +256,17 @@ LeConnectionManagementCallbacks* LeAclConnection::GetEventCallbacks(
   return pimpl_->GetEventCallbacks(std::move(invalidate_callbacks));
 }
 
+void LeAclConnection::OnLeConnectionUpdateStatus(CommandStatusView status) {
+  auto connection_update_status = LeConnectionUpdateStatusView::Create(status);
+  log::assert_that(connection_update_status.IsValid(),
+                   "assert failed: connection_update_status.IsValid()");
+  auto hci_status = connection_update_status.GetStatus();
+  if (hci_status != ErrorCode::SUCCESS) {
+    log::info("LeConnectionUpdate status {}", ErrorCodeText(hci_status));
+    pimpl_->tracker.OnConnectionUpdate(hci_status, 0, 0, 0);
+  }
+}
+
 bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t conn_interval_max,
                                          uint16_t conn_latency, uint16_t supervision_timeout,
                                          uint16_t min_ce_length, uint16_t max_ce_length) {
@@ -268,7 +279,8 @@ bool LeAclConnection::LeConnectionUpdate(uint16_t conn_interval_min, uint16_t co
           LeConnectionUpdateBuilder::Create(handle_, conn_interval_min, conn_interval_max,
                                             conn_latency, supervision_timeout, min_ce_length,
                                             max_ce_length),
-          pimpl_->tracker.client_handler_->BindOnce(check_status<LeConnectionUpdateStatusView>));
+          pimpl_->tracker.client_handler_->BindOnceOn(
+              this, &LeAclConnection::OnLeConnectionUpdateStatus));
   return true;
 }
 

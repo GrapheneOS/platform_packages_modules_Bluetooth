@@ -187,6 +187,36 @@ protected:
     sync_handler();
   }
 
+  void verify_connection_update_request_and_respond(ErrorCode status_code) {
+
+    uint16_t min_interval = 0x0020;
+    uint16_t max_interval = 0x0040;
+    uint16_t latency = 0x0000;
+    uint16_t timeout = 0x0100;
+
+    bool success = connection_->LeConnectionUpdate(min_interval, max_interval, latency, timeout, 0, 0);
+    ASSERT_TRUE(success);
+    ASSERT_FALSE(le_acl_connection_interface_.IsPacketQueueEmpty());
+
+    auto acl_command_view = CreateCommandView<hci::AclCommandView>(
+        le_acl_connection_interface_.DequeueCommandBytes());
+    auto mgmt_command_view = hci::LeConnectionManagementCommandView::Create(acl_command_view);
+    auto command = hci::LeConnectionUpdateView::Create(mgmt_command_view);
+    ASSERT_TRUE(command.IsValid());
+    ASSERT_EQ(min_interval, command.GetConnIntervalMin());
+    ASSERT_EQ(max_interval, command.GetConnIntervalMax());
+    ASSERT_EQ(latency, command.GetConnLatency());
+    ASSERT_EQ(timeout, command.GetSupervisionTimeout());
+
+    auto status_builder = LeConnectionUpdateStatusBuilder::Create(status_code, 0x01);
+    hci::EventView event = hci::EventView::Create(GetPacketView(std::move(status_builder)));
+    hci::CommandStatusView command_status = hci::CommandStatusView::Create(event);
+
+    auto on_status = le_acl_connection_interface_.DequeueStatusCallback();
+    on_status(std::move(command_status));
+    sync_handler();
+  }
+
   AddressWithType address_1 = AddressWithType(Address{{0x11, 0x22, 0x33, 0x44, 0x55, 0x66}},
                                               AddressType::RANDOM_DEVICE_ADDRESS);
   AddressWithType address_2 = AddressWithType(Address{{0x11, 0x22, 0x33, 0x44, 0x55, 0x66}},
@@ -221,6 +251,16 @@ TEST_F(LeAclConnectionTest, LeSubrateRequest_unknownConnectionError) {
 
   // Act & Assert
   verify_subrate_request_and_respond(ErrorCode::UNKNOWN_CONNECTION);
+}
+
+TEST_F(LeAclConnectionTest, LeConnectionUpdate_success) {
+  EXPECT_CALL(callbacks_, OnConnectionUpdate).Times(0);
+  verify_connection_update_request_and_respond(ErrorCode::SUCCESS);
+}
+
+TEST_F(LeAclConnectionTest, LeConnectionUpdate_error) {
+  EXPECT_CALL(callbacks_, OnConnectionUpdate(ErrorCode::COMMAND_DISALLOWED, 0, 0, 0));
+  verify_connection_update_request_and_respond(ErrorCode::COMMAND_DISALLOWED);
 }
 
 }  // namespace
