@@ -106,6 +106,9 @@ struct btif_storage_get_leaudio_peripheral_source_available_context_types_notifi
 struct btif_storage_erase_all_leaudio_peripheral_available_context_types
         btif_storage_erase_all_leaudio_peripheral_available_context_types;
 
+struct btif_storage_set_vap_server_data btif_storage_set_vap_server_data;
+struct btif_storage_get_vap_server_data btif_storage_get_vap_server_data;
+
 }  // namespace btif_profile_storage
 }  // namespace mock
 }  // namespace test
@@ -134,6 +137,7 @@ bool btif_storage_get_leaudio_peripheral_sink_available_context_types_notified::
 bool btif_storage_get_leaudio_peripheral_source_available_context_types::return_value = false;
 bool btif_storage_get_leaudio_peripheral_source_available_context_types_notified::return_value =
         false;
+bool btif_storage_get_vap_server_data::return_value = false;
 
 }  // namespace btif_profile_storage
 }  // namespace mock
@@ -397,6 +401,14 @@ void btif_storage_erase_all_leaudio_peripheral_available_context_types(const Raw
   inc_func_call_count(__func__);
   test::mock::btif_profile_storage::
           btif_storage_erase_all_leaudio_peripheral_available_context_types(addr);
+}
+void btif_storage_set_vap_server_data(const RawAddress& addr, const std::vector<uint8_t>& data) {
+  inc_func_call_count(__func__);
+  test::mock::btif_profile_storage::btif_storage_set_vap_server_data(addr, data);
+}
+bool btif_storage_get_vap_server_data(const RawAddress& addr, std::vector<uint8_t>& data) {
+  inc_func_call_count(__func__);
+  return test::mock::btif_profile_storage::btif_storage_get_vap_server_data(addr, data);
 }
 
 // Mocked functions complete
