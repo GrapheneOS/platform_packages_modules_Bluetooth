@@ -721,13 +721,12 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
       auto& pair =
               std::get<std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>>(
                       ase_config_result);
-      auto& ase_config = pair.first;
       auto request = std::find_if(params.begin(), params.end(),
                                   [&ase_id](auto const& param) { return param.ase_id == ase_id; });
       // Cache the target latency for the higher layer
       sm->target_latency = request != params.end() ? request->codec_configuration.target_latency
                                                    : le_audio::types::kTargetLatencyUndefined;
-      if (!sm->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, (void*)&ase_config)) {
+      if (!sm->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, (void*)&pair)) {
         log::warn("Invalid state transition for {} configuring ASE: {}", address, ase_id);
         response.entries.emplace_back(
                 ase_id, ascs::AseCtpResponseCode::INVALID_ASE_STATE_MACHINE_TRANSITION,
@@ -776,30 +775,22 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                               sm->codec_configuration->codec_spec_conf, param.qos_configuration);
     }
 
-    // Before involving the SM, we should verify the requested qos parameters and get the data path
-    // configuration matching the codec and QoS parameters
+    // Before involving the SM, we should verify the requested qos parameters
     auto qos_check_result = app_callbacks_->OnSetQosParameters(address, params_map);
     for (auto [ase_id, qos_result] : qos_check_result) {
       auto* sm =
               GetStateMachineFiltered(AseFilters::AseId(ase_id) | AseFilters::PeerDevice(address));
       log::assert_that(sm, "State machine should exist here for ASE ID: {}", ase_id);
 
-      if (std::holds_alternative<std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>(
-                  qos_result)) {
-        auto& error_variant =
-                std::get<std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>(
-                        qos_result);
+      if (qos_result.first != ascs::AseCtpResponseCode::SUCCESS) {
         log::warn("Rejected peer: {}, configuring ASE: {}, response_code: {}, reason: {}", address,
-                  ase_id, error_variant.first, error_variant.second);
-        response.entries.emplace_back(ase_id, error_variant.first, error_variant.second);
+                  ase_id, qos_result.first, qos_result.second);
+        response.entries.emplace_back(ase_id, qos_result.first, qos_result.second);
         continue;
       }
 
-      auto sm_params = std::make_pair(
-              ascs::AseStateQosConfiguration(std::get<2>(params_map[ase_id])),
-              ascs::DataPathConfiguration(std::get<ascs::DataPathConfiguration>(qos_result)));
-
-      if (!sm->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, (void*)&sm_params)) {
+      if (!sm->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS,
+                            (void*)&std::get<2>(params_map[ase_id]))) {
         log::warn("Invalid state transition for {} configuring ASE: {}", address, ase_id);
         response.entries.emplace_back(
                 ase_id, ascs::AseCtpResponseCode::INVALID_ASE_STATE_MACHINE_TRANSITION,

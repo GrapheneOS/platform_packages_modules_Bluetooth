@@ -74,41 +74,43 @@ TEST_P(AseStateMachineTest, test_initial_state) {
 
 TEST_P(AseStateMachineTest, test_config_codec) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
 
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 }
 
 TEST_P(AseStateMachineTest, test_config_qos) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
 }
 
 TEST_P(AseStateMachineTest, test_enable) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
 
@@ -121,16 +123,16 @@ TEST_P(AseStateMachineTest, test_enable) {
 
 TEST_P(AseStateMachineTest, test_receiver_start_ready) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
 
@@ -148,16 +150,16 @@ TEST_P(AseStateMachineTest, test_receiver_start_ready) {
 
 TEST_P(AseStateMachineTest, test_disable) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
 
@@ -191,8 +193,10 @@ TEST_P(AseStateMachineTest, test_disable) {
 
 TEST_P(AseStateMachineTest, test_release) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
@@ -206,18 +210,18 @@ TEST_P(AseStateMachineTest, test_release) {
 
 TEST_P(AseStateMachineTest, test_release_caching) {
   ascs::AseStateCodecConfiguration codec_config;
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
   codec_config.pres_delay_min = 100;
   codec_config.pres_delay_max = 200;
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
 
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
   EXPECT_CALL(*callbacks_, OnAseTransition(1, GetTestAddress(1)));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
 
@@ -243,16 +247,16 @@ TEST_P(AseStateMachineTest, ValidateEnableEvent) {
 
   // false in CODEC_CONFIGURED
   ascs::AseStateCodecConfiguration codec_config;
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
   ASSERT_FALSE(sm_->ProcessEvent(AscsAseStateMachine::Events::VALIDATE_ENABLE, nullptr));
 
   // true in QOS_CONFIGURED
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
   ASSERT_TRUE(sm_->ProcessEvent(AscsAseStateMachine::Events::VALIDATE_ENABLE, nullptr));
@@ -272,16 +276,16 @@ TEST_P(AseStateMachineTest, EnableConfirmedFlagLifecycle) {
 
   // Transition to CODEC_CONFIGURED
   ascs::AseStateCodecConfiguration codec_config;
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &codec_config);
+  ascs::DataPathConfiguration datapath_config;
+  auto sm_params = std::make_pair(std::move(codec_config), std::move(datapath_config));
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_CODEC, &sm_params);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
   ASSERT_FALSE(sm_->IsEnableConfirmed());
 
   // Transition to QOS_CONFIGURED
   ascs::AseStateQosConfiguration qos_config;
-  ascs::DataPathConfiguration datapath_config;
-  auto sm_params = std::make_pair(std::move(qos_config), std::move(datapath_config));
-  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &sm_params);
+  sm_->ProcessEvent(AscsAseStateMachine::Events::CONFIG_QOS, &qos_config);
   sync_main_handler();
   ASSERT_EQ(sm_->GetStateId(), AscsAseStateMachine::StateId::QOS_CONFIGURED);
   ASSERT_FALSE(sm_->IsEnableConfirmed());

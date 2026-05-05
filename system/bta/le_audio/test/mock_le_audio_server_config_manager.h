@@ -30,9 +30,7 @@ public:
               (override));
   MOCK_METHOD(Ascs::ServiceDescriptor, GetAscsDescriptor, (), (override));
   MOCK_METHOD(LeAudioCodecConfiguration, GetAudioSessionConfig, (), (override));
-  MOCK_METHOD((std::map<uint8_t, std::variant<ascs::DataPathConfiguration,
-                                              std::pair<ascs::AseCtpResponseCode,
-                                                        ascs::AseCtpResponseReason>>>),
+  MOCK_METHOD((std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>),
               VerifyQosParameters,
               ((std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
                                              ascs::AseStateQosConfiguration>>)),

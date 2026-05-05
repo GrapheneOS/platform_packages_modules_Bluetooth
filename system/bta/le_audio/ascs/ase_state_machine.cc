@@ -89,13 +89,17 @@ bool AscsAseStateMachine::StateIdle::ProcessEvent(uint32_t event, void* p_data) 
 
   switch (event) {
     case CONFIG_CODEC: {
-      auto& codec_config = GetEventData<ascs::AseStateCodecConfiguration>(p_data);
+      auto const& sm_params = GetEventData<
+              std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>>(p_data);
+      auto const& codec_config = sm_params.first;
+
       sm->TrackEvent(
               LeAudioEventTracker::EventType::SUBEVENT,
               "{}, event: {}, codec_id: {{format:0x{:02x}, company:0x{:04x}, codec:0x{:04x}}}",
               sm->GetHeaderString(), Events(event), codec_config.codec_id.coding_format,
               codec_config.codec_id.vendor_company_id, codec_config.codec_id.vendor_codec_id);
       sm->codec_configuration = codec_config;
+      sm->data_path_configuration = sm_params.second;
       sm->AsyncTransitionTo(StateId::CODEC_CONFIGURED);
       return true;
     } break;
@@ -146,27 +150,28 @@ bool AscsAseStateMachine::StateCodecConfigured::ProcessEvent(uint32_t event, voi
 
   switch (event) {
     case CONFIG_CODEC: {
-      auto& codec_config = GetEventData<ascs::AseStateCodecConfiguration>(p_data);
+      auto const& sm_params = GetEventData<
+              std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>>(p_data);
+      auto const& codec_config = sm_params.first;
+
       sm->TrackEvent(
               LeAudioEventTracker::EventType::SUBEVENT,
               "{}, event: {}, codec_id: {{format:0x{:02x}, company:0x{:04x}, codec:0x{:04x}}}",
               sm->GetHeaderString(), Events(event), codec_config.codec_id.coding_format,
               codec_config.codec_id.vendor_company_id, codec_config.codec_id.vendor_codec_id);
       sm->codec_configuration = codec_config;
+      sm->data_path_configuration = sm_params.second;
       sm->AsyncTransitionTo(StateId::CODEC_CONFIGURED);
       return true;
     }
 
     case CONFIG_QOS: {
-      auto& sm_params =
-              GetEventData<std::pair<ascs::AseStateQosConfiguration, ascs::DataPathConfiguration>>(
-                      p_data);
+      auto const& qos_config = GetEventData<ascs::AseStateQosConfiguration>(p_data);
+
       sm->TrackEvent(LeAudioEventTracker::EventType::SUBEVENT,
                      "{}, event: {}, sdu_interval: {}, framing: {}, phy: {}", sm->GetHeaderString(),
-                     Events(event), sm_params.first.sdu_interval, sm_params.first.framing,
-                     sm_params.first.phy);
-      sm->qos_configuration = sm_params.first;
-      sm->data_path_configuration = sm_params.second;
+                     Events(event), qos_config.sdu_interval, qos_config.framing, qos_config.phy);
+      sm->qos_configuration = qos_config;
       sm->AsyncTransitionTo(StateId::QOS_CONFIGURED);
       return true;
     }
@@ -228,27 +233,28 @@ bool AscsAseStateMachine::StateQosConfigured::ProcessEvent(uint32_t event, void*
   switch (event) {
     case CONFIG_CODEC: {
       sm->qos_configuration = std::nullopt;
-      auto& codec_config = GetEventData<ascs::AseStateCodecConfiguration>(p_data);
+      auto const& sm_params = GetEventData<
+              std::pair<ascs::AseStateCodecConfiguration, ascs::DataPathConfiguration>>(p_data);
+      auto const& codec_config = sm_params.first;
+
       sm->TrackEvent(
               LeAudioEventTracker::EventType::SUBEVENT,
               "{}, event: {}, codec_id: {{format:0x{:02x}, company:0x{:04x}, codec:0x{:04x}}}",
               sm->GetHeaderString(), Events(event), codec_config.codec_id.coding_format,
               codec_config.codec_id.vendor_company_id, codec_config.codec_id.vendor_codec_id);
       sm->codec_configuration = codec_config;
+      sm->data_path_configuration = sm_params.second;
       sm->AsyncTransitionTo(StateId::CODEC_CONFIGURED);
       return true;
     }
 
     case CONFIG_QOS: {
-      auto& sm_params =
-              GetEventData<std::pair<ascs::AseStateQosConfiguration, ascs::DataPathConfiguration>>(
-                      p_data);
+      auto const& qos_config = GetEventData<ascs::AseStateQosConfiguration>(p_data);
+
       sm->TrackEvent(LeAudioEventTracker::EventType::SUBEVENT,
                      "{}, event: {}, sdu_interval: {}, framing: {}, phy: {}", sm->GetHeaderString(),
-                     Events(event), sm_params.first.sdu_interval, sm_params.first.framing,
-                     sm_params.first.phy);
-      sm->qos_configuration = sm_params.first;
-      sm->data_path_configuration = sm_params.second;
+                     Events(event), qos_config.sdu_interval, qos_config.framing, qos_config.phy);
+      sm->qos_configuration = qos_config;
       sm->AsyncTransitionTo(StateId::QOS_CONFIGURED);
       return true;
     }

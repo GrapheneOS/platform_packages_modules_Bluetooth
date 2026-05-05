@@ -114,31 +114,19 @@ void LeAudioServerConfigManager::EraseAvailableAudioContexts(const RawAddress& a
   available_contexts_map_.erase(address);
 }
 
-std::map<uint8_t, std::variant<ascs::DataPathConfiguration,
-                               std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
 LeAudioServerConfigManager::VerifyQosParameters(
         std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
                                      ascs::AseStateQosConfiguration>>
                 params) {
-  std::map<uint8_t, std::variant<ascs::DataPathConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
-          result;
-
+  std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>> result;
   for (auto const& [ase_id, _] : params) {
-    // TODO(b/480075117): Verify the qos for the givec codec configuration against what the HAL
-    //  gave us, using the API.
+    // TODO(b/480075117): Verify the qos for the given codec configuration against what the HAL
+    //  gave us (cached codec configurations), using the API.
     log::debug("Qos Configuration from config manager OK for {}", ase_id);
-
-    auto offload_enabled =
-            bluetooth::os::GetSystemPropertyBool("ro.bluetooth.leaudio_offload.supported", false) &&
-            !bluetooth::os::GetSystemPropertyBool("persist.bluetooth.leaudio_offload.disabled",
-                                                  true);
-    ascs::DataPathConfiguration data_path =
-            bluetooth::le_audio::utils::GetDefaultDataPathConfiguration(offload_enabled);
-
-    result.insert_or_assign(ase_id, std::move(data_path));
+    result.insert_or_assign(ase_id, std::make_pair<>(ascs::AseCtpResponseCode::SUCCESS,
+                                                     ascs::AseCtpResponseReason::NO_REASON));
   }
-
   return result;
 }
 

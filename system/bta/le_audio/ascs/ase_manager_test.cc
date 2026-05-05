@@ -101,15 +101,12 @@ public:
                                               std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>),
               OnCodecConfigRequest,
               (const RawAddress& pseudo_address, const std::vector<ascs::AseCodecConfigurationReq>& requests), (override));
-  MOCK_METHOD(
-          (std::map<uint8_t,
-                    std::variant<ascs::DataPathConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>),
-          OnSetQosParameters,
-          (const RawAddress& pseudo_address,
-           (std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
-                                         ascs::AseStateQosConfiguration>>)),
-          (override));
+  MOCK_METHOD((std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>),
+              OnSetQosParameters,
+              (const RawAddress& pseudo_address,
+               (std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
+                                             ascs::AseStateQosConfiguration>>)),
+              (override));
   MOCK_METHOD(
           (std::map<uint8_t,
                     std::variant<std::vector<uint8_t>,
@@ -410,13 +407,11 @@ public:
     // Simulate BAP accepting the AseManager request for QoS configuration
     // Generate unique data path configuration
     EXPECT_CALL(mock_ase_manager_cb_, OnSetQosParameters(address, _))
-            .WillOnce(Return(std::map<uint8_t, std::variant<ascs::DataPathConfiguration,
-                                                            std::pair<ascs::AseCtpResponseCode,
-                                                                      ascs::AseCtpResponseReason>>>{
-                    {ase_id, ascs::DataPathConfiguration{
-                                     .dataPathId = address.address[5],
-                                     .dataPathConfig = {cig_id, cis_id},
-                             }}}));
+            .WillOnce(Return(
+                    std::map<uint8_t,
+                             std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>{
+                            {ase_id, std::make_pair(ascs::AseCtpResponseCode::SUCCESS,
+                                                    ascs::AseCtpResponseReason::NO_REASON)}}));
 
     // Expect success response sent via ASCSs control point
     EXPECT_CALL(*mock_ascs_, AseCtpRequestResponse(address, _)).Times(1);

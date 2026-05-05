@@ -180,8 +180,7 @@ public:
     return results;
   }
 
-  std::map<uint8_t, std::variant<ascs::DataPathConfiguration,
-                                 std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>>
+  std::map<uint8_t, std::pair<ascs::AseCtpResponseCode, ascs::AseCtpResponseReason>>
   OnSetQosParameters(const RawAddress& pseudo_address,
                      std::map<uint8_t, std::tuple<types::LeAudioCodecId, std::vector<uint8_t>,
                                                   ascs::AseStateQosConfiguration>>
