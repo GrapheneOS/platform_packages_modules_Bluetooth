@@ -44,23 +44,24 @@ class PeriodicScanManager {
 
     private val adapterService: AdapterService
     internal val scanController: ScanController
-    private val nativeInterface: PeriodicScanNativeInterface
+    private val legacyNativeInterface: PeriodicScanNativeInterface
 
     constructor(
         adapterServiceParam: AdapterService,
         scanControllerParam: ScanController,
-        nativeInterfaceParam: PeriodicScanNativeInterface?,
+        legacyNativeInterfaceParam: PeriodicScanNativeInterface?,
     ) {
         adapterService = adapterServiceParam
         scanController = scanControllerParam
         val nativeCallback = PeriodicScanNativeCallback(adapterService, this)
-        nativeInterface = nativeInterfaceParam ?: PeriodicScanNativeInterface(nativeCallback)
-        nativeInterface.init()
+        legacyNativeInterface =
+            legacyNativeInterfaceParam ?: PeriodicScanNativeInterface(nativeCallback)
+        legacyNativeInterface.init()
     }
 
     fun cleanup() {
         Log.i(TAG, "cleanup()")
-        nativeInterface.cleanup()
+        legacyNativeInterface.cleanup()
         syncs.clear()
         tempRegistrationId = -1
     }
@@ -95,8 +96,8 @@ class PeriodicScanManager {
         val callbacks = getAllCallbacks(regId)
         if (callbacks.isEmpty()) {
             Log.d(TAG, "onSyncStarted(): No callback found for regId=$regId")
-            nativeInterface.stopSync(syncHandle)
-            return
+            legacyNativeInterface.stopSync(syncHandle)
+            return@enforceThread
         }
 
         synchronized(syncs) {
@@ -154,7 +155,7 @@ class PeriodicScanManager {
             val callbacks = getAllCallbacks(syncHandle)
             if (callbacks.isEmpty()) {
                 Log.i(TAG, "onSyncReport(): No callback found for syncHandle=$syncHandle")
-                return
+                return@enforceThread
             }
             for (callback in callbacks) {
                 val report =
@@ -173,7 +174,7 @@ class PeriodicScanManager {
         val callbacks = getAllCallbacks(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onSyncLost(): No callback found for syncHandle=$syncHandle")
-            return
+            return@enforceThread
         }
         for (callback in callbacks) {
             val binder = callback.asBinder()
@@ -186,7 +187,7 @@ class PeriodicScanManager {
         val callbacks = getAllCallbacks(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onBigInfoReport(): No callback found for syncHandle=$syncHandle")
-            return
+            return@enforceThread
         }
         for (callback in callbacks) {
             callbackToApp { callback.onBigInfoAdvertisingReport(syncHandle, encrypted) }
@@ -251,7 +252,7 @@ class PeriodicScanManager {
                 } else {
                     Log.d(TAG, "startSync(): Sync pending for same remote")
                 }
-                return
+                return@enforceThread
             }
         }
 
@@ -259,7 +260,7 @@ class PeriodicScanManager {
         syncs[binder] = SyncInfo(cbId, sid, address, skip, timeout, deathRecipient, callback)
 
         Log.d(TAG, "startSync(): reg_id=$cbId, callback=$binder")
-        nativeInterface.startSync(sid, address, addressType, skip, timeout, cbId)
+        legacyNativeInterface.startSync(sid, address, addressType, skip, timeout, cbId)
     }
 
     fun stopSync(callback: IPeriodicAdvertisingCallback) = enforceThread {
@@ -268,7 +269,7 @@ class PeriodicScanManager {
         val sync = synchronized(syncs) { syncs.remove(binder) }
         if (sync == null) {
             Log.e(TAG, "stopSync(): No client found for callback")
-            return
+            return@enforceThread
         }
 
         val syncHandle = sync.id
@@ -279,20 +280,20 @@ class PeriodicScanManager {
             val entry = findSync(syncHandle)
             if (entry != null) {
                 Log.d(TAG, "stopSync(): Another app synced to same PA, not stopping sync")
-                return
+                return@enforceThread
             }
         }
         Log.d(TAG, "calling stopSyncNative: $syncHandle")
         if (syncHandle < 0) {
             Log.i(TAG, "cancelSync(): Sync not established yet")
-            nativeInterface.cancelSync(sync.advSid, sync.address)
+            legacyNativeInterface.cancelSync(sync.advSid, sync.address)
         } else {
-            nativeInterface.stopSync(syncHandle)
+            legacyNativeInterface.stopSync(syncHandle)
         }
     }
 
     fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) = enforceThread {
-        val entry = findSyncTransfer(bda) ?: return
+        val entry = findSyncTransfer(bda) ?: return@enforceThread
         syncTransfers.remove(entry.key)
         val callback = entry.value.callback
         try {
@@ -307,11 +308,11 @@ class PeriodicScanManager {
         val entry = findSync(syncHandle)
         if (entry == null) {
             Log.d(TAG, "transferSync(): Callback not registered")
-            return
+            return@enforceThread
         }
         // check for duplicate transfers
         syncTransfers[entry.key] = SyncTransferInfo(bda.address, entry.value.callback)
-        nativeInterface.syncTransfer(bda, serviceData, syncHandle)
+        legacyNativeInterface.syncTransfer(bda, serviceData, syncHandle)
     }
 
     fun transferSetInfo(
@@ -333,7 +334,7 @@ class PeriodicScanManager {
             syncTransfers.entries.removeIf { e -> addr == e.value.address }
             syncTransfers[binder] = SyncTransferInfo(bda.address, callback)
         }
-        nativeInterface.transferSetInfo(bda, serviceData, advHandle)
+        legacyNativeInterface.transferSetInfo(bda, serviceData, advHandle)
     }
 
     private fun findSyncTransfer(address: String): Map.Entry<IBinder, SyncTransferInfo>? {

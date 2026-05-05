@@ -161,7 +161,7 @@ public class AdapterServiceTest {
     @Mock private Binder mBinder;
     @Mock private MetricsLogger mMockMetricsLogger;
     @Mock private ScanNativeInterface mScanNativeInterface;
-    @Mock private PeriodicScanNativeInterface mPeriodicScanNativeInterface;
+    @Mock private PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
     @Mock private AdapterNativeCallback mNativeCallback;
 
     private static final String TAG = AdapterServiceTest.class.getSimpleName();
@@ -196,7 +196,7 @@ public class AdapterServiceTest {
                 BluetoothQualityReportNativeInterface bluetoothQualityReportNativeInterface,
                 BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
                 ScanNativeInterface scanNativeInterface,
-                PeriodicScanNativeInterface periodicScanNativeInterface,
+                PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
                 GattNativeInterface gattNativeInterface,
                 AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
                 DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -210,7 +210,7 @@ public class AdapterServiceTest {
                     bluetoothQualityReportNativeInterface,
                     bluetoothHciVendorSpecificNativeInterface,
                     scanNativeInterface,
-                    periodicScanNativeInterface,
+                    legacyPeriodicScanNativeInterface,
                     gattNativeInterface,
                     advertiseManagerNativeInterface,
                     distanceMeasurementNativeInterface,
@@ -284,7 +284,7 @@ public class AdapterServiceTest {
                         mQualityNativeInterface,
                         mHciVendorSpecificNativeInterface,
                         mScanNativeInterface,
-                        mPeriodicScanNativeInterface,
+                        mLegacyPeriodicScanNativeInterface,
                         mGattNativeInterface,
                         mAdvertiseNativeInterface,
                         mDistanceNativeInterface,

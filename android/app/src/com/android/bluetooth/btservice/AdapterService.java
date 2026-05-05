@@ -325,7 +325,7 @@ public class AdapterService extends Service {
     // These are `null` in production; strictly used for injecting mocks during unit testing
 
     @Nullable private final ScanNativeInterface mScanNativeInterface;
-    @Nullable private final PeriodicScanNativeInterface mPeriodicScanNativeInterface;
+    @Nullable private final PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
     @Nullable private final GattNativeInterface mGattNativeInterface;
     @Nullable private final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
     @Nullable private final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
@@ -463,7 +463,7 @@ public class AdapterService extends Service {
             BluetoothQualityReportNativeInterface bluetoothQualityReportNativeInterface,
             BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
             ScanNativeInterface scanNativeInterface,
-            PeriodicScanNativeInterface periodicScanNativeInterface,
+            PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
             GattNativeInterface gattNativeInterface,
             AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
             DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -475,7 +475,7 @@ public class AdapterService extends Service {
                 bluetoothQualityReportNativeInterface,
                 bluetoothHciVendorSpecificNativeInterface,
                 scanNativeInterface,
-                periodicScanNativeInterface,
+                legacyPeriodicScanNativeInterface,
                 gattNativeInterface,
                 advertiseManagerNativeInterface,
                 distanceMeasurementNativeInterface,
@@ -490,7 +490,7 @@ public class AdapterService extends Service {
             BluetoothQualityReportNativeInterface bluetoothQualityReportNativeInterface,
             BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
             ScanNativeInterface scanNativeInterface,
-            PeriodicScanNativeInterface periodicScanNativeInterface,
+            PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
             GattNativeInterface gattNativeInterface,
             AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
             DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -512,7 +512,7 @@ public class AdapterService extends Service {
                                 new BluetoothHciVendorSpecificNativeInterface(
                                         mBluetoothHciVendorSpecificDispatcher));
         mScanNativeInterface = scanNativeInterface;
-        mPeriodicScanNativeInterface = periodicScanNativeInterface;
+        mLegacyPeriodicScanNativeInterface = legacyPeriodicScanNativeInterface;
         mGattNativeInterface = gattNativeInterface;
         mAdvertiseManagerNativeInterface = advertiseManagerNativeInterface;
         mDistanceMeasurementNativeInterface = distanceMeasurementNativeInterface;
@@ -1298,7 +1298,7 @@ public class AdapterService extends Service {
                 new ScanController(
                         this,
                         mScanNativeInterface,
-                        mPeriodicScanNativeInterface,
+                        mLegacyPeriodicScanNativeInterface,
                         mBatteryStatsManager,
                         mCompanionDeviceManager);
         mNativeInterface.enable(mLocalName);

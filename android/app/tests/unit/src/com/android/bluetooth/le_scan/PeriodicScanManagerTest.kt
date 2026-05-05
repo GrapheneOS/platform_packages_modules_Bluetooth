@@ -57,7 +57,7 @@ class PeriodicScanManagerTest {
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var scanController: ScanController
-    @Mock private lateinit var nativeInterface: PeriodicScanNativeInterface
+    @Mock private lateinit var legacyNativeInterface: PeriodicScanNativeInterface
     @Mock private lateinit var callback: IPeriodicAdvertisingCallback
     @Mock private lateinit var callback2: IPeriodicAdvertisingCallback
 
@@ -72,7 +72,8 @@ class PeriodicScanManagerTest {
     fun setUp() {
         adapterService.mockGetRemoteDevice(device)
 
-        periodicScanManager = PeriodicScanManager(adapterService, scanController, nativeInterface)
+        periodicScanManager =
+            PeriodicScanManager(adapterService, scanController, legacyNativeInterface)
         scanResult = ScanResult(device, 0, 0, 0, sid, 0, 0, 0, null, 0)
 
         val binder = mock<IBinder>()
@@ -91,13 +92,13 @@ class PeriodicScanManagerTest {
     @Test
     fun cleanup_clearsNativeInterfaceAndSyncs() {
         periodicScanManager.cleanup()
-        verify(nativeInterface).cleanup()
+        verify(legacyNativeInterface).cleanup()
     }
 
     @Test
     fun startSync_invokesNative() {
         periodicScanManager.startSync(device, sid, 0, 0, callback)
-        verify(nativeInterface)
+        verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
@@ -117,7 +118,7 @@ class PeriodicScanManagerTest {
     @Test
     fun startSyncScanResult_invokesNative() {
         periodicScanManager.startSync(scanResult, 0, 0, callback)
-        verify(nativeInterface)
+        verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
@@ -137,13 +138,13 @@ class PeriodicScanManagerTest {
     @Test
     fun stopSync_notStarted_doesNothing() {
         periodicScanManager.stopSync(callback)
-        verify(nativeInterface, never()).cancelSync(sid, REMOTE_DEVICE_ADDRESS)
+        verify(legacyNativeInterface, never()).cancelSync(sid, REMOTE_DEVICE_ADDRESS)
     }
 
     @Test
     fun stopSync_afterStart_invokesNative() {
         periodicScanManager.startSync(device, sid, 0, 0, callback)
-        verify(nativeInterface)
+        verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
@@ -154,7 +155,7 @@ class PeriodicScanManagerTest {
             )
 
         periodicScanManager.stopSync(callback)
-        verify(nativeInterface).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        verify(legacyNativeInterface).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
     }
 
     @Test
@@ -167,9 +168,9 @@ class PeriodicScanManagerTest {
         // Start the first sync
         periodicScanManager.startSync(device, sid, 0, 0, callback)
         val regIdCaptor = argumentCaptor<Int>()
-        val invOrder = inOrder(callback, nativeInterface)
+        val invOrder = inOrder(callback, legacyNativeInterface)
         invOrder
-            .verify(nativeInterface)
+            .verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
@@ -197,7 +198,7 @@ class PeriodicScanManagerTest {
             .verify(callback)
             .onSyncEstablished(any(), any(), any(), any(), any(), eq(statusFailure))
         invOrder
-            .verify(nativeInterface)
+            .verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
@@ -234,13 +235,13 @@ class PeriodicScanManagerTest {
     fun transferSync_withRegisteredCallback_invokesNative() {
         val syncHandle = registerSyncAndGetHandle()
         periodicScanManager.transferSync(device, 1, syncHandle)
-        verify(nativeInterface).syncTransfer(eq(device), eq(1), eq(syncHandle))
+        verify(legacyNativeInterface).syncTransfer(eq(device), eq(1), eq(syncHandle))
     }
 
     @Test
     fun transferSetInfo_invokesNative() {
         periodicScanManager.transferSetInfo(device, 1, 2, callback)
-        verify(nativeInterface).transferSetInfo(eq(device), eq(1), eq(2))
+        verify(legacyNativeInterface).transferSetInfo(eq(device), eq(1), eq(2))
     }
 
     @Test
@@ -301,7 +302,7 @@ class PeriodicScanManagerTest {
             periodicScanManager.startSync(device, sid, 0, 0, callback)
         }
         val regIdCaptor = argumentCaptor<Int>()
-        verify(nativeInterface)
+        verify(legacyNativeInterface)
             .startSync(
                 eq(sid),
                 eq(REMOTE_DEVICE_ADDRESS),
