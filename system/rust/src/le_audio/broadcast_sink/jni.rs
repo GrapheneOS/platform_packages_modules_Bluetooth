@@ -105,7 +105,7 @@ impl BroadcastSinkBackend for LeAudioBroadcastSinkBackendImpl {
 
 // Initializes the native broadcast sink.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_initNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_initNative<
     'local,
 >(
     mut env: EnvUnowned<'local>,
@@ -157,7 +157,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Cleans up the native broadcast sink.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_cleanupNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_cleanupNative<
     'local,
 >(
     _env: EnvUnowned<'local>,
@@ -171,7 +171,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Adds a broadcast source.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_syncSourceInfoNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_syncSourceInfoNative<
     'local,
 >(
     mut env: EnvUnowned<'local>,
@@ -217,7 +217,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Removes a broadcast source.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_unsyncSourceInfoNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceInfoNative<
     'local,
 >(
     _env: EnvUnowned<'local>,
@@ -234,7 +234,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Joins a broadcast source.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_syncSourceStreamNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_syncSourceStreamNative<
     'local,
 >(
     mut env: EnvUnowned<'local>,
@@ -271,7 +271,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Updates a broadcast source.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_updateSourceSettingsNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_updateSourceSettingsNative<
     'local,
 >(
     mut env: EnvUnowned<'local>,
@@ -308,7 +308,7 @@ pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSink
 
 // Leaves a broadcast source.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_unsyncSourceStreamNative<
+pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceStreamNative<
     'local,
 >(
     _env: EnvUnowned<'local>,

@@ -45,7 +45,7 @@ cc_library_shared {
         "latest_android_media_audio_common_types_ndk_static",
     ],
     ldflags: [
-        "-Wl,-u,Java_com_android_bluetooth_le_1audio_LeAudioBroadcastSinkNativeInterface_initNative",
+        "-Wl,-u,Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_initNative",
     ],
     srcs: ["jni/**/*.cpp"],
     version_script: "libbluetooth_jni.map",
