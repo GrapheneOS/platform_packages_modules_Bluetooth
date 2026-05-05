@@ -169,9 +169,9 @@ public:
   virtual void CancelCreateSync(uint8_t sid, RawAddress address) = 0;
 
   virtual void TransferSync(RawAddress address, uint16_t service_data, uint16_t sync_handle,
-                            int pa_source) = 0;
+                            int pa_source, uint8_t app_id = kScannerClientIdJni) = 0;
   virtual void TransferSetInfo(RawAddress address, uint16_t service_data, uint8_t adv_handle,
-                               int pa_source) = 0;
+                               int pa_source, uint8_t app_id = kScannerClientIdJni) = 0;
   virtual void SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip, uint16_t timeout,
                                 int reg_id) = 0;
 };

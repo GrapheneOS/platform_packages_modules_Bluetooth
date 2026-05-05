@@ -45,6 +45,17 @@ inline RawAddress ToRawAddress(const hci::Address& address) {
   return ret;
 }
 
+inline hci::Address FromRawAddress(const RawAddress& address) {
+  hci::Address ret;
+  ret.address[0] = address.address[5];
+  ret.address[1] = address.address[4];
+  ret.address[2] = address.address[3];
+  ret.address[3] = address.address[2];
+  ret.address[4] = address.address[1];
+  ret.address[5] = address.address[0];
+  return ret;
+}
+
 inline hci::AddressWithType ToAddressWithType(const RawAddress& legacy_address,
                                               const tBLE_ADDR_TYPE& legacy_type) {
   hci::Address address = legacy_address;

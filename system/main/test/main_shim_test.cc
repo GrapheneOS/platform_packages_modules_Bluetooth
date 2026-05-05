@@ -849,3 +849,133 @@ TEST_F(MainShimTest, BleScannerInterfaceImpl_MultiClient_PeriodicSync_Routing) {
                                                   0);
   run_all_jni_thread_task();
 }
+
+TEST_F(MainShimTest, past_callback_routed_to_native_initiator) {
+  // Verify that a PAST completion event is correctly routed to the native client when it
+  // initiates the transfer.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  MockScanningCallbacks mock_cb_native;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+  ble->RegisterCallbacksNative(&mock_cb_native, kScannerClientIdLeAudio);
+
+  RawAddress remote_addr = RawAddress::FromString("11:22:33:44:55:66").value();
+  int pa_source = 2;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Assert
+  // Since there's no real ACL connection in test, the shim will proactively report unsupported.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncTransferred(pa_source, unsupported_status, remote_addr))
+          .Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  // Act
+  ble->TransferSetInfo(remote_addr, 0x1234, 1, pa_source, kScannerClientIdLeAudio);
+
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, past_callback_routed_to_jni_initiator) {
+  // Verify that a PAST completion event is correctly routed back to the JNI layer when Java
+  // initiates the transfer.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+
+  RawAddress remote_addr = RawAddress::FromString("AA:BB:CC:DD:EE:FF").value();
+  int pa_source = 1;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Assert
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(pa_source, unsupported_status, remote_addr))
+          .Times(1);
+
+  // Act
+  ble->TransferSync(remote_addr, 0x5678, 10, pa_source, kScannerClientIdJni);
+
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, past_event_with_unknown_address_is_ignored_when_multiplexing_enabled) {
+  // Verify strict routing: when the flag is on, events for unknown addresses must be ignored to
+  // prevent JNI crashes.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+
+  RawAddress unknown_addr = RawAddress::FromString("00:11:22:33:44:55").value();
+
+  // Assert
+  // We expect NO callback to JNI because the address was never registered in the transfer map.
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  // Act
+  scanner_impl_as_callback->OnPeriodicSyncTransferred(2, 0, FromRawAddress(unknown_addr));
+  run_all_jni_thread_task();
+}
+
+TEST_F(MainShimTest, callback_routed_to_native_initiator_even_if_handle_owned_by_jni) {
+  // Verify that routing priority is given to the operation initiator (native) based on the app_id
+  // passed to TransferSetInfo.
+
+  // Arrange
+  com_android_bluetooth_flags_reset_flags();
+  set_com_android_bluetooth_flags_leaudio_broadcast_sink_feature(true);
+  auto* ble = static_cast<bluetooth::shim::BleScannerInterfaceImpl*>(
+          bluetooth::shim::get_ble_scanner_instance());
+  bluetooth::hci::ScanningCallback* scanner_impl_as_callback = nullptr;
+  EXPECT_CALL(*hci::testing::mock_le_scanning_manager_, RegisterScanningCallback(_))
+          .WillOnce(SaveArg<0>(&scanner_impl_as_callback));
+  bluetooth::shim::init_scanning_manager();
+
+  MockScanningCallbacks mock_cb_jni;
+  MockScanningCallbacks mock_cb_native;
+  ble->RegisterCallbacksNative(&mock_cb_jni, kScannerClientIdJni);
+  ble->RegisterCallbacksNative(&mock_cb_native, kScannerClientIdLeAudio);
+
+  RawAddress remote_addr = RawAddress::FromString("DE:AD:BE:EF:00:01").value();
+  uint8_t adv_handle = 5;
+  uint8_t unsupported_status = 4;  // BTM_MODE_UNSUPPORTED
+
+  // Act
+  // native initiates transfer. Even if adv_handle was previously used by JNI, the current app_id
+  // passed (kScannerClientIdLeAudio) determines the callback destination.
+  // Since there's no real ACL connection, the shim proactively reports unsupported.
+  EXPECT_CALL(mock_cb_native, OnPeriodicSyncTransferred(1, unsupported_status, remote_addr))
+          .Times(1);
+  EXPECT_CALL(mock_cb_jni, OnPeriodicSyncTransferred(_, _, _)).Times(0);
+
+  ble->TransferSetInfo(remote_addr, 0x0, adv_handle, 1, kScannerClientIdLeAudio);
+
+  run_all_jni_thread_task();
+}

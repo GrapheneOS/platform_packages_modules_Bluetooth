@@ -381,6 +381,9 @@ void BleScannerInterfaceImpl::StartSync(uint8_t sid, RawAddress address,
 }
 
 void BleScannerInterfaceImpl::StopSync(uint16_t handle) {
+  if (com_android_bluetooth_flags_leaudio_broadcast_sink_feature()) {
+    periodic_sync_handle_to_client_map_.erase(handle);
+  }
   bluetooth::shim::GetScanning()->StopSync(handle);
 }
 
@@ -389,13 +392,17 @@ void BleScannerInterfaceImpl::CancelCreateSync(uint8_t sid, RawAddress address) 
 }
 
 void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_data,
-                                           uint16_t sync_handle, int pa_source) {
+                                           uint16_t sync_handle, int pa_source, uint8_t app_id) {
+  if (com_android_bluetooth_flags_leaudio_broadcast_sink_feature()) {
+    periodic_sync_transfer_addr_to_client_map_[address] = app_id;
+  }
+
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
   if (p_acl == NULL || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
-    scanning_callbacks_->OnPeriodicSyncTransferred(
-            pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED), address);
+    OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
+                              FromRawAddress(address));
     return;
   }
 
@@ -404,13 +411,17 @@ void BleScannerInterfaceImpl::TransferSync(RawAddress address, uint16_t service_
 }
 
 void BleScannerInterfaceImpl::TransferSetInfo(RawAddress address, uint16_t service_data,
-                                              uint8_t adv_handle, int pa_source) {
+                                              uint8_t adv_handle, int pa_source, uint8_t app_id) {
+  if (com_android_bluetooth_flags_leaudio_broadcast_sink_feature()) {
+    periodic_sync_transfer_addr_to_client_map_[address] = app_id;
+  }
+
   tACL_CONN* p_acl = btm_acl_for_bda(address, BT_TRANSPORT_LE);
   if (p_acl == NULL || !p_acl->peer_le_features ||
       !HCI_LE_PERIODIC_ADVERTISING_SYNC_TRANSFER_RECIPIENT(*p_acl->peer_le_features)) {
     log::error("[PAST] Remote doesn't support PAST");
-    scanning_callbacks_->OnPeriodicSyncTransferred(
-            pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED), address);
+    OnPeriodicSyncTransferred(pa_source, static_cast<uint8_t>(tBTM_STATUS::BTM_MODE_UNSUPPORTED),
+                              FromRawAddress(address));
     return;
   }
 
@@ -626,9 +637,27 @@ void BleScannerInterfaceImpl::OnPeriodicSyncLost(uint16_t sync_handle) {
 
 void BleScannerInterfaceImpl::OnPeriodicSyncTransferred(int pa_source, uint8_t status,
                                                         bluetooth::hci::Address address) {
+  RawAddress raw_address = ToRawAddress(address);
+  if (com_android_bluetooth_flags_leaudio_broadcast_sink_feature()) {
+    auto it = periodic_sync_transfer_addr_to_client_map_.find(raw_address);
+    if (it != periodic_sync_transfer_addr_to_client_map_.end()) {
+      uint8_t app_id = it->second;
+      periodic_sync_transfer_addr_to_client_map_.erase(it);
+
+      auto callback_it = native_client_to_callbacks_map_.find(app_id);
+      if (callback_it != native_client_to_callbacks_map_.end()) {
+        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncTransferred,
+                                        base::Unretained(callback_it->second), pa_source, status,
+                                        raw_address));
+      }
+      return;
+    }
+    log::warn("OnPeriodicSyncTransferred: Unknown address={}", address);
+    return;
+  }
   do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncTransferred,
                                   base::Unretained(scanning_callbacks_), pa_source, status,
-                                  ToRawAddress(address)));
+                                  raw_address));
 }
 
 void BleScannerInterfaceImpl::OnBigInfoReport(uint16_t sync_handle, bool encrypted) {

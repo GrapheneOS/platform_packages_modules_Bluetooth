@@ -72,10 +72,10 @@ public:
                  uint16_t timeout, int reg_id, uint8_t app_id) override;
   void StopSync(uint16_t handle) override;
   void CancelCreateSync(uint8_t sid, RawAddress address) override;
-  void TransferSync(RawAddress address, uint16_t service_data, uint16_t sync_handle,
-                    int pa_source) override;
-  void TransferSetInfo(RawAddress address, uint16_t service_data, uint8_t adv_handle,
-                       int pa_source) override;
+  void TransferSync(RawAddress address, uint16_t service_data, uint16_t sync_handle, int pa_source,
+                    uint8_t app_id) override;
+  void TransferSetInfo(RawAddress address, uint16_t service_data, uint8_t adv_handle, int pa_source,
+                       uint8_t app_id) override;
   void SyncTxParameters(RawAddress addr, uint8_t mode, uint16_t skip, uint16_t timeout,
                         int reg_id) override;
 
@@ -125,6 +125,7 @@ private:
   std::unordered_map<uint8_t, ::ScanningCallbacks*> native_client_to_callbacks_map_;
   std::unordered_map<int, uint8_t> periodic_sync_reg_id_to_client_map_;
   std::unordered_map<uint16_t, uint8_t> periodic_sync_handle_to_client_map_;
+  std::unordered_map<RawAddress, uint8_t> periodic_sync_transfer_addr_to_client_map_;
 
 private:
   bool parse_filter_command(bluetooth::hci::AdvertisingPacketContentFilterCommand&
