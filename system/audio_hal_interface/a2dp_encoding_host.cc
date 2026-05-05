@@ -77,8 +77,8 @@ static StreamCallbacks null_stream_callbacks_;
 static StreamCallbacks const* stream_callbacks_ = &null_stream_callbacks_;
 
 bool init(bluetooth::common::MessageLoopThread* /*message_loop*/,
-          StreamCallbacks const* strean_callbacks, bool /*offload_enabled*/) {
-  stream_callbacks_ = strean_callbacks;
+          StreamCallbacks const* stream_callbacks, bool /*offload_enabled*/) {
+  stream_callbacks_ = stream_callbacks;
   return true;
 }
 
