@@ -135,8 +135,8 @@ class AdapterNativeCallback(
         )
     }
 
-    fun keyMissingCallback(address: ByteArray, reason: Int) {
-        remoteDevices?.keyMissingCallback(address, reason)
+    fun bondLossCallback(address: ByteArray, reason: Int) {
+        remoteDevices?.bondLossCallback(address, reason)
     }
 
     fun encryptionChangeCallback(

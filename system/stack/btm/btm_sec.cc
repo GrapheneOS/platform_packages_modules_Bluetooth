@@ -207,7 +207,7 @@ static BtmDevice* btm_sec_find_dev_by_sec_state(tSECURITY_STATE state) {
 }
 
 static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT transport,
-                                            tBTM_KEY_MISSING_REASON reason) {
+                                            BondLossReason reason) {
   if (com_android_bluetooth_flags_check_bond_before_repairing() &&
       !p_device->sec_rec.is_bonded(transport)) {
     log::warn("Bond loss detected for {}, but device is not bonded, skipping repair",
@@ -217,21 +217,11 @@ static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT t
 
   RawAddress bd_addr;
   uint16_t handle;
-  std::string disc_reason = "Key missing";
-
-  if (reason == BTM_KEY_MISSING_BREDR_AUTH_FAILURE) {
-    disc_reason = "auth_cmpl KEY_MISSING for bonded device";
-  } else if (reason == BTM_KEY_MISSING_BREDR_INCOMING_PAIRING) {
-    disc_reason = "btm_io_capabilities_req for bonded device";
-  } else if (reason == BTM_KEY_MISSING_LE_ENCRYPT_FAILURE) {
-    disc_reason = "encryption_change:key_missing";
-  } else if (reason == BTM_KEY_MISSING_LE_INCOMING_PAIRING) {
-    disc_reason = "Bonded unencrypted central wants to pair";
-  }
+  const std::string disc_reason = bond_loss_reason_text(reason);
 
   // Mark this device as bond lost
   if (is_autonomous_repairing_supported()) {
-    p_device->bond_lost = true;
+    p_device->bond_loss_reason = reason;
   }
 
   if (transport == BT_TRANSPORT_LE) {
@@ -243,7 +233,7 @@ static tBTM_STATUS btm_sec_report_bond_loss(BtmDevice* p_device, tBT_TRANSPORT t
   }
 
   log::warn("Bond loss detected for {}({}) reason: {}", bd_addr, transport, disc_reason);
-  bta_dm_remote_key_missing(bd_addr, reason);
+  bta_dm_remote_bond_loss(bd_addr, reason);
 
   if (handle == HCI_INVALID_HANDLE) {
     log::warn("Already disconnected {}({})", bd_addr, transport);
@@ -623,7 +613,7 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
       log::warn("Already Paired");
       return tBTM_STATUS::BTM_SUCCESS;
     }
-  } else if (p_device->sec_rec.is_bonded(transport) && !p_device->bond_lost) {
+  } else if (p_device->sec_rec.is_bonded(transport) && !p_device->bond_loss_reason) {
     log::info("{} already paired over transport {}", bd_addr, transport);
     return tBTM_STATUS::BTM_SUCCESS;
   }
@@ -1065,7 +1055,7 @@ tBTM_STATUS btm_sec_report_bond_loss(const RawAddress& bd_addr, tBT_TRANSPORT tr
     return tBTM_STATUS::BTM_UNKNOWN_ADDR;
   }
 
-  return btm_sec_report_bond_loss(p_device, transport, BTM_KEY_MISSING_LE_INCOMING_PAIRING);
+  return btm_sec_report_bond_loss(p_device, transport, BondLossReason::kLeIncomingPairing);
 }
 
 /*******************************************************************************
@@ -2407,16 +2397,19 @@ void btm_io_capabilities_req(const RawAddress& bda) {
         btsnd_hcic_io_cap_req_neg_reply(bda, HCI_ERR_PAIRING_NOT_ALLOWED);
       }
       btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR,
-                               BTM_KEY_MISSING_BREDR_INCOMING_PAIRING);
+                               BondLossReason::kBredrIncomingPairing);
       if (!is_autonomous_repairing_supported()) {
         // continue with pairing process
         return;
       }
     }
 
-    log::info("Incoming pairing request for bonded device: {} encrypted: {} bond_lost: {}", bda,
-              p_device->sec_rec.is_device_encrypted(), p_device->bond_lost);
-    if (!is_autonomous_repairing_supported() || !p_device->bond_lost) {
+    log::info("Incoming pairing request for bonded device: {} encrypted: {} bond_loss_reason: {}",
+              bda, p_device->sec_rec.is_device_encrypted(),
+              p_device->bond_loss_reason.has_value()
+                      ? bond_loss_reason_text(p_device->bond_loss_reason.value())
+                      : "NA");
+    if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
       // Do not remove the device, just proceed with re-pairing.
       bta_dm_process_remove_device(bda);
     }
@@ -2992,7 +2985,7 @@ void btm_sec_auth_complete(uint16_t handle, tHCI_STATUS status) {
         p_device->sec_rec.classic_link = tSECURITY_STATE::IDLE;
       }
 
-      btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR, BTM_KEY_MISSING_BREDR_AUTH_FAILURE);
+      btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR, BondLossReason::kBredrAuthFailure);
       return;
     }
 
@@ -3360,7 +3353,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
     btm_ble_link_encrypted(p_device->ble.pseudo_addr, encr_enable);
 
     if (status == HCI_ERR_KEY_MISSING) {
-      btm_sec_report_bond_loss(p_device, BT_TRANSPORT_LE, BTM_KEY_MISSING_LE_ENCRYPT_FAILURE);
+      btm_sec_report_bond_loss(p_device, BT_TRANSPORT_LE, BondLossReason::kLeEncryptFailure);
       return;
     }
 
@@ -4150,8 +4143,8 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
     if ((p_device->sec_rec.link_key_type == BTM_LKEY_TYPE_UNAUTH_COMB_P_256) ||
         (p_device->sec_rec.link_key_type == BTM_LKEY_TYPE_AUTH_COMB_P_256)) {
       p_device->sec_rec.bredr_sc_enc_reason =
-              p_device->bond_lost ? BtmSecurityRecord::BrEdrScEncReason::REPAIRED
-                                  : BtmSecurityRecord::BrEdrScEncReason::PAIRED;
+              p_device->bond_loss_reason ? BtmSecurityRecord::BrEdrScEncReason::REPAIRED
+                                         : BtmSecurityRecord::BrEdrScEncReason::PAIRED;
       log::verbose("set bredr_sc_enc_reason to {}", BtmSecurityRecord::bredr_sc_enc_reason_text(
                                                             p_device->sec_rec.bredr_sc_enc_reason));
     } else {
@@ -4471,7 +4464,7 @@ void btm_sec_pin_code_request(const RawAddress& bda) {
             "Remote device is already bonded but it is initiating legacy pairing, marking bond "
             "as lost");
     btsnd_hcic_pin_code_neg_reply(bda);
-    btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR, BTM_KEY_MISSING_BREDR_INCOMING_PAIRING);
+    btm_sec_report_bond_loss(p_device, BT_TRANSPORT_BR_EDR, BondLossReason::kBredrIncomingPairing);
     return;
   }
 
@@ -5318,17 +5311,17 @@ bool btm_is_bond_lost(const RawAddress& bd_addr) {
     return false;
   }
 
-  return p_device->bond_lost;
+  return p_device->bond_loss_reason.has_value();
 }
 
-void btm_update_bond_lost(const RawAddress& bd_addr, bool bond_lost) {
+void btm_reset_bond_loss_state(const RawAddress& bd_addr) {
   BtmDevice* p_device = btm_get_dev(bd_addr);
   if (p_device == nullptr) {
-    log::error("btm_update_bond_lost() - no dev CB");
+    log::error("No BtmDevice found for address: {}", bd_addr);
     return;
   }
 
-  p_device->bond_lost = bond_lost;
+  p_device->bond_loss_reason = std::nullopt;
 }
 
 uint8_t btm_sec_get_min_enc_key_size() {

@@ -734,14 +734,14 @@ bool btm_is_bond_lost(const RawAddress& bd_addr);
 
 /*******************************************************************************
  *
- * Function         btm_update_bond_lost
+ * Function         btm_reset_bond_loss_state
  *
  * Description      This function is called to set the bond lost status.
  *
  * Returns          void
  *
  ******************************************************************************/
-void btm_update_bond_lost(const RawAddress& bd_addr, bool bond_lost);
+void btm_reset_bond_loss_state(const RawAddress& bd_addr);
 
 /*******************************************************************************
  *

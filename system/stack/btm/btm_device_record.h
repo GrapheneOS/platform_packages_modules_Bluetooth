@@ -21,6 +21,7 @@
 #include <bluetooth/types/remote_version.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "stack/btm/btm_security_record.h"
@@ -158,7 +159,7 @@ public:
   // security related properties
   BtmSecurityRecord sec_rec;
 
-  bool bond_lost;  /* indicates if the bond is lost */
+  std::optional<BondLossReason> bond_loss_reason; /* Holds the remote bond loss reason, if any */
 };
 
 namespace std {

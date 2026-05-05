@@ -1068,7 +1068,7 @@ cb_variant!(BaseCb, acl_state_cb -> BaseCallbacks::AclState,
     CxxBtConnectionDirection -> BtConnectionDirection,
     u16 -> u16
 );
-cb_variant!(BaseCb, key_missing_cb -> BaseCallbacks::KeyMissing, RawAddress, u8);
+cb_variant!(BaseCb, bond_loss_cb -> BaseCallbacks::KeyMissing, RawAddress, u8);
 
 // Rust Btif FFI that matches the C++ Btif Interface defined in /topshim/btif/btif_shim.h
 #[cxx::bridge(namespace = "bluetooth::topshim::rust")]

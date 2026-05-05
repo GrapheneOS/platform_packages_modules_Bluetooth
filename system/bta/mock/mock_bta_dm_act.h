@@ -392,17 +392,15 @@ struct bta_dm_remove_device {
 };
 extern struct bta_dm_remove_device bta_dm_remove_device;
 
-// Name: bta_dm_remote_key_missing
-// Params: const RawAddress bd_addr
+// Name: bta_dm_remote_bond_loss
+// Params: const RawAddress& bd_addr
 // Return: void
-struct bta_dm_remote_key_missing {
-  std::function<void(const RawAddress bd_addr, tBTM_KEY_MISSING_REASON reason)> body{
-          [](const RawAddress /* bd_addr */, tBTM_KEY_MISSING_REASON /* reason */) {}};
-  void operator()(const RawAddress bd_addr, tBTM_KEY_MISSING_REASON reason) {
-    body(bd_addr, reason);
-  }
+struct bta_dm_remote_bond_loss {
+  std::function<void(const RawAddress& bd_addr, BondLossReason reason)> body{
+          [](const RawAddress& /* bd_addr */, BondLossReason /* reason */) {}};
+  void operator()(const RawAddress& bd_addr, BondLossReason reason) { body(bd_addr, reason); }
 };
-extern struct bta_dm_remote_key_missing bta_dm_remote_key_missing;
+extern struct bta_dm_remote_bond_loss bta_dm_remote_bond_loss;
 
 // Name: bta_dm_on_encryption_change
 // Params: bt_encryption_change_evt encryption_change

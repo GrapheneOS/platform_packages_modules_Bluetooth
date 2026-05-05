@@ -98,7 +98,7 @@ struct btm_sec_set_peer_sec_caps btm_sec_set_peer_sec_caps;
 struct btm_sec_update_clock_offset btm_sec_update_clock_offset;
 struct btm_simple_pair_complete btm_simple_pair_complete;
 struct btm_is_bond_lost btm_is_bond_lost;
-struct btm_update_bond_lost btm_update_bond_lost;
+struct btm_reset_bond_loss_state btm_reset_bond_loss_state;
 struct is_autonomous_repairing_supported is_autonomous_repairing_supported;
 struct btm_get_security_mode btm_get_security_mode;
 struct btm_sec_report_bond_loss btm_sec_report_bond_loss;
@@ -403,9 +403,9 @@ bool btm_is_bond_lost(const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
   return test::mock::stack_btm_sec::btm_is_bond_lost(bd_addr);
 }
-void btm_update_bond_lost(const RawAddress& bd_addr, bool bond_lost) {
+void btm_reset_bond_loss_state(const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
-  test::mock::stack_btm_sec::btm_update_bond_lost(bd_addr, bond_lost);
+  test::mock::stack_btm_sec::btm_reset_bond_loss_state(bd_addr);
 }
 bool is_autonomous_repairing_supported() {
   inc_func_call_count(__func__);

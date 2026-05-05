@@ -681,6 +681,29 @@ static inline std::string pairing_type_text(const PairingType& pairing_type) {
 constexpr PairingType kPairingTypeNone = {.algorithm = PairingAlgorithm::NONE,
                                           .legacy_variant = LegacyPairingVariant::PIN};
 
+enum class BondLossReason : uint8_t {
+  kUnknown = 0,           // Not used but required because reserved in API description
+  kBredrAuthFailure,      // BREDR authentication failure
+  kBredrIncomingPairing,  // BREDR incoming pairing
+  kLeEncryptFailure,      // LE encryption failure
+  kLeIncomingPairing,     // LE incoming pairing
+};
+
+inline std::string bond_loss_reason_text(const BondLossReason& reason) {
+  switch (reason) {
+    case BondLossReason::kBredrAuthFailure:
+      return "BREDR authentication failure";
+    case BondLossReason::kBredrIncomingPairing:
+      return "BREDR incoming pairing";
+    case BondLossReason::kLeEncryptFailure:
+      return "LE encryption failure";
+    case BondLossReason::kLeIncomingPairing:
+      return "LE incoming pairing";
+    default:
+      return std::format("Unknown bond loss reason: {}", static_cast<uint8_t>(reason));
+  }
+}
+
 /** Bluetooth Interface callbacks */
 
 /** Bluetooth Enable/Disable Callback. */
@@ -796,7 +819,7 @@ typedef void (*energy_info_callback)(bt_activity_energy_info* energy_info,
 /** Callback invoked when OOB data is returned from the controller */
 typedef void (*generate_local_oob_data_callback)(tBT_TRANSPORT transport, bt_oob_data_t oob_data);
 
-typedef void (*key_missing_callback)(const RawAddress bd_addr, uint8_t reason);
+typedef void (*bond_loss_callback)(const RawAddress bd_addr, uint8_t reason);
 
 typedef void (*encryption_change_callback)(const bt_encryption_change_evt encryption_change);
 
@@ -826,7 +849,7 @@ typedef struct {
   switch_buffer_size_callback switch_buffer_size_cb;
   switch_codec_callback switch_codec_cb;
   le_rand_callback le_rand_cb;
-  key_missing_callback key_missing_cb;
+  bond_loss_callback bond_loss_cb;
   encryption_change_callback encryption_change_cb;
 } bt_callbacks_t;
 
@@ -1199,6 +1222,8 @@ struct formatter<LegacyPairingVariant>
     : string_formatter<LegacyPairingVariant, &legacy_pairing_variant_text> {};
 template <>
 struct formatter<PairingType> : string_formatter<PairingType, &pairing_type_text> {};
+template <>
+struct formatter<BondLossReason> : string_formatter<BondLossReason, &bond_loss_reason_text> {};
 }  // namespace std
 
 #endif  // __has_include(<bluetooth/log.h>)

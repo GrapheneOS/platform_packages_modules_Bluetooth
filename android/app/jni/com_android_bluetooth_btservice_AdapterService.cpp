@@ -96,7 +96,7 @@ static jmethodID method_switchCodecCallback;
 static jmethodID method_acquireWakeLock;
 static jmethodID method_releaseWakeLock;
 static jmethodID method_energyInfo;
-static jmethodID method_keyMissingCallback;
+static jmethodID method_bondLossCallback;
 static jmethodID method_encryptionChangeCallback;
 
 static struct {
@@ -646,7 +646,7 @@ static void le_rand_callback(uint64_t /* random */) {
   // Android doesn't support the LeRand API.
 }
 
-static void key_missing_callback(const RawAddress bd_addr, uint8_t reason) {
+static void bond_loss_callback(const RawAddress bd_addr, uint8_t reason) {
   std::shared_lock<std::shared_timed_mutex> lock(jniObjMutex);
   if (!sJniCallbacksObj) {
     log::error("JNI obj is null. Failed to call JNI callback");
@@ -660,8 +660,7 @@ static void key_missing_callback(const RawAddress bd_addr, uint8_t reason) {
 
   ScopedLocalRef<jbyteArray> addr = addressToJByteArray(sCallbackEnv, bd_addr);
 
-  sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_keyMissingCallback, addr.get(),
-                               (jint)reason);
+  sCallbackEnv->CallVoidMethod(sJniCallbacksObj, method_bondLossCallback, addr.get(), (jint)reason);
 }
 
 static void encryption_change_callback(const bt_encryption_change_evt encryption_change) {
@@ -770,7 +769,7 @@ static bt_callbacks_t sBluetoothCallbacks = {
         switch_buffer_size_callback,
         switch_codec_callback,
         le_rand_callback,
-        key_missing_callback,
+        bond_loss_callback,
         encryption_change_callback,
 };
 
@@ -1957,7 +1956,7 @@ static int register_com_android_bluetooth_btservice_AdapterService(JNIEnv* env) 
           {"acquireWakeLock", "(Ljava/lang/String;)Z", &method_acquireWakeLock},
           {"releaseWakeLock", "(Ljava/lang/String;)Z", &method_releaseWakeLock},
           {"energyInfoCallback", "(IIJJJJ[Landroid/bluetooth/UidTraffic;)V", &method_energyInfo},
-          {"keyMissingCallback", "([BI)V", &method_keyMissingCallback},
+          {"bondLossCallback", "([BI)V", &method_bondLossCallback},
           {"encryptionChangeCallback", "([BIZIII)V", &method_encryptionChangeCallback},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/btservice/AdapterNativeCallback", javaMethods);

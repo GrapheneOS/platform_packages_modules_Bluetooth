@@ -1962,23 +1962,23 @@ public class RemoteDevices {
         }
     }
 
-    void keyMissingCallback(byte[] address, int reason) {
+    void bondLossCallback(byte[] address, int reason) {
         BluetoothDevice device = getDevice(address);
         if (device == null) {
             errorLog(
-                    "keyMissingCallback: device is NULL, address="
+                    "bondLossCallback: device is NULL, address="
                             + Util.getRedactedAddressStringFromByte(address));
             return;
         }
 
         if (getBondState(device) != BluetoothDevice.BOND_BONDED) {
-            errorLog("keyMissingCallback: device is not bonded, address=" + device);
+            errorLog("bondLossCallback: device is not bonded, address=" + device);
             return;
         }
 
         mAdapterService
                 .getBondingLogger()
-                .logi(TAG, device, "keyMissingCallback: " + Util.bondLossReasonToString(reason));
+                .logi(TAG, device, "bondLossCallback: " + Util.bondLossReasonToString(reason));
 
         // Log transition to key missing state, if the key missing count is 0 which indicates
         // that the device is bonded until now.

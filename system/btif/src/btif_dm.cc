@@ -2651,8 +2651,9 @@ void btif_dm_sec_evt(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
               p_data->proc_id_addr.id_addr_type);
       break;
 
-    case BTA_DM_KEY_MISSING_EVT:
-      GetInterfaceToProfiles()->events->invoke_key_missing_cb(p_data->key_missing);
+    case BTA_DM_BOND_LOSS_EVT:
+      GetInterfaceToProfiles()->events->invoke_bond_loss_cb(p_data->bond_loss.bd_addr,
+                                                            p_data->bond_loss.reason);
       break;
 
     case BTA_DM_ENCRYPTION_CHANGE_EVT:
@@ -3037,7 +3038,7 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
 
   // reset the bond lost status first
   if (is_autonomous_repairing_supported()) {
-    btm_update_bond_lost(bd_addr, false);
+    btm_reset_bond_loss_state(bd_addr);
   }
 
   if (com_android_bluetooth_flags_cancel_pairing_while_remove_bond()) {
@@ -4502,7 +4503,7 @@ void btif_dm_repair_success_cb(const RawAddress& bd_addr, tBT_TRANSPORT transpor
     return;
   }
   log::info("Reset the bond lost status, re-pairing was successful.");
-  btm_update_bond_lost(bd_addr, false);
+  btm_reset_bond_loss_state(bd_addr);
 
   // BOND_BONDED -> BOND_NONE
   GetInterfaceToProfiles()->events->invoke_bond_state_changed_cb(

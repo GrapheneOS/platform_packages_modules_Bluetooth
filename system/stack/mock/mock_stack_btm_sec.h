@@ -744,15 +744,14 @@ struct btm_is_bond_lost {
 };
 extern struct btm_is_bond_lost btm_is_bond_lost;
 
-// Name: btm_update_bond_lost
-// Params: RawAddress bd_addr, bool bond_lost
+// Name: btm_reset_bond_loss_state
+// Params: RawAddress bd_addr
 // Return: void
-struct btm_update_bond_lost {
-  std::function<void(const RawAddress& bd_addr, bool bond_lost)> body{
-          [](const RawAddress& /* bd_addr */, bool /* bond_lost */) {}};
-  void operator()(const RawAddress& bd_addr, bool bond_lost) { body(bd_addr, bond_lost); }
+struct btm_reset_bond_loss_state {
+  std::function<void(const RawAddress& bd_addr)> body{[](const RawAddress& /* bd_addr */) {}};
+  void operator()(const RawAddress& bd_addr) { body(bd_addr); }
 };
-extern struct btm_update_bond_lost btm_update_bond_lost;
+extern struct btm_reset_bond_loss_state btm_reset_bond_loss_state;
 
 // Name: BTM_IsRemoteNameKnown
 // Params: const RawAddress& bd_addr, tBT_TRANSPORT transport

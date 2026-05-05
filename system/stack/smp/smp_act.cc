@@ -564,7 +564,7 @@ void smp_proc_pair_cmd(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
     if (get_security_client_interface().BTM_IsBonded(p_cb->pairing_bda, BT_TRANSPORT_LE) &&
         !get_security_client_interface().BTM_IsEncrypted(p_cb->pairing_bda, BT_TRANSPORT_LE)) {
       get_security_client_interface().BTM_SecReportBondLoss(p_cb->pairing_bda, BT_TRANSPORT_LE);
-      if (!is_autonomous_repairing_supported() || !p_device->bond_lost) {
+      if (!is_autonomous_repairing_supported() || !p_device->bond_loss_reason.has_value()) {
         // continue with pairing if it's a bond loss scenario.
         return;
       }
@@ -1508,7 +1508,7 @@ void smp_key_distribution(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
           smp_derive_link_key_from_long_term_key(p_cb, NULL);
         } else if (is_autonomous_repairing_supported() &&
                    com_android_bluetooth_flags_bugfix_autonomous_repairing() &&
-                   p_device->bond_lost) {
+                   p_device->bond_loss_reason.has_value()) {
           // Derive the LK again, if the device is recovering from a bond loss.
           log::error("Forcing LK derivation from LTK due to bond loss recovery!!");
           smp_derive_link_key_from_long_term_key(p_cb, NULL);

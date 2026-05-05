@@ -379,7 +379,7 @@ static bluetooth::core::CoreInterface* CreateInterfaceToProfiles() {
           .invoke_le_test_mode_cb = invoke_le_test_mode_cb,
           .invoke_energy_info_cb = invoke_energy_info_cb,
           .invoke_link_quality_report_cb = invoke_link_quality_report_cb,
-          .invoke_key_missing_cb = invoke_key_missing_cb,
+          .invoke_bond_loss_cb = invoke_bond_loss_cb,
           .invoke_encryption_change_cb = invoke_encryption_change_cb,
   };
   static bluetooth::core::HACK_ProfileInterface profileInterface{
@@ -1540,12 +1540,12 @@ void invoke_switch_codec_cb(bool is_low_latency_buffer_size) {
           is_low_latency_buffer_size));
 }
 
-void invoke_key_missing_cb(tBTA_DM_KEY_MISSING key_missing) {
+void invoke_bond_loss_cb(RawAddress bd_addr, BondLossReason reason) {
   do_in_jni_thread(base::BindOnce(
-          [](tBTA_DM_KEY_MISSING key_missing) {
-            HAL_CBACK(bt_hal_cbacks, key_missing_cb, key_missing.bd_addr, key_missing.reason);
+          [](RawAddress bd_addr, BondLossReason reason) {
+            HAL_CBACK(bt_hal_cbacks, bond_loss_cb, bd_addr, static_cast<uint8_t>(reason));
           },
-          key_missing));
+          bd_addr, reason));
 }
 
 void invoke_encryption_change_cb(bt_encryption_change_evt encryption_change) {
