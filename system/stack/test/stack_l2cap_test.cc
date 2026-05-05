@@ -105,6 +105,9 @@ TEST_F(StackL2capTest, l2cble_process_data_length_change_event) {
   // ACL known and legal inputs
   l2cble_process_data_length_change_event(0x1234, 0x001b, 0x001b);
   ASSERT_EQ(0x001b, l2cb.lcb_pool[0].tx_data_len);
+
+  // Cleanup explicitly to prevent state bleeding to other tests
+  l2cb.lcb_pool[0].in_use = false;
 }
 
 class StackL2capChannelTest : public StackL2capTest {
