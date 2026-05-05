@@ -284,6 +284,16 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
            ase_ids_.source.end();
   }
 
+  std::optional<ascs::AseStateCodecConfiguration> GetCachedCodecConfiguration(
+          const RawAddress& pseudo_address, uint8_t ase_id) const {
+    auto* sm = GetStateMachineFiltered(AseFilters::AseId(ase_id) |
+                                       AseFilters::PeerDevice(pseudo_address));
+    if (sm) {
+      return sm->codec_configuration;
+    }
+    return std::nullopt;
+  }
+
   void OnDecodingSessionReady(const RawAddress& pseudo_address) {
     log::debug("Address: {}", pseudo_address);
 
@@ -1222,6 +1232,11 @@ bool AseManager::IsActiveSourceStream(const RawAddress& pseudo_addr) const {
 bool AseManager::IsSourceAse(uint8_t ase_id) const { return manager_impl_->IsSourceAse(ase_id); }
 
 bool AseManager::IsSinkAse(uint8_t ase_id) const { return manager_impl_->IsSinkAse(ase_id); }
+
+std::optional<ascs::AseStateCodecConfiguration> AseManager::GetCachedCodecConfiguration(
+        const RawAddress& pseudo_address, uint8_t ase_id) const {
+  return manager_impl_->GetCachedCodecConfiguration(pseudo_address, ase_id);
+}
 
 void AseManager::OnDecodingSessionReady(const RawAddress& pseudo_address) {
   manager_impl_->OnDecodingSessionReady(pseudo_address);
