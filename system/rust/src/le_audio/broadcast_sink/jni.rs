@@ -126,7 +126,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
             .get_field(
                 &j_obj,
                 jni_str!("nativeCallback"),
-                jni_sig!("Lcom/android/bluetooth/le_audio/LeAudioBroadcastSinkNativeCallback;"),
+                jni_sig!("Lcom/android/bluetooth/profile/NativeCallback;"),
             )
             .and_then(|val| val.l())?;
 
