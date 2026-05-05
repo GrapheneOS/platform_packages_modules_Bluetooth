@@ -48,14 +48,6 @@ BluetoothAudioHalTransport HalVersionManager::GetHalTransport() {
   return BluetoothAudioHalTransport::UNKNOWN;
 }
 
-android::sp<IBluetoothAudioProvidersFactory_2_1> HalVersionManager::GetProvidersFactory_2_1() {
-  return nullptr;
-}
-
-android::sp<IBluetoothAudioProvidersFactory_2_0> HalVersionManager::GetProvidersFactory_2_0() {
-  return nullptr;
-}
-
 HalVersionManager::HalVersionManager() {
   hal_version_ = BluetoothAudioHalVersion::VERSION_UNAVAILABLE;
   hal_transport_ = BluetoothAudioHalTransport::UNKNOWN;

@@ -47,11 +47,7 @@ class MockHalVersionManager {
 public:
   MockHalVersionManager() = default;
   MOCK_METHOD((bluetooth::audio::BluetoothAudioHalVersion), GetHalVersion, ());
-  MOCK_METHOD((bluetooth::audio::BluetoothAudioHalTransport), GetHalTransport, ());
-  MOCK_METHOD((android::sp<bluetooth::audio::IBluetoothAudioProvidersFactory_2_1>),
-              GetProvidersFactory_2_1, ());
-  MOCK_METHOD((android::sp<bluetooth::audio::IBluetoothAudioProvidersFactory_2_0>),
-              GetProvidersFactory_2_0, ());
+  MOCK_METHOD(bluetooth::audio::BluetoothAudioHalTransport, GetHalTransport, ());
 
   static void SetInstance(MockHalVersionManager* ptr) { MockHalVersionManager::instance_ptr = ptr; }
 
