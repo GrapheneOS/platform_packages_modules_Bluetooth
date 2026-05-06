@@ -238,10 +238,12 @@ public:
       return true;
     }
 
-    /* Invalidate configuration to make sure it is chosen properly when new
-     * member connects
-     */
-    group->InvalidateCachedConfigurations();
+    if (!com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+      /* Invalidate configuration to make sure it is chosen properly when new
+       * member connects
+       */
+      group->InvalidateCachedConfigurations();
+    }
 
     if (!group->Configure(group->GetConfigurationContextType(), group->GetMetadataContexts(),
                           ccids)) {
@@ -1122,8 +1124,10 @@ public:
      */
     group->ReloadAudioLocations();
     group->ReloadAudioDirections();
-    group->InvalidateCachedConfigurations();
-    group->InvalidateGroupStrategy();
+    if (!com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+      group->InvalidateCachedConfigurations();
+      group->InvalidateGroupStrategy();
+    }
 
     /* If group is in Idle and not transitioning, update the current group
      * audio context availability which could change due to disconnected group

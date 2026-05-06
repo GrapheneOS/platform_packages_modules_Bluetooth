@@ -314,6 +314,7 @@ protected:
     set_com_android_bluetooth_flags_leaudio_handle_invalid_remote_behavior_on_ase_notifications(
             true);
     set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
+    set_com_android_bluetooth_flags_leaudio_improve_configuration_caching(true);
 
     init_message_loop_thread();
     reset_mock_function_count_map();
@@ -943,8 +944,10 @@ protected:
     /* Update all stuff on the group when device got connected */
     group->ReloadAudioLocations();
     group->ReloadAudioDirections();
-    group->InvalidateCachedConfigurations();
-    group->InvalidateGroupStrategy();
+    if (!com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+      group->InvalidateCachedConfigurations();
+      group->InvalidateGroupStrategy();
+    }
   }
 
   void InjectAclDisconnected_andWait(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
@@ -1322,7 +1325,8 @@ protected:
     if (group) {
       bool group_conf_changed = group->ReloadAudioLocations();
       group_conf_changed |= group->ReloadAudioDirections();
-      if (group_conf_changed) {
+      if (group_conf_changed &&
+          !com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
         /* All the configurations should be recalculated for the new conditions */
         group->InvalidateCachedConfigurations();
         group->InvalidateGroupStrategy();
@@ -6238,6 +6242,10 @@ TEST_F(StateMachineTestAdsp, testStreamConfigurationAdspDownMix) {
   const int leaudio_group_id = 4;
   const int num_devices = 2;
 
+  /* Can be called for every context when fetching the configuration
+   */
+  EXPECT_CALL(*mock_codec_manager_, GetCodecConfig(_, _)).Times(AtLeast(1));
+
   // Prepare fake connected device group
   auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices,
                                              types::AudioContexts(kContextTypeConversational));
@@ -6308,10 +6316,6 @@ TEST_F(StateMachineTestAdsp, testStreamConfigurationAdspDownMix) {
               ASSERT_NE(info.metadata.Size(), 0lu);
             }
           });
-
-  /* Can be called for every context when fetching the configuration
-   */
-  EXPECT_CALL(*mock_codec_manager_, GetCodecConfig(_, _)).Times(AtLeast(1));
 
   PrepareConfigureCodecHandler(group);
   PrepareConfigureQosHandler(group);
@@ -8472,16 +8476,13 @@ TEST_F(StateMachineTest, ReconfigureGroupWhenSecondDeviceConnectsAndFirstIsInQoS
   EXPECT_CALL(*mock_iso_manager_, RemoveCig).Times(0);
 
   EXPECT_CALL(mock_callbacks_,
-              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING));
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(2);
 
-  /* Three Writes:
-   * 1. Codec configure
-   * 2. Codec QoS
-   * 3. Enable
-   */
+  /* Single write (Enable) for firstDevice and three (CC, QoS, Enable) for secondDevice */
   EXPECT_CALL(gatt_queue, WriteCharacteristic(firstDevice->conn_id_, firstDevice->ctp_hdls_.val_hdl,
                                               _, GATT_WRITE_NO_RSP, _, _))
-          .Times(3);
+          .Times(1);
   EXPECT_CALL(gatt_queue,
               WriteCharacteristic(secondDevice->conn_id_, secondDevice->ctp_hdls_.val_hdl, _,
                                   GATT_WRITE_NO_RSP, _, _))
@@ -8492,6 +8493,11 @@ TEST_F(StateMachineTest, ReconfigureGroupWhenSecondDeviceConnectsAndFirstIsInQoS
                          {.sink = types::AudioContexts(context_type),
                           .source = types::AudioContexts(context_type)},
                          {.sink = {}, .source = {}});
+
+  auto dev = group->GetFirstConnectedInactiveDevice();
+  ASSERT_TRUE(dev == secondDevice);
+
+  AttachToStream_onMainloop(group, secondDevice, {.sink = {media_ccid}, .source = {}});
 
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   Mock::VerifyAndClearExpectations(&gatt_queue);

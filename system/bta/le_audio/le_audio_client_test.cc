@@ -11453,13 +11453,13 @@ TEST_F(UnicastTestCsis, StartStreamToUnsupportedContextTypeUnspecifiedNotAvailab
 TEST_F(UnicastTestCsis, StartStreamToSupportedContextTypeThenMixUnavailable) {
   /* Scenario (Device A and B called Remote)
    * 1. Remote set does supports all the context types and make them available
-   * 2. Abdriud start stream with MEDIA, verify it works.
+   * 2. Android starts the stream with MEDIA, verify it works.
    * 3. Stream becomes to be mixed with Soundeffect and Media - verify metadata
    *    update
-   * 4. Android Stop stream.
+   * 4. Android stops the stream.
    * 5. Remote removes SoundEffect from the supported and available context
    * types
-   * 6. Android start stream with MEDIA, verify it works.
+   * 6. Android starts the stream with MEDIA, verify it works.
    * 7. Stream becomes to be mixed with Soundeffect and Media
    * 8. Make sure metadata updated does not contain unavailable context
    *    note: eventually, Audio framework should not give us unwanted context
@@ -11543,8 +11543,8 @@ TEST_F(UnicastTestCsis, StartStreamToSupportedContextTypeThenMixUnavailable) {
   InjectSupportedContextTypes(test_address1, 2, sink_supported_context, source_supported_context);
   InjectAvailableContextTypes(test_address1, 2, sink_supported_context, source_supported_context);
 
-  // Verify cache has been removed due to available context change
-  ASSERT_EQ(nullptr, group->GetCachedConfiguration(types::LeAudioContextType::MEDIA));
+  // Verify cache has NOT been removed due to available context change
+  ASSERT_TRUE(group->GetCachedConfiguration(types::LeAudioContextType::MEDIA) != nullptr);
   /* Start Media again */
   contexts.sink = types::AudioContexts(types::LeAudioContextType::MEDIA);
   EXPECT_CALL(mock_state_machine_,

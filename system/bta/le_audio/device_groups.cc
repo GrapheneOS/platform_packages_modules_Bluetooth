@@ -499,6 +499,22 @@ bool LeAudioDeviceGroup::HaveAllActiveDevicesAsesTheSameState(AseState state) co
   return iter == leAudioDevices_.end();
 }
 
+LeAudioDevice* LeAudioDeviceGroup::GetFirstConnectedInactiveDevice(void) const {
+  auto iter = std::find_if(leAudioDevices_.begin(), leAudioDevices_.end(), [](auto& d) {
+    if (auto dev = d.lock()) {
+      log::verbose("{}, state: {}, haveActiveAse: {}", dev->address_,
+                   common::ToString(dev->GetConnectionState()), dev->HaveActiveAse());
+      return dev->GetConnectionState() == DeviceConnectState::CONNECTED && !dev->HaveActiveAse();
+    }
+    return false;
+  });
+
+  if (iter != leAudioDevices_.end()) {
+    return (iter->lock()).get();
+  }
+  return nullptr;
+}
+
 LeAudioDevice* LeAudioDeviceGroup::GetFirstActiveDevice(void) const {
   auto iter = std::find_if(leAudioDevices_.begin(), leAudioDevices_.end(), [](auto& d) {
     if (d.expired()) {
@@ -2891,6 +2907,62 @@ void LeAudioDeviceGroup::PrintDebugState(void) const {
   }
 }
 
+static void dumpAdditionalConfigurationData(
+        std::stringstream& stream,
+        const std::shared_ptr<const types::AudioSetConfiguration> configuration) {
+  if (configuration == nullptr) {
+    return;
+  }
+  stream << "\tName: " << configuration->name << "\n";
+
+  std::vector<uint8_t> directions = {types::kLeAudioDirectionSink, types::kLeAudioDirectionSource};
+
+  for (auto& dir : directions) {
+    auto conf = configuration->confs.get(dir);
+    if (conf.empty()) {
+      continue;
+    }
+
+    if (dir == types::kLeAudioDirectionSink) {
+      stream << "\t\tSink: \n";
+    } else {
+      stream << "\t\tSource: \n";
+    }
+
+    int i = 0;
+    for (auto& cc : conf) {
+      stream << "\t\t\t" << i++ << ". codec: " << cc.codec.id.ToString()
+             << ", sampleFreq: " << +cc.codec.GetSamplingFrequencyHz()
+             << ", qos:[ tl: " << +cc.qos.target_latency
+             << ", rtn: " << +cc.qos.retransmission_number
+             << ", max_tl: " << +cc.qos.max_transport_latency
+             << ", sduInt: " << +cc.qos.sduIntervalUs << ", maxSdu : " << +cc.qos.maxSdu
+             << ", phy TBD"
+             << "]\n";
+    }
+  }
+  stream << "\n";
+}
+
+void LeAudioDeviceGroup::DumpCachedConfigurations(std::stringstream& stream) const {
+  if (context_to_configuration_cache_map_.empty()) {
+    return;
+  }
+  auto dev = GetFirstDevice();
+  if (dev == nullptr) {
+    return;
+  }
+
+  BD_NAME dev_name = {};
+  BTM_GetRemoteDeviceName(dev->address_, dev_name);
+
+  stream << "■ Cached configuration for Group (gID): " << group_id_ << ", " << dev_name << "\n";
+  for (auto& [ctx, conf] : context_to_configuration_cache_map_) {
+    stream << "\tctx: " << common::ToString(ctx) << " is_valid: " << conf.first << " conf: \n";
+    dumpAdditionalConfigurationData(stream, conf.second);
+  }
+}
+
 void LeAudioDeviceGroup::Dump(std::stringstream& stream, int active_group_id) const {
   bool is_active = (group_id_ == active_group_id);
   auto active_conf = GetActiveConfiguration();
@@ -2998,6 +3070,14 @@ void LeAudioDeviceGroups::Cleanup(void) {
   }
 
   groups_.clear();
+}
+
+void LeAudioDeviceGroups::DumpCachedConfigurations(std::stringstream& stream) const {
+  stream << "  == CachedConfigurations Groups:\n";
+  for (auto& g : groups_) {
+    g->DumpCachedConfigurations(stream);
+  }
+  stream << "\n";
 }
 
 void LeAudioDeviceGroups::Dump(std::stringstream& stream, int active_group_id) const {

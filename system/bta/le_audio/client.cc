@@ -861,9 +861,12 @@ public:
     log::verbose("group_id: {}, group_conf_changed: {} available_contexts_changed: {}",
                  group->group_id_, group_conf_changed, available_contexts_changed);
     if (group_conf_changed || available_contexts_changed) {
-      /* All the configurations should be recalculated for the new conditions */
-      group->InvalidateCachedConfigurations();
-      group->InvalidateGroupStrategy();
+      if (!com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+        /* All the configurations should be recalculated for the new conditions */
+        group->InvalidateCachedConfigurations();
+        group->InvalidateGroupStrategy();
+      }
+
       bool is_sink = group->audio_directions_ & bluetooth::le_audio::types::kLeAudioDirectionSink;
       bool is_source =
               group->audio_directions_ & bluetooth::le_audio::types::kLeAudioDirectionSource;
@@ -4730,6 +4733,7 @@ public:
     stream << "  Not grouped devices:\n";
     leAudioDevices_.Dump(stream, bluetooth::groups::kGroupUnknown);
 
+    aseGroups_.DumpCachedConfigurations(stream);
     dprintf(fd, "%s", stream.str().c_str());
 
     if (leAudioHealthStatus_) {
@@ -5724,10 +5728,48 @@ public:
 
     if (IsReconfigurationTimeoutRunning(group->group_id_)) {
       log::info("Skip it as group is reconfiguring");
-      auto [new_context_type, _] = audioContextTypeManager_->GetAudioContextsForTheGroup(
-              group, get_remote_directions_for_context_type_manager(
-                             bluetooth::le_audio::types::kLeAudioDirectionSink));
-      group->InvalidateCachedConfigurations(new_context_type);
+
+      if (!com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+        auto [new_context_type, _] = audioContextTypeManager_->GetAudioContextsForTheGroup(
+                group, get_remote_directions_for_context_type_manager(
+                               bluetooth::le_audio::types::kLeAudioDirectionSink));
+        group->InvalidateCachedConfigurations(new_context_type);
+        return;
+      }
+
+      auto active_configuration = group->GetActiveConfiguration();
+      if (!active_configuration) {
+        /* Nothing to do, return */
+        return;
+      }
+      /* If active configuration is still cached, check if it does not need to be flushed so Audio
+       * HAL can provide new one. This is needed e.g. when Audio HAL decides to change number of
+       * directions for specific context type.*/
+
+      auto [sink, source] = active_configuration->getDirections();
+      bool is_active_bidirectional = sink && source;
+      log::verbose("configuration_context_type_: {}, is bidirectional {}",
+                   ToString(configuration_context_type_), is_active_bidirectional);
+
+      auto [new_context_type, new_expected_metadata] =
+              audioContextTypeManager_->GetAudioContextsForTheGroup(
+                      group, get_remote_directions_for_context_type_manager(
+                                     bluetooth::le_audio::types::kLeAudioDirectionSink));
+
+      bool is_new_bidirectional =
+              new_expected_metadata.sink.any() && new_expected_metadata.source.any();
+
+      log::verbose("new_context_type: {}, is bidirectional {}", ToString(new_context_type),
+                   is_new_bidirectional);
+
+      if (configuration_context_type_ == new_context_type &&
+          is_active_bidirectional != is_new_bidirectional) {
+        log::info("Clearing cache for {} which is changing from {} to {} directional",
+                  ToString(new_context_type), is_active_bidirectional ? "bi" : "uni",
+                  is_new_bidirectional ? "bi" : "uni");
+        group->InvalidateCachedConfigurations(new_context_type);
+      }
+
       return;
     }
 
@@ -6408,7 +6450,7 @@ public:
     speed_tracker_.Reset(group_id);
   }
 
-  void notifyGroupStreamStatus(int group_id, GroupStreamStatus groupStreamStatus) {
+  bool notifyGroupStreamStatusIfStatusChanged(int group_id, GroupStreamStatus groupStreamStatus) {
     GroupStreamStatus newGroupStreamStatus = GroupStreamStatus::IDLE;
     if (groupStreamStatus == GroupStreamStatus::STREAMING) {
       newGroupStreamStatus = GroupStreamStatus::STREAMING;
@@ -6420,11 +6462,15 @@ public:
       if (it->second != newGroupStreamStatus) {
         callbacks_->OnGroupStreamStatus(group_id, newGroupStreamStatus);
         it->second = newGroupStreamStatus;
+        return true;
       }
-    } else {
-      callbacks_->OnGroupStreamStatus(group_id, newGroupStreamStatus);
-      lastNotifiedGroupStreamStatusMap_.emplace(group_id, newGroupStreamStatus);
+      return false;
     }
+
+    callbacks_->OnGroupStreamStatus(group_id, newGroupStreamStatus);
+    lastNotifiedGroupStreamStatusMap_.emplace(group_id, newGroupStreamStatus);
+
+    return true;
   }
 
   void handleAsymmetricPhyForUnicast(LeAudioDeviceGroup* group) {
@@ -6582,7 +6628,7 @@ public:
             bluetooth::common::ToString(audio_receiver_state_), is_active_group_operation);
     LeAudioDeviceGroup* group = aseGroups_.FindById(group_id);
 
-    notifyGroupStreamStatus(group_id, status);
+    bool stream_status_changed = notifyGroupStreamStatusIfStatusChanged(group_id, status);
 
     switch (status) {
       case GroupStreamStatus::STREAMING: {
@@ -6709,6 +6755,16 @@ public:
         }
 
         speed_stop_setup(group_id);
+        if (com_android_bluetooth_flags_leaudio_improve_configuration_caching() &&
+            stream_status_changed) {
+          /* For the fresh started stream, let's check if there is no devices which should be
+           * attached to the Stream
+           */
+          auto leAudioDeviceToActivate = group->GetFirstConnectedInactiveDevice();
+          if (leAudioDeviceToActivate) {
+            AttachToStreamingGroupIfNeeded(leAudioDeviceToActivate);
+          }
+        }
         break;
       }
       case GroupStreamStatus::SUSPENDED:

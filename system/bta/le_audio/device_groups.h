@@ -181,6 +181,7 @@ public:
   LeAudioDevice* GetNextDevice(LeAudioDevice* leAudioDevice) const;
   LeAudioDevice* GetNextDeviceWithAvailableContext(LeAudioDevice* leAudioDevice,
                                                    types::LeAudioContextType context_type) const;
+  LeAudioDevice* GetFirstConnectedInactiveDevice(void) const;
   LeAudioDevice* GetFirstActiveDevice(void) const;
   LeAudioDevice* GetNextActiveDevice(LeAudioDevice* leAudioDevice) const;
   LeAudioDevice* GetFirstActiveDeviceByCisAndDataPathState(
@@ -459,6 +460,7 @@ public:
   bool IsReleasing(void) const;
 
   void PrintDebugState(void) const;
+  void DumpCachedConfigurations(std::stringstream& stream) const;
   void Dump(std::stringstream& stream, int active_group_id) const;
 
   /* Codec configuration matcher supporting the legacy configuration provider
@@ -557,6 +559,7 @@ public:
   bool IsAnyInTransition() const;
   void Cleanup(void);
   void Dump(std::stringstream& stream, int active_group_id) const;
+  void DumpCachedConfigurations(std::stringstream& stream) const;
 
 private:
   std::vector<std::unique_ptr<LeAudioDeviceGroup>> groups_;
