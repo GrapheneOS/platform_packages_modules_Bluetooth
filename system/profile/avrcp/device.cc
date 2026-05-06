@@ -786,6 +786,7 @@ void Device::TrackChangedNotificationResponse(uint8_t label, bool interim, std::
 
 void Device::PlaybackStatusNotificationResponse(uint8_t label, bool interim, PlayStatus status) {
   log::verbose("");
+  auto weak_ptr = Get();
   if (status.state == PlayState::PAUSED) {
     play_pos_update_cb_.Cancel();
   }
@@ -821,6 +822,9 @@ void Device::PlaybackStatusNotificationResponse(uint8_t label, bool interim, Pla
     auto lastresponse = RegisterNotificationResponseBuilder::MakePlaybackStatusBuilder(
             interim, last_play_status_.state);
     send_message_cb_.Run(label, false, std::move(lastresponse));
+    if (!weak_ptr) {
+      return;
+    }
     interim = false;
   }
 
@@ -830,6 +834,9 @@ void Device::PlaybackStatusNotificationResponse(uint8_t label, bool interim, Pla
           interim, IsActive() ? state_to_send : PlayState::PAUSED);
   send_message_cb_.Run(label, false, std::move(response));
 
+  if (!weak_ptr) {
+    return;
+  }
   if (!interim) {
     active_labels_.erase(label);
     play_status_changed_ = Notification(false, 0);
