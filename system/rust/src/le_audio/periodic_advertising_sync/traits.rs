@@ -202,4 +202,12 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
         &self,
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send;
+
+    /// Cancels a pending sync establishment.
+    /// Used when the synchronization is not yet established (no handle exists).
+    fn create_sync_cancel(
+        &self,
+        advertising_sid: AdvertisingSid,
+        advertiser_addr: Address,
+    ) -> Result<()>;
 }

@@ -58,6 +58,13 @@ pub mod inner_ffi {
         #[cxx_name = "TerminateSync"]
         fn terminate_sync(self: Pin<&mut BleScannerInterfaceShim>, handle: u16);
 
+        #[cxx_name = "CreateSyncCancel"]
+        fn create_sync_cancel(
+            self: Pin<&mut BleScannerInterfaceShim>,
+            advertising_sid: u8,
+            advertiser_addr: Address,
+        );
+
         #[cxx_name = "RegisterCallbacksNative"]
         fn register_callbacks_native(
             self: Pin<&mut BleScannerInterfaceShim>,

@@ -22,6 +22,7 @@
 //! into Rust asynchronous streams for higher-level consumption.
 
 use cxx::UniquePtr;
+use futures::future::{FutureExt, ready};
 use log::{error, info};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
@@ -33,13 +34,14 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
+use crate::Address;
 use crate::le_audio::periodic_advertising_sync::ffi::{
     PeriodicAdvertisingSyncCallbacks, inner_ffi as pa_ffi,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
-    PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync, PeriodicAdvertisingSyncError,
-    PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo, PeriodicAdvertisingSyncManager,
-    Result, SyncHandle,
+    AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
+    PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo,
+    PeriodicAdvertisingSyncManager, Result, SyncHandle,
 };
 use crate::le_audio::types::BroadcastId;
 
@@ -185,12 +187,14 @@ const HCI_TIMEOUT_UNIT_MS: u128 = 10;
 impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
     type Sync = PeriodicAdvertisingSyncImpl;
 
-    async fn create_sync(
+    fn create_sync(
         &self,
         params: PeriodicAdvertisingCreateSyncParameters,
-    ) -> Result<Arc<Self::Sync>> {
+    ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send {
         let broadcast_id = params.broadcast_id;
         let reg_id = u32::from(broadcast_id) as i32;
+        let advertising_sid = params.advertising_sid;
+        let addr = params.advertiser_addr;
 
         info!("create_sync: reg_id: {}, addr: {}", reg_id, params.advertiser_addr);
 
@@ -204,10 +208,11 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 info!("create_sync: returning existing sync for broadcast_id {}", broadcast_id);
                 let handle = info.sync_handle;
                 *sync_registry.ref_counts.entry(handle).or_insert(0) += 1;
-                return Ok(Arc::new(PeriodicAdvertisingSyncImpl {
+                return ready(Ok(Arc::new(PeriodicAdvertisingSyncImpl {
                     manager: Self::get_instance(),
                     info,
-                }));
+                })))
+                .left_future();
             }
 
             let (sender, receiver) = oneshot::channel();
@@ -230,31 +235,57 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             receiver
         };
 
-        let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
-            Ok(Ok(Ok(info))) => {
-                Ok(Arc::new(PeriodicAdvertisingSyncImpl { manager: Self::get_instance(), info }))
-            }
-            Ok(Ok(Err(hci_err))) => Err(hci_err),
-            Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
-            Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
-        };
+        async move {
+            let local_timeout = params.sync_timeout + DEFAULT_TIMEOUT;
+            let result = match time::timeout(local_timeout, receiver).await {
+                Ok(Ok(Ok(info))) => Ok(Arc::new(PeriodicAdvertisingSyncImpl {
+                    manager: Self::get_instance(),
+                    info,
+                })),
 
-        // Cleanup pending requests on any exit.
-        let mut registry = self.sync_registry.lock().unwrap();
-        if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&reg_id) {
-            senders_map.remove(&request_id);
-            if senders_map.is_empty() {
-                registry.pending_requests.create_sync.remove(&reg_id);
-            }
-        }
+                Ok(Ok(Err(hci_err))) => Err(hci_err),
+                Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
+                Err(_) => {
+                    let _ = self.create_sync_cancel(advertising_sid, addr);
+                    Err(PeriodicAdvertisingSyncError::Timeout)
+                }
+            };
 
-        if let Err(error) = &result {
-            error!(
-                "create_sync failed: reg_id: {}, addr: {}, error: {:?}",
-                reg_id, params.advertiser_addr, error
-            );
+            // Cleanup pending requests on any exit.
+            let mut registry = self.sync_registry.lock().unwrap();
+            if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&reg_id) {
+                senders_map.remove(&request_id);
+                if senders_map.is_empty() {
+                    registry.pending_requests.create_sync.remove(&reg_id);
+                }
+            }
+
+            if let Err(error) = &result {
+                error!(
+                    "create_sync failed: reg_id: {}, addr: {}, error: {:?}",
+                    reg_id, addr, error
+                );
+            }
+            result
         }
-        result
+        .right_future()
+    }
+
+    fn create_sync_cancel(
+        &self,
+        advertising_sid: AdvertisingSid,
+        advertiser_addr: Address,
+    ) -> Result<()> {
+        info!(
+            "create_sync_cancel: advertising_sid: {:?}, advertiser_addr: {}",
+            advertising_sid, advertiser_addr
+        );
+        self.shim
+            .lock()
+            .unwrap()
+            .pin_mut()
+            .create_sync_cancel(advertising_sid.into(), advertiser_addr);
+        Ok(())
     }
 }
 
@@ -299,6 +330,7 @@ mod test {
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
     use crate::le_audio::types::BroadcastId;
     use crate::pdl::hci::AddressType;
+    use std::time::Duration;
 
     const TEST_SYNC_HANDLE_1: SyncHandle = SyncHandle::from_masked(1);
     const TEST_SYNC_HANDLE_2: SyncHandle = SyncHandle::from_masked(2);
@@ -426,13 +458,22 @@ mod test {
         // pending requests registry.
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
+        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
 
         // This will timeout because we don't trigger the FFI callback.
-        let result = time::timeout(DEFAULT_TIMEOUT, manager.create_sync(params)).await;
+        let wait_time = DEFAULT_TIMEOUT + params.sync_timeout + Duration::from_secs(1);
+        let result = time::timeout(wait_time, manager.create_sync(params)).await;
+
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
         expect_that!(
-            manager.sync_registry.lock().unwrap().pending_requests.create_sync.is_empty(),
-            is_true()
+            manager
+                .sync_registry
+                .lock()
+                .unwrap()
+                .pending_requests
+                .create_sync
+                .contains_key(&reg_id),
+            is_false()
         );
     }
 
@@ -665,5 +706,14 @@ mod test {
         })
         .await;
         expect_that!(cleaned, is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_create_sync_cancel_is_safe() {
+        // Verify that create_sync_cancel can be called safely and returns Ok.
+        let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let result = manager.create_sync_cancel(TEST_ADVERTISING_SID, Address::default());
+        expect_that!(result, ok(anything()));
     }
 }

@@ -73,6 +73,15 @@ void BleScannerInterfaceShim::TerminateSync(uint16_t handle) {
   ble_scanner_interface_->StopSync(handle);
 }
 
+void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address advertiser_addr) {
+  if (!ble_scanner_interface_) {
+    log::warn("ble_scanner_interface_ is null.");
+    return;
+  }
+
+  ble_scanner_interface_->CancelCreateSync(advertising_sid, ToRawAddress(advertiser_addr));
+}
+
 void BleScannerInterfaceShim::RegisterCallbacksNative(
         rust::Box<PeriodicAdvertisingSyncCallbacks> callback, uint8_t app_id) {
   if (!ble_scanner_interface_) {
