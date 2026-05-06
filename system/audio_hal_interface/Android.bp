@@ -302,7 +302,6 @@ cc_test {
     ],
     srcs: [
         ":TestMockAudioHalInterface",
-        ":TestMockCodecManager",
         "aidl/le_audio_software_aidl.cc",
         "aidl/le_audio_utils.cc",
         "hidl/le_audio_software_hidl.cc",
@@ -312,7 +311,7 @@ cc_test {
     static_libs: [
         "bluetooth_flags_c_lib_for_test",
         "libbluetooth_log",
-        "libbt-bta",
+        "libbt-bta-mock",
         "libcutils",
         "libgmock",
         "libgtest",

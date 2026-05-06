@@ -49,36 +49,6 @@ filegroup {
     ],
 }
 
-filegroup {
-    name: "TestMockCodecManager",
-    srcs: [
-        "le_audio/mock_codec_manager.cc",
-    ],
-}
-
-filegroup {
-    name: "TestMockCodecInterface",
-    srcs: [
-        "le_audio/mock_codec_interface.cc",
-    ],
-}
-
-filegroup {
-    name: "TestMockAudioHalClient",
-    srcs: [
-        "le_audio/audio_hal_client/mock_audio_hal_client.cc",
-    ],
-}
-
-filegroup {
-    name: "LeAudioTypesSources",
-    srcs: [
-        "le_audio/broadcaster/broadcaster_types.cc",
-        "le_audio/le_audio_types.cc",
-        "le_audio/le_audio_utils.cc",
-    ],
-}
-
 cc_library_static {
     name: "libbt-bta",
     defaults: ["fluoride_bta_defaults"],
@@ -1896,6 +1866,12 @@ cc_library_static {
     host_supported: true,
     min_sdk_version: "36",
     srcs: [
+        "le_audio/audio_hal_client/mock_audio_hal_client.cc",
+        "le_audio/broadcaster/broadcaster_types.cc",
+        "le_audio/le_audio_types.cc",
+        "le_audio/le_audio_utils.cc",
+        "le_audio/mock_codec_interface.cc",
+        "le_audio/mock_codec_manager.cc",
         "mock/*.cc",
     ],
     export_include_dirs: [
@@ -1903,6 +1879,7 @@ cc_library_static {
     ],
     static_libs: [
         "bluetooth_constants-cpp",
+        "bluetooth_flags_c_lib_for_test",
         "libbase",
         "libbluetooth_gd",
         "libbluetooth_hci_pdl",

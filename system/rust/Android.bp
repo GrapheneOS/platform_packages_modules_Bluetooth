@@ -92,10 +92,11 @@ rust_test {
     ],
     static_libs: [
         "libbase",
-        "libbluetooth_le_audio_rs_test_mocks",
         "libbluetooth_log",
         "libbluetooth_types",
+        "libbt-bta-mock",
         "libbt-stack-mock",
+        "libbte-mock",
         "libchrome",
         "libgmock",
         "libgtest",

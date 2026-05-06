@@ -80,34 +80,3 @@ cc_library_static {
     apex_available: ["com.android.bt"],
     min_sdk_version: "36",
 }
-
-cc_library_static {
-    name: "libbluetooth_le_audio_rs_test_mocks",
-    host_supported: true,
-    include_dirs: [
-        "packages/modules/Bluetooth/system",
-        "packages/modules/Bluetooth/system/bta",
-        "packages/modules/Bluetooth/system/bta/include",
-        "packages/modules/Bluetooth/system/bta/le_audio",
-        "packages/modules/Bluetooth/system/gd",
-        "packages/modules/Bluetooth/system/include",
-    ],
-    srcs: [
-        ":LeAudioTypesSources",
-        ":TestCommonMockFunctions",
-        ":TestMockAudioHalClient",
-        ":TestMockCodecInterface",
-        ":TestMockCodecManager",
-        ":TestMockMainShimLeScanning",
-    ],
-    static_libs: [
-        "bluetooth_flags_c_lib",
-        "libbase",
-        "libbluetooth_log",
-        "libbluetooth_types",
-        "libchrome",
-        "libgmock",
-        "libgtest",
-        "liblog",
-    ],
-}

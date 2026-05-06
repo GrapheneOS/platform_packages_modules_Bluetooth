@@ -54,6 +54,30 @@ cc_library_static {
     header_libs: ["libbluetooth_headers"],
 }
 
+cc_library_static {
+    name: "libbte-mock",
+    host_supported: true,
+    include_dirs: [
+        "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/gd",
+        "packages/modules/Bluetooth/system/include",
+    ],
+    srcs: [
+        ":TestCommonMockFunctions",
+        ":TestMockMainShimLeScanning",
+    ],
+    static_libs: [
+        "bluetooth_flags_c_lib",
+        "libbase",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libchrome",
+        "libgmock",
+        "libgtest",
+        "liblog",
+    ],
+}
+
 cc_test {
     name: "net_test_main_shim",
     test_suites: ["general-tests"],
