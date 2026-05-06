@@ -53,18 +53,18 @@ impl LeAudioBroadcastSink for LeAudioBroadcastSinkHandle {
         let _ = self.0.try_send(WorkerMessage::Cleanup);
     }
 
-    fn start_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()> {
+    fn create_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()> {
         let (response_sender, response_receiver) = sync_mpsc::channel();
         self.send_and_wait(
-            WorkerMessage::StartPaSync { params, responder: response_sender },
+            WorkerMessage::CreatePaSync { params, responder: response_sender },
             response_receiver,
         )
     }
 
-    fn stop_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()> {
+    fn terminate_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()> {
         let (response_sender, response_receiver) = sync_mpsc::channel();
         self.send_and_wait(
-            WorkerMessage::StopPaSync { broadcast_id, responder: response_sender },
+            WorkerMessage::TerminatePaSync { broadcast_id, responder: response_sender },
             response_receiver,
         )
     }
@@ -152,8 +152,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn start_pa_sync_sends_parameters_to_worker() {
-        // Verify that start_pa_sync() correctly forwards the sync parameters to the worker.
+    async fn create_pa_sync_sends_parameters_to_worker() {
+        // Verify that create_pa_sync() correctly forwards the sync parameters to the worker.
         let (sender, mut receiver) = async_mpsc::channel(CHANNEL_CAPACITY);
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
@@ -167,15 +167,15 @@ mod test {
         };
 
         let params_clone = params.clone();
-        let handle_task = task::spawn_blocking(move || handle.start_pa_sync(params_clone));
+        let handle_task = task::spawn_blocking(move || handle.create_pa_sync(params_clone));
 
         let message = receiver.recv().await;
         expect_that!(
             message,
-            some(matches_pattern!(WorkerMessage::StartPaSync { params: eq(&params), .. }))
+            some(matches_pattern!(WorkerMessage::CreatePaSync { params: eq(&params), .. }))
         );
 
-        if let Some(WorkerMessage::StartPaSync { responder, .. }) = message {
+        if let Some(WorkerMessage::CreatePaSync { responder, .. }) = message {
             let _ = responder.send(Ok(()));
         }
 
@@ -184,23 +184,23 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn stop_pa_sync_sends_broadcast_id_to_worker() {
-        // Verify that stop_pa_sync() sends the correct broadcast identifier to the worker.
+    async fn terminate_pa_sync_sends_broadcast_id_to_worker() {
+        // Verify that terminate_pa_sync() sends the correct broadcast identifier to the worker.
         let (sender, mut receiver) = async_mpsc::channel(CHANNEL_CAPACITY);
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
-        let handle_task = task::spawn_blocking(move || handle.stop_pa_sync(TEST_BROADCAST_ID));
+        let handle_task = task::spawn_blocking(move || handle.terminate_pa_sync(TEST_BROADCAST_ID));
 
         let message = receiver.recv().await;
         expect_that!(
             message,
-            some(matches_pattern!(WorkerMessage::StopPaSync {
+            some(matches_pattern!(WorkerMessage::TerminatePaSync {
                 broadcast_id: eq(&TEST_BROADCAST_ID),
                 ..
             }))
         );
 
-        if let Some(WorkerMessage::StopPaSync { responder, .. }) = message {
+        if let Some(WorkerMessage::TerminatePaSync { responder, .. }) = message {
             let _ = responder.send(Ok(()));
         }
 
@@ -356,8 +356,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn start_pa_sync_returns_timeout_error_on_worker_silence() {
-        // Verify that start_pa_sync() returns a timeout error when the worker task receives
+    async fn create_pa_sync_returns_timeout_error_on_worker_silence() {
+        // Verify that create_pa_sync() returns a timeout error when the worker task receives
         // the command but fails to send a response within the acknowledged timeout window.
         let (sender, mut receiver) = async_mpsc::channel(CHANNEL_CAPACITY);
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
@@ -372,7 +372,7 @@ mod test {
         };
 
         // Spawn the handle call in a blocking task since it waits for the response.
-        let handle_task = task::spawn_blocking(move || handle.start_pa_sync(params));
+        let handle_task = task::spawn_blocking(move || handle.create_pa_sync(params));
 
         // Consume the message from the worker channel but do NOT send any response back.
         let _message = receiver.recv().await;

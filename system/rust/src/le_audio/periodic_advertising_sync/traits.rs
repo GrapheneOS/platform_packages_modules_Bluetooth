@@ -188,17 +188,17 @@ pub trait PeriodicAdvertisingSync: Send + Sync + fmt::Debug + 'static {
 /// The manager acts as a factory for `PeriodicAdvertisingSync` objects.
 #[cfg_attr(test, automock(type Sync = MockPeriodicAdvertisingSync;))]
 pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
-    /// The type of the synchronization object returned by start_sync.
+    /// The type of the synchronization object returned by create_sync.
     type Sync: PeriodicAdvertisingSync + ?Sized + 'static;
 
-    /// Starts synchronization with a periodic advertiser.
+    /// Creates synchronization with a periodic advertiser.
     /// This method is procedural: it waits for the synchronization to be physically
-    /// established on the radio (triggered by the `OnPeriodicAdvertisingSyncStarted` callback
+    /// established on the radio (triggered by the `OnPeriodicAdvertisingSyncCreated` callback
     /// with status success) or for the sync timeout to expire.
     ///
     /// If a synchronization for the same source is already active, this returns a new
     /// lease on the existing synchronization.
-    fn start_sync(
+    fn create_sync(
         &self,
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send;

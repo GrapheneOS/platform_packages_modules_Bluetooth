@@ -90,11 +90,11 @@ pub trait LeAudioBroadcastSink: Send + Sync {
     fn cleanup(&mut self);
 
     /// Start to synchronize to the broadcast source's Periodic Advertising (PA).
-    fn start_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()>;
+    fn create_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()>;
 
     /// Stop synchronizing to the broadcast source's PA.
     /// This can be called even while BIG synchronization is active.
-    fn stop_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()>;
+    fn terminate_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()>;
 
     /// Joins a broadcast source (BIG).
     /// This must only be called after PA synchronization has been established.
@@ -143,8 +143,8 @@ mockall::mock! {
 
     impl LeAudioBroadcastSink for LeAudioBroadcastSink {
         fn cleanup(&mut self);
-        fn start_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()>;
-        fn stop_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()>;
+        fn create_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()>;
+        fn terminate_pa_sync(&mut self, broadcast_id: lea_types::BroadcastId) -> Result<()>;
         fn join_source(
             &mut self,
             broadcast_id: lea_types::BroadcastId,

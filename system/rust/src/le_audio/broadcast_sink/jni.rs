@@ -206,9 +206,9 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.start_pa_sync(params)
+            && let Err(error) = state.sink.create_pa_sync(params)
         {
-            error!("Failed to start PA sync: {error:?}");
+            error!("Failed to create PA sync: {error:?}");
         }
         Ok(())
     })
@@ -226,9 +226,9 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 ) {
     let mut state_guard = STATE.lock().unwrap();
     if let Some(state) = state_guard.as_mut()
-        && let Err(error) = state.sink.stop_pa_sync((broadcast_id as u32).try_into().unwrap())
+        && let Err(error) = state.sink.terminate_pa_sync((broadcast_id as u32).try_into().unwrap())
     {
-        error!("Failed to stop PA sync: {error:?}");
+        error!("Failed to termonate PA sync: {error:?}");
     }
 }
 

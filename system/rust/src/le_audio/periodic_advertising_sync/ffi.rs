@@ -44,8 +44,8 @@ pub mod inner_ffi {
         #[cxx_name = "GetBleScannerInterfaceShim"]
         fn get_ble_scanner_interface_shim() -> UniquePtr<BleScannerInterfaceShim>;
 
-        #[cxx_name = "StartSync"]
-        fn start_sync(
+        #[cxx_name = "CreateSync"]
+        fn create_sync(
             self: Pin<&mut BleScannerInterfaceShim>,
             advertising_sid: u8,
             advertiser_addr: Address,
@@ -55,8 +55,8 @@ pub mod inner_ffi {
             reg_id: i32,
         );
 
-        #[cxx_name = "StopSync"]
-        fn stop_sync(self: Pin<&mut BleScannerInterfaceShim>, handle: u16);
+        #[cxx_name = "TerminateSync"]
+        fn terminate_sync(self: Pin<&mut BleScannerInterfaceShim>, handle: u16);
 
         #[cxx_name = "RegisterCallbacksNative"]
         fn register_callbacks_native(
@@ -71,8 +71,8 @@ pub mod inner_ffi {
         type PeriodicAdvertisingSyncCallbacks;
 
         #[allow(clippy::too_many_arguments)]
-        #[cxx_name = "OnPeriodicAdvertisingSyncStarted"]
-        fn on_periodic_advertising_sync_started(
+        #[cxx_name = "OnPeriodicAdvertisingSyncCreated"]
+        fn on_periodic_advertising_sync_created(
             self: &PeriodicAdvertisingSyncCallbacks,
             reg_id: i32,
             status: u8,
@@ -124,7 +124,7 @@ impl PeriodicAdvertisingSyncCallbacks {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn on_periodic_advertising_sync_started(
+    pub fn on_periodic_advertising_sync_created(
         &self,
         reg_id: i32,
         status_raw: u8,
@@ -137,7 +137,7 @@ impl PeriodicAdvertisingSyncCallbacks {
     ) {
         let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
         log::info!(
-            "on_periodic_advertising_sync_started: reg_id: {}, status: {:?}, handle: {}, addr: {}",
+            "on_periodic_advertising_sync_created: reg_id: {}, status: {:?}, handle: {}, addr: {}",
             reg_id,
             status,
             sync_handle_raw,
@@ -173,7 +173,7 @@ impl PeriodicAdvertisingSyncCallbacks {
                 Ok(info)
             });
 
-        if let Some(senders_map) = sync_registry.pending_requests.start_sync.remove(&reg_id) {
+        if let Some(senders_map) = sync_registry.pending_requests.create_sync.remove(&reg_id) {
             if let Ok(info) = &result {
                 // Increment ref_count for EACH waiter that is about to receive a lease.
                 let count = sync_registry.ref_counts.entry(info.sync_handle).or_insert(0);
@@ -286,7 +286,7 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_on_periodic_advertising_sync_started_broadcasts_event_and_updates_registry_on_success()
+    async fn test_on_periodic_advertising_sync_created_broadcasts_event_and_updates_registry_on_success()
      {
         // Verify that when periodic sync is successfully established, the manager updates its
         // active handle registry, fulfills the pending request, and broadcasts a notification event.
@@ -297,10 +297,10 @@ mod test {
         let (sender, receiver) = oneshot::channel();
         let mut senders_map = HashMap::new();
         senders_map.insert(0u64, sender);
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, senders_map);
+        sync_registry.lock().unwrap().pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
 
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
-        callbacks.on_periodic_advertising_sync_started(
+        callbacks.on_periodic_advertising_sync_created(
             TEST_REG_ID,
             HciStatus::Success.into(),
             TEST_SYNC_HANDLE.into(),
@@ -333,7 +333,7 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_on_periodic_advertising_sync_started_reports_error_on_failure() {
+    async fn test_on_periodic_advertising_sync_created_reports_error_on_failure() {
         // Verify that if periodic sync fails to start, the manager reports the HCI error to the
         // requester and broadcasts a notification event without updating the active handles.
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
@@ -342,9 +342,9 @@ mod test {
         let (sender, receiver) = oneshot::channel();
         let mut senders_map = HashMap::new();
         senders_map.insert(0u64, sender);
-        sync_registry.lock().unwrap().pending_requests.start_sync.insert(TEST_REG_ID, senders_map);
+        sync_registry.lock().unwrap().pending_requests.create_sync.insert(TEST_REG_ID, senders_map);
 
-        callbacks.on_periodic_advertising_sync_started(
+        callbacks.on_periodic_advertising_sync_created(
             TEST_REG_ID,
             HciStatus::UnknownHciCommand.into(), // failure
             TEST_SYNC_HANDLE.into(),

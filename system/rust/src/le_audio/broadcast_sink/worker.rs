@@ -38,11 +38,11 @@ const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
 
 #[derive(Debug)]
 pub enum WorkerMessage {
-    StartPaSync {
+    CreatePaSync {
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<Result<()>>,
     },
-    StopPaSync {
+    TerminatePaSync {
         broadcast_id: lea_types::BroadcastId,
         responder: std::sync::mpsc::Sender<Result<()>>,
     },
@@ -132,7 +132,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
 
     async fn handle_worker_message(&mut self, message: WorkerMessage) -> bool {
         match message {
-            WorkerMessage::StartPaSync { params, responder } => {
+            WorkerMessage::CreatePaSync { params, responder } => {
                 let broadcast_id = params.broadcast_id;
 
                 let sender = self.sources.state_machines.entry(broadcast_id).or_insert_with(|| {
@@ -150,17 +150,17 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 });
 
                 if let Err(error) =
-                    sender.send(StateMachineMessage::StartPaSync { params, responder }).await
+                    sender.send(StateMachineMessage::CreatePaSync { params, responder }).await
                 {
-                    error!("Failed to send StartPaSync to broadcast_id {broadcast_id}: {error}.");
+                    error!("Failed to send CreatePaSync to broadcast_id {broadcast_id}: {error}.");
                 }
             }
-            WorkerMessage::StopPaSync { broadcast_id, responder } => {
+            WorkerMessage::TerminatePaSync { broadcast_id, responder } => {
                 if let Some(sender) = self.sources.state_machines.get(&broadcast_id) {
                     if let Err(error) =
-                        sender.send(StateMachineMessage::StopPaSync { responder }).await
+                        sender.send(StateMachineMessage::TerminatePaSync { responder }).await
                     {
-                        error!("Failed to send StopPaSync to SM {broadcast_id}: {error}");
+                        error!("Failed to send TerminatePaSync to SM {broadcast_id}: {error}");
                     }
                 } else {
                     let _ = responder.send(Err(Error::UnknownBroadcastId(broadcast_id)));
@@ -381,8 +381,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn stop_pa_sync_returns_error_for_unknown_broadcast_id() {
-        // Verify that StopPaSync message returns UnknownBroadcastId error when the broadcast ID
+    async fn terminate_pa_sync_returns_error_for_unknown_broadcast_id() {
+        // Verify that TerminatePaSync message returns UnknownBroadcastId error when the broadcast ID
         // is not registered in the worker.
         let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
         let mut worker = Worker::<MockBroadcastSinkBackend>::new(
@@ -395,7 +395,7 @@ mod test {
         let (response_sender, response_receiver) = std::sync::mpsc::channel();
 
         worker
-            .handle_worker_message(WorkerMessage::StopPaSync {
+            .handle_worker_message(WorkerMessage::TerminatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
                 responder: response_sender,
             })
@@ -497,8 +497,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn start_pa_sync_registers_new_broadcast_id() {
-        // Verify that StartPaSync message successfully registers a new state machine for a
+    async fn create_pa_sync_registers_new_broadcast_id() {
+        // Verify that CreatePaSync message successfully registers a new state machine for a
         // previously unknown broadcast ID, enabling subsequent messages to be processed.
         let (_sender, receiver) = mpsc::channel(CHANNEL_CAPACITY);
         let mut worker = Worker::<MockBroadcastSinkBackend>::new(
@@ -511,7 +511,7 @@ mod test {
         let (response_sender, _response_receiver) = std::sync::mpsc::channel();
 
         worker
-            .handle_worker_message(WorkerMessage::StartPaSync {
+            .handle_worker_message(WorkerMessage::CreatePaSync {
                 params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: response_sender,
             })
@@ -520,7 +520,7 @@ mod test {
         // Verify that a subsequent message for the same ID no longer returns UnknownBroadcastId
         let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StopPaSync {
+            .handle_worker_message(WorkerMessage::TerminatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
                 responder: response_sender2,
             })
@@ -551,8 +551,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn start_pa_sync_does_not_duplicate_state_machine_for_same_id() {
-        // Verify that multiple StartPaSync requests for the same broadcast ID do not create
+    async fn create_pa_sync_does_not_duplicate_state_machine_for_same_id() {
+        // Verify that multiple CreatePaSync requests for the same broadcast ID do not create
         // multiple state machine instances in the registry.
 
         // Arrange
@@ -568,7 +568,7 @@ mod test {
         // Act
         for _ in 0..3 {
             worker
-                .handle_worker_message(WorkerMessage::StartPaSync {
+                .handle_worker_message(WorkerMessage::CreatePaSync {
                     params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                     responder: resp_sender.clone(),
                 })
@@ -581,8 +581,8 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn stop_pa_sync_forwards_message_when_id_is_registered() {
-        // Verify that StopPaSync is correctly forwarded to the state machine when the broadcast ID
+    async fn terminate_pa_sync_forwards_message_when_id_is_registered() {
+        // Verify that TerminatePaSync is correctly forwarded to the state machine when the broadcast ID
         // is registered.
 
         // Arrange
@@ -595,7 +595,7 @@ mod test {
         );
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StartPaSync {
+            .handle_worker_message(WorkerMessage::CreatePaSync {
                 params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: resp_sender,
             })
@@ -604,7 +604,7 @@ mod test {
         // Act
         let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StopPaSync {
+            .handle_worker_message(WorkerMessage::TerminatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
                 responder: response_sender2,
             })
@@ -632,7 +632,7 @@ mod test {
         );
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StartPaSync {
+            .handle_worker_message(WorkerMessage::CreatePaSync {
                 params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: resp_sender,
             })
@@ -670,7 +670,7 @@ mod test {
         );
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StartPaSync {
+            .handle_worker_message(WorkerMessage::CreatePaSync {
                 params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: resp_sender,
             })
@@ -706,7 +706,7 @@ mod test {
         );
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
-            .handle_worker_message(WorkerMessage::StartPaSync {
+            .handle_worker_message(WorkerMessage::CreatePaSync {
                 params: create_test_pa_sync_params(TEST_BROADCAST_ID),
                 responder: resp_sender,
             })

@@ -73,9 +73,9 @@ private:
 class BleScannerInterfaceShim {
 public:
   BleScannerInterfaceShim();
-  void StartSync(uint8_t advertising_sid, ::ffi::Address advertiser_addr,
-                 uint8_t advertiser_addr_type, uint16_t skip, uint16_t timeout, int32_t reg_id);
-  void StopSync(uint16_t handle);
+  void CreateSync(uint8_t advertising_sid, ::ffi::Address advertiser_addr,
+                  uint8_t advertiser_addr_type, uint16_t skip, uint16_t timeout, int32_t reg_id);
+  void TerminateSync(uint16_t handle);
   void RegisterCallbacksNative(
           rust::Box<::bluetooth::shim::ffi::PeriodicAdvertisingSyncCallbacks> callback,
           uint8_t app_id);

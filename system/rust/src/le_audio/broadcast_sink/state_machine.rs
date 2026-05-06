@@ -51,11 +51,11 @@ const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 #[derive(Debug)]
 pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     // --- PA related ---
-    StartPaSync {
+    CreatePaSync {
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
-    StopPaSync {
+    TerminatePaSync {
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
     PaSyncEstablished(Arc<PaSyncData<Backend>>),
@@ -273,12 +273,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     ) -> bool {
         match message {
             // --- PA related ---
-            StateMachineMessage::StartPaSync { params, responder } => {
-                self.on_start_pa_sync(params, responder).await
+            StateMachineMessage::CreatePaSync { params, responder } => {
+                self.on_create_pa_sync(params, responder).await
             }
-            StateMachineMessage::StopPaSync { responder } => {
+            StateMachineMessage::TerminatePaSync { responder } => {
                 *pa_sync_event_stream = None;
-                self.on_stop_pa_sync(responder).await;
+                self.on_terminate_pa_sync(responder).await;
             }
             StateMachineMessage::PaSyncEstablished(data) => {
                 self.on_pa_sync_established(data, pa_sync_event_stream).await;
@@ -398,14 +398,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     // --- Message Handler Funcions ---
 
-    async fn on_start_pa_sync(
+    async fn on_create_pa_sync(
         &mut self,
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Idle) {
             warn!(
-                "{self}: StartPaSync ignored, state mismatch (current PA state: {:?})",
+                "{self}: CreatePaSync ignored, state mismatch (current PA state: {:?})",
                 self.pa_sync_state
             );
             let _ = responder.send(Err(BroadcastSinkError::InvalidState));
@@ -417,7 +417,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
-                Self::task_start_pa_sync(context, params, &state_name).await;
+                Self::task_create_pa_sync(context, params, &state_name).await;
             })
             .abort_handle(),
         );
@@ -431,7 +431,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let _ = responder.send(Ok(()));
     }
 
-    async fn on_stop_pa_sync(
+    async fn on_terminate_pa_sync(
         &mut self,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
@@ -441,7 +441,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         // RAII: Dropping the PaSyncData (contained in the state) will automatically
-        // trigger stop_sync_internal if it's the last lease.
+        // trigger terminate_sync_internal if it's the last lease.
         self.transition_pa(
             PaSyncState::Idle,
             lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
@@ -951,12 +951,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     // --- Task Helper Functions ---
 
-    async fn task_start_pa_sync(
+    async fn task_create_pa_sync(
         context: Arc<StateMachineContext<Backend>>,
         params: PeriodicAdvertisingCreateSyncParameters,
         state_name: &str,
     ) {
-        match context.backend.pa_sync_manager.start_sync(params).await {
+        match context.backend.pa_sync_manager.create_sync(params).await {
             Ok(pa_sync) => {
                 let pa_sync_data =
                     Arc::new(PaSyncData { pa_sync, broadcast_metadata: Mutex::new(None) });
@@ -966,7 +966,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     .await;
             }
             Err(error) => {
-                error!("{state_name}: Start PA Sync failed: {error:?}");
+                error!("{state_name}: Create PA Sync failed: {error:?}");
                 let _ = context.message_sender.send(StateMachineMessage::PaSyncFailed).await;
             }
         }

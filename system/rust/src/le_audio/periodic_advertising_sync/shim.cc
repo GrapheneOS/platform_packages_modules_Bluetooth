@@ -51,9 +51,9 @@ std::unique_ptr<BleScannerInterfaceShim> GetBleScannerInterfaceShim() {
 BleScannerInterfaceShim::BleScannerInterfaceShim()
     : ble_scanner_interface_(get_ble_scanner_instance()) {}
 
-void BleScannerInterfaceShim::StartSync(uint8_t advertising_sid, Address advertiser_addr,
-                                        uint8_t advertiser_addr_type, uint16_t skip,
-                                        uint16_t timeout, int32_t reg_id) {
+void BleScannerInterfaceShim::CreateSync(uint8_t advertising_sid, Address advertiser_addr,
+                                         uint8_t advertiser_addr_type, uint16_t skip,
+                                         uint16_t timeout, int32_t reg_id) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
     return;
@@ -64,7 +64,7 @@ void BleScannerInterfaceShim::StartSync(uint8_t advertising_sid, Address adverti
                                     kScannerClientIdLeAudio);
 }
 
-void BleScannerInterfaceShim::StopSync(uint16_t handle) {
+void BleScannerInterfaceShim::TerminateSync(uint16_t handle) {
   if (!ble_scanner_interface_) {
     log::warn("ble_scanner_interface_ is null.");
     return;
@@ -121,7 +121,7 @@ void ScanningCallbackShim::OnPeriodicSyncStarted(int reg_id, uint8_t status, uin
                                                  uint8_t advertiser_addr_type,
                                                  RawAddress advertiser_addr, uint8_t advertiser_phy,
                                                  uint16_t periodic_advertising_interval) {
-  callbacks_->OnPeriodicAdvertisingSyncStarted(
+  callbacks_->OnPeriodicAdvertisingSyncCreated(
           reg_id, status, sync_handle, advertising_sid, advertiser_addr_type,
           FromRawAddress(advertiser_addr), advertiser_phy, periodic_advertising_interval);
 }
