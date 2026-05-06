@@ -88,6 +88,7 @@ constructor(
     private val adapterService: AdapterService,
     scanNativeInterface: ScanNativeInterface?,
     legacyPeriodicScanNativeInterface: PeriodicScanNativeInterface?,
+    paSyncNativeInterface: PeriodicAdvertisingSyncNativeInterface?,
     batteryStatsManager: BatteryStatsManager,
     private val companionManager: CompanionDeviceManager?,
     scanManagerParam: ScanManager? = null,
@@ -149,7 +150,12 @@ constructor(
     private val scanSuspendManager = ScanSuspendManager(scanManager)
     private val periodicScanManager =
         periodicScanManagerParam
-            ?: PeriodicScanManager(adapterService, this, legacyPeriodicScanNativeInterface)
+            ?: PeriodicScanManager(
+                adapterService,
+                this,
+                legacyPeriodicScanNativeInterface,
+                paSyncNativeInterface,
+            )
 
     @Volatile private var isAvailable = true
     @Volatile private var isMsftAdvMonitorEnabled = false

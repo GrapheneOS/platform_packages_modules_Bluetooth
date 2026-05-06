@@ -156,6 +156,7 @@ import com.android.bluetooth.le_audio.LeAudioBroadcast;
 import com.android.bluetooth.le_audio.LeAudioPeripheralService;
 import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_audio.LeAudioTmapService;
+import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanController;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
@@ -316,6 +317,7 @@ public class AdapterService extends Service {
 
     @Nullable private final ScanNativeInterface mScanNativeInterface;
     @Nullable private final PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
+    @Nullable private final PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
     @Nullable private final GattNativeInterface mGattNativeInterface;
     @Nullable private final AdvertiseManagerNativeInterface mAdvertiseManagerNativeInterface;
     @Nullable private final DistanceMeasurementNativeInterface mDistanceMeasurementNativeInterface;
@@ -446,6 +448,7 @@ public class AdapterService extends Service {
                 null,
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -459,6 +462,7 @@ public class AdapterService extends Service {
             BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
             ScanNativeInterface scanNativeInterface,
             PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
+            PeriodicAdvertisingSyncNativeInterface paSyncNativeInterface,
             GattNativeInterface gattNativeInterface,
             AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
             DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -471,6 +475,7 @@ public class AdapterService extends Service {
                 bluetoothHciVendorSpecificNativeInterface,
                 scanNativeInterface,
                 legacyPeriodicScanNativeInterface,
+                paSyncNativeInterface,
                 gattNativeInterface,
                 advertiseManagerNativeInterface,
                 distanceMeasurementNativeInterface,
@@ -486,6 +491,7 @@ public class AdapterService extends Service {
             BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
             ScanNativeInterface scanNativeInterface,
             PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
+            PeriodicAdvertisingSyncNativeInterface paSyncNativeInterface,
             GattNativeInterface gattNativeInterface,
             AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
             DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -508,6 +514,7 @@ public class AdapterService extends Service {
                                         mBluetoothHciVendorSpecificDispatcher));
         mScanNativeInterface = scanNativeInterface;
         mLegacyPeriodicScanNativeInterface = legacyPeriodicScanNativeInterface;
+        mPaSyncNativeInterface = paSyncNativeInterface;
         mGattNativeInterface = gattNativeInterface;
         mAdvertiseManagerNativeInterface = advertiseManagerNativeInterface;
         mDistanceMeasurementNativeInterface = distanceMeasurementNativeInterface;
@@ -1283,6 +1290,7 @@ public class AdapterService extends Service {
                         this,
                         mScanNativeInterface,
                         mLegacyPeriodicScanNativeInterface,
+                        mPaSyncNativeInterface,
                         mBatteryStatsManager,
                         mCompanionDeviceManager);
         mNativeInterface.enable(mLocalName);

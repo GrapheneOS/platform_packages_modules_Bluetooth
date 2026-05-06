@@ -99,6 +99,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
     @Mock private lateinit var scanNativeInterface: ScanNativeInterface
     @Mock private lateinit var periodicScanManager: PeriodicScanManager
     @Mock private lateinit var legacyPeriodicScanNativeInterface: PeriodicScanNativeInterface
+    @Mock private lateinit var paSyncNativeInterface: PeriodicAdvertisingSyncNativeInterface
     @Mock private lateinit var companionDeviceManager: CompanionDeviceManager
     private val timeProvider = FakeTimeProvider()
 
@@ -131,6 +132,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
                 adapterService,
                 scanNativeInterface,
                 legacyPeriodicScanNativeInterface,
+                paSyncNativeInterface,
                 batteryStatsManager,
                 companionDeviceManager,
                 scanManager,

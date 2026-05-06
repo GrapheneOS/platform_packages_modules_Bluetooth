@@ -101,6 +101,7 @@ import com.android.bluetooth.gatt.AdvertiseManagerNativeInterface;
 import com.android.bluetooth.gatt.DistanceMeasurementNativeInterface;
 import com.android.bluetooth.gatt.GattNativeInterface;
 import com.android.bluetooth.le_audio.LeAudioService;
+import com.android.bluetooth.le_scan.PeriodicAdvertisingSyncNativeInterface;
 import com.android.bluetooth.le_scan.PeriodicScanNativeInterface;
 import com.android.bluetooth.le_scan.ScanNativeInterface;
 import com.android.bluetooth.metrics.MetricsLogger;
@@ -162,6 +163,7 @@ public class AdapterServiceTest {
     @Mock private MetricsLogger mMockMetricsLogger;
     @Mock private ScanNativeInterface mScanNativeInterface;
     @Mock private PeriodicScanNativeInterface mLegacyPeriodicScanNativeInterface;
+    @Mock private PeriodicAdvertisingSyncNativeInterface mPaSyncNativeInterface;
     @Mock private AdapterNativeCallback mNativeCallback;
 
     private static final String TAG = AdapterServiceTest.class.getSimpleName();
@@ -197,6 +199,7 @@ public class AdapterServiceTest {
                 BluetoothHciVendorSpecificNativeInterface bluetoothHciVendorSpecificNativeInterface,
                 ScanNativeInterface scanNativeInterface,
                 PeriodicScanNativeInterface legacyPeriodicScanNativeInterface,
+                PeriodicAdvertisingSyncNativeInterface paSyncNativeInterface,
                 GattNativeInterface gattNativeInterface,
                 AdvertiseManagerNativeInterface advertiseManagerNativeInterface,
                 DistanceMeasurementNativeInterface distanceMeasurementNativeInterface,
@@ -211,6 +214,7 @@ public class AdapterServiceTest {
                     bluetoothHciVendorSpecificNativeInterface,
                     scanNativeInterface,
                     legacyPeriodicScanNativeInterface,
+                    paSyncNativeInterface,
                     gattNativeInterface,
                     advertiseManagerNativeInterface,
                     distanceMeasurementNativeInterface,
@@ -285,6 +289,7 @@ public class AdapterServiceTest {
                         mHciVendorSpecificNativeInterface,
                         mScanNativeInterface,
                         mLegacyPeriodicScanNativeInterface,
+                        mPaSyncNativeInterface,
                         mGattNativeInterface,
                         mAdvertiseNativeInterface,
                         mDistanceNativeInterface,

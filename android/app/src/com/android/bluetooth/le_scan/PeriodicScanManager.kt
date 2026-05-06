@@ -27,6 +27,7 @@ import android.util.Log
 import com.android.bluetooth.ActionOnDeathRecipient
 import com.android.bluetooth.Util.callbackToApp
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.internal.annotations.VisibleForTesting
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -44,24 +45,39 @@ class PeriodicScanManager {
 
     private val adapterService: AdapterService
     internal val scanController: ScanController
-    private val legacyNativeInterface: PeriodicScanNativeInterface
+    private val legacyNativeInterface: PeriodicScanNativeInterface?
+    private val paSyncNativeInterface: PeriodicAdvertisingSyncNativeInterface?
 
     constructor(
         adapterServiceParam: AdapterService,
         scanControllerParam: ScanController,
         legacyNativeInterfaceParam: PeriodicScanNativeInterface?,
+        paSyncNativeInterfaceParam: PeriodicAdvertisingSyncNativeInterface?,
     ) {
         adapterService = adapterServiceParam
         scanController = scanControllerParam
-        val nativeCallback = PeriodicScanNativeCallback(adapterService, this)
-        legacyNativeInterface =
-            legacyNativeInterfaceParam ?: PeriodicScanNativeInterface(nativeCallback)
-        legacyNativeInterface.init()
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            val nativeCallback = PeriodicAdvertisingSyncNativeCallback(adapterService, this)
+            paSyncNativeInterface =
+                paSyncNativeInterfaceParam ?: PeriodicAdvertisingSyncNativeInterface(nativeCallback)
+            legacyNativeInterface = null
+            paSyncNativeInterface.init()
+        } else {
+            val nativeCallback = PeriodicScanNativeCallback(adapterService, this)
+            legacyNativeInterface =
+                legacyNativeInterfaceParam ?: PeriodicScanNativeInterface(nativeCallback)
+            paSyncNativeInterface = null
+            legacyNativeInterface.init()
+        }
     }
 
     fun cleanup() {
         Log.i(TAG, "cleanup()")
-        legacyNativeInterface.cleanup()
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            paSyncNativeInterface?.cleanup()
+        } else {
+            legacyNativeInterface?.cleanup()
+        }
         syncs.clear()
         tempRegistrationId = -1
     }
@@ -75,6 +91,7 @@ class PeriodicScanManager {
         /* When id is negative, the registration is ongoing. When the registration finishes, id
          * becomes equal to sync_handle */
         val id: Int,
+        val regId: Int,
         val advSid: Int,
         val address: String,
         val skip: Int,
@@ -96,7 +113,7 @@ class PeriodicScanManager {
         val callbacks = getAllCallbacks(regId)
         if (callbacks.isEmpty()) {
             Log.d(TAG, "onSyncStarted(): No callback found for regId=$regId")
-            legacyNativeInterface.stopSync(syncHandle)
+            stopSyncNative(regId, syncHandle)
             return@enforceThread
         }
 
@@ -104,7 +121,7 @@ class PeriodicScanManager {
             val it = syncs.entries.iterator()
             while (it.hasNext()) {
                 val e = it.next()
-                if (e.value.id != regId) {
+                if (e.value.regId != regId) {
                     continue
                 }
                 val callback = e.value.callback
@@ -113,6 +130,7 @@ class PeriodicScanManager {
                     e.setValue(
                         SyncInfo(
                             syncHandle,
+                            regId,
                             sid,
                             address,
                             e.value.skip,
@@ -229,6 +247,7 @@ class PeriodicScanManager {
                 syncs[binder] =
                     SyncInfo(
                         entry.value.id,
+                        entry.value.regId,
                         sid,
                         address,
                         entry.value.skip,
@@ -257,10 +276,14 @@ class PeriodicScanManager {
         }
 
         val cbId = --tempRegistrationId
-        syncs[binder] = SyncInfo(cbId, sid, address, skip, timeout, deathRecipient, callback)
+        syncs[binder] = SyncInfo(cbId, cbId, sid, address, skip, timeout, deathRecipient, callback)
 
         Log.d(TAG, "startSync(): reg_id=$cbId, callback=$binder")
-        legacyNativeInterface.startSync(sid, address, addressType, skip, timeout, cbId)
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            paSyncNativeInterface?.createSync(sid, address, addressType, skip, timeout, cbId)
+        } else {
+            legacyNativeInterface?.startSync(sid, address, addressType, skip, timeout, cbId)
+        }
     }
 
     fun stopSync(callback: IPeriodicAdvertisingCallback) = enforceThread {
@@ -273,8 +296,9 @@ class PeriodicScanManager {
         }
 
         val syncHandle = sync.id
+        val regId = sync.regId
         binder.unlinkToDeath(sync.deathRecipient, 0)
-        Log.d(TAG, "stopSync: $syncHandle")
+        Log.d(TAG, "stopSync: handle=$syncHandle, regId=$regId")
 
         synchronized(syncs) {
             val entry = findSync(syncHandle)
@@ -286,9 +310,13 @@ class PeriodicScanManager {
         Log.d(TAG, "calling stopSyncNative: $syncHandle")
         if (syncHandle < 0) {
             Log.i(TAG, "cancelSync(): Sync not established yet")
-            legacyNativeInterface.cancelSync(sync.advSid, sync.address)
+            if (Flags.leaudioBroadcastSinkFeature()) {
+                paSyncNativeInterface?.createSyncCancel(sync.advSid, sync.address)
+            } else {
+                legacyNativeInterface?.cancelSync(sync.advSid, sync.address)
+            }
         } else {
-            legacyNativeInterface.stopSync(syncHandle)
+            stopSyncNative(regId, syncHandle)
         }
     }
 
@@ -312,7 +340,16 @@ class PeriodicScanManager {
         }
         // check for duplicate transfers
         syncTransfers[entry.key] = SyncTransferInfo(device.address, entry.value.callback)
-        legacyNativeInterface.syncTransfer(device, serviceData, syncHandle)
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            paSyncNativeInterface?.syncTransfer(
+                device,
+                serviceData,
+                PA_SOURCE_REMOTE,
+                entry.value.regId,
+            )
+        } else {
+            legacyNativeInterface?.syncTransfer(device, serviceData, syncHandle)
+        }
     }
 
     fun transferSetInfo(
@@ -334,7 +371,19 @@ class PeriodicScanManager {
             syncTransfers.entries.removeIf { e -> addr == e.value.address }
             syncTransfers[binder] = SyncTransferInfo(device.address, callback)
         }
-        legacyNativeInterface.transferSetInfo(device, serviceData, advHandle)
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            paSyncNativeInterface?.setInfoTransfer(device, serviceData, advHandle, PA_SOURCE_LOCAL)
+        } else {
+            legacyNativeInterface?.transferSetInfo(device, serviceData, advHandle)
+        }
+    }
+
+    private fun stopSyncNative(regId: Int, syncHandle: Int) {
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            paSyncNativeInterface?.terminateSync(regId)
+        } else {
+            legacyNativeInterface?.stopSync(syncHandle)
+        }
     }
 
     private fun findSyncTransfer(address: String): Map.Entry<IBinder, SyncTransferInfo>? {
@@ -361,6 +410,11 @@ class PeriodicScanManager {
         ActionOnDeathRecipient(TAG, "Unregistering advertising set for $callback") {
             scanController.post { stopSync(callback) }
         }
+
+    companion object {
+        const val PA_SOURCE_LOCAL = 1
+        const val PA_SOURCE_REMOTE = 2
+    }
 }
 
 private inline fun <T> PeriodicScanManager.enforceThread(block: () -> T): T =

@@ -20,9 +20,11 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.le.IPeriodicAdvertisingCallback
 import android.bluetooth.le.ScanResult
 import android.os.IBinder
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getRealDevice
 import com.android.bluetooth.mockGetRemoteDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
@@ -54,10 +56,12 @@ import org.mockito.kotlin.whenever
 class PeriodicScanManagerTest {
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var scanController: ScanController
     @Mock private lateinit var legacyNativeInterface: PeriodicScanNativeInterface
+    @Mock private lateinit var paSyncNativeInterface: PeriodicAdvertisingSyncNativeInterface
     @Mock private lateinit var callback: IPeriodicAdvertisingCallback
     @Mock private lateinit var callback2: IPeriodicAdvertisingCallback
 
@@ -73,7 +77,12 @@ class PeriodicScanManagerTest {
         adapterService.mockGetRemoteDevice(device)
 
         periodicScanManager =
-            PeriodicScanManager(adapterService, scanController, legacyNativeInterface)
+            PeriodicScanManager(
+                adapterService,
+                scanController,
+                legacyNativeInterface,
+                paSyncNativeInterface,
+            )
         scanResult = ScanResult(device, 0, 0, 0, sid, 0, 0, 0, null, 0)
 
         val binder = mock<IBinder>()
@@ -92,21 +101,37 @@ class PeriodicScanManagerTest {
     @Test
     fun cleanup_clearsNativeInterfaceAndSyncs() {
         periodicScanManager.cleanup()
-        verify(legacyNativeInterface).cleanup()
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface).cleanup()
+        } else {
+            verify(legacyNativeInterface).cleanup()
+        }
     }
 
     @Test
     fun startSync_invokesNative() {
         periodicScanManager.startSync(device, sid, 0, 0, callback)
-        verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                any(),
-            )
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        } else {
+            verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        }
     }
 
     @Test
@@ -118,15 +143,27 @@ class PeriodicScanManagerTest {
     @Test
     fun startSyncScanResult_invokesNative() {
         periodicScanManager.startSync(scanResult, 0, 0, callback)
-        verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                any(),
-            )
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        } else {
+            verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        }
     }
 
     @Test
@@ -138,24 +175,45 @@ class PeriodicScanManagerTest {
     @Test
     fun stopSync_notStarted_doesNothing() {
         periodicScanManager.stopSync(callback)
-        verify(legacyNativeInterface, never()).cancelSync(sid, REMOTE_DEVICE_ADDRESS)
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface, never())
+                .createSyncCancel(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        } else {
+            verify(legacyNativeInterface, never()).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        }
     }
 
     @Test
     fun stopSync_afterStart_invokesNative() {
         periodicScanManager.startSync(device, sid, 0, 0, callback)
-        verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                any(),
-            )
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        } else {
+            verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        }
 
         periodicScanManager.stopSync(callback)
-        verify(legacyNativeInterface).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface).createSyncCancel(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        } else {
+            verify(legacyNativeInterface).cancelSync(eq(sid), eq(REMOTE_DEVICE_ADDRESS))
+        }
     }
 
     @Test
@@ -168,17 +226,30 @@ class PeriodicScanManagerTest {
         // Start the first sync
         periodicScanManager.startSync(device, sid, 0, 0, callback)
         val regIdCaptor = argumentCaptor<Int>()
-        val invOrder = inOrder(callback, legacyNativeInterface)
-        invOrder
-            .verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                regIdCaptor.capture(),
-            )
+        val invOrder = inOrder(callback, legacyNativeInterface, paSyncNativeInterface)
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            invOrder
+                .verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    regIdCaptor.capture(),
+                )
+        } else {
+            invOrder
+                .verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    regIdCaptor.capture(),
+                )
+        }
 
         // Trigger sync failure
         val syncHandle = 12345
@@ -197,16 +268,30 @@ class PeriodicScanManagerTest {
         invOrder
             .verify(callback)
             .onSyncEstablished(any(), any(), any(), any(), any(), eq(statusFailure))
-        invOrder
-            .verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                any(),
-            )
+
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            invOrder
+                .verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        } else {
+            invOrder
+                .verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    any(),
+                )
+        }
     }
 
     @Test
@@ -235,13 +320,23 @@ class PeriodicScanManagerTest {
     fun transferSync_withRegisteredCallback_invokesNative() {
         val syncHandle = registerSyncAndGetHandle()
         periodicScanManager.transferSync(device, 1, syncHandle)
-        verify(legacyNativeInterface).syncTransfer(eq(device), eq(1), eq(syncHandle))
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .syncTransfer(eq(device), eq(1), eq(PeriodicScanManager.PA_SOURCE_REMOTE), any())
+        } else {
+            verify(legacyNativeInterface).syncTransfer(eq(device), eq(1), eq(syncHandle))
+        }
     }
 
     @Test
     fun transferSetInfo_invokesNative() {
         periodicScanManager.transferSetInfo(device, 1, 2, callback)
-        verify(legacyNativeInterface).transferSetInfo(eq(device), eq(1), eq(2))
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .setInfoTransfer(eq(device), eq(1), eq(2), eq(PeriodicScanManager.PA_SOURCE_LOCAL))
+        } else {
+            verify(legacyNativeInterface).transferSetInfo(eq(device), eq(1), eq(2))
+        }
     }
 
     @Test
@@ -302,15 +397,27 @@ class PeriodicScanManagerTest {
             periodicScanManager.startSync(device, sid, 0, 0, callback)
         }
         val regIdCaptor = argumentCaptor<Int>()
-        verify(legacyNativeInterface)
-            .startSync(
-                eq(sid),
-                eq(REMOTE_DEVICE_ADDRESS),
-                eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                eq(0),
-                eq(0),
-                regIdCaptor.capture(),
-            )
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface)
+                .createSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    regIdCaptor.capture(),
+                )
+        } else {
+            verify(legacyNativeInterface)
+                .startSync(
+                    eq(sid),
+                    eq(REMOTE_DEVICE_ADDRESS),
+                    eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
+                    eq(0),
+                    eq(0),
+                    regIdCaptor.capture(),
+                )
+        }
 
         val syncHandle = 12345
         periodicScanManager.onSyncStarted(
