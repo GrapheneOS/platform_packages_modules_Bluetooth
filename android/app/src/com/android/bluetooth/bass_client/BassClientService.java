@@ -4185,15 +4185,9 @@ public class BassClientService extends ConnectableProfile {
     public void addAuracastSource(
             BluetoothLeBroadcastMetadata sourceMetadata,
             byte[] broadcastCode) {
-        final var leAudio = getAdapterService().getLeAudioService();
-        if (leAudio.isEmpty()) {
-            Log.e(TAG, "No available LeAudioService to add Auracast source.");
-            return;
-        }
+        List<BluetoothDevice> targetSinks = findTargetGroupDevicesForAuracastJoin();
 
-        BluetoothDevice targetSink = findTargetSinkForAuracastJoin();
-
-        if (targetSink == null) {
+        if (targetSinks.isEmpty()) {
             Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
             return;
         }
@@ -4209,23 +4203,27 @@ public class BassClientService extends ConnectableProfile {
                 .getMcpService()
                 .ifPresent(mcpService -> mcpService.pauseRequest());
 
+        BluetoothDevice targetSink = targetSinks.get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
-        mPendingAuracastJoiningDevices.addAll(
-                leAudio.get().getGroupDevices(targetSink));
+        mPendingAuracastJoiningDevices.addAll(targetSinks);
     }
 
-    public BluetoothDevice findTargetSinkForAuracastJoin() {
+    public List<BluetoothDevice> findTargetGroupDevicesForAuracastJoin() {
         final var leAudio = getAdapterService().getLeAudioService();
+        if (leAudio.isEmpty()) {
+            Log.e(TAG, "No available LeAudioService to determine primary device.");
+            return Collections.emptyList();
+        }
+
         List<BluetoothDevice> connectedSinks = getConnectedDevices();
         for (BluetoothDevice sink : connectedSinks) {
-            if (leAudio.isPresent() && leAudio.get().isPrimaryDevice(sink)) {
-                return sink;
+            if (leAudio.get().isPrimaryDevice(sink)) {
+                return leAudio.get().getGroupDevices(sink);
             }
         }
-        if (!connectedSinks.isEmpty()) {
-            return connectedSinks.get(0);
-        }
-        return null;
+
+        // no primary device found, return empty list
+        return Collections.emptyList();
     }
 
     /**
@@ -4444,17 +4442,11 @@ public class BassClientService extends ConnectableProfile {
      * This pauses any currently playing local media and ensures a failure
      * notification is shown if the connection fails.
      */
-    public void addAuracastSource(
+    private void addAuracastSource(
             String broadcastName, int broadcastId, byte[] broadcastCode) {
-        final var leAudio = getAdapterService().getLeAudioService();
-        if (leAudio.isEmpty()) {
-            Log.e(TAG, "No available LeAudioService to add Auracast source.");
-            return;
-        }
+        List<BluetoothDevice> targetSinks = findTargetGroupDevicesForAuracastJoin();
 
-        BluetoothDevice targetSink = findTargetSinkForAuracastJoin();
-
-        if (targetSink == null) {
+        if (targetSinks.isEmpty()) {
             Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
             return;
         }
@@ -4463,10 +4455,10 @@ public class BassClientService extends ConnectableProfile {
                 .getMcpService()
                 .ifPresent(mcpService -> mcpService.pauseRequest());
 
+        BluetoothDevice targetSink = targetSinks.get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
 
-        mPendingAuracastJoiningDevices.addAll(
-                leAudio.get().getGroupDevices(targetSink));
+        mPendingAuracastJoiningDevices.addAll(targetSinks);
     }
 
     /**

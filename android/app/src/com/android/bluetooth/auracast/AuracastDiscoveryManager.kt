@@ -323,17 +323,18 @@ constructor(
             return
         }
 
-        val connectedDevice = bassClientService.findTargetSinkForAuracastJoin()
+        val connectedDevices = bassClientService.findTargetGroupDevicesForAuracastJoin()
 
-        if (connectedDevice != null) {
-            val isAlreadyJoined =
-                bassClientService.getAllSources(connectedDevice).any {
+        if (connectedDevices.isNotEmpty()) {
+            val isAlreadyJoined = connectedDevices.any { device ->
+                bassClientService.getAllSources(device).any {
                     cachedMetadata.containsKey(it.broadcastId)
                 }
+            }
             if (isAlreadyJoined) {
                 Log.d(
                     TAG,
-                    "Device is already joined to a discovered stream, skipping notification.",
+                    "Device group is already joined to a discovered stream, skipping notification.",
                 )
                 return
             }
@@ -371,6 +372,8 @@ constructor(
             )
             return
         }
+
+        val connectedDevice = connectedDevices.first()
 
         val defaultDeviceName = context.getString(R.string.auracast_default_device_name)
         val deviceName = connectedDevice.alias ?: connectedDevice.name ?: defaultDeviceName
