@@ -55,13 +55,11 @@ class GattServerConnectWithoutScanTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    @Ignore("b/343749428: Remove hidden api's dependencies to enable the test.")
     fun serverConnectToRandomAddress_withTransportAuto() {
         advertiseWithBumble(OwnAddressType.RANDOM)
 
         val mockGattServerCallback = mock<BluetoothGattServerCallback>()
-        val gattServer =
-            manager.openGattServer(context, mockGattServerCallback, BluetoothDevice.TRANSPORT_AUTO)
+        val gattServer = manager.openGattServer(context, mockGattServerCallback)
 
         assertThat(gattServer).isNotNull()
 
@@ -107,13 +105,11 @@ class GattServerConnectWithoutScanTest {
     }
 
     @Test
-    @Ignore("b/333018293")
     fun serverConnectToPublicAddress_withTransportAuto() {
         advertiseWithBumble(OwnAddressType.PUBLIC)
 
         val mockGattServerCallback = mock<BluetoothGattServerCallback>()
-        val gattServer =
-            manager.openGattServer(context, mockGattServerCallback, BluetoothDevice.TRANSPORT_AUTO)
+        val gattServer = manager.openGattServer(context, mockGattServerCallback)
 
         assertThat(gattServer).isNotNull()
 
