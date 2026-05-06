@@ -390,6 +390,26 @@ class PeriodicScanManagerTest {
         }
     }
 
+    @Test
+    fun startSync_matchingSyncFound_copiesSyncHandleAndRegId() {
+        // First sync establishes a handle
+        val syncHandle = registerSyncAndGetHandle()
+
+        // Second sync for the same sid/address should match
+        periodicScanManager.startSync(device, sid, 0, 0, callback2)
+
+        // Verify that callback2 immediately receives onSyncEstablished with the SAME syncHandle
+        verify(callback2)
+            .onSyncEstablished(eq(syncHandle), eq(device), eq(sid), eq(0), eq(0), eq(0))
+
+        // Verify no second native call was made for the second sync
+        if (Flags.leaudioBroadcastSinkFeature()) {
+            verify(paSyncNativeInterface).createSync(any(), any(), any(), any(), any(), any())
+        } else {
+            verify(legacyNativeInterface).startSync(any(), any(), any(), any(), any(), any())
+        }
+    }
+
     private fun registerSyncAndGetHandle(useScanResult: Boolean = false): Int {
         if (useScanResult) {
             periodicScanManager.startSync(scanResult, 0, 0, callback)

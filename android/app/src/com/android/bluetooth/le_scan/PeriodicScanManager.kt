@@ -88,9 +88,7 @@ class PeriodicScanManager {
     )
 
     private data class SyncInfo(
-        /* When id is negative, the registration is ongoing. When the registration finishes, id
-         * becomes equal to sync_handle */
-        val id: Int,
+        val syncHandle: Int,
         val regId: Int,
         val advSid: Int,
         val address: String,
@@ -110,7 +108,7 @@ class PeriodicScanManager {
         interval: Int,
         status: Int,
     ) = enforceThread {
-        val callbacks = getAllCallbacks(regId)
+        val callbacks = getAllCallbacksForRegId(regId)
         if (callbacks.isEmpty()) {
             Log.d(TAG, "onSyncStarted(): No callback found for regId=$regId")
             stopSyncNative(regId, syncHandle)
@@ -126,7 +124,7 @@ class PeriodicScanManager {
                 }
                 val callback = e.value.callback
                 if (status == 0) {
-                    Log.d(TAG, "onSyncStarted(): Updating id with syncHandle=$syncHandle")
+                    Log.d(TAG, "onSyncStarted(): Updating syncHandle=$syncHandle")
                     e.setValue(
                         SyncInfo(
                             syncHandle,
@@ -170,7 +168,7 @@ class PeriodicScanManager {
 
     fun onSyncReport(syncHandle: Int, txPower: Int, rssi: Int, dataStatus: Int, data: ByteArray) =
         enforceThread {
-            val callbacks = getAllCallbacks(syncHandle)
+            val callbacks = getAllCallbacksForSyncHandle(syncHandle)
             if (callbacks.isEmpty()) {
                 Log.i(TAG, "onSyncReport(): No callback found for syncHandle=$syncHandle")
                 return@enforceThread
@@ -189,7 +187,7 @@ class PeriodicScanManager {
         }
 
     fun onSyncLost(syncHandle: Int) = enforceThread {
-        val callbacks = getAllCallbacks(syncHandle)
+        val callbacks = getAllCallbacksForSyncHandle(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onSyncLost(): No callback found for syncHandle=$syncHandle")
             return@enforceThread
@@ -202,7 +200,7 @@ class PeriodicScanManager {
     }
 
     fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) = enforceThread {
-        val callbacks = getAllCallbacks(syncHandle)
+        val callbacks = getAllCallbacksForSyncHandle(syncHandle)
         if (callbacks.isEmpty()) {
             Log.i(TAG, "onBigInfoReport(): No callback found for syncHandle=$syncHandle")
             return@enforceThread
@@ -242,11 +240,11 @@ class PeriodicScanManager {
         synchronized(syncs) {
             val entry = findMatchingSync(sid, address)
             if (entry != null) {
-                // Found matching sync. Copy sync handle
+                // Found matching sync. Copy sync handle and regId
                 Log.d(TAG, "startSync(): Matching entry found")
                 syncs[binder] =
                     SyncInfo(
-                        entry.value.id,
+                        entry.value.syncHandle,
                         entry.value.regId,
                         sid,
                         address,
@@ -255,10 +253,10 @@ class PeriodicScanManager {
                         deathRecipient,
                         callback,
                     )
-                if (entry.value.id >= 0) {
+                if (entry.value.syncHandle != INVALID_SYNC_HANDLE) {
                     try {
                         callback.onSyncEstablished(
-                            entry.value.id,
+                            entry.value.syncHandle,
                             adapterService.getRemoteDevice(address, addressType),
                             sid,
                             entry.value.skip,
@@ -276,7 +274,17 @@ class PeriodicScanManager {
         }
 
         val cbId = --tempRegistrationId
-        syncs[binder] = SyncInfo(cbId, cbId, sid, address, skip, timeout, deathRecipient, callback)
+        syncs[binder] =
+            SyncInfo(
+                INVALID_SYNC_HANDLE,
+                cbId,
+                sid,
+                address,
+                skip,
+                timeout,
+                deathRecipient,
+                callback,
+            )
 
         Log.d(TAG, "startSync(): reg_id=$cbId, callback=$binder")
         if (Flags.leaudioBroadcastSinkFeature()) {
@@ -295,20 +303,20 @@ class PeriodicScanManager {
             return@enforceThread
         }
 
-        val syncHandle = sync.id
+        val syncHandle = sync.syncHandle
         val regId = sync.regId
         binder.unlinkToDeath(sync.deathRecipient, 0)
         Log.d(TAG, "stopSync: handle=$syncHandle, regId=$regId")
 
         synchronized(syncs) {
-            val entry = findSync(syncHandle)
+            val entry = findSyncByRegId(regId)
             if (entry != null) {
                 Log.d(TAG, "stopSync(): Another app synced to same PA, not stopping sync")
                 return@enforceThread
             }
         }
-        Log.d(TAG, "calling stopSyncNative: $syncHandle")
-        if (syncHandle < 0) {
+
+        if (syncHandle == INVALID_SYNC_HANDLE) {
             Log.i(TAG, "cancelSync(): Sync not established yet")
             if (Flags.leaudioBroadcastSinkFeature()) {
                 paSyncNativeInterface?.createSyncCancel(sync.advSid, sync.address)
@@ -316,6 +324,7 @@ class PeriodicScanManager {
                 legacyNativeInterface?.cancelSync(sync.advSid, sync.address)
             }
         } else {
+            Log.d(TAG, "calling stopSyncNative: handle=$syncHandle")
             stopSyncNative(regId, syncHandle)
         }
     }
@@ -333,7 +342,7 @@ class PeriodicScanManager {
 
     fun transferSync(device: BluetoothDevice, serviceData: Int, syncHandle: Int) = enforceThread {
         Log.d(TAG, "transferSync()")
-        val entry = findSync(syncHandle)
+        val entry = findSyncBySyncHandle(syncHandle)
         if (entry == null) {
             Log.d(TAG, "transferSync(): Callback not registered")
             return@enforceThread
@@ -392,8 +401,13 @@ class PeriodicScanManager {
         }
     }
 
-    private fun findSync(syncHandle: Int): Map.Entry<IBinder, SyncInfo>? {
-        return syncs.entries.firstOrNull { it.value.id == syncHandle }
+    private fun findSyncBySyncHandle(syncHandle: Int): Map.Entry<IBinder, SyncInfo>? {
+        if (syncHandle == INVALID_SYNC_HANDLE) return null
+        return syncs.entries.firstOrNull { it.value.syncHandle == syncHandle }
+    }
+
+    private fun findSyncByRegId(regId: Int): Map.Entry<IBinder, SyncInfo>? {
+        return syncs.entries.firstOrNull { it.value.regId == regId }
     }
 
     private fun findMatchingSync(advSid: Int, address: String): Map.Entry<IBinder, SyncInfo>? {
@@ -402,8 +416,13 @@ class PeriodicScanManager {
         }
     }
 
-    private fun getAllCallbacks(syncHandle: Int): List<IPeriodicAdvertisingCallback> {
-        return syncs.values.filter { it.id == syncHandle }.map { it.callback }
+    private fun getAllCallbacksForSyncHandle(syncHandle: Int): List<IPeriodicAdvertisingCallback> {
+        if (syncHandle == INVALID_SYNC_HANDLE) return emptyList()
+        return syncs.values.filter { it.syncHandle == syncHandle }.map { it.callback }
+    }
+
+    private fun getAllCallbacksForRegId(regId: Int): List<IPeriodicAdvertisingCallback> {
+        return syncs.values.filter { it.regId == regId }.map { it.callback }
     }
 
     private fun syncDeathRecipient(callback: IPeriodicAdvertisingCallback) =
@@ -414,6 +433,9 @@ class PeriodicScanManager {
     companion object {
         const val PA_SOURCE_LOCAL = 1
         const val PA_SOURCE_REMOTE = 2
+        // Represents the state of a synchronization request before it is physically established on
+        // the controller.
+        private const val INVALID_SYNC_HANDLE = -1
     }
 }
 
