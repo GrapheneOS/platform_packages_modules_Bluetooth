@@ -16,7 +16,6 @@
 
 package com.android.bluetooth.auracast
 
-import android.annotation.RequiresPermission
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -155,7 +154,6 @@ constructor(
                 handler.post { Log.v(TAG, "onScanStopFailed: reason=$reason") }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceFound(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -200,7 +198,6 @@ constructor(
                 }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceUpdated(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -212,7 +209,6 @@ constructor(
                 }
             }
 
-            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceLost(broadcastId: Int) {
                 handler.post {
                     Log.v(TAG, "onSourceLost: broadcastId=$broadcastId")
@@ -298,7 +294,6 @@ constructor(
         nm?.cancel(AuracastUtils.NOTIFICATION_ID)
     }
 
-    @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
     private fun notifySourceUpdate(
         sourceDevice: BluetoothDevice?,
         metadata: BluetoothLeBroadcastMetadata,
@@ -323,14 +318,15 @@ constructor(
             return
         }
 
-        val connectedDevices = bassClientService.findTargetGroupDevicesForAuracastJoin()
+        val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
 
-        if (connectedDevices.isNotEmpty()) {
-            val isAlreadyJoined = connectedDevices.any { device ->
-                bassClientService.getAllSources(device).any {
-                    cachedMetadata.containsKey(it.broadcastId)
+        if (target.devices().isNotEmpty()) {
+            val isAlreadyJoined =
+                target.devices().any { device ->
+                    bassClientService.getAllSources(device).any {
+                        cachedMetadata.containsKey(it.broadcastId)
+                    }
                 }
-            }
             if (isAlreadyJoined) {
                 Log.d(
                     TAG,
@@ -373,10 +369,7 @@ constructor(
             return
         }
 
-        val connectedDevice = connectedDevices.first()
-
-        val defaultDeviceName = context.getString(R.string.auracast_default_device_name)
-        val deviceName = connectedDevice.alias ?: connectedDevice.name ?: defaultDeviceName
+        val deviceName = target.deviceName()
 
         val title: String
         val message: String

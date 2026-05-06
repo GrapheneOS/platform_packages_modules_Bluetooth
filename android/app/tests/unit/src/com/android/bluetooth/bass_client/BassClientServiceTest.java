@@ -9929,11 +9929,18 @@ public class BassClientServiceTest {
         NotificationManager mockNm = mock(NotificationManager.class);
         mockGetSystemService(mAdapterService, NotificationManager.class, mockNm);
 
+        RemoteDevices mockRemoteDevices = mock(RemoteDevices.class);
+        doReturn(mockRemoteDevices).when(mAdapterService).getRemoteDevices();
+
         // "Test" in base64 is "VGVzdA==" | "123456" in base64 is "MTIzNDU2"
         // TEST_BROADCAST_ID is 42, which is 0x00002A in hex
         String uriStr = "BLUETOOTH:UUID:184F;BN:VGVzdA==;BI:00002A;BC:MTIzNDU2;;";
         Intent intent = new Intent(AuracastUtils.ACTION_CONNECT_STREAM);
         intent.putExtra(AuracastUtils.EXTRA_METADATA, uriStr);
+
+        doReturn(ApplicationProvider.getApplicationContext().getResources())
+                .when(mAdapterService)
+                .getResources();
 
         mBassClientService.mNfcJoinReceiver.onReceive(mAdapterService, intent);
 
@@ -9960,10 +9967,17 @@ public class BassClientServiceTest {
         NotificationManager mockNm = mock(NotificationManager.class);
         mockGetSystemService(mAdapterService, NotificationManager.class, mockNm);
 
+        RemoteDevices mockRemoteDevices = mock(RemoteDevices.class);
+        doReturn(mockRemoteDevices).when(mAdapterService).getRemoteDevices();
+
         // URI without BI field
         String uriStr = "BLUETOOTH:UUID:184F;BN:VGVzdA==;BC:MTIzNDU2;;";
         Intent intent = new Intent(AuracastUtils.ACTION_CONNECT_STREAM);
         intent.putExtra(AuracastUtils.EXTRA_METADATA, uriStr);
+
+        doReturn(ApplicationProvider.getApplicationContext().getResources())
+                .when(mAdapterService)
+                .getResources();
 
         mBassClientService.mNfcJoinReceiver.onReceive(mAdapterService, intent);
 

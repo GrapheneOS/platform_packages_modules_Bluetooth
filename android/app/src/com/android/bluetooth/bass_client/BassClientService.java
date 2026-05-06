@@ -223,6 +223,8 @@ public class BassClientService extends ConnectableProfile {
             int broadcastId,
             Runnable timeout) {}
 
+    public record AuracastReceiverGroup(List<BluetoothDevice> devices, String deviceName) {}
+
     /**
      * Interface for internal components, such as AuracastDiscoveryManager,
      * to receive scan event notifications and status updates from BassClientService.
@@ -1843,27 +1845,20 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private void showJoiningFailureNotification(BluetoothDevice sink, String broadcastName) {
+        final var context = getAdapterService();
         String streamName =
                 broadcastName != null
                         ? broadcastName
-                        : getString(R.string.auracast_default_stream_name);
+                        : context.getResources().getString(R.string.auracast_default_stream_name);
 
-        RemoteDevices remoteDevices = getAdapterService().getRemoteDevices();
-        String deviceName = remoteDevices.getAlias(sink);
+        String deviceName = getFallbackDeviceName(sink);
 
-        if (deviceName == null) {
-            // If alias is null, try to get name
-            deviceName = remoteDevices.getName(sink);
-        }
-        if (deviceName == null) {
-            // If name is null, fallback
-            deviceName = getString(R.string.auracast_default_device_name);
-        }
-
-        NotificationManager nm = getAdapterService().getSystemService(NotificationManager.class);
-        String title = getString(R.string.auracast_notification_title, streamName);
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        String title =
+                context.getResources().getString(R.string.auracast_notification_title, streamName);
         String text =
-                getString(R.string.auracast_connection_failed_message, streamName, deviceName);
+                context.getResources().getString(
+                        R.string.auracast_connection_failed_message, streamName, deviceName);
         AuracastUtils.showNotification(this, nm, title, text, null, null);
     }
 
@@ -4185,9 +4180,9 @@ public class BassClientService extends ConnectableProfile {
     public void addAuracastSource(
             BluetoothLeBroadcastMetadata sourceMetadata,
             byte[] broadcastCode) {
-        List<BluetoothDevice> targetSinks = findTargetGroupDevicesForAuracastJoin();
+        AuracastReceiverGroup target = findTargetGroupDevicesForAuracastJoin();
 
-        if (targetSinks.isEmpty()) {
+        if (target.devices().isEmpty()) {
             Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
             return;
         }
@@ -4203,27 +4198,46 @@ public class BassClientService extends ConnectableProfile {
                 .getMcpService()
                 .ifPresent(mcpService -> mcpService.pauseRequest());
 
-        BluetoothDevice targetSink = targetSinks.get(0);
+        BluetoothDevice targetSink = target.devices().get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
-        mPendingAuracastJoiningDevices.addAll(targetSinks);
+        mPendingAuracastJoiningDevices.addAll(target.devices());
     }
 
-    public List<BluetoothDevice> findTargetGroupDevicesForAuracastJoin() {
+    private String getFallbackDeviceName(BluetoothDevice device) {
+        String defaultDeviceName = getAdapterService().getResources()
+                .getString(R.string.auracast_default_device_name);
+        if (device == null) return defaultDeviceName;
+
+        RemoteDevices remoteDevices = getAdapterService().getRemoteDevices();
+        String deviceName = remoteDevices.getAlias(device);
+
+        if (deviceName == null) {
+            deviceName = remoteDevices.getName(device);
+        }
+        if (deviceName == null) {
+            deviceName = defaultDeviceName;
+        }
+        return deviceName;
+    }
+
+    public AuracastReceiverGroup findTargetGroupDevicesForAuracastJoin() {
+        final var defaultDeviceName = getFallbackDeviceName(null);
         final var leAudio = getAdapterService().getLeAudioService();
         if (leAudio.isEmpty()) {
             Log.e(TAG, "No available LeAudioService to determine primary device.");
-            return Collections.emptyList();
+            return new AuracastReceiverGroup(Collections.emptyList(), defaultDeviceName);
         }
 
         List<BluetoothDevice> connectedSinks = getConnectedDevices();
         for (BluetoothDevice sink : connectedSinks) {
             if (leAudio.get().isPrimaryDevice(sink)) {
-                return leAudio.get().getGroupDevices(sink);
+                String deviceName = getFallbackDeviceName(sink);
+                return new AuracastReceiverGroup(leAudio.get().getGroupDevices(sink), deviceName);
             }
         }
 
         // no primary device found, return empty list
-        return Collections.emptyList();
+        return new AuracastReceiverGroup(Collections.emptyList(), defaultDeviceName);
     }
 
     /**
@@ -4444,9 +4458,9 @@ public class BassClientService extends ConnectableProfile {
      */
     private void addAuracastSource(
             String broadcastName, int broadcastId, byte[] broadcastCode) {
-        List<BluetoothDevice> targetSinks = findTargetGroupDevicesForAuracastJoin();
+        AuracastReceiverGroup target = findTargetGroupDevicesForAuracastJoin();
 
-        if (targetSinks.isEmpty()) {
+        if (target.devices().isEmpty()) {
             Log.e(TAG, "addAuracastSource: No connected device found to join stream.");
             return;
         }
@@ -4455,10 +4469,10 @@ public class BassClientService extends ConnectableProfile {
                 .getMcpService()
                 .ifPresent(mcpService -> mcpService.pauseRequest());
 
-        BluetoothDevice targetSink = targetSinks.get(0);
+        BluetoothDevice targetSink = target.devices().get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
 
-        mPendingAuracastJoiningDevices.addAll(targetSinks);
+        mPendingAuracastJoiningDevices.addAll(target.devices());
     }
 
     /**
