@@ -31,7 +31,8 @@
 #include "stack/btm/btm_sec_int_types.h"
 #include "stack/include/security_client_callbacks.h"
 
-// TODO: b/446803190 - Fix the arguments by making them const references.
+// This function pointer is used to iterate through the device records.
+// Note: The function pointed to by this pointer may modify the device record.
 typedef bool (*sec_dev_rec_iter_cb)(void* dev_rec, void* context);
 
 class BtmSecurity {

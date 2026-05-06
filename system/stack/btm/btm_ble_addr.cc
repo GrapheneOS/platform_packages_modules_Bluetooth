@@ -40,6 +40,7 @@
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "hci/controller.h"
 #include "main/shim/entry.h"
+#include "main_thread.h"
 #include "stack/include/acl_api.h"
 #include "stack/include/btm_ble_privacy.h"
 
@@ -158,7 +159,8 @@ BtmDevice* btm_ble_resolve_random_addr(const RawAddress& random_bda) {
   return BtmSecurity::Get().for_each_dev_rec(btm_ble_match_random_bda, (void*)&random_bda);
 }
 
-static bool match_identity_addr(BtmDevice* p_device, const RawAddress& bd_addr, uint8_t addr_type) {
+static bool match_identity_addr(const BtmDevice* p_device, const RawAddress& bd_addr,
+                                uint8_t addr_type) {
   if (p_device->ble.identity_address_with_type.bda != bd_addr) {
     return false;
   }
@@ -177,18 +179,30 @@ static bool match_identity_addr(BtmDevice* p_device, const RawAddress& bd_addr, 
  *  address mapping between pseudo address and real connection address
  ******************************************************************************/
 /** Find the security record whose LE identity address is matching */
-static BtmDevice* btm_find_dev_by_identity_addr(const RawAddress& bd_addr, uint8_t addr_type) {
+static BtmDevice* find_dev_by_identity_addr(const RawAddress& bd_addr, uint8_t addr_type) {
   if (!BtmSecurity::Get().IsSecCBInitialized()) {
     return nullptr;
   }
 
   for (BtmDevice& device : BtmSecurity::Get().device_records_) {
-    // TODO: b/446803190 - Add "const&" in the foreach loop.
     if (device.IsInitialized() && match_identity_addr(&device, bd_addr, addr_type)) {
       return &device;
     }
   }
   return nullptr;
+}
+
+[[maybe_unused]] static const BtmDevice* btm_find_dev_by_identity_addr(const RawAddress& bd_addr,
+                                                                       uint8_t addr_type) {
+  return find_dev_by_identity_addr(bd_addr, addr_type);
+}
+
+static BtmDevice* btm_get_dev_by_identity_addr(const RawAddress& bd_addr, uint8_t addr_type) {
+  if (!com_android_bluetooth_flags_fix_sec_dev_rec_access()) {
+    return find_dev_by_identity_addr(bd_addr, addr_type);
+  }
+
+  return get_main_thread()->DoInThreadSynchronously(&find_dev_by_identity_addr, bd_addr, addr_type);
 }
 
 /*******************************************************************************
@@ -201,7 +215,7 @@ static BtmDevice* btm_find_dev_by_identity_addr(const RawAddress& bd_addr, uint8
  ******************************************************************************/
 bool btm_identity_addr_to_random_pseudo(RawAddress* bd_addr, tBLE_ADDR_TYPE* p_addr_type,
                                         bool refresh) {
-  BtmDevice* p_device = btm_find_dev_by_identity_addr(*bd_addr, *p_addr_type);
+  BtmDevice* p_device = btm_get_dev_by_identity_addr(*bd_addr, *p_addr_type);
   if (p_device == nullptr) {
     return false;
   }
