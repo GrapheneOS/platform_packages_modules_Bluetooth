@@ -3316,8 +3316,7 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
       // Claiming HCI_ENCRYPT_MODE_ON while using BR/EDR transport implies using E0 encryption.
       // If the stored properties indicate that we should be using AES-CCM (i.e. that we were using
       // Secure Connections mode previously), then this is a downgrade.
-      if (com_android_bluetooth_flags_btsec_check_implicit_encryption_downgrade() &&
-          transport == BT_TRANSPORT_BR_EDR) {
+      if (transport == BT_TRANSPORT_BR_EDR) {
         if (btm_sec_is_enc_algo_downgrade(handle, 0, 0)) {
           acl_set_disconnect_reason(HCI_ERR_HOST_REJECT_SECURITY);
           btm_sec_send_hci_disconnect(p_device, HCI_ERR_AUTH_FAILURE, handle,
