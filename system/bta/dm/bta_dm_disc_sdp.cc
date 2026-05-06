@@ -111,9 +111,10 @@ static void store_avrcp_profile_feature(tSDP_DISC_REC* sdp_rec) {
   if (btif_config_set_bin(sdp_rec->remote_bd_addr.ToString().c_str(),
                           BTIF_STORAGE_KEY_AV_REM_CTRL_FEATURES, (const uint8_t*)&avrcp_features,
                           sizeof(avrcp_features))) {
-    log::info("Saving avrcp_features: 0x{:x}", avrcp_features);
+    log::info("Saving avrcp_features 0x{:x} for device {}", avrcp_features,
+              sdp_rec->remote_bd_addr);
   } else {
-    log::info("Failed to store avrcp_features 0x{:x} for {}", avrcp_features,
+    log::info("Failed to store avrcp_features 0x{:x} for device {}", avrcp_features,
               sdp_rec->remote_bd_addr);
   }
 }
@@ -156,8 +157,11 @@ static void bta_dm_store_audio_profiles_version(tSDP_DISCOVERY_DB* p_sdp_db) {
     if (profile_version != 0) {
       if (btif_config_set_bin(sdp_rec->remote_bd_addr.ToString().c_str(), audio_profile.profile_key,
                               (const uint8_t*)&profile_version, sizeof(profile_version))) {
+        log::info("Saving peer profile version 0x{:x} for device {}", profile_version,
+                  sdp_rec->remote_bd_addr);
       } else {
-        log::info("Failed to store peer profile version for {}", sdp_rec->remote_bd_addr);
+        log::info("Failed to store peer profile version 0x{:x} for device {}", profile_version,
+                  sdp_rec->remote_bd_addr);
       }
     }
     audio_profile.store_audio_profile_feature(sdp_rec);
