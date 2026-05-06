@@ -51,6 +51,7 @@ constructor(
 ) {
     private var isStarted = false
     private var isScanRequested = false
+    private var dismissCount = 0
     private val cachedMetadata = HashMap<Int, BluetoothLeBroadcastMetadata>()
     private val handler = Handler(looper ?: Looper.getMainLooper())
     private var notificationRunnable: Runnable? = null
@@ -105,6 +106,12 @@ constructor(
                             }
                         context.startActivity(launchIntent)
                     }
+                    ACTION_NOTIFICATION_DISMISSED -> {
+                        dismissCount++
+                        Log.d(TAG, "Notification dismissed. Total dismissCount: $dismissCount")
+                        cachedMetadata.clear()
+                        stopScan()
+                    }
                 }
             }
         }
@@ -114,6 +121,14 @@ constructor(
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     Intent.ACTION_USER_PRESENT -> {
+                        if (dismissCount >= MAX_NOTIFICATION_DISMISS_COUNT) {
+                            Log.d(
+                                TAG,
+                                "User unlocked screen, but scan suppressed because " +
+                                    "dismissCount has reached max: $dismissCount",
+                            )
+                            return
+                        }
                         Log.i(TAG, "User unlocked screen, starting Auracast scan.")
                         startScan()
                     }
@@ -243,6 +258,7 @@ constructor(
                 addAction(ACTION_CONNECT_TO_STREAM)
                 addAction(ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE)
                 addAction(ACTION_NOTIFICATION_TAPPED_SETTINGS)
+                addAction(ACTION_NOTIFICATION_DISMISSED)
             }
         context.registerReceiver(actionReceiver, actionFilter, Context.RECEIVER_NOT_EXPORTED)
 
@@ -304,6 +320,11 @@ constructor(
             return
         }
 
+        if (dismissCount >= MAX_NOTIFICATION_DISMISS_COUNT) {
+            Log.i(TAG, "Auracast notification suppressed: dismissCount is $dismissCount")
+            return
+        }
+
         Log.d(
             TAG,
             "Displaying notification: ${actionToString(resultType)} for sourceDevice $sourceDevice",
@@ -319,6 +340,16 @@ constructor(
         }
 
         val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
+
+        val dismissIntent =
+            Intent(ACTION_NOTIFICATION_DISMISSED).apply { setPackage(context.packageName) }
+        val deleteIntent =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                dismissIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
 
         if (target.devices().isNotEmpty()) {
             val isAlreadyJoined =
@@ -365,6 +396,7 @@ constructor(
                 message,
                 connectPending = null,
                 contentIntent = contentIntent,
+                deleteIntent = deleteIntent,
             )
             return
         }
@@ -425,11 +457,13 @@ constructor(
             message,
             connectPending = connectPending,
             contentIntent = contentIntent,
+            deleteIntent = deleteIntent,
         )
     }
 
     companion object {
         private const val TAG = "AuracastDiscoveryManager"
+        private const val MAX_NOTIFICATION_DISMISS_COUNT = 2
         @VisibleForTesting
         const val ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS =
             "android.settings.BLUETOOTH_AUDIO_STREAMS_SETTINGS"
@@ -444,6 +478,9 @@ constructor(
         @VisibleForTesting
         const val ACTION_NOTIFICATION_TAPPED_SETTINGS =
             "com.android.bluetooth.auracast.action.NOTIFICATION_TAPPED_SETTINGS"
+        @VisibleForTesting
+        const val ACTION_NOTIFICATION_DISMISSED =
+            "com.android.bluetooth.auracast.action.NOTIFICATION_DISMISSED"
         @VisibleForTesting const val EXTRA_BROADCAST_ID = "extra_broadcast_id"
 
         private val NOTIFICATION_DELAY = 10.seconds

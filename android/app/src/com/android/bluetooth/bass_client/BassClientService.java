@@ -1859,7 +1859,7 @@ public class BassClientService extends ConnectableProfile {
         String text =
                 context.getResources().getString(
                         R.string.auracast_connection_failed_message, streamName, deviceName);
-        AuracastUtils.showNotification(this, nm, title, text, null, null);
+        AuracastUtils.showNotification(this, nm, title, text, null, null, null);
     }
 
     private void setSourceGroupManaged(BluetoothDevice sink, int sourceId, boolean isGroupOp) {

@@ -201,4 +201,38 @@ class AuracastDiscoveryManagerTest {
         assertThat(launchIntent.action).isEqualTo(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS)
         assertThat(launchIntent.`package`).isEqualTo(SETTINGS_PACKAGE)
     }
+
+    @Test
+    fun actionNotificationDismissed_suppressesFutureNotifications() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+
+        val actionReceiver = receiverCaptor.allValues[1]
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+
+        // First dismissal
+        val dismissIntent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_DISMISSED)
+        actionReceiver.onReceive(mockContext, dismissIntent)
+
+        // Second dismissal
+        actionReceiver.onReceive(mockContext, dismissIntent)
+
+        // Now trigger onSourceFound
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        assertThat(looper.dispatchAll()).isEqualTo(1)
+
+        // Verify that notify was never called on notification manager
+        verify(mockNotificationManager, times(0)).notify(any(), any())
+    }
 }

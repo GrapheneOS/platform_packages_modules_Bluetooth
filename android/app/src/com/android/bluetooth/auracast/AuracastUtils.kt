@@ -109,8 +109,12 @@ object AuracastUtils {
      * @param title The human-readable name of the Auracast broadcast (e.g., "Airport TV").
      * @param message The descriptive text body of the notification, often indicating the target
      *   device.
-     * @param connectPending An optional [PendingIntent] to be triggered when the user taps the
-     *   notification; if null, the notification acts as information only.
+     * @param connectPending An optional [PendingIntent] triggered when the user clicks the
+     *   "Connect" action button on the notification; if null, no action button is shown.
+     * @param contentIntent An optional [PendingIntent] triggered when the user taps the main body
+     *   of the notification to open settings.
+     * @param deleteIntent An optional [PendingIntent] triggered when the user explicitly dismisses
+     *   the notification from the drawer.
      */
     @JvmStatic
     fun showNotification(
@@ -120,6 +124,7 @@ object AuracastUtils {
         message: String,
         connectPending: PendingIntent?,
         contentIntent: PendingIntent? = null,
+        deleteIntent: PendingIntent? = null,
     ) {
         val builder =
             Notification.Builder(context, CHANNEL_ID)
@@ -132,6 +137,10 @@ object AuracastUtils {
 
         if (contentIntent != null) {
             builder.setContentIntent(contentIntent)
+        }
+
+        if (deleteIntent != null) {
+            builder.setDeleteIntent(deleteIntent)
         }
 
         if (connectPending != null) {
