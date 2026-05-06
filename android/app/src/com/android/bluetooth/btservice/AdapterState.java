@@ -203,7 +203,7 @@ final class AdapterState extends StateMachine {
             mState = mStateValue;
             if (isStableState(mPrevState)) {
                 // The SystemServer initiates transition from stable states
-                // AdapterStates notifies only when initiating transitiong from any other state.
+                // AdapterStates notifies only when initiating transitioning from any other state.
                 // The destination transition may not be stable (ex: TURNING_OFF -> BLE_TURNING_OFF)
                 return;
             }
@@ -295,7 +295,7 @@ final class AdapterState extends StateMachine {
         @Override
         public void enter() {
             super.enter();
-            Log.d(TAG, "Start Timeout Delay: " + BLE_START_TIMEOUT_DELAY);
+            Log.d(TAG, "Start Timeout Delay: " + BLE_START_TIMEOUT_DELAY + "ms");
             sendMessageDelayed(BLE_START_TIMEOUT, BLE_START_TIMEOUT_DELAY);
             mAdapterService.bringUpBle();
         }
@@ -411,7 +411,7 @@ final class AdapterState extends StateMachine {
         @Override
         public void enter() {
             super.enter();
-            Log.d(TAG, "Stop Timeout Delay: " + BLE_STOP_TIMEOUT_DELAY);
+            Log.d(TAG, "Stop Timeout Delay: " + BLE_STOP_TIMEOUT_DELAY + "ms");
             sendMessageDelayed(BLE_STOP_TIMEOUT, BLE_STOP_TIMEOUT_DELAY);
             mAdapterService.bringDownBle();
         }
