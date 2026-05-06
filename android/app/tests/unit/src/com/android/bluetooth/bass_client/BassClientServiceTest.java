@@ -718,7 +718,7 @@ public class BassClientServiceTest {
 
         // Stop searching
         mBassClientService.stopSearchingForSources();
-        mInOrderScanController.verify(mScanController).stopScan(any());
+        mInOrderScanController.verify(mScanController).stopScanAndUnregister(any());
 
         for (BassClientStateMachine sm : mStateMachines.values()) {
             verify(sm).sendMessage(BassClientStateMachine.STOP_SCAN_OFFLOAD);
@@ -740,7 +740,7 @@ public class BassClientServiceTest {
 
         // Stop
         mBassClientService.cleanup();
-        mInOrderScanController.verify(mScanController).stopScan(any());
+        mInOrderScanController.verify(mScanController).stopScanAndUnregister(any());
 
         // Check if unsyced
         verifyUnregisterSyncCalled();
@@ -6962,7 +6962,7 @@ public class BassClientServiceTest {
         mBassClientService.stopSearchingForSources();
 
         // Verify scanner stopped because we are already synced
-        mInOrderScanController.verify(mScanController).stopScan(any());
+        mInOrderScanController.verify(mScanController).stopScanAndUnregister(any());
 
         // Verify sync maintained
         assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE);
@@ -6998,13 +6998,13 @@ public class BassClientServiceTest {
         // Verify scanner is STILL active (background) because we are waiting for
         // TEST_BROADCAST_ID_2
         assertThat(mBassClientService.isAnySearchInProgress()).isTrue();
-        mInOrderScanController.verify(mScanController, never()).stopScan(any());
+        mInOrderScanController.verify(mScanController, never()).stopScanAndUnregister(any());
 
         // Establish sync
         onSyncEstablished(mSourceDevice2, TEST_SYNC_HANDLE_2);
 
         // Verify scanner is stopped as we synced to the pending source
-        mInOrderScanController.verify(mScanController).stopScan(any());
+        mInOrderScanController.verify(mScanController).stopScanAndUnregister(any());
 
         // Verify sync is still active (waiting for remote to sync)
         assertThat(mBassClientService.getActiveSyncedSources()).contains(TEST_SYNC_HANDLE_2);
@@ -7064,7 +7064,7 @@ public class BassClientServiceTest {
         onSyncEstablished(mSourceDevice, TEST_SYNC_HANDLE);
 
         // Scanner should stop now
-        mInOrderScanController.verify(mScanController).stopScan(any());
+        mInOrderScanController.verify(mScanController).stopScanAndUnregister(any());
         assertThat(mBassClientService.isAnySearchInProgress()).isFalse();
 
         // Expect NO additional onSearchStopped callback (background stop shouldn't trigger it)

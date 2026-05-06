@@ -2336,11 +2336,7 @@ public class LeAudioService extends ConnectableProfile {
                 return;
             }
             mIsRegistered = false;
-            mScanController.post(
-                    () -> {
-                        mScanController.stopScan(this);
-                        mScanController.unregisterScanner(this);
-                    });
+            mScanController.post(() -> mScanController.stopScanAndUnregister(this));
         }
 
         @Override

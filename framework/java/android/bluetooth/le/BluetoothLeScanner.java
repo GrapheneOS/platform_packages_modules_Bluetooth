@@ -429,7 +429,6 @@ public final class BluetoothLeScanner {
         }
         try {
             scan.stopScan(wrapper, mSource);
-            scan.unregisterScanner(wrapper, mSource);
         } catch (RemoteException e) {
             logRemoteException(TAG, e);
         }

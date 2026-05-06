@@ -1037,14 +1037,6 @@ constructor(
         scanManager.registerScanner(app.uuid)
     }
 
-    fun unregisterScanner(callback: IScannerCallback) = enforceThread {
-        Log.d(TAG, "unregisterScanner(callback=$callback)")
-        val app = scannerMap.findApp(callback)
-        if (app != null) {
-            unregisterScanner(app.scannerId)
-        }
-    }
-
     fun unregisterScanner(scannerId: ScannerId) = enforceThread {
         Log.d(TAG, "unregisterScanner($scannerId)")
         scanManager.stopScan(scannerId)
@@ -1201,13 +1193,6 @@ constructor(
         scanManager.flushBatchScanResults(client)
     }
 
-    fun stopScan(callback: IScannerCallback) = enforceThread {
-        val app = scannerMap.findApp(callback)
-        if (app != null) {
-            stopScan(app.scannerId)
-        }
-    }
-
     private fun stopScan(scannerId: ScannerId) = enforceThread {
         Log.d(
             TAG,
@@ -1217,6 +1202,17 @@ constructor(
         val appScanStats = scannerMap.findAppScanStats(scannerId)
         appScanStats?.recordScanStop(scannerId)
         scanManager.stopScan(scannerId)
+    }
+
+    fun stopScanAndUnregister(callback: IScannerCallback) = enforceThread {
+        Log.d(TAG, "stopScanAndUnregister(callback=$callback)")
+        val app = scannerMap.findApp(callback)
+        if (app == null) {
+            Log.e(TAG, "stopScanAndUnregister(callback=$callback): App not found")
+            return
+        }
+        stopScan(app.scannerId)
+        unregisterScanner(app.scannerId)
     }
 
     fun stopScanForIntent(intent: PendingIntent): Unit = enforceThread {

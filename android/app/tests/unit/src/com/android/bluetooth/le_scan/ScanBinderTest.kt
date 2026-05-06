@@ -400,19 +400,6 @@ class ScanBinderTest {
     }
 
     @Test
-    fun unregisterScanner() {
-        binder.unregisterScanner(callback, source)
-        verify(scanController).unregisterScanner(callback)
-    }
-
-    @Test
-    fun unregisterScanner_afterCleanup_doesNothing() {
-        binder.cleanup()
-        binder.unregisterScanner(callback, source)
-        verify(scanController, never()).unregisterScanner(callback)
-    }
-
-    @Test
     fun startScanPendingIntent() {
         val intent = PendingIntent.getBroadcast(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
         val settings = ScanSettings.Builder().build()
@@ -507,7 +494,14 @@ class ScanBinderTest {
     @Test
     fun stopScan() {
         binder.stopScan(callback, source)
-        verify(scanController).stopScan(callback)
+        verify(scanController).stopScanAndUnregister(callback)
+    }
+
+    @Test
+    fun stopScan_afterCleanup_doesNothing() {
+        binder.cleanup()
+        binder.stopScan(callback, source)
+        verify(scanController, never()).stopScanAndUnregister(any())
     }
 
     @Test

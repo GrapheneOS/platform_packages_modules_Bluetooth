@@ -146,10 +146,6 @@ class ScanBinder(
         return ScanCallback.NO_ERROR
     }
 
-    override fun unregisterScanner(callback: IScannerCallback, source: AttributionSource) {
-        getController(source, "unregisterScanner")?.post { unregisterScanner(callback) }
-    }
-
     override fun startScanPendingIntent(
         source: AttributionSource,
         intent: PendingIntent,
@@ -191,7 +187,7 @@ class ScanBinder(
     }
 
     override fun stopScan(callback: IScannerCallback, source: AttributionSource) {
-        getController(source, "stopScan")?.post { stopScan(callback) }
+        getController(source, "stopScan")?.post { stopScanAndUnregister(callback) }
     }
 
     override fun stopScanForIntent(intent: PendingIntent, source: AttributionSource) {

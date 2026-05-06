@@ -468,11 +468,7 @@ public class BassClientService extends ConnectableProfile {
             }
             mIsRegistered = false;
             mBaasUuidFilters.clear();
-            runOnScanThread(
-                    () -> {
-                        mScanController.stopScan(this);
-                        mScanController.unregisterScanner(this);
-                    });
+            runOnScanThread(() -> mScanController.stopScanAndUnregister(this));
         }
 
         synchronized boolean isRegistered() {
