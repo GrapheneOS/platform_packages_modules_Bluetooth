@@ -1,4 +1,4 @@
-#  Copyright 2025 Google LLC
+#  Copyright 2026 Google LLC
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ import datetime
 import enum
 import itertools
 from unittest import mock
+import uuid
 
 from bumble import core
 from bumble import device
@@ -115,7 +116,7 @@ class ClassicPairingTest(navi_test_base.TwoDevicesTestBase):
         self.test_case_context.push(dut_cb)
 
         ref_dut_acl: device.Connection
-        auth_task: asyncio.tasks.Task | None = None
+        auth_task: asyncio.Task[None] | None = None
         if pairing_direction == _Direction.OUTGOING:
             self.logger.info("[REF] Prepare to accept connection.")
             ref_accept_task = asyncio.tasks.create_task(
@@ -266,7 +267,7 @@ class ClassicPairingTest(navi_test_base.TwoDevicesTestBase):
                 # [REF] IRK exchange will trigger an async resolving list update.
                 ref_key_updates = watcher.async_monitor(self.ref.device, "key_store_update")
 
-            pair_task: asyncio.tasks.Task | None = None
+            pair_task: asyncio.Task[None] | None = None
             if ref_dut_acl.role == _Role.CENTRAL:
                 self.logger.info("[REF] Initiate SMP pairing.")
                 pair_task = asyncio.tasks.create_task(ref_dut_acl.pair())
@@ -659,6 +660,57 @@ class ClassicPairingTest(navi_test_base.TwoDevicesTestBase):
 
         self.logger.info("[DUT] Check if bond is not removed.")
         self.assertIn(self.ref.address, self.dut.bt.getBondedDevices())
+
+    async def test_remove_bond_should_reset_security_flag(self) -> None:
+        """Tests that security flags are reset after bond removal.
+
+    Note:
+      * If the name is not present in EIR, stack should request name after
+        inquiry_complete. No FOUND action with name should be broadcasted, but
+        NAME_CHANGED should be broadcasted.
+      * After bond removal, stack should clean up the name info in the inquiry
+        result cache, and try to repeat the step above.
+
+
+    Test steps:
+      1. Pair DUT and REF.
+      2. Set local name on REF.
+      3. Remove bond on DUT.
+      4. Verify REF name is not in inquiry response.
+      5. Verify REF name is updated.
+    """
+        # Bond, and then remove bond.
+        await self.test_remove_bond()
+
+        self.logger.info("[REF] Set EIR to empty to disable name in inquiry response.")
+        self.ref.device.inquiry_response = b""
+        await self.ref.device.set_discoverable(True)
+
+        ref_name = str(uuid.uuid4())
+        self.logger.info("[REF] Set local name to %s.", ref_name)
+        await self.ref.device.send_sync_command(
+            hci.HCI_Write_Local_Name_Command(local_name=ref_name.encode("utf8")))
+
+        adapter_cb = self.dut.bl4a.register_callback(bl4a_api.Module.ADAPTER)
+        self.test_case_context.push(adapter_cb)
+
+        self.logger.info("[DUT] Search for REF.")
+        self.dut.bt.startInquiry()
+
+        self.logger.info("[DUT] Wait for REF to be found.")
+        await adapter_cb.wait_for_event(
+            bl4a_api.DeviceFound(
+                address=self.ref.address,
+                name=None,
+                rssi=mock.ANY,
+            ))
+
+        self.logger.info("[DUT] Wait for REF name to change.")
+        await adapter_cb.wait_for_event(
+            bl4a_api.DeviceNameChanged(
+                address=self.ref.address,
+                name=ref_name,
+            ))
 
 
 if __name__ == "__main__":

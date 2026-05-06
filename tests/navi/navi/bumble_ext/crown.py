@@ -1,4 +1,4 @@
-#  Copyright 2025 Google LLC
+#  Copyright 2026 Google LLC
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -229,7 +229,9 @@ class AndroidCrownAdapter(CrownAdapter):
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'disable'])
         self.ad.adb.shell(['cmd', 'bluetooth_manager', 'wait-for-state:STATE_OFF'])
         # TODO: Remove this once the bug is fixed.
-        if (self.ad.adb.shell(['getprop', 'persist.bluetooth.sw_offload']) != 'false'):
+        if (self.ad.adb.shell(['getprop', 'persist.bluetooth.leaudio_sw_offload']) != 'false' or
+                self.ad.adb.shell(['getprop', 'persist.bluetooth.sw_offload']) != 'false'):
+            self.ad.adb.shell(['setprop', 'persist.bluetooth.leaudio_sw_offload', 'false'])
             self.ad.adb.shell(['setprop', 'persist.bluetooth.sw_offload', 'false'])
             with contextlib.suppress(adb.Error):
                 self.ad.adb.shell(['pkill -U bluetooth'])

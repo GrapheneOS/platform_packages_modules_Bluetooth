@@ -1,4 +1,4 @@
-#  Copyright 2025 Google LLC
+#  Copyright 2026 Google LLC
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -507,7 +507,7 @@ class LeHostTest(navi_test_base.TwoDevicesTestBase):
                     core.BT_LE_TRANSPORT,
             ):
                 self.logger.info("[REF] Disconnect.")
-                with contextlib.suppress(hci.HCI_StatusError):
+                with contextlib.suppress(hci.HCI_Error, hci.HCI_StatusError):
                     await ref_dut_acl.disconnect()
             await dut_cb.wait_for_event(bl4a_api.AclDisconnected)
 

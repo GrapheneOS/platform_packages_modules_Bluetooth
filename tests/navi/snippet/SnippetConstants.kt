@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 The Android Open Source Project
+ * Copyright 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,7 @@ object SnippetConstants {
     const val FIELD_SOURCE = "source"
     const val FIELD_REPORT = "report"
     const val FIELD_IDLE_TIME = "idle_time"
+    const val FIELD_PROTOCOL_MODE = "protocol_mode"
     const val FIELD_COMMON = "common"
     const val FIELD_VOLUME_OFFSET = "volume_offset"
     const val FIELD_INSTANCE_ID = "instance_id"
@@ -69,6 +70,7 @@ object SnippetConstants {
     const val SCAN_RESULT = "SCAN_RESULT"
     const val BATCH_SCAN_RESULTS = "BATCH_SCAN_RESULTS"
     const val BATTERY_LEVEL_CHANGED = "BATTERY_LEVEL_CHANGED"
+    const val NAME_CHANGED = "NAME_CHANGED"
     const val ADV_PARAMETER_CONNECTABLE = "connectable"
     const val ADV_PARAMETER_DISCOVERABLE = "discoverable"
     const val ADV_PARAMETER_OWN_ADDRESS_TYPE = "own_address_type"
@@ -267,6 +269,7 @@ object SnippetConstants {
     const val HID_HOST_HANDSHAKE = "HID_HOST_HANDSHAKE"
     const val HID_HOST_REPORT = "HID_HOST_REPORT"
     const val HID_HOST_IDLE_TIME_CHANGED = "HID_HOST_IDLE_TIME_CHANGED"
+    const val HID_HOST_PROTOCOL_MODE_CHANGED = "HID_HOST_PROTOCOL_MODE_CHANGED"
     const val VOICE_COMMAND = "VOICE_COMMAND"
     const val MEDIA_ITEM_ADDED = "MEDIA_ITEM_ADDED"
     const val MEDIA_CONTROLLER_PLAYBACK_STATE_CHANGE = "MEDIA_CONTROLLER_PLAYBACK_STATE_CHANGE"
@@ -277,4 +280,6 @@ object SnippetConstants {
     const val FIELD_BROWSABLE = "browsable"
     const val FIELD_PLAYABLE = "playable"
     const val FIELD_CHILDREN = "children"
+    const val PAIRING_ALGORITHM = "pairing_algorithm"
+    const val PAIRING_VARIANT = "pairing_variant"
 }

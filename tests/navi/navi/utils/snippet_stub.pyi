@@ -42,7 +42,7 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     def waitForAdapterState(self, state: int) -> bool:
         ...
 
-    def registerAdapterCallback(self) -> callback_handler_v2.CallbackHandlerV2:
+    def registerAdapterCallback(self,) -> callback_handler_v2.CallbackHandlerV2:
         ...
 
     def unregisterAdapterCallback(self, callback_id: str) -> None:
@@ -54,7 +54,13 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     def getBondState(self, address: str) -> int:
         ...
 
+    def getBondStatus(self, address: str, transport: int) -> dict[str, Any] | None:
+        ...
+
     def getAddress(self) -> str:
+        ...
+
+    def getIdentityAddress(self, address: str) -> str | None:
         ...
 
     def getName(self) -> str:
@@ -202,6 +208,9 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
         ...
 
     def setA2dpCodecConfig(self, address: str, codec_config: dict[str, Any]) -> None:
+        ...
+
+    def setA2dpOptionalCodecsEnabled(self, address: str, enabled: int) -> None:
         ...
 
     # GATT Client
@@ -779,7 +788,7 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     def vcpGetConnectionState(self, address: str) -> int:
         ...
 
-    def registerVolumeControlCallback(self) -> callback_handler_v2.CallbackHandlerV2:
+    def registerVolumeControlCallback(self,) -> callback_handler_v2.CallbackHandlerV2:
         ...
 
     def unregisterVolumeControlCallback(self, callback_id: str) -> None:

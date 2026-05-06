@@ -1,4 +1,4 @@
-#  Copyright 2025 Google LLC
+#  Copyright 2026 Google LLC
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -377,13 +377,12 @@ class CoexTest(navi_test_base.MultiDevicesTestBase):
             ref_hfp_protocols.put_nowait(hfp.AgProtocol(dlc, ag_configuration))
 
         self.refs[1].device.sdp_service_records = {
-            _HFP_AG_SDP_HANDLE:
-                hfp_ext.AudioGatewaySdpRecord(
-                    service_record_handle=_HFP_AG_SDP_HANDLE,
-                    rfcomm_channel=rfcomm.Server(self.refs[1].device).listen(on_dlc),
-                    version=hfp.ProfileVersion.V1_8,
-                    supported_features=hfp_ext.make_ag_sdp_features(ag_configuration),
-                )
+            _HFP_AG_SDP_HANDLE: (hfp_ext.AudioGatewaySdpRecord(
+                service_record_handle=_HFP_AG_SDP_HANDLE,
+                rfcomm_channel=rfcomm.Server(self.refs[1].device).listen(on_dlc),
+                version=hfp.ProfileVersion.V1_8,
+                supported_features=hfp_ext.make_ag_sdp_features(ag_configuration),
+            ).to_service_attributes())
         }
 
         dut_hf_cb = self.dut.bl4a.register_callback(_Module.HFP_HF)
@@ -760,6 +759,9 @@ class CoexTest(navi_test_base.MultiDevicesTestBase):
                 await dut_lea_cb.wait_for_event(
                     bl4a_api.ProfileActiveDeviceChanged(ref.random_address))
 
+        self.logger.info("[DUT] Wait 1s to parse media context.")
+        await asyncio.sleep(1.0)
+
         self.logger.info("[DUT] Set repeat mode to one.")
         self.dut.bt.audioSetRepeat(android_constants.RepeatMode.ONE)
 
@@ -774,7 +776,7 @@ class CoexTest(navi_test_base.MultiDevicesTestBase):
             await _wait_for_ase_state(sink_ase[1],
                                       ascs.AudioStreamEndpointCharacteristic.State.STREAMING)
 
-        # Wait for the ase of dut to enter streaming.
+        self.logger.info("[DUT] Wait 0.5s for ase to enter streaming.")
         await asyncio.sleep(0.5)
 
         for i, ref in enumerate(self.refs):

@@ -22,7 +22,7 @@ dependencies = [
     "absl-py",
     # Only for local test.
     "pytest",
-    "bumble == 0.0.226",
+    "bumble == 0.0.228",
     "snippet-uiautomator"
 ]
 

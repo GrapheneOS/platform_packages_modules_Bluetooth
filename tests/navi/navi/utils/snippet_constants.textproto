@@ -136,6 +136,11 @@ constants {
 }
 
 constants {
+  name: "FIELD_PROTOCOL_MODE"
+  string_value: "protocol_mode"
+}
+
+constants {
   name: "FIELD_COMMON"
   string_value: "common"
 }
@@ -271,6 +276,11 @@ constants {
 constants {
   name: "BATTERY_LEVEL_CHANGED"
   string_value: "BATTERY_LEVEL_CHANGED"
+}
+
+constants {
+  name: "NAME_CHANGED"
+  string_value: "NAME_CHANGED"
 }
 
 constants {
@@ -1331,6 +1341,11 @@ constants {
   string_value: "HID_HOST_IDLE_TIME_CHANGED"
 }
 
+constants {
+  name: "HID_HOST_PROTOCOL_MODE_CHANGED"
+  string_value: "HID_HOST_PROTOCOL_MODE_CHANGED"
+}
+
 # ============================ #
 # OtherSnippet                 #
 # ============================ #
@@ -1387,4 +1402,18 @@ constants {
 constants {
   name: "FIELD_CHILDREN"
   string_value: "children"
+}
+
+# ============================ #
+# BondStatus   #
+# ============================ #
+
+constants {
+  name: "PAIRING_ALGORITHM"
+  string_value: "pairing_algorithm"
+}
+
+constants {
+  name: "PAIRING_VARIANT"
+  string_value: "pairing_variant"
 }

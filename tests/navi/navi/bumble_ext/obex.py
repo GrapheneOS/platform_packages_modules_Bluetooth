@@ -1,4 +1,4 @@
-#  Copyright 2025 Google LLC
+#  Copyright 2026 Google LLC
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
@@ -526,6 +526,10 @@ class ConnectResponse(Response):
         ) + header_bytes)
 
 
+class ObexConnectionError(Exception):
+    """Exception raised for errors in the OBEX connection."""
+
+
 class ClientSession:
     """OBEX client session."""
 
@@ -538,6 +542,7 @@ class ClientSession:
         self.bearer = bearer
         self._reassembler = SduReassembler(self._on_sdu)
         self.bearer.sink = self._reassembler.feed
+        self.bearer.on(self.bearer.EVENT_CLOSE, self._on_close)
 
     async def send_request(self, request: Request) -> Response:
         """Sends a request."""
@@ -546,6 +551,11 @@ class ClientSession:
         self.last_request_opcode = request.opcode
         self._pending_response = asyncio.get_running_loop().create_future()
         return await self._pending_response
+
+    def _on_close(self) -> None:
+        """Handles bearer closure."""
+        if self._pending_response and not self._pending_response.done():
+            self._pending_response.set_exception(ObexConnectionError('Connection closed'))
 
     def _on_sdu(self, pdu: bytes) -> None:
         """Handles an incoming PDU."""

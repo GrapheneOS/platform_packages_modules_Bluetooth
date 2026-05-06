@@ -98,6 +98,7 @@ MAX_INT16 = 2**15 - 1
 
 A2DP_OFFLOAD_USER_CODEC_SELECTION_FLAG = "com.android.bluetooth.flags.a2dp_offload_user_codec_selection"
 
+
 async def initiate_pairing(device: PandoraDevice, address: bytes) -> Connection:
     """Connect and pair a remote device."""
 
