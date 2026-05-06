@@ -789,6 +789,7 @@ constructor(
         val device = adapterService.getRemoteDevice(address, trackingInfo.addressType)
         val advertiserState = trackingInfo.advState
         val scanRecord = ScanRecord.parseFromBytes(trackingInfo.getResult())
+        @Suppress("DEPRECATION") // TODO(b/508004006) Replace deprecated ScanResult#constructor
         var result =
             ScanResult(
                 device,

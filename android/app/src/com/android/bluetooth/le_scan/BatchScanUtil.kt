@@ -190,7 +190,7 @@ object BatchScanUtil {
             val device = adapterService.getRemoteDevice(Util.getAddressStringFromByte(address))
             val rssi = record[8].toInt()
             val nanos = now - parseTimestampNanos(extractBytes(record, 9, 2))
-            @Suppress("DEPRECATION")
+            @Suppress("DEPRECATION") // TODO(b/508004006) Replace deprecated ScanResult#constructor
             results.add(ScanResult(device, ScanRecord.parseFromBytes(byteArrayOf()), rssi, nanos))
         }
         return results
@@ -264,7 +264,7 @@ object BatchScanUtil {
                 continue
             }
 
-            @Suppress("DEPRECATION")
+            @Suppress("DEPRECATION") // TODO(b/508004006) Replace deprecated ScanResult#constructor
             results.add(ScanResult(device, ScanRecord.parseFromBytes(scanRecordBytes), rssi, nanos))
         }
         return results
