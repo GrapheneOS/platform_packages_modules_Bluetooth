@@ -167,8 +167,8 @@
 #define AVRCP_CA_SUPPORT_BITMASK 0x01
 #define AVRCP_APP_SETTINGS_BITMASK 0x10
 
-#define AVRCP_FEAT_CA_BIT 0x0180
-#define AVRCP_FEAT_BRW_BIT 0x0040
+#define AVRCP_FEAT_CT_CA_BITS 0x0300 /* CT GET_IMAGE + GET_THUMBNAIL */
+#define AVRCP_FEAT_CT_BRW_BIT 0x0040
 
 /*****************************************************************************
  *  data type definitions
