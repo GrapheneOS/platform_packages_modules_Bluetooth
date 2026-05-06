@@ -149,3 +149,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "improve_advertise_data_parser_api"
+    namespace: "bluetooth"
+    description: "Enables a safer API (std::span) for parsing advertisement data and migrates call sites."
+    bug: "510193267"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
