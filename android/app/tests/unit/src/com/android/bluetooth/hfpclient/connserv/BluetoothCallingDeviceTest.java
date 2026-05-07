@@ -18,18 +18,27 @@ package com.android.bluetooth.hfpclient;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_CONNECTING;
+import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.ParcelUuid;
 import android.telecom.PhoneAccount;
+import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 
 import androidx.test.filters.MediumTest;
@@ -44,8 +53,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 /** Test cases for {@link BluetoothCallingDevice}. */
@@ -59,13 +71,16 @@ public class BluetoothCallingDeviceTest {
     @Mock private HfpClientConnectionService mConnServ;
     @Mock private HeadsetClientStateMachine mStateMachine;
     @Mock private HeadsetClientServiceInterface mMockServiceInterface;
+    @Mock private TelecomManager mTelecomManager;
     @Mock private Context mApplicationContext;
 
     private static final String TEST_NUMBER = "000-111-2222";
+    private static final String TEST_NUMBER_2 = "111-222-3333";
     private static final String KEY_SCO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
     private static final String TEST_PACKAGE = "test";
 
     private final BluetoothDevice mDevice = getTestDevice(54);
+    private PhoneAccount mPhoneAccount = null;
 
     private BluetoothCallingDevice mBluetoothCallingDevice;
 
@@ -76,8 +91,9 @@ public class BluetoothCallingDeviceTest {
         // for testing.
         doReturn(mApplicationContext).when(mConnServ).getApplicationContext();
         doReturn(TEST_PACKAGE).when(mConnServ).getPackageName();
+        doCallRealMethod().when(mConnServ).createAccount(any());
 
-        mockGetSystemService(mConnServ, TelecomManager.class);
+        mockGetSystemService(mConnServ, TelecomManager.class, mTelecomManager);
 
         ExtendedMockito.doReturn(mAdapterService)
                 .when(() -> AdapterService.deprecatedGetAdapterService());
@@ -86,88 +102,149 @@ public class BluetoothCallingDeviceTest {
                 .getHeadsetClientService();
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Audio State
+    // ---------------------------------------------------------------------------------------------
+
     @Test
-    public void testCreateOutgoingConnection_scoStateIsSet() {
-        setUpCall(
-                new HfpClientCall(
-                        mDevice,
-                        /* id= */ 0,
-                        HfpClientCall.State.ACTIVE,
-                        TEST_NUMBER,
-                        /* multiparty= */ false,
-                        /* outgoing= */ false,
-                        /* inBandRing= */ true,
-                        /* stateMachine= */ mStateMachine));
+    public void testOnAudioStateChanged_withExistingCall_audioStateSetOnConnection() {
+        initialize(AUDIO_STATE_CONNECTED, Collections.emptyList());
+
+        HfpClientCall call = createCall(0, HfpClientCall.State.ACTIVE, TEST_NUMBER, false);
+        doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
+
         BluetoothConnection connection =
-                createOutgoingConnectionWithScoState(
-                        HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+                mBluetoothCallingDevice.onCreateOutgoingConnection(
+                        Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, /* fragment= */ null));
+
+        assertThat(connection.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
+
+        mBluetoothCallingDevice.onAudioStateChange(AUDIO_STATE_DISCONNECTED, AUDIO_STATE_CONNECTED);
 
         assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+                .isEqualTo(AUDIO_STATE_DISCONNECTED);
     }
 
     @Test
-    public void testOnAudioStateChanged() {
-        setUpCall(
-                new HfpClientCall(
-                        mDevice,
-                        /* id= */ 0,
-                        HfpClientCall.State.ACTIVE,
-                        TEST_NUMBER,
-                        /* multiparty= */ false,
-                        /* outgoing= */ false,
-                        /* inBandRing= */ true,
-                        /* stateMachine= */ mStateMachine));
-        BluetoothConnection connection =
-                createOutgoingConnectionWithScoState(
-                        HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
-        assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+    public void testOnAudioStateChanged_withExistingConference_audioStateSetOnConference() {
+        initialize(AUDIO_STATE_CONNECTED, Collections.emptyList());
 
-        mBluetoothCallingDevice.onAudioStateChange(
-                HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED,
-                HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
+        HfpClientCall call1 = createCall(0, HfpClientCall.State.ACTIVE, TEST_NUMBER, true);
+        HfpClientCall call2 = createCall(1, HfpClientCall.State.ACTIVE, TEST_NUMBER_2, true);
+        mBluetoothCallingDevice.onCallAdded(call1);
+        mBluetoothCallingDevice.onCallAdded(call2);
+        BluetoothConnection connection1 =
+                mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
+        BluetoothConnection connection2 =
+                mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
 
-        assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED);
+        mBluetoothCallingDevice.onCallChanged(call1);
+        mBluetoothCallingDevice.onCallChanged(call2);
+
+        BluetoothConference conference = mBluetoothCallingDevice.getConference();
+
+        assertThat(conference).isNotNull();
+        assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_CONNECTED);
+        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_CONNECTED);
+        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_CONNECTED);
+
+        mBluetoothCallingDevice.onAudioStateChange(AUDIO_STATE_DISCONNECTED, AUDIO_STATE_CONNECTED);
+
+        assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_DISCONNECTED);
+        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_DISCONNECTED);
+        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE))
+                .isEqualTo(AUDIO_STATE_DISCONNECTED);
     }
 
-    @Test
-    public void testHandleMultiPartyCall_scoStateIsSetOnConference() {
+    // ---------------------------------------------------------------------------------------------
+    // Utilities
+    // ---------------------------------------------------------------------------------------------
+
+    private void initialize(int audioState, List<HfpClientCall> calls) {
+        doReturn(audioState).when(mMockServiceInterface).getAudioState(mDevice);
+        doReturn(calls).when(mMockServiceInterface).getCurrentCalls(mDevice);
+
+        mBluetoothCallingDevice =
+                new BluetoothCallingDevice(mDevice, mConnServ, mMockServiceInterface);
+
+        // verify device state
+        assertThat(mBluetoothCallingDevice.getDevice()).isEqualTo(mDevice);
+
+        // Verify Audio State
+        assertThat(mBluetoothCallingDevice.getAudioState()).isEqualTo(audioState);
+
+        // Verify Phone Account Registration
+        int capabilities =
+                PhoneAccount.CAPABILITY_CALL_PROVIDER
+                        | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS;
+        ArgumentCaptor<PhoneAccount> accountCaptor = ArgumentCaptor.forClass(PhoneAccount.class);
+        verify(mTelecomManager).registerPhoneAccount(accountCaptor.capture());
+        mPhoneAccount = accountCaptor.getValue();
+        assertThat(mPhoneAccount).isNotNull();
+        assertThat(mPhoneAccount.getCapabilities()).isEqualTo(capabilities);
+
+        PhoneAccountHandle handle = mPhoneAccount.getAccountHandle();
+        verify(mTelecomManager).enablePhoneAccount(handle, true);
+
+        // Verify request for call association and Connection creation
+        InOrder telecomInOrder = inOrder(mTelecomManager);
+        for (HfpClientCall call : calls) {
+            BluetoothConnection connection = mBluetoothCallingDevice.getCalls().get(call.getUuid());
+            assertThat(connection).isNotNull();
+            assertThat(connection.getCall()).isEqualTo(call);
+
+            if (call.getState() == HfpClientCall.State.INCOMING
+                    || call.getState() == HfpClientCall.State.WAITING) {
+                telecomInOrder.verify(mTelecomManager)
+                        .addNewIncomingCall(
+                            eq(mPhoneAccount.getAccountHandle()),
+                            argThat((a) -> {
+                                if (a == null) {
+                                    return false;
+                                }
+                                ParcelUuid uuid =
+                                        a.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
+                                if (uuid == null) {
+                                    return false;
+                                }
+                                return call.getUuid().equals(uuid.getUuid());
+                            }));
+            } else {
+                telecomInOrder.verify(mTelecomManager)
+                        .addNewUnknownCall(
+                            eq(mPhoneAccount.getAccountHandle()),
+                            argThat((a) -> {
+                                if (a == null) {
+                                    return false;
+                                }
+                                ParcelUuid uuid =
+                                        a.getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
+                                if (uuid == null) {
+                                    return false;
+                                }
+                                return call.getUuid().equals(uuid.getUuid());
+                            }));
+            }
+        }
+    }
+
+    private HfpClientCall createCall(
+            int protocolId, HfpClientCall.State state, String address, boolean inConf) {
         HfpClientCall call =
                 new HfpClientCall(
                         mDevice,
-                        /* id= */ 0,
-                        HfpClientCall.State.ACTIVE,
-                        TEST_NUMBER,
-                        /* multiparty= */ true,
-                        /* outgoing= */ false,
-                        /* inBandRing= */ true,
-                        /* stateMachine= */ mStateMachine);
-        setUpCall(call);
-        createOutgoingConnectionWithScoState(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
-
-        mBluetoothCallingDevice.handleCall(call);
-
-        ArgumentCaptor<BluetoothConference> conferenceCaptor =
-                ArgumentCaptor.forClass(BluetoothConference.class);
-        verify(mConnServ).addConference(conferenceCaptor.capture());
-
-        BluetoothConference conference = conferenceCaptor.getValue();
-        assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
-    }
-
-    private void setUpCall(HfpClientCall call) {
-        doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
-    }
-
-    private BluetoothConnection createOutgoingConnectionWithScoState(int scoState) {
-        doReturn(scoState).when(mMockServiceInterface).getAudioState(mDevice);
-        doCallRealMethod().when(mConnServ).createAccount(any());
-        mBluetoothCallingDevice =
-                new BluetoothCallingDevice(mDevice, mConnServ, mMockServiceInterface);
-        return mBluetoothCallingDevice.onCreateOutgoingConnection(
-                Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, /* fragment= */ null));
+                        protocolId,
+                        state,
+                        address,
+                        inConf,
+                        false,
+                        true,
+                        mStateMachine);
+        return call;
     }
 }

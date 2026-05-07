@@ -121,6 +121,10 @@ class BluetoothCallingDevice {
         return mConnections;
     }
 
+    BluetoothConference getConference() {
+        return mConference;
+    }
+
     // -------------------------------------------------------------------------------------------//
     // EVENTS FROM CONNECTION SERVICE                                                             //
     // -------------------------------------------------------------------------------------------//
@@ -231,7 +235,7 @@ class BluetoothCallingDevice {
     }
 
     /** Notify this calling device of an update to a given call. */
-    synchronized void handleCall(HfpClientCall call) {
+    private synchronized void handleCall(HfpClientCall call) {
         debug("handleCall(call=" + call + ")");
 
         BluetoothConnection connection = mConnections.get(call.getUuid());
