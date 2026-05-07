@@ -547,3 +547,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_health_status_allow_recommendations_change"
+    namespace: "bluetooth"
+    description: "Allow recommendation to change and send it a new one when it does"
+    bug: "510600752"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
