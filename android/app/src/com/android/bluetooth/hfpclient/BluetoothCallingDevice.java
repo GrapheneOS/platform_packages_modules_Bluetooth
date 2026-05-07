@@ -287,20 +287,6 @@ class BluetoothCallingDevice {
         updateConferenceableConnections();
     }
 
-    /** Disconnect all calls and conferences */
-    private void disconnectAll() {
-        for (BluetoothConnection connection : mConnections.values()) {
-            connection.close(DisconnectCause.ERROR);
-        }
-
-        mConnections.clear();
-
-        if (mConference != null) {
-            mConference.destroy();
-            mConference = null;
-        }
-    }
-
     /** Create a new Telecom Connection based on a given non-null call */
     private synchronized BluetoothConnection createConnection(DirectCall call) {
         debug("createConnection(call=" + call + ")");
@@ -420,6 +406,20 @@ class BluetoothCallingDevice {
             debug("Adding conference to stack.");
             mConnServ.addConference(mConference);
         }
+    }
+
+    /* Disconnect all calls and conferences */
+    private void disconnectAll() {
+        if (mConference != null) {
+            mConference.destroy();
+            mConference = null;
+        }
+
+        for (BluetoothConnection connection : mConnections.values()) {
+            connection.close(DisconnectCause.ERROR);
+        }
+
+        mConnections.clear();
     }
 
     // -------------------------------------------------------------------------------------------//
