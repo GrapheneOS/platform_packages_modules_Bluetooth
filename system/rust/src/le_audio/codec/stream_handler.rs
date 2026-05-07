@@ -642,11 +642,6 @@ mod test {
     // The long-term fix is to decouple the Rust tests from the C++ shim layer
     // during testing, ensuring that the test binary does not have any
     // unresolved C++ dependencies.
-    #[unsafe(no_mangle)]
-    extern "C" fn com_android_bluetooth_flags_leaudio_use_game_sonification_as_regular_sonification()
-    -> bool {
-        false
-    }
 
     #[unsafe(no_mangle)]
     extern "C" fn com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config()

@@ -233,7 +233,6 @@ class BroadcasterTest : public Test {
 protected:
   void SetUp() override {
     com_android_bluetooth_flags_reset_flags();
-    set_com_android_bluetooth_flags_leaudio_use_game_sonification_as_regular_sonification(true);
     set_com_android_bluetooth_flags_leaudio_broadcast_extend_audio_active_state(true);
     set_com_android_bluetooth_flags_leaudio_fix_stream_confirm_datapath_race(true);
 

@@ -87,8 +87,7 @@ LeAudioContextType AudioContentToLeAudioContext(audio_content_type_t content_typ
 
       return LeAudioContextType::SOUNDEFFECTS;
     case AUDIO_USAGE_GAME:
-      if (content_type == AUDIO_CONTENT_TYPE_SONIFICATION &&
-          com_android_bluetooth_flags_leaudio_use_game_sonification_as_regular_sonification()) {
+      if (content_type == AUDIO_CONTENT_TYPE_SONIFICATION) {
         return LeAudioContextType::SOUNDEFFECTS;
       }
       return LeAudioContextType::GAME;
