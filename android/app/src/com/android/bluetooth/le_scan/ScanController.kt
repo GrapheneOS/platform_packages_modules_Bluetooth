@@ -1193,24 +1193,13 @@ constructor(
         scanManager.flushBatchScanResults(client)
     }
 
-    private fun stopScan(scannerId: ScannerId) = enforceThread {
-        Log.d(
-            TAG,
-            "stopScan($scannerId): regularScanQueueSize=${scanManager.regularScanQueue.size}" +
-                ", batchScanQueueSize=${scanManager.batchScanQueue.size}",
-        )
-        val appScanStats = scannerMap.findAppScanStats(scannerId)
-        appScanStats?.recordScanStop(scannerId)
-        scanManager.stopScan(scannerId)
-    }
-
     fun stopScanAndUnregister(callback: IScannerCallback) = enforceThread {
-        Log.d(TAG, "stopScanAndUnregister(callback=$callback)")
         val app = scannerMap.findApp(callback)
         if (app == null) {
             Log.e(TAG, "stopScanAndUnregister(callback=$callback): App not found")
             return
         }
+        Log.v(TAG, "stopScanAndUnregister(callback=$callback): For $app")
         stopScan(app.scannerId)
         unregisterScanner(app.scannerId)
     }
@@ -1221,10 +1210,21 @@ constructor(
             Log.e(TAG, "stopScanForIntent(intent=$intent): App not found")
             return
         }
-        Log.v(TAG, "stopScanForIntent(): For $app")
+        Log.v(TAG, "stopScanForIntent(intent=$intent): For $app")
         intent.removeCancelListener(scanIntentCancelListener)
         stopScan(app.scannerId)
         unregisterScanner(app.scannerId)
+    }
+
+    private fun stopScan(scannerId: ScannerId) = enforceThread {
+        Log.d(
+            TAG,
+            "stopScan($scannerId): regularScanQueueSize=${scanManager.regularScanQueue.size}" +
+                ", batchScanQueueSize=${scanManager.batchScanQueue.size}",
+        )
+        val appScanStats = scannerMap.findAppScanStats(scannerId)
+        appScanStats?.recordScanStop(scannerId)
+        scanManager.stopScan(scannerId)
     }
 
     fun numHwTrackFiltersAvailable(): Int = enforceThread {
