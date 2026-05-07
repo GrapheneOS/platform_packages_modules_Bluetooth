@@ -199,7 +199,7 @@ struct HciLayer::impl {
     std::vector<uint8_t> bytes;
     BitInserter bi(bytes);
     packet->Serialize(bi);
-    hal_->sendAclData(bytes);
+    hal_->sendAclData(std::move(bytes));
   }
 
   void on_outbound_sco_ready() {
@@ -207,7 +207,7 @@ struct HciLayer::impl {
     std::vector<uint8_t> bytes;
     BitInserter bi(bytes);
     packet->Serialize(bi);
-    hal_->sendScoData(bytes);
+    hal_->sendScoData(std::move(bytes));
   }
 
   void on_outbound_iso_ready() {
@@ -215,7 +215,7 @@ struct HciLayer::impl {
     std::vector<uint8_t> bytes;
     BitInserter bi(bytes);
     packet->Serialize(bi);
-    hal_->sendIsoData(bytes);
+    hal_->sendIsoData(std::move(bytes));
   }
 
   template <typename TResponse>
