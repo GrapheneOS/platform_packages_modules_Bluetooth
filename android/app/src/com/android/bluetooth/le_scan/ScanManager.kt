@@ -1649,14 +1649,16 @@ constructor(
         from: Int,
         to: Int,
     ): Boolean {
-        val invalidStateMsg = "Invalid state transition for profile=$profile"
+        val invalidStateTransitionForProfile =
+            "Invalid state transition for profile=$profile:" +
+                " ${getConnectionStateName(from)} -> ${getConnectionStateName(to)}"
         when (from) {
             STATE_CONNECTING -> {
                 if (profilesConnecting > 0) {
                     profilesConnecting--
                 } else {
                     Log.e(TAG, "profilesConnecting $profilesConnecting")
-                    throw IllegalStateException("$invalidStateMsg, $from -> $to")
+                    throw IllegalStateException(invalidStateTransitionForProfile)
                 }
             }
             STATE_CONNECTED -> {
@@ -1664,7 +1666,7 @@ constructor(
                     profilesConnected--
                 } else {
                     Log.e(TAG, "profilesConnected $profilesConnected")
-                    throw IllegalStateException("$invalidStateMsg, $from -> $to")
+                    throw IllegalStateException(invalidStateTransitionForProfile)
                 }
             }
             STATE_DISCONNECTING -> {
@@ -1672,7 +1674,7 @@ constructor(
                     profilesDisconnecting--
                 } else {
                     Log.e(TAG, "profilesDisconnecting $profilesDisconnecting")
-                    throw IllegalStateException("$invalidStateMsg, $from -> $to")
+                    throw IllegalStateException(invalidStateTransitionForProfile)
                 }
             }
         }
