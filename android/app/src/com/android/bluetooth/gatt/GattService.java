@@ -963,16 +963,6 @@ public class GattService extends ProfileService {
                 .collect(Collectors.toList());
     }
 
-    void disconnectAll(AttributionSource source) {
-        enforceGattThread();
-        Log.d(TAG, "disconnectAll()");
-        final Map<Integer, BluetoothDevice> connMap = mClientMap.getConnectedMap();
-        for (Map.Entry<Integer, BluetoothDevice> entry : connMap.entrySet()) {
-            Log.d(TAG, "disconnecting addr:" + entry.getValue());
-            clientDisconnectInternal(entry.getKey(), entry.getValue(), source);
-        }
-    }
-
     /**************************************************************************
      * GATT Service functions - CLIENT
      *************************************************************************/

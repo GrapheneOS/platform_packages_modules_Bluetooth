@@ -418,12 +418,6 @@ class GattServiceBinderTest {
     }
 
     @Test
-    fun disconnectAll() {
-        binder.disconnectAll(source)
-        verify(service).disconnectAll(source)
-    }
-
-    @Test
     fun cleanup_doesNotCrash() {
         binder.cleanup()
     }

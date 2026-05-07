@@ -648,15 +648,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
-    fun clientDisconnectAll() {
-        val connMap = mapOf(CLIENT_IF to device)
-        doReturn(connMap).whenever(clientMap).getConnectedMap()
-
-        service.disconnectAll(source)
-        verify(nativeInterface).gattClientDisconnect(CLIENT_IF, device, CLIENT_CONN_ID)
-    }
-
-    @Test
     fun clientConnectionParameterUpdate() {
         var connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_HIGH
         service.connectionParameterUpdate(gattCallback, device, connectionPriority)

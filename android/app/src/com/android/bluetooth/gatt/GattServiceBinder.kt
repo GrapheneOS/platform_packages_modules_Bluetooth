@@ -486,10 +486,6 @@ class GattServiceBinder(internal var gattService: GattService?) :
         }
     }
 
-    override fun disconnectAll(source: AttributionSource) {
-        onGattThreadEnforceConnect(source) { disconnectAll(source) }
-    }
-
     override fun subrateModeRequest(
         callback: IBluetoothGattCallback,
         device: BluetoothDevice,
