@@ -17,6 +17,7 @@
 package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.ILeConnectionCallback
 import android.os.IBinder
 import android.os.IInterface
 import android.os.RemoteException
@@ -33,6 +34,7 @@ class ContextApp<C : IInterface>(
     val name: String,
     val uuid: UUID,
     val callback: C,
+    val leConnectionCallback: ILeConnectionCallback,
     val transport: Int,
     val tag: String?,
 ) {

@@ -315,55 +315,6 @@ public final class BluetoothGatt implements BluetoothProfile {
             }
         }
 
-        /** Phy update callback */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onPhyUpdate(BluetoothDevice device, int txPhy, int rxPhy, int status) {
-            Log.d(
-                    TAG,
-                    "onPhyUpdate() -"
-                            + (" status=" + status)
-                            + (" device=" + device)
-                            + (" txPhy=" + txPhy)
-                            + (" rxPhy=" + rxPhy));
-            if (!mDevice.equals(device)) {
-                return;
-            }
-
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onPhyUpdate(BluetoothGatt.this, txPhy, rxPhy, status);
-                        }
-                    });
-        }
-
-        /** Phy read callback */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onPhyRead(BluetoothDevice device, int txPhy, int rxPhy, int status) {
-            Log.d(
-                    TAG,
-                    "onPhyRead() -"
-                            + (" status=" + status)
-                            + (" device=" + device)
-                            + (" txPhy=" + txPhy)
-                            + (" rxPhy=" + rxPhy));
-            if (!mDevice.equals(device)) {
-                return;
-            }
-
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onPhyRead(BluetoothGatt.this, txPhy, rxPhy, status);
-                        }
-                    });
-        }
 
         /** Client connection state changed */
         @Hide
@@ -749,26 +700,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                     });
         }
 
-        /** Remote device RSSI has been read */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onReadRemoteRssi(BluetoothDevice device, int rssi, int status) {
-            if (VDBG) {
-                Log.d(TAG, "onReadRemoteRssi(" + device + ", " + rssi + ", " + status + ")");
-            }
-            if (!mDevice.equals(device)) {
-                return;
-            }
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onReadRemoteRssi(BluetoothGatt.this, rssi, status);
-                        }
-                    });
-        }
-
         /** Callback invoked when the MTU for a given connection changes */
         @Hide
         @Override
@@ -784,34 +715,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                         final BluetoothGattCallback callback = mCallback;
                         if (callback != null) {
                             callback.onMtuChanged(BluetoothGatt.this, mtu, status);
-                        }
-                    });
-        }
-
-        /** Callback invoked when the given connection is updated */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onConnectionUpdated(
-                BluetoothDevice device, int interval, int latency, int timeout, int status) {
-            Log.d(
-                    TAG,
-                    "onConnectionUpdated() -"
-                            + (" device=" + device)
-                            + (" interval=" + interval)
-                            + (" latency=" + latency)
-                            + (" timeout=" + timeout)
-                            + (" status=" + status));
-            if (!mDevice.equals(device)) {
-                return;
-            }
-
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onConnectionUpdated(
-                                    BluetoothGatt.this, interval, latency, timeout, status);
                         }
                     });
         }
@@ -832,30 +735,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                         final BluetoothGattCallback callback = mCallback;
                         if (callback != null) {
                             callback.onServiceChanged(BluetoothGatt.this);
-                        }
-                    });
-        }
-
-        /** Callback invoked when the given connection's subrate is changed */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onSubrateChange(BluetoothDevice device, int subrateMode, int status) {
-            Log.d(
-                    TAG,
-                    "onSubrateChange() - "
-                            + (" subrateMode=" + subrateMode)
-                            + (" status=" + status));
-
-            if (!mDevice.equals(device)) {
-                return;
-            }
-
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onSubrateChange(BluetoothGatt.this, subrateMode, status);
                         }
                     });
         }
@@ -916,6 +795,131 @@ public final class BluetoothGatt implements BluetoothProfile {
         }
     }
 
+    private final ILeConnectionCallback mLeConnectionCallback = new LeConnectionCallback();
+
+    private class LeConnectionCallback extends ILeConnectionCallback.Stub {
+        private void runOrQueueCallback(final Runnable cb) {
+            executeFromBinder(mExecutor, cb);
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onPhyUpdate(BluetoothDevice device, int txPhy, int rxPhy, int status) {
+            Log.d(
+                    TAG,
+                    "onPhyUpdate() -"
+                            + (" status=" + status)
+                            + (" device=" + device)
+                            + (" txPhy=" + txPhy)
+                            + (" rxPhy=" + rxPhy));
+            if (!mDevice.equals(device)) {
+                return;
+            }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onPhyUpdate(BluetoothGatt.this, txPhy, rxPhy, status);
+                        }
+                    });
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onPhyRead(BluetoothDevice device, int txPhy, int rxPhy, int status) {
+            Log.d(
+                    TAG,
+                    "onPhyRead() -"
+                            + (" status=" + status)
+                            + (" device=" + device)
+                            + (" txPhy=" + txPhy)
+                            + (" rxPhy=" + rxPhy));
+            if (!mDevice.equals(device)) {
+                return;
+            }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onPhyRead(BluetoothGatt.this, txPhy, rxPhy, status);
+                        }
+                    });
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onConnectionUpdated(
+                BluetoothDevice device, int interval, int latency, int timeout, int status) {
+            Log.d(
+                    TAG,
+                    "onConnectionUpdated() -"
+                            + (" device=" + device)
+                            + (" interval=" + interval)
+                            + (" latency=" + latency)
+                            + (" timeout=" + timeout)
+                            + (" status=" + status));
+            if (!mDevice.equals(device)) {
+                return;
+            }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onConnectionUpdated(
+                                    BluetoothGatt.this, interval, latency, timeout, status);
+                        }
+                    });
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onSubrateChange(BluetoothDevice device, int subrateMode, int status) {
+            Log.d(
+                    TAG,
+                    "onSubrateChange() - "
+                            + (" subrateMode=" + subrateMode)
+                            + (" status=" + status));
+
+            if (!mDevice.equals(device)) {
+                return;
+            }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onSubrateChange(BluetoothGatt.this, subrateMode, status);
+                        }
+                    });
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onReadRemoteRssi(BluetoothDevice device, int rssi, int status) {
+            if (VDBG) {
+                Log.d(TAG, "onReadRemoteRssi(" + device + ", " + rssi + ", " + status + ")");
+            }
+            if (!mDevice.equals(device)) {
+                return;
+            }
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onReadRemoteRssi(BluetoothGatt.this, rssi, status);
+                        }
+                    });
+        }
+    }
+
     @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -939,6 +943,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         try {
             mService.registerClient(
                     mBluetoothGattCallback,
+                    mLeConnectionCallback,
                     false, // eattSupport
                     mTransport,
                     mAttributionSource);
@@ -1086,6 +1091,7 @@ public final class BluetoothGatt implements BluetoothProfile {
             try {
                 mService.registerClient(
                         mBluetoothGattCallback,
+                        mLeConnectionCallback,
                         /* eatt_support= */ false,
                         mTransport,
                         mAttributionSource);
@@ -1148,8 +1154,8 @@ public final class BluetoothGatt implements BluetoothProfile {
         if (!mClientRegistered) return;
 
         try {
-            mService.clientSetPreferredPhy(
-                    mBluetoothGattCallback, mDevice, txPhy, rxPhy, phyOptions, mAttributionSource);
+            mService.setPreferredPhy(
+                    mLeConnectionCallback, mDevice, txPhy, rxPhy, phyOptions, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
         }
@@ -1165,7 +1171,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         if (!mClientRegistered) return;
 
         try {
-            mService.clientReadPhy(mBluetoothGattCallback, mDevice, mAttributionSource);
+            mService.readPhy(mLeConnectionCallback, mDevice, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
         }
@@ -1832,7 +1838,7 @@ public final class BluetoothGatt implements BluetoothProfile {
         if (!mClientRegistered) return false;
 
         try {
-            return mService.readRemoteRssi(mBluetoothGattCallback, mDevice, mAttributionSource);
+            return mService.readRemoteRssi(mLeConnectionCallback, mDevice, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
             return false;
@@ -1897,7 +1903,7 @@ public final class BluetoothGatt implements BluetoothProfile {
 
         try {
             mService.connectionParameterUpdate(
-                    mBluetoothGattCallback, mDevice, connectionPriority, mAttributionSource);
+                    mLeConnectionCallback, mDevice, connectionPriority, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
             return false;
@@ -1946,7 +1952,7 @@ public final class BluetoothGatt implements BluetoothProfile {
 
         try {
             mService.leConnectionUpdate(
-                    mBluetoothGattCallback,
+                    mLeConnectionCallback,
                     mDevice,
                     minConnectionInterval,
                     maxConnectionInterval,
@@ -2013,7 +2019,7 @@ public final class BluetoothGatt implements BluetoothProfile {
 
         try {
             return mService.subrateModeRequest(
-                    mBluetoothGattCallback, mDevice, subrateMode, mAttributionSource);
+                    mLeConnectionCallback, mDevice, subrateMode, mAttributionSource);
         } catch (RemoteException e) {
             logRemoteException(TAG, e);
             return BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED;

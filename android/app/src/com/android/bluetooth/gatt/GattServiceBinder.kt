@@ -29,6 +29,7 @@ import android.bluetooth.GattOffloadSession
 import android.bluetooth.IBluetoothGatt
 import android.bluetooth.IBluetoothGattCallback
 import android.bluetooth.IBluetoothGattServerCallback
+import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.os.Build
 import android.os.ParcelUuid
@@ -67,12 +68,13 @@ class GattServiceBinder(internal var gattService: GattService?) :
 
     override fun registerClient(
         callback: IBluetoothGattCallback,
+        leConnectionCallback: ILeConnectionCallback,
         eattSupport: Boolean,
         transport: Int,
         source: AttributionSource,
     ) {
         onGattThreadEnforceConnect(source) {
-            registerClient(callback, eattSupport, transport, source)
+            registerClient(callback, leConnectionCallback, eattSupport, transport, source)
         }
     }
 
@@ -114,8 +116,8 @@ class GattServiceBinder(internal var gattService: GattService?) :
         onGattThreadEnforceConnect(source) { clientDisconnect(callback, device, source) }
     }
 
-    override fun clientSetPreferredPhy(
-        callback: IBluetoothGattCallback,
+    override fun setPreferredPhy(
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         txPhy: Int,
         rxPhy: Int,
@@ -123,16 +125,16 @@ class GattServiceBinder(internal var gattService: GattService?) :
         source: AttributionSource,
     ) {
         leConnectionOnGattThreadEnforceConnect(source) {
-            clientSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
+            setPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
         }
     }
 
-    override fun clientReadPhy(
-        callback: IBluetoothGattCallback,
+    override fun readPhy(
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         source: AttributionSource,
     ) {
-        leConnectionOnGattThreadEnforceConnect(source) { clientReadPhy(callback, device) }
+        leConnectionOnGattThreadEnforceConnect(source) { readPhy(callback, device) }
     }
 
     override fun refreshDevice(
@@ -325,7 +327,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
     }
 
     override fun readRemoteRssi(
-        callback: IBluetoothGattCallback,
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         source: AttributionSource,
     ): Boolean {
@@ -345,7 +347,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
     }
 
     override fun connectionParameterUpdate(
-        callback: IBluetoothGattCallback,
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         connectionPriority: Int,
         source: AttributionSource,
@@ -356,7 +358,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
     }
 
     override fun leConnectionUpdate(
-        callback: IBluetoothGattCallback,
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         minConnectionInterval: Int,
         maxConnectionInterval: Int,
@@ -382,12 +384,13 @@ class GattServiceBinder(internal var gattService: GattService?) :
 
     override fun registerServer(
         callback: IBluetoothGattServerCallback,
+        leConnectionCallback: ILeConnectionCallback,
         eattSupport: Boolean,
         transport: Int,
         source: AttributionSource,
     ) {
         serverOnGattThreadEnforceConnect(source) {
-            registerServer(callback, eattSupport, transport, source)
+            registerServer(callback, leConnectionCallback, eattSupport, transport, source)
         }
     }
 
@@ -417,27 +420,6 @@ class GattServiceBinder(internal var gattService: GattService?) :
         source: AttributionSource,
     ) {
         serverOnGattThreadEnforceConnect(source) { serverDisconnect(callback, device) }
-    }
-
-    override fun serverSetPreferredPhy(
-        callback: IBluetoothGattServerCallback,
-        device: BluetoothDevice,
-        txPhy: Int,
-        rxPhy: Int,
-        phyOptions: Int,
-        source: AttributionSource,
-    ) {
-        leConnectionOnGattThreadEnforceConnect(source) {
-            serverSetPreferredPhy(callback, device, txPhy, rxPhy, phyOptions)
-        }
-    }
-
-    override fun serverReadPhy(
-        callback: IBluetoothGattServerCallback,
-        device: BluetoothDevice,
-        source: AttributionSource,
-    ) {
-        leConnectionOnGattThreadEnforceConnect(source) { serverReadPhy(callback, device) }
     }
 
     override fun addService(
@@ -489,7 +471,7 @@ class GattServiceBinder(internal var gattService: GattService?) :
     }
 
     override fun subrateModeRequest(
-        callback: IBluetoothGattCallback,
+        callback: ILeConnectionCallback,
         device: BluetoothDevice,
         subrateMode: Int,
         source: AttributionSource,

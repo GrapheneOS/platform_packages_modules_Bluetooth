@@ -56,6 +56,7 @@ import android.bluetooth.BluetoothProtoEnums;
 import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.IBluetoothGattCallback;
 import android.bluetooth.IBluetoothGattServerCallback;
+import android.bluetooth.ILeConnectionCallback;
 import android.companion.CompanionDeviceManager;
 import android.content.AttributionSource;
 import android.os.Binder;
@@ -624,7 +625,6 @@ public class GattService extends ProfileService {
         callbackToApp(() -> app.getCallback().onDescriptorWrite(device, status, handle, data));
     }
 
-
     void onConfigureMTUFromNative(int connId, int status, int mtu) {
         enforceGattThread();
         final var device = mClientMap.deviceByConnId(connId);
@@ -739,6 +739,7 @@ public class GattService extends ProfileService {
 
     void registerClient(
             IBluetoothGattCallback callback,
+            ILeConnectionCallback leConnectionCallback,
             boolean eattSupport,
             int transport,
             AttributionSource source) {
@@ -766,7 +767,7 @@ public class GattService extends ProfileService {
                 ("registerClient(): UUID=" + uuid + " name=" + name)
                         + (" transport=" + transportToString(transport)));
         var appName = Util.appNameOrUnknown(getAdapterService(), uid);
-        mClientMap.add(uid, appName, uuid, callback, transport, tag);
+        mClientMap.add(uid, appName, uuid, callback, leConnectionCallback, transport, tag);
         mNativeInterface.gattClientRegisterApp(uuid, name, eattSupport);
     }
 
@@ -1144,7 +1145,6 @@ public class GattService extends ProfileService {
         mNativeInterface.gattClientRegisterForNotifications(clientIf, device, handle, enable);
     }
 
-
     void configureMTU(IBluetoothGattCallback callback, BluetoothDevice device, int mtu) {
         enforceGattThread();
         var clientApp = mClientMap.getByCallbackId(callback);
@@ -1161,12 +1161,6 @@ public class GattService extends ProfileService {
             Log.e(TAG, "configureMTU(): No connection for " + device);
         }
     }
-
-
-
-
-
-
 
     private boolean shouldBlockMessaging(BluetoothDevice device) {
         if (Flags.checkMapclientConnectionPolicyForAncs()) {

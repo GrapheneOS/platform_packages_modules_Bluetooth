@@ -18,6 +18,7 @@ package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothDevice.TRANSPORT_LE
 import android.bluetooth.IBluetoothGattCallback
+import android.bluetooth.ILeConnectionCallback
 import android.os.IBinder
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.getTestDevice
@@ -46,6 +47,7 @@ class ContextAppTest {
     @get:Rule val mockitoRule = MockitoRule()
 
     @Mock private lateinit var callback: IBluetoothGattCallback
+    @Mock private lateinit var leConnectionCallback: ILeConnectionCallback
     @Mock private lateinit var binder: IBinder
     @Mock private lateinit var deathRecipient: IBinder.DeathRecipient
 
@@ -56,7 +58,16 @@ class ContextAppTest {
     @Before
     fun setUp() {
         doReturn(binder).whenever(callback).asBinder()
-        contextApp = ContextApp(UID, APP_NAME, RANDOM_UUID, callback, TRANSPORT_LE, TAG)
+        contextApp =
+            ContextApp(
+                UID,
+                APP_NAME,
+                RANDOM_UUID,
+                callback,
+                leConnectionCallback,
+                TRANSPORT_LE,
+                TAG,
+            )
     }
 
     @Test

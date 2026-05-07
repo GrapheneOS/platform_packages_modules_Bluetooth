@@ -60,6 +60,7 @@ filegroup {
         "android/bluetooth/IBluetoothVolumeControl.aidl",
         "android/bluetooth/IBluetoothVolumeControlCallback.aidl",
         "android/bluetooth/IDistanceMeasurement.aidl",
+        "android/bluetooth/ILeConnectionCallback.aidl",
         "android/bluetooth/IncomingRfcommSocketInfo.aidl",
         "android/bluetooth/State.aidl",
         "android/bluetooth/le/IAdvertisingSetCallback.aidl",

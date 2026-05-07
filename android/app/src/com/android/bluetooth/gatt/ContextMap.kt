@@ -17,6 +17,7 @@
 package com.android.bluetooth.gatt
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.ILeConnectionCallback
 import android.os.IInterface
 import android.util.Log
 import com.android.bluetooth.Util.Transport
@@ -110,11 +111,13 @@ class ContextMap<C : IInterface> {
         appName: String,
         uuid: UUID,
         callback: C,
+        leConnectionCallback: ILeConnectionCallback,
         transport: Int,
         tag: String?,
     ): ContextApp<C> =
         synchronized(appsLock) {
-            val app = ContextApp(appUid, appName, uuid, callback, transport, tag)
+            val app =
+                ContextApp(appUid, appName, uuid, callback, leConnectionCallback, transport, tag)
             apps.add(app)
             recordRegisterApp(app)
             return app
@@ -180,6 +183,11 @@ class ContextMap<C : IInterface> {
     fun getByCallbackId(callbackId: C) =
         findBy("callbackId=$callbackId") { it.callback.asBinder() == callbackId.asBinder() }
 
+    fun getByLeCallbackId(leCallbackId: ILeConnectionCallback) =
+        findBy("leCallbackId=$leCallbackId") {
+            it.leConnectionCallback.asBinder() == leCallbackId.asBinder()
+        }
+
     fun getByUuid(uuid: UUID) = findBy("UUID=$uuid") { it.uuid == uuid }
 
     private fun findBy(criteria: String, predicate: (ContextApp<C>) -> Boolean): ContextApp<C>? =
@@ -202,6 +210,15 @@ class ContextMap<C : IInterface> {
             connection = connections.firstOrNull { it.connId == connId } ?: return null
         }
         return getById(connection.appId)
+    }
+
+    fun getAppAndDeviceByConnId(connId: Int): Pair<ContextApp<C>, BluetoothDevice>? {
+        val connection: Connection
+        synchronized(connectionsLock) {
+            connection = connections.firstOrNull { it.connId == connId } ?: return null
+        }
+        val app = getById(connection.appId) ?: return null
+        return Pair(app, connection.device)
     }
 
     /**

@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothGattCallback
+import android.bluetooth.ILeConnectionCallback
 import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.Context
@@ -90,7 +91,9 @@ class GattServiceTest(flags: FlagsWrapper) {
 
     @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var gattCallback: IBluetoothGattCallback
+    @Mock private lateinit var leConnectionCallback: ILeConnectionCallback
     @Mock private lateinit var gattCallback2: IBluetoothGattCallback
+    @Mock private lateinit var leConnectionCallback2: ILeConnectionCallback
     @Mock private lateinit var clientMap: ContextMap<IBluetoothGattCallback>
     @Mock private lateinit var reliableQueue: MutableSet<BluetoothDevice>
     @Mock private lateinit var nativeInterface: GattNativeInterface
@@ -130,8 +133,10 @@ class GattServiceTest(flags: FlagsWrapper) {
         doReturn(CLIENT_CONN_LIST).whenever(clientMap).getConnectionsByDevice(CLIENT_IF, device)
         val clientApp = mock<ContextApp<IBluetoothGattCallback>>()
         doReturn(gattCallback).whenever(clientApp).callback
+        doReturn(leConnectionCallback).whenever(clientApp).leConnectionCallback
         doReturn(CLIENT_IF).whenever(clientApp).id
         doReturn(clientApp).whenever(clientMap).getByCallbackId(gattCallback)
+        doReturn(clientApp).whenever(clientMap).getByLeCallbackId(leConnectionCallback)
         doReturn(clientApp).whenever(clientMap).getById(CLIENT_IF)
         doReturn(clientApp, null as Array<Any>?)
             .whenever(clientMap)
@@ -139,8 +144,10 @@ class GattServiceTest(flags: FlagsWrapper) {
 
         val clientApp2 = mock<ContextApp<IBluetoothGattCallback>>()
         doReturn(gattCallback2).whenever(clientApp2).callback
+        doReturn(leConnectionCallback2).whenever(clientApp2).leConnectionCallback
         doReturn(CLIENT_IF2).whenever(clientApp2).id
         doReturn(clientApp2).whenever(clientMap).getByCallbackId(gattCallback2)
+        doReturn(clientApp2).whenever(clientMap).getByLeCallbackId(leConnectionCallback2)
         doReturn(clientApp2).whenever(clientMap).getById(CLIENT_IF2)
 
         doReturn(context.packageManager).whenever(adapterService).packageManager
@@ -212,7 +219,7 @@ class GattServiceTest(flags: FlagsWrapper) {
         val eattSupport = true
         val transport = BluetoothDevice.TRANSPORT_LE
 
-        service.registerClient(callback, eattSupport, transport, source)
+        service.registerClient(callback, leConnectionCallback, eattSupport, transport, source)
         verify(nativeInterface)
             .gattClientRegisterApp(any<UUID>(), eq(context.packageName), eq(eattSupport))
     }
@@ -226,8 +233,9 @@ class GattServiceTest(flags: FlagsWrapper) {
         val eattSupport = true
         val transport = BluetoothDevice.TRANSPORT_LE
 
-        service.registerClient(callback, eattSupport, transport, source)
-        verify(clientMap, never()).add(any<Int>(), any(), any(), any(), any<Int>(), any<String>())
+        service.registerClient(callback, leConnectionCallback, eattSupport, transport, source)
+        verify(clientMap, never())
+            .add(any<Int>(), any(), any(), any(), any(), any<Int>(), any<String>())
         verify(nativeInterface, never()).gattClientRegisterApp(any<UUID>(), any(), any<Boolean>())
     }
 

@@ -345,80 +345,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
         }
 
-        /** The PHY for a connection was updated */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onPhyUpdate(BluetoothDevice device, int txPhy, int rxPhy, int status) {
-            Log.d(TAG, "onPhyUpdate(): device=" + device + ", txPHy=" + txPhy + ", rxPHy=" + rxPhy);
-
-            Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onPhyUpdate(device, txPhy, rxPhy, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onPhyUpdate(): Unhandled exception: " + ex);
-            }
-        }
-
-        /** The PHY for a connection was read */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onPhyRead(BluetoothDevice device, int txPhy, int rxPhy, int status) {
-            Log.d(TAG, "onPhyUpdate(): device=" + device + ", txPHy=" + txPhy + ", rxPHy=" + rxPhy);
-
-            Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onPhyRead(device, txPhy, rxPhy, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onPhyUpdate(): Unhandled exception: " + ex);
-            }
-        }
-
-        /** Callback invoked when the given connection is updated */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onConnectionUpdated(
-                BluetoothDevice device, int interval, int latency, int timeout, int status) {
-            Log.d(
-                    TAG,
-                    ("onConnectionUpdated(): device=" + device)
-                            + (" interval=" + interval)
-                            + (" latency=" + latency)
-                            + (" timeout=" + timeout)
-                            + (" status=" + status));
-
-            Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onConnectionUpdated(
-                                        device, interval, latency, timeout, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onConnectionUpdated(): Unhandled exception: " + ex);
-            }
-        }
-
-        /** Callback invoked when the given connection's subrating is changed */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onSubrateChange(BluetoothDevice device, int subrateMode, int status) {
-            Log.d(
-                    TAG,
-                    ("onSubrateChange(): device=" + device)
-                            + (", subrateMode=" + subrateMode)
-                            + (", status=" + status));
-
-            Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(() -> mCallback.onSubrateChange(device, subrateMode, status));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onSubrateChange(): Unhandled exception: " + ex);
-            }
-        }
-
         /** Callback indicating whether GATT characteristics offload has been added. */
         @Hide
         @RequiresNoPermission
@@ -460,6 +386,97 @@ public final class BluetoothGattServer implements BluetoothProfile {
             } catch (RuntimeException ex) { // TODO b/507947603 - remove
                 Log.w(TAG, "onCharacteristicsUnoffloaded(): Unhandled exception: " + ex);
             }
+        }
+    }
+
+    private final ILeConnectionCallback mLeConnectionCallback = new LeConnectionCallback();
+
+    private class LeConnectionCallback extends ILeConnectionCallback.Stub {
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onPhyUpdate(BluetoothDevice device, int txPhy, int rxPhy, int status) {
+            Log.d(
+                    TAG,
+                    ("onPhyUpdate(): device=" + device)
+                            + (", txPhy=" + txPhy)
+                            + (", rxPhy=" + rxPhy)
+                            + (", status=" + status));
+
+            Attributable.setAttributionSource(device, mAttributionSource);
+            try {
+                executeFromBinder(() -> mCallback.onPhyUpdate(device, txPhy, rxPhy, status));
+            } catch (RuntimeException ex) { // TODO b/507947603 - remove
+                Log.w(TAG, "onPhyUpdate(): Unhandled exception: " + ex);
+            }
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onPhyRead(BluetoothDevice device, int txPhy, int rxPhy, int status) {
+            Log.d(
+                    TAG,
+                    ("onPhyRead(): device=" + device)
+                            + (", txPhy=" + txPhy)
+                            + (", rxPhy=" + rxPhy)
+                            + (", status=" + status));
+
+            Attributable.setAttributionSource(device, mAttributionSource);
+            try {
+                executeFromBinder(() -> mCallback.onPhyRead(device, txPhy, rxPhy, status));
+            } catch (RuntimeException ex) { // TODO b/507947603 - remove
+                Log.w(TAG, "onPhyRead(): Unhandled exception: " + ex);
+            }
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onConnectionUpdated(
+                BluetoothDevice device, int interval, int latency, int timeout, int status) {
+            Log.d(
+                    TAG,
+                    ("onConnectionUpdated(): device=" + device)
+                            + (" interval=" + interval)
+                            + (" latency=" + latency)
+                            + (" timeout=" + timeout)
+                            + (" status=" + status));
+
+            Attributable.setAttributionSource(device, mAttributionSource);
+            try {
+                executeFromBinder(
+                        () ->
+                                mCallback.onConnectionUpdated(
+                                        device, interval, latency, timeout, status));
+            } catch (RuntimeException ex) { // TODO b/507947603 - remove
+                Log.w(TAG, "onConnectionUpdated(): Unhandled exception: " + ex);
+            }
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onSubrateChange(BluetoothDevice device, int subrateMode, int status) {
+            Log.d(
+                    TAG,
+                    ("onSubrateChange(): device=" + device)
+                            + (", subrateMode=" + subrateMode)
+                            + (", status=" + status));
+
+            Attributable.setAttributionSource(device, mAttributionSource);
+            try {
+                executeFromBinder(() -> mCallback.onSubrateChange(device, subrateMode, status));
+            } catch (RuntimeException ex) { // TODO b/507947603 - remove
+                Log.w(TAG, "onSubrateChange(): Unhandled exception: " + ex);
+            }
+        }
+
+        @Hide
+        @Override
+        @RequiresNoPermission
+        public void onReadRemoteRssi(BluetoothDevice device, int rssi, int status) {
+            // Not supported on server role
         }
     }
 
@@ -589,7 +606,11 @@ public final class BluetoothGattServer implements BluetoothProfile {
             mCallback = callback;
             try {
                 mService.registerServer(
-                        mBluetoothGattServerCallback, eattSupport, mTransport, mAttributionSource);
+                        mBluetoothGattServerCallback,
+                        mLeConnectionCallback,
+                        eattSupport,
+                        mTransport,
+                        mAttributionSource);
             } catch (RemoteException e) {
                 Log.e(TAG, "", e);
                 mCallback = null;
@@ -724,13 +745,8 @@ public final class BluetoothGattServer implements BluetoothProfile {
             @BluetoothDevice.PhyMask int rxPhy,
             int phyOptions) {
         try {
-            mService.serverSetPreferredPhy(
-                    mBluetoothGattServerCallback,
-                    device,
-                    txPhy,
-                    rxPhy,
-                    phyOptions,
-                    mAttributionSource);
+            mService.setPreferredPhy(
+                    mLeConnectionCallback, device, txPhy, rxPhy, phyOptions, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
         }
@@ -746,7 +762,7 @@ public final class BluetoothGattServer implements BluetoothProfile {
     @RequiresPermission(BLUETOOTH_CONNECT)
     public void readPhy(BluetoothDevice device) {
         try {
-            mService.serverReadPhy(mBluetoothGattServerCallback, device, mAttributionSource);
+            mService.readPhy(mLeConnectionCallback, device, mAttributionSource);
         } catch (RemoteException e) {
             Log.e(TAG, "", e);
         }

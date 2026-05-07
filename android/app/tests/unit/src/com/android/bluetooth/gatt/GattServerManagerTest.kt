@@ -24,6 +24,7 @@ import android.bluetooth.BluetoothGatt.GATT_FAILURE
 import android.bluetooth.BluetoothGatt.GATT_SUCCESS
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.IBluetoothGattServerCallback
+import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.os.IBinder
 import android.platform.test.flag.junit.SetFlagsRule
@@ -59,6 +60,7 @@ class GattServerManagerTest {
     @Mock private lateinit var source: AttributionSource
     @Mock private lateinit var gattServerCallback: IBluetoothGattServerCallback
     @Mock private lateinit var gattServerCallback2: IBluetoothGattServerCallback
+    @Mock private lateinit var leConnectionCallback: ILeConnectionCallback
     @Mock private lateinit var nativeInterface: GattNativeInterface
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var service: GattService
@@ -739,7 +741,7 @@ class GattServerManagerTest {
         callback: IBluetoothGattServerCallback,
         onRegistered: Boolean = false,
     ): ContextApp<IBluetoothGattServerCallback> {
-        serverManager.registerServer(callback, true, transport, source)
+        serverManager.registerServer(callback, leConnectionCallback, true, transport, source)
         val serverApp = serverManager.serverMap.getByCallbackId(callback)
         assertThat(serverApp).isNotNull()
         assertThat(serverApp!!.id).isEqualTo(0)

@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.IBluetoothGattCallback
 import android.bluetooth.IBluetoothGattServerCallback
+import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.location.LocationManager
 import android.os.Binder
@@ -73,6 +74,9 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
     @Mock private lateinit var clientMap: ContextMap<IBluetoothGattCallback>
     @Mock private lateinit var serverMap: ContextMap<IBluetoothGattServerCallback>
     @Mock private lateinit var serverCallback: IBluetoothGattServerCallback
+    @Mock private lateinit var leConnectionCallback: ILeConnectionCallback
+    @Mock private lateinit var leConnectionCallback2: ILeConnectionCallback
+    @Mock private lateinit var serverLeConnectionCallback: ILeConnectionCallback
     @Mock private lateinit var nativeInterface: GattNativeInterface
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var gattService: GattService
@@ -101,21 +105,27 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         doReturn(CLIENT_CONN_LIST).whenever(clientMap).getConnectionsByDevice(CLIENT_IF, device)
         val clientApp = mock<ContextApp<IBluetoothGattCallback>>()
         doReturn(gattCallback).whenever(clientApp).callback
+        doReturn(leConnectionCallback).whenever(clientApp).leConnectionCallback
         doReturn(CLIENT_IF).whenever(clientApp).id
         doReturn(clientApp).whenever(clientMap).getByCallbackId(gattCallback)
+        doReturn(clientApp).whenever(clientMap).getByLeCallbackId(leConnectionCallback)
         doReturn(clientApp).whenever(clientMap).getById(CLIENT_IF)
 
         val clientApp2 = mock<ContextApp<IBluetoothGattCallback>>()
         doReturn(gattCallback2).whenever(clientApp2).callback
+        doReturn(leConnectionCallback2).whenever(clientApp2).leConnectionCallback
         doReturn(CLIENT_IF2).whenever(clientApp2).id
         doReturn(clientApp2).whenever(clientMap).getByCallbackId(gattCallback2)
+        doReturn(clientApp2).whenever(clientMap).getByLeCallbackId(leConnectionCallback2)
         doReturn(clientApp2).whenever(clientMap).getById(CLIENT_IF2)
 
         doReturn(SERVER_CONN_LIST).whenever(serverMap).getConnectionsByDevice(SERVER_IF, device)
         val serverApp = mock<ContextApp<IBluetoothGattServerCallback>>()
         doReturn(serverCallback).whenever(serverApp).callback
+        doReturn(serverLeConnectionCallback).whenever(serverApp).leConnectionCallback
         doReturn(SERVER_IF).whenever(serverApp).id
         doReturn(serverApp).whenever(serverMap).getByCallbackId(serverCallback)
+        doReturn(serverApp).whenever(serverMap).getByLeCallbackId(serverLeConnectionCallback)
         doReturn(serverApp).whenever(serverMap).getById(SERVER_IF)
 
         adapterService.mockBluetoothManager()
@@ -141,7 +151,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         val inOrder = inOrder(nativeInterface)
 
         for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
-            manager.subrateModeRequest(gattCallback, device, subrateMode)
+            manager.subrateModeRequest(leConnectionCallback, device, subrateMode)
 
             // With no cached latency, latency for SUBRATE_MODE_OFF is 0.
             // For other modes, latency is hardcoded to 0.
@@ -166,7 +176,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         val inOrder = inOrder(nativeInterface)
 
         for (subrateMode in BluetoothGatt.SUBRATE_MODE_OFF..BluetoothGatt.SUBRATE_MODE_HIGH) {
-            manager.subrateModeRequest(gattCallback, device, subrateMode)
+            manager.subrateModeRequest(leConnectionCallback, device, subrateMode)
 
             inOrder
                 .verify(nativeInterface)
@@ -195,7 +205,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
             status,
         )
 
-        manager.subrateModeRequest(gattCallback, device, BluetoothGatt.SUBRATE_MODE_HIGH)
+        manager.subrateModeRequest(leConnectionCallback, device, BluetoothGatt.SUBRATE_MODE_HIGH)
         if (Flags.leSubrateManager()) {
             inOrder
                 .verify(nativeInterface)
@@ -214,7 +224,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
                 )
         }
 
-        manager.subrateModeRequest(gattCallback, device, BluetoothGatt.SUBRATE_MODE_OFF)
+        manager.subrateModeRequest(leConnectionCallback, device, BluetoothGatt.SUBRATE_MODE_OFF)
         if (Flags.leSubrateManager()) {
             inOrder
                 .verify(nativeInterface)
@@ -237,13 +247,13 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
     @Test
     fun clientConnectionParameterUpdate() {
         var connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_HIGH
-        manager.connectionParameterUpdate(gattCallback, device, connectionPriority)
+        manager.connectionParameterUpdate(leConnectionCallback, device, connectionPriority)
 
         connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER
-        manager.connectionParameterUpdate(gattCallback, device, connectionPriority)
+        manager.connectionParameterUpdate(leConnectionCallback, device, connectionPriority)
 
         connectionPriority = BluetoothGatt.CONNECTION_PRIORITY_BALANCED
-        manager.connectionParameterUpdate(gattCallback, device, connectionPriority)
+        manager.connectionParameterUpdate(leConnectionCallback, device, connectionPriority)
 
         verify(nativeInterface, times(3))
             .connectionParameterUpdate(
@@ -260,7 +270,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
 
     @Test
     fun clientReadRemoteRssi_entryIsEmpty() {
-        manager.readRemoteRssi(gattCallback, device)
+        manager.readRemoteRssi(leConnectionCallback, device)
 
         verify(nativeInterface).readRemoteRssi(CLIENT_IF, device)
     }
@@ -272,9 +282,9 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
 
         // 25ms is less than the default throttle ms of 75ms
         timeProvider.advanceTime(Duration.ofMillis(25))
-        manager.readRemoteRssi(gattCallback, device)
+        manager.readRemoteRssi(leConnectionCallback, device)
 
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
+        verify(leConnectionCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
         verify(nativeInterface, never()).readRemoteRssi(CLIENT_IF, device)
     }
 
@@ -285,7 +295,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
 
         // 100ms is more than the default throttle ms of 75ms
         timeProvider.advanceTime(Duration.ofMillis(100))
-        manager.readRemoteRssi(gattCallback, device)
+        manager.readRemoteRssi(leConnectionCallback, device)
 
         verify(nativeInterface).readRemoteRssi(CLIENT_IF, device)
     }
@@ -299,22 +309,23 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         manager.onReadRemoteRssi(CLIENT_IF, device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
 
         assertThat(manager.rssiCache[device.address]!!.rssi).isEqualTo(TEST_RSSI)
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
+        verify(leConnectionCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
     }
 
     @Test
     @EnableFlags(Flags.FLAG_SUPPORT_MULTIPLE_READ_RSSI)
     fun twoClientsReadRemoteRssi() {
-        manager.readRemoteRssi(gattCallback, device)
-        manager.readRemoteRssi(gattCallback2, device)
+        manager.readRemoteRssi(leConnectionCallback, device)
+        manager.readRemoteRssi(leConnectionCallback2, device)
 
         verify(nativeInterface).readRemoteRssi(CLIENT_IF, device)
         verify(nativeInterface, never()).readRemoteRssi(CLIENT_IF2, device)
         manager.onReadRemoteRssi(CLIENT_IF, device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
 
         assertThat(manager.rssiCache[device.address]!!.rssi).isEqualTo(TEST_RSSI)
-        verify(gattCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
-        verify(gattCallback2).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
+        verify(leConnectionCallback).onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
+        verify(leConnectionCallback2)
+            .onReadRemoteRssi(device, TEST_RSSI, BluetoothGatt.GATT_SUCCESS)
     }
 
     @Test
@@ -327,7 +338,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         val maxConnectionEventLen = 8
 
         manager.leConnectionUpdate(
-            gattCallback,
+            leConnectionCallback,
             device,
             minInterval,
             maxInterval,
@@ -352,7 +363,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
 
     @Test
     fun clientReadPhy() {
-        manager.clientReadPhy(gattCallback, device)
+        manager.readPhy(leConnectionCallback, device)
         verify(nativeInterface).readPhy(CLIENT_IF, device)
     }
 
@@ -362,13 +373,13 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         val rxPhy = 1
         val phyOptions = 3
 
-        manager.clientSetPreferredPhy(gattCallback, device, txPhy, rxPhy, phyOptions)
+        manager.setPreferredPhy(leConnectionCallback, device, txPhy, rxPhy, phyOptions)
         verify(nativeInterface).setPreferredPhy(CLIENT_IF, device, txPhy, rxPhy, phyOptions)
     }
 
     @Test
     fun serverReadPhy() {
-        manager.serverReadPhy(serverCallback, device)
+        manager.readPhy(serverLeConnectionCallback, device)
         verify(nativeInterface).readPhy(SERVER_IF, device)
     }
 
@@ -378,7 +389,7 @@ class LeConnectionManagerTest(flags: FlagsWrapper) {
         val rxPhy = 1
         val phyOptions = 3
 
-        manager.serverSetPreferredPhy(serverCallback, device, txPhy, rxPhy, phyOptions)
+        manager.setPreferredPhy(serverLeConnectionCallback, device, txPhy, rxPhy, phyOptions)
         verify(nativeInterface).setPreferredPhy(SERVER_IF, device, txPhy, rxPhy, phyOptions)
     }
 

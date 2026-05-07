@@ -40,10 +40,5 @@ oneway interface IBluetoothGattServerCallback {
     void onExecuteWrite(in BluetoothDevice device, in int transId, in boolean execWrite);
     void onNotificationSent(in BluetoothDevice device, in int status);
     void onMtuChanged(in BluetoothDevice device, in int mtu);
-    void onPhyUpdate(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
-    void onPhyRead(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
-    void onConnectionUpdated(in BluetoothDevice device, in int interval, in int latency,
-                             in int timeout, in int status);
-    void onSubrateChange(in BluetoothDevice device, in int subrateMode, in int status);
     void onCharacteristicsUnoffloaded(in BluetoothDevice device, in int sessionId, in int status);
 }

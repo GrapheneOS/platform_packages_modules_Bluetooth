@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.GattOffloadSession
 import android.bluetooth.IBluetoothGattCallback
 import android.bluetooth.IBluetoothGattServerCallback
+import android.bluetooth.ILeConnectionCallback
 import android.content.AttributionSource
 import android.content.pm.PackageManager
 import android.os.Binder
@@ -417,6 +418,7 @@ class GattServerManager(
 
     fun registerServer(
         callback: IBluetoothGattServerCallback,
+        leConnectionCallback: ILeConnectionCallback,
         eattSupport: Boolean,
         transport: Int,
         source: AttributionSource,
@@ -436,7 +438,7 @@ class GattServerManager(
         Log.d(TAG, "registerServer(): UUID=$uuid, name=$name, ${Transport(transport)}")
         val uid = if (Flags.gattThread()) source.uid else Binder.getCallingUid()
         val appName = adapterService.appNameOrUnknown(uid)
-        serverMap.add(uid, appName, uuid, callback, transport, tag)
+        serverMap.add(uid, appName, uuid, callback, leConnectionCallback, transport, tag)
         nativeInterface.gattServerRegisterApp(uuid, name, eattSupport)
     }
 
