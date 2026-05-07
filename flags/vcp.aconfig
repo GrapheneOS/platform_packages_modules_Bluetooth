@@ -20,3 +20,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "vcp_use_stream_assistant"
+    namespace: "bluetooth"
+    description: "Route AudioManager.MODE_ASSISTANT_CONVERSATION to AudioManager.STREAM_ASSISTANT"
+    bug: "510657317"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
