@@ -1159,12 +1159,10 @@ public class BluetoothInCallService extends InCallService {
                 heldCall.unhold();
                 return true;
             } else if (!mCallInfo.isNullCall(activeCall)) {
-                if (Flags.holdConferenceCallFromRemote()) {
-                    BluetoothCall conferenceCall = getBluetoothCallById(activeCall.getParentId());
-                    if (!mCallInfo.isNullCall(conferenceCall)) {
-                        Log.i(TAG, "Hold conference call");
-                        activeCall = conferenceCall;
-                    }
+                BluetoothCall conferenceCall = getBluetoothCallById(activeCall.getParentId());
+                if (!mCallInfo.isNullCall(conferenceCall)) {
+                    Log.i(TAG, "Hold conference call");
+                    activeCall = conferenceCall;
                 }
                 if (activeCall.can(Connection.CAPABILITY_HOLD)) {
                     activeCall.hold();
