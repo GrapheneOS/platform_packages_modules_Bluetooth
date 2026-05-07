@@ -572,8 +572,7 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
               connection_handle, cs_requester_trackers_[connection_handle].used_config_id,
               cs_requester_trackers_[connection_handle].remote_num_antennas_supported_,
               cs_requester_trackers_[connection_handle].remote_max_antenna_paths_supported_);
-    } else if (com_android_bluetooth_flags_channel_sounding_26q1_fix() &&
-               cs_requester_trackers_[connection_handle].local_hci_role == hci::Role::CENTRAL) {
+    } else if (cs_requester_trackers_[connection_handle].local_hci_role == hci::Role::CENTRAL) {
       cs_requester_trackers_[connection_handle].state = CsTrackerState::WAIT_FOR_SECURITY_ENABLED;
       send_le_cs_security_enable(connection_handle, true);
     } else {
@@ -967,50 +966,9 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
    * to check for less capable configurations if a more capable one isn't supported
    * by the available antennas.
    */
-  uint8_t get_tone_antenna_config_selection(uint8_t remote_num_antennas_supported,
-                                            uint8_t max_antenna_paths_supported) {
-    if (com_android_bluetooth_flags_channel_sounding_26q1_fix()) {
-      return cs_tone_antenna_config_mapping_table_[num_antennas_supported_ - 1]
-                                                  [remote_num_antennas_supported - 1];
-    }
-    switch (max_antenna_paths_supported) {
-      case 4:
-        // Check for 4-path configurations first.
-        if (num_antennas_supported_ >= 2 && remote_num_antennas_supported >= 2) {
-          // Prefer the symmetric 2x2 configuration if both devices have at least 2 antennas.
-          return 7;  // ACI 7: 2x2 configuration
-        } else if (num_antennas_supported_ >= 4) {
-          // Check for 4x1 if the local device has 4+ antennas.
-          return 3;  // ACI 3: 4x1 configuration
-        } else if (remote_num_antennas_supported >= 4) {
-          // Check for 1x4 if the remote device has 4+ antennas.
-          return 6;  // ACI 6: 1x4 configuration
-        }
-        // If no 4-path configuration is possible with the available antennas,
-        // fall through to check for 3-path configurations.
-        ABSL_FALLTHROUGH_INTENDED;
-      case 3:
-        // Check for 3-path configurations.
-        if (num_antennas_supported_ >= 3) {
-          return 2;  // ACI 2: 3x1 configuration
-        } else if (remote_num_antennas_supported >= 3) {
-          return 5;  // ACI 5: 1x3 configuration
-        }
-        // Fall through to check for 2-path configurations.
-        ABSL_FALLTHROUGH_INTENDED;
-      case 2:
-        // Check for 2-path configurations.
-        if (num_antennas_supported_ >= 2) {
-          return 1;  // ACI 1: 2x1 configuration
-        } else if (remote_num_antennas_supported >= 2) {
-          return 4;  // ACI 4: 1x2 configuration
-        }
-        // Fall through to the default 1-path configuration.
-        ABSL_FALLTHROUGH_INTENDED;
-      default:
-        // This is the baseline 1-path configuration (1x1).
-        return 0;  // ACI 0: 1x1 configuration
-    }
+  uint8_t get_tone_antenna_config_selection(uint8_t remote_num_antennas_supported) {
+    return cs_tone_antenna_config_mapping_table_[num_antennas_supported_ - 1]
+                                                [remote_num_antennas_supported - 1];
   }
 
   void send_le_cs_set_procedure_parameters(uint16_t connection_handle, uint8_t config_id,
@@ -1018,8 +976,8 @@ struct DistanceMeasurementManagerImpl::impl : bluetooth::hal::RangingHalCallback
                                            uint8_t remote_max_antenna_paths_supported) {
     uint8_t max_antenna_paths_supported =
             std::min(local_max_antenna_paths_supported_, remote_max_antenna_paths_supported);
-    uint8_t tone_antenna_config_selection = get_tone_antenna_config_selection(
-            remote_num_antennas_supported, max_antenna_paths_supported);
+    uint8_t tone_antenna_config_selection =
+            get_tone_antenna_config_selection(remote_num_antennas_supported);
     uint8_t preferred_peer_antenna_value =
             cs_preferred_peer_antenna_mapping_table_[tone_antenna_config_selection];
     log::info(

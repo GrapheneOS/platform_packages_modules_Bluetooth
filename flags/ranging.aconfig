@@ -2,16 +2,6 @@ package: "com.android.bluetooth.flags"
 container: "com.android.bt"
 
 flag {
-    name: "channel_sounding_26q1_fix"
-    namespace: "bluetooth"
-    description: "Fix issues found in UPF and vendor-reported issues"
-    bug: "445881045"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "include_power_and_rssi_in_distance_measurement_result"
     namespace: "bluetooth"
     is_exported: true
