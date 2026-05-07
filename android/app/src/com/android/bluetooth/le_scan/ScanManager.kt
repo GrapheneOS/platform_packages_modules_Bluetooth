@@ -879,12 +879,12 @@ constructor(
         }
     }
 
-    fun profileConnectionStateChanged(profile: Int, fromState: Int, toState: Int) {
-        val updatedConnectingState = updateCountersAndCheckForConnectingState(toState, fromState)
+    fun profileConnectionStateChanged(profile: Int, from: Int, to: Int) {
+        val updatedConnectingState = updateCountersAndCheckForConnectingState(from, to)
         Log.d(
             TAG,
             "PROFILE_CONNECTION_STATE_CHANGE: profile=${BluetoothProfile.getProfileName(profile)}" +
-                " prevState=$fromState state=$toState updatedConnectingState=$updatedConnectingState",
+                " prevState=$from state=$to updatedConnectingState=$updatedConnectingState",
         )
         if (updatedConnectingState) {
             if (!isConnecting) {
@@ -1641,14 +1641,14 @@ constructor(
         }
     }
 
-    private fun updateCountersAndCheckForConnectingState(state: Int, prevState: Int): Boolean {
-        when (prevState) {
+    private fun updateCountersAndCheckForConnectingState(from: Int, to: Int): Boolean {
+        when (from) {
             STATE_CONNECTING -> {
                 if (profilesConnecting > 0) {
                     profilesConnecting--
                 } else {
                     Log.e(TAG, "profilesConnecting $profilesConnecting")
-                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
+                    throw IllegalStateException("Invalid state transition, $from -> $to")
                 }
             }
             STATE_CONNECTED -> {
@@ -1656,7 +1656,7 @@ constructor(
                     profilesConnected--
                 } else {
                     Log.e(TAG, "profilesConnected $profilesConnected")
-                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
+                    throw IllegalStateException("Invalid state transition, $from -> $to")
                 }
             }
             STATE_DISCONNECTING -> {
@@ -1664,11 +1664,11 @@ constructor(
                     profilesDisconnecting--
                 } else {
                     Log.e(TAG, "profilesDisconnecting $profilesDisconnecting")
-                    throw IllegalStateException("Invalid state transition, $prevState -> $state")
+                    throw IllegalStateException("Invalid state transition, $from -> $to")
                 }
             }
         }
-        when (state) {
+        when (to) {
             STATE_CONNECTING -> profilesConnecting++
             STATE_CONNECTED -> profilesConnected++
             STATE_DISCONNECTING -> profilesDisconnecting++
