@@ -291,3 +291,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "retry_first_br_edr_pairing_in_ctkd"
+    namespace: "bluetooth"
+    description: "Retry first BR/EDR pairing in CTKD scenarios"
+    bug: "510898127"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
