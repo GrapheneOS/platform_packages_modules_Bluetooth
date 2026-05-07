@@ -160,6 +160,7 @@ public class HeadsetService extends ConnectableProfile {
             new AudioManagerAudioDeviceCallback();
 
     private final AudioManagerDeviceVolumeListener mAudioManagerDeviceVolumeListener;
+    @VisibleForTesting boolean mIsSingleVolumeDevice;
 
     @VisibleForTesting boolean mIsAptXSwbEnabled = false;
     @VisibleForTesting boolean mIsAptXSwbPmEnabled = false;
@@ -190,6 +191,15 @@ public class HeadsetService extends ConnectableProfile {
             ActiveDeviceManager activeDeviceManager,
             Looper looper) {
         super(BluetoothProfile.HEADSET, adapterService, storage);
+
+        // `mIsSingleVolumeDevice` needs to match `AudioSystem#isSingleVolume`
+        int resId = getResources().getIdentifier("config_single_volume", "bool", "android");
+        boolean forceSingleVolume = resId != 0 && getResources().getBoolean(resId);
+        boolean isTv =
+                getPackageManager()
+                        .hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
+        mIsSingleVolumeDevice = forceSingleVolume || isTv;
+
         var nativeCallback = new HeadsetNativeCallback(getAdapterService(), this);
         mNativeInterface =
                 requireNonNullElseGet(
@@ -265,10 +275,11 @@ public class HeadsetService extends ConnectableProfile {
                         AudioDeviceAttributes.ROLE_OUTPUT,
                         AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
                         device.getAddress());
+        int volStream =
+                isSingleVolumeDevice() ? AudioManager.STREAM_MUSIC : AudioManager.STREAM_VOICE_CALL;
         VolumeInfo volumeInfo =
-                new VolumeInfo.Builder(AudioManager.STREAM_VOICE_CALL)
-                        .setMaxVolumeIndex(
-                                audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL))
+                new VolumeInfo.Builder(volStream)
+                        .setMaxVolumeIndex(audioManager.getStreamMaxVolume(volStream))
                         .setMinVolumeIndex(0)
                         .build();
         VolumeInfo volumeInfoAssistant =
@@ -284,6 +295,10 @@ public class HeadsetService extends ConnectableProfile {
                         Arrays.asList(volumeInfo, volumeInfoAssistant),
                         mHandler::post,
                         mAudioManagerDeviceVolumeListener);
+    }
+
+    private boolean isSingleVolumeDevice() {
+        return Flags.absoluteVolumeSingleVolumeDevice() && mIsSingleVolumeDevice;
     }
 
     public static boolean isEnabled() {
@@ -496,6 +511,9 @@ public class HeadsetService extends ConnectableProfile {
                             int volStream = AudioManager.STREAM_BLUETOOTH_SCO;
                             if (android.media.audio.Flags.deprecateStreamBtSco()) {
                                 volStream = AudioManager.STREAM_VOICE_CALL;
+                            }
+                            if (isSingleVolumeDevice()) {
+                                volStream = AudioManager.STREAM_MUSIC;
                             }
                             Log.i(
                                     TAG,
@@ -2292,6 +2310,9 @@ public class HeadsetService extends ConnectableProfile {
             int vcVolStream = AudioManager.STREAM_BLUETOOTH_SCO;
             if (android.media.audio.Flags.deprecateStreamBtSco()) {
                 vcVolStream = AudioManager.STREAM_VOICE_CALL;
+            }
+            if (isSingleVolumeDevice()) {
+                vcVolStream = AudioManager.STREAM_MUSIC;
             }
             Log.i(
                     TAG,

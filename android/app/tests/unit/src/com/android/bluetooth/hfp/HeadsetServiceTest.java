@@ -73,6 +73,7 @@ import com.android.bluetooth.btservice.ActiveDeviceManager;
 import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.btservice.SilenceDeviceManager;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.storage.BluetoothStorageManager;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
@@ -1509,6 +1510,9 @@ public class HeadsetServiceTest {
                 mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         mHeadsetService.setActiveDevice(mCurrentDevice);
 
+        // Ensure we are NOT treated as a single volume device in this test
+        mHeadsetService.mIsSingleVolumeDevice = false;
+
         AudioDeviceAttributes attributes =
                 new AudioDeviceAttributes(
                         AudioDeviceAttributes.ROLE_OUTPUT,
@@ -1558,6 +1562,53 @@ public class HeadsetServiceTest {
                         mCurrentDevice.getAddress());
         VolumeInfo volumeInfo =
                 new VolumeInfo.Builder(AudioManager.STREAM_ASSISTANT)
+                        .setVolumeIndex(volumeIndex)
+                        .build();
+        ArgumentCaptor<AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener> callback =
+                ArgumentCaptor.forClass(
+                        AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener.class);
+        verify(mAudioDeviceVolumeManager)
+                .setDeviceAbsoluteMultiVolumeBehavior(any(), any(), any(), callback.capture());
+
+        callback.getValue().onAudioDeviceVolumeChanged(attributes, volumeInfo);
+        verify(mStateMachines.get(mCurrentDevice))
+                .sendMessage(eq(HeadsetStateMachine.SCO_VOLUME_CHANGED), eq(volumeIndex));
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        android.media.audio.Flags.FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT,
+        android.media.audio.Flags.FLAG_DEPRECATE_STREAM_BT_SCO,
+        Flags.FLAG_ABSOLUTE_VOLUME_SINGLE_VOLUME_DEVICE
+    })
+    public void testVolumeChange_singleVolumeDevice_sendsMessageToStateMachine() {
+        int volumeIndex = 7; // sample value used for testing volume change
+        doReturn(CONNECTION_POLICY_UNKNOWN)
+                .when(mAdapterService)
+                .getProfileConnectionPolicy(
+                        any(BluetoothDevice.class), eq(BluetoothProfile.HEADSET));
+        mCurrentDevice = getTestDevice(0);
+        assertThat(mHeadsetService.connect(mCurrentDevice)).isTrue();
+        doReturn(mCurrentDevice).when(mStateMachines.get(mCurrentDevice)).getDevice();
+        doReturn(STATE_CONNECTED).when(mStateMachines.get(mCurrentDevice)).getConnectionState();
+        doReturn(SystemClock.uptimeMillis())
+                .when(mStateMachines.get(mCurrentDevice))
+                .getConnectingTimestampMs();
+        assertThat(mHeadsetService.getConnectedDevices()).containsExactly(mCurrentDevice);
+        mHeadsetService.onConnectionStateChangedFromStateMachine(
+                mCurrentDevice, STATE_DISCONNECTED, STATE_CONNECTED);
+        mHeadsetService.setActiveDevice(mCurrentDevice);
+
+        // Enable single volume device mode
+        mHeadsetService.mIsSingleVolumeDevice = true;
+
+        AudioDeviceAttributes attributes =
+                new AudioDeviceAttributes(
+                        AudioDeviceAttributes.ROLE_OUTPUT,
+                        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                        mCurrentDevice.getAddress());
+        VolumeInfo volumeInfo =
+                new VolumeInfo.Builder(AudioManager.STREAM_MUSIC)
                         .setVolumeIndex(volumeIndex)
                         .build();
         ArgumentCaptor<AudioDeviceVolumeManager.OnAudioDeviceVolumeChangedListener> callback =
