@@ -568,20 +568,21 @@ void BleScannerInterfaceImpl::OnPeriodicSyncStarted(
   }
 
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    if (periodic_sync_reg_id_to_client_map_.count(reg_id)) {
-      uint8_t app_id = periodic_sync_reg_id_to_client_map_[reg_id];
-      periodic_sync_reg_id_to_client_map_.erase(reg_id);
+    auto it = periodic_sync_reg_id_to_client_map_.find(reg_id);
+    if (it != periodic_sync_reg_id_to_client_map_.end()) {
+      uint8_t app_id = it->second;
+      periodic_sync_reg_id_to_client_map_.erase(it);
 
       if (status == 0) {  // Success
         periodic_sync_handle_to_client_map_[sync_handle] = app_id;
       }
 
-      if (native_client_to_callbacks_map_.count(app_id)) {
-        do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncStarted,
-                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
-                                        reg_id, status, sync_handle, advertising_sid,
-                                        static_cast<int>(ble_addr_type), raw_address, phy,
-                                        interval));
+      auto callback_it = native_client_to_callbacks_map_.find(app_id);
+      if (callback_it != native_client_to_callbacks_map_.end()) {
+        do_in_jni_thread(base::BindOnce(
+                &ScanningCallbacks::OnPeriodicSyncStarted, base::Unretained(callback_it->second),
+                reg_id, status, sync_handle, advertising_sid, static_cast<int>(ble_addr_type),
+                raw_address, phy, interval));
       }
       return;
     }
@@ -598,11 +599,13 @@ void BleScannerInterfaceImpl::OnPeriodicSyncReport(uint16_t sync_handle, int8_t 
                                                    int8_t rssi, uint8_t status,
                                                    std::vector<uint8_t> data) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
-      if (native_client_to_callbacks_map_.count(app_id)) {
+    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+    if (it != periodic_sync_handle_to_client_map_.end()) {
+      uint8_t app_id = it->second;
+      auto callback_it = native_client_to_callbacks_map_.find(app_id);
+      if (callback_it != native_client_to_callbacks_map_.end()) {
         do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncReport,
-                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        base::Unretained(callback_it->second),
                                         sync_handle, tx_power, rssi, status, data));
       }
       return;
@@ -617,13 +620,15 @@ void BleScannerInterfaceImpl::OnPeriodicSyncReport(uint16_t sync_handle, int8_t 
 
 void BleScannerInterfaceImpl::OnPeriodicSyncLost(uint16_t sync_handle) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
-      periodic_sync_handle_to_client_map_.erase(sync_handle);
+    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+    if (it != periodic_sync_handle_to_client_map_.end()) {
+      uint8_t app_id = it->second;
+      periodic_sync_handle_to_client_map_.erase(it);
 
-      if (native_client_to_callbacks_map_.count(app_id)) {
+      auto callback_it = native_client_to_callbacks_map_.find(app_id);
+      if (callback_it != native_client_to_callbacks_map_.end()) {
         do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnPeriodicSyncLost,
-                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        base::Unretained(callback_it->second),
                                         sync_handle));
       }
       return;
@@ -662,11 +667,13 @@ void BleScannerInterfaceImpl::OnPeriodicSyncTransferred(int pa_source, uint8_t s
 
 void BleScannerInterfaceImpl::OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
   if (com_android_bluetooth_flags_support_native_pa_callback()) {
-    if (periodic_sync_handle_to_client_map_.count(sync_handle)) {
-      uint8_t app_id = periodic_sync_handle_to_client_map_[sync_handle];
-      if (native_client_to_callbacks_map_.count(app_id)) {
+    auto it = periodic_sync_handle_to_client_map_.find(sync_handle);
+    if (it != periodic_sync_handle_to_client_map_.end()) {
+      uint8_t app_id = it->second;
+      auto callback_it = native_client_to_callbacks_map_.find(app_id);
+      if (callback_it != native_client_to_callbacks_map_.end()) {
         do_in_jni_thread(base::BindOnce(&ScanningCallbacks::OnBigInfoReport,
-                                        base::Unretained(native_client_to_callbacks_map_[app_id]),
+                                        base::Unretained(callback_it->second),
                                         sync_handle, encrypted));
       }
       return;
