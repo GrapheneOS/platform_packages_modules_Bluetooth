@@ -83,9 +83,11 @@ void LeAudioDeviceGroup::AddNode(const std::shared_ptr<LeAudioDevice>& leAudioDe
 void LeAudioDeviceGroup::RemoveNode(const std::shared_ptr<LeAudioDevice>& leAudioDevice) {
   /* Group information cleaning in the device. */
   leAudioDevice->group_id_ = bluetooth::groups::kGroupUnknown;
-  for (auto ase : leAudioDevice->ases_) {
+  for (auto& ase : leAudioDevice->ases_) {
     ase.active = false;
     ase.cis_conn_hdl = kInvalidCisConnHandle;
+    ase.cis_state = CisState::IDLE;
+    ase.data_path_state = DataPathState::IDLE;
   }
 
   leAudioDevices_.erase(

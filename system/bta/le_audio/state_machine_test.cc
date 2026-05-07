@@ -2889,6 +2889,58 @@ TEST_F(StateMachineTest, testDeviceDisconnectedWhileCigCreated) {
   Mock::VerifyAndClearExpectations(mock_iso_manager_);
 }
 
+TEST_F(StateMachineTest, testRemoveDataPathByCisHandleInvalidHandle) {
+  const auto context_type = kContextTypeMedia;
+  const auto leaudio_group_id = 3;
+  const auto num_devices = 1;
+
+  // Prepare fake connected device in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // Set an ASE to CONFIGURED state but with INVALID CIS handle
+  auto& ase = leAudioDevice->ases_[0];
+  ase.data_path_state = types::DataPathState::CONFIGURED;
+  ase.cis_conn_hdl = bluetooth::le_audio::kInvalidCisConnHandle;
+
+  // Also set DSA state to CONFIGURED to test the edge case where both handles are 0xFFFF
+  leAudioDevice->SetDsaDataPathState(types::DataPathState::CONFIGURED);
+  // Note: DSA CIS handle defaults to 0xFFFF (LE_AUDIO_INVALID_CIS_HANDLE)
+
+  // Expect RemoveIsoDataPath to NOT be called
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(_, _)).Times(0);
+
+  // Trigger ACL disconnect which will call RemoveDataPathByCisHandle
+  InjectAclDisconnected_andWait(group, leAudioDevice);
+}
+
+TEST_F(StateMachineTest, testRemoveDataPathByCisHandleDsaValid) {
+  const auto context_type = kContextTypeMedia;
+  const auto leaudio_group_id = 3;
+  const auto num_devices = 1;
+
+  // Prepare fake connected device in a group
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  uint16_t dsa_cis_handle = 0x0060;
+  leAudioDevice->SetDsaDataPathState(types::DataPathState::CONFIGURED);
+  leAudioDevice->SetDsaCisHandle(dsa_cis_handle);
+
+  // Expect RemoveIsoDataPath to be called for DSA handle
+  EXPECT_CALL(*mock_iso_manager_, RemoveIsoDataPath(dsa_cis_handle, _)).Times(1);
+
+  // Simulate CIS disconnected event for the DSA handle
+  bluetooth::hci::iso_manager::cis_disconnected_evt evt = {
+          .reason = 0x13,  // remote user terminated
+          .cig_id = leaudio_group_id,
+          .cis_conn_hdl = dsa_cis_handle,
+  };
+
+  InjectHciNotifyCisDisconnected(group, leAudioDevice, evt);
+  SyncOnMainLoop();
+}
+
 TEST_F(StateMachineTest, testStreamCreationError) {
   /* Device is banded headphones with 1x snk + 0x src ase
    * (1xunidirectional CIS) with channel count 2 (for stereo

@@ -1535,7 +1535,8 @@ public:
                              ases_pair.source->data_path_state == DataPathState::CONFIGURING)) {
       value |= bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionOutput;
       set_ase_data_path(leAudioDevice->address_, ases_pair.source, DataPathState::REMOVING);
-    } else {
+    } else if (cis_conn_hdl != bluetooth::le_audio::kInvalidCisConnHandle &&
+               leAudioDevice->GetDsaCisHandle() == cis_conn_hdl) {
       if (leAudioDevice->GetDsaDataPathState() == DataPathState::CONFIGURED ||
           leAudioDevice->GetDsaDataPathState() == DataPathState::CONFIGURING) {
         value |= bluetooth::hci::iso_manager::kRemoveIsoDataPathDirectionOutput;
