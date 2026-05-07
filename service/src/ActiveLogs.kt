@@ -71,6 +71,7 @@ class ActiveLogs {
             timeSinceLastChanged = 0
         }
 
+        // TODO(b/507306898): Remove this metric once the data pipeline is validated
         BluetoothStatsLog.write_non_chained(
             BLUETOOTH_ENABLED_STATE_CHANGED,
             Binder.getCallingUid(),
@@ -81,6 +82,57 @@ class ActiveLogs {
             lastState,
             timeSinceLastChanged,
         )
+
+        val eventType =
+            when {
+                enable && isBle ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_ON
+                enable && !isBle ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_ON
+                !enable && isBle ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_OFF
+                else ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_OFF
+            }
+
+        val crossLayerState =
+            when (reason) {
+                ENABLE_DISABLE_REASON_AIRPLANE_MODE ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_AIRPLANE_MODE
+                ENABLE_DISABLE_REASON_APPLICATION_REQUEST ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_USER_REQUEST
+                ENABLE_DISABLE_REASON_AUTO_ON ->
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_AUTO_ON
+                ENABLE_DISABLE_REASON_CRASH ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_SYSTEM_CRASH
+                ENABLE_DISABLE_REASON_RESTARTED ->
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_RECOVERY
+                ENABLE_DISABLE_REASON_RESTORE_USER_SETTING ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_RESTORE_USER_SETTING
+                ENABLE_DISABLE_REASON_SATELLITE_MODE ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SOURCE_SATELLITE_MODE
+                else -> 0
+            }
+
+        if (crossLayerState != 0) {
+            BluetoothStatsLog.write(
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED,
+                eventType,
+                crossLayerState,
+                Binder.getCallingUid(),
+                0,
+                ByteArray(0),
+            )
+        }
     }
 
     fun dump(writer: PrintWriter) {
@@ -99,6 +151,78 @@ class ActiveLogs {
                     Column("PACKAGE") { it.packageName },
                 )
                 .indent("  ")
+        )
+    }
+
+    fun logStateChange(s: Int) {
+        val eventType =
+            when (s) {
+                android.bluetooth.State.BLE_TURNING_ON ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_ON
+                android.bluetooth.State.BLE_ON ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_ON
+                android.bluetooth.State.TURNING_ON ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_ON
+                android.bluetooth.State.ON ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_ON
+                android.bluetooth.State.TURNING_OFF ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_OFF
+                android.bluetooth.State.BLE_TURNING_OFF ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_OFF
+                android.bluetooth.State.OFF ->
+                    BluetoothStatsLog
+                        .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_BLE_TURNING_OFF
+                else -> {
+                    Log.e(TAG, "Invalid state for metrics: $s")
+                    return
+                }
+            }
+
+        val uid = android.os.Process.myUid()
+        val emptyByteArray = ByteArray(0)
+
+        // For TURNING_OFF, the SUCCESS state is reached when it enters BLE_TURNING_OFF
+        if (s == android.bluetooth.State.BLE_TURNING_OFF) {
+            BluetoothStatsLog.write(
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED,
+                BluetoothStatsLog
+                    .BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__EVENT_TYPE__ADAPTER_TURNING_OFF,
+                BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS,
+                uid,
+                0,
+                emptyByteArray,
+            )
+        }
+
+        val stateType =
+            when (s) {
+                android.bluetooth.State.BLE_TURNING_ON,
+                android.bluetooth.State.TURNING_ON,
+                android.bluetooth.State.TURNING_OFF,
+                android.bluetooth.State.BLE_TURNING_OFF ->
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__START
+                android.bluetooth.State.BLE_ON,
+                android.bluetooth.State.ON,
+                android.bluetooth.State.OFF ->
+                    BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED__STATE__SUCCESS
+                else -> {
+                    Log.e(TAG, "Invalid state for metrics: $s")
+                    return
+                }
+            }
+        BluetoothStatsLog.write(
+            BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVENT_REPORTED,
+            eventType,
+            stateType,
+            uid,
+            0,
+            emptyByteArray,
         )
     }
 

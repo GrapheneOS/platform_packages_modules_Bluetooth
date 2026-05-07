@@ -1642,6 +1642,7 @@ public class BluetoothManagerService {
         }
 
         mState.set(newState);
+        mActiveLogs.logStateChange(newState);
 
         broadcastIntentStateChange(ACTION_BLE_STATE_CHANGED, prevState, newState);
 
