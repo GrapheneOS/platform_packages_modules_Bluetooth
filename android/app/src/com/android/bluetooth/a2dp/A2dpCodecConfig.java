@@ -299,7 +299,10 @@ class A2dpCodecConfig {
         }
 
         try {
-            value = resources.getInteger(R.integer.a2dp_source_codec_priority_opus);
+            value =
+                    SystemProperties.getInt(
+                            "bluetooth.a2dp.source.opus_priority.config",
+                            resources.getInteger(R.integer.a2dp_source_codec_priority_opus));
         } catch (NotFoundException e) {
             value = BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
         }
