@@ -21,6 +21,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothLeBroadcastMetadata
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -104,7 +105,11 @@ constructor(
                                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 )
                             }
-                        context.startActivity(launchIntent)
+                        try {
+                            context.startActivity(launchIntent)
+                        } catch (e: ActivityNotFoundException) {
+                            Log.e(TAG, "ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS not found.", e)
+                        }
                     }
                     ACTION_NOTIFICATION_DISMISSED -> {
                         dismissCount++
