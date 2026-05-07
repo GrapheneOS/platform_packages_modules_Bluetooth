@@ -460,7 +460,9 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * <p>This API returns false in scenarios like the profile on the device is already connected or
      * Bluetooth is not turned on. When this API returns true, it is guaranteed that connection
      * state intent for the profile will be broadcasted with the state. Users can get the connection
-     * state of the profile from this intent.
+     * state of the profile from this intent. For applications targeting above {@link
+     * android.os.Build.VERSION_CODES#CINAMON_BUN} this API will always enforce
+     * BLUETOOTH_PRIVILEGED.
      *
      * @param device Remote Bluetooth Device
      * @return false on immediate error, true otherwise
@@ -469,11 +471,14 @@ public final class BluetoothHeadset implements BluetoothProfile {
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
+    @FlaggedApi(Flags.FLAG_ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET)
     @RequiresPermission(
             allOf = {
                 BLUETOOTH_CONNECT,
                 MODIFY_PHONE_STATE,
-            })
+                BLUETOOTH_PRIVILEGED,
+            },
+            conditional = true)
     public boolean connect(BluetoothDevice device) {
         if (DBG) log("connect(" + device + ")");
         final IBluetoothHeadset service = getService();
@@ -502,7 +507,9 @@ public final class BluetoothHeadset implements BluetoothProfile {
      * {@link #STATE_CONNECTED} to {@link #STATE_DISCONNECTED}. If the disconnect is initiated by
      * the host (local) device the state will transition from {@link #STATE_CONNECTED} to state
      * {@link #STATE_DISCONNECTING} to state {@link #STATE_DISCONNECTED}. The transition to {@link
-     * #STATE_DISCONNECTING} can be used to distinguish between the two scenarios.
+     * #STATE_DISCONNECTING} can be used to distinguish between the two scenarios. For applications
+     * targeting above {@link android.os.Build.VERSION_CODES#CINAMON_BUN} this API will always
+     * enforce BLUETOOTH_PRIVILEGED.
      *
      * @param device Remote Bluetooth Device
      * @return false on immediate error, true otherwise
@@ -511,7 +518,13 @@ public final class BluetoothHeadset implements BluetoothProfile {
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothConnectPermission
-    @RequiresPermission(BLUETOOTH_CONNECT)
+    @FlaggedApi(Flags.FLAG_ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET)
+    @RequiresPermission(
+            allOf = {
+                BLUETOOTH_CONNECT,
+                BLUETOOTH_PRIVILEGED,
+            },
+            conditional = true)
     public boolean disconnect(BluetoothDevice device) {
         if (DBG) log("disconnect(" + device + ")");
         final IBluetoothHeadset service = getService();

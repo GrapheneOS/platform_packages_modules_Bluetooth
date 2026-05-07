@@ -17,6 +17,7 @@
 package com.android.bluetooth;
 
 import android.compat.annotation.ChangeId;
+import android.compat.annotation.EnabledAfter;
 import android.compat.annotation.EnabledSince;
 
 /** All the {@link ChangeId} used for Bluetooth App. */
@@ -48,4 +49,13 @@ public class ChangeIds {
     @ChangeId
     @EnabledSince(targetSdkVersion = android.os.Build.VERSION_CODES.CINNAMON_BUN)
     public static final long DONOT_STEAL_AUDIO_ON_GATT_CONN = 455594702L;
+
+    /**
+     * Starting from the next release after {@link android.os.Build.VERSION_CODES#CINNAMON_BUN},
+     * {@link BluetoothHeadset#connect(BluetoothDevice)} and {@link
+     * BluetoothHeadset#disconnect(BluetoothDevice)} require the BLUETOOTH_PRIVILEGED permission.
+     */
+    @ChangeId
+    @EnabledAfter(targetSdkVersion = android.os.Build.VERSION_CODES.CINNAMON_BUN)
+    public static final long ENFORCE_BLUETOOTH_PRIVILEGED_FOR_HEADSET = 405018553L;
 }

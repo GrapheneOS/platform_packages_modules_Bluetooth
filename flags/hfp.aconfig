@@ -170,6 +170,7 @@ flag {
 flag {
     name: "enforce_bluetooth_privileged_for_headset"
     namespace: "bluetooth"
+    is_exported: true
     description: "Enforce BLUETOOTH_PRIVILEGED permission for BluetoothHeadset connect and disconnect APIs"
     bug: "510994718"
 }
