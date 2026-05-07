@@ -113,6 +113,8 @@ public class VolumeControlServiceTest {
     private static final int MEDIA_MAX_VOL = 25;
     private static final int CALL_MIN_VOL = 1;
     private static final int CALL_MAX_VOL = 8;
+    private static final int ASSISTANT_MIN_VOL = 2;
+    private static final int ASSISTANT_MAX_VOL = 10;
     private static final int GROUP_ID = 1;
     private static final int GROUP_ID_2 = 2;
     private static final int GROUP_ID_INVALID = -1;
@@ -163,6 +165,12 @@ public class VolumeControlServiceTest {
         doReturn(CALL_MAX_VOL)
                 .when(mAudioManager)
                 .getStreamMaxVolume(eq(AudioManager.STREAM_VOICE_CALL));
+        doReturn(ASSISTANT_MIN_VOL)
+                .when(mAudioManager)
+                .getStreamMinVolume(eq(AudioManager.STREAM_ASSISTANT));
+        doReturn(ASSISTANT_MAX_VOL)
+                .when(mAudioManager)
+                .getStreamMaxVolume(eq(AudioManager.STREAM_ASSISTANT));
         TestUtils.mockGetSystemService(mAdapterService, AudioManager.class, mAudioManager);
 
         mInOrder = inOrder(mAdapterService);
@@ -527,6 +535,7 @@ public class VolumeControlServiceTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_VCP_USE_STREAM_ASSISTANT)
     public void incomingAutonomousVolumeStateChange_isApplied() {
         // Make device Active now. This will trigger setting volume to AF
         doReturn(GROUP_ID).when(mLeAudioService).getActiveGroupId();
@@ -536,6 +545,9 @@ public class VolumeControlServiceTest {
 
         doReturn(AudioManager.MODE_NORMAL).when(mAudioManager).getMode();
         testVolumeCalculations(AudioManager.STREAM_MUSIC, MEDIA_MIN_VOL, MEDIA_MAX_VOL);
+
+        doReturn(AudioManager.MODE_ASSISTANT_CONVERSATION).when(mAudioManager).getMode();
+        testVolumeCalculations(AudioManager.STREAM_ASSISTANT, ASSISTANT_MIN_VOL, ASSISTANT_MAX_VOL);
     }
 
     @Test

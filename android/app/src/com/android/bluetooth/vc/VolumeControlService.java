@@ -1029,6 +1029,10 @@ public class VolumeControlService extends ConnectableProfile {
                     AudioManager.MODE_IN_CALL,
                     AudioManager.MODE_IN_COMMUNICATION ->
                     AudioManager.STREAM_VOICE_CALL;
+            case AudioManager.MODE_ASSISTANT_CONVERSATION ->
+                    Flags.vcpUseStreamAssistant()
+                            ? AudioManager.STREAM_ASSISTANT
+                            : AudioManager.STREAM_MUSIC;
             default -> AudioManager.STREAM_MUSIC;
         };
     }
