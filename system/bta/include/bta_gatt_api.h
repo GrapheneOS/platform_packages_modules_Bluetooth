@@ -96,18 +96,13 @@ struct tBTA_GATTC_CBACK {
                      const uint8_t* value, bool is_notify, uint16_t cid){nullptr};
   void (*p_exec_cb)(tCONN_ID conn_id, tGATT_STATUS status){nullptr};
   void (*p_srvc_chg_cb)(const RawAddress& remote_bda, tCONN_ID conn_id){nullptr};
-  void (*p_enc_cmpl_cb)(AppId app_id, const RawAddress& remote_bda){nullptr};
+  bluetooth::stack::tGATT_ENC_CMPL_CB* p_enc_cmpl_cb{nullptr};
   void (*p_cfg_mtu_cb)(tCONN_ID conn_id, tGATT_STATUS status, uint16_t mtu){nullptr};
-  void (*p_congest_cb)(tCONN_ID conn_id, bool congested){nullptr};
-  void (*p_phy_update_cb)(AppId app_id, tCONN_ID conn_id, uint8_t tx_phy, uint8_t rx_phy,
-                          tGATT_STATUS status){nullptr};
-  void (*p_conn_update_cb)(AppId app_id, tCONN_ID conn_id, uint16_t interval, uint16_t latency,
-                           uint16_t timeout, tGATT_STATUS status){nullptr};
-  void (*p_subrate_chg_cb)(AppId app_id, tCONN_ID conn_id, uint16_t subrate_factor,
-                           uint16_t latency, uint16_t cont_num, uint16_t timeout,
-                           tGATT_SUBRATE_MODE subrate_mode, tGATT_STATUS status){nullptr};
-  void (*p_characteristics_unoffloaded_cb)(tCONN_ID conn_id, uint32_t session_id,
-                                           tGATT_STATUS status){nullptr};
+  bluetooth::stack::tGATT_CONGESTION_CBACK* p_congest_cb{nullptr};
+  bluetooth::stack::tGATT_PHY_UPDATE_CB* p_phy_update_cb{nullptr};
+  bluetooth::stack::tGATT_CONN_UPDATE_CB* p_conn_update_cb{nullptr};
+  bluetooth::stack::tGATT_SUBRATE_CHG_CB* p_subrate_chg_cb{nullptr};
+  bluetooth::stack::tGATT_CHARACTERISTICS_UNOFFLOADED_CB* p_characteristics_unoffloaded_cb{nullptr};
 };
 
 #define BTA_GATTS_INVALID_APP 0xff
