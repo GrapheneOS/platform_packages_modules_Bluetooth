@@ -342,25 +342,27 @@ static void sync_handler(bluetooth::os::Handler* handler) {
   ASSERT_EQ(future_status, std::future_status::ready);
 }
 
+// Verify that the snooz log files are cleared up after the configured timer elapses.
 TEST_F(SnoopLoggerTest, delete_old_snooz_log_files) {
-  // Actual test
+  // Create the snoop logger instance. The snooz log timer is configured at 20ms for tests.
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
 
+  // Ensure that the snooz file exists.
   std::filesystem::create_directories(temp_snooz_log_.parent_path());
   os::WriteToFile(temp_snooz_log_.string(), "");
+  ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
 
-  ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
+  // Ensure that the snooz file still exists after 10ms.
   snoop_logger->GetHandler()->Post(bluetooth::common::BindOnce(fake_timerfd_advance, 10));
+  std::this_thread::sleep_for(std::chrono::milliseconds(10)); // trigger the internal timer
+  sync_handler(snoop_logger->GetHandler());
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
+
+  // Ensure that the snooz file is removed after 25ms.
   snoop_logger->GetHandler()->Post(bluetooth::common::BindOnce(fake_timerfd_advance, 15));
+  std::this_thread::sleep_for(std::chrono::milliseconds(10)); // trigger the internal timer
   sync_handler(snoop_logger->GetHandler());
-  snoop_logger->GetHandler()->Post(bluetooth::common::BindOnce(
-          [](std::filesystem::path path) {
-            log::info("path: {}", path.string());
-            ASSERT_FALSE(std::filesystem::exists(path));
-          },
-          temp_snooz_log_));
-  sync_handler(snoop_logger->GetHandler());
+  ASSERT_FALSE(std::filesystem::exists(temp_snooz_log_));
 
   snoop_logger.reset();
   ASSERT_FALSE(std::filesystem::exists(temp_snooz_log_));
