@@ -388,10 +388,17 @@ public class BluetoothPbapVcardManager {
                 int i = 0;
                 contactCursor.moveToFirst();
                 while (!contactCursor.isAfterLast()) {
+                    long contactId = contactCursor.getLong(idColumn);
+                    String nameId =
+                            Flags.pbapCorrectFilteredIndex()
+                                    ? createDistinctNameId(
+                                            defaultName, idColumn, nameColumn, contactCursor)
+                                    : null;
+
                     String vcard =
                             composer.buildVCard(
-                                    RawContactsEntity.queryRawContactEntity(
-                                            mResolver, contactCursor.getLong(idColumn)));
+                                    RawContactsEntity.queryRawContactEntity(mResolver, contactId));
+
                     if (!contactCursor.moveToNext()) {
                         Log.i(TAG, "Cursor#moveToNext() returned false");
                     }
@@ -406,14 +413,11 @@ public class BluetoothPbapVcardManager {
 
                     if (!vcardselector.checkVCardSelector(vcard, vCardSelectorOperator)) {
                         Log.e(TAG, "vcard selector check fail");
-                        vcard = null;
                         pbSize--;
                         continue;
                     } else {
                         if (Flags.pbapCorrectFilteredIndex()) {
-                            nameList.add(
-                                    createDistinctNameId(
-                                            defaultName, idColumn, nameColumn, contactCursor));
+                            nameList.add(nameId);
                         } else {
                             nameList.add(contactNameIdList.get(i));
                         }
