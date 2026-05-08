@@ -50,10 +50,8 @@
 #include "btif/include/btif_storage.h"
 #include "btif/include/core_callbacks.h"
 #include "btif/include/stack_manager_t.h"
-#include "common/message_loop_thread.h"
 #include "device/include/device_iot_config.h"
 #include "hci/controller.h"
-#include "internal_include/bt_target.h"
 #include "lpp/lpp_offload_interface.h"
 #include "main/shim/entry.h"
 #include "main/shim/helpers.h"
@@ -68,17 +66,6 @@ using namespace bluetooth;
 /*******************************************************************************
  *  Constants & Macros
  ******************************************************************************/
-
-#ifndef BTE_DID_CONF_FILE
-// TODO(armansito): Find a better way than searching by a hardcoded path.
-#if defined(TARGET_FLOSS)
-#define BTE_DID_CONF_FILE "/var/lib/bluetooth/bt_did.conf"
-#elif defined(__ANDROID__)
-#define BTE_DID_CONF_FILE "/apex/com.android.bt/etc/bluetooth/bt_did.conf"
-#else  // !defined(__ANDROID__)
-#define BTE_DID_CONF_FILE "bt_did.conf"
-#endif  // defined(__ANDROID__)
-#endif  // BTE_DID_CONF_FILE
 
 #define CODEC_TYPE_NUMBER 32
 #define DEFAULT_BUFFER_TIME (MAX_PCM_FRAME_NUM_PER_TICK * 2)
