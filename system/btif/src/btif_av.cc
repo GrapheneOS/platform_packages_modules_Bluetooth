@@ -1199,8 +1199,7 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
     BTM_BleGetVendorCapabilities(&vsc_cb);
     bool supports_a2dp_hw_offload_v2 =
             vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
-    bluetooth::audio::a2dp::update_codec_offloading_capabilities(offloading_preference,
-                                                                 supports_a2dp_hw_offload_v2);
+    bluetooth::audio::a2dp::update_codec_offloading_capabilities(supports_a2dp_hw_offload_v2);
   }
 
   btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
@@ -1211,7 +1210,7 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   bta_av_co_init(codec_priorities, supported_pcm_sample_rates,
                  std::move(optional_codecs_disabled_devices), supported_codecs);
 
-  if (!btif_a2dp_source_init(a2dp_offload_enabled)) {
+  if (!btif_a2dp_source_init(a2dp_offload_enabled, offloading_preference)) {
     complete_promise.set_value(BtifStatus(FAIL));
     return;
   }
@@ -1473,8 +1472,7 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
       BTM_BleGetVendorCapabilities(&vsc_cb);
       bool supports_a2dp_hw_offload_v2 =
               vsc_cb.version_supported >= 0x0104 && vsc_cb.a2dp_offload_v2_support;
-      bluetooth::audio::a2dp::update_codec_offloading_capabilities(codec_priorities,
-                                                                   supports_a2dp_hw_offload_v2);
+      bluetooth::audio::a2dp::update_codec_offloading_capabilities(supports_a2dp_hw_offload_v2);
     }
     std::vector<btav_a2dp_codec_info_t> supported_codecs;
     // TODO: the supported sampling frequencies should be queried from the AAudio APIs

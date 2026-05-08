@@ -34,7 +34,9 @@
 // This function should be called by the BTIF state machine prior to using the
 // module.
 // |offload_enabled| indicates if offload is enabled
-bool btif_a2dp_source_init(bool offload_enabled);
+// |offloading_preference| framework offloading preferences
+bool btif_a2dp_source_init(bool offload_enabled,
+                           std::vector<btav_a2dp_codec_config_t> offloading_preference);
 
 // Start the A2DP Source session.
 // This function should be called by the BTIF state machine after

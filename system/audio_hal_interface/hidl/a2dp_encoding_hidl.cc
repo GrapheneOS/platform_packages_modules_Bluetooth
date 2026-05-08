@@ -64,6 +64,7 @@ using ::bluetooth::audio::hidl::SessionType;
 
 using ::bluetooth::audio::hidl::BluetoothAudioSinkClientInterface;
 using ::bluetooth::audio::hidl::codec::CodecConfiguration;
+using ::bluetooth::audio::hidl::codec::UpdateOffloadingCapabilities;
 
 using ::android::hardware::bluetooth::audio::V2_0::AudioCapabilities;
 using ::android::hardware::bluetooth::audio::V2_0::SampleRate;
@@ -206,12 +207,9 @@ BluetoothAudioSinkClientInterface* active_hal_interface = nullptr;
 // initialized
 uint16_t remote_delay = 0;
 
-}  // namespace
+bool capabilities_updated = false;
 
-bool update_codec_offloading_capabilities(
-        const std::vector<btav_a2dp_codec_config_t>& framework_preference) {
-  return ::bluetooth::audio::hidl::codec::UpdateOffloadingCapabilities(framework_preference);
-}
+}  // namespace
 
 // Checking if new bluetooth_audio is enabled
 bool is_hal_2_0_enabled() { return active_hal_interface != nullptr; }
@@ -227,9 +225,15 @@ bool is_hal_2_0_offloading() {
 
 // Initialize BluetoothAudio HAL: openProvider
 bool init(bluetooth::common::MessageLoopThread* message_loop,
-          bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled) {
+          bluetooth::audio::a2dp::StreamCallbacks const* stream_callbacks, bool offload_enabled,
+          const std::vector<btav_a2dp_codec_config_t>& offloading_preference) {
   log::info("");
   log::assert_that(stream_callbacks != nullptr, "stream_callbacks != nullptr");
+
+  if (offload_enabled && !capabilities_updated) {
+    UpdateOffloadingCapabilities(offloading_preference);
+    capabilities_updated = true;
+  }
 
   auto a2dp_sink = new A2dpTransport(SessionType::A2DP_SOFTWARE_ENCODING_DATAPATH);
   software_hal_interface = new BluetoothAudioSinkClientInterface(a2dp_sink, message_loop);
@@ -276,6 +280,8 @@ void cleanup() {
     return;
   }
   end_session();
+
+  capabilities_updated = false;
 
   auto a2dp_sink = active_hal_interface->GetTransportInstance();
   static_cast<A2dpTransport*>(a2dp_sink)->ResetPendingCmd();
