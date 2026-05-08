@@ -166,3 +166,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "enforce_bluetooth_privileged_for_headset"
+    namespace: "bluetooth"
+    description: "Enforce BLUETOOTH_PRIVILEGED permission for BluetoothHeadset connect and disconnect APIs"
+    bug: "510994718"
+}
