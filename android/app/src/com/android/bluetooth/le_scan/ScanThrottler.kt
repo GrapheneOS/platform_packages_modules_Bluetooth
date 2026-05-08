@@ -113,21 +113,6 @@ class ScanThrottler(
         return false
     }
 
-    private fun <K> postDelayedTask(
-        key: K,
-        registry: MutableMap<K, Runnable>,
-        delay: Duration,
-        action: () -> Unit,
-    ) {
-        val task = Runnable {
-            registry.remove(key)
-            action()
-        }
-
-        registry[key] = task
-        handler.postDelayed(task, delay.inWholeMilliseconds)
-    }
-
     fun throttleScanModeScreenOn(client: ScanClient): Boolean {
         val targetScanMode = client.requestedScanMode
         if (throttleScanMode(client, targetScanMode, isScreenOn = true)) {
@@ -260,10 +245,13 @@ class ScanThrottler(
             return // skip if allowance is full
         }
         // Schedule the refill
-        postDelayedTask(client.appUid, refillRunnables, delay) {
+        val refillRunnable = Runnable {
+            refillRunnables.remove(client.appUid)
             refillAllowance(client, ledger)
             scanManager.scanAllowanceRefilled(setOf(client.appUid))
         }
+        refillRunnables[client.appUid] = refillRunnable
+        handler.postDelayed(refillRunnable, delay.inWholeMilliseconds)
         Log.d(
             TAG,
             "Scheduled allowance refill in $delay for app ${client.appUid} scanner ${client.scannerId}",
@@ -281,7 +269,8 @@ class ScanThrottler(
 
         // Replace it if the next record usage job is pending
         recordUsageRunnables.remove(client)?.let { handler.removeCallbacks(it) }
-        postDelayedTask(client, recordUsageRunnables, remainingTime) {
+        val recordUsageRunnable = Runnable {
+            recordUsageRunnables.remove(client)
             recordUsage(client, ledger, allowance) // Lock in the time spent
             scanManager.scanAllowanceConsumed(setOf(client.appUid))
             scheduleAllowanceRefill(
@@ -294,6 +283,8 @@ class ScanThrottler(
                 ),
             )
         }
+        recordUsageRunnables[client] = recordUsageRunnable
+        handler.postDelayed(recordUsageRunnable, remainingTime.inWholeMilliseconds)
         Log.d(
             TAG,
             "Scheduled the next allowance check in $remainingTime for app ${client.appUid} scanner ${client.scannerId}",
