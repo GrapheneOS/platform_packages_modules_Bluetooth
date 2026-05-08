@@ -281,3 +281,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "reset_bond_loss_status"
+    namespace: "bluetooth"
+    description: "Reset bond loss status when repairing is concluded"
+    bug: "501164923"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
