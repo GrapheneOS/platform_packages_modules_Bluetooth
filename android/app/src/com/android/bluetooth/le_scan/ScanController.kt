@@ -161,38 +161,6 @@ constructor(
         post { onDisplayChanged(adapterService.displayListener.isScreenOn()) }
     }
 
-    @VisibleForTesting
-    fun processDeferredScanResults() {
-        if (!Flags.scanResultWithoutScanResponse()) {
-            return
-        }
-
-        val currentTime = timeProvider.elapsedRealtime()
-        val it = deferredScanResults.entries.iterator()
-        while (it.hasNext()) {
-            val scanResult = it.next().value
-            if (scanResult.timestampMs + SCAN_RESPONSE_TIMEOUT_MS < currentTime) {
-                if (scanResult.timestampMs + SCAN_RESPONSE_STALE_MS > currentTime) {
-                    onScanResultInternal(
-                        scanResult.eventType,
-                        scanResult.addressType,
-                        scanResult.address,
-                        scanResult.primaryPhy,
-                        scanResult.secondaryPhy,
-                        scanResult.advertisingSid,
-                        scanResult.txPower,
-                        scanResult.rssi,
-                        scanResult.periodicAdvInt,
-                        scanResult.advData,
-                        scanResult.originalAddress,
-                        true,
-                    )
-                }
-                it.remove()
-            }
-        }
-    }
-
     fun cleanup() {
         Log.i(TAG, "cleanup()")
         isAvailable = false
@@ -514,6 +482,38 @@ constructor(
         }
         if (notAllMatches.isNotEmpty()) {
             Log.v(TAG, "Not CALLBACK_TYPE_ALL_MATCHES for $notAllMatches; Skip")
+        }
+    }
+
+    @VisibleForTesting
+    fun processDeferredScanResults() {
+        if (!Flags.scanResultWithoutScanResponse()) {
+            return
+        }
+
+        val currentTime = timeProvider.elapsedRealtime()
+        val it = deferredScanResults.entries.iterator()
+        while (it.hasNext()) {
+            val scanResult = it.next().value
+            if (scanResult.timestampMs + SCAN_RESPONSE_TIMEOUT_MS < currentTime) {
+                if (scanResult.timestampMs + SCAN_RESPONSE_STALE_MS > currentTime) {
+                    onScanResultInternal(
+                        scanResult.eventType,
+                        scanResult.addressType,
+                        scanResult.address,
+                        scanResult.primaryPhy,
+                        scanResult.secondaryPhy,
+                        scanResult.advertisingSid,
+                        scanResult.txPower,
+                        scanResult.rssi,
+                        scanResult.periodicAdvInt,
+                        scanResult.advData,
+                        scanResult.originalAddress,
+                        true,
+                    )
+                }
+                it.remove()
+            }
         }
     }
 
