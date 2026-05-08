@@ -419,7 +419,7 @@ class MediaAudioServer(private val context: Context) {
                             "onAudioFocusStateChanged(): " +
                                 "Regained focus, establishing play status",
                         )
-                        play()
+                        getActiveDevice()?.play()
                     }
                     shouldSendPlayOnFocusRecovery = false
                 }
@@ -438,7 +438,7 @@ class MediaAudioServer(private val context: Context) {
                             "onAudioFocusStateChanged(): " +
                                 "Transient loss, temporarily pause with intent to recover",
                         )
-                        pause()
+                        getActiveDevice()?.pause()
                         shouldSendPlayOnFocusRecovery = true
                     }
                 }
@@ -452,7 +452,7 @@ class MediaAudioServer(private val context: Context) {
                     // not, as we don't have focus
                     if (getPlaybackStatus()?.state == MediaSource.PlaybackState.PLAYING) {
                         Log.d(TAG, "onAudioFocusStateChanged(): Lost focus, send courtesy pause")
-                        pause()
+                        getActiveDevice()?.pause()
                     }
                     shouldSendPlayOnFocusRecovery = false
                 }

@@ -71,6 +71,8 @@ class MediaAudioServerTest {
     private val device = TestUtils.getTestDevice(12)
     private val device2 = TestUtils.getTestDevice(34)
 
+    private lateinit var testExecutor: TestExecutor
+
     private lateinit var mediaSourceClassic: MediaSource
     private lateinit var mediaSourceLe: MediaSource
     private lateinit var audioSourceClassic: AudioSource
@@ -83,12 +85,9 @@ class MediaAudioServerTest {
 
     @Before
     fun setUp() {
-        ExtendedMockito.doAnswer {
-                val executor = TestExecutor()
-                executor.startAutoDispatch()
-                executor
-            }
-            .`when` { Executors.newSingleThreadExecutor() }
+        testExecutor = TestExecutor()
+        testExecutor.startAutoDispatch()
+        ExtendedMockito.doReturn(testExecutor).`when` { Executors.newSingleThreadExecutor() }
 
         doReturn(mockAudioManager)
             .whenever(mockContext)
@@ -921,11 +920,19 @@ class MediaAudioServerTest {
         val statusLe = createPlaybackStatus(MediaSource.PlaybackState.PLAYING)
         setPlaybackStatusForSource(mediaSourceLe, statusLe)
 
+        // Stop auto-dispatching, we want to manually trigger execution after sending the event
+        // such that the order is preserved here
+        testExecutor.stopAutoDispatch()
+
         // Send a LOSS_TRANSIENT
         // Note: The Audio stack function to get the OnAudioFocusChangeListener object is marked as
         // @TestApi, which cannot be accessed from these tests, as these are module tests. Use the
         // internal function instead as a work-a-round
         mediaAudioServer.onAudioFocusStateChanged(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+
+        // Execute everything that was queued and then restart dispatching
+        testExecutor.dispatchAll()
+        testExecutor.startAutoDispatch()
 
         verify(audioSourceLe).suspend()
         verify(mediaSourceLe).onPause()
