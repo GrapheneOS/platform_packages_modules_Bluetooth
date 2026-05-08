@@ -549,6 +549,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_health_status_introduce_internal_error_counter"
+    namespace: "bluetooth"
+    description: "Tracks internal failures in stream establishment"
+    bug: "510707203"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_auracast_live_mic_feature"
     namespace: "bluetooth"
     description: "LE Audio Auracast live mic feature"
