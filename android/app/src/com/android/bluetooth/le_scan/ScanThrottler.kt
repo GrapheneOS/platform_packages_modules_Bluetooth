@@ -252,10 +252,7 @@ class ScanThrottler(
         }
         refillRunnables[client.appUid] = refillRunnable
         handler.postDelayed(refillRunnable, delay.inWholeMilliseconds)
-        Log.d(
-            TAG,
-            "Scheduled allowance refill in $delay for app ${client.appUid} scanner ${client.scannerId}",
-        )
+        Log.d(TAG, "Scheduled allowance refill in $delay for ${client.toLogId()}")
     }
 
     private fun applyModeAndScheduleNextJob(
@@ -285,20 +282,14 @@ class ScanThrottler(
         }
         recordUsageRunnables[client] = recordUsageRunnable
         handler.postDelayed(recordUsageRunnable, remainingTime.inWholeMilliseconds)
-        Log.d(
-            TAG,
-            "Scheduled the next allowance check in $remainingTime for app ${client.appUid} scanner ${client.scannerId}",
-        )
+        Log.d(TAG, "Scheduled the next allowance check in $remainingTime for ${client.toLogId()}")
         return client.updateScanMode(targetScanMode)
     }
 
     private fun recordUsage(client: ScanClient, ledger: ScanAllowanceLedger, allowance: Duration) {
         ledger.spentScanAllowance += allowance
-        Log.d(
-            TAG,
-            "Record Allowance Spent $allowance for app ${client.appUid} scanner ${client.scannerId}, " +
-                "total spent: ${ledger.spentScanAllowance}",
-        )
+        val totalSpent = "Total spent: ${ledger.spentScanAllowance}"
+        Log.d(TAG, "Record Allowance Spent $allowance for ${client.toLogId()}, $totalSpent")
     }
 
     fun recordInflightAllowanceUsage(): Set<Int> =
@@ -338,19 +329,18 @@ class ScanThrottler(
     private fun refillAllowance(client: ScanClient, ledger: ScanAllowanceLedger) {
         ledger.spentScanAllowance = Duration.ZERO
         ledger.refillTimestamp = timeProvider.elapsedRealtime()
-        Log.d(TAG, "Scan Allowance Refilled for app ${client.appUid} scanner ${client.scannerId}")
+        Log.d(TAG, "Scan Allowance Refilled for ${client.toLogId()}")
     }
 
     fun removeRecordUsageRunnable(client: ScanClient) {
         recordUsageRunnables.remove(client)?.let {
             handler.removeCallbacks(it)
-            Log.d(
-                TAG,
-                "Remove record allowance usage job for app ${client.appUid} scanner ${client.scannerId}",
-            )
+            Log.d(TAG, "Remove record allowance usage job for ${client.toLogId()}")
         }
         client.startUseAllowanceTimestamp = null
     }
+
+    private fun ScanClient.toLogId() = "app $appUid with $scannerId"
 
     companion object {
         @VisibleForTesting val ALLOWANCE_REFILL_WINDOW = 1.hours
