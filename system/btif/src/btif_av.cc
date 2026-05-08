@@ -523,7 +523,8 @@ public:
     if (!peer_address.IsEmpty() && peer && (peer->IsSink() && AllowedToConnect(peer_address)) &&
         !active_peer_.IsEmpty() && active_peer &&
         active_peer->CheckFlags(BtifAvPeer::kFlagStarting)) {
-      log::error("Pending Start Response on {}, Return Fail", peer_address);
+      log::error("cannot change active peer from {} to {} because a start request is ongoing",
+                 active_peer_, peer_address);
       peer_ready_promise.set_value();
       return false;
     }
