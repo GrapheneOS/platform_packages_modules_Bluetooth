@@ -202,9 +202,9 @@ final class AdapterState extends StateMachine {
             infoLog("State entered");
             mState = mStateValue;
             if (isStableState(mPrevState)) {
-                // The SystemServer initiates transition from stable states
-                // AdapterStates notifies only when initiating transitioning from any other state.
-                // The destination transition may not be stable (ex: TURNING_OFF -> BLE_TURNING_OFF)
+                // The SystemServer initiates transitions *only* from stable states.
+                // AdapterStates notifies only when a transition originates from a non-stable state.
+                // The destination state may not be stable (ex: TURNING_OFF -> BLE_TURNING_OFF).
                 return;
             }
             mAdapterService.updateAdapterState(mPrevState, mState);
