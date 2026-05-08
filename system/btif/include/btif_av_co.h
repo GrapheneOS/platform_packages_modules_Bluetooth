@@ -72,10 +72,11 @@ bool bta_av_co_set_codec_audio_config(const btav_a2dp_codec_config_t& codec_audi
 // |codec_priorities| contains the A2DP Source codec priorities to use.
 // |supported_pcm_sample_rates| contains a bitmap of the supported sample rates
 // |optional_codecs_disabled_devices| devices with optional codecs disabled.
+// |offload_enabled| true if offload is enabled
 // |supported_codecs| returns the list of supported A2DP Source codecs.
 void bta_av_co_init(const std::vector<btav_a2dp_codec_config_t>& codec_priorities,
                     btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
-                    std::vector<RawAddress> optional_codecs_disabled_devices,
+                    std::vector<RawAddress> optional_codecs_disabled_devices, bool offload_enabled,
                     std::vector<btav_a2dp_codec_info_t>* supported_codecs);
 
 // Checks whether the codec for |codec_index| is supported.
