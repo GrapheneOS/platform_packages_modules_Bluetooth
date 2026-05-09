@@ -156,10 +156,11 @@ class BluetoothCallingDevice {
             return null;
         }
 
+        // Dial will produce a DIALING call or null, so no need to check for the DISCONNECTED state
+        // before adding.
         BluetoothConnection connection = createConnection(call);
-        if (connection != null) {
-            connection.onAdded();
-        }
+        mConnections.put(connection.getUUID(), connection);
+        connection.onAdded();
         return connection;
     }
 
@@ -243,45 +244,31 @@ class BluetoothCallingDevice {
         // We need to have special handling for calls that mysteriously convert from
         // DISCONNECTING -> ACTIVE/INCOMING state. This can happen for PTS (b/31159015).
         // We terminate the previous call and create a new one here.
-        if (connection != null && isDisconnectingToActive(connection, call)) {
+        if (connection != null
+                && connection.isClosing()
+                && connection.getCall().getState() != call.getState()
+                && call.getState() != HfpClientCall.State.TERMINATED) {
             connection.close(DisconnectCause.ERROR);
             mConnections.remove(call.getUuid());
             connection = null;
         }
 
-        if (connection != null) {
-            connection.updateCall(call);
-            connection.handleCallChanged();
-        }
-
         if (connection == null) {
             // Create the connection here, trigger Telecom to bind to us.
-            createConnection(call);
-
-            // Depending on where this call originated make it an incoming call or outgoing
-            // (represented as unknown call in telecom since). Since HfpClientCall is a
-            // parcelable we simply pack the entire object in there.
-            Bundle b = new Bundle();
-            if (call.getState() == HfpClientCall.State.DIALING
-                    || call.getState() == HfpClientCall.State.ALERTING
-                    || call.getState() == HfpClientCall.State.ACTIVE
-                    || call.getState() == HfpClientCall.State.HELD) {
-                // This is an outgoing call. Even if it is an active call we do not have a way of
-                // putting that parcelable in a separate field.
-                b.putParcelable(
-                        TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
-                mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
-            } else if (call.getState() == HfpClientCall.State.INCOMING
-                    || call.getState() == HfpClientCall.State.WAITING) {
-                // This is an incoming call.
-                b.putParcelable(
-                        TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, new ParcelUuid(call.getUuid()));
-                b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, call.isInBandRing());
-                mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
+            connection = createConnection(call);
+            if (connection.getState() != Connection.STATE_DISCONNECTED) {
+                mConnections.put(connection.getUUID(), connection);
+                notifyTelecomOfConnection(connection);
             }
-        } else if (call.getState() == HfpClientCall.State.TERMINATED) {
-            debug("Removing call " + call);
-            mConnections.remove(call.getUuid());
+        } else {
+            connection.updateCall(call);
+            connection.handleCallChanged();
+
+            // TERMINATED calls will always end up DISCONNECTED after a handleCallChanged call
+            if (connection.getState() == Connection.STATE_DISCONNECTED) {
+                debug("Removing connection=" + connection);
+                mConnections.remove(call.getUuid());
+            }
         }
 
         updateConferenceableConnections();
@@ -301,35 +288,59 @@ class BluetoothCallingDevice {
         }
     }
 
-    private boolean isDisconnectingToActive(BluetoothConnection prevConn, HfpClientCall newCall) {
-        debug("prevConn " + prevConn.isClosing() + " new call " + newCall.getState());
-        if (prevConn.isClosing()
-                && prevConn.getCall().getState() != newCall.getState()
-                && newCall.getState() != HfpClientCall.State.TERMINATED) {
-            return true;
-        }
-        return false;
-    }
-
-    /** Create a new Telecom Connection based on a given call */
+    /** Create a new Telecom Connection based on a given non-null call */
     private synchronized BluetoothConnection createConnection(HfpClientCall call) {
-        if (call == null) {
-            error("Call cannot be null");
-            return null;
-        }
-
-        debug("Creating connection on " + mDevice + " for " + call);
-
+        debug("createConnection(call=" + call + ")");
         BluetoothConnection connection = new BluetoothConnection(mDevice, call, mConnServ);
         connection.setExtras(mScoState);
+        return connection;
+    }
 
-        debug("Connection extras = " + connection.getExtras().toString());
-
-        if (connection.getState() != Connection.STATE_DISCONNECTED) {
-            mConnections.put(connection.getUUID(), connection);
+    /*
+     * Notify Telecom of a new connection.
+     * If the call is DIALING, ALERTING, ACTIVE, or HELD, add it as an UNKNOWN call. If the call is
+     * INCOMING or WAITING, add it as an INCOMING call.
+     *
+     * Note that there is no option to add an OUTGOING call to Telecom, and the addExistingCall
+     * function is not recommended by the Telecom Team.
+     */
+    private void notifyTelecomOfConnection(BluetoothConnection connection) {
+        if (connection == null) {
+            warn("notifyTelecomOfConnection(connection=null): Cannot add null connection");
+            return;
         }
 
-        return connection;
+        HfpClientCall call = connection.getCall();
+        if (call == null) {
+            warn("notifyTelecomOfConnection(connection=" + connection + "): Cannot add null call");
+            return;
+        }
+
+        debug("notifyTelecomOfConnection(connection=" + connection + ")");
+
+        // Depending on where this call originated, make it an incoming call or outgoing
+        // (represented as unknown call in telecom since there is no supported/recommended way to
+        // add an existing outgoing call to Telecom. Telecom essentially expects all outgoing calls
+        // have been placed locally by this device. Despite this, the remote device can place a call
+        // too and notify us). Pack the call UUID in the extras so we can properly determine the
+        // connection to return when Telecom does finally ask for it.
+        Bundle b = new Bundle();
+        ParcelUuid uuid = new ParcelUuid(call.getUuid());
+        if (call.getState() == HfpClientCall.State.DIALING
+                || call.getState() == HfpClientCall.State.ALERTING
+                || call.getState() == HfpClientCall.State.ACTIVE
+                || call.getState() == HfpClientCall.State.HELD) {
+            // This is an outgoing call. Even if it is an active call we do not have a way of
+            // putting that parcelable in a separate field.
+            b.putParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, uuid);
+            mTelecomManager.addNewUnknownCall(mPhoneAccountHandle, b);
+        } else if (call.getState() == HfpClientCall.State.INCOMING
+                || call.getState() == HfpClientCall.State.WAITING) {
+            // This is an incoming call.
+            b.putParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, uuid);
+            b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, call.isInBandRing());
+            mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
+        }
     }
 
     /**

@@ -158,6 +158,11 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
+        if (call == null) {
+            Log.w(TAG, "onCallAdded(device=" + device + ", call=" + call + "): Call is null");
+            return;
+        }
+
         Log.d(TAG, "onCallAdded(device=" + device + ", call=" + call + ")");
 
         callingDevice.onCallAdded(call);
@@ -183,6 +188,11 @@ public class HfpClientConnectionService extends ConnectionService {
             return;
         }
 
+        if (call == null) {
+            Log.w(TAG, "onCallRemoved(device=" + device + ", call=" + call + "): Call is null");
+            return;
+        }
+
         Log.d(TAG, "onCallRemoved(device=" + device + ", call=" + call + ")");
 
         callingDevice.onCallRemoved(call);
@@ -205,6 +215,11 @@ public class HfpClientConnectionService extends ConnectionService {
                     TAG,
                     ("onCallChanged(device=" + device + ", call=" + call + "): ")
                             + "Device doesn't exist");
+            return;
+        }
+
+        if (call == null) {
+            Log.w(TAG, "onCallChanged(device=" + device + ", call=" + call + "): Call is null");
             return;
         }
 

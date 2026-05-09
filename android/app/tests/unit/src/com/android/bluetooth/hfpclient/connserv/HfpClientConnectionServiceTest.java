@@ -29,7 +29,9 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
 import android.content.ComponentName;
@@ -301,6 +303,21 @@ public class HfpClientConnectionServiceTest {
     }
 
     @Test
+    public void onCallAdded_withNullCall_doesNotCreateCallOrConnection() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        HfpClientConnectionService.onCallAdded(mDevice, null);
+
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+        assertThat(callingDevice.getCalls()).isEmpty();
+        verify(mTelecomManager, never()).addNewUnknownCall(any(), any());
+        verify(mTelecomManager, never()).addNewIncomingCall(any(), any());
+    }
+
+    @Test
     public void onCallRemoved_forExistingCall_callRemoved() throws Exception {
         createService();
         setupDeviceConnection(mDevice);
@@ -388,6 +405,35 @@ public class HfpClientConnectionServiceTest {
                         /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallRemoved(mDevice, call);
         assertThat(mHfpClientConnectionService.getCallingDevice(mDevice)).isNull();
+    }
+
+    @Test
+    public void onCallRemoved_withNullCall_doesNotRemoveCallOrConnection() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        // Add a call
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ false,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
+        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+        assertThat(callingDevice.getCalls().size()).isEqualTo(1);
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
+
+        // Remove a null call, state should be unchanged
+        HfpClientConnectionService.onCallRemoved(mDevice, null);
+        assertThat(callingDevice.getCalls().size()).isEqualTo(1);
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
     }
 
     @Test
@@ -502,6 +548,39 @@ public class HfpClientConnectionServiceTest {
                         /* stateMachine= */ mStateMachine);
         HfpClientConnectionService.onCallChanged(mDevice2, call2);
         assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.INCOMING);
+    }
+
+    @Test
+    public void onCallChanged_withNullCall_doesNotUpdateCallOrConnection() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        // Add a call
+        HfpClientCall call =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ false,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        /* stateMachine= */ mStateMachine);
+        HfpClientConnectionService.onCallAdded(mDevice, call);
+        BluetoothCallingDevice callingDevice =
+                mHfpClientConnectionService.getCallingDevice(mDevice);
+        assertThat(callingDevice).isNotNull();
+        assertThat(callingDevice.getCalls().size()).isEqualTo(1);
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
+        BluetoothConnection connection = callingDevice.getCalls().get(call.getUuid());
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.ACTIVE);
+
+        // Update  a null call, state should be unchanged
+        HfpClientConnectionService.onCallChanged(mDevice, null);
+        assertThat(callingDevice.getCalls().size()).isEqualTo(1);
+        assertThat(callingDevice.getCalls().containsKey(call.getUuid())).isTrue();
+        connection = callingDevice.getCalls().get(call.getUuid());
+        assertThat(connection.getCall().getState()).isEqualTo(HfpClientCall.State.ACTIVE);
     }
 
     @Test
