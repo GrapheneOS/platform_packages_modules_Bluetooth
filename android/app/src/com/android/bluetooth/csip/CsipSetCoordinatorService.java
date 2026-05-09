@@ -778,7 +778,8 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
             return;
         }
 
-        Map<Integer, Integer> groupsRelatedToDevice = mDeviceGroupIdRankMap.get(device);
+        Map<Integer, Integer> groupsRelatedToDevice =
+                mDeviceGroupIdRankMap.getOrDefault(device, new HashMap<>());
         mDeviceGroupIdRankMap.remove(device);
         for (Map.Entry<Integer, Set<BluetoothDevice>> entry :
                 mGroupIdToConnectedDevices.entrySet()) {
@@ -893,8 +894,9 @@ public class CsipSetCoordinatorService extends ConnectableProfile {
             }
         } else if (toState == STATE_CONNECTED) {
             if (Flags.leaudioFixReportingCsisMembers()) {
-                Map<Integer, Integer> groupsRelatedToDevice = mDeviceGroupIdRankMap.get(device);
-                if (mDeviceGroupIdRankMap.isEmpty()) {
+                Map<Integer, Integer> groupsRelatedToDevice =
+                        mDeviceGroupIdRankMap.getOrDefault(device, new HashMap<>());
+                if (groupsRelatedToDevice.isEmpty()) {
                     Log.e(TAG, "There is no group id for the device: " + device);
                 } else {
                     groupsRelatedToDevice.forEach(
