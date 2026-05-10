@@ -514,8 +514,8 @@ public:
           int group_id, uint8_t direction = bluetooth::le_audio::types::kLeAudioDirectionBoth) {
     if (alarm_is_scheduled(reconfiguration_timeout_)) {
       log::verbose(" is {} group_id: {}, to check: {}, scheduled: {}",
-                 group_id == reconfiguration_group_ ? "running" : " not running", group_id,
-                 direction, reconfiguration_local_directions_);
+                   group_id == reconfiguration_group_ ? "running" : " not running", group_id,
+                   direction, reconfiguration_local_directions_);
       return group_id == reconfiguration_group_ && (direction & reconfiguration_local_directions_);
     }
     return false;
@@ -1060,7 +1060,7 @@ public:
       return;
     }
     log::verbose("Group {}, id: {}, size: {}, is cig_state {}", std::format_ptr(group),
-               group->group_id_, group->Size(), ToString(group->cig.GetState()));
+                 group->group_id_, group->Size(), ToString(group->cig.GetState()));
     if (group->IsEmpty() && (group->cig.GetState() == bluetooth::le_audio::types::CigState::NONE)) {
       lastNotifiedGroupStreamStatusMap_.erase(group->group_id_);
       aseGroups_.Remove(group->group_id_);
@@ -1147,7 +1147,7 @@ public:
     }
 
     log::info("group state={}, target_state={}", ToString(group->GetState()),
-               ToString(group->GetTargetState()));
+              ToString(group->GetTargetState()));
 
     if (!group->IsAnyDeviceConnected()) {
       log::error("group {} is not connected", group->group_id_);
@@ -4454,8 +4454,12 @@ public:
      * already know how to configure the encoder once we confirm the streaming request. */
     CodecManager::GetInstance()->UpdateActiveAudioConfig(
             group->stream_conf.stream_params,
-            std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                      std::placeholders::_1, std::placeholders::_2),
+            [weak_ptr = weak_factory_.GetWeakPtr()](
+                    const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
+              if (weak_ptr) {
+                weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+              }
+            },
             ::bluetooth::le_audio::types::kLeAudioDirectionSink, force_update);
 
     ConfirmLocalAudioSourceStreamingRequest();
@@ -4469,8 +4473,12 @@ public:
     if (!LeAudioHalVerifier::SupportsStreamActiveApi()) {
       CodecManager::GetInstance()->UpdateActiveAudioConfig(
               group->stream_conf.stream_params,
-              std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                        std::placeholders::_1, std::placeholders::_2),
+              [weak_ptr = weak_factory_.GetWeakPtr()](
+                      const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
+                if (weak_ptr) {
+                  weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+                }
+              },
               bluetooth::le_audio::types::kLeAudioDirectionSink, force_update);
     }
   }
@@ -4491,16 +4499,17 @@ public:
     }
 
     log::verbose("Sink stream config (#{}):\n",
-               static_cast<int>(stream_conf->stream_params.sink.stream_config.stream_map.size()));
+                 static_cast<int>(stream_conf->stream_params.sink.stream_config.stream_map.size()));
     for (auto info : stream_conf->stream_params.sink.stream_config.stream_map) {
       log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
-                 info.audio_channel_allocation);
+                   info.audio_channel_allocation);
     }
-    log::verbose("Source stream config (#{}):\n",
-               static_cast<int>(stream_conf->stream_params.source.stream_config.stream_map.size()));
+    log::verbose(
+            "Source stream config (#{}):\n",
+            static_cast<int>(stream_conf->stream_params.source.stream_config.stream_map.size()));
     for (auto info : stream_conf->stream_params.source.stream_config.stream_map) {
       log::verbose("Cis handle: 0x{:02x}, allocation 0x{:04x}\n", info.stream_handle,
-                 info.audio_channel_allocation);
+                   info.audio_channel_allocation);
     }
 
     if (CodecManager::GetInstance()->GetCodecLocation() ==
@@ -4555,8 +4564,12 @@ public:
      * already know how to configure the encoder once we confirm the streaming request. */
     CodecManager::GetInstance()->UpdateActiveAudioConfig(
             group->stream_conf.stream_params,
-            std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                      std::placeholders::_1, std::placeholders::_2),
+            [weak_ptr = weak_factory_.GetWeakPtr()](
+                    const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
+              if (weak_ptr) {
+                weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+              }
+            },
             ::bluetooth::le_audio::types::kLeAudioDirectionSource, force_update);
 
     ConfirmLocalAudioSinkStreamingRequest();
@@ -4570,8 +4583,12 @@ public:
     if (!LeAudioHalVerifier::SupportsStreamActiveApi()) {
       CodecManager::GetInstance()->UpdateActiveAudioConfig(
               group->stream_conf.stream_params,
-              std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                        std::placeholders::_1, std::placeholders::_2),
+              [weak_ptr = weak_factory_.GetWeakPtr()](
+                      const bluetooth::le_audio::stream_config& config, uint8_t remote_direction) {
+                if (weak_ptr) {
+                  weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+                }
+              },
               bluetooth::le_audio::types::kLeAudioDirectionSource, force_update);
     }
   }
@@ -4771,7 +4788,7 @@ public:
   AudioReconfigurationResult UpdateConfigAndCheckIfReconfigurationIsNeeded(
           LeAudioDeviceGroup* group, LeAudioContextType context_type) {
     log::verbose("Checking whether to reconfigure from {} to {}",
-               ToString(configuration_context_type_), ToString(context_type));
+                 ToString(configuration_context_type_), ToString(context_type));
 
     auto audio_set_conf = group->GetConfiguration(context_type);
     if (!audio_set_conf) {
@@ -4998,10 +5015,9 @@ public:
             .vendor_company_id = codec_id.vendor_company_id,
             .vendor_codec_id = codec_id.vendor_codec_id,
             .is_dsa_active = group->dsa_.active,
-            .is_gmap_active =
-                (context_type == LeAudioContextType::GAME) &&
-                 group->IsGmapEnabled() &&
-                 GmapClient::IsGmapClientEnabled() && GmapServer::IsGmapServerEnabled(),
+            .is_gmap_active = (context_type == LeAudioContextType::GAME) &&
+                              group->IsGmapEnabled() && GmapClient::IsGmapClientEnabled() &&
+                              GmapServer::IsGmapServerEnabled(),
     };
     if (!sink_config.stream_map.empty()) {
       info.sink_sampling_frequency_hz = sink_config.sampling_frequency_hz;
@@ -5611,8 +5627,8 @@ public:
    */
   LeAudioContextType ChooseConfigurationContextType(AudioContexts available_remote_contexts) {
     log::verbose("Got contexts={} in config_context={}",
-               bluetooth::common::ToString(available_remote_contexts),
-               bluetooth::common::ToString(configuration_context_type_));
+                 bluetooth::common::ToString(available_remote_contexts),
+                 bluetooth::common::ToString(configuration_context_type_));
 
     if (IsInCall()) {
       log::verbose("In Call preference used.");
@@ -6074,7 +6090,7 @@ public:
             remote_contexts.source.none() && has_source_ase_config;
 
     bool direction_misalignment = is_missing_sink_ase_config || is_missing_source_ase_config ||
-                                   is_missing_sink_ase_context || is_missing_source_ase_context;
+                                  is_missing_sink_ase_context || is_missing_source_ase_context;
 
     is_configuration_changed = is_configuration_changed || direction_misalignment;
 
@@ -6696,8 +6712,13 @@ public:
           log::info("Sending additional UpdateConfig signal on encoding session");
           CodecManager::GetInstance()->UpdateActiveAudioConfig(
                   group->stream_conf.stream_params,
-                  std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                            std::placeholders::_1, std::placeholders::_2),
+                  [weak_ptr = weak_factory_.GetWeakPtr()](
+                          const bluetooth::le_audio::stream_config& config,
+                          uint8_t remote_direction) {
+                    if (weak_ptr) {
+                      weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+                    }
+                  },
                   ::bluetooth::le_audio::types::kLeAudioDirectionSink);
         }
 
@@ -6717,8 +6738,13 @@ public:
            */
           CodecManager::GetInstance()->UpdateActiveAudioConfig(
                   group->stream_conf.stream_params,
-                  std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                            std::placeholders::_1, std::placeholders::_2),
+                  [weak_ptr = weak_factory_.GetWeakPtr()](
+                          const bluetooth::le_audio::stream_config& config,
+                          uint8_t remote_direction) {
+                    if (weak_ptr) {
+                      weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+                    }
+                  },
                   ::bluetooth::le_audio::types::kLeAudioDirectionSink);
         }
 
@@ -6738,8 +6764,13 @@ public:
            */
           CodecManager::GetInstance()->UpdateActiveAudioConfig(
                   group->stream_conf.stream_params,
-                  std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
-                            std::placeholders::_1, std::placeholders::_2),
+                  [weak_ptr = weak_factory_.GetWeakPtr()](
+                          const bluetooth::le_audio::stream_config& config,
+                          uint8_t remote_direction) {
+                    if (weak_ptr) {
+                      weak_ptr->UpdateAudioConfigToHal(config, remote_direction);
+                    }
+                  },
                   bluetooth::le_audio::types::kLeAudioDirectionSource);
         } else if (!audio_hal_is_capable_to_send_empty_metadata_) {
           log::info("Audio HAL which is not able to set empty metadata");
@@ -6867,8 +6898,8 @@ public:
 
         log::info(" Status Idle: NotifyVaSessionStopped");
         if (group) {
-          bluetooth::vap::GetVapServer()->NotifyVaSessionStopped(
-                  GetGroupDevices(group->group_id_), true);
+          bluetooth::vap::GetVapServer()->NotifyVaSessionStopped(GetGroupDevices(group->group_id_),
+                                                                 true);
         }
 
         break;

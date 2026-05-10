@@ -22,7 +22,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <span>
 #include <utility>
@@ -92,10 +91,10 @@ public:
 
 bool SinkImpl::Acquire() {
   auto source_stream_cb = bluetooth::audio::le_audio::StreamCallbacks{
-          .on_resume_ = std::bind(&SinkImpl::OnResumeReq, this, std::placeholders::_1),
-          .on_suspend_ = std::bind(&SinkImpl::OnSuspendReq, this),
+          .on_resume_ = [this](bool v) { return OnResumeReq(v); },
+          .on_suspend_ = [this]() { return OnSuspendReq(); },
           .on_sink_metadata_update_ =
-                  std::bind(&SinkImpl::OnMetadataUpdateReq, this, std::placeholders::_1),
+                  [this](const sink_metadata_v7_t& v) { return OnMetadataUpdateReq(v); },
   };
 
   auto halInterface = audio::le_audio::LeAudioClientInterface::Get();

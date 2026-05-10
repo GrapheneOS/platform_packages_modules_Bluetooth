@@ -25,7 +25,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
-#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1144,9 +1143,9 @@ private:
 
     void OnBigCreated(const std::vector<uint16_t>& conn_handle) {
       CodecManager::GetInstance()->UpdateBroadcastConnHandle(
-              conn_handle,
-              std::bind(&LeAudioSourceAudioHalClient::UpdateBroadcastAudioConfigToHal,
-                        instance->le_audio_source_hal_client_.get(), std::placeholders::_1));
+              conn_handle, [](const bluetooth::le_audio::broadcast_offload_config& v) {
+                instance->le_audio_source_hal_client_->UpdateBroadcastAudioConfigToHal(v);
+              });
 
       if (!com_android_bluetooth_flags_leaudio_fix_stream_confirm_datapath_race()) {
         instance->le_audio_source_hal_client_->ConfirmStreamingRequest();
