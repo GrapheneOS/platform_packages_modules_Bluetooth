@@ -2535,4 +2535,170 @@ mod tests {
 
         expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
     }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_success_transitions_to_big_synced() {
+        // Verify that JoinSource success transitions to BIG Synced state and emits
+        // StreamingStarted event.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let mut mock_iso_manager = MockIsoManager::default();
+
+        let mut mock_big_sync = MockBigSync::default();
+
+        let mut mock_bis1 = MockBis::default();
+        mock_bis1.expect_conn_handle().return_const(TEST_BIG_CONN_HANDLE_1);
+        // Mock setup to SUCCEED
+        mock_bis1.expect_setup_iso_data_path().returning(|_| Box::pin(async move { Ok(()) }));
+
+        mock_big_sync.expect_bis_connections().return_once(move || vec![mock_bis1]);
+
+        mock_big_sync.expect_get_bis_connection().returning(move |handle| {
+            let mut mock_bis = MockBis::default();
+            mock_bis.expect_conn_handle().return_const(handle);
+            mock_bis.expect_remove_iso_data_path().returning(|_| Box::pin(async move { Ok(()) }));
+            Some(mock_bis)
+        });
+
+        mock_big_sync.expect_clone().returning(make_mock_big_sync);
+
+        mock_big_sync
+            .expect_on_lost()
+            .returning(move || Box::pin(async move { future::pending().await }));
+
+        mock_iso_manager
+            .expect_big_create_sync()
+            .return_once(move |_| Box::pin(async move { Ok(mock_big_sync) }));
+
+        let iso_manager = Arc::new(mock_iso_manager);
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let bis_indices = [1];
+        let base = create_test_base(&[&bis_indices]);
+        let broadcast_metadata = create_test_broadcast_metadata(base);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Syncing,
+        )
+        .await;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
+            .await
+            .expect("Timeout waiting for message")
+            .expect("Channel closed without message");
+        expect_that!(matches!(msg, StateMachineMessage::JoinSourceComplete(_)), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::JoinSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Synced,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Synced(_, _)), is_true());
+
+        let event = time::timeout(Duration::from_secs(1), event_receiver.recv())
+            .await
+            .expect("Timeout waiting for event")
+            .expect("Channel closed without event");
+        expect_that!(matches!(event, StateMachineEvent::StreamingStarted { .. }), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_success_transitions_to_idle() {
+        // Verify that LeaveSource success transitions to Idle state and emits StreamingStopped
+        // event.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, mut event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        let mock_big_sync = make_mock_big_sync();
+
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            conn_handle_to_bis_index: HashMap::new(),
+            established_conn_handles: HashSet::new(),
+            config: create_dummy_config(),
+        };
+
+        let monitor = ManagedTask::default();
+        sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Leaving,
+        )
+        .await;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_leave_source(resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        let msg = msg_receiver.recv().await.unwrap();
+        expect_that!(matches!(msg, StateMachineMessage::LeaveSourceComplete), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LeaveSourceComplete,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+
+        let event = event_receiver.recv().await.unwrap();
+        expect_that!(matches!(event, StateMachineEvent::StreamingStopped { .. }), is_true());
+    }
 }
