@@ -18,10 +18,11 @@
 
 package com.android.bluetooth.util
 
-import java.time.Duration
+import java.time.Duration as JavaDuration
 import java.time.Instant
 import java.util.Locale
 import kotlin.text.Charsets.UTF_8
+import kotlin.time.Duration
 
 /**
  * Prepends the given [indent] to each line of this string, after first removing all trailing
@@ -99,8 +100,27 @@ fun String.truncateUtf8String(maxBytes: Int): String {
  * @return A human-readable duration string (e.g., "1h 23m 45s").
  */
 fun Instant.elapsedString(end: Instant) =
-    Duration.between(this, end)
+    JavaDuration.between(this, end)
         .toString() // Example: "PT1H23M45S"
         .substring(2) // Drop "PT" -> "1H23M45S"
         .replace("(\\d[HMS])(?!$)".toRegex(), "$1 ") // Add spaces -> "1H 23M 45S"
         .lowercase(Locale.US)
+
+/**
+ * Formats this [Duration] into a clean, human-readable elapsed time string (e.g., "1h 23m 45s").
+ *
+ * Examples:
+ * - 45 seconds -> "45s"
+ * - 12 minutes, 30 seconds -> "12m 30s"
+ * - 3 hours, 0 minutes, 15 seconds -> "3h 0m 15s"
+ *
+ * @return A space-separated duration string showing only the non-zero larger units and always
+ *   ending with seconds.
+ */
+fun Duration.toElapsedString() = toComponents { hours, minutes, seconds, _ ->
+    buildString {
+        if (hours > 0) append("${hours}h ")
+        if (minutes > 0 || hours > 0) append("${minutes}m ")
+        append("${seconds}s")
+    }
+}
