@@ -48,42 +48,6 @@ void btif_a2dp_on_idle(const RawAddress& /*peer_addr*/, const A2dpType local_a2d
   }
 }
 
-bool btif_a2dp_on_started(const RawAddress& peer_addr, tBTA_AV_START* p_av_start,
-                          const A2dpType local_a2dp_type) {
-  log::info("## ON A2DP STARTED ## peer {} p_av_start:{}", peer_addr, std::format_ptr(p_av_start));
-
-  if (p_av_start == NULL) {
-    return false;
-  }
-
-  log::info("peer {} status:{} suspending:{} initiator:{}", peer_addr, p_av_start->status,
-            p_av_start->suspending, p_av_start->initiator);
-
-  if (p_av_start->status == BTA_AV_SUCCESS) {
-    if (p_av_start->suspending) {
-      log::warn("peer {} A2DP is suspending and ignores the started event", peer_addr);
-      return false;
-    }
-    if (btif_av_is_a2dp_offload_running()) {
-      btif_av_stream_start_offload();
-    } else {
-      if (btif_av_get_peer_sep(local_a2dp_type) == AVDT_TSEP_SNK) {
-        /* Start the media encoder to do the SW audio stream */
-        btif_a2dp_source_start_audio_req();
-      }
-      if (p_av_start->initiator) {
-        bluetooth::audio::a2dp::ack_stream_started(Status::SUCCESS);
-        return true;
-      }
-    }
-  } else if (p_av_start->initiator) {
-    log::error("peer {} A2DP start request failed: status = {}", peer_addr, p_av_start->status);
-    bluetooth::audio::a2dp::ack_stream_started(Status::FAILURE);
-    return true;
-  }
-  return false;
-}
-
 void btif_a2dp_on_stopped(tBTA_AV_SUSPEND* p_av_suspend, const A2dpType local_a2dp_type) {
   log::info("## ON A2DP STOPPED ## p_av_suspend={}", std::format_ptr(p_av_suspend));
   const uint8_t peer_type_sep = btif_av_get_peer_sep(local_a2dp_type);

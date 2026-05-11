@@ -2327,9 +2327,12 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
 
       // Remain in Open state if status failed
       if (p_av->start.status != BTA_AV_SUCCESS) {
-        if (peer_.IsSink() && !should_suspend &&
-            btif_a2dp_on_started(peer_.PeerAddress(), &p_av->start, A2dpType::kSource)) {
-          peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+        if (peer_.IsSink() && !should_suspend) {
+          if (p_av->start.initiator) {
+            log::error("Peer {} A2DP start request failed", peer_.PeerAddress());
+            bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
+            peer_.ClearFlags(BtifAvPeer::kFlagStarting);
+          }
         }
         return false;
       }
@@ -2353,7 +2356,17 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateStarted);
 
       if (peer_.IsSink() && !should_suspend) {
-        btif_a2dp_on_started(peer_.PeerAddress(), &p_av->start, A2dpType::kSource);
+        if (btif_av_is_a2dp_offload_running()) {
+          btif_av_stream_start_offload();
+        } else {
+          if (btif_av_get_peer_sep(A2dpType::kSource) == AVDT_TSEP_SNK) {
+            /* Start the media encoder to do the SW audio stream */
+            btif_a2dp_source_start_audio_req();
+          }
+          if (p_av->start.initiator) {
+            bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::SUCCESS);
+          }
+        }
       }
       break;
     }
@@ -2382,13 +2395,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       // Change state to Idle, send acknowledgement if start is pending
       if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
         log::warn("Peer {} : failed pending start request", peer_.PeerAddress());
-        tBTA_AV_START av_start = {.chnl = p_av->close.chnl,
-                                  .hndl = p_av->close.hndl,
-                                  .status = BTA_AV_FAIL_STREAM,
-                                  .initiator = true,
-                                  .suspending = true};
-        btif_a2dp_on_started(peer_.PeerAddress(), &av_start,
-                             peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+        bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
         // Pending start flag will be cleared when exit current state
       } else if (peer_.IsActivePeer()) {
         btif_a2dp_on_stopped(nullptr, peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
