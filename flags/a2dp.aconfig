@@ -218,3 +218,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "a2dp_fix_session_corruption_on_reconfig_bypass"
+    namespace: "bluetooth"
+    description: "Fix audio session corruption on codec reconfig bypass"
+    bug: "511959691"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
