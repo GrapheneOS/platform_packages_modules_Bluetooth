@@ -196,6 +196,16 @@ public:
   }
   CodecLocation GetCodecLocation(void) const { return codec_location_; }
 
+  CodecLocation GetBroadcastSinkCodecLocation(void) const {
+    // By default, force software decoding for Broadcast Sink.
+    // Set it to false to allow hardware offload if supported.
+    if (bluetooth::os::GetSystemPropertyBool(
+                "persist.bluetooth.leaudio.broadcast_sink.force_software_decoding", true)) {
+      return CodecLocation::HOST;
+    }
+    return codec_location_;
+  }
+
   std::optional<ProviderInfo> GetCodecConfigProviderInfo(void) const {
     return codec_provider_info_;
   }
@@ -1547,6 +1557,14 @@ types::CodecLocation CodecManager::GetCodecLocation(void) const {
   }
 
   return pimpl_->codec_manager_impl_->GetCodecLocation();
+}
+
+types::CodecLocation CodecManager::GetBroadcastSinkCodecLocation(void) const {
+  if (!pimpl_->IsRunning()) {
+    return CodecLocation::HOST;
+  }
+
+  return pimpl_->codec_manager_impl_->GetBroadcastSinkCodecLocation();
 }
 
 std::optional<ProviderInfo> CodecManager::GetCodecConfigProviderInfo(void) const {

@@ -1133,7 +1133,10 @@ LeAudioClientInterface::Source* LeAudioClientInterface::GetSource(
             is_broadcasting_session_type
                     ? aidl::SessionType::LE_AUDIO_BROADCAST_SOFTWARE_DECODING_DATAPATH
                     : aidl::SessionType::LE_AUDIO_SOFTWARE_DECODING_DATAPATH;
-    if (CodecManager::GetInstance()->GetCodecLocation() != CodecLocation::HOST) {
+    auto codec_location = is_broadcasting_session_type
+                                  ? CodecManager::GetInstance()->GetBroadcastSinkCodecLocation()
+                                  : CodecManager::GetInstance()->GetCodecLocation();
+    if (codec_location != CodecLocation::HOST) {
       session_type =
               is_broadcasting_session_type
                       ? aidl::SessionType::LE_AUDIO_BROADCAST_HARDWARE_OFFLOAD_DECODING_DATAPATH

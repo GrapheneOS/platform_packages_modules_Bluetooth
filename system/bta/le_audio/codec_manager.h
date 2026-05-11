@@ -134,6 +134,7 @@ public:
           const std::vector<bluetooth::le_audio::btle_audio_codec_config_t>& offloading_preference);
   void Stop(void);
   virtual types::CodecLocation GetCodecLocation(void) const;
+  virtual types::CodecLocation GetBroadcastSinkCodecLocation(void) const;
   virtual std::optional<ProviderInfo> GetCodecConfigProviderInfo(void) const;
   virtual bool IsDualBiDirSwbSupported(void) const;
   virtual bool UpdateCisConfiguration(const std::vector<struct types::cis>& cises,

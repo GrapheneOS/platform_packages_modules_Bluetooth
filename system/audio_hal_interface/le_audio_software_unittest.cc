@@ -624,6 +624,7 @@ protected:
     ASSERT_NE((void*)mock_codec_manager_, (void*)codec_manager_);
     ASSERT_NE(mock_codec_manager_, nullptr);
     ON_CALL(*mock_codec_manager_, GetCodecLocation()).WillByDefault(Return(location));
+    ON_CALL(*mock_codec_manager_, GetBroadcastSinkCodecLocation()).WillByDefault(Return(location));
   }
 
   virtual void SetUp() override {
@@ -806,6 +807,8 @@ TEST_F(LeAudioSoftwareBroadcastTestAidl, GetSourceSoftwareDecoding) {
 
   // Set codec location to Host for software decoding
   ON_CALL(*mock_codec_manager_, GetCodecLocation())
+          .WillByDefault(Return(::bluetooth::le_audio::types::CodecLocation::HOST));
+  ON_CALL(*mock_codec_manager_, GetBroadcastSinkCodecLocation())
           .WillByDefault(Return(::bluetooth::le_audio::types::CodecLocation::HOST));
 
   // Get source for broadcast software decoding

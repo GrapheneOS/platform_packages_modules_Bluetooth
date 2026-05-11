@@ -42,6 +42,13 @@ types::CodecLocation CodecManager::GetCodecLocation() const {
   return pimpl_->GetCodecLocation();
 }
 
+types::CodecLocation CodecManager::GetBroadcastSinkCodecLocation() const {
+  if (!pimpl_) {
+    return types::CodecLocation::HOST;
+  }
+  return pimpl_->GetBroadcastSinkCodecLocation();
+}
+
 std::optional<ProviderInfo> CodecManager::GetCodecConfigProviderInfo(void) const {
   if (!pimpl_) {
     return std::nullopt;
