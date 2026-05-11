@@ -695,13 +695,18 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     }
 
     async fn on_leave_source(&mut self, responder: std_mpsc::Sender<BroadcastSinkResult<()>>) {
-        let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state else {
-            warn!(
-                "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
-                self.big_sync_state
-            );
-            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
-            return;
+        let state_name = format!("{self}");
+
+        let big_sync_data = {
+            let BigSyncState::Synced(data, _) = &self.big_sync_state else {
+                warn!(
+                    "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
+                    self.big_sync_state
+                );
+                let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+                return;
+            };
+            data.clone()
         };
 
         let _ = self
@@ -710,8 +715,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
             .await;
 
-        let (context, big_sync_data, state_name) =
-            (self.context.clone(), big_sync_data.clone(), format!("{self}"));
+        let context = self.context.clone();
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
@@ -737,14 +741,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         broadcast_code: Option<lea_types::BroadcastCode>,
         responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
-        let BigSyncState::Synced(last_big_sync_data, _) = &self.big_sync_state else {
-            warn!(
-                "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
-                self.big_sync_state
-            );
-            let _ = responder.send(Err(BroadcastSinkError::InvalidState));
-            return;
-        };
+        let state_name = format!("{self}");
 
         let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask).await {
             Some(res) => res,
@@ -756,8 +753,25 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             }
         };
 
-        let (context, last_big_sync_data, state_name) =
-            (self.context.clone(), last_big_sync_data.clone(), format!("{self}"));
+        let last_big_sync_data = {
+            let BigSyncState::Synced(data, _) = &self.big_sync_state else {
+                warn!(
+                    "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
+                    self.big_sync_state
+                );
+                let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+                return;
+            };
+            data.clone()
+        };
+
+        let _ = self
+            .context
+            .event_sender
+            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .await;
+
+        let context = self.context.clone();
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
