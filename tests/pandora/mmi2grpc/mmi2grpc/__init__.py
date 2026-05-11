@@ -18,7 +18,7 @@ __version__ = "0.0.1"
 import sys
 import time
 from threading import Thread
-from typing import List
+from typing import List, Optional
 
 import grpc
 from mmi2grpc._helpers import format_proxy
@@ -78,29 +78,29 @@ class IUT:
         self.modem = None
 
         # Profile proxies.
-        self._a2dp = None
-        self._avrcp = None
-        self._bap = None
-        self._bnep = None
-        self._gatt = None
-        self._gmap = None
-        self._gmcs = None
-        self._gtbs = None
-        self._hap = None
-        self._gap = None
-        self._hfp = None
-        self._hid = None
-        self._hogp = None
-        self._l2cap = None
-        self._map = None
-        self._opp = None
-        self._pan = None
-        self._pbap = None
-        self._rfcomm = None
-        self._sdp = None
-        self._sm = None
-        self._tmap = None
-        self._vcp = None
+        self._a2dp: Optional[A2DPProxy] = None
+        self._avrcp: Optional[AVRCPProxy] = None
+        self._bap: Optional[BAPProxy] = None
+        self._bnep: Optional[PANProxy] = None
+        self._gatt: Optional[GATTProxy] = None
+        self._gmap: Optional[GMAPProxy] = None
+        self._gmcs: Optional[GMCSProxy] = None
+        self._gtbs: Optional[GTBSProxy] = None
+        self._hap: Optional[HAPProxy] = None
+        self._gap: Optional[GAPProxy] = None
+        self._hfp: Optional[HFPProxy] = None
+        self._hid: Optional[HIDProxy] = None
+        self._hogp: Optional[HOGPProxy] = None
+        self._l2cap: Optional[L2CAPProxy] = None
+        self._map: Optional[MAPProxy] = None
+        self._opp: Optional[OPPProxy] = None
+        self._pan: Optional[PANProxy] = None
+        self._pbap: Optional[PBAPProxy] = None
+        self._rfcomm: Optional[RFCOMMProxy] = None
+        self._sdp: Optional[SDPProxy] = None
+        self._sm: Optional[SMProxy] = None
+        self._tmap: Optional[TMAPProxy] = None
+        self._vcp: Optional[VCPProxy] = None
 
     def __enter__(self):
         """Resets the IUT when starting a PTS test."""
@@ -163,7 +163,7 @@ class IUT:
             while True:
                 try:
                     return func(*args, **kwargs)
-                except grpc.RpcError or grpc._channel._InactiveRpcError:
+                except (grpc.RpcError, grpc._channel._InactiveRpcError):
                     tries += 1
                     if tries >= MAX_RETRIES:
                         raise
