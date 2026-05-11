@@ -137,14 +137,11 @@
     <string name="auracast_notification_subtext" msgid="4696155233480316395">"LE Audio"</string>
     <string name="auracast_connect_device_message" msgid="4461776363082532493">"Dinləməyə başlamaq üçün LE Audio cihazını qoşun"</string>
     <string name="auracast_listen_on_device_message" msgid="3719491065367993094">"<xliff:g id="DEVICE_NAME">%2$s</xliff:g> cihazında <xliff:g id="STREAM_NAME">%1$s</xliff:g> audio yayımını dinləyin"</string>
-    <!-- no translation found for auracast_multiple_notification_title (2349651456460128518) -->
-    <skip />
-    <!-- no translation found for auracast_multiple_listen_on_device_message (746802855378674404) -->
-    <skip />
+    <string name="auracast_multiple_notification_title" msgid="2349651456460128518">"Açıq audio yayımları əlçatandır"</string>
+    <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"<xliff:g id="DEVICE_NAME">%1$s</xliff:g> cihazında dinləmək üçün audio yayımı seçin"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"Qoşun"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"<xliff:g id="DEVICE_NAME">%2$s</xliff:g> cihazınızda <xliff:g id="STREAM_NAME">%1$s</xliff:g> audio yayımına qoşulmadı."</string>
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"Yaxınlıqdakılar"</string>
-    <!-- no translation found for auracast_unknown_stream_name (2320757329915877836) -->
-    <skip />
+    <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Naməlum yayım"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"cihazlar"</string>
 </resources>
