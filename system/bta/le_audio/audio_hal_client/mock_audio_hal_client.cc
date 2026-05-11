@@ -16,28 +16,32 @@
 
 #include "le_audio/audio_hal_client/mock_audio_hal_client.h"
 
+#include <gtest/gtest.h>
+
 #include <memory>
 
 #include "le_audio/audio_hal_client/audio_hal_client.h"
 
 namespace bluetooth::le_audio {
 
+using ::testing::NiceMock;
+
 std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireUnicast() {
-  return std::make_unique<MockLeAudioSinkAudioHalClient>();
+  return std::make_unique<NiceMock<MockLeAudioSinkAudioHalClient>>();
 }
 
 std::unique_ptr<LeAudioSinkAudioHalClient> LeAudioSinkAudioHalClient::AcquireBroadcast() {
-  return std::make_unique<MockLeAudioSinkAudioHalClient>();
+  return std::make_unique<NiceMock<MockLeAudioSinkAudioHalClient>>();
 }
 
 void LeAudioSinkAudioHalClient::DebugDump(int /*fd*/) {}
 
 std::unique_ptr<LeAudioSourceAudioHalClient> LeAudioSourceAudioHalClient::AcquireUnicast() {
-  return std::make_unique<MockLeAudioSourceAudioHalClient>();
+  return std::make_unique<NiceMock<MockLeAudioSourceAudioHalClient>>();
 }
 
 std::unique_ptr<LeAudioSourceAudioHalClient> LeAudioSourceAudioHalClient::AcquireBroadcast() {
-  return std::make_unique<MockLeAudioSourceAudioHalClient>();
+  return std::make_unique<NiceMock<MockLeAudioSourceAudioHalClient>>();
 }
 
 void LeAudioSourceAudioHalClient::DebugDump(int /*fd*/) {}
