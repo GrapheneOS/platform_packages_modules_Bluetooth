@@ -396,7 +396,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         self.notify_sync_status_changed(reason, map).await;
     }
 
-    // --- Message Handler Funcions ---
+    // --- Message Handler Functions ---
 
     async fn on_create_pa_sync(
         &mut self,
@@ -1492,5 +1492,192 @@ mod tests {
 
         // Verify that no messages (like PaSyncEstablished or PaSyncFailed) was sent to msg_receiver.
         expect_that!(msg_receiver.try_recv(), err(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_established_notification_when_not_syncing_is_ignored() {
+        // Verify that receiving a PA sync established notification when the state machine
+        // is not in the Syncing state is ignored and does not change the state or trigger
+        // callbacks.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let data =
+            Arc::new(PaSyncData { pa_sync: mock_pa_sync, broadcast_metadata: Mutex::new(None) });
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        let mut stream = None;
+        sm.on_pa_sync_established(data, &mut stream).await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_established_notification_when_synced_is_ignored() {
+        // Verify that receiving a PA sync established notification when the state machine
+        // is already in the Synced state is ignored and does not change the state or trigger
+        // callbacks.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(SyncHandle::from_masked(100));
+        let mock_pa_sync_arc = Arc::new(mock_pa_sync);
+        let existing_data = Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync_arc.clone(),
+            broadcast_metadata: Mutex::new(None),
+        });
+        sm.pa_sync_state = PaSyncState::Synced(existing_data);
+
+        let mut new_mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        new_mock_pa_sync.expect_handle().return_const(SyncHandle::from_masked(200));
+        let new_data = Arc::new(PaSyncData {
+            pa_sync: Arc::new(new_mock_pa_sync),
+            broadcast_metadata: Mutex::new(None),
+        });
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        let mut stream = None;
+        sm.on_pa_sync_established(new_data, &mut stream).await;
+
+        let handle = match &sm.pa_sync_state {
+            PaSyncState::Synced(data) => Some(data.pa_sync.handle()),
+            _ => None,
+        };
+        expect_that!(handle, eq(Some(SyncHandle::from_masked(100))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_failed_notification_when_not_syncing_is_ignored() {
+        // Verify that receiving a PA sync failed notification when the state machine
+        // is not in the Syncing state is ignored and does not change the state or trigger
+        // callbacks.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_pa_sync_failed().await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_failed_notification_when_synced_is_ignored() {
+        // Verify that receiving a PA sync failed notification when the state machine
+        // is already in the Synced state is ignored and does not change the state or trigger
+        // callbacks.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(SyncHandle::from_masked(100));
+        let mock_pa_sync_arc = Arc::new(mock_pa_sync);
+        let existing_data = Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync_arc,
+            broadcast_metadata: Mutex::new(None),
+        });
+        sm.pa_sync_state = PaSyncState::Synced(existing_data);
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_pa_sync_failed().await;
+
+        let handle = match &sm.pa_sync_state {
+            PaSyncState::Synced(data) => Some(data.pa_sync.handle()),
+            _ => None,
+        };
+        expect_that!(handle, eq(Some(SyncHandle::from_masked(100))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_lost_notification_transitions_to_idle() {
+        // Verify that receiving a PA sync lost notification when the state machine
+        // is in the Synced state transitions the state back to Idle and triggers the
+        // appropriate callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(None),
+        }));
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::PaSyncLost,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        sm.on_pa_sync_lost().await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_lost_notification_when_not_synced_is_ignored() {
+        // Verify that receiving a PA sync lost notification when the state machine
+        // is not in the Synced state is ignored.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_pa_sync_lost().await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_sync_lost_notification_when_syncing_is_ignored() {
+        // Verify that receiving a PA sync lost notification when the state machine
+        // is in the Syncing state is ignored.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Syncing(ManagedTask::default());
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_pa_sync_lost().await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Syncing(_)), is_true());
     }
 }
