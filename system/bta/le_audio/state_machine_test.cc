@@ -13014,7 +13014,7 @@ TEST_F(StateMachineTest, testSuccessfulCigCreateForMultipleDevicesWhenOneDeviceP
 }
 
 TEST_F(StateMachineTest, testReconfigureWhenOneDeviceIsInQoSConfiguredState) {
-  auto context_type = kContextTypeMedia;
+  auto available_contexts = kContextTypeMedia | kContextTypeSoundEffects;
   auto leaudio_group_id = 2;
   auto num_devices = 2;
 
@@ -13027,10 +13027,9 @@ TEST_F(StateMachineTest, testReconfigureWhenOneDeviceIsInQoSConfiguredState) {
    * 6. Verify QoS Config is send out to both devices
    */
 
-  channel_count_ = kLeAudioCodecChannelCountTwoChannel;
-
   // Prepare multiple fake connected devices in a group
-  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type, num_devices);
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, kContextTypeMedia, num_devices,
+                                             available_contexts);
   ASSERT_NE(group, nullptr);
   ASSERT_EQ(group->Size(), num_devices);
 
@@ -13055,9 +13054,9 @@ TEST_F(StateMachineTest, testReconfigureWhenOneDeviceIsInQoSConfiguredState) {
   auto* secondDevice = group->GetNextDevice(firstDevice);
 
   log::debug("Step 1: Put one set member to QoS Configured state and the other to IDLE");
-  ConfigureStream_onMainloop(group, context_type,
-                             {.sink = types::AudioContexts(context_type),
-                              .source = types::AudioContexts(context_type)},
+  ConfigureStream_onMainloop(group, kContextTypeMedia,
+                             {.sink = types::AudioContexts(kContextTypeMedia),
+                              .source = types::AudioContexts(kContextTypeMedia)},
                              {.sink = {}, .source = {}}, false);
 
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
@@ -13066,9 +13065,9 @@ TEST_F(StateMachineTest, testReconfigureWhenOneDeviceIsInQoSConfiguredState) {
   InjectAclDisconnected_andWait(group, firstDevice);
 
   // Start the configuration and stream Media content
-  ConfigureStream_onMainloop(group, context_type,
-                             {.sink = types::AudioContexts(context_type),
-                              .source = types::AudioContexts(context_type)},
+  ConfigureStream_onMainloop(group, kContextTypeMedia,
+                             {.sink = types::AudioContexts(kContextTypeMedia),
+                              .source = types::AudioContexts(kContextTypeMedia)},
                              {.sink = {}, .source = {}}, true);
 
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
@@ -13086,9 +13085,9 @@ TEST_F(StateMachineTest, testReconfigureWhenOneDeviceIsInQoSConfiguredState) {
               StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
           .Times(1);
 
-  StartStream_onMainloop(group, context_type,
-                         {.sink = types::AudioContexts(context_type),
-                          .source = types::AudioContexts(context_type)});
+  StartStream_onMainloop(group, kContextTypeSoundEffects,
+                         {.sink = types::AudioContexts(kContextTypeSoundEffects),
+                          .source = types::AudioContexts(kContextTypeSoundEffects)});
 
   log::debug("Step 3: Inject Codec Configured state for device not being in QoS Configured state.");
   InjectCachedConfigurationForActiveAses(group, firstDevice);
