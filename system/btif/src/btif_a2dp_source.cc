@@ -827,7 +827,7 @@ void btif_a2dp_source_on_suspended(tBTA_AV_SUSPEND* p_av_suspend) {
     if (p_av_suspend->initiator) {
       bluetooth::audio::a2dp::ack_stream_suspended(Status::FAILURE);
     }
-  } else if (btif_a2dp_source_cb.offload_enabled && bluetooth::audio::a2dp::is_hal_offloading()) {
+  } else if (bluetooth::audio::a2dp::is_hal_offloading()) {
     bluetooth::audio::a2dp::ack_stream_suspended(Status::SUCCESS);
   }
 
@@ -859,7 +859,7 @@ static void btif_a2dp_source_audio_tx_start_event(void) {
     btif_a2dp_source_cb.stats.codec_index = codec_config->codecIndex();
   }
 
-  if (btif_a2dp_source_cb.offload_enabled && bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (bluetooth::audio::a2dp::is_hal_offloading()) {
     return;
   }
 
@@ -889,7 +889,7 @@ static void btif_a2dp_source_audio_tx_stop_event(void) {
   btif_a2dp_source_accumulate_stats(&btif_a2dp_source_cb.stats,
                                     &btif_a2dp_source_cb.accumulated_stats);
 
-  if (btif_a2dp_source_cb.offload_enabled && bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (bluetooth::audio::a2dp::is_hal_offloading()) {
     return;
   }
 
@@ -1039,7 +1039,7 @@ static void btif_a2dp_source_audio_tx_flush_event(void) {
   /* Flush all enqueued audio buffers (encoded) */
   log::info("state={}", btif_a2dp_source_cb.StateStr());
 
-  if (btif_a2dp_source_cb.offload_enabled && bluetooth::audio::a2dp::is_hal_offloading()) {
+  if (bluetooth::audio::a2dp::is_hal_offloading()) {
     return;
   }
 
@@ -1241,8 +1241,7 @@ static void btif_a2dp_source_update_metrics(void) {
 
   bluetooth::metrics::A2dpSession metrics;
   metrics.codec_index = stats.codec_index;
-  metrics.is_a2dp_offload =
-          btif_a2dp_source_cb.offload_enabled && bluetooth::audio::a2dp::is_hal_offloading();
+  metrics.is_a2dp_offload = bluetooth::audio::a2dp::is_hal_offloading();
 
   // session_start_us is 0 when btif_a2dp_source_start_audio_req() is not called
   // mark the metric duration as invalid (-1) in this case

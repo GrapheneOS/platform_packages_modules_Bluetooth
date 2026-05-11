@@ -98,16 +98,6 @@ struct btif_av_get_peer_sep {
 };
 extern struct btif_av_get_peer_sep btif_av_get_peer_sep;
 
-// Name: btif_av_is_a2dp_offload_running
-// Params:
-// Return: bool
-struct btif_av_is_a2dp_offload_running {
-  static bool return_value;
-  std::function<bool()> body{[]() { return return_value; }};
-  bool operator()() { return body(); }
-};
-extern struct btif_av_is_a2dp_offload_running btif_av_is_a2dp_offload_running;
-
 // Name: btif_av_is_connected
 // Params: const A2dpType local_a2dp_type.
 // Return: bool
