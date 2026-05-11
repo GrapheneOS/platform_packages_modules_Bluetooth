@@ -38,11 +38,13 @@ import com.android.bluetooth.util.Column
 import com.android.bluetooth.util.TimeProvider
 import com.android.bluetooth.util.WorkSourceUtil
 import com.android.bluetooth.util.indent
+import com.android.bluetooth.util.toElapsedString
 import com.android.bluetooth.util.toTable
 import com.android.internal.annotations.VisibleForTesting
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Helps keep track of all scan-related information on a per-application basis.
@@ -464,16 +466,18 @@ class AppScanStats(
         val end =
             if (active) ""
             else " --> ${Util.formatInstant(Instant.ofEpochMilli(bootEpochMs + endTimestamp))}"
-        append("[$start$end] (")
+        append("[$start$end] ")
 
-        val duration: Long
-        if (active) {
-            duration = elapsedTime - startTimestamp
-            appendLine("Elapsed: ${duration}ms)")
-        } else {
-            duration = endTimestamp - startTimestamp
-            appendLine("Duration: ${duration}ms)")
-        }
+        val duration =
+            if (active) {
+                elapsedTime - startTimestamp
+            } else {
+                endTimestamp - startTimestamp
+            }
+
+        val elapsed = duration.milliseconds.toElapsedString()
+        val label = if (active) "Elapsed" else "Duration"
+        appendLine("$label: $elapsed (${duration}ms)")
 
         append("  └ Info: ")
 
