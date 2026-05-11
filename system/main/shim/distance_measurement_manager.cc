@@ -126,6 +126,16 @@ public:
             static_cast<DistanceMeasurementMethod>(method));
   }
 
+  void SetBluetoothAudioStreaming(bool streaming) override {
+    do_in_main_thread(
+            base::BindOnce(&DistanceMeasurementInterfaceImpl::DoSetBluetoothAudioStreaming,
+                           base::Unretained(this), streaming));
+  }
+
+  void DoSetBluetoothAudioStreaming(bool streaming) {
+    bluetooth::shim::GetDistanceMeasurementManager()->SetBluetoothAudioStreaming(streaming);
+  }
+
   // Callbacks of bluetooth::hci::DistanceMeasurementCallbacks
   void OnDistanceMeasurementStarted(bluetooth::hci::Address address,
                                     DistanceMeasurementMethod method) override {

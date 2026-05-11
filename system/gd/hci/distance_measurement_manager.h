@@ -105,6 +105,7 @@ public:
                                         DistanceMeasurementLocationType location_type) = 0;
   virtual void StopDistanceMeasurement(const Address& address, uint16_t connection_handle,
                                        DistanceMeasurementMethod method) = 0;
+  virtual void SetBluetoothAudioStreaming(bool streaming) = 0;
   virtual void HandleRasClientConnectedEvent(
           const Address& address, uint16_t connection_handle, uint16_t att_handle,
           const std::vector<hal::VendorSpecificCharacteristic>& vendor_specific_data,

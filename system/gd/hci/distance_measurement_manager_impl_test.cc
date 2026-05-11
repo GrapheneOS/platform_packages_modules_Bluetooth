@@ -660,6 +660,7 @@ struct CsModule {
 class DistanceMeasurementManagerTest : public Test {
 protected:
   void SetUp() override {
+    com_android_bluetooth_flags_reset_flags();
     metrics_ = std::make_shared<metrics::MockMetrics>();
     metrics::MockMetrics::SetInstance(metrics_);
     cs_requester_.Start();
@@ -1957,6 +1958,123 @@ TEST_F(DistanceMeasurementManagerTest, ranging_hal_on_result_v2) {
 
   // 5. Synchronize handler to process the callback
   cs_requester_.sync_client_handler();
+}
+
+TEST_F(DistanceMeasurementManagerTest, audio_streaming_config_active) {
+  set_com_android_bluetooth_flags_adapt_cs_config_for_audio(true);
+  cs_requester_.ReceivedReadLocalCapabilitiesComplete();
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillRasConnectedEvent(params);
+
+  // Set Bluetooth audio streaming to active (true)
+  cs_requester_.dm_manager_->SetBluetoothAudioStreaming(true);
+  cs_requester_.sync_client_handler();
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
+  CsReadCapabilitiesCompleteEvent read_cs_complete_event;
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
+                  /*status=*/ErrorCode::SUCCESS,
+                  /*num_hci_command_packets=*/0xFF));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                read_cs_complete_event));
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
+          /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
+          params.connection_handle));
+
+  // Intercept the LE_CS_CREATE_CONFIG command
+  CommandView command_view = cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  LeCsCreateConfigView create_config_view =
+          LeCsCreateConfigView::Create(DistanceMeasurementCommandView::Create(command_view));
+
+  EXPECT_TRUE(create_config_view.IsValid());
+  // With active streaming: Mode 0 steps should be 2
+  EXPECT_EQ(create_config_view.GetMode0Steps(), 2);
+
+  // Channel map should be "01418103050910214184"
+  auto expected_vector = common::FromHexString("01418103050910214184");
+  std::array<uint8_t, 10> expected_map;
+  std::copy(expected_vector->begin(), expected_vector->end(), expected_map.begin());
+  EXPECT_EQ(create_config_view.GetChannelMap(), expected_map);
+}
+
+TEST_F(DistanceMeasurementManagerTest, audio_streaming_config_inactive) {
+  set_com_android_bluetooth_flags_adapt_cs_config_for_audio(true);
+  cs_requester_.ReceivedReadLocalCapabilitiesComplete();
+  StartMeasurementParameters params;
+  cs_requester_.StartMeasurementTillRasConnectedEvent(params);
+
+  // Set Bluetooth audio streaming to inactive (false)
+  cs_requester_.dm_manager_->SetBluetoothAudioStreaming(false);
+  cs_requester_.sync_client_handler();
+
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_READ_REMOTE_SUPPORTED_CAPABILITIES);
+  CsReadCapabilitiesCompleteEvent read_cs_complete_event;
+  cs_requester_.test_hci_layer_->IncomingEvent(
+          LeCsReadRemoteSupportedCapabilitiesStatusBuilder::Create(
+                  /*status=*/ErrorCode::SUCCESS,
+                  /*num_hci_command_packets=*/0xFF));
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetRemoteSupportedCapabilitiesCompleteEvent(params.connection_handle,
+                                                                read_cs_complete_event));
+  cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_SET_DEFAULT_SETTINGS);
+  cs_requester_.test_hci_layer_->IncomingEvent(LeCsSetDefaultSettingsCompleteBuilder::Create(
+          /*num_hci_command_packets=*/static_cast<uint8_t>(0xEE), ErrorCode::SUCCESS,
+          params.connection_handle));
+
+  // Intercept the LE_CS_CREATE_CONFIG command
+  CommandView command_view = cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  LeCsCreateConfigView create_config_view =
+          LeCsCreateConfigView::Create(DistanceMeasurementCommandView::Create(command_view));
+
+  EXPECT_TRUE(create_config_view.IsValid());
+  // Inactive streaming: Mode 0 steps should be 3
+  EXPECT_EQ(create_config_view.GetMode0Steps(), 3);
+
+  // Channel map should be "1935935935935835935C"
+  auto expected_vector = common::FromHexString("1935935935935835935C");
+  std::array<uint8_t, 10> expected_map;
+  std::copy(expected_vector->begin(), expected_vector->end(), expected_map.begin());
+  EXPECT_EQ(create_config_view.GetChannelMap(), expected_map);
+}
+
+TEST_F(DistanceMeasurementManagerTest, audio_streaming_dynamic_recreation) {
+  set_com_android_bluetooth_flags_adapt_cs_config_for_audio(true);
+  StartMeasurementParameters params;
+  // 1. Start and complete the setup for CS session with audio streaming = false
+  cs_requester_.dm_manager_->SetBluetoothAudioStreaming(false);
+  cs_requester_.StartMeasurementTillProcedureEnableComplete(params);
+  cs_requester_.sync_client_handler();
+
+  // 2. Change audio streaming state to true
+  cs_requester_.dm_manager_->SetBluetoothAudioStreaming(true);
+  cs_requester_.sync_client_handler();
+
+  // 3. Verify recreation of config happens
+  // When audio streaming state changes, it invalidates used_config_id and calls
+  // send_le_cs_create_config
+  CommandView command_view = cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_CREATE_CONFIG);
+  LeCsCreateConfigView create_config_view =
+          LeCsCreateConfigView::Create(DistanceMeasurementCommandView::Create(command_view));
+  EXPECT_TRUE(create_config_view.IsValid());
+  EXPECT_EQ(create_config_view.GetMode0Steps(),
+            2);  // Reconfigured with active streaming: Mode 0 steps = 2
+
+  // Inject config complete event
+  CsConfigCompleteEvent cs_config_complete_event;
+  cs_config_complete_event.config_id = 1;  // Newly created config ID
+  cs_config_complete_event.mode_0_steps = 2;
+  cs_requester_.test_hci_layer_->IncomingLeMetaEvent(
+          CsModule::GetConfigCompleteEvent(params.connection_handle, cs_config_complete_event));
+  cs_requester_.sync_client_handler();
+
+  // 4. Verify that because setup_complete was true, it bypasses send_le_cs_set_procedure_parameters
+  // and directly triggers LE_CS_PROCEDURE_ENABLE
+  CommandView procedure_enable_command =
+          cs_requester_.test_hci_layer_->GetCommand(OpCode::LE_CS_PROCEDURE_ENABLE);
+  EXPECT_TRUE(procedure_enable_command.IsValid());
 }
 
 }  // namespace
