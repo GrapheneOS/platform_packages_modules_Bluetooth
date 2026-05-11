@@ -241,8 +241,16 @@ where
         hal_client: Box<dyn SinkAudioHalClient>,
         senders: BTreeMap<IsoConnectionHandle, T>,
         receivers: BTreeMap<IsoConnectionHandle, T>,
+        is_broadcast: bool,
     ) -> Self {
-        let mode = if CodecManager::new().get_location() == lea_types::CodecLocation::Host {
+        let codec_manager = CodecManager::new();
+        let location = if is_broadcast {
+            codec_manager.get_broadcast_sink_location()
+        } else {
+            codec_manager.get_location()
+        };
+
+        let mode = if location == lea_types::CodecLocation::Host {
             StreamMode::Sink {
                 client: hal_client,
                 decoders: BTreeMap::new(),
@@ -672,6 +680,7 @@ mod test {
             Box::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
+            false,
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -740,6 +749,7 @@ mod test {
             Box::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
+            false,
         );
 
         let config = lea_types::LeAudioCodecConfiguration {
@@ -807,6 +817,7 @@ mod test {
             Box::new(mock_hal_client),
             BTreeMap::new(),
             BTreeMap::new(),
+            false,
         );
 
         let config = lea_types::LeAudioCodecConfiguration {

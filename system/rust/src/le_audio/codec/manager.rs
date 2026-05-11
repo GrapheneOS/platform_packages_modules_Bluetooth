@@ -56,6 +56,15 @@ impl CodecManager {
             self.0.shim.get_codec_location()
         }
     }
+
+    /// Returns the current codec location for broadcast sink.
+    pub fn get_broadcast_sink_location(&self) -> lea_types::CodecLocation {
+        if self.0.shim.is_null() {
+            lea_types::CodecLocation::Host
+        } else {
+            self.0.shim.get_broadcast_sink_codec_location()
+        }
+    }
 }
 
 impl Default for CodecManager {

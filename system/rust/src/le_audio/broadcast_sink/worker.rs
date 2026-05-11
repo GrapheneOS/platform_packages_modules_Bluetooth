@@ -17,7 +17,7 @@
 #![allow(dead_code)]
 
 use log::{error, info};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
@@ -249,12 +249,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     .filter_map(|&handle| {
                         big_sync.get_bis_connection(handle).map(|bis| (handle, bis))
                     })
-                    .collect::<std::collections::BTreeMap<_, _>>();
+                    .collect::<BTreeMap<_, _>>();
 
                 let mut handler = StreamHandler::<
                     <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
                 >::new_sink(
-                    hal_client, std::collections::BTreeMap::new(), bis_objects
+                    hal_client, BTreeMap::new(), bis_objects, true
                 );
 
                 if handler.setup_codecs(

@@ -31,6 +31,7 @@ public:
   ~CodecManagerShim() = default;
 
   ::bluetooth::le_audio::types::CodecLocation GetCodecLocation() const;
+  ::bluetooth::le_audio::types::CodecLocation GetBroadcastSinkCodecLocation() const;
 
 private:
   CodecManager* manager_;

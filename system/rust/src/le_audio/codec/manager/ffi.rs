@@ -40,6 +40,10 @@ pub mod inner_ffi {
         /// Gets the current codec location.
         #[cxx_name = "GetCodecLocation"]
         fn get_codec_location(self: &CodecManagerShim) -> CodecLocation;
+
+        /// Gets the current codec location for broadcast sink.
+        #[cxx_name = "GetBroadcastSinkCodecLocation"]
+        fn get_broadcast_sink_codec_location(self: &CodecManagerShim) -> CodecLocation;
     }
 }
 

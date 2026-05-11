@@ -34,6 +34,13 @@ CodecLocation CodecManagerShim::GetCodecLocation() const {
   return CodecLocation::HOST;
 }
 
+CodecLocation CodecManagerShim::GetBroadcastSinkCodecLocation() const {
+  if (manager_) {
+    return manager_->GetBroadcastSinkCodecLocation();
+  }
+  return CodecLocation::HOST;
+}
+
 std::unique_ptr<CodecManagerShim> GetCodecManagerShim() {
   return std::make_unique<CodecManagerShim>();
 }
