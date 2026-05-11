@@ -1092,17 +1092,28 @@ public:
       return;
     }
 
+    bool cises_unassigned = false;
     /* It is possible that ACL disconnection came before CIS disconnect event */
     for (auto& ase : leAudioDevice->ases_) {
       if (ase.data_path_state == DataPathState::CONFIGURED ||
           ase.data_path_state == DataPathState::CONFIGURING) {
         RemoveDataPathByCisHandle(leAudioDevice, ase.cis_conn_hdl);
       }
-      group->RemoveCisFromStreamIfNeeded(leAudioDevice, ase.cis_conn_hdl);
+
+      if (ase.cis_state != CisState::IDLE) {
+        group->RemoveCisFromStreamIfNeeded(leAudioDevice, ase.cis_conn_hdl);
+        cises_unassigned = true;
+      }
     }
 
     /* mark ASEs as not used. */
     leAudioDevice->DeactivateAllAses();
+    if (!cises_unassigned) {
+      /* if the disconnection happens when CISes were not yet assigned to the ASEs,
+       * those still can be already assigned in the CIG.
+       * Make sure, the disconnected device is not assigned to any CIS in the CIG. */
+      group->cig.UnassignAllCisesForDevice(leAudioDevice);
+    }
 
     /* Update the current group audio context availability which could change
      * due to disconnected group member.

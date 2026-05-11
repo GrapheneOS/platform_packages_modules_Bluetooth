@@ -947,11 +947,16 @@ protected:
     group->InvalidateGroupStrategy();
   }
 
-  void InjectAclDisconnected_andWait(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
+  void InjectAclDisconnected_andWait(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
+                                     bool verify_cises = true) {
     // Do what the client.cc does when handling the disconnection event
     leAudioDevice->conn_id_ = GATT_INVALID_CONN_ID;
     leAudioDevice->SetConnectionState(DeviceConnectState::DISCONNECTED);
     InjectHciNotifyAclDisconnected_andWait(group, leAudioDevice);
+    if (verify_cises) {
+      /* Make sure that all the CISes in the CIG are not assigned to the disconnected device */
+      VerifyDeviceHasNoAssignedCis(group, leAudioDevice);
+    }
   }
 
   void InjectReleasingAndIdleState(LeAudioDeviceGroup* group, LeAudioDevice* device,
@@ -2113,7 +2118,10 @@ protected:
               ASSERT_EQ(value.size(), 2ul + num_ase);
 
               if (inject_disconnect_device) {
-                InjectAclDisconnected_andWait(group, device);
+                /* Do not verify CISes in this case as this call will be done on the mainloop
+                 * and SyncOnMainLoop() will not work, which makes CIS check impossible.
+                 */
+                InjectAclDisconnected_andWait(group, device, false /* Verify cises */);
                 return;
               }
 
@@ -5177,7 +5185,7 @@ TEST_F(StateMachineTest, testReleaseMultiple_DeviceDisconnectedDuringRelease) {
   PrepareDisableHandler(group);
 
   /* Here we inject device disconnection during release */
-  PrepareReleaseHandler(group, 0, true);
+  PrepareReleaseHandler(group, 0, true /* inject ACL disconnect before Release notification */);
 
   auto* leAudioDevice = group->GetFirstDevice();
   auto expected_devices_written = 0;

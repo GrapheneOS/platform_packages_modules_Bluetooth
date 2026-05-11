@@ -1459,6 +1459,8 @@ uint8_t LeAudioDeviceGroup::CigConfiguration::GetFirstFreeCisId(CisType cis_type
   log::info("Group: {}, group_id: {} cis_type: {}", std::format_ptr(group_), group_->group_id_,
             static_cast<int>(cis_type));
   for (size_t id = 0; id < cises.size(); id++) {
+    log::verbose(" {}, id: {} type: {}, handle: {} ", cises[id].addr, id, cises[id].type,
+                 cises[id].conn_handle);
     if (cises[id].addr.IsEmpty() && cises[id].type == cis_type) {
       return id;
     }
@@ -2010,6 +2012,16 @@ void LeAudioDeviceGroup::CigConfiguration::UnassignCis(LeAudioDevice* leAudioDev
 
   for (struct bluetooth::le_audio::types::cis& cis_entry : cises) {
     if (cis_entry.conn_handle == conn_handle && cis_entry.addr == leAudioDevice->address_) {
+      cis_entry.addr = RawAddress::kEmpty;
+    }
+  }
+}
+
+void LeAudioDeviceGroup::CigConfiguration::UnassignAllCisesForDevice(LeAudioDevice* leAudioDevice) {
+  log::info("Group {}, group_id {}, device: {}", std::format_ptr(group_), group_->group_id_,
+            leAudioDevice->address_);
+  for (struct bluetooth::le_audio::types::cis& cis_entry : cises) {
+    if (cis_entry.addr == leAudioDevice->address_) {
       cis_entry.addr = RawAddress::kEmpty;
     }
   }
