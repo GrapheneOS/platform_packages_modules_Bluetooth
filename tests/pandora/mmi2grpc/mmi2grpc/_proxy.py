@@ -13,17 +13,19 @@
 # limitations under the License.
 """Profile proxy base module."""
 
-from mmi2grpc._helpers import assert_description, format_function
+from typing import Any
+import grpc
+from mmi2grpc._helpers import format_function
 from pandora.os_grpc import Os
 
 
 class ProfileProxy:
     """Profile proxy base class."""
 
-    def __init__(self, channel) -> None:
-        self.os = Os(channel)
+    def __init__(self, channel: grpc.Channel) -> None:
+        self.os: Os = Os(channel)
 
-    def interact(self, test: str, mmi_name: str, mmi_description: str, pts_addr: bytes):
+    def interact(self, test: str, mmi_name: str, mmi_description: str, pts_addr: bytes) -> Any:
         """Translate a MMI call to its corresponding implementation.
 
         Args:
@@ -46,8 +48,8 @@ class ProfileProxy:
             code = format_function(mmi_name, mmi_description)
             assert False, f'Unhandled mmi {mmi_name}\n{code}'
 
-    def log(self, text=""):
+    def log(self, text: str = "") -> None:
         self.os.Log(text=text)
 
-    def test_started(self, test: str, description: str, pts_addr: bytes):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         return "OK"
