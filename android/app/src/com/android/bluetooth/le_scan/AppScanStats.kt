@@ -421,13 +421,38 @@ class AppScanStats(
         append("  Scan time(ms)          (Active/Suspend/Total)                              : ")
         appendLine("$totalActiveTime / $totalSuspendTime / $totalScanTime")
 
-        append("  Scan time per mode(ms) (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery) : ")
-        append("$opportunisticScanTime / $lowPowerScanTime / $balancedScanTime / ")
-            .appendLine("$lowLatencyScanTime / $ambientDiscoveryScanTime")
-
-        append("  Scan mode counter      (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery) : ")
-        append("$opportunisticScan / $lowPowerScan / $balancedScan / ")
-            .appendLine("$lowLatencyScan / $ambientDiscoveryScan")
+        val scans =
+            listOf(
+                "COUNTER" to
+                    listOf(
+                        opportunisticScan,
+                        lowPowerScan,
+                        balancedScan,
+                        lowLatencyScan,
+                        ambientDiscoveryScan,
+                    ),
+                "DURATION" to
+                    listOf(
+                        "${opportunisticScanTime.milliseconds.toElapsedString()} (${opportunisticScanTime}ms)",
+                        "${lowPowerScanTime.milliseconds.toElapsedString()} (${lowPowerScanTime}ms)",
+                        "${balancedScanTime.milliseconds.toElapsedString()} (${balancedScanTime}ms)",
+                        "${lowLatencyScanTime.milliseconds.toElapsedString()} (${lowLatencyScanTime}ms)",
+                        "${ambientDiscoveryScanTime.milliseconds.toElapsedString()} (${ambientDiscoveryScanTime}ms)",
+                    ),
+            )
+        val scansTable =
+            scans.toTable(
+                columns =
+                    listOf(
+                        Column("OPPORTUNISTIC") { it.second[0] },
+                        Column("LOW_POWER") { it.second[1] },
+                        Column("BALANCED") { it.second[2] },
+                        Column("LOW_LATENCY") { it.second[3] },
+                        Column("AMBIENT_DISCOVERY") { it.second[4] },
+                    ),
+                rowHeader = { it.first },
+            )
+        appendLine(scansTable.indent("  "))
 
         appendLine(
             "  Score                                                                      : $score"
