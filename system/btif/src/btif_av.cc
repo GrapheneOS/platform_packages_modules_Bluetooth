@@ -4180,9 +4180,6 @@ bool btif_av_is_a2dp_offload_running() {
   if (!btif_av_source.A2dpOffloadEnabled()) {
     return false;
   }
-  if (!bluetooth::audio::a2dp::is_hal_enabled()) {
-    return false;
-  }
   return bluetooth::audio::a2dp::is_hal_offloading();
 }
 
