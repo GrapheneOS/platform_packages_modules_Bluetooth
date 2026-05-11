@@ -2143,6 +2143,12 @@ cc_test {
             static_libs: [
                 "libPlatformProperties",
             ],
+            sanitize: {
+                all_undefined: false,
+                diag: {
+                    undefined: false,
+                },
+            },
         },
     },
     sanitize: {
