@@ -1944,7 +1944,7 @@ bool BtifAvStateMachine::StateIdle::ProcessEvent(tBTA_AV_EVT event, void* p_data
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
       log::error("Peer {} : event={}: stream is not Opened", peer_.PeerAddress(), event);
-      btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
+      bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
       break;
 
     case BTIF_AV_RECONFIGURE_REQ_EVT: {
@@ -2186,7 +2186,7 @@ bool BtifAvStateMachine::StateOpening::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
       log::error("Peer {} : event={}: stream is not Opened", peer_.PeerAddress(), event);
-      btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
+      bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
       bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::A2DP_OFFLOAD_START_REQ_FAILURE);
       break;
 
@@ -2450,7 +2450,7 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
       log::error("Peer {} : event={}: stream is not Started", peer_.PeerAddress(), event);
-      btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
+      bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
       break;
 
     case BTIF_AV_AVRCP_REMOTE_PLAY_EVT:
@@ -2728,15 +2728,30 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
                            BtifAvPeer::kFlagStopping)) {
         log::warn("Peer {} : event={} flags={}: stream is Suspending", peer_.PeerAddress(), event,
                   peer_.FlagsToString());
-        btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
+        bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
         break;
       }
       BTA_AvOffloadStart(peer_.BtaHandle());
       break;
 
-    case BTA_AV_OFFLOAD_START_RSP_EVT:
-      btif_a2dp_on_offload_started(peer_.PeerAddress(), p_av->status);
+    case BTA_AV_OFFLOAD_START_RSP_EVT: {
+      log::info("peer {} status {}", peer_.PeerAddress(), p_av->status);
+      bluetooth::audio::a2dp::Status status = bluetooth::audio::a2dp::Status::SUCCESS;
+      if (p_av->status == BTA_AV_SUCCESS) {
+        btif_a2dp_source_start_audio_req();
+      } else if (p_av->status == BTA_AV_FAIL_RESOURCES) {
+        status = bluetooth::audio::a2dp::Status::UNSUPPORTED_CODEC_CONFIGURATION;
+      } else {
+        status = bluetooth::audio::a2dp::Status::FAILURE;
+      }
+      if (btif_av_is_a2dp_offload_running() && status != bluetooth::audio::a2dp::Status::SUCCESS &&
+          btif_av_stream_started_ready(A2dpType::kSource)) {
+        log::error("peer {} offload start failed", peer_.PeerAddress());
+        btif_av_stream_stop(peer_.PeerAddress());
+      }
+      bluetooth::audio::a2dp::ack_stream_started(status);
       break;
+    }
 
     case BTIF_AV_SET_LATENCY_REQ_EVT: {
       const btif_av_set_latency_req_t* p_set_latency_req =
@@ -2848,7 +2863,7 @@ bool BtifAvStateMachine::StateClosing::ProcessEvent(tBTA_AV_EVT event, void* p_d
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
       log::error("Peer {} : event={}: stream is not Opened", peer_.PeerAddress(), event);
-      btif_a2dp_on_offload_started(peer_.PeerAddress(), BTA_AV_FAIL);
+      bluetooth::audio::a2dp::ack_stream_started(bluetooth::audio::a2dp::Status::FAILURE);
       break;
 
     case BTIF_AV_CONNECT_REQ_EVT:
@@ -3892,13 +3907,12 @@ bool btif_av_stream_started_ready(const A2dpType local_a2dp_type) {
   }
 
   int state = peer->StateMachine().StateId();
-  bool ready = false;
-  if (peer->CheckFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagRemoteSuspended |
-                       BtifAvPeer::kFlagStopping)) {
-    // Disallow media task to start if we have pending actions
+  bool ready = (state == BtifAvStateMachine::kStateStarted);
+
+  // If in Started state but have pending suspend/stop/remote suspend, it's not ready.
+  if (ready && peer->CheckFlags(BtifAvPeer::kFlagSuspending | BtifAvPeer::kFlagRemoteSuspended |
+                                BtifAvPeer::kFlagStopping)) {
     ready = false;
-  } else {
-    ready = (state == BtifAvStateMachine::kStateStarted);
   }
 
   log::info("active_peer={} state={} flags={} ready={}", peer->PeerAddress(), state,

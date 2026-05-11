@@ -113,36 +113,6 @@ void btif_a2dp_on_suspended(tBTA_AV_SUSPEND* p_av_suspend, const A2dpType local_
   }
 }
 
-void btif_a2dp_on_offload_started(const RawAddress& peer_addr, tBTA_AV_STATUS status) {
-  Status ack;
-  log::info("peer {} status {}", peer_addr, status);
-
-  switch (status) {
-    case BTA_AV_SUCCESS:
-      // Call required to update the session state for metrics.
-      btif_a2dp_source_start_audio_req();
-      ack = Status::SUCCESS;
-      break;
-    case BTA_AV_FAIL_RESOURCES:
-      log::error("peer {} FAILED UNSUPPORTED", peer_addr);
-      ack = Status::UNSUPPORTED_CODEC_CONFIGURATION;
-      break;
-    default:
-      log::error("peer {} FAILED: status = {}", peer_addr, status);
-      ack = Status::FAILURE;
-      break;
-  }
-
-  if (btif_av_is_a2dp_offload_running()) {
-    if (ack != Status::SUCCESS && btif_av_stream_started_ready(A2dpType::kSource)) {
-      log::error("peer {} offload start failed", peer_addr);
-      btif_av_stream_stop(peer_addr);
-    }
-  }
-
-  bluetooth::audio::a2dp::ack_stream_started(ack);
-}
-
 void btif_debug_a2dp_dump(int fd) {
   btif_a2dp_source_debug_dump(fd);
   btif_a2dp_sink_debug_dump(fd);
