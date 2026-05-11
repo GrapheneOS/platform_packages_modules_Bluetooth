@@ -13,11 +13,11 @@
 # limitations under the License.
 """Rfcomm proxy module."""
 
-import os
-import socket
 import sys
 import threading
+from typing import Any, Optional
 
+import grpc
 from mmi2grpc._helpers import assert_description
 from mmi2grpc._proxy import ProfileProxy
 from pandora.host_grpc import Host
@@ -31,15 +31,15 @@ class RFCOMMProxy(ProfileProxy):
     # TSPX_SERVICE_NAME_TESTER
     SERVICE_NAME = "COM5"
 
-    def __init__(self, channel: str):
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
         self.rfcomm = RFCOMM(channel)
         self.host = Host(channel)
-        self.server = None
-        self.connection = None
+        self.server: Optional[Any] = None
+        self.connection: Optional[Any] = None
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_slc(self, pts_addr: bytes, test: str, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_slc(self, pts_addr: bytes, test: str, **kwargs) -> str:
         """
         Take action to initiate an RFCOMM service level connection (l2cap).
         """
@@ -57,7 +57,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_accept_slc(self, pts_addr: bytes, **kwargs):
+    def TSC_RFCOMM_mmi_iut_accept_slc(self, pts_addr: bytes, **kwargs) -> str:
         """
         Take action to accept the RFCOMM service level connection from the
         tester.
@@ -70,7 +70,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_accept_sabm(self, test: str, **kwargs):
+    def TSC_RFCOMM_mmi_iut_accept_sabm(self, test: str, **kwargs) -> str:
         """
         Take action to accept the SABM operation initiated by the tester.
 
@@ -99,7 +99,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_PN(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_PN(self, **kwargs) -> str:
         """
         Take action to respond PN.
         """
@@ -107,7 +107,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_sabm_control_channel(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_sabm_control_channel(self, **kwargs) -> str:
         """
         Take action to initiate an SABM operation for the RFCOMM control
         channel.
@@ -116,14 +116,14 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_PN(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_PN(self, **kwargs) -> str:
         """
         Take action to initiate PN.
         """
 
         return "OK"
 
-    def TSC_RFCOMM_mmi_iut_initiate_sabm_data_channel(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_sabm_data_channel(self, **kwargs) -> str:
         """
         Take action to initiate an SABM operation for an RFCOMM data channel.
         Note: RFCOMM server channel can be found on PTS's SDP record
@@ -132,7 +132,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_accept_disc(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_accept_disc(self, **kwargs) -> str:
         """
         Take action to accept the DISC operation initiated by the tester.
         """
@@ -140,7 +140,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_accept_data_link_connection(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_accept_data_link_connection(self, **kwargs) -> str:
         """
         Take action to accept a new DLC initiated by the tester.
         """
@@ -148,7 +148,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_close_session(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_close_session(self, **kwargs) -> str:
         """
         Take action to close the RFCOMM session.
         """
@@ -158,7 +158,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_RLS(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_RLS(self, **kwargs) -> str:
         """
         Take action to respond RLS command.
         """
@@ -166,7 +166,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_MSC(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_MSC(self, **kwargs) -> str:
         """
         Take action to initiate MSC command.
         """
@@ -174,7 +174,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_RPN(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_RPN(self, **kwargs) -> str:
         """
         Take action to respond RPN.
         """
@@ -182,7 +182,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_NSC(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_NSC(self, **kwargs) -> str:
         """
         Take action to respond NSC.
         """
@@ -190,7 +190,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_close_dlc(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_close_dlc(self, **kwargs) -> str:
         """
         Take action to close the DLC.
         """
@@ -200,7 +200,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_Test(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_Test(self, **kwargs) -> str:
         """
         Take action to respond Test.
         """
@@ -208,7 +208,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_respond_MSC(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_respond_MSC(self, **kwargs) -> str:
         """
         Take action to respond MSC.
         """
@@ -216,7 +216,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_send_data(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_send_data(self, **kwargs) -> str:
         """
         Take action to send data on the open DLC on PTS with at least 2 frames.
         """
@@ -226,7 +226,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_user_wait_no_uih_data(self, **kwargs):
+    def TSC_RFCOMM_mmi_user_wait_no_uih_data(self, **kwargs) -> str:
         """
         Please wait while the tester confirms no data is sent ...
         """
@@ -234,7 +234,7 @@ class RFCOMMProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def TSC_RFCOMM_mmi_iut_initiate_RLS_framing_error(self, **kwargs):
+    def TSC_RFCOMM_mmi_iut_initiate_RLS_framing_error(self, **kwargs) -> str:
         """
         Take action to initiate RLS command with Framing Error status.
         """
