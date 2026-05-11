@@ -1228,6 +1228,31 @@ mod tests {
         data
     }
 
+    fn create_test_broadcast_metadata(
+        base: lea_types::BroadcastAudioSourceEndpoint,
+    ) -> lea_types::BroadcastMetadata {
+        lea_types::BroadcastMetadata {
+            broadcast_id: TEST_BROADCAST_ID,
+            source_addr_type: AddressType::PublicDeviceAddress,
+            source_addr: Address::default(),
+            advertising_sid: TEST_ADV_SID,
+            broadcast_code: None,
+            periodic_advertising_interval: Duration::from_millis(0),
+            broadcast_name: String::new(),
+            public_announcement: None,
+            base,
+        }
+    }
+
+    fn create_test_broadcast_metadata_with_valid_base() -> lea_types::BroadcastMetadata {
+        let base = lea_types::BroadcastAudioSourceEndpoint::decode_from_advertising_data(
+            &create_valid_adv_data(),
+        )
+        .unwrap()
+        .unwrap();
+        create_test_broadcast_metadata(base)
+    }
+
     async fn expect_sync_status_changed(
         callbacks: &Arc<Mutex<MockLeAudioBroadcastSinkCallbacks>>,
         reason: lea_types::BroadcastSinkStatusChangedReason,
@@ -1807,5 +1832,136 @@ mod tests {
         }
 
         sm.on_pa_sync_report(&adv_data).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_info_report_when_not_synced_is_ignored() {
+        // Verify that receiving a BIG info report when the state machine is not in the
+        // Synced state is ignored and does not trigger the metadata callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_big_info_report(true).await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_info_report_with_new_encryption_state_calls_metadata_callback() {
+        // Verify that receiving a BIG info report with a new encryption state when in the
+        // Synced state triggers the metadata callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let broadcast_metadata = create_test_broadcast_metadata_with_valid_base();
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard
+                .expect_on_source_metadata_changed()
+                .times(1)
+                .withf(|metadata| {
+                    metadata.broadcast_code == Some(lea_types::BroadcastCode::default())
+                })
+                .returning(|_| ());
+        }
+
+        sm.on_big_info_report(true).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_info_report_with_duplicate_encryption_state_skips_metadata_callback() {
+        // Verify that receiving a BIG info report with a duplicate encryption state when in
+        // the Synced state does not trigger the metadata callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let broadcast_metadata = create_test_broadcast_metadata_with_valid_base();
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_source_metadata_changed().times(0);
+        }
+
+        sm.on_big_info_report(false).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_info_report_transition_from_encrypted_to_unencrypted_calls_metadata_callback() {
+        // Verify that transition from encrypted to unencrypted state triggers the callback
+        // and clears broadcast_code in metadata.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let mut broadcast_metadata = create_test_broadcast_metadata_with_valid_base();
+        broadcast_metadata.broadcast_code = Some(lea_types::BroadcastCode::default());
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard
+                .expect_on_source_metadata_changed()
+                .times(1)
+                .withf(|metadata| metadata.broadcast_code.is_none())
+                .returning(|_| ());
+        }
+
+        sm.on_big_info_report(false).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_info_report_duplicate_encrypted_reports_skip_metadata_callback() {
+        // Verify that duplicate encrypted reports do not trigger the callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let mut broadcast_metadata = create_test_broadcast_metadata_with_valid_base();
+        broadcast_metadata.broadcast_code = Some(lea_types::BroadcastCode::default());
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_source_metadata_changed().times(0);
+        }
+
+        sm.on_big_info_report(true).await;
     }
 }
