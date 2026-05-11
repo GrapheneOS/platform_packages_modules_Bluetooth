@@ -367,7 +367,7 @@ static void hidh_on_l2cap_error(uint16_t l2cap_cid, uint16_t result) {
 
   hidh_conn_disconnect(dhandle);
 
-  if (result != static_cast<uint16_t>(tL2CAP_CFG_RESULT::L2CAP_CFG_FAILED_NO_REASON)) {
+  if (result != static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_CFG_FAILED_NO_REASON)) {
 #if (HID_HOST_MAX_CONN_RETRY > 0)
     if (hh_cb.devices[dhandle].conn_tries <= HID_HOST_MAX_CONN_RETRY &&
         (result == HCI_ERR_CONNECTION_TOUT || result == HCI_ERR_UNSPECIFIED ||

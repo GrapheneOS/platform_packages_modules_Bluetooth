@@ -632,10 +632,7 @@ void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
                                           bluetooth::metrics::EventType::RFCOMM_ON_L2CAP_ERROR,
                                           to_l2cap_result_code(result));
 
-  if (static_cast<uint16_t>(result) & L2CAP_CONN_INTERNAL_MASK) {
-    p_mcb->lcid = lcid;
-    rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
-  } else if (result == static_cast<uint16_t>(tL2CAP_CFG_RESULT::L2CAP_CFG_FAILED_NO_REASON)) {
+  if (result == static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_CFG_FAILED_NO_REASON)) {
     log::error("failed to configure L2CAP for {}", p_mcb->bd_addr);
     if (p_mcb->is_initiator) {
       log::error("disconnect L2CAP due to config failure for {}", p_mcb->bd_addr);
@@ -646,6 +643,9 @@ void rfc_on_l2cap_error(uint16_t lcid, uint16_t result) {
       }
     }
     rfc_release_multiplexer_channel(p_mcb);
+  } else if (static_cast<uint16_t>(result) & L2CAP_CONN_INTERNAL_MASK) {
+    p_mcb->lcid = lcid;
+    rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONN_CNF, &result);
   }
 }
 

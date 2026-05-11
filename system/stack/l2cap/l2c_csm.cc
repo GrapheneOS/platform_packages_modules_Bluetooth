@@ -1133,7 +1133,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
             if (p_ccb->connection_initiator == L2CAP_INITIATOR_LOCAL) {
               (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
                       p_ccb->local_cid,
-                      static_cast<uint16_t>(tL2CAP_CFG_RESULT::L2CAP_CFG_FAILED_NO_REASON));
+                      static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_CFG_FAILED_NO_REASON));
               bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONFIG_REQ_FAILURE);
             }
           }
@@ -1237,7 +1237,7 @@ static void l2c_csm_config(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
         if (p_ccb->connection_initiator == L2CAP_INITIATOR_LOCAL) {
           (*p_ccb->p_rcb->api.pL2CA_Error_Cb)(
                   p_ccb->local_cid,
-                  static_cast<uint16_t>(tL2CAP_CFG_RESULT::L2CAP_CFG_FAILED_NO_REASON));
+                  static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_CFG_FAILED_NO_REASON));
           bluetooth::metrics::Counter(bluetooth::metrics::CounterKey::L2CAP_CONFIG_RSP_NEG);
         }
       }
