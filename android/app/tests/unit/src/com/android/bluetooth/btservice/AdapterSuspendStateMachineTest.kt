@@ -18,6 +18,7 @@ package com.android.bluetooth.btservice
 
 import android.os.SystemProperties
 import androidx.test.filters.SmallTest
+import com.android.bluetooth.BluetoothEventLogger
 import com.android.bluetooth.TestLooper
 import com.android.bluetooth.TestUtils
 import com.android.bluetooth.btservice.AdapterSuspendStateMachine.ActiveState
@@ -36,8 +37,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 /** Test cases for [AdapterSuspendStateMachine]. */
 @SmallTest
@@ -48,12 +51,15 @@ class AdapterSuspendStateMachineTest {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var adapterSuspend: AdapterSuspend
 
+    private val wakeLockLogger = BluetoothEventLogger(18, "WakeLock Events")
+
     private lateinit var testLooper: TestLooper
     private lateinit var stateMachine: AdapterSuspendStateMachine
 
     @Before
     fun setUp() {
         testLooper = TestLooper()
+        doReturn(wakeLockLogger).whenever(adapterSuspend).wakeLockLogger
         stateMachine = AdapterSuspendStateMachine(adapterService, adapterSuspend, testLooper.looper)
         testLooper.dispatchAll()
     }

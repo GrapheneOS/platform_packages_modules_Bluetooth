@@ -101,7 +101,8 @@ final class AdapterSuspendStateMachine extends StateMachine {
         quitNow();
     }
 
-    String msgToString(int msg) {
+    @Override
+    protected String getWhatToString(int msg) {
         return switch (msg) {
             case MSG_SCREEN_ON -> "SCREEN_ON";
             case MSG_SCREEN_OFF -> "SCREEN_OFF";
@@ -128,9 +129,11 @@ final class AdapterSuspendStateMachine extends StateMachine {
         }
 
         void handleSuspendLocked(boolean wakeByHidAllowed) {
+            mAdapterSuspend.getWakeLockLogger().add("+bluetooth_suspend");
             mAdapterService.acquireWakeLock("bluetooth_suspend");
             mWakeByHidAllowed = wakeByHidAllowed;
             mAdapterSuspend.handleSuspend(wakeByHidAllowed);
+            mAdapterSuspend.getWakeLockLogger().add("-bluetooth_suspend");
             mAdapterService.releaseWakeLock("bluetooth_suspend");
         }
 
@@ -173,7 +176,7 @@ final class AdapterSuspendStateMachine extends StateMachine {
                     mWakeLockHeld = false;
                 }
                 default -> {
-                    debugLog("Unhandled msg: " + msgToString(msg.what));
+                    debugLog("Unhandled msg: " + getWhatToString(msg.what));
                     return false;
                 }
             }
@@ -214,7 +217,7 @@ final class AdapterSuspendStateMachine extends StateMachine {
                     }
                 }
                 default -> {
-                    debugLog("Unhandled msg: " + msgToString(msg.what));
+                    debugLog("Unhandled msg: " + getWhatToString(msg.what));
                     return false;
                 }
             }
@@ -234,8 +237,10 @@ final class AdapterSuspendStateMachine extends StateMachine {
             switch (msg.what) {
                 case MSG_SCREEN_ON -> {
                     mScreenOn = true;
+                    mAdapterSuspend.getWakeLockLogger().add("+bluetooth_resume");
                     mAdapterService.acquireWakeLock("bluetooth_resume");
                     mAdapterSuspend.handleResume();
+                    mAdapterSuspend.getWakeLockLogger().add("-bluetooth_resume");
                     mAdapterService.releaseWakeLock("bluetooth_resume");
                     if (!mWakeLockHeld) {
                         transitionTo(mActiveState);
@@ -258,7 +263,7 @@ final class AdapterSuspendStateMachine extends StateMachine {
                     mWakeLockHeld = false;
                 }
                 default -> {
-                    debugLog("Unhandled msg: " + msgToString(msg.what));
+                    debugLog("Unhandled msg: " + getWhatToString(msg.what));
                     return false;
                 }
             }

@@ -38,6 +38,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.android.bluetooth.BluetoothEventLogger;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.flags.Flags;
 
@@ -103,6 +104,10 @@ public class AdapterSuspend {
     private final DeviceStateManager mDeviceStateManager;
     private final AdapterSuspendStateMachine mSuspendStateMachine;
     private final Handler mHandler;
+    private final BluetoothEventLogger mWakeLockLogger =
+            new BluetoothEventLogger(18, "WakeLock Events");
+    private final BluetoothEventLogger mSuspendLogger =
+            new BluetoothEventLogger(6, "Suspend Events");
 
     private final boolean mDisconnectAclOnSuspend;
     private final boolean mScanModeNoneOnSuspend;
@@ -223,7 +228,12 @@ public class AdapterSuspend {
         mDeviceStateManager.unregisterCallback(mDeviceStateCallback);
     }
 
+    BluetoothEventLogger getWakeLockLogger() {
+        return mWakeLockLogger;
+    }
+
     void handleSuspend(boolean allowWakeByHid) {
+        mSuspendLogger.add("prepare for suspend");
         long mask = MASK_DISCONNECT_CMPLT | MASK_MODE_CHANGE;
         long leMask = 0;
 
@@ -276,11 +286,13 @@ public class AdapterSuspend {
         }
 
         if (!isSuspendReady()) {
+            mWakeLockLogger.add("+bt_suspend_ready");
             mAdapterService.acquireWakeLock("bt_suspend_ready");
         }
     }
 
     void handleResume() {
+        mSuspendLogger.add("prepare for resume");
         long mask = 0;
         long leMask = 0;
         if (mDisconnectAclOnSuspend) {
@@ -428,6 +440,7 @@ public class AdapterSuspend {
         Log.v(TAG, "Suspend remaining tasks=" + mDelayedSuspendTasks);
         if (isSuspendReady()) {
             Log.i(TAG, "suspend ready");
+            mWakeLockLogger.add("-bt_suspend_ready");
             mAdapterService.releaseWakeLock("bt_suspend_ready");
         }
     }
@@ -501,6 +514,12 @@ public class AdapterSuspend {
         writer.println("  Stop Le scan on suspend=" + mStopLeScanOnSuspend);
         writer.println("  Pause advertisement on suspend=" + mPauseAdvertisementOnSuspend);
         writer.println();
+
+        StringBuilder sb = new StringBuilder();
+        mWakeLockLogger.dump(sb);
+        mSuspendLogger.dump(sb);
+        writer.println(sb);
+
         mSuspendStateMachine.dump(fd, writer, args);
     }
 }
