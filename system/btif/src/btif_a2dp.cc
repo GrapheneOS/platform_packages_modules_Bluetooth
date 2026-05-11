@@ -34,7 +34,6 @@
 #include "btif_a2dp_source.h"
 #include "btif_av.h"
 #include "btif_av_co.h"
-#include "btif_hf.h"
 #include "stack/include/avdt_api.h"
 
 using namespace bluetooth;
@@ -54,15 +53,7 @@ bool btif_a2dp_on_started(const RawAddress& peer_addr, tBTA_AV_START* p_av_start
   log::info("## ON A2DP STARTED ## peer {} p_av_start:{}", peer_addr, std::format_ptr(p_av_start));
 
   if (p_av_start == NULL) {
-    auto status = Status::SUCCESS;
-    if (!bluetooth::headset::IsCallIdle()) {
-      log::error("peer {} call in progress, do not start A2DP stream", peer_addr);
-      status = Status::FAILURE;
-    }
-    /* just ack back a local start request, do not start the media encoder since
-     * this is not for BTA_AV_START_EVT. */
-    bluetooth::audio::a2dp::ack_stream_started(status);
-    return true;
+    return false;
   }
 
   log::info("peer {} status:{} suspending:{} initiator:{}", peer_addr, p_av_start->status,

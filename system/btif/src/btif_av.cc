@@ -57,6 +57,7 @@
 #include "btif/include/btif_rc.h"
 #include "btif/include/btif_util.h"
 #include "btif/include/stack_manager_t.h"
+#include "btif_hf.h"
 #include "btif_status.h"
 #include "common/state_machine.h"
 #include "device/include/device_iot_config.h"
@@ -2568,8 +2569,14 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
       log::info("Peer {} : event={} flags={}", peer_.PeerAddress(), event, peer_.FlagsToString());
       // We were started remotely, just ACK back the local request
       if (peer_.IsSink()) {
-        btif_a2dp_on_started(peer_.PeerAddress(), nullptr,
-                             peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
+        auto status = bluetooth::audio::a2dp::Status::SUCCESS;
+        if (!bluetooth::headset::IsCallIdle()) {
+          log::error("peer {} call in progress, do not start A2DP stream", peer_.PeerAddress());
+          status = bluetooth::audio::a2dp::Status::FAILURE;
+        }
+        /* just ack back a local start request, do not start the media encoder since
+         * this is not for BTA_AV_START_EVT. */
+        bluetooth::audio::a2dp::ack_stream_started(status);
       }
       break;
 
