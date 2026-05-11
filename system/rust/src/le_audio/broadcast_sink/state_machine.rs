@@ -1109,3 +1109,388 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         .await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use googletest::prelude::*;
+    use tokio::sync::MutexGuard;
+    use tokio::{task, time};
+    use tokio_stream::wrappers::ReceiverStream;
+
+    use crate::Address;
+    use crate::le_audio::broadcast_sink::traits::{
+        MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
+    };
+    use crate::le_audio::iso_manager::traits::MockIsoManager;
+    use crate::le_audio::periodic_advertising_sync::traits::{
+        MockPeriodicAdvertisingSync, MockPeriodicAdvertisingSyncManager,
+        PeriodicAdvertisingSyncError, SyncHandle,
+    };
+    use crate::pdl::hci::AddressType;
+
+    const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
+    const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
+    const TEST_PA_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(3);
+
+    fn setup_test_components(
+        iso_manager: Arc<MockIsoManager>,
+        pa_sync_manager: Arc<MockPeriodicAdvertisingSyncManager>,
+        callbacks: Arc<Mutex<MockLeAudioBroadcastSinkCallbacks>>,
+    ) -> (
+        Arc<StateMachineContext<MockBroadcastSinkBackend>>,
+        mpsc::Receiver<StateMachineMessage<MockBroadcastSinkBackend>>,
+        mpsc::Sender<StateMachineEvent<MockBroadcastSinkBackend>>,
+        mpsc::Receiver<StateMachineEvent<MockBroadcastSinkBackend>>,
+        Arc<BackendContext<MockBroadcastSinkBackend>>,
+    ) {
+        let (msg_sender, msg_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let (event_sender, event_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+        let backend = Arc::new(BackendContext::new(iso_manager, pa_sync_manager, callbacks));
+        let context = Arc::new(StateMachineContext {
+            broadcast_id: TEST_BROADCAST_ID,
+            backend: backend.clone(),
+            message_sender: msg_sender.clone(),
+            event_sender: event_sender.clone(),
+        });
+
+        (context, msg_receiver, event_sender, event_receiver, backend)
+    }
+
+    fn setup_test_state_machine() -> (
+        StateMachine<MockBroadcastSinkBackend>,
+        mpsc::Sender<StateMachineMessage<MockBroadcastSinkBackend>>,
+        mpsc::Sender<StateMachineEvent<MockBroadcastSinkBackend>>,
+        mpsc::Receiver<StateMachineEvent<MockBroadcastSinkBackend>>,
+        Arc<BackendContext<MockBroadcastSinkBackend>>,
+    ) {
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, msg_receiver, event_sender, event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let state_machine = StateMachine {
+            context: context.clone(),
+            message_receiver: msg_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        let msg_sender = context.message_sender.clone();
+
+        (state_machine, msg_sender, event_sender, event_receiver, backend)
+    }
+
+    fn create_test_pa_sync_params() -> PeriodicAdvertisingCreateSyncParameters {
+        PeriodicAdvertisingCreateSyncParameters {
+            advertising_sid: Default::default(),
+            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser_addr: Address::default(),
+            skip: 0,
+            sync_timeout: Duration::from_secs(1),
+        }
+    }
+
+    async fn expect_sync_status_changed(
+        callbacks: &Arc<Mutex<MockLeAudioBroadcastSinkCallbacks>>,
+        reason: lea_types::BroadcastSinkStatusChangedReason,
+        pa_state: lea_types::PeriodicAdvertisingSyncState,
+        big_state: lea_types::BigSyncState,
+    ) {
+        callbacks
+            .lock()
+            .await
+            .expect_on_sync_status_changed()
+            .withf(move |status| {
+                status.reason == reason
+                    && status.pa_sync_state == pa_state
+                    && status.big_sync_state == big_state
+            })
+            .times(1)
+            .returning(|_| ());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn create_pa_sync_success_leads_to_pa_sync_established() {
+        // Verify that when PA sync is successfully started, the state transitions to Synced
+        // and the sync status callback is triggered with PaSyncEstablished.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+
+        let mut mock_pa_sync_manager = MockPeriodicAdvertisingSyncManager::default();
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let (_, receiver) = mpsc::channel(1);
+        mock_pa_sync.expect_subscribe_events().return_once(move || ReceiverStream::new(receiver));
+
+        let mock_pa_sync_arc = Arc::new(mock_pa_sync);
+        let mock_pa_sync_clone = mock_pa_sync_arc.clone();
+
+        mock_pa_sync_manager.expect_create_sync().returning(move |_, _| {
+            let clone = mock_pa_sync_clone.clone();
+            Box::pin(async move { Ok(clone) })
+        });
+
+        let pa_sync_manager = Arc::new(mock_pa_sync_manager);
+
+        let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        // Manually construct the StateMachine so we can intercept msg_receiver.
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Syncing,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let params = create_test_pa_sync_params();
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_create_pa_sync(TEST_BROADCAST_ID, params, resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
+            .await
+            .expect("Timeout waiting for message")
+            .expect("Channel closed without message");
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::PaSyncEstablished,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(pa_event_stream.is_some(), is_true());
+        let handle = match &sm.pa_sync_state {
+            PaSyncState::Synced(data) => Some(data.pa_sync.handle()),
+            _ => None,
+        };
+        expect_that!(handle, eq(Some(TEST_PA_SYNC_HANDLE)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn create_pa_sync_when_not_idle_returns_invalid_state() {
+        // Verify that starting PA sync when the state machine is not in the Idle state
+        // returns an InvalidState error and does not trigger any callbacks.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Syncing(ManagedTask::default());
+        let params = create_test_pa_sync_params();
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_create_pa_sync(TEST_BROADCAST_ID, params, resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn create_pa_sync_failure_leads_to_idle_state() {
+        // Verify that if PA sync fails to start, the state machine transitions back to Idle
+        // and the sync status callback is triggered with PaSyncFailed.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+
+        let mut mock_pa_sync_manager = MockPeriodicAdvertisingSyncManager::default();
+        mock_pa_sync_manager.expect_create_sync().returning(move |_, _| {
+            Box::pin(async move { Err(PeriodicAdvertisingSyncError::Timeout) })
+        });
+
+        let pa_sync_manager = Arc::new(mock_pa_sync_manager);
+
+        let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Syncing,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let params = create_test_pa_sync_params();
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_create_pa_sync(TEST_BROADCAST_ID, params, resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
+            .await
+            .expect("Timeout waiting for message")
+            .expect("Channel closed without message");
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::PaSyncFailed,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn stop_pa_sync_success() {
+        // Verify that stopping PA sync when in Synced state transitions the state to Idle.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        let mock_pa_sync_arc = Arc::new(mock_pa_sync);
+        let pa_sync_data = Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync_arc,
+            broadcast_metadata: Mutex::new(None),
+        });
+        sm.pa_sync_state = PaSyncState::Synced(pa_sync_data);
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+        sm.on_terminate_pa_sync(resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn terminate_pa_sync_when_idle_returns_invalid_state() {
+        // Verify that trying to stop PA sync when the state machine is in the Idle state
+        // returns an InvalidState error.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_terminate_pa_sync(resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn terminate_pa_sync_when_syncing_transitions_to_idle() {
+        // Verify that stopping PA sync when the state machine is in the Syncing state
+        // successfully transitions the state machine's state back to Idle.
+        let mut mock_pa_sync_manager = MockPeriodicAdvertisingSyncManager::default();
+
+        // Return a pending future to simulate an active search.
+        mock_pa_sync_manager.expect_create_sync().returning(|_, _| Box::pin(future::pending()));
+
+        let pa_sync_manager = Arc::new(mock_pa_sync_manager);
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let iso_manager = Arc::new(MockIsoManager::default());
+
+        let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        // Manually construct the StateMachine so we can intercept msg_receiver.
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        // Expect transition status changed to Syncing.
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Syncing,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let params = create_test_pa_sync_params();
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        // 1. Initiate PA synchronization.
+        sm.on_create_pa_sync(TEST_BROADCAST_ID, params, resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        // Verify the state is now Syncing.
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Syncing(_)), is_true());
+
+        // Yield to allow background tokio spawn task to boot up and suspend at .await.
+        task::yield_now().await;
+
+        // Expect transition status changed to Idle when we terminate it.
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let (term_sender, term_receiver) = std_mpsc::channel();
+
+        // 2. Terminate the pending PA synchronization.
+        sm.on_terminate_pa_sync(term_sender).await;
+        expect_that!(term_receiver.recv(), ok(ok(())));
+
+        // Verify state is Idle.
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+
+        // Verify that no messages (like PaSyncEstablished or PaSyncFailed) was sent to msg_receiver.
+        expect_that!(msg_receiver.try_recv(), err(anything()));
+    }
+}
