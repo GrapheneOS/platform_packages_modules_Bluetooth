@@ -13,15 +13,16 @@
 # limitations under the License.
 
 import re
-import sys
 import time
 from threading import Thread
+from typing import Optional, Union
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
+from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM
+from pandora.host_pb2 import PUBLIC, RANDOM, Connection
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import PairingEventAnswer
 from pandora.gatt_grpc import GATT
@@ -32,7 +33,9 @@ from pandora.gatt_pb2 import (
     PERMISSION_WRITE_ENCRYPTED, PERMISSION_WRITE_ENCRYPTED_MITM, PROPERTY_READ, PROPERTY_WRITE,
     READ_NOT_PERMITTED, UNKNOWN_ERROR, WRITE_NOT_PERMITTED, GattCharacteristicParams,
     GattDescriptorParams, GattServiceParams, ReadCharacteristicResponse,
-    ReadCharacteristicsFromUuidResponse)
+    ReadCharacteristicsFromUuidResponse, GattService, GattCharacteristic,
+    GattCharacteristicDescriptor, ReadCharacteristicDescriptorResponse,
+    WriteResponse, RegisterServiceResponse)
 
 # Tests that need GATT cache cleared before discovering services.
 NEEDS_CACHE_CLEARED = {
@@ -60,31 +63,35 @@ CUSTOM_CHARACTERISTIC_UUID = "0000FFF4-0000-1000-8000-00805F9B34FB"
 
 class GATTProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
         self.gatt = GATT(channel)
         self.host = Host(channel)
         self.security = Security(channel)
         self.security_storage = SecurityStorage(channel)
         self.rootcanal = rootcanal
-        self.connection = None
-        self.services = None
-        self.characteristics = None
-        self.descriptors = None
-        self.read_response = None
-        self.write_response = None
-        self.characteristic_notification_received = False
-        self.handles = []
-        self.written_over_length = False
-        self.last_added_service = None
+        self.connection: Optional[Connection] = None
+        self.services: Optional[Union[list[GattService], list[str]]] = None
+        self.characteristics: Optional[list[GattCharacteristic]] = None
+        self.descriptors: Optional[list[GattCharacteristicDescriptor]] = None
+        self.read_response: Optional[Union[
+            ReadCharacteristicResponse,
+            ReadCharacteristicsFromUuidResponse,
+            ReadCharacteristicDescriptorResponse,
+        ]] = None
+        self.write_response: Optional[WriteResponse] = None
+        self.characteristic_notification_received: bool = False
+        self.handles: list[int] = []
+        self.written_over_length: bool = False
+        self.last_added_service: Optional[RegisterServiceResponse] = None
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, **kwargs) -> str:
         self.rootcanal.select_pts_dongle(Dongle.CSR_RCK_PTS_DONGLE)
 
         return "OK"
 
     @assert_description
-    def MMI_IUT_INITIATE_CONNECTION(self, test, pts_addr: bytes, **kwargs):
+    def MMI_IUT_INITIATE_CONNECTION(self, test: str, pts_addr: bytes, **kwargs) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -99,7 +106,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_INITIATE_DISCONNECTION(self, **kwargs):
+    def MMI_IUT_INITIATE_DISCONNECTION(self, **kwargs) -> str:
         """
         Please initiate a GATT disconnection to the PTS.
 
@@ -123,7 +130,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_MTU_EXCHANGE(self, **kwargs):
+    def MMI_IUT_MTU_EXCHANGE(self, **kwargs) -> str:
         """
         Please send exchange MTU command to the PTS.
 
@@ -136,7 +143,7 @@ class GATTProxy(ProfileProxy):
         self.gatt.ExchangeMTU(mtu=512, connection=self.connection)
         return "OK"
 
-    def MMI_IUT_SEND_PREPARE_WRITE_REQUEST_VALID_SIZE(self, description: str, **kwargs):
+    def MMI_IUT_SEND_PREPARE_WRITE_REQUEST_VALID_SIZE(self, description: str, **kwargs) -> str:
         """
         Please send prepare write request with handle = 'XXXX'O and size = 'XXX'
         to the PTS.
@@ -154,7 +161,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_DISCOVER_PRIMARY_SERVICES(self, **kwargs):
+    def MMI_IUT_DISCOVER_PRIMARY_SERVICES(self, **kwargs) -> str:
         """
         Please send discover all primary services command to the PTS.
         Description: Verify that the Implementation Under Test (IUT) can send
@@ -165,7 +172,7 @@ class GATTProxy(ProfileProxy):
         self.services = self.gatt.DiscoverServices(connection=self.connection).services
         return "OK"
 
-    def MMI_SEND_PRIMARY_SERVICE_UUID(self, description: str, **kwargs):
+    def MMI_SEND_PRIMARY_SERVICE_UUID(self, description: str, **kwargs) -> str:
         """
         Please send discover primary services with UUID value set to 'XXXX'O to
         the PTS.
@@ -180,7 +187,7 @@ class GATTProxy(ProfileProxy):
                 uuid=uuid).services
         return "OK"
 
-    def MMI_SEND_PRIMARY_SERVICE_UUID_128(self, description: str, **kwargs):
+    def MMI_SEND_PRIMARY_SERVICE_UUID_128(self, description: str, **kwargs) -> str:
         """
         Please send discover primary services with UUID value set to
         'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'O to the PTS.
@@ -196,7 +203,7 @@ class GATTProxy(ProfileProxy):
                 uuid=uuid).services
         return "OK"
 
-    def MMI_CONFIRM_PRIMARY_SERVICE_UUID(self, **kwargs):
+    def MMI_CONFIRM_PRIMARY_SERVICE_UUID(self, **kwargs) -> str:
         """
         Please confirm IUT received primary services uuid = 'XXXX'O , Service
         start handle = 'XXXX'O, end handle = 'XXXX'O in database. Click Yes if
@@ -211,7 +218,7 @@ class GATTProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def MMI_CONFIRM_NO_PRIMARY_SERVICE_SMALL(self, **kwargs):
+    def MMI_CONFIRM_NO_PRIMARY_SERVICE_SMALL(self, **kwargs) -> str:
         """
         Please confirm that IUT received NO service uuid found in the small
         database file. Click Yes if NO service found, otherwise click No.
@@ -222,7 +229,7 @@ class GATTProxy(ProfileProxy):
         # Android doesn't store services discovered by UUID.
         return "Yes"
 
-    def MMI_CONFIRM_PRIMARY_SERVICE_UUID_128(self, **kwargs):
+    def MMI_CONFIRM_PRIMARY_SERVICE_UUID_128(self, **kwargs) -> str:
         """
         Please confirm IUT received primary services uuid=
         'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'O, Service start handle =
@@ -236,7 +243,7 @@ class GATTProxy(ProfileProxy):
         # Android doesn't store services discovered by UUID.
         return "Yes"
 
-    def MMI_CONFIRM_PRIMARY_SERVICE(self, test, description: str, **kwargs):
+    def MMI_CONFIRM_PRIMARY_SERVICE(self, test: str, description: str, **kwargs) -> str:
         """
         Please confirm IUT received primary services Primary Service = 'XXXX'O
         Primary Service = 'XXXX'O  in database. Click Yes if IUT received it,
@@ -254,7 +261,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_FIND_INCLUDED_SERVICES(self, **kwargs):
+    def MMI_IUT_FIND_INCLUDED_SERVICES(self, **kwargs) -> str:
         """
         Please send discover all include services to the PTS to discover all
         Include Service supported in the PTS. Discover primary service if
@@ -269,7 +276,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_CONFIRM_NO_INCLUDE_SERVICE(self, **kwargs):
+    def MMI_CONFIRM_NO_INCLUDE_SERVICE(self, **kwargs) -> str:
         """
         There is no include service in the database file.
 
@@ -284,7 +291,7 @@ class GATTProxy(ProfileProxy):
             assert len(service.included_services) == 0
         return "OK"
 
-    def MMI_CONFIRM_INCLUDE_SERVICE(self, description: str, **kwargs):
+    def MMI_CONFIRM_INCLUDE_SERVICE(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received include services:
 
@@ -317,7 +324,7 @@ class GATTProxy(ProfileProxy):
         assert found_services == (len(all_matches) / 4)
         return "Yes"
 
-    def MMI_IUT_DISCOVER_SERVICE_UUID(self, description: str, **kwargs):
+    def MMI_IUT_DISCOVER_SERVICE_UUID(self, description: str, **kwargs) -> str:
         """
         Discover all characteristics of service UUID= 'XXXX'O,  Service start
         handle = 'XXXX'O, end handle = 'XXXX'O.
@@ -333,7 +340,7 @@ class GATTProxy(ProfileProxy):
         self.characteristics = getCharacteristicsForServiceUuid(self.services, service_uuid)
         return "OK"
 
-    def MMI_CONFIRM_ALL_CHARACTERISTICS_SERVICE(self, description: str, **kwargs):
+    def MMI_CONFIRM_ALL_CHARACTERISTICS_SERVICE(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received all characteristics of service
         handle='XXXX'O handle='XXXX'O handle='XXXX'O handle='XXXX'O
@@ -352,7 +359,7 @@ class GATTProxy(ProfileProxy):
                 for handle in all_matches)
         return "Yes"
 
-    def MMI_IUT_DISCOVER_SERVICE_UUID_RANGE(self, description: str, **kwargs):
+    def MMI_IUT_DISCOVER_SERVICE_UUID_RANGE(self, description: str, **kwargs) -> str:
         """
         Please send discover characteristics by UUID. Range start from handle =
         'XXXX'O end handle = 'XXXX'O characteristics UUID = 0xXXXX'O.
@@ -377,7 +384,7 @@ class GATTProxy(ProfileProxy):
                 stringHandleToInt(handles[0]), stringHandleToInt(handles[1]), uuid)
         return "OK"
 
-    def MMI_CONFIRM_CHARACTERISTICS(self, description: str, **kwargs):
+    def MMI_CONFIRM_CHARACTERISTICS(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received characteristic handle='XXXX'O UUID='XXXX'O
         in database. Click Yes if IUT received it, otherwise click No.
@@ -394,7 +401,7 @@ class GATTProxy(ProfileProxy):
         raise ValueError
 
     @assert_description
-    def MMI_CONFIRM_NO_CHARACTERISTICSUUID_SMALL(self, **kwargs):
+    def MMI_CONFIRM_NO_CHARACTERISTICSUUID_SMALL(self, **kwargs) -> str:
         """
         Please confirm that IUT received NO 128 bit uuid in the small database
         file. Click Yes if NO handle found, otherwise click No.
@@ -408,7 +415,7 @@ class GATTProxy(ProfileProxy):
         assert len(self.characteristics) == 0
         return "OK"
 
-    def MMI_IUT_DISCOVER_DESCRIPTOR_RANGE(self, description: str, **kwargs):
+    def MMI_IUT_DISCOVER_DESCRIPTOR_RANGE(self, description: str, **kwargs) -> str:
         """
         Please send discover characteristics descriptor range start from handle
         = 'XXXX'O end handle = 'XXXX'O to the PTS.
@@ -425,7 +432,7 @@ class GATTProxy(ProfileProxy):
                 stringHandleToInt(handles[0]), stringHandleToInt(handles[1]))
         return "OK"
 
-    def MMI_CONFIRM_CHARACTERISTICS_DESCRIPTORS(self, description: str, **kwargs):
+    def MMI_CONFIRM_CHARACTERISTICS_DESCRIPTORS(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received characteristic descriptors handle='XXXX'O
         UUID=0xXXXX  in database. Click Yes if IUT received it, otherwise click
@@ -443,7 +450,7 @@ class GATTProxy(ProfileProxy):
                 return "Yes"
         raise ValueError
 
-    def MMI_IUT_DISCOVER_ALL_SERVICE_RECORD(self, pts_addr: bytes, description: str, **kwargs):
+    def MMI_IUT_DISCOVER_ALL_SERVICE_RECORD(self, pts_addr: bytes, description: str, **kwargs) -> str:
         """
         Please send Service Discovery to discover all primary Services. Click
         YES if GATT='XXXX'O services are discovered, otherwise click No.
@@ -456,7 +463,7 @@ class GATTProxy(ProfileProxy):
         assert uuid in self.services
         return "Yes"
 
-    def MMI_IUT_SEND_READ_CHARACTERISTIC_HANDLE(self, description: str, **kwargs):
+    def MMI_IUT_SEND_READ_CHARACTERISTIC_HANDLE(self, description: str, **kwargs) -> str:
         """
         Please send read characteristic handle = 'XXXX'O to the PTS.
         Description: Verify that the Implementation Under Test (IUT) can send
@@ -477,7 +484,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_READ_TIMEOUT(self, **kwargs):
+    def MMI_IUT_READ_TIMEOUT(self, **kwargs) -> str:
         """
         Please wait for 30 seconds timeout to abort the procedure.
 
@@ -489,7 +496,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_READ_INVALID_HANDLE(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_INVALID_HANDLE(self, **kwargs) -> str:
         """
         Please confirm IUT received Invalid handle error. Click Yes if IUT
         received it, otherwise click No.
@@ -509,7 +516,7 @@ class GATTProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def MMI_IUT_CONFIRM_READ_NOT_PERMITTED(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_NOT_PERMITTED(self, **kwargs) -> str:
         """
         Please confirm IUT received read is not permitted error. Click Yes if
         IUT received it, otherwise click No.
@@ -533,7 +540,7 @@ class GATTProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def MMI_IUT_CONFIRM_READ_AUTHENTICATION(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_AUTHENTICATION(self, **kwargs) -> str:
         """
         Please confirm IUT received authentication error. Click Yes if IUT
         received it, otherwise click No.
@@ -552,7 +559,7 @@ class GATTProxy(ProfileProxy):
                             self.read_response.characteristics_read))
         return "Yes"
 
-    def MMI_IUT_SEND_READ_CHARACTERISTIC_UUID(self, description: str, **kwargs):
+    def MMI_IUT_SEND_READ_CHARACTERISTIC_UUID(self, description: str, **kwargs) -> str:
         """
         Please send read using characteristic UUID = 'XXXX'O handle range =
         'XXXX'O to 'XXXX'O to the PTS.
@@ -570,7 +577,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_ATTRIBUTE_NOT_FOUND(self, **kwargs):
+    def MMI_IUT_CONFIRM_ATTRIBUTE_NOT_FOUND(self, **kwargs) -> str:
         """
         Please confirm IUT received attribute not found error. Click Yes if IUT
         received it, otherwise click No.
@@ -593,7 +600,7 @@ class GATTProxy(ProfileProxy):
                     UNKNOWN_ERROR in status_list
         return "Yes"
 
-    def MMI_IUT_SEND_READ_GREATER_OFFSET(self, description: str, **kwargs):
+    def MMI_IUT_SEND_READ_GREATER_OFFSET(self, description: str, **kwargs) -> str:
         """
         Please send read to handle = 'XXXX'O and offset greater than 'XXXX'O to
         the PTS.
@@ -611,7 +618,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_READ_INVALID_OFFSET(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_INVALID_OFFSET(self, **kwargs) -> str:
         """
         Please confirm IUT received Invalid offset error. Click Yes if IUT
         received it, otherwise click No.
@@ -625,7 +632,7 @@ class GATTProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def MMI_IUT_CONFIRM_READ_APPLICATION(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_APPLICATION(self, **kwargs) -> str:
         """
         Please confirm IUT received Application error. Click Yes if IUT received
         it, otherwise click No.
@@ -643,7 +650,7 @@ class GATTProxy(ProfileProxy):
                             self.read_response.characteristics_read))
         return "Yes"
 
-    def MMI_IUT_CONFIRM_READ_CHARACTERISTIC_VALUE(self, description: str, **kwargs):
+    def MMI_IUT_CONFIRM_READ_CHARACTERISTIC_VALUE(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received characteristic value='XX'O in random
         selected adopted database. Click Yes if IUT received it, otherwise click
@@ -664,7 +671,7 @@ class GATTProxy(ProfileProxy):
                     self.read_response.characteristics_read))
         return "Yes"
 
-    def MMI_IUT_READ_BY_TYPE_UUID(self, description: str, **kwargs):
+    def MMI_IUT_READ_BY_TYPE_UUID(self, description: str, **kwargs) -> str:
         """
         Please send read by type characteristic UUID = 'XXXX'O to the PTS.
         Description: Verify that the Implementation Under Test (IUT) can send
@@ -679,7 +686,7 @@ class GATTProxy(ProfileProxy):
                 end_handle=0xffff)
         return "OK"
 
-    def MMI_IUT_READ_BY_TYPE_UUID_ALT(self, description: str, **kwargs):
+    def MMI_IUT_READ_BY_TYPE_UUID_ALT(self, description: str, **kwargs) -> str:
         """
         Please send read by type characteristic UUID =
         'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'O to the PTS.
@@ -695,7 +702,7 @@ class GATTProxy(ProfileProxy):
                 connection=self.connection, uuid=uuid, start_handle=0x0001, end_handle=0xffff)
         return "OK"
 
-    def MMI_IUT_CONFIRM_READ_HANDLE_VALUE(self, description: str, **kwargs):
+    def MMI_IUT_CONFIRM_READ_HANDLE_VALUE(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT Handle='XX'O characteristic
         value='XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX'O in random
@@ -717,7 +724,7 @@ class GATTProxy(ProfileProxy):
                     self.read_response.characteristics_read))
         return "Yes"
 
-    def MMI_IUT_SEND_READ_DESCIPTOR_HANDLE(self, description: str, **kwargs):
+    def MMI_IUT_SEND_READ_DESCIPTOR_HANDLE(self, description: str, **kwargs) -> str:  # NOTYPO
         """
         Please send read characteristic descriptor handle = 'XXXX'O to the PTS.
         Description: Verify that the Implementation Under Test (IUT) can send
@@ -730,7 +737,7 @@ class GATTProxy(ProfileProxy):
                 connection=self.connection, handle=handle)
         return "OK"
 
-    def MMI_IUT_CONFIRM_READ_DESCRIPTOR_VALUE(self, description: str, **kwargs):
+    def MMI_IUT_CONFIRM_READ_DESCRIPTOR_VALUE(self, description: str, **kwargs) -> str:
         """
         Please confirm IUT received Descriptor value='XXXXXXXX'O in random
         selected adopted database. Click Yes if IUT received it, otherwise click
@@ -745,7 +752,7 @@ class GATTProxy(ProfileProxy):
         assert self.read_response.value.value == bytes_value
         return "Yes"
 
-    def MMI_IUT_SEND_WRITE_REQUEST(self, description: str, **kwargs):
+    def MMI_IUT_SEND_WRITE_REQUEST(self, description: str, **kwargs) -> str:
         """
         Please send write request with characteristic handle = 'XXXX'O with <=
         'X' byte of any octet value to the PTS.
@@ -771,7 +778,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_WRITE_TIMEOUT(self, **kwargs):
+    def MMI_IUT_WRITE_TIMEOUT(self, **kwargs) -> str:
         """
         Please wait for 30 second timeout to abort the procedure.
 
@@ -783,7 +790,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_WRITE_INVALID_HANDLE(self, **kwargs):
+    def MMI_IUT_CONFIRM_WRITE_INVALID_HANDLE(self, **kwargs) -> str:
         """
         Please confirm IUT received Invalid handle error. Click Yes if IUT
         received it, otherwise click No.
@@ -798,7 +805,7 @@ class GATTProxy(ProfileProxy):
         return "Yes"
 
     @assert_description
-    def MMI_IUT_CONFIRM_WRITE_NOT_PERMITTED(self, **kwargs):
+    def MMI_IUT_CONFIRM_WRITE_NOT_PERMITTED(self, **kwargs) -> str:
         """
         Please confirm IUT received write is not permitted error. Click Yes if
         IUT received it, otherwise click No.
@@ -812,7 +819,7 @@ class GATTProxy(ProfileProxy):
         assert self.write_response.status == WRITE_NOT_PERMITTED
         return "Yes"
 
-    def MMI_IUT_SEND_PREPARE_WRITE(self, description: str, **kwargs):
+    def MMI_IUT_SEND_PREPARE_WRITE(self, description: str, **kwargs) -> str:
         """
         Please send prepare write request with handle = 'XXXX'O <= 'XX' byte of
         any octet value to the PTS.
@@ -829,7 +836,7 @@ class GATTProxy(ProfileProxy):
                 handle=handle, value=data)
         return "OK"
 
-    def _mmi_150(self, description: str, **kwargs):
+    def _mmi_150(self, description: str, **kwargs) -> str:
         """
         Please send an ATT_Write_Request to Client Support Features handle =
         'XXXX'O to enable Multiple Handle Value Notifications.
@@ -840,7 +847,7 @@ class GATTProxy(ProfileProxy):
 
         return self.MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(description, **kwargs)
 
-    def MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(self, description: str, **kwargs):
+    def MMI_IUT_WRITE_SUPPORT_FEATURE_MULTIPLE_HANDLE_VALUE(self, description: str, **kwargs) -> str:
         """
         Please send an ATT_Write_Request to Client Support Features handle =
         'XXXX'O to enable Multiple Handle Value Notifications.
@@ -856,7 +863,7 @@ class GATTProxy(ProfileProxy):
                 handle=handle, value=data)
         return "OK"
 
-    def MMI_IUT_SEND_PREPARE_WRITE_GREATER_OFFSET(self, description: str, **kwargs):
+    def MMI_IUT_SEND_PREPARE_WRITE_GREATER_OFFSET(self, description: str, **kwargs) -> str:
         """
         Please send prepare write request with handle = 'XXXX'O and offset
         greater than 'XX' byte to the PTS.
@@ -883,7 +890,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_SEND_EXECUTE_WRITE_REQUEST(self, **kwargs):
+    def MMI_IUT_SEND_EXECUTE_WRITE_REQUEST(self, **kwargs) -> str:
         """
         Please send execute write request to the PTS.
 
@@ -896,7 +903,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_WRITE_INVALID_OFFSET(self, **kwargs):
+    def MMI_IUT_CONFIRM_WRITE_INVALID_OFFSET(self, **kwargs) -> str:
         """
         Please confirm IUT received Invalid offset error. Click Yes if IUT
         received it, otherwise click No.
@@ -908,11 +915,11 @@ class GATTProxy(ProfileProxy):
 
         assert self.write_response is not None
         # See MMI_IUT_SEND_PREPARE_WRITE_GREATER_OFFSET
-        if self.written_over_length == True:
+        if self.written_over_length:
             assert self.write_response.status == INVALID_ATTRIBUTE_LENGTH
         return "OK"
 
-    def MMI_IUT_SEND_WRITE_REQUEST_GREATER(self, description: str, **kwargs):
+    def MMI_IUT_SEND_WRITE_REQUEST_GREATER(self, description: str, **kwargs) -> str:
         """
         Please send write request with characteristic handle = 'XXXX'O with
         greater than 'X' byte of any octet value to the PTS.
@@ -930,7 +937,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_WRITE_INVALID_LENGTH(self, **kwargs):
+    def MMI_IUT_CONFIRM_WRITE_INVALID_LENGTH(self, **kwargs) -> str:
         """
         Please confirm IUT received Invalid attribute value length error. Click
         Yes if IUT received it, otherwise click No.
@@ -944,7 +951,7 @@ class GATTProxy(ProfileProxy):
         assert self.write_response.status == INVALID_ATTRIBUTE_LENGTH
         return "OK"
 
-    def MMI_IUT_SEND_PREPARE_WRITE_REQUEST_GREATER(self, description: str, **kwargs):
+    def MMI_IUT_SEND_PREPARE_WRITE_REQUEST_GREATER(self, description: str, **kwargs) -> str:
         """
         Please send prepare write request with handle = 'XXXX'O with greater
         than 'XX' byte of any octet value to the PTS.
@@ -961,7 +968,7 @@ class GATTProxy(ProfileProxy):
                 handle=handle, value=data)
         return "OK"
 
-    def MMI_IUT_SEND_WRITE_COMMAND(self, description: str, **kwargs):
+    def MMI_IUT_SEND_WRITE_COMMAND(self, description: str, **kwargs) -> str:
         """
         Please send write command with handle = 'XXXX'O with <= 'X' bytes of any
         octet value to the PTS.
@@ -978,7 +985,7 @@ class GATTProxy(ProfileProxy):
                 handle=handle, value=data)
         return "OK"
 
-    def MMI_MAKE_IUT_CONNECTABLE(self, **kwargs):
+    def MMI_MAKE_IUT_CONNECTABLE(self, **kwargs) -> str:
         """
         Please prepare IUT into a connectable mode.
 
@@ -1028,7 +1035,7 @@ class GATTProxy(ProfileProxy):
 
         return "OK"
 
-    def MMI_CONFIRM_IUT_PRIMARY_SERVICE_128(self, **kwargs):
+    def MMI_CONFIRM_IUT_PRIMARY_SERVICE_128(self, **kwargs) -> str:
         """
         Please confirm IUT have following primary services UUID= 'XXXX'O
         Service start handle = 'XXXX'O, end handle = 'XXXX'O. Click Yes if IUT
@@ -1041,7 +1048,7 @@ class GATTProxy(ProfileProxy):
 
         return "Yes"
 
-    def MMI_CONFIRM_CHARACTERISTICS_SERVICE(self, **kwargs):
+    def MMI_CONFIRM_CHARACTERISTICS_SERVICE(self, **kwargs) -> str:
         """
         Please confirm IUT have following characteristics in services UUID=
         'XXXX'O handle='XXXX'O handle='XXXX'O handle='XXXX'O handle='XXXX'O .
@@ -1054,7 +1061,7 @@ class GATTProxy(ProfileProxy):
 
         return "Yes"
 
-    def MMI_CONFIRM_SERVICE_UUID(self, **kwargs):
+    def MMI_CONFIRM_SERVICE_UUID(self, **kwargs) -> str:
         """
         Please confirm the following handles for GATT Service UUID = 0xXXXX.
         Start Handle = 0xXXXX
@@ -1063,7 +1070,7 @@ class GATTProxy(ProfileProxy):
 
         return "Yes"
 
-    def MMI_IUT_ENTER_HANDLE_INVALID(self, **kwargs):
+    def MMI_IUT_ENTER_HANDLE_INVALID(self, **kwargs) -> str:
         """
         Please input a handle(0x)(Range 0x0001-0xFFFF) that is known to be
         invalid.
@@ -1074,7 +1081,7 @@ class GATTProxy(ProfileProxy):
 
         return "FFFF"
 
-    def MMI_IUT_NO_SECURITY(self, **kwargs):
+    def MMI_IUT_NO_SECURITY(self, **kwargs) -> str:
         """
         Please make sure IUT does not initiate security procedure.
 
@@ -1086,7 +1093,7 @@ class GATTProxy(ProfileProxy):
 
         return "OK"
 
-    def MMI_IUT_ENTER_UUID_READ_NOT_PERMITTED(self, **kwargs):
+    def MMI_IUT_ENTER_UUID_READ_NOT_PERMITTED(self, **kwargs) -> str:
         """
         Enter UUID(0x) response with Read Not Permitted.
 
@@ -1106,18 +1113,9 @@ class GATTProxy(ProfileProxy):
         ))
         return CUSTOM_CHARACTERISTIC_UUID[4:8].upper()
 
-    def MMI_IUT_ENTER_HANDLE_READ_NOT_PERMITTED(self, **kwargs):
-        """
-        Please input a handle(0x)(Range 0x0001-0xFFFF) that doesn't permit
-        reading (i.e. Read Not Permitted)
 
-        Description: Verify that the
-        Implementation Under Test (IUT) can issue a Read Not Permitted Response.
-        """
 
-        return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
-
-    def MMI_IUT_ENTER_UUID_ATTRIBUTE_NOT_FOUND(self, **kwargs):
+    def MMI_IUT_ENTER_UUID_ATTRIBUTE_NOT_FOUND(self, **kwargs) -> str:
         """
         Enter UUID(0x) response with Attribute Not Found.
 
@@ -1128,7 +1126,7 @@ class GATTProxy(ProfileProxy):
 
         return CUSTOM_CHARACTERISTIC_UUID[4:8].upper()
 
-    def MMI_IUT_ENTER_UUID_INSUFFICIENT_AUTHENTICATION(self, **kwargs):
+    def MMI_IUT_ENTER_UUID_INSUFFICIENT_AUTHENTICATION(self, **kwargs) -> str:
         """
         Enter UUID(0x) response with Insufficient Authentication.
 
@@ -1149,7 +1147,7 @@ class GATTProxy(ProfileProxy):
         ))
         return CUSTOM_CHARACTERISTIC_UUID[4:8].upper()
 
-    def MMI_IUT_ENTER_HANDLE_INSUFFICIENT_AUTHENTICATION(self, **kwargs):
+    def MMI_IUT_ENTER_HANDLE_INSUFFICIENT_AUTHENTICATION(self, **kwargs) -> str:
         """
         Enter Handle(0x)(Range 0x0001-0xFFFF) response with Insufficient
         Authentication.
@@ -1160,7 +1158,7 @@ class GATTProxy(ProfileProxy):
 
         return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
 
-    def MMI_IUT_ENTER_HANDLE_READ_NOT_PERMITTED(self, **kwargs):
+    def MMI_IUT_ENTER_HANDLE_READ_NOT_PERMITTED(self, **kwargs) -> str:
         """
         Please input a handle(0x)(Range 0x0001-0xFFFF) that doesn't permit
         reading (i.e. Read Not Permitted)
@@ -1181,7 +1179,7 @@ class GATTProxy(ProfileProxy):
         ))
         return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
 
-    def MMI_IUT_CONFIRM_READ_MULTIPLE_HANDLE_VALUES(self, **kwargs):
+    def MMI_IUT_CONFIRM_READ_MULTIPLE_HANDLE_VALUES(self, **kwargs) -> str:
         """
         Please confirm IUT Handle pair = 'XXXX'O 'XXXX'O
         value='XXXXXXXXXXXXXXXXXXXXXXXXXXX in random selected
@@ -1192,7 +1190,7 @@ class GATTProxy(ProfileProxy):
 
         return "OK"
 
-    def MMI_IUT_ENTER_HANDLE_WRITE_NOT_PERMITTED(self, **kwargs):
+    def MMI_IUT_ENTER_HANDLE_WRITE_NOT_PERMITTED(self, **kwargs) -> str:
         """
         Enter Handle(0x) response with Write Not Permitted.
 
@@ -1213,7 +1211,7 @@ class GATTProxy(ProfileProxy):
         ))
         return "{:04x}".format(self.last_added_service.service.characteristics[0].handle)
 
-    def MMI_IUT_SEND_INDICATION(self, description: str, **kwargs):
+    def MMI_IUT_SEND_INDICATION(self, description: str, **kwargs) -> str:
         """
         Please write to client characteristic configuration handle = 'XXXX'O to
         enable indication to the PTS. Discover all characteristics if needed.
@@ -1229,7 +1227,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_RECEIVE_INDICATION(self, **kwargs):
+    def MMI_IUT_RECEIVE_INDICATION(self, **kwargs) -> str:
         """
         Please confirm IUT received indication from PTS. Click YES if received,
         otherwise NO.
@@ -1244,7 +1242,7 @@ class GATTProxy(ProfileProxy):
 
         return "OK"
 
-    def MMI_IUT_SEND_NOTIFICATION(self, description: str, **kwargs):
+    def MMI_IUT_SEND_NOTIFICATION(self, description: str, **kwargs) -> str:
         """
         Please write to client characteristic configuration handle = 'XXXX'O to
         enable notification to the PTS. Discover all characteristics if needed.
@@ -1260,7 +1258,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_RECEIVE_NOTIFICATION(self, **kwargs):
+    def MMI_IUT_RECEIVE_NOTIFICATION(self, **kwargs) -> str:
         """
         Please confirm IUT received notification from PTS. Click YES if
         received, otherwise NO.
@@ -1276,7 +1274,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_DELETE_SECUIRTY_KEY(self, pts_addr: bytes, **kwargs):
+    def MMI_IUT_DELETE_SECUIRTY_KEY(self, pts_addr: bytes, **kwargs) -> str:  # NOTYPO
         """
         Please delete security key before connecting to PTS if IUT was bonded
         previously.
@@ -1285,7 +1283,7 @@ class GATTProxy(ProfileProxy):
 
         return "OK"
 
-    def MMI_IUT_WRITE_SUPPORT_FEATURE(self, description: str, **kwargs):
+    def MMI_IUT_WRITE_SUPPORT_FEATURE(self, description: str, **kwargs) -> str:
         """
         Please write to client support feature handle = 'XXXX'O to enable Robust
         Caching. Discover all characteristics if needed.
@@ -1299,7 +1297,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs) -> str:
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
@@ -1315,7 +1313,7 @@ class GATTProxy(ProfileProxy):
         assert False
 
     @match_description
-    def MMI_CONFIRM_IUT_PRIMARY_SERVICE(self, services: str, **kwargs):
+    def MMI_CONFIRM_IUT_PRIMARY_SERVICE(self, services: str, **kwargs) -> str:
         """
         Please confirm IUT have following primary services UUID= (?P<services>.*?).
         Click Yes if IUT have it, otherwise click No.
@@ -1326,7 +1324,7 @@ class GATTProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def MMI_CONFIRM_PASSKEY(self, pts_addr: bytes, passkey: str, **kwargs):
+    def MMI_CONFIRM_PASSKEY(self, pts_addr: bytes, passkey: str, **kwargs) -> str:
         """
         The secureId is (?P<passkey>[0-9]+).
         """
