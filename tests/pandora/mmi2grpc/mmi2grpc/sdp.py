@@ -13,13 +13,9 @@
 # limitations under the License.
 """SDP proxy module."""
 
-import os
-import socket
-import sys
-import threading
 import unittest
-from itertools import filterfalse
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
 
@@ -50,11 +46,11 @@ UUID_TO_SERVICE_NAME = {
 
 class SDPProxy(ProfileProxy):
 
-    def __init__(self, channel: str):
+    def __init__(self, channel: grpc.Channel) -> None:
         super().__init__(channel)
 
     @assert_description
-    def _mmi_6000(self, **kwargs):
+    def _mmi_6000(self, **kwargs) -> str:
         """
         If necessary take action to accept the SDP channel connection.
         """
@@ -62,7 +58,7 @@ class SDPProxy(ProfileProxy):
         return self.TSC_SDP_mmi_iut_accept_connection(**kwargs)
 
     @assert_description
-    def TSC_SDP_mmi_iut_accept_connection(self, **kwargs):
+    def TSC_SDP_mmi_iut_accept_connection(self, **kwargs) -> str:
         """
         If necessary take action to accept the SDP channel connection.
         """
@@ -70,7 +66,7 @@ class SDPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_6001(self, **kwargs):
+    def _mmi_6001(self, **kwargs) -> str:
         """
         If necessary take action to respond to the Service Attribute operation
         appropriately.
@@ -79,7 +75,7 @@ class SDPProxy(ProfileProxy):
         return self.TSC_SDP_mmi_iut_accept_service_attribute(**kwargs)
 
     @assert_description
-    def TSC_SDP_mmi_iut_accept_service_attribute(self, **kwargs):
+    def TSC_SDP_mmi_iut_accept_service_attribute(self, **kwargs) -> str:
         """
         If necessary take action to respond to the Service Attribute operation
         appropriately.
@@ -88,7 +84,7 @@ class SDPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_6002(self, **kwargs):
+    def _mmi_6002(self, **kwargs) -> str:
         """
         If necessary take action to accept the Service Search operation.
         """
@@ -96,7 +92,7 @@ class SDPProxy(ProfileProxy):
         return self.TSC_SDP_mmi_iut_accept_service_search(**kwargs)
 
     @assert_description
-    def TSC_SDP_mmi_iut_accept_service_search(self, **kwargs):
+    def TSC_SDP_mmi_iut_accept_service_search(self, **kwargs) -> str:
         """
         If necessary take action to accept the Service Search operation.
         """
@@ -104,7 +100,7 @@ class SDPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_6003(self, **kwargs):
+    def _mmi_6003(self, **kwargs) -> str:
         """
         If necessary take action to respond to the Service Search Attribute
         operation appropriately.
@@ -113,7 +109,7 @@ class SDPProxy(ProfileProxy):
         return self.TSC_SDP_mmi_iut_accept_service_search_attribute(**kwargs)
 
     @assert_description
-    def TSC_SDP_mmi_iut_accept_service_search_attribute(self, **kwargs):
+    def TSC_SDP_mmi_iut_accept_service_search_attribute(self, **kwargs) -> str:
         """
         If necessary take action to respond to the Service Search Attribute
         operation appropriately.
@@ -122,7 +118,7 @@ class SDPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def TSC_SDP_mmi_verify_browsable_services(self, uuids, **kwargs):
+    def TSC_SDP_mmi_verify_browsable_services(self, uuids: str, **kwargs) -> str:
         r"""
         Are all browsable service classes listed below\?
 
@@ -172,9 +168,14 @@ class SDPProxy(ProfileProxy):
         # yapf: enable
 
         # Remove optional services from expected & movable list
-        optional_not_present = lambda service: service in optional_services and service not in reported_services
-        expected_services = list(filterfalse(optional_not_present, expected_services))
-        movable_services = list(filterfalse(optional_not_present, movable_services))
+        expected_services = [
+            s for s in expected_services
+            if not (s in optional_services and s not in reported_services)
+        ]
+        movable_services = [
+            s for s in movable_services
+            if not (s in optional_services and s not in reported_services)
+        ]
 
         # 1st: Check that the movable service are present in whatever order:
         movable_services_names_without_optional = list(
@@ -182,10 +183,12 @@ class SDPProxy(ProfileProxy):
         test.assertCountEqual(movable_services_names_without_optional, movable_services)
 
         # 2nd: Check that all the services except the movable are in the specified order
-        reported_services = list(filterfalse(lambda key: key in movable_services,
-                                             reported_services))
-        expected_services_without_movable = list(
-            filterfalse(lambda key: key in movable_services, expected_services))
+        reported_services = [
+            s for s in reported_services if s not in movable_services
+        ]
+        expected_services_without_movable = [
+            s for s in expected_services if s not in movable_services
+        ]
         test.assertEqual(reported_services, expected_services_without_movable)
 
         return "OK"
