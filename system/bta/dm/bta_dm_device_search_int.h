@@ -20,6 +20,7 @@
 #include <bluetooth/types/address.h>
 
 #include <string>
+#include <variant>
 
 #include "bta/include/bta_api.h"
 #include "macros.h"

@@ -18,7 +18,6 @@
 
 #pragma once
 
-#include <cstdbool>
 #include <string>
 
 #include "btcore/include/module.h"
