@@ -8,7 +8,6 @@ fi
 
 outdir="$1"
 pkgdir=libchrome-1094370
-origtar=libchrome_1094370.orig.tar.gz
 scriptdir="$( cd "$( dirname "$0" )" && pwd )"
 
 # Pin the libchrome branch + commit
@@ -49,9 +48,6 @@ done
 cd ../..
 rm -rf platform2
 
-# Debian requires creating .orig.tar.gz.
-tar czf "${origtar}" "${pkgdir}"
-
 # Debianize the source.
 cd "${pkgdir}"
 yes | debmake || exit 1
@@ -72,7 +68,7 @@ dpkg-buildpackage --no-sign || exit 1
 # Copy the results to output dir.
 cd "${tmpdir}"
 mkdir -p "${outdir}/src"
-cp *.dsc *.orig.tar.gz *.debian.tar.xz "${outdir}/src"
+cp *.dsc *.debian.tar.xz "${outdir}/src"
 cp *.deb "${outdir}"
 cd /
 

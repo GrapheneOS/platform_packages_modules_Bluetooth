@@ -1,1 +1,2 @@
 0001-Add-support-for-default-values-in-sysprop-definition.patch
+0002-Remove-FMT_STRING-as-it-trigger-clang-bug-and-compil.patch

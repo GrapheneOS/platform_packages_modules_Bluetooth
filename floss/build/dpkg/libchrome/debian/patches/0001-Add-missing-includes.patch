@@ -48,3 +48,15 @@ index 9ef94d8476..f70e30748a 100644
  #include <utility>
  
  #include "base/atomic_ref_count.h"
+diff --git a/libchrome/third_party/perfetto/include/perfetto/protozero/message.h b/libchrome/third_party/perfetto/include/perfetto/protozero/message.h
+index a68c35c28b..afbaa87c94 100644
+--- a/libchrome/third_party/perfetto/include/perfetto/protozero/message.h
++++ b/libchrome/third_party/perfetto/include/perfetto/protozero/message.h
+@@ -6,6 +6,7 @@
+ 
+ #define INCLUDE_PERFETTO_PROTOZERO_MESSAGE_H_
+ 
++#include <cstdint>
+ #include <memory>
+ #include <vector>
+ 

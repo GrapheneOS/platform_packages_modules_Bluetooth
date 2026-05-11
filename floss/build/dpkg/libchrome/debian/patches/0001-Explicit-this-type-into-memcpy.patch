@@ -1,0 +1,45 @@
+From d0529a4eab865d8a4c0b6372b6af301454df088f Mon Sep 17 00:00:00 2001
+From: Jae Hoon Kim <kimjae@chromium.org>
+Date: Wed, 4 Jun 2025 20:49:10 -0700
+Subject: [PATCH] Explicit `this` type into memcpy
+
+.. support taking the address of `this` with a pointer-to-object
+type that is different from the type of the current class instance.
+
+.. because it's not trivially copyable.
+
+The fix is to cast to `void*`.
+
+BUG=b:422339835
+TEST=builders/CQ
+
+Change-Id: Ieb1401a02469e59c02c9b65659bb54f2e6db3ad9
+Reviewed-on: https://chromium-review.googlesource.com/c/chromium/src/+/6619087
+Auto-Submit: Jae Hoon Kim <kimjae@chromium.org>
+Reviewed-by: Siddhartha S <ssid@chromium.org>
+Commit-Queue: Siddhartha S <ssid@chromium.org>
+Reviewed-by: Georg Neis <neis@chromium.org>
+Cr-Commit-Position: refs/heads/main@{#1469772}
+
+
+CrOS-Libchrome-Original-Commit: 50b409e993d5468ee2a8e6e1b9726e70e00280d9
+---
+ base/trace_event/trace_arguments.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/base/trace_event/trace_arguments.h b/base/trace_event/trace_arguments.h
+index cad0b83c83..f4325bd1a4 100644
+--- a/base/trace_event/trace_arguments.h
++++ b/base/trace_event/trace_arguments.h
+@@ -653,7 +653,7 @@ class BASE_EXPORT TraceArguments {
+ 
+   // Allow move operations.
+   TraceArguments(TraceArguments&& other) noexcept {
+-    ::memcpy(this, &other, sizeof(*this));
++    ::memcpy(static_cast<void*>(this), &other, sizeof(*this));
+     // All owning pointers were copied to |this|. Setting |other.size_| will
+     // mask the pointer values still in |other|.
+     other.size_ = 0;
+-- 
+2.54.0.563.g4f69b47b94-goog
+
