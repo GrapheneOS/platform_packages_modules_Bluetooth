@@ -1116,7 +1116,7 @@ mod tests {
 
     use futures::future;
     use googletest::prelude::*;
-    use tokio::sync::MutexGuard;
+    use tokio::sync::{MutexGuard, oneshot};
     use tokio::{task, time};
     use tokio_stream::wrappers::ReceiverStream;
 
@@ -2393,6 +2393,132 @@ mod tests {
         let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
             .await
             .expect("Timeout waiting for message")
+            .expect("Channel closed without message");
+        expect_that!(matches!(msg, StateMachineMessage::JoinSourceFailed), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_fails_and_cleans_up_when_big_lost_during_data_path_setup() {
+        // Verify that JoinSource fails, cleans up established data paths, and transitions back
+        // to Idle when BIG sync is lost during data path setup.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let mut mock_iso_manager = MockIsoManager::default();
+
+        let (lost_sender, lost_receiver) = oneshot::channel();
+
+        let mut mock_big_sync = MockBigSync::default();
+
+        let mut mock_bis1 = MockBis::default();
+        mock_bis1.expect_conn_handle().return_const(TEST_BIG_CONN_HANDLE_1);
+        // Mock setup to SUCCEED
+        mock_bis1.expect_setup_iso_data_path().returning(|_| Box::pin(async move { Ok(()) }));
+        // Mock remove to be called during cleanup
+        mock_bis1.expect_remove_iso_data_path().returning(|_| Box::pin(async move { Ok(()) }));
+
+        let mut mock_bis2 = MockBis::default();
+        mock_bis2.expect_conn_handle().return_const(TEST_BIG_CONN_HANDLE_2);
+        // Mock setup to NEVER complete (or wait forever), but signal when it starts
+        let (setup_started_sender, setup_started_receiver) = oneshot::channel();
+        mock_bis2.expect_setup_iso_data_path().return_once(move |_| {
+            Box::pin(async move {
+                let _ = setup_started_sender.send(());
+                future::pending().await
+            })
+        });
+
+        mock_big_sync.expect_bis_connections().return_once(move || vec![mock_bis1, mock_bis2]);
+
+        mock_big_sync.expect_get_bis_connection().returning(move |handle| {
+            let mut mock_bis = MockBis::default();
+            mock_bis.expect_conn_handle().return_const(handle);
+            if handle == TEST_BIG_CONN_HANDLE_1 {
+                mock_bis
+                    .expect_remove_iso_data_path()
+                    .returning(|_| Box::pin(async move { Ok(()) }));
+                Some(mock_bis)
+            } else {
+                Some(mock_bis)
+            }
+        });
+
+        mock_big_sync.expect_terminate().returning(|| Box::pin(async move { Ok(()) }));
+
+        // We need to move lost_receiver into on_lost.
+        let mut lost_receiver_opt = Some(lost_receiver);
+        mock_big_sync.expect_on_lost().return_once(move || {
+            Box::pin(async move {
+                lost_receiver_opt.take().unwrap().await.unwrap();
+
+                HciStatus::ConnectionTimeout
+            })
+        });
+
+        mock_iso_manager
+            .expect_big_create_sync()
+            .return_once(move |_| Box::pin(async move { Ok(mock_big_sync) }));
+
+        let iso_manager = Arc::new(mock_iso_manager);
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let bis_indices = [1, 2];
+        let base = create_test_base(&[&bis_indices]);
+        let broadcast_metadata = create_test_broadcast_metadata(base);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Syncing,
+        )
+        .await;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(3), None, resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        // Wait for BIS 2 setup to start before triggering BIG loss
+        setup_started_receiver.await.expect("Failed to receive setup started signal");
+        lost_sender.send(()).expect("Failed to send lost signal");
+
+        let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
+            .await
+            .expect("Timeout waiting for message after lost")
             .expect("Channel closed without message");
         expect_that!(matches!(msg, StateMachineMessage::JoinSourceFailed), is_true());
 
