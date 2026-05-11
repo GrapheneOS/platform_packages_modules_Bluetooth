@@ -8437,22 +8437,25 @@ TEST_F(StateMachineTest, ReconfigureGroupWhenSecondDeviceConnectsAndFirstIsInQoS
   log::info("Inject disconnect second device");
   InjectAclDisconnected_andWait(group, secondDevice);
 
-  /* Three Writes:
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_BY_USER));
+
+  /* Two Writes:
    * 1. Codec configure
    * 2. Codec QoS
-   * 3. Enable
    */
   EXPECT_CALL(gatt_queue, WriteCharacteristic(firstDevice->conn_id_, firstDevice->ctp_hdls_.val_hdl,
                                               _, GATT_WRITE_NO_RSP, _, _))
-          .Times(3);
+          .Times(2);
 
   EXPECT_CALL(*mock_iso_manager_, CreateCig).Times(1);
 
-  // Start the configuration and stream Media content
-  StartStream_onMainloop(group, context_type,
-                         {.sink = types::AudioContexts(context_type),
-                          .source = types::AudioContexts(context_type)},
-                         {.sink = {}, .source = {}});
+  // Configure the configuration and stream Media content
+  ConfigureStream_onMainloop(group, context_type,
+                             {.sink = types::AudioContexts(context_type),
+                              .source = types::AudioContexts(context_type)},
+                             {.sink = {}, .source = {}}, true);
 
   /* Check if group has transitioned to a proper state */
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
@@ -8534,22 +8537,24 @@ TEST_F(StateMachineTest,
   log::info("Inject disconnect second device");
   InjectAclDisconnected_andWait(group, secondDevice);
 
-  /* Three Writes:
+  /* Two Writes:
    * 1. Codec configure
    * 2. Codec QoS
-   * 3. Enable
    */
   EXPECT_CALL(gatt_queue, WriteCharacteristic(firstDevice->conn_id_, firstDevice->ctp_hdls_.val_hdl,
                                               _, GATT_WRITE_NO_RSP, _, _))
-          .Times(3);
+          .Times(2);
 
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_BY_USER));
   EXPECT_CALL(*mock_iso_manager_, CreateCig).Times(1);
 
-  // Start the configuration and stream Media content
-  StartStream_onMainloop(group, context_type,
-                         {.sink = types::AudioContexts(context_type),
-                          .source = types::AudioContexts(context_type)},
-                         {.sink = {}, .source = {}});
+  // Configure the configuration and stream Media content
+  ConfigureStream_onMainloop(group, context_type,
+                             {.sink = types::AudioContexts(context_type),
+                              .source = types::AudioContexts(context_type)},
+                             {.sink = {}, .source = {}}, true);
 
   /* Check if group has transitioned to a proper state */
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);

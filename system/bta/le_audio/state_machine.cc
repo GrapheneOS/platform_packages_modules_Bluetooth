@@ -275,6 +275,8 @@ public:
                    BidirectionalPair<std::vector<uint8_t>> ccid_lists) override {
     log::info("current state: {}", ToString(group->GetState()));
 
+    CHECK(!group->IsInTransition());
+
     switch (group->GetState()) {
       case AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED:
         if (group->IsConfiguredForContext(context_type)) {
