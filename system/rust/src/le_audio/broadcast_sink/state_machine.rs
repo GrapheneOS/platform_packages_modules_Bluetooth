@@ -998,62 +998,64 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         };
 
         let big_sync = context.backend.iso_manager.big_create_sync(params).await?;
+
         info!("{state_name}: BIG Create Sync success.");
 
         let bis_connections: Vec<_> = big_sync.bis_connections();
 
-        let mut big_sync_data = BigSyncData::<Backend> {
-            big_sync: big_sync.clone(),
-            conn_handle_to_bis_index: bis_connections
-                .iter()
-                .zip(bis_indices.indices())
-                .map(|(bis, idx)| (bis.conn_handle(), idx))
-                .collect(),
-            established_conn_handles: HashSet::new(),
-            config: config.clone(),
-        };
-
-        let big_lost_future = big_sync.on_lost();
-        tokio::pin!(big_lost_future);
-
+        let mut established_conn_handles = HashSet::new();
         let mut join_error = None;
-        for bis_connection in bis_connections {
-            let handle = bis_connection.conn_handle();
-            let path_params =
-                config.data_path_configuration.to_setup_params(DataPathDirection::Output);
+        {
+            let big_lost_future = big_sync.on_lost();
+            tokio::pin!(big_lost_future);
 
-            tokio::select! {
-                res = bis_connection.setup_iso_data_path(path_params) => {
-                    if let Err(error) = res {
-                        error!(
-                            "{state_name}: Failed to setup data path for handle {handle}: \
-                             {error:?}"
-                        );
-                        join_error = Some(error);
+            for bis_connection in &bis_connections {
+                let handle = bis_connection.conn_handle();
+
+                let path_params =
+                    config.data_path_configuration.to_setup_params(DataPathDirection::Output);
+
+                tokio::select! {
+                    res = bis_connection.setup_iso_data_path(path_params) => {
+
+                        if let Err(error) = res {
+                            error!(
+                                "{state_name}: Failed to setup data path for handle {handle}: \
+                                 {error:?}"
+                            );
+                            join_error = Some(error);
+                            break;
+                        }
+                        established_conn_handles.insert(handle);
+                    },
+                    lost = &mut big_lost_future => {
+
+                        warn!("{state_name}: BIG Lost during setup: {lost:?}");
+                        join_error = Some(IsoManagerError::HciError(lost));
                         break;
                     }
-                    big_sync_data.established_conn_handles.insert(handle);
-                },
-                lost = &mut big_lost_future => {
-                    warn!("{state_name}: BIG Lost during setup: {lost:?}");
-                    join_error = Some(IsoManagerError::Disconnected);
-                    break;
-                }
-            };
+                };
+            }
         }
 
         if let Some(error) = join_error {
-            Self::cleanup_bis_data_paths(
-                &big_sync,
-                &big_sync_data.established_conn_handles,
-                state_name,
-            )
-            .await;
+            Self::cleanup_bis_data_paths(&big_sync, &established_conn_handles, state_name).await;
             // Consistent cleanup path ensures host-side resources are released.
             // IsoManager prevents redundant HCI commands if already disconnected.
             let _ = big_sync.terminate().await;
             return Err(error);
         }
+
+        let big_sync_data = BigSyncData::<Backend> {
+            big_sync,
+            conn_handle_to_bis_index: bis_connections
+                .into_iter()
+                .zip(bis_indices.indices())
+                .map(|(bis, idx)| (bis.conn_handle(), idx))
+                .collect(),
+            established_conn_handles,
+            config,
+        };
 
         Ok(big_sync_data)
     }
