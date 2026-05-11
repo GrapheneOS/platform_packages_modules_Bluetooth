@@ -88,7 +88,7 @@ static void acl_state_cb(bt_status_t status, AclLinkSpec& link_spec, bt_acl_stat
 static void thread_evt_cb(bt_cb_thread_evt evt) { rusty::thread_evt_cb(evt); }
 
 static void key_missing_cb(const RawAddress bd_addr, uint8_t reason) {
-  rusty::key_missing_cb(bd_addr, reason);
+  rusty::bond_loss_cb(bd_addr, reason);
 }
 
 // Null implementation of unused callbacks
@@ -126,7 +126,7 @@ bt_callbacks_t bt_callbacks = {
         generate_local_oob_data_cb,
         switch_codec_cb,
         le_rand_cb,
-        key_missing_cb,
+        bond_loss_cb,
         encryption_change_cb,
 };
 

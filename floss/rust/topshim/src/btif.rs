@@ -1254,7 +1254,7 @@ pub(crate) mod ffi {
             direction: BtConnectionDirection,
             handle: u16,
         );
-        fn key_missing_cb(remote_addr: RawAddress, cod: u8);
+        fn bond_loss_cb(remote_addr: RawAddress, cod: u8);
     }
 }
 
