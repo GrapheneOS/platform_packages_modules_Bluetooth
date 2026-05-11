@@ -29,26 +29,36 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.os.OutcomeReceiver
 import android.provider.CallLog
 import android.telecom.Call
-import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.telecom.CallEndpointException
 import android.telecom.InCallService
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
+import android.util.Log
+import androidx.annotation.RequiresApi
 import com.google.protobuf.Empty
 import io.grpc.stub.StreamObserver
 import java.io.Closeable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withTimeoutOrNull
 import pandora.HFPGrpc.HFPImplBase
 import pandora.HfpProto.*
 
 private const val TAG = "PandoraHfp"
+private const val ENDPOINT_TIMEOUT_MS = 5000L
 
+@RequiresApi(34)
 @kotlinx.coroutines.ExperimentalCoroutinesApi
 class Hfp(val context: Context) : HFPImplBase(), Closeable {
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
@@ -81,8 +91,19 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
 
     class PandoraInCallService : InCallService() {
         override fun onBind(intent: Intent?): IBinder? {
+            availableEndpointsFlow.value = emptyList()
             inCallService = this
             return super.onBind(intent)
+        }
+
+        override fun onUnbind(intent: Intent?): Boolean {
+            availableEndpointsFlow.value = emptyList()
+            return super.onUnbind(intent)
+        }
+
+        override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+            super.onAvailableCallEndpointsChanged(availableEndpoints)
+            availableEndpointsFlow.value = availableEndpoints
         }
     }
 
@@ -137,10 +158,11 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
                 AudioPath.UNRECOGNIZED -> {}
                 AudioPath.AUDIO_PATH_HANDSFREE -> {
                     check(bluetoothHfp.getActiveDevice() != null)
-                    inCallService.setAudioRoute(CallAudioState.ROUTE_BLUETOOTH)
+                    changeCallEndpoint(CallEndpoint.TYPE_BLUETOOTH, "BT")
                 }
-                AudioPath.AUDIO_PATH_SPEAKERS ->
-                    inCallService.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+                AudioPath.AUDIO_PATH_SPEAKERS -> {
+                    changeCallEndpoint(CallEndpoint.TYPE_SPEAKER, "Speaker")
+                }
             }
             SetAudioPathResponse.getDefaultInstance()
         }
@@ -229,7 +251,42 @@ class Hfp(val context: Context) : HFPImplBase(), Closeable {
         }
     }
 
+    private suspend fun changeCallEndpoint(endpointType: Int, endpointTypeName: String) {
+        val endpoints =
+            withTimeoutOrNull(ENDPOINT_TIMEOUT_MS) {
+                availableEndpointsFlow.first { it.any { ep -> ep.endpointType == endpointType } }
+            } ?: error("$endpointTypeName CallEndpoint is not available")
+
+        val endpoint = endpoints.first { it.endpointType == endpointType }
+
+        Log.d(
+            TAG,
+            "Requesting CallEndpoint change to $endpointTypeName endpoint: ${endpoint.endpointName}",
+        )
+        val deferred = CompletableDeferred<Unit>()
+        inCallService.requestCallEndpointChange(
+            endpoint,
+            context.mainExecutor,
+            object : OutcomeReceiver<Void, CallEndpointException> {
+                override fun onResult(result: Void?) {
+                    Log.i(TAG, "Call endpoint change successful for ${endpoint.endpointName}")
+                    deferred.complete(Unit)
+                }
+
+                override fun onError(error: CallEndpointException) {
+                    Log.e(
+                        TAG,
+                        "Call endpoint change failed for ${endpoint.endpointName} with error: $error",
+                    )
+                    deferred.completeExceptionally(error)
+                }
+            },
+        )
+        deferred.await()
+    }
+
     companion object {
         @SuppressLint("StaticFieldLeak") private lateinit var inCallService: InCallService
+        private val availableEndpointsFlow = MutableStateFlow<List<CallEndpoint>>(emptyList())
     }
 }
