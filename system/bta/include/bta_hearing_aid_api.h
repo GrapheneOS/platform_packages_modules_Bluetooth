@@ -147,6 +147,7 @@ struct HearingDevice {
   uint16_t render_delay;
   uint16_t preparation_delay;
   uint16_t codecs;
+  std::optional<uint16_t> psm;
 
   AudioStats audio_stats;
   /* Keep tracks of whether the "Start Cmd" has been send to this device. When

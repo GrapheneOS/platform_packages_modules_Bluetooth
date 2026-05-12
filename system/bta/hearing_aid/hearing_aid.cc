@@ -786,6 +786,8 @@ public:
       GAP_ConnClose(hearingDevice->gap_handle);
       hearingDevice->gap_handle = GAP_INVALID_HANDLE;
     }
+
+    hearingDevice->psm.reset();
   }
 
   void OnServiceDiscDoneEvent(const RawAddress& address) {
@@ -1061,37 +1063,42 @@ public:
       return;
     }
 
-    uint16_t psm = 0;
-    STREAM_TO_UINT16(psm, value);
+    STREAM_TO_UINT16(hearingDevice->psm, value);
 
-    log::info("read PSM: bd_addr={} psm=0x{:x}", hearingDevice->address, psm);
+    log::info("read PSM: bd_addr={} psm=0x{:x}", hearingDevice->address,
+              hearingDevice->psm.value());
 
     if (hearingDevice->gap_handle == GAP_INVALID_HANDLE &&
         get_security_client_interface().BTM_IsEncrypted(hearingDevice->address, BT_TRANSPORT_LE)) {
-      ConnectSocket(hearingDevice, psm);
+      ConnectSocket(hearingDevice);
     }
   }
 
-  void ConnectSocket(HearingDevice* hearingDevice, uint16_t psm) {
+  void ConnectSocket(HearingDevice* hearingDevice) {
     tL2CAP_CFG_INFO cfg_info = tL2CAP_CFG_INFO{.mtu = 512};
+    if (!hearingDevice->psm.has_value()) {
+      log::error("Cannot connect socket, PSM is not set for bd_addr={}", hearingDevice->address);
+      return;
+    }
 
-    log::info("bd_addr={} psm=0x{:x}", hearingDevice->address, psm);
+    log::info("bd_addr={} psm=0x{:x}", hearingDevice->address, hearingDevice->psm.value());
 
     SendEnableServiceChangedInd(hearingDevice);
 
     uint8_t service_id = hearingDevice->isLeft() ? BTM_SEC_SERVICE_HEARING_AID_LEFT
                                                  : BTM_SEC_SERVICE_HEARING_AID_RIGHT;
-    uint16_t gap_handle = GAP_ConnOpen(
-            "", service_id, false, &hearingDevice->address, psm, 514 /* MPS */, &cfg_info, nullptr,
-            /// b/309483354:
-            /// Encryption needs to be explicitly requested at channel
-            /// establishment even though validation is performed in this module
-            /// because of re-connection logic present in the L2CAP module.
-            /// The L2CAP will automatically reconnect the LE-ACL link on
-            /// disconnection when there is a pending channel request,
-            /// which invalidates all encryption checks performed here.
-            BTM_SEC_IN_ENCRYPT | BTM_SEC_OUT_ENCRYPT, HearingAidImpl::GapCallbackStatic,
-            BT_TRANSPORT_LE);
+    uint16_t gap_handle =
+            GAP_ConnOpen("", service_id, false, &hearingDevice->address, hearingDevice->psm.value(),
+                         514 /* MPS */, &cfg_info, nullptr,
+                         /// b/309483354:
+                         /// Encryption needs to be explicitly requested at channel
+                         /// establishment even though validation is performed in this module
+                         /// because of re-connection logic present in the L2CAP module.
+                         /// The L2CAP will automatically reconnect the LE-ACL link on
+                         /// disconnection when there is a pending channel request,
+                         /// which invalidates all encryption checks performed here.
+                         BTM_SEC_IN_ENCRYPT | BTM_SEC_OUT_ENCRYPT,
+                         HearingAidImpl::GapCallbackStatic, BT_TRANSPORT_LE);
 
     if (gap_handle == GAP_INVALID_HANDLE) {
       log::error("failed to open socket: bd_addr={}", hearingDevice->address);
@@ -1953,6 +1960,7 @@ public:
               hearingDevice->playback_started);
     hearingDevice->playback_started = false;
     hearingDevice->command_acked = false;
+    hearingDevice->psm.reset();
   }
 
   void DoDisconnectAudioStop() {
