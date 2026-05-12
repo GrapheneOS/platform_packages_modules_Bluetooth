@@ -73,6 +73,7 @@ import com.android.bluetooth.BluetoothStatsLog;
 import com.android.bluetooth.R;
 import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.Call;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.hfp.HeadsetService;
 import com.android.bluetooth.profile.ProfileService;
@@ -86,6 +87,7 @@ import java.io.StringWriter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +97,7 @@ import java.util.Scanner;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 public class HeadsetClientStateMachine extends StateMachine {
     private static final String TAG = HeadsetClientStateMachine.class.getSimpleName();
@@ -138,6 +141,7 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final int ROUTING_DELAY_MS = 250;
 
     private static final int HF_ORIGINATED_CALL_ID = -1;
+    private static final int CONFERENCE_CALL_ID = -2;
     private static final long OUTGOING_TIMEOUT_MILLI = 10 * 1000; // 10 seconds
     private static final long QUERY_CURRENT_CALLS_WAIT_MILLIS = 2 * 1000; // 2 seconds
 
@@ -165,9 +169,21 @@ public class HeadsetClientStateMachine extends StateMachine {
     // are currently in process of being notified to the AG from HF.
     private final Map<Integer, HfpClientCall> mCalls = new ConcurrentHashMap<>();
 
+    // HFP is capable of managing one conference at a time. A conference is indicated on the call
+    // states we read from a CLCC event using the isMultiparty flag. All calls with that flag set
+    // are part of the singular conference available. Calls _not_ in that conference are considered
+    // conferenceable into that call. To maintain the interface Telecom expects, we keep a
+    // representation of the current conference call in a sythetic object, despite HFP not actually
+    // having a specific conference call in the calls list.
+    private HfpClientConferenceCall mConference = null;
+
     // Set of calls received from AG via the AT+CLCC command. We use this map to update the mCalls
     // which is eventually used to inform the telephony stack of any changes to call on HF.
     private final Map<Integer, HfpClientCall> mCallsUpdate = new ConcurrentHashMap<>();
+
+    // The conference call update received from AG via the AT+CLCC command. We use this to update
+    // mConference.
+    private HfpClientConferenceCall mConferenceUpdate = null;
 
     private int mIndicatorNetworkState;
     private int mIndicatorNetworkType;
@@ -382,7 +398,6 @@ public class HeadsetClientStateMachine extends StateMachine {
                         HeadsetClientStateMachine.HF_ORIGINATED_CALL_ID,
                         CALL_STATE_DIALING,
                         (number == null ? "" : number),
-                        false /* multiparty */,
                         true /* outgoing */,
                         mInBandRing,
                         this);
@@ -423,6 +438,12 @@ public class HeadsetClientStateMachine extends StateMachine {
     // This way we don't continue to expose internal details like our cals list
     public synchronized List<HfpClientCall> getCurrentCalls() {
         return new ArrayList<>(mCalls.values());
+    }
+
+    // TODO: Remove once CallAudioServer is introduced, with a testable way to verify call changes
+    // This way we don't continue to expose internal details like our conference call list
+    public synchronized HfpClientConferenceCall getCurrentConferenceCall() {
+        return mConference;
     }
 
     // AG Indicators, for network state and battery level
@@ -561,6 +582,8 @@ public class HeadsetClientStateMachine extends StateMachine {
 
             mCalls.clear();
             mCallsUpdate.clear();
+            mConference = null;
+            mConferenceUpdate = null;
 
             mPeerFeatures = 0;
             mChldFeatures = 0;
@@ -1384,17 +1407,38 @@ public class HeadsetClientStateMachine extends StateMachine {
     }
 
     private void queryCallsUpdate(
-            int id, int hfpState, String number, boolean multiParty, boolean outgoing) {
-        debug("queryCallsUpdate(id=" + id + ", state=" + hfpState + ", number=" + number + ")");
+            int id, int state, String number, boolean multiParty, boolean outgoing) {
+        debug("queryCallsUpdate(id=" + id + ", state=" + state + ", conf=" + multiParty + ")");
         number = (number == null ? "" : number);
-        mCallsUpdate.put(
-                id,
-                new HfpClientCall(
-                        mDevice, id, hfpState, number, multiParty, outgoing, mInBandRing, this));
+        HfpClientCall call =
+                new HfpClientCall(mDevice, id, state, number, outgoing, mInBandRing, this);
+
+        if (multiParty) {
+            if (mConferenceUpdate == null) {
+                mConferenceUpdate =
+                        new HfpClientConferenceCall(
+                                mDevice, CONFERENCE_CALL_ID, state, mInBandRing, this);
+                debug(
+                        ("queryCallsUpdate(id=" + id + "): ")
+                                + ("Create conference, call=" + mConferenceUpdate));
+            }
+
+            debug("queryCallsUpdate(id=" + id + "): Add call to conference update");
+            mConferenceUpdate.addCall(call);
+        }
+
+        mCallsUpdate.put(id, call);
+
+        verbose(
+                ("queryCallsUpdate(id=" + id + "): ")
+                        + ("call=" + call + ", conference=" + mConferenceUpdate));
     }
 
     private void queryCallsDone() {
         debug("queryCallsDone()");
+
+        // PHASE 1: Determine new/updated/removed calls and conferences
+
         // mCalls has two types of calls:
         // (a) Calls that are received from AG of a previous iteration of queryCallsStart()
         // (b) Calls that are outgoing initiated from HF
@@ -1441,17 +1485,35 @@ public class HeadsetClientStateMachine extends StateMachine {
         callRetainedIds.addAll(currCallIdSet);
         callRetainedIds.retainAll(newCallIdSet);
 
-        debug(
-                "currCallIdSet "
-                        + mCalls.keySet()
-                        + " newCallIdSet "
-                        + newCallIdSet
-                        + " callAddedIds "
-                        + callAddedIds
-                        + " callRemovedIds "
-                        + callRemovedIds
-                        + " callRetainedIds "
-                        + callRetainedIds);
+        // Conference Calls
+
+        // Current conference call state
+        Set<Integer> currConferencedCalls =
+                Optional.ofNullable(mConference)
+                        .map(HfpClientConferenceCall::getConferencedCalls)
+                        .orElse(Collections.emptyList())
+                        .stream()
+                        .map(Call::getProtocolId)
+                        .collect(Collectors.toSet());
+
+        // New conference call state
+        Set<Integer> newConferencedCalls =
+                Optional.ofNullable(mConferenceUpdate)
+                        .map(HfpClientConferenceCall::getConferencedCalls)
+                        .orElse(Collections.emptyList())
+                        .stream()
+                        .map(Call::getProtocolId)
+                        .collect(Collectors.toSet());
+
+        // Newly added to the conference
+        Set<Integer> addedConferencedCalls = new HashSet<>();
+        addedConferencedCalls.addAll(newConferencedCalls);
+        addedConferencedCalls.removeAll(currConferencedCalls);
+
+        // Removed from the conference
+        Set<Integer> removedConferencedCalls = new HashSet<>();
+        removedConferencedCalls.addAll(currConferencedCalls);
+        removedConferencedCalls.removeAll(newConferencedCalls);
 
         // When placing a call, we need an internal call object to send out to allow clients to
         // target/interact with our pending call. When the remote processes the dial command, it
@@ -1507,49 +1569,136 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         debug(
-                "ADJUST: currCallIdSet "
-                        + mCalls.keySet()
-                        + " newCallIdSet "
-                        + newCallIdSet
-                        + " callAddedIds "
-                        + callAddedIds
-                        + " callRemovedIds "
-                        + callRemovedIds
-                        + " callRetainedIds "
-                        + callRetainedIds);
+                ("queryCallsDone(): currCallIdSet " + mCalls.keySet())
+                        + (" newCallIdSet " + newCallIdSet)
+                        + (" callAddedIds " + callAddedIds)
+                        + (" callRemovedIds " + callRemovedIds)
+                        + (" callRetainedIds " + callRetainedIds)
+                        + (" currentConferencedCalls " + currConferencedCalls)
+                        + (" newConferencedCalls " + newConferencedCalls)
+                        + (" addedConferencedCalls " + addedConferencedCalls)
+                        + (" removedConferencedCalls " + removedConferencedCalls));
 
-        // Terminate & remove the calls that are done.
+        // PHASE 2: Remove conference parent relationships before removing any calls or conferences.
+        // Update the state, then indicate the conference changed, followed by the calls themselves
+
+        if (mConference != null && !removedConferencedCalls.isEmpty()) {
+            for (Integer idx : removedConferencedCalls) {
+                HfpClientCall c = mCalls.get(idx);
+                mConference.removeCall(c);
+                debug("queryCallsDone(): call=" + c + " left the conference call");
+            }
+            onConferenceChanged(mConference);
+            for (Integer idx : removedConferencedCalls) {
+                HfpClientCall c = mCalls.get(idx);
+                onCallChanged(c);
+            }
+        }
+
+        // PHASE 3: Update removed calls and conferences
+
+        // Terminate and remove the calls that are done.
         for (Integer idx : callRemovedIds) {
             HfpClientCall c = mCalls.remove(idx);
             c.setHfpState(CALL_STATE_TERMINATED);
             onCallRemoved(c);
         }
 
-        // Add the new calls.
+        // If we had a conference and no longer have a conference after the update, then we need to
+        // remove the conference object. The above removedConferencedCalls pass should have already
+        // removed all children if the conference is ending
+        if (mConference != null && mConferenceUpdate == null) {
+            mConference.setHfpState(HeadsetClientHalConstants.CALL_STATE_TERMINATED);
+            onConferenceRemoved(mConference);
+            mConference = null;
+            debug("queryCallsDone(): Terminated a conference call");
+        }
+
+        // PHASE 4: Update added calls
+
+        // Add the new calls. Remove the parent for now. This will be assigned later for new calls
         for (Integer idx : callAddedIds) {
             HfpClientCall c = mCallsUpdate.get(idx);
+            c.setParent(null);
             mCalls.put(idx, c);
             onCallAdded(c);
         }
 
-        // Update the existing calls.
+        // PHASE 5: Handle conference creation and state changes
+
+        // Add any new conference calls, or update the existing conference.
+        if (mConference == null && mConferenceUpdate != null) {
+            debug("queryCallsDone(): Started a conference call");
+            mConference =
+                    new HfpClientConferenceCall(
+                            mDevice,
+                            CONFERENCE_CALL_ID,
+                            mConferenceUpdate.getHfpState(),
+                            mInBandRing,
+                            this);
+            for (Integer idx : addedConferencedCalls) {
+                HfpClientCall c = mCalls.get(idx);
+                mConference.addCall(c);
+            }
+            onConferenceAdded(mConference);
+            for (Integer idx : addedConferencedCalls) {
+                HfpClientCall c = mCalls.get(idx);
+                onCallChanged(c);
+            }
+        } else if (mConference != null) {
+            int conferenceState = mConferenceUpdate.getHfpState();
+
+            List<Call> newConferenceMembers = new ArrayList<>();
+            for (Integer callId : newConferencedCalls) {
+                newConferenceMembers.add(mCalls.get(callId));
+            }
+
+            List<Call> oldConferenceMembers = mConference.getConferencedCalls();
+            boolean areConferenceMembersSame =
+                    new HashSet<>(oldConferenceMembers).equals(new HashSet<>(newConferenceMembers));
+
+            // If there are added/removed calls, or a state update, then we need to update it
+            if (!areConferenceMembersSame || conferenceState != mConference.getHfpState()) {
+                mConference.setHfpState(conferenceState);
+                mConference.setConferencedCalls(newConferenceMembers);
+
+                debug(
+                        "queryCallsDone(): Conference changed"
+                                + (", state=" + mConference.getState())
+                                + (", members=" + mConference.getConferencedCalls()));
+
+                onConferenceChanged(mConference);
+            }
+
+            if (!areConferenceMembersSame) {
+                for (Integer idx : addedConferencedCalls) {
+                    HfpClientCall c = mCalls.get(idx);
+                    onCallChanged(c);
+                }
+            }
+        }
+
+        // PHASE 6: Update retained calls
+
+        // Update the existing calls. Leverage the existing calls so the call UUID gets reused. If
+        // we don't reuse the UUID, we risk Telecom holding onto the call/connection forever
         for (Integer idx : callRetainedIds) {
             HfpClientCall cOrig = mCalls.get(idx);
             HfpClientCall cUpdate = mCallsUpdate.get(idx);
 
             // If any of the fields differs, update and send intent
             if (!cOrig.getUri().equals(cUpdate.getUri())
-                    || cOrig.getHfpState() != cUpdate.getHfpState()
-                    || cOrig.isMultiparty() != cUpdate.isMultiparty()) {
+                    || cOrig.getHfpState() != cUpdate.getHfpState()) {
                 // Update the necessary fields.
                 cOrig.setUri(cUpdate.getUri());
                 cOrig.setHfpState(cUpdate.getHfpState());
-                cOrig.setMultiparty(cUpdate.isMultiparty());
 
-                // Send update with original object (UUID, idx).
+                // Send update with original object (UUID, idx)
                 onCallChanged(cOrig);
             }
         }
+
+        // PHASE 7: Schedule next polling attempt if needed
 
         if (mCalls.size() > 0) {
             // Continue polling even if not enabled until the new outgoing call is associated with
@@ -1572,6 +1721,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
 
         mCallsUpdate.clear();
+        mConferenceUpdate = null;
     }
 
     // -------------------------------------------------------------------------------------------//
@@ -2167,6 +2317,21 @@ public class HeadsetClientStateMachine extends StateMachine {
         HfpClientConnectionService.onCallChanged(mDevice, call);
     }
 
+    private void onConferenceAdded(HfpClientConferenceCall conference) {
+        debug("onConferenceAdded(conference=" + conference + ")");
+        HfpClientConnectionService.onConferenceCallAdded(mDevice, conference);
+    }
+
+    private void onConferenceRemoved(HfpClientConferenceCall conference) {
+        debug("onConferenceRemoved(conference=" + conference + ")");
+        HfpClientConnectionService.onConferenceCallRemoved(mDevice, conference);
+    }
+
+    private void onConferenceChanged(HfpClientConferenceCall conference) {
+        debug("onConferenceChanged(conference=" + conference + ")");
+        HfpClientConnectionService.onConferenceCallChanged(mDevice, conference);
+    }
+
     private void onInBandRingtoneStateChanged(int state) {
         boolean newState = state == HeadsetClientHalConstants.IN_BAND_RING_PROVIDED;
         if (mInBandRing == newState) {
@@ -2509,11 +2674,21 @@ public class HeadsetClientStateMachine extends StateMachine {
         ProfileService.println(sb, "  mAudioRoutePolicy: " + mAudioRoutePolicy.toString());
         ProfileService.println(sb, "  mInBandRing: " + mInBandRing);
 
+        ProfileService.println(sb, "  mConference:");
+        if (mConference != null) {
+            ProfileService.println(sb, "    " + mConference);
+        }
+
         ProfileService.println(sb, "  mCalls:");
         if (mCalls != null) {
             for (HfpClientCall call : mCalls.values()) {
                 ProfileService.println(sb, "    " + call);
             }
+        }
+
+        ProfileService.println(sb, "  mConferenceUpdate:");
+        if (mConferenceUpdate != null) {
+            ProfileService.println(sb, "    " + mConferenceUpdate);
         }
 
         ProfileService.println(sb, "  mCallsUpdate:");

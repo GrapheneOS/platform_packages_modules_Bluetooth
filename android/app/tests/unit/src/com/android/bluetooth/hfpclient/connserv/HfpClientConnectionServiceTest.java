@@ -554,7 +554,6 @@ public class HfpClientConnectionServiceTest {
                         /* id= */ 0,
                         HeadsetClientHalConstants.CALL_STATE_ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true,
                         /* stateMachine= */ mStateMachine);
@@ -643,7 +642,6 @@ public class HfpClientConnectionServiceTest {
                         /* id= */ 0,
                         HeadsetClientHalConstants.CALL_STATE_ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ true,
                         /* inBandRing= */ true,
                         /* stateMachine= */ mStateMachine);

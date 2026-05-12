@@ -28,7 +28,6 @@ class HfpClientCall(
     protocolIdIn: Int,
     hfpStateIn: Int,
     number: String,
-    isMultipartyIn: Boolean,
     val isOutgoing: Boolean,
     isInBandRing: Boolean,
     private val stateMachine: HeadsetClientStateMachine,
@@ -41,25 +40,9 @@ class HfpClientCall(
     var heldByResponseAndHold: Boolean = false
     val creationElapsedMilli: Long = SystemClock.elapsedRealtime()
 
-    var isMultiparty: Boolean
+    val isMultiparty: Boolean
         get() {
             return parent != null
-        }
-        set(value) {
-            if (value) {
-                // Use a dummy conference object to match the abstraction, until conferencing is
-                // brought into the HFP HF stack
-                parent =
-                    HfpClientConferenceCall(
-                        device,
-                        -2,
-                        HeadsetClientHalConstants.CALL_STATE_ACTIVE,
-                        false,
-                        stateMachine,
-                    )
-            } else {
-                parent = null
-            }
         }
 
     var hfpState: Int
@@ -103,7 +86,6 @@ class HfpClientCall(
         hfpState = hfpStateIn
         uri = number
         setFeature(Call.Feature.IN_BAND_RING, isInBandRing)
-        isMultiparty = isMultipartyIn
     }
 
     // ---------------------------------------------------------------------------------------------

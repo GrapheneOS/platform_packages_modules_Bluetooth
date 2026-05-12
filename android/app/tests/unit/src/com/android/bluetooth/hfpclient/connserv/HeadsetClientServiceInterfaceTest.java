@@ -74,7 +74,6 @@ public class HeadsetClientServiceInterfaceTest {
                         /* id= */ 0,
                         HeadsetClientHalConstants.CALL_STATE_ACTIVE,
                         /* number= */ TEST_NUMBER,
-                        /* multiparty= */ false,
                         /* outgoing= */ false,
                         /* inBandRing= */ true,
                         mHeadsetClientStateMachine);
