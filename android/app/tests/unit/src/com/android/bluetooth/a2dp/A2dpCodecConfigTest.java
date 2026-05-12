@@ -32,6 +32,7 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.res.Resources;
 import android.media.AudioManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 
 import androidx.test.filters.MediumTest;
 
@@ -701,6 +702,8 @@ public class A2dpCodecConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(
+            "com.android.bluetooth.flags.a2dp_store_optional_codecs_disabled_devices_in_native")
     public void testDisableOptionalCodecs() {
         BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[7];
         codecConfigsArray[0] =
@@ -736,6 +739,8 @@ public class A2dpCodecConfigTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(
+            "com.android.bluetooth.flags.a2dp_store_optional_codecs_disabled_devices_in_native")
     public void testEnableOptionalCodecs() {
         BluetoothCodecConfig[] codecConfigsArray = new BluetoothCodecConfig[7];
         codecConfigsArray[0] =
