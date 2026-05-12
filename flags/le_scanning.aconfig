@@ -86,16 +86,6 @@ flag {
 }
 
 flag {
-    name: "enforce_location_permissions_for_track_adv"
-    namespace: "bluetooth"
-    description: "Enforce location permission gating and results filtering on the BLE hardware advertisement tracking (Found/Lost) scan path to prevent location leaks"
-    bug: "509419849"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
-flag {
     name: "enforce_non_null_worksource"
     is_exported: true
     namespace: "bluetooth"

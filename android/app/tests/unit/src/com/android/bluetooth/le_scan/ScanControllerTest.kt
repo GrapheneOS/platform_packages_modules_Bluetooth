@@ -516,7 +516,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENFORCE_LOCATION_PERMISSIONS_FOR_TRACK_ADV)
     fun onTrackAdvFoundLost_noPermission_resultDropped() {
         val callback = mock<IScannerCallback>()
         val app =
@@ -536,7 +535,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENFORCE_LOCATION_PERMISSIONS_FOR_TRACK_ADV)
     fun onTrackAdvFoundLost_noPermission_associatedDevice_resultDelivered() {
         val callback = mock<IScannerCallback>()
         val app =
@@ -557,7 +555,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENFORCE_LOCATION_PERMISSIONS_FOR_TRACK_ADV)
     fun onTrackAdvFoundLost_withLocationPermission_resultDelivered() {
         doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
@@ -577,7 +574,6 @@ class ScanControllerTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENFORCE_LOCATION_PERMISSIONS_FOR_TRACK_ADV)
     fun onTrackAdvFoundLost_locationPermissionDenied_resultSkipped() {
         doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
         val callback = mock<IScannerCallback>()
