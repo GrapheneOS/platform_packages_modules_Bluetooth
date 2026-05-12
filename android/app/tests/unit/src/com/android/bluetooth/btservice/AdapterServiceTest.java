@@ -428,6 +428,8 @@ public class AdapterServiceTest {
         }
         syncHandler(AdapterState.BLE_TURN_ON);
 
+        syncHandler(-2); // Init DiscoveryStateMachine
+
         if (isAdapterSuspendFeatureEnabled()) {
             // Called after callbacks are registered in DeviceStateManager
             syncHandler(0); // notifySupportedDeviceStateChanged
@@ -515,6 +517,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
         verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
@@ -603,6 +606,8 @@ public class AdapterServiceTest {
             syncHandler(0); // notifySupportedDeviceStateChanged
             syncHandler(0); // notifyDeviceStateChanged
         }
+
+        syncHandler(-2); // Init DiscoveryStateMachine
         syncHandler(MESSAGE_PROFILE_SERVICE_REGISTERED);
 
         // Fetch next message and never process it to simulate a timeout.
@@ -625,6 +630,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
 
         verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
@@ -648,6 +654,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
         verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
@@ -658,6 +665,7 @@ public class AdapterServiceTest {
     @DisableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOff_onlyStartGattProfile() {
         mAdapter.bringUpBle();
+        syncHandler(-2); // Init DiscoveryStateMachine
 
         assertThat(mAdapter.getBluetoothGatt()).isNotNull();
 
@@ -670,6 +678,7 @@ public class AdapterServiceTest {
     @EnableFlags(Flags.FLAG_ONLY_START_SCAN_DURING_BLE_ON)
     public void startBleOnly_whenOnlyStartScanDuringBleOnFlagIsOn_onlyStartScanController() {
         mAdapter.bringUpBle();
+        syncHandler(-2); // Init DiscoveryStateMachine
         syncHandler(AdapterState.BLE_STARTED);
 
         assertThat(mAdapter.getBluetoothGatt()).isNull();
@@ -696,6 +705,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
         verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
@@ -759,6 +769,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);
         assertThat(mLooper.nextMessage()).isNull();
     }
@@ -803,6 +814,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
 
         assertThat(mLooper.nextMessage()).isNull();
     }
@@ -834,6 +846,7 @@ public class AdapterServiceTest {
         // When reaching the OFF state, the cleanup is called that will destroy the state machine of
         // the adapterService. Destroying state machine send a -1 event on the handler
         syncHandler(-1);
+        syncHandler(-1); // DiscoveryStateMachine
         verifyStateChange(State.BLE_TURNING_OFF, State.OFF);
 
         assertThat(mAdapter.getState()).isEqualTo(State.OFF);

@@ -1581,7 +1581,11 @@ public class RemoteDevices {
         }
 
         infoLog("deviceFoundCallback: Remote Address is:" + device);
-        mAdapterService.discoveryResultHandler(device, prepareDiscoveryResultIntent(deviceProp));
+        DeviceDiscovery deviceDiscovery = mAdapterService.getDeviceDiscovery();
+        if (deviceDiscovery != null) {
+            deviceDiscovery.discoveryResultHandler(
+                    device, prepareDiscoveryResultIntent(deviceProp));
+        }
     }
 
     void addressConsolidateCallback(byte[] mainAddress, byte[] secondaryAddress) {

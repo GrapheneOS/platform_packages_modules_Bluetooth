@@ -121,6 +121,7 @@ public class RemoteDevicesTest {
     @Mock private AdapterService mAdapterService;
     @Mock private PackageManager mPackageManager;
     @Mock private AdapterNativeInterface mNativeInterface;
+    @Mock private DeviceDiscovery mDeviceDiscovery;
     @Mock private BluetoothDeviceEventLogger mMockBondingLogger;
 
     private final BluetoothDevice mDevice = getTestDevice(43);
@@ -151,6 +152,7 @@ public class RemoteDevicesTest {
         mockGetSystemService(mAdapterService, CompanionDeviceManager.class);
         doReturn(mPackageManager).when(mAdapterService).getPackageManager();
         doReturn(UNCATEGORIZED).when(mAdapterService).getRemoteClass(mDevice);
+        doReturn(mDeviceDiscovery).when(mAdapterService).getDeviceDiscovery();
 
         doReturn(mNativeInterface).when(mAdapterService).getNative();
         mRemoteDevices = new RemoteDevices(mAdapterService, mHandlerThread.getLooper());
@@ -858,7 +860,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService)
+        verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
 
@@ -872,7 +874,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService, never()).discoveryResultHandler(any(), any());
+        verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
 
     @Test
@@ -895,7 +897,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService, never()).discoveryResultHandler(any(), any());
+        verify(mAdapterService.getDeviceDiscovery(), never()).discoveryResultHandler(any(), any());
     }
 
     @Test
@@ -917,7 +919,7 @@ public class RemoteDevicesTest {
         if (com.android.bluetooth.beta.flags.Flags.threadProcessDevicePropertyOnMain()) {
             mTestLooperManager.execute(mTestLooperManager.next());
         }
-        verify(mAdapterService)
+        verify(mAdapterService.getDeviceDiscovery())
                 .discoveryResultHandler(argThat(device -> device.equals(mDevice)), any());
     }
 

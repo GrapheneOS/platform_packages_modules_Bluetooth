@@ -16,19 +16,15 @@
 
 package com.android.bluetooth.btservice
 
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE
 import android.bluetooth.BluetoothManager
 import android.companion.CompanionDeviceManager
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
 import android.os.HandlerThread
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.BluetoothEventLogger
 import com.android.bluetooth.Util
 import com.android.bluetooth.mockBluetoothManager
 import com.android.bluetooth.mockGetSystemService
@@ -42,13 +38,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
-import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.doCallRealMethod
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import platform.test.runner.parameterized.Parameters
 
@@ -62,7 +55,6 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
     @Mock private lateinit var adapterService: AdapterService
     @Mock private lateinit var packageManager: PackageManager
     @Mock private lateinit var nativeInterface: AdapterNativeInterface
-    @Mock private lateinit var deviceDiscoveryLogger: BluetoothEventLogger
 
     private lateinit var adapterProperties: AdapterProperties
     private lateinit var remoteDevices: RemoteDevices
@@ -73,8 +65,6 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         doReturn(nativeInterface).whenever(adapterService).native
         handlerThread = HandlerThread("RemoteDevicesTestHandlerThread")
         handlerThread.start()
-
-        doReturn(deviceDiscoveryLogger).whenever(adapterService).deviceDiscoveryLogger
 
         adapterService.mockBluetoothManager()
         adapterService.mockGetSystemService<CompanionDeviceManager>()
@@ -119,65 +109,6 @@ class AdapterPropertiesTest(flags: FlagsWrapper) {
         adapterProperties.onBondStateChanged(device1, BluetoothDevice.BOND_BONDED)
         adapterProperties.onBondStateChanged(device2, BluetoothDevice.BOND_BONDED)
         assertThat(adapterProperties.getBondedDevices()).containsExactly(device2)
-    }
-
-    @Test
-    fun isNativeDiscovering_initialValueIsFalse() {
-        // Verifies that the default discovery state is false.
-        assertThat(adapterProperties.isNativeDiscovering).isFalse()
-    }
-
-    @Test
-    fun discoveryStateChangeCallback_Started_setsNativeDiscoveringTrue() {
-        // Verifies that starting discovery updates the state and broadcasts the correct intent.
-        assertThat(adapterProperties.isNativeDiscovering).isFalse()
-
-        // Trigger discovery started callback.
-        adapterProperties.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STARTED)
-
-        // Assert that native discovering is now true.
-        assertThat(adapterProperties.isNativeDiscovering).isTrue()
-
-        // Verify that an ACTION_DISCOVERY_STARTED intent was broadcast.
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(adapterService)
-            .sendBroadcast(
-                intentCaptor.capture(),
-                eq(android.Manifest.permission.BLUETOOTH_SCAN),
-                any<Bundle>(),
-            )
-        assertThat(intentCaptor.firstValue.action)
-            .isEqualTo(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
-    }
-
-    @Test
-    fun discoveryStateChangeCallback_Stopped_setsNativeDiscoveringFalse() {
-        // Verifies that stopping discovery updates the state and broadcasts the correct intent.
-        // Start discovery first to ensure the state changes.
-        adapterProperties.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STARTED)
-        assertThat(adapterProperties.isNativeDiscovering).isTrue()
-        // Clear invocations on the mock from the setup call to isolate verification.
-        clearInvocations(adapterService)
-
-        // Trigger discovery stopped callback.
-        adapterProperties.discoveryStateChangeCallback(AbstractionLayer.BT_DISCOVERY_STOPPED)
-
-        // Assert that native discovering is now false.
-        assertThat(adapterProperties.isNativeDiscovering).isFalse()
-
-        // Verify that clearDiscoveryData is called.
-        verify(adapterService).clearDiscoveryData()
-
-        // Verify that an ACTION_DISCOVERY_FINISHED intent was broadcast.
-        val intentCaptor = argumentCaptor<Intent>()
-        verify(adapterService)
-            .sendBroadcast(
-                intentCaptor.capture(),
-                eq(android.Manifest.permission.BLUETOOTH_SCAN),
-                any<Bundle>(),
-            )
-        assertThat(intentCaptor.firstValue.action)
-            .isEqualTo(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
     }
 
     companion object {

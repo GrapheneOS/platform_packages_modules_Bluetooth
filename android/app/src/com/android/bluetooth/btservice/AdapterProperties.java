@@ -79,7 +79,6 @@ public class AdapterProperties {
     private static final String A2DP_OFFLOAD_DISABLED_PROPERTY =
             "persist.bluetooth.a2dp_offload.disabled";
 
-    private static final long DEFAULT_DISCOVERY_TIMEOUT_MS = 12800;
     @VisibleForTesting static final int BLUETOOTH_NAME_MAX_LENGTH_BYTES = 248;
 
     private volatile byte[] mAddress;
@@ -106,8 +105,6 @@ public class AdapterProperties {
     private final RemoteDevices mRemoteDevices;
     private final Handler mHandler;
 
-    private boolean mNativeDiscovering;
-    private long mDiscoveryEndMs; // < Time (ms since epoch) that discovery ended or will end.
     // TODO - all hw capabilities to be exposed as a class
     private int mNumOfAdvertisementInstancesSupported;
     private int mNumOfOffloadedScanFilterSupported;
@@ -477,11 +474,8 @@ public class AdapterProperties {
     }
 
     long discoveryEndMillis() {
-        return mDiscoveryEndMs;
-    }
-
-    boolean isNativeDiscovering() {
-        return mNativeDiscovering;
+        DeviceDiscovery deviceDiscovery = mService.getDeviceDiscovery();
+        return deviceDiscovery != null ? deviceDiscovery.discoveryEndMillis() : 0;
     }
 
     void updateOnProfileConnectionChanged(
@@ -904,37 +898,6 @@ public class AdapterProperties {
         }
     }
 
-    void discoveryStateChangeCallback(int state) {
-        synchronized (mObject) {
-            Intent intent;
-            if (state == AbstractionLayer.BT_DISCOVERY_STOPPED) {
-                mService.getDeviceDiscoveryLogger().logi(TAG, "Native discovery stopped");
-                mNativeDiscovering = false;
-                mService.clearDiscoveryData();
-                mDiscoveryEndMs = System.currentTimeMillis();
-                intent = new Intent(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
-                mService.sendBroadcast(
-                        intent, BLUETOOTH_SCAN, getBroadcastOptionsForDiscoveryFinished());
-            } else if (state == AbstractionLayer.BT_DISCOVERY_STARTED) {
-                mService.getDeviceDiscoveryLogger().logi(TAG, "Native discovery started");
-                mNativeDiscovering = true;
-                mDiscoveryEndMs = System.currentTimeMillis() + DEFAULT_DISCOVERY_TIMEOUT_MS;
-                intent = new Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-                mService.sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle());
-            }
-        }
-    }
-
-    /**
-     * @return broadcast options for ACTION_DISCOVERY_FINISHED broadcast
-     */
-    private static @NonNull Bundle getBroadcastOptionsForDiscoveryFinished() {
-        final BroadcastOptions options = Util.getTempBroadcastOptions();
-        options.setDeliveryGroupPolicy(BroadcastOptions.DELIVERY_GROUP_POLICY_MOST_RECENT);
-        options.setDeferralPolicy(BroadcastOptions.DEFERRAL_POLICY_UNTIL_ACTIVE);
-        return options.toBundle();
-    }
-
     protected void dump(PrintWriter writer) {
         writer.println(TAG);
         writer.println("  " + "Name: " + mService.getName());
@@ -942,8 +905,9 @@ public class AdapterProperties {
         writer.println("  " + "ConnectionState: " + dumpConnectionState(getConnectionState()));
         writer.println("  " + "MaxConnectedAudioDevices: " + getMaxConnectedAudioDevices());
         writer.println("  " + "A2dpOffloadEnabled: " + mA2dpOffloadEnabled);
-        writer.println("  " + "Discovering: " + mService.isDiscovering());
-        writer.println("  " + "DiscoveryEndMs: " + mDiscoveryEndMs);
+        if (mService.getDeviceDiscovery() != null) {
+            mService.getDeviceDiscovery().dump(writer);
+        }
         writer.println();
     }
 

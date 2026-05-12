@@ -18,12 +18,16 @@ package com.android.bluetooth.btservice
 
 import android.bluetooth.OobData
 import android.bluetooth.UidTraffic
+import android.util.Log
+import com.android.bluetooth.Util
 import com.android.bluetooth.profile.NativeCallback
 
 class AdapterNativeCallback(
     adapterService: AdapterService,
     private val adapterProperties: AdapterProperties,
 ) : NativeCallback(adapterService) {
+
+    private val TAG = Util.BT_PREFIX + AdapterNativeCallback::class.java.simpleName
 
     private var remoteDevices: RemoteDevices? = null
     private var bondStateMachine: BondStateMachine? = null
@@ -157,8 +161,14 @@ class AdapterNativeCallback(
         )
     }
 
-    fun discoveryStateChangeCallback(state: Int) =
-        adapterProperties.discoveryStateChangeCallback(state)
+    fun discoveryStateChangeCallback(state: Int) {
+        val deviceDiscovery = adapterService.deviceDiscovery
+        if (deviceDiscovery == null) {
+            Log.w(TAG, "Discovery SM is not initialized, skipping discovery state change.")
+            return
+        }
+        deviceDiscovery.discoveryStateChangeCallback(state)
+    }
 
     fun adapterPropertyChangedCallback(types: IntArray, value: Array<ByteArray>) =
         adapterProperties.adapterPropertyChangedCallback(types, value)

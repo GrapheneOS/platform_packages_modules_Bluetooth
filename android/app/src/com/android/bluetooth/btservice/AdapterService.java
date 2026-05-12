@@ -255,12 +255,6 @@ public class AdapterService extends Service {
     private final List<ProfileService> mRegisteredProfiles = new ArrayList<>();
     private final List<ProfileService> mRunningProfiles = new ArrayList<>();
 
-    private final Map<String, DiscoveringPackageInfo> mDiscoveringPackages = new HashMap<>();
-
-    // Used to broadcast discovered devices to new packages starting discovery.
-    @GuardedBy("mDiscoveringPackages")
-    private final Set<BluetoothDevice> mDiscoveredDevices = new HashSet<>();
-
     private final Map<BluetoothDevice, RemoteCallbackList<IBluetoothMetadataListener>>
             mMetadataListeners = new HashMap<>();
 
@@ -284,9 +278,6 @@ public class AdapterService extends Service {
 
     private final BluetoothEventLogger mScanModeChanges =
             new BluetoothEventLogger(10, "Scan Mode Changes");
-
-    private final BluetoothEventLogger mDeviceDiscoveryLogger =
-            new BluetoothEventLogger(15, "Device Discovery Events");
 
     private final BluetoothDeviceEventLogger mBondingLogger =
             new BluetoothDeviceEventLogger(30, "Bonding Events");
@@ -365,6 +356,10 @@ public class AdapterService extends Service {
     private BluetoothAdapter mAdapter;
     private AdapterProperties mAdapterProperties;
     private BondStateMachine mBondStateMachine;
+    private final Object mDeviceDiscoveryLock = new Object();
+
+    @GuardedBy("mDeviceDiscoveryLock")
+    private DeviceDiscovery mDeviceDiscovery;
     private RemoteDevices mRemoteDevices;
     private Optional<AdapterSuspend> mAdapterSuspend = Optional.empty();
     private DisplayListener mDisplayListener;
@@ -803,10 +798,6 @@ public class AdapterService extends Service {
         return mMetadataListeners;
     }
 
-    BluetoothEventLogger getDeviceDiscoveryLogger() {
-        return mDeviceDiscoveryLogger;
-    }
-
     BluetoothDeviceEventLogger getBondingLogger() {
         return mBondingLogger;
     }
@@ -1039,7 +1030,11 @@ public class AdapterService extends Service {
 
         MetricsLogger.getInstance().init(this, mRemoteDevices);
 
-        clearDiscoveryData();
+        synchronized (mDeviceDiscoveryLock) {
+            if (mDeviceDiscovery != null) {
+                mDeviceDiscovery.resetDiscoveryState();
+            }
+        }
         mAdapter = requireNonNull(getSystemService(BluetoothManager.class).getAdapter());
         boolean isCommonCriteriaMode =
                 requireNonNull(getSystemService(DevicePolicyManager.class))
@@ -1181,34 +1176,19 @@ public class AdapterService extends Service {
         Log.i(TAG, "factoryResetIfNeeded(): Completed");
     }
 
-    // Clears both the discovery packages and discovered devices list.
-    void clearDiscoveryData() {
-        synchronized (mDiscoveringPackages) {
-            mDeviceDiscoveryLogger.logi(
-                    TAG,
-                    "clearDiscoveryData: " + mDiscoveredDevices.size() + " devices discovered");
-            mDiscoveringPackages.clear();
-            mDiscoveredDevices.clear();
+    boolean isNativeAvailable() {
+        return mNativeAvailable;
+    }
+
+    DeviceDiscovery getDeviceDiscovery() {
+        synchronized (mDeviceDiscoveryLock) {
+            return mDeviceDiscovery;
         }
     }
 
-    /**
-     * Returns true if device discovery is in progress.
-     *
-     * <p>This is true if either of the following conditions is met:
-     *
-     * <ul>
-     *   <li>The Java layer has initiated discovery (mDiscoveringPackages is not empty).
-     *   <li>The native layer has initiated discovery (isNativeDiscovering() is true).
-     * </ul>
-     *
-     * @return true if discovery is in progress, false otherwise.
-     */
     boolean isDiscovering() {
-        boolean isNativeDiscovering = mAdapterProperties.isNativeDiscovering();
-
-        synchronized (mDiscoveringPackages) {
-            return isNativeDiscovering || !mDiscoveringPackages.isEmpty();
+        synchronized (mDeviceDiscoveryLock) {
+            return mDeviceDiscovery != null && mDeviceDiscovery.isDiscovering();
         }
     }
 
@@ -1262,6 +1242,10 @@ public class AdapterService extends Service {
 
         Log.d(TAG, "bleOnProcessStart(): Make Bond State Machine");
         mBondStateMachine = new BondStateMachine(this, mLooper, mAdapterProperties, mRemoteDevices);
+        synchronized (mDeviceDiscoveryLock) {
+            mDeviceDiscovery = new DeviceDiscovery(this, mLooper, mNativeInterface);
+            mDeviceDiscovery.start();
+        }
 
         mNativeInterface.getCallbacks().init(mBondStateMachine, mRemoteDevices);
 
@@ -1604,6 +1588,13 @@ public class AdapterService extends Service {
 
         if (mBondStateMachine != null) {
             mBondStateMachine.doQuit();
+        }
+
+        synchronized (mDeviceDiscoveryLock) {
+            if (mDeviceDiscovery != null) {
+                mDeviceDiscovery.cleanup();
+                mDeviceDiscovery = null;
+            }
         }
 
         if (mRemoteDevices != null) {
@@ -2797,7 +2788,6 @@ public class AdapterService extends Service {
     boolean startDiscovery(AttributionSource source) {
         UserHandle callingUser = Binder.getCallingUserHandle();
         String callingPackage = source.getPackageName();
-        mDeviceDiscoveryLogger.logi(TAG, "startDiscovery: App: " + callingPackage);
         mAppOps.checkPackage(Binder.getCallingUid(), callingPackage);
         boolean isQApp = PermissionUtil.callerTargetSdk(this, source, Build.VERSION_CODES.Q);
         boolean hasDisavowedLocation =
@@ -2824,66 +2814,29 @@ public class AdapterService extends Service {
             }
         }
 
-        synchronized (mDiscoveringPackages) {
-            boolean discovering = isDiscovering();
-            DiscoveringPackageInfo pkgInfo =
-                    new DiscoveringPackageInfo(permission, hasDisavowedLocation);
-            DiscoveringPackageInfo oldPkgInfo = mDiscoveringPackages.put(callingPackage, pkgInfo);
-
-            if (discovering) {
-                // If discovery is already running, broadcast the ACTION_DISCOVERY_STARTED intent.
-                Log.d(TAG, "startDiscovery: discovery is already running");
-                if (oldPkgInfo != null) {
-                    Log.e(TAG, "startDiscovery: discovery already started by the same package");
-                    return false;
-                }
-
-                Intent intent = new Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED);
-                intent.setPackage(callingPackage);
-                sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle());
-
-                // Now start sending all the discovered devices to the new discovering package.
-                for (BluetoothDevice device : mDiscoveredDevices) {
-                    DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
-                    if (deviceProp == null) {
-                        continue;
-                    }
-                    Intent discoveryResIntent =
-                            RemoteDevices.prepareDiscoveryResultIntent(deviceProp);
-                    sendDiscoveryResult(callingPackage, pkgInfo, device, discoveryResIntent);
-                }
-                return true;
+        DiscoveringPackageInfo pkgInfo =
+                new DiscoveringPackageInfo(permission, hasDisavowedLocation);
+        synchronized (mDeviceDiscoveryLock) {
+            if (mDeviceDiscovery == null) {
+                Log.w(TAG, "Discovery SM is not initialized, skipping start discovery request.");
+                return false;
             }
+            return mDeviceDiscovery.startDiscovery(source, pkgInfo);
         }
-
-        return mNativeInterface.startDiscovery();
     }
 
     public boolean cancelDiscovery(AttributionSource source) {
-        String callingPackage = source.getPackageName();
-        mDeviceDiscoveryLogger.logi(TAG, "cancelDiscovery: App: " + callingPackage);
         if (getState() != State.ON) {
             return false;
         }
 
-        synchronized (mDiscoveringPackages) {
-            // If there are no discovering packages, we can't cancel discovery.
-            if (mDiscoveringPackages.isEmpty()) {
+        synchronized (mDeviceDiscoveryLock) {
+            if (mDeviceDiscovery == null) {
+                Log.w(TAG, "Discovery SM is not initialized, skipping cancel discovery request.");
                 return false;
             }
-
-            // Remove the package from the list of discovering packages, if it was there.
-            if (mDiscoveringPackages.remove(callingPackage) == null) {
-                return false;
-            }
-
-            // If there are still discovering packages, we can't cancel discovery.
-            if (!mDiscoveringPackages.isEmpty()) {
-                return true;
-            }
+            return mDeviceDiscovery.cancelDiscovery(source);
         }
-
-        return mNativeInterface.cancelDiscovery();
     }
 
     /**
@@ -4762,7 +4715,11 @@ public class AdapterService extends Service {
         writer.println("ScanMode: " + scanModeName(getScanMode()));
         StringBuilder sb = new StringBuilder();
         mScanModeChanges.dump(sb);
-        mDeviceDiscoveryLogger.dump(sb);
+        synchronized (mDeviceDiscoveryLock) {
+            if (mDeviceDiscovery != null) {
+                mDeviceDiscovery.dump(sb);
+            }
+        }
         mBondingLogger.dump(sb);
         writer.println(sb);
 
@@ -5411,7 +5368,7 @@ public class AdapterService extends Service {
     /**
      * @return true if the given device is well-known to be used for physical location.
      */
-    private boolean isDeviceUsedForPhysicalLocation(BluetoothDevice device) {
+    boolean isDeviceUsedForPhysicalLocation(BluetoothDevice device) {
         synchronized (mDeviceConfigLock) {
             final MacAddress parsedAddress = MacAddress.fromString(device.getAddress());
             if (mLocationDenylistMac.test(parsedAddress.toByteArray())) {
@@ -5428,37 +5385,6 @@ public class AdapterService extends Service {
         return false;
     }
 
-    /**
-     * Populate the (ACTION_FOUND) intent with the discovering packages and send the broadcast.
-     *
-     * @param device the device that was discovered
-     * @param intent the intent to be sent with the discovery result
-     */
-    public void discoveryResultHandler(BluetoothDevice device, Intent intent) {
-        if (device == null || intent == null) {
-            Log.e(TAG, "discoveryResultHandler: Invalid arguments");
-            return;
-        }
-
-        synchronized (mDiscoveringPackages) {
-            if (mDiscoveringPackages.isEmpty()) {
-                Log.e(
-                        TAG,
-                        "discoveryResultHandler: deviceFoundCallback was triggered, but no"
-                                + " discovering packages found!");
-                return;
-            }
-
-            // Populate the intent with the discovering packages and send the broadcast.
-            for (Map.Entry<String, DiscoveringPackageInfo> pkgEntry :
-                    mDiscoveringPackages.entrySet()) {
-                sendDiscoveryResult(pkgEntry.getKey(), pkgEntry.getValue(), device, intent);
-            }
-
-            // Cache the new discovered device to the discovered device list.
-            mDiscoveredDevices.add(device);
-        }
-    }
 
     public BondStatus getBondStatus(BluetoothDevice device, int transport) {
         DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);
@@ -5467,34 +5393,5 @@ public class AdapterService extends Service {
         }
 
         return deviceProp.getBondStatus(transport);
-    }
-
-    /**
-     * Send the discovery result intent to the specific package.
-     *
-     * @param pkgName the package name of the discovering package
-     * @param pkgInfo the package information of the discovering package
-     * @param device the discovered device to be sent in the intent
-     * @param intent the intent to be sent
-     */
-    private void sendDiscoveryResult(
-            @NonNull String pkgName,
-            @NonNull DiscoveringPackageInfo pkgInfo,
-            @NonNull BluetoothDevice device,
-            @NonNull Intent intent) {
-        if (pkgInfo.getHasDisavowedLocation() && isDeviceUsedForPhysicalLocation(device)) {
-            return;
-        }
-
-        intent.setPackage(pkgName);
-        intent.setAction(BluetoothDevice.ACTION_FOUND);
-        if (pkgInfo.getPermission() != null) {
-            sendBroadcastMultiplePermissions(
-                    intent,
-                    new String[] {BLUETOOTH_SCAN, pkgInfo.getPermission()},
-                    Util.getTempBroadcastOptions());
-        } else {
-            sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle());
-        }
     }
 }
