@@ -20,7 +20,6 @@
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/bt_transport.h>
 #include <bluetooth/types/uuid.h>
-#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
 #include <array>
@@ -416,7 +415,7 @@ static bool accept_client_operation(const RawAddress& peer_bda, uint16_t uuid,
   }
 
   if (!stack::leConnectionConnect(app_id, p_clcb->bda, BLE_ADDR_PUBLIC, BTM_BLE_OPPORTUNISTIC,
-                                  false, com_android_bluetooth_flags_gatt_conn_settings())) {
+                                  false, true)) {
     return false;
   }
 

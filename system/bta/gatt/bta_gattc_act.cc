@@ -756,8 +756,7 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
     }
   }
 
-  if (com_android_bluetooth_flags_gatt_conn_settings() && p_data->p_cmpl &&
-      p_data->status == GATT_SUCCESS) {
+  if (p_data->p_cmpl && p_data->status == GATT_SUCCESS) {
     p_clcb->p_srcb->mtu = p_data->p_cmpl->mtu;
   }
   /* configure MTU complete, callback */
@@ -770,7 +769,10 @@ static void bta_gattc_cfg_mtu_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_OP_
 void bta_gattc_op_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* p_data) {
   if (p_clcb->p_q_cmd == NULL) {
     if (p_data->op_cmpl.op_code == GATTC_OPTYPE_CONFIG) {
-      if (!com_android_bluetooth_flags_gatt_conn_settings()) {
+      if (p_data->op_cmpl.status != GATT_SUCCESS) {
+        // MTU config failures, push it to only to the client which requested
+        // Most likely this is due to invalid value of MTU as input
+        // TODO: check & remove once BluetoothGatt#requestMtu(int) gets deprecated
         bta_gattc_cfg_mtu_cmpl(p_clcb, &p_data->op_cmpl);
       } else {
         if (p_data->op_cmpl.status != GATT_SUCCESS) {

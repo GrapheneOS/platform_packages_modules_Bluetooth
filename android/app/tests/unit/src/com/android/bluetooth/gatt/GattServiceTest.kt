@@ -383,7 +383,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_GATT_CONN_SETTINGS)
     @EnableCompatChanges(DONOT_STEAL_AUDIO_ON_GATT_CONN)
     fun clientConnectOverLeFailed() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))
@@ -433,7 +432,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_GATT_CONN_SETTINGS)
     @EnableCompatChanges(DONOT_STEAL_AUDIO_ON_GATT_CONN)
     fun clientConnectDisconnectOverLe() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))
@@ -479,7 +477,6 @@ class GattServiceTest(flags: FlagsWrapper) {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_GATT_CONN_SETTINGS)
     @EnableCompatChanges(DONOT_STEAL_AUDIO_ON_GATT_CONN)
     fun clientConnectOverLeDisconnectedByRemote() {
         assumeTrue(CompatChanges.isChangeEnabled(DONOT_STEAL_AUDIO_ON_GATT_CONN))

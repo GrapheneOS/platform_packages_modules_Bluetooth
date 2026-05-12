@@ -145,19 +145,13 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
                    const RawAddress& remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
                   do_in_jni_thread(base::BindOnce(
                           [](tCONN_ID conn_id, tGATT_STATUS status, AppId app_id,
-                             RawAddress remote_bda, tBT_TRANSPORT transport, uint16_t mtu) {
+                             RawAddress remote_bda, tBT_TRANSPORT transport,
+                             [[maybe_unused]] uint16_t mtu) {
                             auto callbacks = bt_gatt_callbacks;
                             log::debug("p_open_cb connId={}, device={}, transport={}", conn_id,
                                        remote_bda, transport);
                             HAL_CBACK(callbacks, client->open_cb, static_cast<int>(conn_id), status,
                                       app_id, to_java_transport(transport), remote_bda);
-
-                            if (!com_android_bluetooth_flags_gatt_conn_settings()) {
-                              if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
-                                HAL_CBACK(callbacks, client->configure_mtu_cb,
-                                          static_cast<int>(conn_id), status, mtu);
-                              }
-                            }
                           },
                           conn_id, status, app_id, remote_bda, transport, mtu));
                 },

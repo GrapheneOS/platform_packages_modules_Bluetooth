@@ -633,8 +633,6 @@ class AdapterServiceBinder extends IBluetooth.Stub {
     }
 
     @Override
-    // TODO: remove SuppressWarnings as part of gattConnSettings flag removal
-    @SuppressWarnings("MissingOrMismatchedRequiresPermissionAnnotation")
     public int connectAllEnabledProfiles(BluetoothDevice device, AttributionSource source) {
         requireNonNull(device);
         AdapterService service = getService();
@@ -649,13 +647,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        if (!Flags.gattConnSettings()) {
-            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-            service.enforceCallingOrSelfPermission(MODIFY_PHONE_STATE, null);
-        } else {
-            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
-                    service, service.getCompanionDeviceManager(), source, device);
-        }
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
+                service, service.getCompanionDeviceManager(), source, device);
 
         Log.i(TAG, "connectAllEnabledProfiles: device=" + device + ", from " + getUidPidString());
         int eventType =
@@ -687,12 +680,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        if (!Flags.gattConnSettings()) {
-            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        } else {
-            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
-                    service, service.getCompanionDeviceManager(), source, device);
-        }
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
+                service, service.getCompanionDeviceManager(), source, device);
 
         Log.i(
                 TAG,
@@ -725,12 +714,8 @@ class AdapterServiceBinder extends IBluetooth.Stub {
             return BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION;
         }
 
-        if (!Flags.gattConnSettings()) {
-            service.enforceCallingOrSelfPermission(BLUETOOTH_PRIVILEGED, null);
-        } else {
-            PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
-                    service, service.getCompanionDeviceManager(), source, device);
-        }
+        PermissionUtil.enforceCdmAssociationIfNotBluetoothPrivileged(
+                service, service.getCompanionDeviceManager(), source, device);
 
         Log.i(
                 TAG,

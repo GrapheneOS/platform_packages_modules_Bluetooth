@@ -52,17 +52,15 @@ static void bta_gattc_send_open_cback(tBTA_GATTC_RCB* p_clreg, tGATT_STATUS stat
     p_clreg->cback.p_open_cb(conn_id, status, p_clreg->app_id, remote_bda, transport, mtu);
   }
 
-  if (com_android_bluetooth_flags_gatt_conn_settings()) {
-    if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
-      if (p_clreg->cback.p_cfg_mtu_cb) {
-        p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
-      }
-      tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_cif(p_clreg->app_id, remote_bda, transport);
-      if (p_clcb != nullptr) {
-        p_clcb->reported_mtu = mtu;
-      } else {
-        log::warn("clcb not found, error while setting reported_mtu");
-      }
+  if (GATT_DEF_BLE_MTU_SIZE != mtu && mtu) {
+    if (p_clreg->cback.p_cfg_mtu_cb) {
+      p_clreg->cback.p_cfg_mtu_cb(conn_id, status, mtu);
+    }
+    tBTA_GATTC_CLCB* p_clcb = bta_gattc_find_clcb_by_cif(p_clreg->app_id, remote_bda, transport);
+    if (p_clcb != nullptr) {
+      p_clcb->reported_mtu = mtu;
+    } else {
+      log::warn("clcb not found, error while setting reported_mtu");
     }
   }
 }
@@ -244,12 +242,10 @@ void bta_gattc_conn(tBTA_GATTC_CLCB* p_clcb) {
     p_clcb->p_srcb->mtu = GATT_DEF_BLE_MTU_SIZE;
   }
 
-  if (com_android_bluetooth_flags_gatt_conn_settings()) {
-    if (p_clcb->p_srcb->mtu == GATT_DEF_BLE_MTU_SIZE) {
-      // Set the default based on the APP's preference
-      log::verbose("bd_addr: {}", p_clcb->bda);
-      GATTC_SetDefaultMtu(p_clcb->bda);
-    }
+  if (p_clcb->p_srcb->mtu == GATT_DEF_BLE_MTU_SIZE) {
+    // Set the default based on the APP's preference
+    log::verbose("bd_addr: {}", p_clcb->bda);
+    GATTC_SetDefaultMtu(p_clcb->bda);
   }
 
   tBTA_GATTC_RCB* p_clreg = p_clcb->p_rcb;

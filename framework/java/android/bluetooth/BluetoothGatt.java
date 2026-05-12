@@ -297,10 +297,8 @@ public final class BluetoothGatt implements BluetoothProfile {
             }
             try {
                 // autoConnect is inverse of "isDirect"
-                boolean isAutoMtuEnabled = false;
-                if (Flags.gattConnSettings()) {
-                    isAutoMtuEnabled = mGattConnectionSettings.isAutomaticMtuEnabled();
-                }
+                boolean isAutoMtuEnabled = mGattConnectionSettings.isAutomaticMtuEnabled();
+
                 mService.clientConnect(
                         mBluetoothGattCallback,
                         mDevice,
@@ -915,8 +913,6 @@ public final class BluetoothGatt implements BluetoothProfile {
                     });
         }
     }
-
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     BluetoothGatt(
@@ -1107,10 +1103,8 @@ public final class BluetoothGatt implements BluetoothProfile {
             Log.d(TAG, "connect(): Device=" + mDevice + ", auto=" + mAutoConnect);
 
             // autoConnect is inverse of "isDirect"
-            boolean isAutoMtuEnabled = false;
-            if (Flags.gattConnSettings()) {
-                isAutoMtuEnabled = mGattConnectionSettings.isAutomaticMtuEnabled();
-            }
+            boolean isAutoMtuEnabled = mGattConnectionSettings.isAutomaticMtuEnabled();
+
             mService.clientConnect(
                     mBluetoothGattCallback,
                     mDevice,

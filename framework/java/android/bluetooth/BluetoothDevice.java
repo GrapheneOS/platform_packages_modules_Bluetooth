@@ -2220,7 +2220,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *         otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
             allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
@@ -2253,7 +2252,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *         otherwise an error code.
      * @throws IllegalArgumentException if the device address is invalid
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(
             allOf = {BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED},
@@ -2997,7 +2995,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @deprecated Use {@link #connectGatt(BluetoothGattConnectionSettings, Executor,
      *     BluetoothGattCallback)}.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @Deprecated
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -3029,7 +3026,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @deprecated Use {@link #connectGatt(BluetoothGattConnectionSettings, Executor,
      *     BluetoothGattCallback)}.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @Deprecated
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -3065,7 +3061,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @deprecated Use {@link #connectGatt(BluetoothGattConnectionSettings, Executor,
      *     BluetoothGattCallback)}.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @Deprecated
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -3107,7 +3102,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @deprecated Use {@link #connectGatt(BluetoothGattConnectionSettings, Executor,
      *     BluetoothGattCallback)}.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @Deprecated
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
@@ -3153,7 +3147,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      * @deprecated Use {@link #connectGatt(BluetoothGattConnectionSettings, Executor,
      *     BluetoothGattCallback)}.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @Deprecated
     @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
@@ -3193,7 +3186,6 @@ public final class BluetoothDevice implements Parcelable, Attributable {
      *     operations.
      * @throws NullPointerException if gattConnectionSettings, callback or executor is null.
      */
-    @FlaggedApi(Flags.FLAG_GATT_CONN_SETTINGS)
     @RequiresBluetoothConnectPermission
     @RequiresPermission(BLUETOOTH_CONNECT)
     public @Nullable BluetoothGatt connectGatt(
