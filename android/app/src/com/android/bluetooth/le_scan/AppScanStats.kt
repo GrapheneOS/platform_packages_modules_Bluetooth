@@ -476,9 +476,18 @@ class AppScanStats(
             "  Score                                                                      : $score"
         )
 
-        val results = resultsScreenOff + resultsScreenOn
-        append("  Number of results      (ScreenOff/ScreenOn/Total)                          : ")
-            .appendLine("$resultsScreenOff / $resultsScreenOn / $results")
+        appendLine("  Number of results:")
+        val resultsTable =
+            listOf(listOf("$resultsScreenOff", "$resultsScreenOn", "$results"))
+                .toTable(
+                    columns =
+                        listOf(
+                            Column("SCREEN_OFF") { it[0] },
+                            Column("SCREEN_ON") { it[1] },
+                            Column("TOTAL") { it[2] },
+                        )
+                )
+        appendLine(resultsTable.indent("    "))
 
         if (scheduledBatchAlarmCount > 0) {
             append("  Number of batch alarms scheduled                                         ")
