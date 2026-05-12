@@ -65,6 +65,7 @@ object HeadsetClientHalConstants {
     const val CALL_STATE_INCOMING = 4
     const val CALL_STATE_WAITING = 5
     const val CALL_STATE_HELD_BY_RESP_HOLD = 6
+    const val CALL_STATE_TERMINATED = 7
 
     // match up with bthf_client_call_t enum of bt_hf_client.h
     const val CALL_NO_CALLS_IN_PROGRESS = 0
