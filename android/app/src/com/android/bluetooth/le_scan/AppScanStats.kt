@@ -418,10 +418,28 @@ class AppScanStats(
         append("  LE scans               (Started/Stopped)                                   : ")
         appendLine("$scansStarted / $scansStopped")
 
-        append("  Scan time(ms)          (Active/Suspend/Total)                              : ")
-        appendLine("$totalActiveTime / $totalSuspendTime / $totalScanTime")
-
         val scans =
+            listOf(
+                "DURATION" to
+                    listOf(
+                        "${totalActiveTime.milliseconds.toElapsedString()} (${totalActiveTime}ms)",
+                        "${totalSuspendTime.milliseconds.toElapsedString()} (${totalSuspendTime}ms)",
+                        "${totalScanTime.milliseconds.toElapsedString()} (${totalScanTime}ms)",
+                    )
+            )
+        val scansTable =
+            scans.toTable(
+                columns =
+                    listOf(
+                        Column("ACTIVE") { it.second[0] },
+                        Column("SUSPEND") { it.second[1] },
+                        Column("TOTAL") { it.second[2] },
+                    ),
+                rowHeader = { it.first },
+            )
+        appendLine(scansTable.indent("  "))
+
+        val scansPerMode =
             listOf(
                 "COUNTER" to
                     listOf(
@@ -440,8 +458,8 @@ class AppScanStats(
                         "${ambientDiscoveryScanTime.milliseconds.toElapsedString()} (${ambientDiscoveryScanTime}ms)",
                     ),
             )
-        val scansTable =
-            scans.toTable(
+        val scansPerModeTable =
+            scansPerMode.toTable(
                 columns =
                     listOf(
                         Column("OPPORTUNISTIC") { it.second[0] },
@@ -452,7 +470,7 @@ class AppScanStats(
                     ),
                 rowHeader = { it.first },
             )
-        appendLine(scansTable.indent("  "))
+        appendLine(scansPerModeTable.indent("  "))
 
         appendLine(
             "  Score                                                                      : $score"
