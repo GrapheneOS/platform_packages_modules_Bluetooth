@@ -2938,4 +2938,57 @@ mod tests {
 
         expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
     }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_sync_lost_when_not_synced_is_ignored() {
+        // Verify that receiving a BIG sync lost event when BIG is not synced is ignored.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_big_sync_lost(HciStatus::ConnectionTimeout).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn big_sync_lost_transitions_to_idle() {
+        // Verify that BigSyncLost event transitions to Idle state and emits StreamingStopped
+        // event.
+        let (mut sm, _msg_sender, _event_sender, mut event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mock_big_sync = MockBigSync::default();
+
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            conn_handle_to_bis_index: HashMap::new(),
+            established_conn_handles: HashSet::new(),
+            config: create_dummy_config(),
+        };
+        let monitor = ManagedTask::default();
+        sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::BigSyncLost,
+            lea_types::PeriodicAdvertisingSyncState::Idle,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        sm.on_big_sync_lost(HciStatus::ConnectionTimeout).await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+
+        let event = event_receiver.recv().await.unwrap();
+        expect_that!(matches!(event, StateMachineEvent::StreamingStopped { .. }), is_true());
+    }
 }
