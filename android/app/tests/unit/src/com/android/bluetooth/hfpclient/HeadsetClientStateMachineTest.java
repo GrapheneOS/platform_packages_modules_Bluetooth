@@ -96,6 +96,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.hamcrest.MockitoHamcrest;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -2481,6 +2482,102 @@ public class HeadsetClientStateMachineTest {
     }
 
     @Test
+    public void testConferenceables_singleCall_emptyConferenceables() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call = createCall(1, CALL_STATE_ACTIVE, "123", false, false);
+        addCalls(call);
+
+        HfpClientCall actualCall = getCallAtId(1);
+        assertConferenceables(actualCall, Collections.emptyList());
+    }
+
+    @Test
+    public void testConferenceables_twoCalls_mutuallyConferenceable() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+
+        assertConferenceables(actualCall1, List.of(actualCall2));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+    }
+
+    @Test
+    public void testConferenceables_manyCalls_activeWithAllHeldAndHeldWithActive() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        HfpClientCall call4 = createCall(4, CALL_STATE_HELD, "4", false, false);
+        addCalls(call1, call2, call3, call4);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+        HfpClientCall actualCall3 = getCallAtId(3);
+        HfpClientCall actualCall4 = getCallAtId(4);
+
+        assertConferenceables(actualCall1, List.of(actualCall2, actualCall3, actualCall4));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+        assertConferenceables(actualCall3, List.of(actualCall1));
+        assertConferenceables(actualCall4, List.of(actualCall1));
+    }
+
+    @Test
+    public void testConferenceables_conferenceAndCall_membersNoneCallAndConferenceConferenceable() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+        HfpClientCall actualCall3 = getCallAtId(3);
+        HfpClientConferenceCall actualConference =
+                mHeadsetClientStateMachine.getCurrentConferenceCall();
+
+        assertConferenceables(actualCall1, Collections.emptyList());
+        assertConferenceables(actualCall2, Collections.emptyList());
+        assertConferenceables(actualCall3, List.of(actualConference));
+        assertConferenceables(actualConference, List.of(actualCall3));
+    }
+
+    @Test
+    public void testConferenceables_transitionToConference_allConferenceablesEmpty() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(1);
+        HfpClientCall actualCall2 = getCallAtId(2);
+
+        assertConferenceables(actualCall1, List.of(actualCall2));
+        assertConferenceables(actualCall2, List.of(actualCall1));
+
+        HfpClientCall confCall1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall confCall2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(confCall1, confCall2);
+
+        actualCall1 = getCallAtId(1);
+        actualCall2 = getCallAtId(2);
+        HfpClientConferenceCall actualConference =
+                mHeadsetClientStateMachine.getCurrentConferenceCall();
+
+        assertConferenceables(actualCall1, Collections.emptyList());
+        assertConferenceables(actualCall2, Collections.emptyList());
+        assertConferenceables(actualConference, Collections.emptyList());
+    }
+
+    @Test
     public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
 
@@ -3081,5 +3178,14 @@ public class HeadsetClientStateMachineTest {
 
         // 2. Assert conference existence
         assertConference(expectedConference, mHeadsetClientStateMachine.getCurrentConferenceCall());
+    }
+
+    private static void assertConferenceables(
+            Call call, List<? extends Call> expectedConferenceables) {
+        List<Integer> actualIds =
+                call.getConferenceableCalls().stream().map(Call::getProtocolId).toList();
+        List<Integer> expectedIds =
+                expectedConferenceables.stream().map(Call::getProtocolId).toList();
+        assertThat(actualIds).containsExactlyElementsIn(expectedIds);
     }
 }

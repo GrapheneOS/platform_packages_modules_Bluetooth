@@ -146,6 +146,12 @@ class HfpClientCall(
     }
 
     override fun toString(): String {
-        return "HfpClientCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, number=$uri, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)})"
+        var conference = parent?.protocolId?.toString() ?: ""
+        val conferenceablesString =
+            getConferenceableCalls().joinToString(separator = ",", prefix = "[", postfix = "]") {
+                conferenceable ->
+                "${conferenceable.protocolId}"
+            }
+        return "HfpClientCall(device=$device, id=$protocolId, uuid=$uuid, state=$state, number=$uri, multiparty=$isMultiparty, isOutgoing=$isOutgoing, isInBandRing=${supportsFeature(Call.Feature.IN_BAND_RING)}, parent=$conference, conferenceables=$conferenceablesString)"
     }
 }
