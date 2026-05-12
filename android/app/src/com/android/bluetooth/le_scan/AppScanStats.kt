@@ -415,30 +415,31 @@ class AppScanStats(
             }
         }
 
-        append("  LE scans               (Started/Stopped)                                   : ")
-        appendLine("$scansStarted / $scansStopped")
-
+        appendLine("  Scans:")
         val scans =
             listOf(
-                "DURATION" to
-                    listOf(
-                        "${totalActiveTime.milliseconds.toElapsedString()} (${totalActiveTime}ms)",
-                        "${totalSuspendTime.milliseconds.toElapsedString()} (${totalSuspendTime}ms)",
-                        "${totalScanTime.milliseconds.toElapsedString()} (${totalScanTime}ms)",
-                    )
+                listOf(
+                    "$scansStarted",
+                    "$scansStopped",
+                    "${totalActiveTime.milliseconds.toElapsedString()} (${totalActiveTime}ms)",
+                    "${totalSuspendTime.milliseconds.toElapsedString()} (${totalSuspendTime}ms)",
+                    "${totalScanTime.milliseconds.toElapsedString()} (${totalScanTime}ms)",
+                )
             )
         val scansTable =
             scans.toTable(
                 columns =
                     listOf(
-                        Column("ACTIVE") { it.second[0] },
-                        Column("SUSPEND") { it.second[1] },
-                        Column("TOTAL") { it.second[2] },
-                    ),
-                rowHeader = { it.first },
+                        Column("STARTED") { it[0] },
+                        Column("STOPPED") { it[1] },
+                        Column("ACTIVE") { it[2] },
+                        Column("SUSPEND") { it[3] },
+                        Column("TOTAL") { it[4] },
+                    )
             )
-        appendLine(scansTable.indent("  "))
+        appendLine(scansTable.indent("    "))
 
+        appendLine("  Scans per mode:")
         val scansPerMode =
             listOf(
                 "COUNTER" to
@@ -470,7 +471,7 @@ class AppScanStats(
                     ),
                 rowHeader = { it.first },
             )
-        appendLine(scansPerModeTable.indent("  "))
+        appendLine(scansPerModeTable.indent("    "))
 
         appendLine(
             "  Score                                                                      : $score"
