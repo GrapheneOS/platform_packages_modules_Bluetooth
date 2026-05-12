@@ -452,13 +452,9 @@ void l2cble_process_conn_update_evt(uint16_t handle, uint8_t status, uint16_t in
     log::warn("Invalid handle: {}", handle);
     return;
   }
-  if (status == HCI_SUCCESS) {
-    p_lcb->SetConnInterval(interval);
-    p_lcb->SetPeriphLatency(latency);
-    p_lcb->SetSupervisionTimeout(timeout);
-    p_lcb->SetSubrateFactor(1);
-    p_lcb->SetContNumber(0);
-  }
+  p_lcb->SetConnInterval(interval);
+  p_lcb->SetPeriphLatency(latency);
+  p_lcb->SetSupervisionTimeout(timeout);
   p_lcb->conn_update_mask &= ~L2C_BLE_UPDATE_PENDING;
 
   if ((p_lcb->conn_update_mask & L2C_BLE_UPDATE_FOR_SUBRATE_RESET_PENDING) &&
@@ -469,6 +465,9 @@ void l2cble_process_conn_update_evt(uint16_t handle, uint8_t status, uint16_t in
 
   if (status != HCI_SUCCESS) {
     log::warn("Error status: {}", status);
+  } else {
+    p_lcb->SetSubrateFactor(1);
+    p_lcb->SetContNumber(0);
   }
 
   l2cble_start_conn_update(p_lcb);
