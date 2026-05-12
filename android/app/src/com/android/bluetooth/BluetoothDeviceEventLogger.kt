@@ -22,48 +22,34 @@ import android.bluetooth.BluetoothDevice
 class BluetoothDeviceEventLogger(size: Int, title: String) {
     private val eventLogger = BluetoothEventLogger(size, title)
 
-    fun clear() {
-        eventLogger.clear()
-    }
+    fun clear() = eventLogger.clear()
 
     /** Add the event record */
-    fun add(device: BluetoothDevice?, msg: String) {
-        eventLogger.add(formatMessage(device, msg))
-    }
+    fun add(device: BluetoothDevice?, msg: String) = eventLogger.add(formatMessage(device, msg))
 
     /** Add the event record and log message */
-    fun logv(tag: String, device: BluetoothDevice?, msg: String) {
+    fun logv(tag: String, device: BluetoothDevice?, msg: String) =
         eventLogger.logv(tag, formatMessage(device, msg))
-    }
 
     /** Add the event record and log debug message */
-    fun logd(tag: String, device: BluetoothDevice?, msg: String) {
+    fun logd(tag: String, device: BluetoothDevice?, msg: String) =
         eventLogger.logd(tag, formatMessage(device, msg))
-    }
 
     /** Add the event record and log info message */
-    fun logi(tag: String, device: BluetoothDevice?, msg: String) {
+    fun logi(tag: String, device: BluetoothDevice?, msg: String) =
         eventLogger.logi(tag, formatMessage(device, msg))
-    }
 
     /** Add the event record and log warning message */
-    fun logw(tag: String, device: BluetoothDevice?, msg: String) {
+    fun logw(tag: String, device: BluetoothDevice?, msg: String) =
         eventLogger.logw(tag, formatMessage(device, msg))
-    }
 
     /** Add the event record and log error message */
-    fun loge(tag: String, device: BluetoothDevice?, msg: String) {
+    fun loge(tag: String, device: BluetoothDevice?, msg: String) =
         eventLogger.loge(tag, formatMessage(device, msg))
-    }
 
-    fun dump(sb: StringBuilder) {
-        eventLogger.dump(sb)
-    }
+    fun dump(sb: StringBuilder) = eventLogger.dump(sb)
 
-    private fun formatMessage(device: BluetoothDevice?, msg: String): String {
-        val deviceStr = device.asString()
-        return "[$deviceStr] $msg"
-    }
+    private fun formatMessage(device: BluetoothDevice?, msg: String) = "[${device.asString()}] $msg"
 
     private fun BluetoothDevice?.asString() = this?.toString() ?: "XX:XX:XX:XX:XX:XX"
 }
