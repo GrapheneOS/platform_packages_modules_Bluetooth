@@ -28,6 +28,7 @@ import android.telecom.TelecomManager;
 import android.util.Log;
 
 import com.android.bluetooth.call_audio.sink.Call;
+import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.HashMap;
@@ -235,21 +236,36 @@ class BluetoothCallingDevice {
 
     synchronized void onCallAdded(DirectCall call) {
         debug("onCallAdded(call=" + call + ")");
-        handleCall(call);
+        handleDirectCall(call);
     }
 
     synchronized void onCallRemoved(DirectCall call) {
         debug("onCallRemoved(call=" + call + ")");
-        handleCall(call);
+        handleDirectCall(call);
     }
 
     synchronized void onCallChanged(DirectCall call) {
         debug("onCallChanged(call=" + call + ")");
-        handleCall(call);
+        handleDirectCall(call);
+    }
+
+    synchronized void onConferenceCallAdded(ConferenceCall conference) {
+        debug("onConferenceCallAdded(conference=" + conference + ")");
+        handleConferenceCall(conference);
+    }
+
+    synchronized void onConferenceCallRemoved(ConferenceCall conference) {
+        debug("onConferenceCallRemoved(conference=" + conference + ")");
+        handleConferenceCall(conference);
+    }
+
+    synchronized void onConferenceCallChanged(ConferenceCall conference) {
+        debug("onConferenceCallChanged(conference=" + conference + ")");
+        handleConferenceCall(conference);
     }
 
     /** Notify this calling device of an update to a given call. */
-    private synchronized void handleCall(DirectCall call) {
+    private synchronized void handleDirectCall(DirectCall call) {
         debug("handleCall(call=" + call + ")");
 
         BluetoothConnection connection = mConnections.get(call.getUuid());
@@ -338,6 +354,11 @@ class BluetoothCallingDevice {
             b.putBoolean(TelecomManager.EXTRA_CALL_HAS_IN_BAND_RINGTONE, supportsInBandRing);
             mTelecomManager.addNewIncomingCall(mPhoneAccountHandle, b);
         }
+    }
+
+    /* Notify this calling device of an update to a given conference call. */
+    private synchronized void handleConferenceCall(ConferenceCall conferenceCall) {
+        verbose("handleConferenceCall(conferenceCall=" + conferenceCall + ")");
     }
 
     /**
@@ -449,19 +470,23 @@ class BluetoothCallingDevice {
 
     // Per-Device logging
 
-    public void debug(String message) {
+    private void verbose(String message) {
+        Log.v(TAG, "[" + mDevice + "] " + message);
+    }
+
+    private void debug(String message) {
         Log.d(TAG, "[" + mDevice + "] " + message);
     }
 
-    public void info(String message) {
+    private void info(String message) {
         Log.i(TAG, "[" + mDevice + "] " + message);
     }
 
-    public void warn(String message) {
+    private void warn(String message) {
         Log.w(TAG, "[" + mDevice + "] " + message);
     }
 
-    public void error(String message) {
+    private void error(String message) {
         Log.e(TAG, "[" + mDevice + "] " + message);
     }
 }

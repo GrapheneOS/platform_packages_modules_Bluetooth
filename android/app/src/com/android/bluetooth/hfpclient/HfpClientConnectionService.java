@@ -37,6 +37,7 @@ import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
 
+import com.android.bluetooth.call_audio.sink.ConferenceCall;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.Arrays;
@@ -233,6 +234,81 @@ public class HfpClientConnectionService extends ConnectionService {
         Log.d(TAG, "onCallChanged(device=" + device + ", call=" + call + ")");
 
         callingDevice.onCallChanged(call);
+    }
+
+    /** Send a device conference call added event to this service */
+    public static void onConferenceCallAdded(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallAdded(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallAdded(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallAdded(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallAdded(call);
+    }
+
+    /** Send a device conference call removed event to this service */
+    public static void onConferenceCallRemoved(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallRemoved(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallRemoved(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallRemoved(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallRemoved(call);
+    }
+
+    /** Send a device conference call state changed event to this service */
+    public static void onConferenceCallChanged(BluetoothDevice device, ConferenceCall call) {
+        HfpClientConnectionService service = getInstance();
+        if (service == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallChanged(device=" + device + ", conference=" + call + "): ")
+                            + "Service not available");
+            return;
+        }
+
+        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
+        if (callingDevice == null) {
+            Log.w(
+                    TAG,
+                    ("onConferenceCallChanged(device=" + device + ", conference=" + call + "): ")
+                            + "Device doesn't exist");
+            return;
+        }
+
+        Log.d(TAG, "onConferenceCallChanged(device=" + device + ", conference=" + call + ")");
+
+        callingDevice.onConferenceCallChanged(call);
     }
 
     /** Send a device audio state changed event to this service */

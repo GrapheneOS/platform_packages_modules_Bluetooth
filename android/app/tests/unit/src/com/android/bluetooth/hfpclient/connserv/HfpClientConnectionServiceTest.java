@@ -455,6 +455,54 @@ public class HfpClientConnectionServiceTest {
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.ACTIVE);
     }
 
+    // onConferenceCallAdded
+
+    @Test
+    public void testOnConferenceCallAdded_validConference_callsDevice() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
+        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+
+        ConferenceCall conference = getConferenceCall(mDevice);
+        HfpClientConnectionService.onConferenceCallAdded(mDevice, conference);
+
+        verify(mockCallingDevice).onConferenceCallAdded(conference);
+    }
+
+    // onConferenceCallRemoved
+
+    @Test
+    public void testOnConferenceCallRemoved_validConference_callsDevice() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
+        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+
+        ConferenceCall conference = getConferenceCall(mDevice);
+        HfpClientConnectionService.onConferenceCallRemoved(mDevice, conference);
+
+        verify(mockCallingDevice).onConferenceCallRemoved(conference);
+    }
+
+    // onConferenceCallChanged
+
+    @Test
+    public void testOnConferenceCallChanged_validConference_callsDevice() throws Exception {
+        createService();
+        setupDeviceConnection(mDevice);
+
+        BluetoothCallingDevice mockCallingDevice = mock(BluetoothCallingDevice.class);
+        doReturn(mockCallingDevice).when(mHfpClientConnectionService).getCallingDevice(mDevice);
+
+        ConferenceCall conference = getConferenceCall(mDevice);
+        HfpClientConnectionService.onConferenceCallChanged(mDevice, conference);
+
+        verify(mockCallingDevice).onConferenceCallChanged(conference);
+    }
+
     @Test
     public void audioStateChanged_scoStateChanged() throws Exception {
         createService();
@@ -850,6 +898,10 @@ public class HfpClientConnectionServiceTest {
     // ---------------------------------------------------------------------------------------------
     // Utilities
     // ---------------------------------------------------------------------------------------------
+
+    private static ConferenceCall getConferenceCall(BluetoothDevice device) {
+        return new TestConferenceCall(device, -2);
+    }
 
     private static class TestDirectCall extends DirectCall {
         TestDirectCall(BluetoothDevice device, int protocolId) {
