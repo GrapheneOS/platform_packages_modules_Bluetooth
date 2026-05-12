@@ -721,6 +721,12 @@ static void btif_a2dp_source_encoder_user_config_update_event(
     }
   }
   if (success && restart_output) {
+    if (com_android_bluetooth_flags_a2dp_fix_session_corruption_on_reconfig_bypass()) {
+      // Restart the session if the codec for the active peer is updated
+      if (!peer_address.IsEmpty() && peer_address == btif_av_source_active_peer()) {
+        btif_a2dp_source_end_session(peer_address);
+      }
+    }
     // Codec reconfiguration is in progress, and it is safe to unlock since
     // remaining tasks like starting audio session and reporting new codec
     // will be handled by BTA_AV_RECONFIG_EVT later.
@@ -730,13 +736,18 @@ static void btif_a2dp_source_encoder_user_config_update_event(
   if (!success) {
     log::error("cannot update codec user configuration(s)");
   }
-  if (!peer_address.IsEmpty() && peer_address == btif_av_source_active_peer()) {
-    // No more actions needed with remote, and if succeed, user had changed the
-    // config like the bits per sample only. Let's resume the session now.
-    btif_a2dp_source_start_session(peer_address, std::move(peer_ready_promise));
-  } else {
-    // Unlock for non-active peer
+
+  if (com_android_bluetooth_flags_a2dp_fix_session_corruption_on_reconfig_bypass()) {
     peer_ready_promise.set_value();
+  } else {
+    if (!peer_address.IsEmpty() && peer_address == btif_av_source_active_peer()) {
+      // No more actions needed with remote, and if succeed, user had changed the
+      // config like the bits per sample only. Let's resume the session now.
+      btif_a2dp_source_start_session(peer_address, std::move(peer_ready_promise));
+    } else {
+      // Unlock for non-active peer
+      peer_ready_promise.set_value();
+    }
   }
 }
 

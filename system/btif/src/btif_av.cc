@@ -572,9 +572,11 @@ public:
   void UpdateCodecConfig(const RawAddress& peer_address,
                          const std::vector<btav_a2dp_codec_config_t>& codec_preferences,
                          std::promise<void> peer_ready_promise) {
-    // Restart the session if the codec for the active peer is updated
-    if (!peer_address.IsEmpty() && active_peer_ == peer_address) {
-      btif_a2dp_source_end_session(active_peer_);
+    if (!com_android_bluetooth_flags_a2dp_fix_session_corruption_on_reconfig_bypass()) {
+      // Restart the session if the codec for the active peer is updated
+      if (!peer_address.IsEmpty() && active_peer_ == peer_address) {
+        btif_a2dp_source_end_session(active_peer_);
+      }
     }
 
     btif_a2dp_source_encoder_user_config_update_req(peer_address, codec_preferences,
