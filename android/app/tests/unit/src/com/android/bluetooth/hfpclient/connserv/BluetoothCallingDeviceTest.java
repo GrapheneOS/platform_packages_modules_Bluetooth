@@ -263,6 +263,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
+        verify(mMockServiceInterface).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         call1.setParent(conferenceCall);
@@ -294,6 +295,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection2);
 
         mBluetoothCallingDevice.onConference(connection1, connection2);
+        verify(mMockServiceInterface).conference(mDevice, call1, call2);
 
         ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
         call1.setParent(conferenceCall);
@@ -316,6 +318,7 @@ public class BluetoothCallingDeviceTest {
         mBluetoothCallingDevice.onConnectionAssociated(connection3);
 
         mBluetoothCallingDevice.onConference(connection2, connection3);
+        verify(mMockServiceInterface).conference(mDevice, call2, call3);
 
         call3.setParent(conferenceCall);
         mBluetoothCallingDevice.onCallChanged(call3);

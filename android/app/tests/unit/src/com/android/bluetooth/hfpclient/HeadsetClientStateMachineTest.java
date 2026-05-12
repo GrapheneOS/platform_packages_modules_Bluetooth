@@ -796,11 +796,7 @@ public class HeadsetClientStateMachineTest {
         addCalls(call1, call2);
 
         // Retrieve the actual call object managed by the State Machine to get the correct UUID
-        HfpClientCall actualCall =
-                mHeadsetClientStateMachine.getCurrentCalls().stream()
-                        .filter(c -> c.getProtocolId() == call2.getProtocolId())
-                        .findFirst()
-                        .orElseThrow(() -> new AssertionError("Call not found in State Machine"));
+        HfpClientCall actualCall = getCallAtId(call2.getProtocolId());
 
         clearInvocations(mNativeInterface);
 
@@ -2314,6 +2310,176 @@ public class HeadsetClientStateMachineTest {
         assertCallAndConferenceState(List.of(call1, call2), null);
     }
 
+    // conference -> requestConference
+
+    @Test
+    public void testConference_validCalls_sendsChld3() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void testConference_missingCall_noCommandSent() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", false, false);
+        addCalls(call1);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), UUID.randomUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testConference_callAlreadyInConference_noCommandSent() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false); // multiparty=true
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", false, false);
+        addCalls(call1, call2);
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+        HfpClientCall actualCall2 = getCallAtId(call2.getProtocolId());
+
+        mHeadsetClientStateMachine.conference(actualCall1.getUuid(), actualCall2.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    // merge -> requestMerge
+
+    @Test
+    public void testMerge_activeConferenceAndHeldCall_sendsChld3() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_HELD, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void testMerge_heldConferenceAndActiveCall_sendsChld3() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_HELD, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_HELD, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_ACTIVE, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_HELD);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface)
+                .handleCallAction(mDevice, HeadsetClientHalConstants.CALL_ACTION_CHLD_3, 0);
+    }
+
+    @Test
+    public void testMerge_noActiveConference_returnsFalse() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", false, false);
+        addCalls(call);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNull();
+
+        HfpClientCall actualCall = getCallAtId(call.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testMerge_callDoesNotExist_returnsFalse() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call = createCall(1, CALL_STATE_HELD, "1", true, false);
+        addCalls(call);
+
+        assertThat(mHeadsetClientStateMachine.getCurrentConferenceCall()).isNotNull();
+
+        mHeadsetClientStateMachine.merge(UUID.randomUUID());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testMerge_invalidCallState_returnsFalse() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        HfpClientCall call3 = createCall(3, CALL_STATE_INCOMING, "3", false, false);
+        addCalls(call1, call2, call3);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+        assertThat(conference.getHfpState()).isEqualTo(CALL_STATE_ACTIVE);
+
+        HfpClientCall actualCall3 = getCallAtId(call3.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall3.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testMerge_callAlreadyInConference_returnsFalse() {
+        setUpServiceLevelConnection();
+
+        HfpClientCall call1 = createCall(1, CALL_STATE_ACTIVE, "1", true, false);
+        HfpClientCall call2 = createCall(2, CALL_STATE_ACTIVE, "2", true, false);
+        addCalls(call1, call2);
+
+        HfpClientConferenceCall conference = mHeadsetClientStateMachine.getCurrentConferenceCall();
+        assertThat(conference).isNotNull();
+
+        HfpClientCall actualCall1 = getCallAtId(call1.getProtocolId());
+
+        mHeadsetClientStateMachine.merge(actualCall1.getUuid());
+        mTestLooper.dispatchAll();
+
+        verify(mNativeInterface, never()).handleCallAction(any(), anyInt(), anyInt());
+    }
+
     @Test
     public void testOnConnectionStateChanged_toDisconnectedWhileAudioIsConnected_audioCleanedUp() {
         initToAudioOnState(/* codec=cvsd */ HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
@@ -2819,6 +2985,13 @@ public class HeadsetClientStateMachineTest {
                         any(String[].class),
                         any(BroadcastOptions.class));
         assertThat(mHeadsetClientStateMachine.getConnectionState()).isEqualTo(previousState);
+    }
+
+    private HfpClientCall getCallAtId(int hfpId) {
+        return mHeadsetClientStateMachine.getCurrentCalls().stream()
+                .filter(c -> c.getProtocolId() == hfpId)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Call not found with ID: " + hfpId));
     }
 
     private HfpClientCall createCall(

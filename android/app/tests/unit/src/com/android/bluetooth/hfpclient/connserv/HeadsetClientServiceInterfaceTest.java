@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientServiceInterface}. */
 @RunWith(BluetoothTestRunner.class)
@@ -52,6 +53,7 @@ public class HeadsetClientServiceInterfaceTest {
     @Mock private HeadsetClientStateMachine mHeadsetClientStateMachine;
 
     private static final String TEST_NUMBER = "000-111-2222";
+    private static final String TEST_NUMBER_2 = "111-222-3333";
     private static final byte TEST_CODE = 0;
     private static final int TEST_CALL_INDEX = 0;
     private static final int TEST_FLAGS = 0;
@@ -63,6 +65,7 @@ public class HeadsetClientServiceInterfaceTest {
 
     private final BluetoothDevice mDevice = getTestDevice(54);
     private HfpClientCall mTestCall;
+    private HfpClientCall mTestCall2;
 
     private HeadsetClientServiceInterface mServiceInterface;
 
@@ -74,6 +77,15 @@ public class HeadsetClientServiceInterfaceTest {
                         /* id= */ 0,
                         HeadsetClientHalConstants.CALL_STATE_ACTIVE,
                         /* number= */ TEST_NUMBER,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        mHeadsetClientStateMachine);
+        mTestCall2 =
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 1,
+                        HeadsetClientHalConstants.CALL_STATE_HELD,
+                        /* number= */ TEST_NUMBER_2,
                         /* outgoing= */ false,
                         /* inBandRing= */ true,
                         mHeadsetClientStateMachine);
@@ -95,6 +107,31 @@ public class HeadsetClientServiceInterfaceTest {
 
         doReturn(mTestCall).when(mHeadsetClientService).dial(mDevice, TEST_NUMBER);
         assertThat(mServiceInterface.dial(mDevice, TEST_NUMBER)).isEqualTo(mTestCall);
+    }
+
+    @Test
+    public void testConference() {
+        UUID uuid1 = mTestCall.getUuid();
+        UUID uuid2 = mTestCall2.getUuid();
+        assertThat(mServiceInterface.conference(mDevice, mTestCall, mTestCall2)).isFalse();
+        makeHeadsetClientServiceAvailable();
+
+        doReturn(true).when(mHeadsetClientService).conference(mDevice, uuid1, uuid2);
+        assertThat(mServiceInterface.conference(mDevice, mTestCall, mTestCall2)).isTrue();
+        doReturn(false).when(mHeadsetClientService).conference(mDevice, uuid1, uuid2);
+        assertThat(mServiceInterface.conference(mDevice, mTestCall, mTestCall2)).isFalse();
+    }
+
+    @Test
+    public void testMerge() {
+        UUID uuid = mTestCall.getUuid();
+        assertThat(mServiceInterface.merge(mDevice, mTestCall)).isFalse();
+        makeHeadsetClientServiceAvailable();
+
+        doReturn(true).when(mHeadsetClientService).merge(mDevice, uuid);
+        assertThat(mServiceInterface.merge(mDevice, mTestCall)).isTrue();
+        doReturn(false).when(mHeadsetClientService).merge(mDevice, uuid);
+        assertThat(mServiceInterface.merge(mDevice, mTestCall)).isFalse();
     }
 
     @Test

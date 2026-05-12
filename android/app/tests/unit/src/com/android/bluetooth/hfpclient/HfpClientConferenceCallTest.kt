@@ -36,7 +36,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.verify
-import org.mockito.kotlin.never
 
 @RunWith(BluetoothTestRunner::class)
 class HfpClientConferenceCallTest {
@@ -295,39 +294,27 @@ class HfpClientConferenceCallTest {
     }
 
     @Test
-    fun testMerge_withActiveCallWhileHeld_callsStateMachineMergeCall() {
-        val call = TestCall(device, 2)
-        call.state = Call.State.ACTIVE
-        conferenceCall.hfpState = CALL_STATE_HELD
-        conferenceCall.merge(call)
-        verify(mockStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
-    }
-
-    @Test
-    fun testMerge_withHeldCallWhileActive_callsStateMachineMergeCall() {
+    fun testMerge_withHeldCall_callsStateMachineMergeCall() {
         val call = TestCall(device, 2)
         call.state = Call.State.HELD
-        conferenceCall.hfpState = CALL_STATE_ACTIVE
         conferenceCall.merge(call)
-        verify(mockStateMachine).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
+        verify(mockStateMachine).merge(call.uuid)
     }
 
     @Test
-    fun testMerge_withActiveCallWhileActive_doesNotCallStateMachineMergeCall() {
+    fun testMerge_withActiveCall_callsStateMachineMergeCall() {
         val call = TestCall(device, 2)
         call.state = Call.State.ACTIVE
-        conferenceCall.hfpState = CALL_STATE_ACTIVE
         conferenceCall.merge(call)
-        verify(mockStateMachine, never()).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
+        verify(mockStateMachine).merge(call.uuid)
     }
 
     @Test
-    fun testMerge_withHeldCallWhileHeld_doesNotCallStateMachineMergeCall() {
+    fun testMerge_withNonHeldNonActiveCall_callsStateMachineMergeCall() {
         val call = TestCall(device, 2)
-        call.state = Call.State.HELD
-        conferenceCall.hfpState = CALL_STATE_HELD
+        call.state = Call.State.INCOMING
         conferenceCall.merge(call)
-        verify(mockStateMachine, never()).acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
+        verify(mockStateMachine).merge(call.uuid)
     }
 
     @Test

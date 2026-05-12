@@ -64,6 +64,7 @@ import org.mockito.Mockito;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientService}. */
 @MediumTest
@@ -462,6 +463,121 @@ public class HeadsetClientServiceTest {
         int[] states = {STATE_DISCONNECTED, STATE_DISCONNECTING};
         List<BluetoothDevice> devices = mService.getDevicesMatchingConnectionStates(states);
         assertThat(devices).isEmpty();
+    }
+
+    // conference
+
+    @Test
+    public void testConference_deviceExists_conferenceRequested() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine stateMachine = Mockito.mock(HeadsetClientStateMachine.class);
+        mService.getStateMachineMap().put(device, stateMachine);
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, uuid2);
+
+        verify(stateMachine).conference(uuid1, uuid2);
+        assertThat(retVal).isTrue();
+    }
+
+    @Test
+    public void testConference_deviceDoesNotExist_requestDropped() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void testConference_deviceNull_requestDropped() {
+        startService();
+
+        UUID uuid1 = UUID.randomUUID();
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(null, uuid1, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void testConference_uuidOneIsNull_requestDropped() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid2 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, null, uuid2);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void testConference_uuidTwoIsNull_requestDropped() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid1 = UUID.randomUUID();
+        boolean retVal = mService.conference(device, uuid1, null);
+
+        assertThat(retVal).isFalse();
+    }
+
+    // merge
+
+    @Test
+    public void testMerge_deviceExists_mergeRequested() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+        HeadsetClientStateMachine stateMachine = Mockito.mock(HeadsetClientStateMachine.class);
+        mService.getStateMachineMap().put(device, stateMachine);
+
+        UUID uuid = UUID.randomUUID();
+        boolean retVal = mService.merge(device, uuid);
+
+        verify(stateMachine).merge(uuid);
+        assertThat(retVal).isTrue();
+    }
+
+    @Test
+    public void testMerge_deviceDoesNotExist_requestDropped() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+
+        UUID uuid = UUID.randomUUID();
+        boolean retVal = mService.merge(device, uuid);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void testMerge_deviceNull_requestDropped() {
+        startService();
+
+        UUID uuid = UUID.randomUUID();
+        boolean retVal = mService.merge(null, uuid);
+
+        assertThat(retVal).isFalse();
+    }
+
+    @Test
+    public void testMerge_uuidNull_requestDropped() {
+        startService();
+
+        BluetoothDevice device = getTestDevice(0);
+        boolean retVal = mService.merge(device, null);
+
+        assertThat(retVal).isFalse();
     }
 
     private void startService() {

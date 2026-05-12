@@ -99,12 +99,7 @@ class HfpClientConferenceCall(
     }
 
     override fun merge(call: Call) {
-        if (
-            (call.state == Call.State.ACTIVE && state == Call.State.HELD) ||
-                (call.state == Call.State.HELD && state == Call.State.ACTIVE)
-        ) {
-            stateMachine.acceptCall(HeadsetClientServiceInterface.CALL_ACCEPT_NONE)
-        }
+        stateMachine.merge(call.uuid)
     }
 
     override fun separate(call: Call) {

@@ -453,14 +453,16 @@ public class HfpClientConnectionService extends ConnectionService {
 
     @Override
     public void onConference(Connection conn1, Connection conn2) {
-        BluetoothDevice bd1 = ((BluetoothConnection) conn1).getDevice();
-        BluetoothDevice bd2 = ((BluetoothConnection) conn2).getDevice();
+        BluetoothConnection btConn1 = (BluetoothConnection) conn1;
+        BluetoothConnection btConn2 = (BluetoothConnection) conn2;
+        BluetoothDevice bd1 = btConn1.getDevice();
+        BluetoothDevice bd2 = btConn2.getDevice();
 
         // We can only conference two connections on same device
         if (!Objects.equals(bd1, bd2)) {
             Log.w(
                     TAG,
-                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "): ")
+                    ("onConference(connection1=" + btConn1 + ", connection2=" + btConn2 + "): ")
                             + "Cannot conference calls from two different devices"
                             + (", device1=" + bd1)
                             + (", device2=" + bd2));
@@ -471,15 +473,15 @@ public class HfpClientConnectionService extends ConnectionService {
         if (callingDevice == null) {
             Log.w(
                     TAG,
-                    ("onConference(connection1=" + conn1 + ", connection2=" + conn2 + "):")
+                    ("onConference(connection1=" + btConn1 + ", connection2=" + btConn2 + "):")
                             + "Conference changed but device doesn't exist, device="
                             + bd1);
             return;
         }
 
-        Log.d(TAG, "onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
+        Log.d(TAG, "onConference(connection1=" + btConn1 + ", connection2=" + btConn2 + ")");
 
-        callingDevice.onConference(conn1, conn2);
+        callingDevice.onConference(btConn1, btConn2);
     }
 
     /** Called when a connection is added. */

@@ -626,6 +626,62 @@ public class HeadsetClientService extends ConnectableProfile {
         return sm.dial(number);
     }
 
+    boolean conference(BluetoothDevice device, UUID uuid1, UUID uuid2) {
+        if (device == null || uuid1 == null || uuid2 == null) {
+            Log.w(
+                    TAG,
+                    ("conference(device="
+                                    + device
+                                    + ", uuid1="
+                                    + uuid1
+                                    + ", uuid2="
+                                    + uuid2
+                                    + "): ")
+                            + "cannot conference, null parameter");
+            return false;
+        }
+
+        HeadsetClientStateMachine sm = getStateMachine(device);
+        if (sm == null) {
+            Log.e(
+                    TAG,
+                    ("conference(device="
+                                    + device
+                                    + ", uuid1="
+                                    + uuid1
+                                    + ", uuid2="
+                                    + uuid2
+                                    + "): ")
+                            + ("SM does not exist for device=" + device));
+            return false;
+        }
+
+        sm.conference(uuid1, uuid2);
+        return true;
+    }
+
+    boolean merge(BluetoothDevice device, UUID uuid) {
+        if (device == null || uuid == null) {
+            Log.w(
+                    TAG,
+                    ("merge(device=" + device + ", uuid=" + uuid + "): ")
+                            + "cannot merge, null parameter");
+            return false;
+        }
+
+        HeadsetClientStateMachine sm = getStateMachine(device);
+        if (sm == null) {
+            Log.e(
+                    TAG,
+                    ("merge(device=" + device + ", uuid=" + uuid + "): ")
+                            + ("SM does not exist for device=" + device));
+            return false;
+        }
+
+        sm.merge(uuid);
+        return true;
+    }
+
     boolean sendDTMF(BluetoothDevice device, byte code) {
         HeadsetClientStateMachine sm = getStateMachine(device);
         if (sm == null) {

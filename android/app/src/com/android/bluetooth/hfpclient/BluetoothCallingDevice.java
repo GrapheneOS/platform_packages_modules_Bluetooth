@@ -176,23 +176,11 @@ class BluetoothCallingDevice {
     /**
      * Notify this device registry of a request from Telecom to conference two existing connections
      */
-    synchronized void onConference(Connection connection1, Connection connection2) {
-        debug("onConference(connection1=" + connection2 + ", connection2=" + connection2 + ")");
-
-        if (mConference == null) {
-            mConference = new BluetoothConference(mDevice, mPhoneAccountHandle, mServiceInterface);
-            mConference.setExtras(mScoState);
-        }
-
-        // Telecom should not request to merge conferences that have not been previously associated
-        // with Telecom. No need to have an isAssociated() check here.
-        if (connection1.getConference() == null) {
-            mConference.addConnection(connection1);
-        }
-
-        if (connection2.getConference() == null) {
-            mConference.addConnection(connection2);
-        }
+    synchronized void onConference(BluetoothConnection conn1, BluetoothConnection conn2) {
+        debug("onConference(connection1=" + conn1 + ", connection2=" + conn2 + ")");
+        Call call1 = conn1.getCall();
+        Call call2 = conn2.getCall();
+        mServiceInterface.conference(mDevice, call1, call2);
     }
 
     /*

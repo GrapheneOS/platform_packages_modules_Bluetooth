@@ -22,6 +22,7 @@ import android.os.Bundle;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
+import com.android.bluetooth.call_audio.sink.Call;
 import com.android.bluetooth.call_audio.sink.DirectCall;
 
 import java.util.Collections;
@@ -60,6 +61,17 @@ public class HeadsetClientServiceInterface {
 
     public DirectCall dial(BluetoothDevice device, String number) {
         return withHeadsetClient(hC -> hC.dial(device, number), null);
+    }
+
+    public boolean conference(BluetoothDevice device, Call call1, Call call2) {
+        var uuid1 = call1 != null ? call1.getUuid() : null;
+        var uuid2 = call2 != null ? call2.getUuid() : null;
+        return withHeadsetClient(hC -> hC.conference(device, uuid1, uuid2), false);
+    }
+
+    public boolean merge(BluetoothDevice device, Call call) {
+        var uuid = call != null ? call.getUuid() : null;
+        return withHeadsetClient(hC -> hC.merge(device, uuid), false);
     }
 
     public boolean enterPrivateMode(BluetoothDevice device, int index) {

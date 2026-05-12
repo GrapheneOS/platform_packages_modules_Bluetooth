@@ -126,6 +126,8 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final int SEND_ANDROID_AT_COMMAND = 23;
     private static final int SET_AUDIO_POLICY = 24;
     private static final int SET_LEGACY_AUDIO_ROUTE = 25;
+    private static final int CONFERENCE = 26;
+    private static final int MERGE = 27;
     private static final int STACK_EVENT = 100;
 
     // internal actions
@@ -144,6 +146,9 @@ public class HeadsetClientStateMachine extends StateMachine {
     private static final int CONFERENCE_CALL_ID = -2;
     private static final long OUTGOING_TIMEOUT_MILLI = 10 * 1000; // 10 seconds
     private static final long QUERY_CURRENT_CALLS_WAIT_MILLIS = 2 * 1000; // 2 seconds
+
+    // Data class for conference requests
+    private record ConferenceRequest(UUID call1, UUID call2) {}
 
     // Keep track of audio routing across all devices.
     private static boolean sAudioIsRouted = false;
@@ -404,6 +409,17 @@ public class HeadsetClientStateMachine extends StateMachine {
 
         sendMessage(DIAL_NUMBER, call);
         return call;
+    }
+
+    public void conference(UUID call1, UUID call2) {
+        // TODO: Conferencing in the Telecom framework doesn't require an immediate Conference
+        // object like dialing does. So we can just package the two calls to be conferences and then
+        // see, just in time, if those two calls can be conferenced.
+        sendMessage(CONFERENCE, new ConferenceRequest(call1, call2));
+    }
+
+    public void merge(UUID uuid) {
+        sendMessage(MERGE, uuid);
     }
 
     public void sendDtmf(byte code) {
@@ -901,6 +917,11 @@ public class HeadsetClientStateMachine extends StateMachine {
                 case EXPLICIT_CALL_TRANSFER -> requestExplicitCallTransfer();
                 case SEND_DTMF -> requestDtmf((byte) message.arg1);
                 case SUBSCRIBER_INFO -> requestSubscriberInfo();
+                case CONFERENCE -> {
+                    ConferenceRequest conferenceRequest = (ConferenceRequest) message.obj;
+                    requestConference(conferenceRequest.call1, conferenceRequest.call2);
+                }
+                case MERGE -> requestMergeCall((UUID) message.obj);
                 case QUERY_CURRENT_CALLS -> {
                     removeMessages(QUERY_CURRENT_CALLS);
                     debug("Query the calls list, poll_during_call=" + mClccPollDuringCall);
@@ -1781,6 +1802,95 @@ public class HeadsetClientStateMachine extends StateMachine {
         }
     }
 
+    private void requestConference(UUID uuid1, UUID uuid2) {
+        HfpClientCall call1 = getCallByUuid(uuid1);
+        HfpClientCall call2 = getCallByUuid(uuid2);
+        if (call1 == null || call2 == null) {
+            warn(
+                    "requestConference(call1="
+                            + call1
+                            + ", call2="
+                            + call2
+                            + "): failed to find both calls to be conferenced");
+            return;
+        }
+
+        if (call1.getParent() != null || call2.getParent() != null) {
+            warn(
+                    "requestConference(call1="
+                            + call1
+                            + ", call2="
+                            + call2
+                            + "): One call already in a conference");
+            return;
+        }
+
+        debug("requestConference(call1=" + call1 + ", call2=" + call2 + ")");
+
+        // Note: HFP doesn't really support fine grain conference manipulation, so we do
+        // the best we can here. We can only add _all held calls_ to make a conference.
+        // This is done with a AT+CHLD=3
+        int action = HeadsetClientHalConstants.CALL_ACTION_CHLD_3;
+        if (mNativeInterface.handleCallAction(mDevice, action, 0)) {
+            addQueuedAction(CONFERENCE, action);
+        } else {
+            error(
+                    "requestConference(call1="
+                            + call1
+                            + ", call2="
+                            + call2
+                            + "): Couldn't create a conference, action:"
+                            + action);
+        }
+    }
+
+    /*
+     * Request that a call is merged into the current conference
+     *
+     * Their MUST be an active conference for any call to be merged into. The provided UUID must map
+     * to a call on this device.
+     */
+    private boolean requestMergeCall(UUID uuid) {
+        if (mConference == null) {
+            warn("requestMergeCall(uuid=" + uuid + "): No conference to merge call into");
+            return false;
+        }
+
+        HfpClientCall call = getCallByUuid(uuid);
+        if (call == null) {
+            warn("requestMergeCall(uuid=" + uuid + "): Call does not exist at given UUID");
+            return false;
+        }
+
+        if (call.getParent() != null) {
+            warn("requestMergeCall(uuid=" + uuid + "): Call already in a conference");
+            return false;
+        }
+
+        // One call must be held and the other active
+        if ((call.getHfpState() != CALL_STATE_ACTIVE
+                        && mConference.getHfpState() != CALL_STATE_ACTIVE)
+                || (call.getHfpState() != CALL_STATE_HELD
+                        && mConference.getHfpState() != CALL_STATE_HELD)) {
+            warn("requestMergeCall(uuid=" + uuid + "): Failed, must have one held and one active");
+            return false;
+        }
+
+        debug("requestMergeCall(uuid=" + uuid + "): requesting to merge call into conference");
+
+        // Note: HFP doesn't really support fine grain conference manipulation, so we do
+        // the best we can here. We can only add _all held calls_ to the active call / conference.
+        // This is done with a AT+CHLD=3, same as the command for initially creating a conference
+        int action = HeadsetClientHalConstants.CALL_ACTION_CHLD_3;
+        if (mNativeInterface.handleCallAction(mDevice, action, 0)) {
+            addQueuedAction(MERGE, action);
+        } else {
+            error("requestMergeCall(uuid=" + uuid + "): Couldn't merge call, action:" + action);
+            return false;
+        }
+        return true;
+    }
+
     private void requestAcceptCall(int flag) {
         debug("acceptCall(policy=" + flag + ")");
 
@@ -2636,6 +2746,8 @@ public class HeadsetClientStateMachine extends StateMachine {
             case DISCONNECTING_TIMEOUT -> "DISCONNECTING_TIMEOUT";
             case SET_AUDIO_POLICY -> "SET_AUDIO_POLICY";
             case SET_LEGACY_AUDIO_ROUTE -> "SET_LEGACY_AUDIO_ROUTE";
+            case CONFERENCE -> "CONFERENCE";
+            case MERGE -> "MERGE";
             case STACK_EVENT -> "STACK_EVENT";
             default -> "UNKNOWN(" + what + ")";
         };

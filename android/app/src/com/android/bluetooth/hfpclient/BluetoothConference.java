@@ -67,7 +67,11 @@ class BluetoothConference extends Conference {
     @Override
     public void onMerge(Connection connection) {
         Log.d(TAG, "onMerge " + connection);
-        addConnection(connection);
+        DirectCall call = ((BluetoothConnection) connection).getCall();
+        if (call == null) {
+            return;
+        }
+        mServiceInterface.merge(mDevice, call);
     }
 
     @Override
@@ -98,17 +102,5 @@ class BluetoothConference extends Conference {
     public void onPlayDtmfTone(char c) {
         Log.d(TAG, "onPlayDtmfTone " + c);
         mServiceInterface.sendDTMF(mDevice, (byte) c);
-    }
-
-    @Override
-    public void onConnectionAdded(Connection connection) {
-        Log.d(TAG, "onConnectionAdded " + connection);
-        if (connection.getState() == Connection.STATE_HOLDING
-                && getState() == Connection.STATE_ACTIVE) {
-            connection.onAnswer();
-        } else if (connection.getState() == Connection.STATE_ACTIVE
-                && getState() == Connection.STATE_HOLDING) {
-            mServiceInterface.acceptCall(mDevice, HeadsetClientServiceInterface.CALL_ACCEPT_NONE);
-        }
     }
 }
