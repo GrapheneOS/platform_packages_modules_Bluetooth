@@ -13,20 +13,23 @@
 # limitations under the License.
 
 import threading
+import time
+from typing import Any, Iterator, Optional
+
+import grpc
 
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
+from mmi2grpc._rootcanal import Dongle, RootCanal
 from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM, DataTypes
+from pandora.host_pb2 import PUBLIC, RANDOM, Connection, AdvertiseResponse
 from pandora.security_grpc import Security, SecurityStorage
 from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
 from pandora.gatt_grpc import GATT
 from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest, AUDIO_SOURCE_VOICE_COMMUNICATION, \
     AUDIO_USAGE_NOTIFICATION_RINGTONE, GROUP_STREAM_STATUS_STREAMING, LE_AUDIO_CONNECTION_POLICY_FORBIDDEN
 from pandora.le_audio_grpc import LeAudio
-import time
 
 ASCS_UUID16 = "184E"
 AUDIO_SIGNAL_AMPLITUDE = 0.8
@@ -35,32 +38,33 @@ AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 class BAPProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.advertise = None
-        self.security_storage = SecurityStorage(channel)
-        self.rootcanal = rootcanal
-        self.gatt = GATT(channel)
-        self.host = Host(channel)
-        self.le_audio = LeAudio(channel)
-        self.security = Security(channel)
-        self.pairing_events = self.security.OnPairing()
-        self.discovered_services = None
-        self.connection = None
+        self.advertise: Optional[Iterator[AdvertiseResponse]] = None
+        self.security_storage: SecurityStorage = SecurityStorage(channel)
+        self.rootcanal: RootCanal = rootcanal
+        self.gatt: GATT = GATT(channel)
+        self.host: Host = Host(channel)
+        self.le_audio: LeAudio = LeAudio(channel)
+        self.security: Security = Security(channel)
+        self.pairing_events: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.connection: Optional[Connection] = None
+        self.capture_stream: Stream[LeAudioCaptureAudioResponse] = None
 
-        def convert_frame(data):
+        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)
 
-        self.audio = AudioSignal(
+        self.audio: AudioSignal = AudioSignal(
             lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
             AUDIO_SIGNAL_AMPLITUDE, AUDIO_SIGNAL_SAMPLING_RATE)
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
 
     @assert_description
-    def _mmi_20100(self, test, pts_addr: bytes, **kwargs):
+    def _mmi_20100(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -72,14 +76,14 @@ class BAPProxy(ProfileProxy):
         self.security_storage.DeleteBond(public=pts_addr)
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
@@ -96,7 +100,7 @@ class BAPProxy(ProfileProxy):
             f"Passkey {passkey} not matched with any pairing event for {pts_addr}.")
 
     @match_description
-    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs):
+    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs: Any) -> str:
         """
         Please write to Client Characteristic Configuration Descriptor
         of (?P<characteristic_name>(ASE Control Point|Sink Audio Stream Endpoint|Active Preset Index|Broadcast Receive State|Sink Audio Locations))
@@ -106,7 +110,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20001(self, **kwargs):
+    def _mmi_20001(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into a connectable mode.
 
@@ -122,7 +126,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20103(self, test: str, **kwargs):
+    def _mmi_20103(self, test: str, **kwargs: Any) -> str:
         """
         Please take action to discover the (Sink PAC|Sink Audio Locations|Source PAC|
         |Source Audio Locations|Available Audio Contexts|Supported Audio Contexts|
@@ -140,22 +144,22 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs):
+    def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs: Any) -> str:
         """
         Please send Read Request to read (?P<characteristic_name>.*) characteristic with handle = (?P<handle>\S*).
         """
 
-        handle = int(handle, base=16)
+        handle_int = int(handle, base=16)
 
         self.gatt.ReadCharacteristicFromHandle(
             connection=self.connection,
-            handle=handle,
+            handle=handle_int,
         )
 
         return "OK"
 
     @assert_description
-    def _mmi_20145(self, **kwargs):
+    def _mmi_20145(self, **kwargs: Any) -> str:
         """
         Please click Yes if IUT support Write Request, otherwise click No.
         """
@@ -163,7 +167,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20110(self, handle: str, **kwargs):
+    def _mmi_20110(self, handle: str, **kwargs: Any) -> str:
         """
         Please send write request to handle 0x(?P<handle>[0-9A-Fa-f]{4}) with following value.
         Any
@@ -177,7 +181,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20206(self, body: str, **kwargs):
+    def _mmi_20206(self, body: str, **kwargs: Any) -> str:
         """
         Please verify that for each supported characteristic, attribute
         handle/UUID pair\(s\) is returned to the (.*)\.(?P<body>.*)
@@ -186,7 +190,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_ADV(self, **kwargs):
+    def MMI_IUT_CONFIRM_ADV(self, **kwargs: Any) -> str:
         """
         Please scan for Advertising Packets and Press OK to confirm receiving
         the ASCS UUID and Available Audio Contexts.
@@ -221,8 +225,10 @@ class BAPProxy(ProfileProxy):
         finally:
             scan_stream.cancel()
 
+        raise AssertionError("Failed to find expected advertisement before scanning ended.")
+
     @assert_description
-    def _mmi_20144(self, **kwargs):
+    def _mmi_20144(self, **kwargs: Any) -> str:
         """
         Please click Yes if IUT support Write Command(without response),
         otherwise click No.
@@ -231,7 +237,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20121(self, handle: str, **kwargs):
+    def _mmi_20121(self, handle: str, **kwargs: Any) -> str:
         """
         Please write value with write command \(without response\) to handle
         0x(?P<handle>[0-9A-Fa-f]{4}) with following value. Any attribute value
@@ -243,7 +249,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_20115(self, **kwargs):
+    def _mmi_20115(self, **kwargs: Any) -> str:
         """
         Please initiate a GATT disconnection to the PTS.
 
@@ -261,7 +267,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_CONFIRM_BASE(self, **kwargs):
+    def MMI_IUT_CONFIRM_BASE(self, **kwargs: Any) -> str:
         """
         Please confirm received BASE entry Basic Audio Announcements:
         Length: [39 (0x27)]
@@ -325,7 +331,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_READY_TO_RECEIVE_NOTIFICATION(self, **kwargs):
+    def MMI_IUT_READY_TO_RECEIVE_NOTIFICATION(self, **kwargs: Any) -> str:
         """
         When IUT is ready to receive notification. Please click OK.
         """
@@ -334,13 +340,14 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def MMI_BAP_CONFIGURE_ASE_TO_QOS_CONFIGURED_STATE_LC3_SETTING(self, lc3_config: str,
-                                                                  ase_role: str, **kwargs):
+                                                                  ase_role: str,
+                                                                  **kwargs: Any) -> str:
         """
         Please configure ASE state to QoS Configured with (?P<lc3_config>\d+(?:_\d+)*) in (?P<ase_role>SINK|SOURCE)
         direction.
         """
 
-        def start_capture():
+        def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
         self.log(f"ASE role: {ase_role}")
@@ -360,14 +367,15 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def MMI_BAP_CONFIGURE_ASE_TO_CODEC_CONFIGURED_STATE_CODEC_PARAM(self, ase_role: str,
-                                                                    frequency: int,
-                                                                    frame_duration: int, **kwargs):
+                                                                    frequency: str,
+                                                                    frame_duration: str,
+                                                                    **kwargs: Any) -> str:
         """
         Please configure ASE state to CODEC configured with (?P<ase_role>SINK|SOURCE) ASE, Freq: (?P<frequency>\d+(?:\.\d+)?)
         KHz, Frame Duration: (?P<frame_duration>\d+(?:\.\d+)?) ms
         """
 
-        def start_capture():
+        def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
         self.log(f"ASE role: {ase_role}")
@@ -385,15 +393,15 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def MMI_BAP_IUT_WRITE_CONFIG_CODEC_STREAMING_STATE(self, num_ases: int, ase_role: str,
-                                                       **kwargs):
+    def MMI_BAP_IUT_WRITE_CONFIG_CODEC_STREAMING_STATE(self, num_ases: str, ase_role: str,
+                                                       **kwargs: Any) -> str:
         """
         Please configure (?P<num_ases>\d) (?P<ase_role>SINK|SOURCE) ASE with Config Setting: IXIT.
         After that,
         configure to streaming state.
         """
 
-        def start_capture():
+        def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
         self.log(f"ASE role: {ase_role}")
@@ -412,17 +420,18 @@ class BAPProxy(ProfileProxy):
 
     @match_description
     def MMI_BAP_IUT_WRITE_CONFIG_CODEC_BIDIRECTION_STREAMING_STATE(self, test: str,
-                                                                   num_sink_ases: int,
-                                                                   num_source_ases: int, **kwargs):
+                                                                   num_sink_ases: str,
+                                                                   num_source_ases: str,
+                                                                   **kwargs: Any) -> str:
         """
         Please configure (?P<num_sink_ases>\d) SINK and (?P<num_source_ases>\d) SOURCE ASE with Config Setting: IXIT.
         After that, configure both ASEes to streaming state.
         """
 
-        def start_playback():
+        def start_playback() -> None:
             self.audio.start()
 
-        def start_capture():
+        def start_capture() -> None:
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
 
         capture_thread = threading.Thread(target=start_capture)
@@ -448,7 +457,7 @@ class BAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def MMI_IUT_VERIFY_AUDIO_STREAM_DATA(self, **kwargs):
+    def MMI_IUT_VERIFY_AUDIO_STREAM_DATA(self, **kwargs: Any) -> str:
         """
         After processed audio stream data, please click OK.
         """
