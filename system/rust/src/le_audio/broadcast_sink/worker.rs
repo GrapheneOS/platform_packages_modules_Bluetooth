@@ -19,7 +19,7 @@
 use log::{error, info};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc as std_mpsc};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
 
@@ -41,27 +41,27 @@ pub enum WorkerMessage {
     CreatePaSync {
         broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
-        responder: std::sync::mpsc::Sender<Result<()>>,
+        responder: std_mpsc::Sender<Result<()>>,
     },
     TerminatePaSync {
         broadcast_id: lea_types::BroadcastId,
-        responder: std::sync::mpsc::Sender<Result<()>>,
+        responder: std_mpsc::Sender<Result<()>>,
     },
     JoinSource {
         broadcast_id: lea_types::BroadcastId,
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<Result<()>>,
+        responder: std_mpsc::Sender<Result<()>>,
     },
     LeaveSource {
         broadcast_id: lea_types::BroadcastId,
-        responder: std::sync::mpsc::Sender<Result<()>>,
+        responder: std_mpsc::Sender<Result<()>>,
     },
     UpdateSource {
         broadcast_id: lea_types::BroadcastId,
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<Result<()>>,
+        responder: std_mpsc::Sender<Result<()>>,
     },
     Cleanup,
 }
@@ -389,7 +389,7 @@ mod test {
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
 
-        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+        let (response_sender, response_receiver) = std_mpsc::channel();
 
         worker
             .handle_worker_message(WorkerMessage::TerminatePaSync {
@@ -417,7 +417,7 @@ mod test {
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
 
-        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+        let (response_sender, response_receiver) = std_mpsc::channel();
 
         worker
             .handle_worker_message(WorkerMessage::JoinSource {
@@ -447,7 +447,7 @@ mod test {
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
 
-        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+        let (response_sender, response_receiver) = std_mpsc::channel();
 
         worker
             .handle_worker_message(WorkerMessage::LeaveSource {
@@ -475,7 +475,7 @@ mod test {
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
 
-        let (response_sender, response_receiver) = std::sync::mpsc::channel();
+        let (response_sender, response_receiver) = std_mpsc::channel();
 
         worker
             .handle_worker_message(WorkerMessage::UpdateSource {
@@ -505,7 +505,7 @@ mod test {
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
 
-        let (response_sender, _response_receiver) = std::sync::mpsc::channel();
+        let (response_sender, _response_receiver) = std_mpsc::channel();
 
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
@@ -516,7 +516,7 @@ mod test {
             .await;
 
         // Verify that a subsequent message for the same ID no longer returns UnknownBroadcastId
-        let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
+        let (response_sender2, response_receiver2) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::TerminatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -561,7 +561,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        let (resp_sender, _resp_receiver) = std_mpsc::channel();
 
         // Act
         for _ in 0..3 {
@@ -592,7 +592,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        let (resp_sender, _resp_receiver) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -602,7 +602,7 @@ mod test {
             .await;
 
         // Act
-        let (response_sender2, response_receiver2) = std::sync::mpsc::channel();
+        let (response_sender2, response_receiver2) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::TerminatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -630,7 +630,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        let (resp_sender, _resp_receiver) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -640,7 +640,7 @@ mod test {
             .await;
 
         // Act
-        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        let (resp_sender2, resp_receiver2) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::JoinSource {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -669,7 +669,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        let (resp_sender, _resp_receiver) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -679,7 +679,7 @@ mod test {
             .await;
 
         // Act
-        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        let (resp_sender2, resp_receiver2) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::LeaveSource {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -706,7 +706,7 @@ mod test {
             Arc::new(MockIsoManager::default()),
             Arc::new(MockPeriodicAdvertisingSyncManager::default()),
         );
-        let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
+        let (resp_sender, _resp_receiver) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
                 broadcast_id: TEST_BROADCAST_ID,
@@ -716,7 +716,7 @@ mod test {
             .await;
 
         // Act
-        let (resp_sender2, resp_receiver2) = std::sync::mpsc::channel();
+        let (resp_sender2, resp_receiver2) = std_mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::UpdateSource {
                 broadcast_id: TEST_BROADCAST_ID,

@@ -21,7 +21,7 @@ use log::{error, info, warn};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc as std_mpsc};
 use std::time::Duration;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::AbortHandle;
@@ -54,10 +54,10 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     CreatePaSync {
         broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     },
     TerminatePaSync {
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     },
     PaSyncEstablished(Arc<PaSyncData<Backend>>),
     PaSyncFailed,
@@ -66,15 +66,15 @@ pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     JoinSource {
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     },
     LeaveSource {
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     },
     UpdateSource {
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     },
     JoinSourceComplete(Box<BigSyncData<Backend>>),
     JoinSourceFailed,
@@ -403,7 +403,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         &mut self,
         broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         if !matches!(self.pa_sync_state, PaSyncState::Idle) {
             warn!(
@@ -433,10 +433,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let _ = responder.send(Ok(()));
     }
 
-    async fn on_terminate_pa_sync(
-        &mut self,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
-    ) {
+    async fn on_terminate_pa_sync(&mut self, responder: std_mpsc::Sender<BroadcastSinkResult<()>>) {
         if matches!(self.pa_sync_state, PaSyncState::Idle) {
             let _ = responder.send(Err(BroadcastSinkError::InvalidState));
             return;
@@ -636,7 +633,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         &mut self,
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         if !matches!(self.big_sync_state, BigSyncState::Idle) {
             warn!(
@@ -698,10 +695,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let _ = responder.send(Ok(()));
     }
 
-    async fn on_leave_source(
-        &mut self,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
-    ) {
+    async fn on_leave_source(&mut self, responder: std_mpsc::Sender<BroadcastSinkResult<()>>) {
         let BigSyncState::Synced(big_sync_data, _) = &self.big_sync_state else {
             warn!(
                 "{self}: LeaveSource ignored, state mismatch (current BIG state: {:?})",
@@ -742,7 +736,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         &mut self,
         bis_index_mask: lea_types::BisIndexMask,
         broadcast_code: Option<lea_types::BroadcastCode>,
-        responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
+        responder: std_mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
         let BigSyncState::Synced(last_big_sync_data, _) = &self.big_sync_state else {
             warn!(
