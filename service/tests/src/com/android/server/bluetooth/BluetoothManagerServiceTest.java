@@ -48,6 +48,7 @@ import static org.mockito.Mockito.ignoreStubs;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
@@ -874,6 +875,31 @@ public class BluetoothManagerServiceTest {
         // A third user switch arrives before the first one is processed.
         UserHandle anotherUser = mock(UserHandle.class);
         mManagerService.onUserSwitching(anotherUser);
+
+        transition_onToOff(btCallback);
+
+        mCurrentUser = anotherUser;
+
+        transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        endTest();
+    }
+
+    @Test
+    public void userSwitch_fastSwitch_doesNotCrashOnSharingRestrictionStop() throws Exception {
+        mManagerService.enable(0, "userSwitch_fastSwitch_doesNotCrashOnSharingRestrictionStop");
+        IBluetoothCallback btCallback = transition_offToOn();
+        assertThat(mManagerService.getState()).isEqualTo(State.ON);
+
+        // First switch: initiates shutdown and stops the SharingRestriction.
+        mManagerService.onUserSwitching(OTHER_USER);
+
+        // Second switch (fast switch) arrives before the first one is processed.
+        UserHandle anotherUser = mock(UserHandle.class);
+        mManagerService.onUserSwitching(anotherUser);
+
+        verify(mContext, times(1)).unregisterReceiver(any());
 
         transition_onToOff(btCallback);
 

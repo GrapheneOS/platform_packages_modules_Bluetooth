@@ -1080,7 +1080,10 @@ public class BluetoothManagerService {
             Log.d(TAG, "handleSwitchUser: stopping AutoOn for " + mUser);
         }
 
-        mSharingRestriction.stop();
+        if (mSharingRestriction != null) {
+            mSharingRestriction.stop();
+            mSharingRestriction = null;
+        }
 
         if (mState.oneOf(State.OFF)) {
             executeUserSwitch(nextUser);
