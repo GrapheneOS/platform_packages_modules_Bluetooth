@@ -557,3 +557,10 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "leaudio_auracast_live_mic_feature"
+    namespace: "bluetooth"
+    description: "LE Audio Auracast live mic feature"
+    bug: "512326491"
+}
