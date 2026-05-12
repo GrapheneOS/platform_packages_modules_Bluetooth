@@ -424,6 +424,7 @@ class AppScanStats(
                     "${totalActiveTime.milliseconds.toElapsedString()} (${totalActiveTime}ms)",
                     "${totalSuspendTime.milliseconds.toElapsedString()} (${totalSuspendTime}ms)",
                     "${totalScanTime.milliseconds.toElapsedString()} (${totalScanTime}ms)",
+                    "$score",
                 )
             )
         val scansTable =
@@ -435,6 +436,7 @@ class AppScanStats(
                         Column("ACTIVE") { it[2] },
                         Column("SUSPEND") { it[3] },
                         Column("TOTAL") { it[4] },
+                        Column("WEIGHTED_TOTAL_COST") { it[5] },
                     )
             )
         appendLine(scansTable.indent("    "))
@@ -472,10 +474,6 @@ class AppScanStats(
                 rowHeader = { it.first },
             )
         appendLine(scansPerModeTable.indent("    "))
-
-        appendLine(
-            "  Score                                                                      : $score"
-        )
 
         appendLine("  Number of results:")
         val resultsTable =
