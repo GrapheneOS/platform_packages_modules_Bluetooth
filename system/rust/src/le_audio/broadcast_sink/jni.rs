@@ -18,7 +18,7 @@ use jni::errors::{Result, ThrowRuntimeExAndDefault};
 use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
 use jni::sys::{jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
-use log::{error, info};
+use log::{error, info, warn};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, mpsc};
@@ -279,13 +279,16 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
-        let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
-            let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
-            array.copy_from_slice(&code_vec);
-            Some(lea_types::BroadcastCode::from(array))
-        } else {
-            None
-        };
+        let code = lea_types::BroadcastCode::from_padded(&code_vec);
+        if code.is_none() && !code_vec.is_empty() {
+            warn!(
+                "syncSourceStreamNative: broadcast_code length {} is invalid \
+                 (expected {} to {} bytes), setting to None",
+                code_vec.len(),
+                lea_types::MIN_BROADCAST_CODE_LENGTH,
+                lea_types::BROADCAST_CODE_LENGTH
+            );
+        }
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()
@@ -319,13 +322,16 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
         };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
-        let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
-            let mut array = [0u8; lea_types::BROADCAST_CODE_LENGTH];
-            array.copy_from_slice(&code_vec);
-            Some(lea_types::BroadcastCode::from(array))
-        } else {
-            None
-        };
+        let code = lea_types::BroadcastCode::from_padded(&code_vec);
+        if code.is_none() && !code_vec.is_empty() {
+            warn!(
+                "updateSourceSettingsNative: broadcast_code length {} is invalid \
+                 (expected {} to {} bytes), setting to None",
+                code_vec.len(),
+                lea_types::MIN_BROADCAST_CODE_LENGTH,
+                lea_types::BROADCAST_CODE_LENGTH
+            );
+        }
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()

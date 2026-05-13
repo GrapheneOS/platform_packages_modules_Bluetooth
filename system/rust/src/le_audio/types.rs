@@ -1722,6 +1722,9 @@ pub struct BroadcastId(u32);
 /// The length of a Bluetooth broadcast code in bytes.
 pub const BROADCAST_CODE_LENGTH: usize = 16;
 
+/// The minimum length of a Bluetooth broadcast code input before padding.
+pub const MIN_BROADCAST_CODE_LENGTH: usize = 4;
+
 /// Represents a 16-byte Bluetooth broadcast code.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(transparent)]
@@ -1736,6 +1739,20 @@ impl From<[u8; BROADCAST_CODE_LENGTH]> for BroadcastCode {
 impl From<BroadcastCode> for [u8; BROADCAST_CODE_LENGTH] {
     fn from(val: BroadcastCode) -> [u8; BROADCAST_CODE_LENGTH] {
         val.0
+    }
+}
+
+impl BroadcastCode {
+    /// Creates a BroadcastCode from a slice, padding with zeros if shorter than 16 bytes.
+    /// Returns None if length is less than MIN_BROADCAST_CODE_LENGTH or greater than BROADCAST_CODE_LENGTH.
+    pub fn from_padded(data: &[u8]) -> Option<Self> {
+        if data.len() >= MIN_BROADCAST_CODE_LENGTH && data.len() <= BROADCAST_CODE_LENGTH {
+            let mut array = [0u8; BROADCAST_CODE_LENGTH];
+            array[..data.len()].copy_from_slice(data);
+            Some(Self(array))
+        } else {
+            None
+        }
     }
 }
 
@@ -2099,6 +2116,76 @@ unsafe impl cxx::ExternType for DsaMode {
 mod test {
     use super::*;
     use googletest::prelude::*;
+
+    #[googletest::test]
+    fn from_padded_with_valid_short_code_pads_with_zeros() {
+        // Verify that a short code (>= 4 bytes) is padded with zeros to 16 bytes.
+
+        // Arrange
+        let input_code = b"1234";
+        let mut expected_code = [0u8; BROADCAST_CODE_LENGTH];
+        expected_code[..input_code.len()].copy_from_slice(input_code);
+
+        // Act
+        let result = BroadcastCode::from_padded(input_code);
+        // Assert
+        expect_that!(
+            matches!(result, Some(BroadcastCode(code)) if code == expected_code),
+            eq(true)
+        );
+    }
+
+    #[googletest::test]
+    fn from_padded_with_exact_length_code_returns_unmodified() {
+        // Verify that a 16-byte code is accepted without modification.
+
+        // Arrange
+        let input_code = b"1234567890123456";
+
+        // Act
+        let result = BroadcastCode::from_padded(input_code);
+        // Assert
+        expect_that!(matches!(result, Some(BroadcastCode(code)) if code == *input_code), eq(true));
+    }
+
+    #[googletest::test]
+    fn from_padded_with_too_short_code_returns_none() {
+        // Verify that a code shorter than 4 bytes is rejected.
+
+        // Arrange
+        let input_code = b"123";
+
+        // Act
+        let result = BroadcastCode::from_padded(input_code);
+        // Assert
+        expect_that!(result, none());
+    }
+
+    #[googletest::test]
+    fn from_padded_with_too_long_code_returns_none() {
+        // Verify that a code longer than 16 bytes is rejected.
+
+        // Arrange
+        let input_code = b"12345678901234567";
+
+        // Act
+        let result = BroadcastCode::from_padded(input_code);
+        // Assert
+        expect_that!(result, none());
+    }
+
+    #[googletest::test]
+    fn from_padded_with_empty_code_returns_none() {
+        // Verify that an empty code is rejected.
+
+        // Arrange
+        let input_code = b"";
+
+        // Act
+        let result = BroadcastCode::from_padded(input_code);
+        // Assert
+        expect_that!(result, none());
+    }
 
     #[derive(Debug, PartialEq, Eq, Clone)]
     struct TestLtv(u8);
