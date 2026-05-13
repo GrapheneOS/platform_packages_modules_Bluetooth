@@ -230,6 +230,8 @@ where
     mode: StreamMode,
     /// Indicates if the stream is currently streaming data.
     is_streaming: bool,
+    /// Indicates if the Audio HAL client has been started.
+    is_hal_started: bool,
 }
 
 impl<T> StreamHandler<T>
@@ -266,6 +268,7 @@ where
             params: None,
             mode,
             is_streaming: false,
+            is_hal_started: false,
         }
     }
 
@@ -289,6 +292,7 @@ where
             params: None,
             mode,
             is_streaming: false,
+            is_hal_started: false,
         }
     }
 
@@ -464,7 +468,8 @@ where
                     .fold(0, |acc, samples| acc + samples.get(i).map(|&v| v as i32).unwrap_or(0));
                 output[i] = (sum / num_handles as i32) as i16;
             } else {
-                // TODO: b/483518040 - Map ISO handles based on Audio Location LTV instead of handle order.
+                // TODO: b/483518040 - Map ISO handles based on Audio Location LTV instead of
+                // handle order.
                 for (chan_idx, samples) in handle_to_samples_map.values().enumerate() {
                     let out_idx = i * pcm_channels as usize + chan_idx;
                     if out_idx < output.len() {
@@ -501,7 +506,8 @@ where
                 }
             };
 
-            // TODO: b/483518040 - Support blocks_per_sdu > 1 by concatenating multiple encoded frames.
+            // TODO: b/483518040 - Support blocks_per_sdu > 1 by concatenating multiple encoded
+            // frames.
             for (chan_idx, (&conn_handle, encoder)) in encoders.iter_mut().enumerate() {
                 let Some(frame_pcm) = scratch_buffers.get_mut(&conn_handle) else {
                     continue;
@@ -515,7 +521,8 @@ where
                         frame_pcm[end..].fill(0);
                     }
                 } else if chan_idx < pcm_channels as usize {
-                    // TODO: b/483518040 - Map ISO handles to specific Audio Locations properly based on LTV.
+                    // TODO: b/483518040 - Map ISO handles to specific Audio Locations properly
+                    // based on LTV.
                     for (i, pcm_sample) in frame_pcm.iter_mut().enumerate().take(samples_per_frame)
                     {
                         let sample_idx = i * pcm_channels as usize + chan_idx;
@@ -537,17 +544,20 @@ where
 
     fn stop_streaming(&mut self) {
         self.is_streaming = false;
-        match &mut self.mode {
-            StreamMode::Sink { client, mixing_cache, .. } => {
-                client.stop();
-                mixing_cache.clear();
+        if self.is_hal_started {
+            match &mut self.mode {
+                StreamMode::Sink { client, mixing_cache, .. } => {
+                    client.stop();
+                    mixing_cache.clear();
+                }
+                StreamMode::OffloadSink { client } => {
+                    client.stop();
+                }
+                StreamMode::Source { client, .. } | StreamMode::OffloadSource { client } => {
+                    client.stop();
+                }
             }
-            StreamMode::OffloadSink { client } => {
-                client.stop();
-            }
-            StreamMode::Source { client, .. } | StreamMode::OffloadSource { client } => {
-                client.stop();
-            }
+            self.is_hal_started = false;
         }
     }
 }
@@ -568,12 +578,28 @@ pub async fn run_data_path_task<T>(
     match &mut handler.mode {
         StreamMode::Sink { client, .. } | StreamMode::OffloadSink { client } => {
             if let Some(params) = &handler.params {
-                let _ = client.start(params.codec_config.clone(), None, callbacks);
+                match client.start(params.codec_config.clone(), None, callbacks) {
+                    Ok(_) => {
+                        info!("HAL client started successfully");
+                        handler.is_hal_started = true;
+                    }
+                    Err(error) => {
+                        error!("Failed to start HAL client: {:?}", error);
+                    }
+                }
             }
         }
         StreamMode::Source { client, .. } | StreamMode::OffloadSource { client } => {
             if let Some(params) = &handler.params {
-                let _ = client.start(params.codec_config.clone(), None, callbacks);
+                match client.start(params.codec_config.clone(), None, callbacks) {
+                    Ok(_) => {
+                        info!("HAL client started successfully");
+                        handler.is_hal_started = true;
+                    }
+                    Err(error) => {
+                        error!("Failed to start HAL client: {:?}", error);
+                    }
+                }
             }
         }
     }
@@ -1017,5 +1043,40 @@ mod test {
 
         expect_that!(data_map.get(&TEST_ISO_CONN_HANDLE_10).map(|data| data[0]), some(eq(0xDD)));
         expect_that!(data_map.get(&TEST_ISO_CONN_HANDLE_11).map(|data| data[0]), some(eq(0xEE)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn stop_streaming_does_not_call_hal_stop_if_not_started() {
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(0);
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+        );
+
+        handler.stop_streaming();
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn stop_streaming_calls_hal_stop_if_started() {
+        let mut mock_hal_client = MockSinkAudioHalClient::new();
+        mock_hal_client.expect_stop().times(1).returning(|| ());
+
+        let mut handler = StreamHandler::<MockCis>::new_sink(
+            Box::new(mock_hal_client),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            false,
+        );
+
+        handler.is_hal_started = true;
+        handler.stop_streaming();
+
+        expect_that!(handler.is_hal_started, is_false());
     }
 }
