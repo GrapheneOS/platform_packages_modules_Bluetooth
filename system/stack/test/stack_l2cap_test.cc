@@ -110,6 +110,52 @@ TEST_F(StackL2capTest, l2cble_process_data_length_change_event) {
   l2cb.lcb_pool[0].in_use = false;
 }
 
+TEST_F(StackL2capTest, l2cble_process_conn_update_evt_success) {
+  uint16_t handle = 0x1234;
+  l2cb.lcb_pool[0].in_use = true;
+  l2cu_set_lcb_handle(l2cb.lcb_pool[0], handle);
+  l2cb.lcb_pool[0].transport = BT_TRANSPORT_LE;
+
+  l2cb.lcb_pool[0].SetConnInterval(0x0010);
+  l2cb.lcb_pool[0].SetPeriphLatency(0x0000);
+  l2cb.lcb_pool[0].SetSupervisionTimeout(0x0050);
+  l2cb.lcb_pool[0].SetSubrateFactor(4);
+  l2cb.lcb_pool[0].SetContNumber(5);
+  l2cb.lcb_pool[0].conn_update_mask = L2C_BLE_UPDATE_PENDING;
+
+  l2cble_process_conn_update_evt(handle, HCI_SUCCESS, 0x0020, 0x0002, 0x0100);
+
+  ASSERT_EQ(0x0020, l2cb.lcb_pool[0].ConnInterval());
+  ASSERT_EQ(0x0002, l2cb.lcb_pool[0].PeriphLatency());
+  ASSERT_EQ(0x0100, l2cb.lcb_pool[0].SupervisionTimeout());
+  ASSERT_EQ(1, l2cb.lcb_pool[0].SubrateFactor());
+  ASSERT_EQ(0, l2cb.lcb_pool[0].ContNumber());
+  ASSERT_EQ(0, l2cb.lcb_pool[0].conn_update_mask & L2C_BLE_UPDATE_PENDING);
+}
+
+TEST_F(StackL2capTest, l2cble_process_conn_update_evt_failure) {
+  uint16_t handle = 0x1234;
+  l2cb.lcb_pool[0].in_use = true;
+  l2cu_set_lcb_handle(l2cb.lcb_pool[0], handle);
+  l2cb.lcb_pool[0].transport = BT_TRANSPORT_LE;
+
+  l2cb.lcb_pool[0].SetConnInterval(0x0010);
+  l2cb.lcb_pool[0].SetPeriphLatency(0x0000);
+  l2cb.lcb_pool[0].SetSupervisionTimeout(0x0050);
+  l2cb.lcb_pool[0].SetSubrateFactor(4);
+  l2cb.lcb_pool[0].SetContNumber(5);
+  l2cb.lcb_pool[0].conn_update_mask = L2C_BLE_UPDATE_PENDING;
+
+  l2cble_process_conn_update_evt(handle, 0x12 /* some error status */, 0x0020, 0x0002, 0x0100);
+
+  ASSERT_EQ(0x0010, l2cb.lcb_pool[0].ConnInterval());
+  ASSERT_EQ(0x0000, l2cb.lcb_pool[0].PeriphLatency());
+  ASSERT_EQ(0x0050, l2cb.lcb_pool[0].SupervisionTimeout());
+  ASSERT_EQ(4, l2cb.lcb_pool[0].SubrateFactor());
+  ASSERT_EQ(5, l2cb.lcb_pool[0].ContNumber());
+  ASSERT_EQ(0, l2cb.lcb_pool[0].conn_update_mask & L2C_BLE_UPDATE_PENDING);
+}
+
 class StackL2capChannelTest : public StackL2capTest {
 protected:
   void SetUp() override { StackL2capTest::SetUp(); }
