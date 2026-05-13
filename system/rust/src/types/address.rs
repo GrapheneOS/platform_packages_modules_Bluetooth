@@ -61,6 +61,17 @@ impl Address {
         ]
     }
 
+    /// Creates an Address from the integer representation.
+    /// The input value is truncated to 48 bits.
+    pub const fn from_u64(value: u64) -> Self {
+        Self { value: value & 0xffffffffffffu64 }
+    }
+
+    /// Returns the integer representation of the address.
+    pub const fn to_u64(&self) -> u64 {
+        self.value
+    }
+
     /// Returns the full, non-anonymized address string (e.g., "AA:BB:CC:DD:EE:FF").
     /// Use this for JNI or internal system calls where the real address is required.
     pub fn to_full_string(&self) -> String {
