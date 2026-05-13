@@ -79,6 +79,7 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Binder;
@@ -402,6 +403,9 @@ public class BassClientServiceTest {
 
         BassObjectsFactory.setInstanceForTesting(mObjectsFactory);
 
+        Context applicationContext = ApplicationProvider.getApplicationContext();
+        doReturn(applicationContext).when(mAdapterService).getApplicationContext();
+        doReturn(applicationContext.getFilesDir()).when(mAdapterService).getFilesDir();
         doReturn(mAdapterService).when(mAdapterService).getBaseContext();
         doReturn(new ParcelUuid[] {BluetoothUuid.BASS})
                 .when(mAdapterService)

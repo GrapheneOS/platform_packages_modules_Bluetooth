@@ -30,11 +30,24 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+
+private val Context.auracastDataStore: DataStore<Preferences> by
+    preferencesDataStore(name = "AuracastDiscoveryManagerPrefs")
 
 /**
  * Manages discovery of Auracast sources based on system events and broadcasts findings.
@@ -49,13 +62,18 @@ constructor(
     private val context: Context,
     private val bassClientService: BassClientService,
     looper: Looper? = null,
+    private val dataStore: DataStore<Preferences> = context.auracastDataStore,
+    private val scope: CoroutineScope? = null,
 ) {
     private var isStarted = false
     private var isScanRequested = false
-    private var dismissCount = 0
     private val cachedMetadata = HashMap<Int, BluetoothLeBroadcastMetadata>()
     private val handler = Handler(looper ?: Looper.getMainLooper())
     private var notificationRunnable: Runnable? = null
+    private var notificationRepeatTime: Long = 0
+
+    private val blocklistedBroadcastNames = LinkedHashSet<String>()
+    private val ioScope = scope ?: CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val actionReceiver: BroadcastReceiver =
         object : BroadcastReceiver() {
@@ -87,7 +105,7 @@ constructor(
                         stopScan()
                         val launchIntent =
                             Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                                `package` = SETTINGS_PACKAGE
+                                setPackage(SETTINGS_PACKAGE)
                                 addFlags(
                                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 )
@@ -100,7 +118,7 @@ constructor(
                         stopScan()
                         val launchIntent =
                             Intent(ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS).apply {
-                                `package` = SETTINGS_PACKAGE
+                                setPackage(SETTINGS_PACKAGE)
                                 addFlags(
                                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 )
@@ -112,10 +130,34 @@ constructor(
                         }
                     }
                     ACTION_NOTIFICATION_DISMISSED -> {
-                        dismissCount++
-                        Log.d(TAG, "Notification dismissed. Total dismissCount: $dismissCount")
-                        cachedMetadata.clear()
-                        stopScan()
+                        Log.d(TAG, "Notification dismissed.")
+                        notificationRepeatTime =
+                            android.os.SystemClock.elapsedRealtime() +
+                                NOTIFICATION_REPEAT_DELAY.inWholeMilliseconds
+
+                        val dismissedStreamNames =
+                            intent.getStringArrayExtra(EXTRA_DISMISSED_STREAM_NAMES) ?: return
+
+                        for (name in dismissedStreamNames) {
+                            blocklistedBroadcastNames.remove(name)
+                            if (blocklistedBroadcastNames.size >= MAX_BLOCKLIST_SIZE) {
+                                val oldest = blocklistedBroadcastNames.iterator().next()
+                                blocklistedBroadcastNames.remove(oldest)
+                                Log.d(TAG, "Evicted oldest stream from blocklist: $oldest")
+                            }
+                            blocklistedBroadcastNames.add(name)
+                            Log.d(TAG, "Blocklisted stream: $name")
+                        }
+
+                        val blocklistCopy = blocklistedBroadcastNames.toList()
+                        ioScope.launch {
+                            val blocklistStr = org.json.JSONArray(blocklistCopy).toString()
+                            dataStore.edit { preferences ->
+                                preferences[KEY_BLOCKLIST_PREF] = blocklistStr
+                            }
+                        }
+                        // We do not stop scan or clear metadata on dismissal to allow discovering
+                        // new sources while the repeat delay is active.
                     }
                 }
             }
@@ -126,11 +168,12 @@ constructor(
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     Intent.ACTION_USER_PRESENT -> {
-                        if (dismissCount >= MAX_NOTIFICATION_DISMISS_COUNT) {
+                        // Power optimization: Skip starting a scan if the repeat delay is still
+                        // active, as we won't notify the user anyway.
+                        if (android.os.SystemClock.elapsedRealtime() < notificationRepeatTime) {
                             Log.d(
                                 TAG,
-                                "User unlocked screen, but scan suppressed because " +
-                                    "dismissCount has reached max: $dismissCount",
+                                "User unlocked screen, but scan suppressed due to repeat delay.",
                             )
                             return
                         }
@@ -250,6 +293,27 @@ constructor(
         if (isStarted) {
             return
         }
+        ioScope.launch {
+            dataStore.data.firstOrNull()?.get(KEY_BLOCKLIST_PREF)?.let { savedBlocklistStr ->
+                if (savedBlocklistStr.isNotEmpty()) {
+                    try {
+                        val jsonArray = org.json.JSONArray(savedBlocklistStr)
+                        val loadedList = mutableListOf<String>()
+                        for (i in 0 until jsonArray.length()) {
+                            loadedList.add(jsonArray.getString(i))
+                        }
+                        handler.post { blocklistedBroadcastNames.addAll(loadedList) }
+                    } catch (e: org.json.JSONException) {
+                        Log.e(TAG, "Failed to parse blocklist JSON", e)
+                        // Fallback to comma split if it was saved with old method
+                        handler.post {
+                            blocklistedBroadcastNames.addAll(savedBlocklistStr.split(","))
+                        }
+                    }
+                }
+            }
+        }
+
         val filter = IntentFilter()
         filter.addAction(Intent.ACTION_USER_PRESENT)
         filter.addAction(Intent.ACTION_SCREEN_OFF)
@@ -325,8 +389,8 @@ constructor(
             return
         }
 
-        if (dismissCount >= MAX_NOTIFICATION_DISMISS_COUNT) {
-            Log.i(TAG, "Auracast notification suppressed: dismissCount is $dismissCount")
+        if (android.os.SystemClock.elapsedRealtime() < notificationRepeatTime) {
+            Log.i(TAG, "Auracast notification suppressed: repeat delay active")
             return
         }
 
@@ -337,9 +401,18 @@ constructor(
 
         val nm = context.getSystemService(NotificationManager::class.java)!!
 
-        val numSources = cachedMetadata.size
-        val hasUnencryptedStream = cachedMetadata.values.any { !it.isEncrypted }
+        val unblocklistedSources =
+            cachedMetadata.values.filter {
+                it.broadcastName == null || !blocklistedBroadcastNames.contains(it.broadcastName)
+            }
+        val numSources = unblocklistedSources.size
 
+        if (numSources == 0) {
+            Log.d(TAG, "Auracast notification suppressed: all discovered sources are blocklisted")
+            return
+        }
+
+        val hasUnencryptedStream = unblocklistedSources.any { !it.isEncrypted }
         if (!hasUnencryptedStream) {
             return
         }
@@ -347,7 +420,14 @@ constructor(
         val target = bassClientService.findTargetGroupDevicesForAuracastJoin()
 
         val dismissIntent =
-            Intent(ACTION_NOTIFICATION_DISMISSED).apply { setPackage(context.packageName) }
+            Intent(ACTION_NOTIFICATION_DISMISSED).apply {
+                setPackage(context.packageName)
+                // Pass all unblocklisted stream names to be blocklisted on dismissal.
+                val streamNames = unblocklistedSources.mapNotNull { it.broadcastName }
+                if (streamNames.isNotEmpty()) {
+                    putExtra(EXTRA_DISMISSED_STREAM_NAMES, streamNames.toTypedArray())
+                }
+            }
         val deleteIntent =
             PendingIntent.getBroadcast(
                 context,
@@ -376,7 +456,7 @@ constructor(
                     context.getString(R.string.auracast_multiple_notification_title)
                 } else {
                     val streamName =
-                        metadata.broadcastName
+                        unblocklistedSources.first().broadcastName
                             ?: context.getString(R.string.auracast_unknown_stream_name)
                     context.getString(R.string.auracast_notification_title, streamName)
                 }
@@ -429,8 +509,10 @@ constructor(
                 context.getString(R.string.auracast_multiple_listen_on_device_message, deviceName)
             Log.i(TAG, "Multiple sources found.")
         } else {
+            val singleSource = unblocklistedSources.first()
             val streamName =
-                metadata.broadcastName ?: context.getString(R.string.auracast_unknown_stream_name)
+                singleSource.broadcastName
+                    ?: context.getString(R.string.auracast_unknown_stream_name)
             title = context.getString(R.string.auracast_notification_title, streamName)
             message =
                 context.getString(
@@ -443,13 +525,13 @@ constructor(
             val connectIntent =
                 Intent(ACTION_CONNECT_TO_STREAM).apply {
                     setPackage(context.packageName)
-                    putExtra(EXTRA_BROADCAST_ID, metadata.broadcastId)
+                    putExtra(EXTRA_BROADCAST_ID, singleSource.broadcastId)
                 }
 
             connectPending =
                 PendingIntent.getBroadcast(
                     context,
-                    metadata.broadcastId,
+                    singleSource.broadcastId,
                     connectIntent,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
@@ -468,7 +550,6 @@ constructor(
 
     companion object {
         private const val TAG = "AuracastDiscoveryManager"
-        private const val MAX_NOTIFICATION_DISMISS_COUNT = 2
         @VisibleForTesting
         const val ACTION_BLUETOOTH_AUDIO_STREAMS_SETTINGS =
             "android.settings.BLUETOOTH_AUDIO_STREAMS_SETTINGS"
@@ -487,8 +568,14 @@ constructor(
         const val ACTION_NOTIFICATION_DISMISSED =
             "com.android.bluetooth.auracast.action.NOTIFICATION_DISMISSED"
         @VisibleForTesting const val EXTRA_BROADCAST_ID = "extra_broadcast_id"
+        @VisibleForTesting const val EXTRA_DISMISSED_STREAM_NAMES = "extra_dismissed_stream_names"
 
-        private val NOTIFICATION_DELAY = 10.seconds
+        private val NOTIFICATION_DELAY = 30.seconds
+        private val NOTIFICATION_REPEAT_DELAY = 900.seconds
+        private const val MAX_BLOCKLIST_SIZE = 20
+
+        @VisibleForTesting const val KEY_BLOCKLIST = "blocklisted_broadcast_names"
+        private val KEY_BLOCKLIST_PREF = stringPreferencesKey(KEY_BLOCKLIST)
 
         private const val RESULT_TYPE_FOUND = 0
         private const val RESULT_TYPE_UPDATED = 1
