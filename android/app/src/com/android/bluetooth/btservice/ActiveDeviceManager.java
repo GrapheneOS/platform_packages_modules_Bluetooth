@@ -366,7 +366,8 @@ public class ActiveDeviceManager implements AdapterService.BluetoothStateCallbac
                 ("[From Service] "
                                 + BluetoothProfile.getProfileName(profile)
                                 + " connection state changed: "
-                                + device)
+                                + device
+                                + " from ")
                         + (BluetoothProfile.getConnectionStateName(fromState) + " -> ")
                         + (BluetoothProfile.getConnectionStateName(toState)));
         if (toState == STATE_CONNECTED) {
