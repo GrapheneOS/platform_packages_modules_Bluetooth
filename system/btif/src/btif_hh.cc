@@ -54,6 +54,7 @@
 #include "btif/include/btif_storage.h"
 #include "btif/include/btif_util.h"
 #include "btif_status.h"
+#include "device/include/interop.h"
 #include "hardware/bluetooth.h"
 #include "include/hardware/bt_hh.h"
 #include "internal_include/bt_target.h"
@@ -917,6 +918,10 @@ static void hh_vc_unplug_handler(tBTA_HH_CBDATA& dev_status) {
   if (!p_dev->local_vup) {
     bluetooth::metrics::Counter(
             bluetooth::metrics::CounterKey::HIDH_COUNT_VIRTUAL_UNPLUG_REQUESTED_BY_REMOTE_DEVICE);
+
+    if (interop_match_addr(INTEROP_IGNORE_VIRTUAL_UNPLUG, p_dev->link_spec.addrt.bda)) {
+      return;
+    }
   }
 
   // Remove the HID device

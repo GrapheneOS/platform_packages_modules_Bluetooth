@@ -409,6 +409,10 @@ typedef enum {
   // Disable auto-reconnection for specific devices to avoid race condition.
   INTEROP_DISABLE_AUTO_CONNECT,
 
+  // Some peer devices send a VUP when disconnecting but without the intention
+  // of removing the bond information. In this case, just ignore the request.
+  INTEROP_IGNORE_VIRTUAL_UNPLUG,
+
   END_OF_INTEROP_LIST
 } interop_feature_t;
 
