@@ -266,6 +266,14 @@ class GetUuidsFromLeAdvertisingDataTest {
     fun createLeBondAndVerify(usePublicAddress: Boolean) {
         val device = if (usePublicAddress) bumble.remoteDevice else randomAddressBumbleDevice
 
+        // Create bond over LE transport - setup observer before advertising
+        val pairingEventStreamObserver = StreamObserverSpliterator<Void, PairingEvent>()
+        val pairingEventAnswerObserver =
+            bumble
+                .security()
+                .withDeadlineAfter(BOND_INTENT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
+                .onPairing(pairingEventStreamObserver)
+
         val request =
             AdvertiseRequest.newBuilder()
                 .setLegacy(true)
@@ -277,13 +285,6 @@ class GetUuidsFromLeAdvertisingDataTest {
         val responseObserver = StreamObserverSpliterator<AdvertiseRequest, AdvertiseResponse>()
         bumble.host().advertise(request, responseObserver)
 
-        // Create bond over LE transport
-        val pairingEventStreamObserver = StreamObserverSpliterator<Void, PairingEvent>()
-        val pairingEventAnswerObserver =
-            bumble
-                .security()
-                .withDeadlineAfter(BOND_INTENT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
-                .onPairing(pairingEventStreamObserver)
         assertThat(device.createBond(BluetoothDevice.TRANSPORT_LE)).isTrue()
 
         verifyIntentReceived(
