@@ -36,6 +36,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -1414,22 +1416,41 @@ private:
   }
 
   std::vector<RawAddress> GetAllRsiFromAdvertising(const tBTA_DM_INQ_RES* result) {
-    const uint8_t* p_service_data = result->p_eir;
     std::vector<RawAddress> devices;
-    uint8_t service_data_len = 0;
+    if (result->p_eir == nullptr) {
+      return devices;
+    }
 
-    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                    p_service_data + service_data_len,
-                    result->eir_len - (p_service_data - result->p_eir) - service_data_len,
-                    BTM_BLE_AD_TYPE_RSI, &service_data_len))) {
-      RawAddress bda;
-      const uint8_t* p_bda = p_service_data;
-      if (service_data_len < RawAddress::kLength) {
-        continue;
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(result->p_eir, result->eir_len);
+      AdvertiseDataParser::ForEachField(ad, BTM_BLE_AD_TYPE_RSI,
+                                        [&devices](std::span<const uint8_t> fieldData) -> bool {
+                                          if (fieldData.size() < RawAddress::kLength) {
+                                            return true;  // Continue
+                                          }
+                                          RawAddress bda;
+                                          const uint8_t* p_data = fieldData.data();
+                                          STREAM_TO_BDADDR(bda, p_data);
+                                          devices.push_back(std::move(bda));
+                                          return true;  // Continue
+                                        });
+    } else {
+      const uint8_t* p_service_data = result->p_eir;
+      uint8_t service_data_len = 0;
+
+      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                      p_service_data + service_data_len,
+                      result->eir_len - (p_service_data - result->p_eir) - service_data_len,
+                      BTM_BLE_AD_TYPE_RSI, &service_data_len))) {
+        RawAddress bda;
+        const uint8_t* p_bda = p_service_data;
+        if (service_data_len < RawAddress::kLength) {
+          continue;
+        }
+
+        STREAM_TO_BDADDR(bda, p_bda);
+        devices.push_back(std::move(bda));
       }
-
-      STREAM_TO_BDADDR(bda, p_bda);
-      devices.push_back(std::move(bda));
     }
 
     return devices;

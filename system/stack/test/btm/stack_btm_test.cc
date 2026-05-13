@@ -369,3 +369,85 @@ TEST_F(StackBtmTest, sco_state_text) {
 }
 
 TEST_F(StackBtmWithInitFreeTest, Init) { ASSERT_FALSE(btm_cb.rnr.remname_active); }
+
+using bluetooth::Uuid;
+
+TEST(BtmEirTest, GetEirUuidList_16Bit_Complete) {
+  // EIR containing Complete 16-bit UUIDs: 0x1234, 0x5678
+  const std::vector<uint8_t> eir = {0x05, 0x03, 0x34, 0x12, 0x78, 0x56};
+  uint8_t num_uuid = 0;
+  uint8_t uuid_list[2 * Uuid::kNumBytes16];
+
+  uint8_t type =
+          BTM_GetEirUuidList(eir.data(), eir.size(), Uuid::kNumBytes16, &num_uuid, uuid_list, 2);
+
+  EXPECT_EQ(type, static_cast<uint8_t>(HCI_EIR_COMPLETE_16BITS_UUID_TYPE));
+  EXPECT_EQ(num_uuid, static_cast<uint8_t>(2));
+  uint16_t* p_uuid16 = (uint16_t*)uuid_list;
+  EXPECT_EQ(p_uuid16[0], 0x1234);
+  EXPECT_EQ(p_uuid16[1], 0x5678);
+}
+
+TEST(BtmEirTest, GetEirUuidList_16Bit_More) {
+  // EIR containing More 16-bit UUIDs: 0x1234, 0x5678
+  const std::vector<uint8_t> eir = {0x05, 0x02, 0x34, 0x12, 0x78, 0x56};
+  uint8_t num_uuid = 0;
+  uint8_t uuid_list[2 * Uuid::kNumBytes16];
+
+  uint8_t type =
+          BTM_GetEirUuidList(eir.data(), eir.size(), Uuid::kNumBytes16, &num_uuid, uuid_list, 2);
+
+  EXPECT_EQ(type, static_cast<uint8_t>(HCI_EIR_MORE_16BITS_UUID_TYPE));
+  EXPECT_EQ(num_uuid, static_cast<uint8_t>(2));
+  uint16_t* p_uuid16 = (uint16_t*)uuid_list;
+  EXPECT_EQ(p_uuid16[0], 0x1234);
+  EXPECT_EQ(p_uuid16[1], 0x5678);
+}
+
+TEST(BtmEirTest, GetEirUuidList_32Bit_Complete) {
+  // EIR containing Complete 32-bit UUID: 0x12345678
+  const std::vector<uint8_t> eir = {0x05, 0x05, 0x78, 0x56, 0x34, 0x12};
+  uint8_t num_uuid = 0;
+  uint8_t uuid_list[1 * Uuid::kNumBytes32];
+
+  uint8_t type =
+          BTM_GetEirUuidList(eir.data(), eir.size(), Uuid::kNumBytes32, &num_uuid, uuid_list, 1);
+
+  EXPECT_EQ(type, static_cast<uint8_t>(HCI_EIR_COMPLETE_32BITS_UUID_TYPE));
+  EXPECT_EQ(num_uuid, static_cast<uint8_t>(1));
+  uint32_t* p_uuid32 = (uint32_t*)uuid_list;
+  EXPECT_EQ(p_uuid32[0], 0x12345678u);
+}
+
+TEST(BtmEirTest, GetEirUuidList_128Bit_Complete) {
+  // EIR containing Complete 128-bit UUID: 00112233445566778899AABBCCDDEEFF
+  // Stored in little-endian in EIR
+  const std::vector<uint8_t> eir = {0x11, 0x07, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99,
+                                    0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00};
+  uint8_t num_uuid = 0;
+  uint8_t uuid_list[1 * Uuid::kNumBytes128];
+
+  uint8_t type =
+          BTM_GetEirUuidList(eir.data(), eir.size(), Uuid::kNumBytes128, &num_uuid, uuid_list, 1);
+
+  EXPECT_EQ(type, static_cast<uint8_t>(HCI_EIR_COMPLETE_128BITS_UUID_TYPE));
+  EXPECT_EQ(num_uuid, static_cast<uint8_t>(1));
+
+  // BTM_GetEirUuidList outputs in Big Endian for 128-bit
+  Uuid expected_uuid = Uuid::FromString("00112233-4455-6677-8899-aabbccddeeff").value();
+  Uuid actual_uuid = Uuid::From128BitBE(uuid_list);
+  EXPECT_EQ(actual_uuid, expected_uuid);
+}
+
+TEST(BtmEirTest, GetEirUuidList_NotFound) {
+  // EIR empty
+  const std::vector<uint8_t> eir = {};
+  uint8_t num_uuid = 0;
+  uint8_t uuid_list[1 * Uuid::kNumBytes16];
+
+  uint8_t type =
+          BTM_GetEirUuidList(eir.data(), eir.size(), Uuid::kNumBytes16, &num_uuid, uuid_list, 1);
+
+  EXPECT_EQ(type, static_cast<uint8_t>(0x00));
+  EXPECT_EQ(num_uuid, static_cast<uint8_t>(0));
+}

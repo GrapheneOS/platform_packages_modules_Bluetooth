@@ -18,6 +18,9 @@
 
 #include <gtest/gtest.h>
 
+#include <span>
+#include <vector>
+
 #include "stack/include/advertise_data_parser.h"
 
 TEST(AdvertiseDataParserTest, IsValidEmpty) {
@@ -199,4 +202,130 @@ TEST(AdvertiseDataParserTest, GetFieldByTypeInLoop) {
     match_no++;
   }
   EXPECT_EQ(match_no, 3);
+}
+
+TEST(AdvertiseDataParserTest, GetField) {
+  // Single field.
+  const std::vector<uint8_t> data0{0x03, 0x02, 0x01, 0x02};
+  std::span<const uint8_t> ad0(data0.data(), data0.size());
+
+  auto field = AdvertiseDataParser::GetField(ad0, 0x02);
+  ASSERT_TRUE(field.has_value());
+  EXPECT_EQ(2U, field->size());
+  EXPECT_EQ(0x01, (*field)[0]);
+  EXPECT_EQ(0x02, (*field)[1]);
+
+  // Field not found.
+  field = AdvertiseDataParser::GetField(ad0, 0x99);
+  EXPECT_FALSE(field.has_value());
+
+  // Empty field (length 1, type only, data length 0).
+  const std::vector<uint8_t> data1{0x01, 0x02};  // len=1, type=2
+  std::span<const uint8_t> ad1(data1.data(), data1.size());
+  field = AdvertiseDataParser::GetField(ad1, 0x02);
+  ASSERT_TRUE(field.has_value());
+  EXPECT_EQ(0U, field->size());
+  EXPECT_TRUE(field->empty());
+
+  // Malformed packet (length exceeds buffer).
+  const std::vector<uint8_t> data2{0x05, 0x02, 0x01};  // len=5, type=2, only 1 byte data
+  std::span<const uint8_t> ad2(data2.data(), data2.size());
+  field = AdvertiseDataParser::GetField(ad2, 0x02);
+  EXPECT_FALSE(field.has_value());
+
+  // Empty field followed by target field.
+  const std::vector<uint8_t> data3{0x01, 0x99, 0x03, 0x02, 0x01, 0x02};
+  std::span<const uint8_t> ad3(data3.data(), data3.size());
+  field = AdvertiseDataParser::GetField(ad3, 0x02);
+  ASSERT_TRUE(field.has_value());
+  EXPECT_EQ(2U, field->size());
+  EXPECT_EQ(0x01, (*field)[0]);
+  EXPECT_EQ(0x02, (*field)[1]);
+}
+
+TEST(AdvertiseDataParserTest, ForEachField) {
+  const uint8_t AD_TYPE_SVC_DATA = 0x16;
+  const std::vector<uint8_t> data0{
+          // Field 1: Flags (Type: 0x01)
+          0x02,
+          0x01,
+          0x02,
+
+          // Field 2: Type 0x2e
+          0x07,
+          0x2e,
+          0x6a,
+          0xc1,
+          0x19,
+          0x52,
+          0x1e,
+          0x49,
+
+          // ---> MATCH 1: Service Data (Type: 0x16), Length byte: 9, Payload size: 8
+          0x09,
+          0x16,
+          0x4e,
+          0x18,
+          0x00,
+          0xff,
+          0x0f,
+          0x03,
+          0x00,
+          0x00,
+
+          // Field 4: Tx Power (Type: 0x0a)
+          0x02,
+          0x0a,
+          0x7f,
+
+          // ---> MATCH 2: Service Data (Type: 0x16), Length byte: 3, Payload size: 2
+          0x03,
+          0x16,
+          0x4f,
+          0x18,
+
+          // ---> MATCH 3: Service Data (Type: 0x16), Length byte: 4, Payload size: 3
+          0x04,
+          0x16,
+          0x53,
+          0x18,
+          0x00,
+
+          // Field 7: Device Name (Type: 0x09)
+          0x06,
+          0x09,
+          0x48,
+          0x5f,
+          0x43,
+          0x33,
+          0x45,
+  };
+
+  std::span<const uint8_t> ad0(data0.data(), data0.size());
+
+  std::vector<std::vector<uint8_t>> matches;
+  AdvertiseDataParser::ForEachField(
+          ad0, AD_TYPE_SVC_DATA, [&matches](std::span<const uint8_t> fieldData) -> bool {
+            matches.push_back(std::vector<uint8_t>(fieldData.begin(), fieldData.end()));
+            return true;  // Continue
+          });
+
+  ASSERT_EQ(3U, matches.size());
+  EXPECT_EQ(8U, matches[0].size());
+  EXPECT_EQ(0x4e, matches[0][0]);
+  EXPECT_EQ(2U, matches[1].size());
+  EXPECT_EQ(0x4f, matches[1][0]);
+  EXPECT_EQ(3U, matches[2].size());
+  EXPECT_EQ(0x53, matches[2][0]);
+
+  // Early exit (break) test.
+  matches.clear();
+  AdvertiseDataParser::ForEachField(
+          ad0, AD_TYPE_SVC_DATA, [&matches](std::span<const uint8_t> fieldData) -> bool {
+            matches.push_back(std::vector<uint8_t>(fieldData.begin(), fieldData.end()));
+            return false;  // Break after first match
+          });
+
+  ASSERT_EQ(1U, matches.size());
+  EXPECT_EQ(8U, matches[0].size());
 }

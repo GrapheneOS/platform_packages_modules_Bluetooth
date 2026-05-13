@@ -30,7 +30,9 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <span>
 
 #include "gd/hci/acl_manager/acl_manager_le.h"
 #include "gd/hci/controller.h"
@@ -175,35 +177,66 @@ std::set<tAPP_ID> get_apps_connecting_to(const RawAddress& address) {
 }
 
 static bool IsTargetedAnnouncement(const uint8_t* p_eir, uint16_t eir_len) {
-  const uint8_t* p_service_data = p_eir;
-  uint8_t service_data_len = 0;
-
-  while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                  p_service_data + service_data_len,
-                  eir_len - (p_service_data - p_eir) - service_data_len,
-                  BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
-    uint16_t uuid;
-    uint8_t announcement_type;
-    const uint8_t* p_tmp = p_service_data;
-
-    if (service_data_len < 3) {
-      continue;
-    }
-
-    STREAM_TO_UINT16(uuid, p_tmp);
-    log::debug("Found UUID 0x{:04x}", uuid);
-
-    if (uuid != 0x184E && uuid != 0x1853) {
-      continue;
-    }
-
-    STREAM_TO_UINT8(announcement_type, p_tmp);
-    log::debug("Found announcement_type 0x{:02x}", announcement_type);
-    if (announcement_type == 0x01) {
-      return true;
-    }
+  if (p_eir == nullptr) {
+    return false;
   }
-  return false;
+
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(p_eir, eir_len);
+    bool found = false;
+    AdvertiseDataParser::ForEachField(ad, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                                      [&found](std::span<const uint8_t> fieldData) -> bool {
+                                        if (fieldData.size() < 3) {
+                                          return true;  // Continue
+                                        }
+                                        uint16_t uuid = fieldData[0] | (fieldData[1] << 8);
+                                        log::debug("Found UUID 0x{:04x}", uuid);
+
+                                        if (uuid != 0x184E && uuid != 0x1853) {
+                                          return true;  // Continue
+                                        }
+
+                                        uint8_t announcement_type = fieldData[2];
+                                        log::debug("Found announcement_type 0x{:02x}",
+                                                   announcement_type);
+                                        if (announcement_type == 0x01) {
+                                          found = true;
+                                          return false;  // Break
+                                        }
+                                        return true;  // Continue
+                                      });
+    return found;
+  } else {
+    const uint8_t* p_service_data = p_eir;
+    uint8_t service_data_len = 0;
+
+    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                    p_service_data + service_data_len,
+                    eir_len - (p_service_data - p_eir) - service_data_len,
+                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+      uint16_t uuid;
+      uint8_t announcement_type;
+      const uint8_t* p_tmp = p_service_data;
+
+      if (service_data_len < 3) {
+        continue;
+      }
+
+      STREAM_TO_UINT16(uuid, p_tmp);
+      log::debug("Found UUID 0x{:04x}", uuid);
+
+      if (uuid != 0x184E && uuid != 0x1853) {
+        continue;
+      }
+
+      STREAM_TO_UINT8(announcement_type, p_tmp);
+      log::debug("Found announcement_type 0x{:02x}", announcement_type);
+      if (announcement_type == 0x01) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 static void schedule_direct_connect_add(uint8_t app_id, const RawAddress& address);

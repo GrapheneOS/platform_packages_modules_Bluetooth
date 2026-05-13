@@ -37,6 +37,8 @@
 #include <string.h>
 
 #include <mutex>
+#include <optional>
+#include <span>
 
 #include "btif/include/btif_dm.h"
 #include "common/time_util.h"
@@ -1937,9 +1939,7 @@ uint8_t BTM_GetEirUuidList(const uint8_t* p_eir, size_t eir_len, uint8_t uuid_si
  ******************************************************************************/
 static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len, uint8_t uuid_size,
                                             uint8_t* p_num_uuid, uint8_t* p_uuid_list_type) {
-  const uint8_t* p_uuid_data;
   uint8_t complete_type, more_type;
-  uint8_t uuid_len;
 
   switch (uuid_size) {
     case Uuid::kNumBytes16:
@@ -1960,16 +1960,43 @@ static const uint8_t* btm_eir_get_uuid_list(const uint8_t* p_eir, size_t eir_len
       break;
   }
 
-  p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, complete_type, &uuid_len);
-  if (p_uuid_data == NULL) {
-    p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, more_type, &uuid_len);
-    *p_uuid_list_type = more_type;
-  } else {
-    *p_uuid_list_type = complete_type;
+  if (p_eir == nullptr) {
+    *p_num_uuid = 0;
+    return NULL;
   }
 
-  *p_num_uuid = uuid_len / uuid_size;
-  return p_uuid_data;
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(p_eir, eir_len);
+    auto field = AdvertiseDataParser::GetField(ad, complete_type);
+    if (field.has_value()) {
+      *p_uuid_list_type = complete_type;
+    } else {
+      field = AdvertiseDataParser::GetField(ad, more_type);
+      if (field.has_value()) {
+        *p_uuid_list_type = more_type;
+      }
+    }
+
+    if (field.has_value()) {
+      *p_num_uuid = field->size() / uuid_size;
+      return field->data();
+    }
+    *p_num_uuid = 0;
+    return NULL;
+  } else {
+    const uint8_t* p_uuid_data;
+    uint8_t uuid_len;
+    p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, complete_type, &uuid_len);
+    if (p_uuid_data == NULL) {
+      p_uuid_data = AdvertiseDataParser::GetFieldByType(p_eir, eir_len, more_type, &uuid_len);
+      *p_uuid_list_type = more_type;
+    } else {
+      *p_uuid_list_type = complete_type;
+    }
+
+    *p_num_uuid = uuid_len / uuid_size;
+    return p_uuid_data;
+  }
 }
 
 /*******************************************************************************

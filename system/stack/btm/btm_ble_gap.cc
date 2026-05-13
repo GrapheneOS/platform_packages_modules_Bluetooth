@@ -36,6 +36,8 @@
 #include <cstdint>
 #include <list>
 #include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include "ble_appearance.h"
@@ -992,12 +994,22 @@ static uint8_t btm_ble_is_discoverable(const RawAddress& /* bda */,
 
   if (!adv_data.empty()) {
     uint8_t flag = 0;
-    uint8_t data_len;
-    const uint8_t* p_flag =
-            AdvertiseDataParser::GetFieldByType(adv_data, BTM_BLE_AD_TYPE_FLAG, &data_len);
-    if (p_flag != NULL && data_len != 0) {
-      flag = *p_flag;
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(adv_data.data(), adv_data.size());
+      auto flag_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_FLAG);
+      if (flag_field.has_value() && !flag_field->empty()) {
+        flag = flag_field->data()[0];
+      }
+    } else {
+      uint8_t data_len;
+      const uint8_t* p_flag =
+              AdvertiseDataParser::GetFieldByType(adv_data, BTM_BLE_AD_TYPE_FLAG, &data_len);
+      if (p_flag != NULL && data_len != 0) {
+        flag = *p_flag;
+      }
+    }
 
+    if (flag != 0) {
       /* Set inquiry bit to 1 when inquiry is active, and GENERAL DISCOVERABLE or LIMITED
        * DISCOVERABLE is true */
       if ((btm_cb.btm_inq_vars.inq_active & BTM_BLE_GENERAL_INQUIRY) &&
@@ -1029,27 +1041,55 @@ DEV_CLASS btm_ble_get_appearance_as_cod(std::vector<uint8_t> const& data) {
    * device value Fluoride can use. Otherwise fall back to trying to infer if
    * it is a HID device based on the service class.
    */
-  uint8_t len;
-  const uint8_t* p_uuid16 =
-          AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_APPEARANCE, &len);
-  if (p_uuid16 && len == 2) {
-    return btm_ble_appearance_to_cod((uint16_t)p_uuid16[0] | (p_uuid16[1] << 8));
-  }
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(data.data(), data.size());
+    auto app_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_APPEARANCE);
+    if (app_field.has_value() && app_field->size() == 2) {
+      return btm_ble_appearance_to_cod((uint16_t)app_field->data()[0] |
+                                       (app_field->data()[1] << 8));
+    }
 
-  p_uuid16 = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_16SRV_CMPL, &len);
-  if (p_uuid16 == NULL) {
-    return kDevClassUnclassified;
-  }
+    auto srv_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_16SRV_CMPL);
+    if (!srv_field.has_value()) {
+      return kDevClassUnclassified;
+    }
 
-  for (uint8_t i = 0; i + 2 <= len; i = i + 2) {
-    /* if this BLE device supports HID over LE, set HID Major in class of
-     * device */
-    if ((p_uuid16[i] | (p_uuid16[i + 1] << 8)) == UUID_SERVCLASS_LE_HID) {
-      DEV_CLASS dev_class;
-      dev_class[0] = 0;
-      dev_class[1] = BTM_COD_MAJOR_PERIPHERAL;
-      dev_class[2] = 0;
-      return dev_class;
+    const uint8_t* p_uuid16 = srv_field->data();
+    size_t len = srv_field->size();
+    for (size_t i = 0; i + 2 <= len; i = i + 2) {
+      /* if this BLE device supports HID over LE, set HID Major in class of
+       * device */
+      if ((p_uuid16[i] | (p_uuid16[i + 1] << 8)) == UUID_SERVCLASS_LE_HID) {
+        DEV_CLASS dev_class;
+        dev_class[0] = 0;
+        dev_class[1] = BTM_COD_MAJOR_PERIPHERAL;
+        dev_class[2] = 0;
+        return dev_class;
+      }
+    }
+  } else {
+    uint8_t len;
+    const uint8_t* p_uuid16 =
+            AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_APPEARANCE, &len);
+    if (p_uuid16 && len == 2) {
+      return btm_ble_appearance_to_cod((uint16_t)p_uuid16[0] | (p_uuid16[1] << 8));
+    }
+
+    p_uuid16 = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_16SRV_CMPL, &len);
+    if (p_uuid16 == NULL) {
+      return kDevClassUnclassified;
+    }
+
+    for (uint8_t i = 0; i + 2 <= len; i = i + 2) {
+      /* if this BLE device supports HID over LE, set HID Major in class of
+       * device */
+      if ((p_uuid16[i] | (p_uuid16[i + 1] << 8)) == UUID_SERVCLASS_LE_HID) {
+        DEV_CLASS dev_class;
+        dev_class[0] = 0;
+        dev_class[1] = BTM_COD_MAJOR_PERIPHERAL;
+        dev_class[2] = 0;
+        return dev_class;
+      }
     }
   }
 
@@ -1103,44 +1143,85 @@ static void btm_ble_update_inq_result(tINQ_DB_ENT* p_i, uint8_t addr_type,
   }
 
   uint8_t local_flag = 0;
-  const uint8_t* p_flag = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_FLAG, &len);
-  if (p_flag != NULL && len != 0) {
-    has_advertising_flags = true;
-    p_cur->flag = *p_flag;
-    local_flag = *p_flag;
-  }
 
-  // CoD received from inquiry response should not be overwritten by the appearance value. So
-  // update it only if it is not known.
-  if (p_cur->dev_class == kDevClassUnclassified || p_cur->dev_class == kDevClassEmpty) {
-    p_cur->dev_class = btm_ble_get_appearance_as_cod(data);
-  }
-
-  const uint8_t* p_rsi = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_RSI, &len);
-  if (p_rsi != nullptr && len == 6) {
-    STREAM_TO_BDADDR(p_cur->ble_ad_rsi, p_rsi);
-  }
-
-  const uint8_t* p_service_data = data.data();
-  uint8_t service_data_len = 0;
-
-  while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                  p_service_data + service_data_len,
-                  data.size() - (p_service_data - data.data()) - service_data_len,
-                  BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
-    uint16_t uuid;
-    const uint8_t* p_uuid = p_service_data;
-    if (service_data_len < 2) {
-      continue;
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(data.data(), data.size());
+    auto flag_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_FLAG);
+    if (flag_field.has_value() && !flag_field->empty()) {
+      has_advertising_flags = true;
+      p_cur->flag = flag_field->data()[0];
+      local_flag = flag_field->data()[0];
     }
-    STREAM_TO_UINT16(uuid, p_uuid);
 
-    if (uuid == 0x184E /* Audio Stream Control service */ ||
-        uuid == 0x184F /* Broadcast Audio Scan service */ ||
-        uuid == 0x1850 /* Published Audio Capabilities service */ ||
-        uuid == 0x1853 /* Common Audio service */) {
-      p_cur->ble_ad_is_le_audio_capable = true;
-      break;
+    // CoD received from inquiry response should not be overwritten by the appearance value. So
+    // update it only if it is not known.
+    if (p_cur->dev_class == kDevClassUnclassified || p_cur->dev_class == kDevClassEmpty) {
+      p_cur->dev_class = btm_ble_get_appearance_as_cod(data);
+    }
+
+    auto rsi_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_RSI);
+    if (rsi_field.has_value() && rsi_field->size() == 6) {
+      const uint8_t* p_rsi = rsi_field->data();
+      STREAM_TO_BDADDR(p_cur->ble_ad_rsi, p_rsi);
+    }
+
+    AdvertiseDataParser::ForEachField(
+            ad, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+            [&p_cur](std::span<const uint8_t> fieldData) -> bool {
+              if (fieldData.size() < 2) {
+                return true;  // Continue
+              }
+              uint16_t uuid = fieldData[0] | (fieldData[1] << 8);
+              if (uuid == 0x184E /* Audio Stream Control service */ ||
+                  uuid == 0x184F /* Broadcast Audio Scan service */ ||
+                  uuid == 0x1850 /* Published Audio Capabilities service */ ||
+                  uuid == 0x1853 /* Common Audio service */) {
+                p_cur->ble_ad_is_le_audio_capable = true;
+                return false;  // Break
+              }
+              return true;  // Continue
+            });
+
+  } else {
+    const uint8_t* p_flag = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_FLAG, &len);
+    if (p_flag != NULL && len != 0) {
+      has_advertising_flags = true;
+      p_cur->flag = *p_flag;
+      local_flag = *p_flag;
+    }
+
+    // CoD received from inquiry response should not be overwritten by the appearance value. So
+    // update it only if it is not known.
+    if (p_cur->dev_class == kDevClassUnclassified || p_cur->dev_class == kDevClassEmpty) {
+      p_cur->dev_class = btm_ble_get_appearance_as_cod(data);
+    }
+
+    const uint8_t* p_rsi = AdvertiseDataParser::GetFieldByType(data, BTM_BLE_AD_TYPE_RSI, &len);
+    if (p_rsi != nullptr && len == 6) {
+      STREAM_TO_BDADDR(p_cur->ble_ad_rsi, p_rsi);
+    }
+
+    const uint8_t* p_service_data = data.data();
+    uint8_t service_data_len = 0;
+
+    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                    p_service_data + service_data_len,
+                    data.size() - (p_service_data - data.data()) - service_data_len,
+                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+      uint16_t uuid;
+      const uint8_t* p_uuid = p_service_data;
+      if (service_data_len < 2) {
+        continue;
+      }
+      STREAM_TO_UINT16(uuid, p_uuid);
+
+      if (uuid == 0x184E /* Audio Stream Control service */ ||
+          uuid == 0x184F /* Broadcast Audio Scan service */ ||
+          uuid == 0x1850 /* Published Audio Capabilities service */ ||
+          uuid == 0x1853 /* Common Audio service */) {
+        p_cur->ble_ad_is_le_audio_capable = true;
+        break;
+      }
     }
   }
   // Non-connectable packets may omit flags entirely, in which case nothing
@@ -1252,9 +1333,16 @@ void btm_ble_process_adv_pkt_cont(uint16_t evt_type, tBLE_ADDR_TYPE addr_type,
   }
 
   bool include_rsi = false;
-  uint8_t len;
-  if (AdvertiseDataParser::GetFieldByType(adv_data, BTM_BLE_AD_TYPE_RSI, &len)) {
-    include_rsi = true;
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(adv_data.data(), adv_data.size());
+    if (AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_RSI).has_value()) {
+      include_rsi = true;
+    }
+  } else {
+    uint8_t len;
+    if (AdvertiseDataParser::GetFieldByType(adv_data, BTM_BLE_AD_TYPE_RSI, &len)) {
+      include_rsi = true;
+    }
   }
 
   tINQ_DB_ENT* p_i = btm_inq_db_find(bda);
@@ -1355,17 +1443,36 @@ void btm_ble_process_adv_pkt_cont_for_inquiry(uint16_t evt_type, tBLE_ADDR_TYPE 
   bool update = true;
   bool include_rsi = false;
 
-  uint8_t len;
-  const uint8_t* p_flag =
-          AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_FLAG, &len);
+  const uint8_t* p_flag = nullptr;
 
-  if (len > 1) {
-    log::warn("Dropping bad advertising packet from {}: len={}", bda, len);
-    return;
-  }
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(advertising_data.data(), advertising_data.size());
+    auto flag_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_FLAG);
+    if (flag_field.has_value()) {
+      if (flag_field->size() > 1) {
+        log::warn("Dropping bad advertising packet from {}: len={}", bda, flag_field->size());
+        return;
+      }
+      if (!flag_field->empty()) {
+        p_flag = flag_field->data();
+      }
+    }
 
-  if (AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_RSI, &len)) {
-    include_rsi = true;
+    if (AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_RSI).has_value()) {
+      include_rsi = true;
+    }
+  } else {
+    uint8_t len;
+    p_flag = AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_FLAG, &len);
+
+    if (len > 1) {
+      log::warn("Dropping bad advertising packet from {}: len={}", bda, len);
+      return;
+    }
+
+    if (AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_RSI, &len)) {
+      include_rsi = true;
+    }
   }
 
   tINQ_DB_ENT* p_i = btm_inq_db_find(bda);

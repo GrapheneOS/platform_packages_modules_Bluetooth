@@ -53,6 +53,7 @@
 #include <chrono>
 #include <mutex>
 #include <optional>
+#include <span>
 
 #include "bluetooth/types/bt_transport.h"
 #include "bta/dm/bta_dm_device_search.h"
@@ -372,35 +373,63 @@ static void get_asha_service_data(const tBTA_DM_INQ_RES& inq_res, int16_t& asha_
   if (inq_res.p_eir) {
     const RawAddress& bdaddr = inq_res.bd_addr;
 
-    // iterate through advertisement service data
-    const uint8_t* p_service_data = inq_res.p_eir;
-    uint8_t service_data_len = 0;
-    while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                    p_service_data + service_data_len,
-                    inq_res.eir_len - (p_service_data - inq_res.p_eir) - service_data_len,
-                    BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
-      if (service_data_len < 2) {
-        continue;
-      }
-      uint16_t uuid;
-      const uint8_t* p_uuid = p_service_data;
-      STREAM_TO_UINT16(uuid, p_uuid);
-
-      if (uuid == 0xfdf0 /* ASHA service*/) {
-        log::info("ASHA found in {}", bdaddr);
-
-        // ASHA advertisement service data length should be at least 8
-        if (service_data_len < 8) {
-          log::warn("ASHA device service_data_len too short");
-        } else {
-          // It is intended to save ASHA capability byte to int16_t
-          asha_capability = p_service_data[3];
-          log::info("asha_capability: {}", asha_capability);
-
-          const uint8_t* p_truncated_hisyncid = &(p_service_data[4]);
-          STREAM_TO_UINT32(asha_truncated_hi_sync_id, p_truncated_hisyncid);
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(inq_res.p_eir, inq_res.eir_len);
+      AdvertiseDataParser::ForEachField(ad, BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE,
+                                        [&asha_capability, &asha_truncated_hi_sync_id,
+                                         &bdaddr](std::span<const uint8_t> fieldData) -> bool {
+                                          if (fieldData.size() < 2) {
+                                            return true;  // Continue
+                                          }
+                                          uint16_t uuid = fieldData[0] | (fieldData[1] << 8);
+                                          if (uuid == 0xfdf0 /* ASHA service*/) {
+                                            log::info("ASHA found in {}", bdaddr);
+                                            if (fieldData.size() < 8) {
+                                              log::warn("ASHA device service_data_len too short");
+                                            } else {
+                                              asha_capability = fieldData[3];
+                                              log::info("asha_capability: {}", asha_capability);
+                                              asha_truncated_hi_sync_id =
+                                                      static_cast<uint32_t>(fieldData[4]) |
+                                                      (static_cast<uint32_t>(fieldData[5]) << 8) |
+                                                      (static_cast<uint32_t>(fieldData[6]) << 16) |
+                                                      (static_cast<uint32_t>(fieldData[7]) << 24);
+                                            }
+                                            return false;  // Break
+                                          }
+                                          return true;  // Continue
+                                        });
+    } else {
+      // iterate through advertisement service data
+      const uint8_t* p_service_data = inq_res.p_eir;
+      uint8_t service_data_len = 0;
+      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                      p_service_data + service_data_len,
+                      inq_res.eir_len - (p_service_data - inq_res.p_eir) - service_data_len,
+                      BTM_BLE_AD_TYPE_SERVICE_DATA_TYPE, &service_data_len))) {
+        if (service_data_len < 2) {
+          continue;
         }
-        break;
+        uint16_t uuid;
+        const uint8_t* p_uuid = p_service_data;
+        STREAM_TO_UINT16(uuid, p_uuid);
+
+        if (uuid == 0xfdf0 /* ASHA service*/) {
+          log::info("ASHA found in {}", bdaddr);
+
+          // ASHA advertisement service data length should be at least 8
+          if (service_data_len < 8) {
+            log::warn("ASHA device service_data_len too short");
+          } else {
+            // It is intended to save ASHA capability byte to int16_t
+            asha_capability = p_service_data[3];
+            log::info("asha_capability: {}", asha_capability);
+
+            const uint8_t* p_truncated_hisyncid = &(p_service_data[4]);
+            STREAM_TO_UINT32(asha_truncated_hi_sync_id, p_truncated_hisyncid);
+          }
+          break;
+        }
       }
     }
   }
@@ -418,32 +447,53 @@ static void get_asha_service_data(const tBTA_DM_INQ_RES& inq_res, int16_t& asha_
  ******************************************************************************/
 static bool check_eir_remote_name(tBTA_DM_SEARCH* p_search_data, uint8_t* p_remote_name,
                                   uint8_t* p_remote_name_len) {
-  const uint8_t* p_eir_remote_name = NULL;
-  uint8_t remote_name_len = 0;
-
   /* Check EIR for remote name and services */
   if (p_search_data->inq_res.p_eir) {
-    p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
-            p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len,
-            HCI_EIR_COMPLETE_LOCAL_NAME_TYPE, &remote_name_len);
-    if (!p_eir_remote_name) {
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len);
+      auto name_field = AdvertiseDataParser::GetField(ad, HCI_EIR_COMPLETE_LOCAL_NAME_TYPE);
+      if (!name_field.has_value()) {
+        name_field = AdvertiseDataParser::GetField(ad, HCI_EIR_SHORTENED_LOCAL_NAME_TYPE);
+      }
+
+      if (name_field.has_value()) {
+        size_t remote_name_len = name_field->size();
+        if (remote_name_len > BD_NAME_LEN) {
+          remote_name_len = BD_NAME_LEN;
+        }
+
+        if (p_remote_name && p_remote_name_len) {
+          std::copy_n(name_field->data(), remote_name_len, p_remote_name);
+          p_remote_name[remote_name_len] = 0;
+          *p_remote_name_len = static_cast<uint8_t>(remote_name_len);
+        }
+        return true;
+      }
+    } else {
+      const uint8_t* p_eir_remote_name = NULL;
+      uint8_t remote_name_len = 0;
       p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
               p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len,
-              HCI_EIR_SHORTENED_LOCAL_NAME_TYPE, &remote_name_len);
-    }
-
-    if (p_eir_remote_name) {
-      if (remote_name_len > BD_NAME_LEN) {
-        remote_name_len = BD_NAME_LEN;
+              HCI_EIR_COMPLETE_LOCAL_NAME_TYPE, &remote_name_len);
+      if (!p_eir_remote_name) {
+        p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
+                p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len,
+                HCI_EIR_SHORTENED_LOCAL_NAME_TYPE, &remote_name_len);
       }
 
-      if (p_remote_name && p_remote_name_len) {
-        memcpy(p_remote_name, p_eir_remote_name, remote_name_len);
-        *(p_remote_name + remote_name_len) = 0;
-        *p_remote_name_len = remote_name_len;
-      }
+      if (p_eir_remote_name) {
+        if (remote_name_len > BD_NAME_LEN) {
+          remote_name_len = BD_NAME_LEN;
+        }
 
-      return true;
+        if (p_remote_name && p_remote_name_len) {
+          memcpy(p_remote_name, p_eir_remote_name, remote_name_len);
+          *(p_remote_name + remote_name_len) = 0;
+          *p_remote_name_len = remote_name_len;
+        }
+
+        return true;
+      }
     }
   }
 
@@ -461,21 +511,31 @@ static bool check_eir_remote_name(tBTA_DM_SEARCH* p_search_data, uint8_t* p_remo
  *
  ******************************************************************************/
 static bool check_eir_appearance(tBTA_DM_SEARCH* p_search_data, uint16_t* p_appearance) {
-  const uint8_t* p_eir_appearance = NULL;
-  uint8_t appearance_len = 0;
-
   /* Check EIR for remote name and services */
   if (p_search_data->inq_res.p_eir) {
-    p_eir_appearance = AdvertiseDataParser::GetFieldByType(
-            p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len, HCI_EIR_APPEARANCE_TYPE,
-            &appearance_len);
-
-    if (p_eir_appearance && appearance_len >= 2) {
-      if (p_appearance) {
-        *p_appearance = *((uint16_t*)p_eir_appearance);
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len);
+      auto app_field = AdvertiseDataParser::GetField(ad, HCI_EIR_APPEARANCE_TYPE);
+      if (app_field.has_value() && app_field->size() >= 2) {
+        if (p_appearance) {
+          *p_appearance = app_field->data()[0] | (app_field->data()[1] << 8);
+        }
+        return true;
       }
+    } else {
+      const uint8_t* p_eir_appearance = NULL;
+      uint8_t appearance_len = 0;
+      p_eir_appearance = AdvertiseDataParser::GetFieldByType(
+              p_search_data->inq_res.p_eir, p_search_data->inq_res.eir_len, HCI_EIR_APPEARANCE_TYPE,
+              &appearance_len);
 
-      return true;
+      if (p_eir_appearance && appearance_len >= 2) {
+        if (p_appearance) {
+          *p_appearance = *((uint16_t*)p_eir_appearance);
+        }
+
+        return true;
+      }
     }
   }
 
@@ -1887,101 +1947,202 @@ static bool btif_extract_uuids_in_adv_data(const uint8_t* p_ad, size_t ad_len,
 
   // UUIDs from Service Data (Only for AD)
   if (remaining_uuid_slots > 0) {
-    // 16bit UUIDs
-    {
-      const uint8_t* p_service_data = p_ad;
-      uint8_t service_data_len = 0;
+    if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+      std::span<const uint8_t> ad(p_ad, ad_len);
 
-      bool found = false;
-      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      ad_len - (p_service_data - p_ad) - service_data_len,
-                      HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len)) &&
-             remaining_uuid_slots > 0) {
-        if (service_data_len < 2) {
-          continue;
-        }
+      // 16bit UUIDs
+      {
+        bool found = false;
+        AdvertiseDataParser::ForEachField(
+                ad, HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE,
+                [&found, &uuid_type_exists, &bdaddr, p_uuid_list,
+                 &remaining_uuid_slots](std::span<const uint8_t> fieldData) -> bool {
+                  if (remaining_uuid_slots == 0) {
+                    return false;  // Break
+                  }
+                  if (fieldData.size() < 2) {
+                    return true;  // Continue
+                  }
+                  if (!found) {
+                    log::debug("16-bit UUIDs for {} (from Service Data)", bdaddr);
+                    found = true;
+                    uuid_type_exists = true;
+                  }
+                  Uuid uuid = Uuid::From16Bit(fieldData[0] | (fieldData[1] << 8));
+                  log::debug("{}", uuid.ToString());
+                  if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) !=
+                      p_uuid_list->end()) {
+                    log::debug("Ignoring duplicate UUID: {}", uuid);
+                  } else {
+                    p_uuid_list->push_back(uuid);
+                    remaining_uuid_slots--;
+                  }
+                  return true;  // Continue
+                });
+      }
 
-        if (!found) {
-          log::debug("16-bit UUIDs for {} (from Service Data)", bdaddr);
-          found = true;
-          uuid_type_exists = true;
-        }
+      // 32bit UUIDs
+      if (remaining_uuid_slots > 0) {
+        bool found = false;
+        AdvertiseDataParser::ForEachField(
+                ad, HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE,
+                [&found, &uuid_type_exists, &bdaddr, p_uuid_list,
+                 &remaining_uuid_slots](std::span<const uint8_t> fieldData) -> bool {
+                  if (remaining_uuid_slots == 0) {
+                    return false;  // Break
+                  }
+                  if (fieldData.size() < 4) {
+                    return true;  // Continue
+                  }
+                  if (!found) {
+                    log::debug("32-bit UUIDs for {} (from Service Data)", bdaddr);
+                    found = true;
+                    uuid_type_exists = true;
+                  }
+                  uint32_t uuid_val = static_cast<uint32_t>(fieldData[0]) |
+                                      (static_cast<uint32_t>(fieldData[1]) << 8) |
+                                      (static_cast<uint32_t>(fieldData[2]) << 16) |
+                                      (static_cast<uint32_t>(fieldData[3]) << 24);
+                  Uuid uuid = Uuid::From32Bit(uuid_val);
+                  log::debug("{}", uuid.ToString());
+                  if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) !=
+                      p_uuid_list->end()) {
+                    log::debug("Ignoring duplicate UUID: {}", uuid);
+                  } else {
+                    p_uuid_list->push_back(uuid);
+                    remaining_uuid_slots--;
+                  }
+                  return true;  // Continue
+                });
+      }
 
-        uint16_t* p_uuid16 = (uint16_t*)p_service_data;
-        Uuid uuid = Uuid::From16Bit(p_uuid16[0]);
-        log::debug("{}", uuid.ToString());
-        if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
-          log::debug("Ignoring duplicate UUID: {}", uuid);
-        } else {
-          p_uuid_list->push_back(uuid);
-          remaining_uuid_slots--;
+      // 128bit UUIDs
+      if (remaining_uuid_slots > 0) {
+        bool found = false;
+        AdvertiseDataParser::ForEachField(
+                ad, HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE,
+                [&found, &uuid_type_exists, &bdaddr, p_uuid_list,
+                 &remaining_uuid_slots](std::span<const uint8_t> fieldData) -> bool {
+                  if (remaining_uuid_slots == 0) {
+                    return false;  // Break
+                  }
+                  if (fieldData.size() < 16) {
+                    return true;  // Continue
+                  }
+                  if (!found) {
+                    log::debug("128-bit UUIDs for {} (from Service Data)", bdaddr);
+                    found = true;
+                    uuid_type_exists = true;
+                  }
+                  Uuid uuid = Uuid::From128BitLE(fieldData.data());
+                  log::debug("{}", uuid.ToString());
+                  if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) !=
+                      p_uuid_list->end()) {
+                    log::debug("Ignoring duplicate UUID: {}", uuid);
+                  } else {
+                    p_uuid_list->push_back(uuid);
+                    remaining_uuid_slots--;
+                  }
+                  return true;  // Continue
+                });
+      }
+    } else {
+      // 16bit UUIDs
+      {
+        const uint8_t* p_service_data = p_ad;
+        uint8_t service_data_len = 0;
+
+        bool found = false;
+        while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                        p_service_data + service_data_len,
+                        ad_len - (p_service_data - p_ad) - service_data_len,
+                        HCI_EIR_SERVICE_DATA_16BITS_UUID_TYPE, &service_data_len)) &&
+               remaining_uuid_slots > 0) {
+          if (service_data_len < 2) {
+            continue;
+          }
+
+          if (!found) {
+            log::debug("16-bit UUIDs for {} (from Service Data)", bdaddr);
+            found = true;
+            uuid_type_exists = true;
+          }
+
+          uint16_t* p_uuid16 = (uint16_t*)p_service_data;
+          Uuid uuid = Uuid::From16Bit(p_uuid16[0]);
+          log::debug("{}", uuid.ToString());
+          if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
+            log::debug("Ignoring duplicate UUID: {}", uuid);
+          } else {
+            p_uuid_list->push_back(uuid);
+            remaining_uuid_slots--;
+          }
         }
       }
-    }
 
-    // 32bit UUIDs
-    {
-      const uint8_t* p_service_data = p_ad;
-      uint8_t service_data_len = 0;
+      // 32bit UUIDs
+      {
+        const uint8_t* p_service_data = p_ad;
+        uint8_t service_data_len = 0;
 
-      bool found = false;
-      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      ad_len - (p_service_data - p_ad) - service_data_len,
-                      HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len)) &&
-             remaining_uuid_slots > 0) {
-        if (service_data_len < 4) {
-          continue;
-        }
+        bool found = false;
+        while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                        p_service_data + service_data_len,
+                        ad_len - (p_service_data - p_ad) - service_data_len,
+                        HCI_EIR_SERVICE_DATA_32BITS_UUID_TYPE, &service_data_len)) &&
+               remaining_uuid_slots > 0) {
+          if (service_data_len < 4) {
+            continue;
+          }
 
-        if (!found) {
-          log::debug("32-bit UUIDs for {} (from Service Data)", bdaddr);
-          found = true;
-          uuid_type_exists = true;
-        }
+          if (!found) {
+            log::debug("32-bit UUIDs for {} (from Service Data)", bdaddr);
+            found = true;
+            uuid_type_exists = true;
+          }
 
-        uint32_t* p_uuid32 = (uint32_t*)p_service_data;
-        Uuid uuid = Uuid::From32Bit(p_uuid32[0]);
-        log::debug("{}", uuid.ToString());
-        if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
-          log::debug("Ignoring duplicate UUID: {}", uuid);
-        } else {
-          p_uuid_list->push_back(uuid);
-          remaining_uuid_slots--;
+          uint32_t* p_uuid32 = (uint32_t*)p_service_data;
+          Uuid uuid = Uuid::From32Bit(p_uuid32[0]);
+          log::debug("{}", uuid.ToString());
+          if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
+            log::debug("Ignoring duplicate UUID: {}", uuid);
+          } else {
+            p_uuid_list->push_back(uuid);
+            remaining_uuid_slots--;
+          }
         }
       }
-    }
 
-    // 128bit UUIDs
-    {
-      const uint8_t* p_service_data = p_ad;
-      uint8_t service_data_len = 0;
+      // 128bit UUIDs
+      {
+        const uint8_t* p_service_data = p_ad;
+        uint8_t service_data_len = 0;
 
-      bool found = false;
-      while ((p_service_data = AdvertiseDataParser::GetFieldByType(
-                      p_service_data + service_data_len,
-                      ad_len - (p_service_data - p_ad) - service_data_len,
-                      HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len)) &&
-             remaining_uuid_slots > 0) {
-        if (service_data_len < 16) {
-          continue;
-        }
+        bool found = false;
+        while ((p_service_data = AdvertiseDataParser::GetFieldByType(
+                        p_service_data + service_data_len,
+                        ad_len - (p_service_data - p_ad) - service_data_len,
+                        HCI_EIR_SERVICE_DATA_128BITS_UUID_TYPE, &service_data_len)) &&
+               remaining_uuid_slots > 0) {
+          if (service_data_len < 16) {
+            continue;
+          }
 
-        if (!found) {
-          log::debug("128-bit UUIDs for {} (from Service Data)", bdaddr);
-          found = true;
-          uuid_type_exists = true;
-        }
+          if (!found) {
+            log::debug("128-bit UUIDs for {} (from Service Data)", bdaddr);
+            found = true;
+            uuid_type_exists = true;
+          }
 
-        uint8_t* p_uuid128 = (uint8_t*)p_service_data;
-        Uuid uuid = Uuid::From128BitLE(p_uuid128);
-        log::debug("{}", uuid.ToString());
-        if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
-          log::debug("Ignoring duplicate UUID: {}", uuid);
-        } else {
-          p_uuid_list->push_back(uuid);
-          remaining_uuid_slots--;
+          uint8_t* p_uuid128 = (uint8_t*)p_service_data;
+          Uuid uuid = Uuid::From128BitLE(p_uuid128);
+          log::debug("{}", uuid.ToString());
+          if (std::find(p_uuid_list->begin(), p_uuid_list->end(), uuid) != p_uuid_list->end()) {
+            log::debug("Ignoring duplicate UUID: {}", uuid);
+          } else {
+            p_uuid_list->push_back(uuid);
+            remaining_uuid_slots--;
+          }
         }
       }
     }

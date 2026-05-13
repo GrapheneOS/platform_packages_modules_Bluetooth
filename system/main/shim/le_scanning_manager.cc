@@ -27,6 +27,9 @@
 #include <com_android_bluetooth_flags.h>
 #include <hardware/bluetooth.h>
 
+#include <optional>
+#include <span>
+
 #include "btif/include/btif_common.h"
 #include "btif/include/btif_dm.h"
 #include "hci/address.h"
@@ -747,40 +750,70 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
   }
 
   auto device_type = bluetooth::hci::DeviceType::LE;
-  uint8_t flag_len;
-  const uint8_t* p_flag =
-          AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_FLAG, &flag_len);
-
-  if (p_flag != NULL && flag_len != 0) {
-    if ((BTM_BLE_BREDR_NOT_SPT & *p_flag) == 0) {
-      device_type = bluetooth::hci::DeviceType::DUAL;
-    }
-  }
-
-  uint8_t remote_name_len;
-  const uint8_t* p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
-          advertising_data, HCI_EIR_COMPLETE_LOCAL_NAME_TYPE, &remote_name_len);
-
-  if (p_eir_remote_name == NULL) {
-    p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
-            advertising_data, HCI_EIR_SHORTENED_LOCAL_NAME_TYPE, &remote_name_len);
-  }
-
   bt_bdname_t bdname = {0};
 
-  // update device name
-  if (p_eir_remote_name) {
-    if (remote_name_len > BD_NAME_LEN + 1 ||
-        (remote_name_len == BD_NAME_LEN + 1 && p_eir_remote_name[BD_NAME_LEN] != '\0')) {
-      log::verbose("dropping invalid packet - device name too long: {}", remote_name_len);
-      return;
+  if (com_android_bluetooth_flags_improve_advertise_data_parser_api()) {
+    std::span<const uint8_t> ad(advertising_data.data(), advertising_data.size());
+    auto flag_field = AdvertiseDataParser::GetField(ad, BTM_BLE_AD_TYPE_FLAG);
+    if (flag_field.has_value() && !flag_field->empty()) {
+      if ((BTM_BLE_BREDR_NOT_SPT & flag_field->data()[0]) == 0) {
+        device_type = bluetooth::hci::DeviceType::DUAL;
+      }
     }
 
-    memcpy(bdname.name, p_eir_remote_name, remote_name_len);
-    if (remote_name_len < BD_NAME_LEN + 1) {
-      bdname.name[remote_name_len] = '\0';
+    auto name_field = AdvertiseDataParser::GetField(ad, HCI_EIR_COMPLETE_LOCAL_NAME_TYPE);
+    if (!name_field.has_value()) {
+      name_field = AdvertiseDataParser::GetField(ad, HCI_EIR_SHORTENED_LOCAL_NAME_TYPE);
     }
-    btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
+
+    if (name_field.has_value()) {
+      size_t remote_name_len = name_field->size();
+      if (remote_name_len > BD_NAME_LEN + 1 ||
+          (remote_name_len == BD_NAME_LEN + 1 && name_field->data()[BD_NAME_LEN] != '\0')) {
+        log::verbose("dropping invalid packet - device name too long: {}", remote_name_len);
+        return;
+      }
+
+      std::copy_n(name_field->data(), remote_name_len, bdname.name);
+      if (remote_name_len < BD_NAME_LEN + 1) {
+        bdname.name[remote_name_len] = '\0';
+      }
+      btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
+    }
+  } else {
+    uint8_t flag_len;
+    const uint8_t* p_flag =
+            AdvertiseDataParser::GetFieldByType(advertising_data, BTM_BLE_AD_TYPE_FLAG, &flag_len);
+
+    if (p_flag != NULL && flag_len != 0) {
+      if ((BTM_BLE_BREDR_NOT_SPT & *p_flag) == 0) {
+        device_type = bluetooth::hci::DeviceType::DUAL;
+      }
+    }
+
+    uint8_t remote_name_len;
+    const uint8_t* p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
+            advertising_data, HCI_EIR_COMPLETE_LOCAL_NAME_TYPE, &remote_name_len);
+
+    if (p_eir_remote_name == NULL) {
+      p_eir_remote_name = AdvertiseDataParser::GetFieldByType(
+              advertising_data, HCI_EIR_SHORTENED_LOCAL_NAME_TYPE, &remote_name_len);
+    }
+
+    // update device name
+    if (p_eir_remote_name) {
+      if (remote_name_len > BD_NAME_LEN + 1 ||
+          (remote_name_len == BD_NAME_LEN + 1 && p_eir_remote_name[BD_NAME_LEN] != '\0')) {
+        log::verbose("dropping invalid packet - device name too long: {}", remote_name_len);
+        return;
+      }
+
+      memcpy(bdname.name, p_eir_remote_name, remote_name_len);
+      if (remote_name_len < BD_NAME_LEN + 1) {
+        bdname.name[remote_name_len] = '\0';
+      }
+      btif_update_remote_properties(bd_addr, bdname.name, kDevClassEmpty, device_type);
+    }
   }
 
   DEV_CLASS dev_class = btm_ble_get_appearance_as_cod(advertising_data);

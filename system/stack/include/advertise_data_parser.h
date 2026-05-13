@@ -20,6 +20,9 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
 #include <vector>
 
 // Scan Response data from Traxxas
@@ -110,6 +113,8 @@ public:
   /**
    * This function returns a pointer inside the |ad| array of length |ad_len|
    * where a field of |type| is located, together with its length in |p_length|
+   *
+   * TODO(b/510193267): Remove this method and all the usages when removing the flag.
    */
   static const uint8_t* GetFieldByType(const uint8_t* ad, size_t ad_len, uint8_t type,
                                        uint8_t* p_length) {
@@ -143,9 +148,46 @@ public:
   /**
    * This function returns a pointer inside the |adv| where a field of |type| is
    * located, together with it' length in |p_length|
+   *
+   * TODO(b/510193267): Remove this method and all the usages when removing the flag.
    */
   static const uint8_t* GetFieldByType(std::vector<uint8_t> const& ad, uint8_t type,
                                        uint8_t* p_length) {
     return GetFieldByType(ad.data(), ad.size(), type, p_length);
+  }
+
+  static std::optional<std::span<const uint8_t>> GetField(std::span<const uint8_t> ad,
+                                                          uint8_t type) {
+    std::optional<std::span<const uint8_t>> result = std::nullopt;
+    ForEachField(ad, type, [&](std::span<const uint8_t> field) {
+      result = field;
+      return false;  // Stop after the first match
+    });
+    return result;
+  }
+
+  template <typename Callback>
+  static void ForEachField(std::span<const uint8_t> ad, uint8_t type, Callback callback) {
+    size_t position = 0;
+    while (position < ad.size()) {
+      uint8_t len = ad[position];
+      if (len == 0) {
+        break;
+      }
+      if (position + len >= ad.size()) {
+        break;
+      }
+
+      uint8_t adv_type = ad[position + 1];
+
+      if (adv_type == type) {
+        size_t field_len = len - 1;
+        if (!callback(ad.subspan(position + 2, field_len))) {
+          break;
+        }
+      }
+
+      position += len + 1;
+    }
   }
 };
