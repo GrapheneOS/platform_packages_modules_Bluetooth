@@ -319,6 +319,9 @@ private:
   std::unique_ptr<SnoopLoggerFile> btsnoop_file_;
   std::unique_ptr<SnoopLoggerSocketInterface> btsnoop_socket_;
 
+  void CaptureImpl(HciPacket packet, Direction direction, PacketType type,
+                   std::chrono::system_clock::time_point timestamp_us);
+
   friend class SnoopLoggerTest;
 };
 

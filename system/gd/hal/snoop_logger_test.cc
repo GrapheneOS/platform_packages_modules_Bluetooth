@@ -113,6 +113,10 @@ static const std::vector<bluetooth::hal::HciPacket> kTestData = {
         {0x02, 0x00, 0x12, 0x00, 0x0e, 0x00, 0x40, 0x00, 0x9f, 0xff, 0x11,
          0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}};
 
+static void sync_handler(bluetooth::os::Handler* handler) {
+  handler->Synchronize(std::chrono::milliseconds(1000));
+}
+
 }  // namespace
 
 class MockSnoopLoggerSocket : public SnoopLoggerSocketInterface {
@@ -244,6 +248,7 @@ TEST_F(SnoopLoggerTest, capture_one_packet_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeFull, false);
   snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::CMD);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger.reset();
 
   // Verify states after test
@@ -259,6 +264,7 @@ TEST_F(SnoopLoggerTest, capture_hci_cmd_btsnooz_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
   snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::CMD);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->DumpSnoozLogToFile();
 
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -278,6 +284,7 @@ TEST_F(SnoopLoggerTest, capture_l2cap_signal_packet_btsnooz_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
   snoop_logger->Capture(kSdpConnectionRequest, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->DumpSnoozLogToFile();
 
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -298,6 +305,7 @@ TEST_F(SnoopLoggerTest, capture_l2cap_short_data_packet_btsnooz_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
   snoop_logger->Capture(kAvdtpSuspend, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->DumpSnoozLogToFile();
 
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -318,6 +326,7 @@ TEST_F(SnoopLoggerTest, capture_l2cap_long_data_packet_btsnooz_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
   snoop_logger->Capture(kHfpAtNrec0, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->DumpSnoozLogToFile();
 
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -331,15 +340,6 @@ TEST_F(SnoopLoggerTest, capture_l2cap_long_data_packet_btsnooz_test) {
   ASSERT_FALSE(std::filesystem::exists(temp_snoop_log_));
   ASSERT_FALSE(std::filesystem::exists(temp_snoop_log_last_));
   ASSERT_FALSE(std::filesystem::exists(temp_snooz_log_));
-}
-
-static void sync_handler(bluetooth::os::Handler* handler) {
-  std::promise<void> promise;
-  auto future = promise.get_future();
-  handler->Post(bluetooth::common::BindOnce(&std::promise<void>::set_value,
-                                            bluetooth::common::Unretained(&promise)));
-  auto future_status = future.wait_for(std::chrono::seconds(1));
-  ASSERT_EQ(future_status, std::future_status::ready);
 }
 
 // Verify that the snooz log files are cleared up after the configured timer elapses.
@@ -374,6 +374,7 @@ TEST_F(SnoopLoggerTest, rotate_file_at_new_session_test) {
     auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeFull, false);
     snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::CMD);
+    sync_handler(snoop_logger->GetHandler());
     snoop_logger.reset();
   }
 
@@ -389,8 +390,10 @@ TEST_F(SnoopLoggerTest, rotate_file_at_new_session_test) {
     auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeFull, false);
     snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::CMD);
+    sync_handler(snoop_logger->GetHandler());
     snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::CMD);
+    sync_handler(snoop_logger->GetHandler());
     snoop_logger.reset();
   }
 
@@ -412,6 +415,7 @@ TEST_F(SnoopLoggerTest, rotate_file_after_full_test) {
   for (int i = 0; i < 11; i++) {
     snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::CMD);
+    sync_handler(snoop_logger->GetHandler());
   }
 
   snoop_logger.reset();
@@ -431,6 +435,7 @@ TEST_F(SnoopLoggerTest, qualcomm_debug_log_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, true);
   snoop_logger->Capture(kQualcommConnectionRequest, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->DumpSnoozLogToFile();
 
   ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -451,6 +456,7 @@ TEST_F(SnoopLoggerTest, qualcomm_debug_log_regression_test) {
     auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, true);
     snoop_logger->Capture(kHfpAtNrec0, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::ACL);
+    sync_handler(snoop_logger->GetHandler());
     snoop_logger->DumpSnoozLogToFile();
 
     ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -469,6 +475,7 @@ TEST_F(SnoopLoggerTest, qualcomm_debug_log_regression_test) {
     auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
     snoop_logger->Capture(kQualcommConnectionRequest, SnoopLogger::Direction::OUTGOING,
                           SnoopLogger::PacketType::ACL);
+    sync_handler(snoop_logger->GetHandler());
     snoop_logger->DumpSnoozLogToFile();
 
     ASSERT_TRUE(std::filesystem::exists(temp_snooz_log_));
@@ -531,6 +538,7 @@ TEST_F(SnoopLoggerTest, a2dp_packets_filtered_test) {
 
   snoop_logger->Capture(kA2dpMediaPacket, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
 
@@ -567,6 +575,7 @@ TEST_F(SnoopLoggerTest, a2dp_packets_filtered_negative_test) {
 
   snoop_logger->Capture(kA2dpMediaPacket, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
 
@@ -599,6 +608,7 @@ TEST_F(SnoopLoggerTest, headers_filtered_test) {
   };
 
   snoop_logger->Capture(kAclPacket, SnoopLogger::Direction::INCOMING, SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
 
@@ -649,7 +659,9 @@ TEST_F(SnoopLoggerTest, rfcomm_channel_filtered_sabme_ua_test) {
 
   snoop_logger->Capture(kRfcommSabme, SnoopLogger::Direction::INCOMING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->Capture(kRfcommUa, SnoopLogger::Direction::INCOMING, SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->ClearL2capAcceptlist(conn_handle, local_cid, remote_cid);
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
 
@@ -697,6 +709,7 @@ TEST_F(SnoopLoggerTest, rfcomm_channel_filtered_acceptlisted_dlci_test) {
 
   snoop_logger->Capture(kRfcommDlci, SnoopLogger::Direction::INCOMING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->ClearL2capAcceptlist(conn_handle, local_cid, remote_cid);
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
 
@@ -742,6 +755,7 @@ TEST_F(SnoopLoggerTest, rfcomm_channel_filtered_not_acceptlisted_dlci_test) {
 
   snoop_logger->Capture(kRfcommDlci, SnoopLogger::Direction::INCOMING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->ClearL2capAcceptlist(conn_handle, local_cid, remote_cid);
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
@@ -783,6 +797,7 @@ TEST_F(SnoopLoggerTest, rfcomm_channel_filtered_not_acceptlisted_l2cap_channel_t
 
   snoop_logger->Capture(kRfcommL2capChannel, SnoopLogger::Direction::INCOMING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->ClearL2capAcceptlist(conn_handle, local_cid, remote_cid);
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
@@ -826,6 +841,7 @@ TEST_F(SnoopLoggerTest, rfcomm_channel_filtered_acceptlisted_l2cap_channel_test)
 
   snoop_logger->Capture(kRfcommL2capChannel, SnoopLogger::Direction::INCOMING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->ClearL2capAcceptlist(conn_handle, local_cid, remote_cid);
 
   ASSERT_TRUE(std::filesystem::exists(temp_snoop_log_filtered_));
@@ -889,6 +905,7 @@ TEST_F(SnoopLoggerTest, profiles_filtered_hfp_hf_test) {
 
   snoop_logger->Capture(kPhoneNumber, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
   snoop_logger->SetL2capChannelClose(conn_handle, local_cid, remote_cid);
   snoop_logger->SetRfcommPortClose(conn_handle, local_cid, dlci, profile_uuid_hfp_hf);
 
@@ -951,6 +968,7 @@ TEST_F(SnoopLoggerTest, profiles_filtered_pbap_magic_test) {
   for (int i = 0; i < (int)kTestData.size(); i++) {
     snoop_logger->Capture(kTestData[i], (SnoopLogger::Direction)(i % 2),
                           SnoopLogger::PacketType::ACL);
+    sync_handler(snoop_logger->GetHandler());
   }
 
   snoop_logger->SetL2capChannelClose(conn_handle, local_cid, remote_cid);
@@ -1016,6 +1034,7 @@ TEST_F(SnoopLoggerTest, profiles_filtered_pbap_header_test) {
   for (int i = 0; i < (int)kTestData.size(); i++) {
     snoop_logger->Capture(kTestData[i], (SnoopLogger::Direction)(i % 2),
                           SnoopLogger::PacketType::ACL);
+    sync_handler(snoop_logger->GetHandler());
   }
 
   snoop_logger->SetL2capChannelClose(conn_handle, local_cid, remote_cid);
@@ -1081,6 +1100,7 @@ TEST_F(SnoopLoggerTest, profiles_filtered_pbap_fullfilter_test) {
   for (int i = 0; i < (int)kTestData.size(); i++) {
     snoop_logger->Capture(kTestData[i], (SnoopLogger::Direction)(i % 2),
                           SnoopLogger::PacketType::ACL);
+    sync_handler(snoop_logger->GetHandler());
   }
 
   snoop_logger->SetL2capChannelClose(conn_handle, local_cid, remote_cid);
@@ -1125,6 +1145,7 @@ TEST_F(SnoopLoggerTest, default_socket_enabled_capture_recv_test) {
                                      std::unique_ptr<SnoopLoggerSocketInterface>(socket));
   snoop_logger->Capture(kHfpAtNrec0, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
 }
 
 TEST_F(SnoopLoggerTest, custom_socket_profiles_filtered_hfp_hf_test) {
@@ -1195,6 +1216,7 @@ TEST_F(SnoopLoggerTest, custom_socket_profiles_filtered_hfp_hf_test) {
 
   snoop_logger->Capture(kPhoneNumber, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::ACL);
+  sync_handler(snoop_logger->GetHandler());
 
   snoop_logger->SetL2capChannelClose(conn_handle, local_cid, remote_cid);
   snoop_logger->SetRfcommPortClose(conn_handle, local_cid, dlci, profile_uuid_hfp_hf);
@@ -1271,6 +1293,7 @@ TEST_F(SnoopLoggerTest, recreate_log_directory_on_dump_test) {
   auto snoop_logger = NewSnoopLogger(10, SnoopLogger::kBtSnoopLogModeDisabled, false);
   snoop_logger->Capture(kInformationRequest, SnoopLogger::Direction::OUTGOING,
                         SnoopLogger::PacketType::CMD);
+  sync_handler(snoop_logger->GetHandler());
 
   // The directory should not have been created by the constructor in disabled mode
   ASSERT_FALSE(std::filesystem::exists(temp_dir_));

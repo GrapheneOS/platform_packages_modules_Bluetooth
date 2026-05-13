@@ -1127,13 +1127,17 @@ void SnoopLogger::FilterCapturedPacket(HciPacket& packet, Direction direction, P
 
 void SnoopLogger::Capture(const HciPacket& immutable_packet, Direction direction, PacketType type) {
   //// TODO(b/335520123) update FilterCapture to stop modifying packets ////
-  HciPacket mutable_packet(immutable_packet);
-  HciPacket& packet = mutable_packet;
-  //////////////////////////////////////////////////////////////////////////
+  auto timestamp = std::chrono::system_clock::now();
+  HciPacket packet_copy(immutable_packet);
+  handler_->CallOn(this, &SnoopLogger::CaptureImpl, std::move(packet_copy), direction, type,
+                   timestamp);
+}
 
-  uint64_t timestamp_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                                  std::chrono::system_clock::now().time_since_epoch())
-                                  .count();
+void SnoopLogger::CaptureImpl(HciPacket packet, Direction direction, PacketType type,
+                              std::chrono::system_clock::time_point timestamp) {
+  uint64_t timestamp_us =
+          std::chrono::duration_cast<std::chrono::microseconds>(timestamp.time_since_epoch())
+                  .count();
 #ifdef __ANDROID__
   LogTracePoint(packet, direction, type);
 #endif  // __ANDROID__
