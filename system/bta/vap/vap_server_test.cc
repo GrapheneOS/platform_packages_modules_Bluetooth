@@ -99,9 +99,13 @@ class VapServerTest : public Test {
 protected:
   void SetUp() override {
     init_message_loop_thread();
+    com_android_bluetooth_flags_reset_flags();
+    set_com_android_bluetooth_flags_leaudio_vap_multi_device_arbitration(true);
+    set_com_android_bluetooth_flags_leaudio_vap_persistent_storage(true);
     gatt::SetMockBtaGattServerInterface(&mock_gatt_server_interface_);
     bluetooth::manager::SetMockBtmInterface(&btm_interface_);
     MockCsisClient::SetMockInstanceForTesting(&mock_csis_client_);
+    ON_CALL(mock_csis_client_, Get()).WillByDefault(Return(&mock_csis_client_));
     bluetooth::storage::SetMockBtifStorageInterface(&mock_btif_storage_);
     test_address_ = RawAddress::FromString("11:22:33:44:55:66").value();
 
@@ -131,6 +135,7 @@ protected:
     EXPECT_CALL(mock_gatt_server_interface_, AppDeregister(1));
     GetVapServer()->Cleanup();
     SyncOnMainLoop();
+    com_android_bluetooth_flags_reset_flags();
     gatt::SetMockBtaGattServerInterface(nullptr);
     bluetooth::manager::SetMockBtmInterface(nullptr);
     MockCsisClient::SetMockInstanceForTesting(nullptr);
@@ -202,6 +207,10 @@ TEST_F(VapServerTest, init_start_stop_va_session) {
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
           1, 4, test_address_, cp_handle, 0, false, false, stop_req_value, sizeof(stop_req_value));
   SyncOnMainLoop();
+
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(1, cp_handle, _)).Times(1);
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
 }
 
 TEST_F(VapServerTest, on_gatt_mtu_changed) {
@@ -265,10 +274,7 @@ TEST_F(VapServerTest, notify_vasession_stopped_session_not_active) {
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, notify_va_session_started_ignores_disconnected_devices,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, notify_va_session_started_ignores_disconnected_devices) {
   RawAddress disconnected_device = RawAddress::FromString("aa:bb:cc:dd:ee:ff").value();
 
   GetVapServer()->SetVaName("MyVa");
@@ -281,10 +287,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, on_gatt_connect_inherits_group_state,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, on_gatt_connect_inherits_group_state) {
   RawAddress address2 = RawAddress::FromString("11:22:33:44:55:67").value();
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(address2, _)).WillByDefault(Return(1));
@@ -317,12 +320,12 @@ TEST_F_WITH_FLAGS(
   ASSERT_NE(captured_rsp, nullptr);
   ASSERT_EQ(captured_rsp->attr_value.len, 1);
   EXPECT_EQ(captured_rsp->attr_value.value[0], (uint8_t)::vap::VaSessionState::VA_SESSION_ACTIVE);
+
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, on_gatt_disconnect_handovers_active_session_to_group_member,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, on_gatt_disconnect_handovers_active_session_to_group_member) {
   RawAddress address2 = RawAddress::FromString("11:22:33:44:55:67").value();
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(address2, _)).WillByDefault(Return(1));
@@ -352,10 +355,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, handle_control_point_start_from_other_group_supersedes_session,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, handle_control_point_start_from_other_group_supersedes_session) {
   RawAddress other_address = RawAddress::FromString("aa:bb:cc:dd:ee:ff").value();
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(other_address, _)).WillByDefault(Return(2));
@@ -373,12 +373,19 @@ TEST_F_WITH_FLAGS(
                                                          false, false, ccc_notification_value, 2);
   SyncOnMainLoop();
 
+  // Initialize session on other_address to make it READY
+  uint16_t cp_handle = GetCharacteristicHandle(::vap::uuid::kVasControlPointCharacteristic);
+  EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, cp_handle, _)).Times(1);
+  uint8_t init_req_value[] = {(uint8_t)::vap::CtpOpcode::INITIALIZE_VA_SESSION};
+  captured_gatt_callback_->p_req_cb->write_characteristic_cb(
+      2, 2, other_address, cp_handle, 0, false, false, init_req_value, sizeof(init_req_value));
+  SyncOnMainLoop();
+
   // Set test_address_ to active
   GetVapServer()->NotifyVaSessionStarted({test_address_}, true);
   SyncOnMainLoop();
 
   // other_address sends START_VA_SESSION
-  uint16_t cp_handle = GetCharacteristicHandle(::vap::uuid::kVasControlPointCharacteristic);
   uint8_t start_req_value[] = {(uint8_t)::vap::CtpOpcode::START_VA_SESSION};
 
   // It should stop the existing session of test_address_
@@ -395,10 +402,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, handle_control_point_stop_from_other_group_rejected,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, handle_control_point_stop_from_other_group_rejected) {
   RawAddress other_address = RawAddress::FromString("aa:bb:cc:dd:ee:ff").value();
   ON_CALL(mock_csis_client_, GetGroupId(test_address_, _)).WillByDefault(Return(1));
   ON_CALL(mock_csis_client_, GetGroupId(other_address, _)).WillByDefault(Return(2));
@@ -426,22 +430,22 @@ TEST_F_WITH_FLAGS(
 
   // The stop request should be completely ignored for test_address_
   EXPECT_CALL(mock_callbacks_, OnStopVaSession(_)).Times(0);
-  // It should send OPERATION_FALIED back to other_address to reject its STOP
+  // It should send INVALID_SESSION_STATE back to other_address to reject its STOP
   EXPECT_CALL(mock_gatt_server_interface_, HandleValueNotification(2, cp_handle, _))
       .WillOnce([](tCONN_ID, uint16_t, std::vector<uint8_t> value) -> tGATT_STATUS {
-        EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::OPERATION_FALIED);
+        EXPECT_EQ(value[1], (uint8_t)::vap::ResponseCodeValue::INVALID_SESSION_STATE);
         return GATT_SUCCESS;
       });
 
   captured_gatt_callback_->p_req_cb->write_characteristic_cb(
       2, 2, other_address, cp_handle, 0, false, false, stop_req_value, sizeof(stop_req_value));
   SyncOnMainLoop();
+
+  GetVapServer()->NotifyVaSessionStopped({test_address_}, true);
+  SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, notify_va_session_started_picks_connected_device,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_multi_device_arbitration))) {
+TEST_F(VapServerTest, notify_va_session_started_picks_connected_device) {
   RawAddress disconnected_device = RawAddress::FromString("aa:bb:cc:dd:ee:ff").value();
 
   GetVapServer()->SetVaName("MyVa");
@@ -571,10 +575,7 @@ TEST_F(VapServerTest, on_read_descriptor_unknown_client) {
   EXPECT_EQ(read_value, 0x0000);
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, on_write_descriptor_ccc_saves_data,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_persistent_storage))) {
+TEST_F(VapServerTest, on_write_descriptor_ccc_saves_data) {
   uint16_t ccc_handle = GetDescriptorHandle(::vap::uuid::kVaSessionStateCharacteristic);
   uint8_t ccc_value[] = {0x01, 0x00};  // Notification enabled
 
@@ -585,10 +586,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, on_gatt_connect_restores_data,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_persistent_storage))) {
+TEST_F(VapServerTest, on_gatt_connect_restores_data) {
   GetVapServer()->SetVaName("MyVa");
   SyncOnMainLoop();
 
@@ -609,10 +607,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, set_va_name_saves_data_to_persistent_storage,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_persistent_storage))) {
+TEST_F(VapServerTest, set_va_name_saves_data_to_persistent_storage) {
   // test_address_ is already connected in SetUp()
 
   EXPECT_CALL(mock_btif_storage_, SetVapServerData(test_address_, _)).Times(AtLeast(1));
@@ -621,10 +616,7 @@ TEST_F_WITH_FLAGS(
   SyncOnMainLoop();
 }
 
-TEST_F_WITH_FLAGS(
-        VapServerTest, on_read_descriptor_ccc_returns_restored_data,
-        REQUIRES_FLAGS_ENABLED(
-                ACONFIG_FLAG(TEST_BT, leaudio_vap_persistent_storage))) {
+TEST_F(VapServerTest, on_read_descriptor_ccc_returns_restored_data) {
   GetVapServer()->SetVaName("MyVa");
   SyncOnMainLoop();
 
