@@ -39,6 +39,7 @@ import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
 import com.android.internal.annotations.VisibleForTesting
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +73,7 @@ constructor(
     private var notificationRunnable: Runnable? = null
     private var notificationRepeatTime: Long = 0
 
-    private val blocklistedBroadcastNames = LinkedHashSet<String>()
+    private val blocklistedBroadcastNames = LinkedHashMap<String, Long>()
     private val ioScope = scope ?: CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val actionReceiver: BroadcastReceiver =
@@ -141,17 +142,19 @@ constructor(
                         for (name in dismissedStreamNames) {
                             blocklistedBroadcastNames.remove(name)
                             if (blocklistedBroadcastNames.size >= MAX_BLOCKLIST_SIZE) {
-                                val oldest = blocklistedBroadcastNames.iterator().next()
+                                val oldest = blocklistedBroadcastNames.keys.iterator().next()
                                 blocklistedBroadcastNames.remove(oldest)
                                 Log.d(TAG, "Evicted oldest stream from blocklist: $oldest")
                             }
-                            blocklistedBroadcastNames.add(name)
-                            Log.d(TAG, "Blocklisted stream: $name")
+                            val expirationTime =
+                                System.currentTimeMillis() + BLOCKLIST_DURATION.inWholeMilliseconds
+                            blocklistedBroadcastNames[name] = expirationTime
+                            Log.d(TAG, "Blocklisted stream: $name until $expirationTime")
                         }
 
-                        val blocklistCopy = blocklistedBroadcastNames.toList()
+                        val blocklistCopy = blocklistedBroadcastNames.toMap()
                         ioScope.launch {
-                            val blocklistStr = org.json.JSONArray(blocklistCopy).toString()
+                            val blocklistStr = org.json.JSONObject(blocklistCopy).toString()
                             dataStore.edit { preferences ->
                                 preferences[KEY_BLOCKLIST_PREF] = blocklistStr
                             }
@@ -297,18 +300,25 @@ constructor(
             dataStore.data.firstOrNull()?.get(KEY_BLOCKLIST_PREF)?.let { savedBlocklistStr ->
                 if (savedBlocklistStr.isNotEmpty()) {
                     try {
-                        val jsonArray = org.json.JSONArray(savedBlocklistStr)
-                        val loadedList = mutableListOf<String>()
-                        for (i in 0 until jsonArray.length()) {
-                            loadedList.add(jsonArray.getString(i))
+                        val jsonObject = org.json.JSONObject(savedBlocklistStr)
+                        val currentTime = System.currentTimeMillis()
+                        val loadedMap = LinkedHashMap<String, Long>()
+                        val keys = jsonObject.keys()
+                        while (keys.hasNext()) {
+                            val name = keys.next()
+                            val expirationTime = jsonObject.getLong(name)
+                            if (currentTime < expirationTime) {
+                                loadedMap[name] = expirationTime
+                            } else {
+                                Log.d(TAG, "Ignored expired blocklist item: $name")
+                            }
                         }
-                        handler.post { blocklistedBroadcastNames.addAll(loadedList) }
+                        handler.post {
+                            blocklistedBroadcastNames.clear()
+                            blocklistedBroadcastNames.putAll(loadedMap)
+                        }
                     } catch (e: org.json.JSONException) {
                         Log.e(TAG, "Failed to parse blocklist JSON", e)
-                        // Fallback to comma split if it was saved with old method
-                        handler.post {
-                            blocklistedBroadcastNames.addAll(savedBlocklistStr.split(","))
-                        }
                     }
                 }
             }
@@ -379,6 +389,22 @@ constructor(
         nm?.cancel(AuracastUtils.NOTIFICATION_ID)
     }
 
+    private fun isBlocklisted(name: String?): Boolean {
+        if (name == null) return false
+        val expirationTime = blocklistedBroadcastNames[name] ?: return false
+        if (System.currentTimeMillis() < expirationTime) {
+            return true
+        }
+        // Clean it up if expired
+        blocklistedBroadcastNames.remove(name)
+        val blocklistCopy = blocklistedBroadcastNames.toMap()
+        ioScope.launch {
+            val blocklistStr = org.json.JSONObject(blocklistCopy).toString()
+            dataStore.edit { preferences -> preferences[KEY_BLOCKLIST_PREF] = blocklistStr }
+        }
+        return false
+    }
+
     private fun notifySourceUpdate(
         sourceDevice: BluetoothDevice?,
         metadata: BluetoothLeBroadcastMetadata,
@@ -403,7 +429,7 @@ constructor(
 
         val unblocklistedSources =
             cachedMetadata.values.filter {
-                it.broadcastName == null || !blocklistedBroadcastNames.contains(it.broadcastName)
+                it.broadcastName == null || !isBlocklisted(it.broadcastName)
             }
         val numSources = unblocklistedSources.size
 
@@ -423,7 +449,7 @@ constructor(
             Intent(ACTION_NOTIFICATION_DISMISSED).apply {
                 setPackage(context.packageName)
                 // Pass all unblocklisted stream names to be blocklisted on dismissal.
-                val streamNames = unblocklistedSources.mapNotNull { it.broadcastName }
+                val streamNames = unblocklistedSources.mapNotNull { it.broadcastName }.distinct()
                 if (streamNames.isNotEmpty()) {
                     putExtra(EXTRA_DISMISSED_STREAM_NAMES, streamNames.toTypedArray())
                 }
@@ -573,6 +599,8 @@ constructor(
         private val NOTIFICATION_DELAY = 30.seconds
         private val NOTIFICATION_REPEAT_DELAY = 900.seconds
         private const val MAX_BLOCKLIST_SIZE = 20
+        private val BLOCKLIST_DURATION
+            get() = 24.hours
 
         @VisibleForTesting const val KEY_BLOCKLIST = "blocklisted_broadcast_names"
         private val KEY_BLOCKLIST_PREF = stringPreferencesKey(KEY_BLOCKLIST)

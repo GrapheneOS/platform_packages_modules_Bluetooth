@@ -342,7 +342,9 @@ class AuracastDiscoveryManagerTest {
         val savedBlocklistStr = runBlocking {
             testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
         }
-        assertThat(savedBlocklistStr).contains("TestStream")
+        val jsonObject = org.json.JSONObject(savedBlocklistStr)
+        assertThat(jsonObject.has("TestStream")).isTrue()
+        assertThat(jsonObject.getLong("TestStream")).isGreaterThan(System.currentTimeMillis())
     }
 
     @Test
@@ -365,20 +367,19 @@ class AuracastDiscoveryManagerTest {
         val savedBlocklistStr = runBlocking {
             testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
         }
-        val jsonArray = org.json.JSONArray(savedBlocklistStr)
-        val list = mutableListOf<String>()
-        for (i in 0 until jsonArray.length()) {
-            list.add(jsonArray.getString(i))
-        }
-        assertThat(list).contains("Stream1")
-        assertThat(list).contains("Stream2")
+        val jsonObject = org.json.JSONObject(savedBlocklistStr)
+        assertThat(jsonObject.has("Stream1")).isTrue()
+        assertThat(jsonObject.has("Stream2")).isTrue()
+        assertThat(jsonObject.getLong("Stream1")).isGreaterThan(System.currentTimeMillis())
+        assertThat(jsonObject.getLong("Stream2")).isGreaterThan(System.currentTimeMillis())
     }
 
     @Test
     fun notifySourceUpdate_suppressesBlocklistedStream() {
         runBlocking {
             testDataStore.edit { preferences ->
-                preferences[stringPreferencesKey(KEY_BLOCKLIST)] = "[\"TestStream\"]"
+                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
+                    "{\"TestStream\":" + (System.currentTimeMillis() + 86400000L) + "}"
             }
         }
 
@@ -406,6 +407,86 @@ class AuracastDiscoveryManagerTest {
         looper.dispatchAll()
 
         // Verify notification suppressed
+        verify(mockNotificationManager, times(0)).notify(any(), any())
+    }
+
+    @Test
+    fun notifySourceUpdate_expiredBlocklistStream_showsNotification() {
+        runBlocking {
+            testDataStore.edit { preferences ->
+                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
+                    "{\"TestStream\":" + (System.currentTimeMillis() - 1000L) + "}"
+            }
+        }
+
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
+        val notificationCaptor = argumentCaptor<Notification>()
+        verify(mockNotificationManager).notify(any(), notificationCaptor.capture())
+        val notification = notificationCaptor.firstValue
+        val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)
+        assertThat(title.toString()).isEqualTo("MockMessage")
+    }
+
+    @Test
+    fun notifySourceUpdate_activeBlocklistStream_suppressesNotification() {
+        runBlocking {
+            testDataStore.edit { preferences ->
+                preferences[stringPreferencesKey(KEY_BLOCKLIST)] =
+                    "{\"TestStream\":" + (System.currentTimeMillis() + 86400000L) + "}"
+            }
+        }
+
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+
+        val scanCallback = callbackCaptor.firstValue
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        val mockDevice = mock<BluetoothDevice>()
+        val mockMetadata = mock<BluetoothLeBroadcastMetadata>()
+        doReturn(42).whenever(mockMetadata).broadcastId
+        doReturn(false).whenever(mockMetadata).isEncrypted
+        doReturn("TestStream").whenever(mockMetadata).broadcastName
+
+        scanCallback.onSourceFound(mockDevice, mockMetadata)
+        looper.dispatchAll()
+        looper.moveTimeForward(30000)
+        looper.dispatchAll()
+
         verify(mockNotificationManager, times(0)).notify(any(), any())
     }
 
@@ -595,10 +676,11 @@ class AuracastDiscoveryManagerTest {
         val savedBlocklistStr = runBlocking {
             testDataStore.data.firstOrNull()?.get(stringPreferencesKey(KEY_BLOCKLIST)) ?: ""
         }
-        val jsonArray = org.json.JSONArray(savedBlocklistStr)
+        val jsonObject = org.json.JSONObject(savedBlocklistStr)
         val list = mutableListOf<String>()
-        for (i in 0 until jsonArray.length()) {
-            list.add(jsonArray.getString(i))
+        val keys = jsonObject.keys()
+        while (keys.hasNext()) {
+            list.add(keys.next())
         }
         assertThat(list).doesNotContain("Stream1")
         assertThat(list).contains("Stream21")
