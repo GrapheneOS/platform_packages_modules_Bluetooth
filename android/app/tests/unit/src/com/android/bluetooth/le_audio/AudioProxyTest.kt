@@ -47,6 +47,7 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_FEATURE)
@@ -229,5 +230,21 @@ class AudioProxyTest {
                 connectionInfoCaptor.capture(),
             )
         Assert.assertEquals(true, connectionInfoCaptor.value.isLeOutput)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_PERIPHERAL_API_IMPL_IMPROVEMENT)
+    fun onAudioDeviceAdded_whenDeviceSupportsLeAudio_doesNotDeactivateDevice() {
+        doReturn(null).whenever(policyManager).activeSinkDevice
+        val mockLeAudioService = mock<LeAudioService>()
+        doReturn(1).whenever(mockLeAudioService).getGroupId(device)
+        doReturn(java.util.Optional.of(mockLeAudioService)).whenever(adapterService).leAudioService
+
+        // Action: Audio device is added
+        deviceCallbackCaptor.value.onAudioDevicesAdded(arrayOf(mockPlaybackDeviceInfo))
+        testLooper.dispatchAll()
+
+        // Verification: The device is not deactivated
+        verify(audioManager, never()).handleBluetoothActiveDeviceChanged(any(), any(), any())
     }
 }

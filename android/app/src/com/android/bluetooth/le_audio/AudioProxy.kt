@@ -17,6 +17,7 @@
 package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothLeAudio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -240,6 +241,15 @@ open class AudioProxy(
 
         val state = deviceAudioStates.getOrPut(device) { DeviceAudioState() }
 
+        // We ensure we don't deactivate regular LE Audio peripherals (like earbuds) by checking
+        // if our local LeAudioService actively recognizes and manages the device in a valid group.
+        // Note: This is a temporary fix until the proper Peripheral audio device type is used
+        //       instead of currently used TYPE_BLE_HEADSET (b/480075117).
+        val isManagedLeAudioDevice =
+            adapterService.leAudioService.orElse(null)?.let {
+                it.getGroupId(device) != BluetoothLeAudio.GROUP_ID_INVALID
+            } ?: false
+
         // Note: deviceInfo describes the remote device's role.
         if (deviceInfo.isSource) {
             // Remote is a source, so this is our local SINK (playback) path.
@@ -253,7 +263,8 @@ open class AudioProxy(
             // We must explicitly tell the audio framework to deactivate it, otherwise subsequent
             // attempts to activate a *new* device will be rejected with "port is connected".
             if (
-                policyManager.activeSinkDevice != device &&
+                !isManagedLeAudioDevice &&
+                    policyManager.activeSinkDevice != device &&
                     Flags.leaudioPeripheralApiImplImprovement()
             ) {
                 Log.i(
@@ -283,7 +294,8 @@ open class AudioProxy(
             }
 
             if (
-                policyManager.activeSourceDevice != device &&
+                !isManagedLeAudioDevice &&
+                    policyManager.activeSourceDevice != device &&
                     Flags.leaudioPeripheralApiImplImprovement()
             ) {
                 Log.i(
