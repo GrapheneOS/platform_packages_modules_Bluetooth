@@ -26,6 +26,9 @@ use std::num::NonZeroU16;
 use thiserror::Error;
 use tokio_stream::Stream;
 
+pub mod database;
+pub use database::Database;
+
 /// A client connected to a GATT server
 pub trait Client {
     /// Discovers all primary services on the server.
