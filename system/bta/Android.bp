@@ -200,6 +200,7 @@ cc_library_static {
         "libbt-btu-main-thread",
         "libflatbuffers-cpp",
         "liblc3",
+        "libosi",
         "server_configurable_flags",
     ],
     shared_libs: [
@@ -1873,4 +1874,12 @@ cc_library_static {
         "libbluetooth_types",
         "libgmock",
     ],
+}
+
+cc_library_headers {
+    name: "libbt-bta-headers",
+    export_include_dirs: ["include"],
+    host_supported: true,
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
 }

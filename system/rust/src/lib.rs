@@ -21,6 +21,7 @@ mod jni;
 pub mod le_audio;
 pub mod pdl;
 mod runtime;
+pub mod sys;
 pub mod types;
 mod utils;
 

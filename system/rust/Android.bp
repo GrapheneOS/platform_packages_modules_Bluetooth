@@ -45,6 +45,9 @@ rust_defaults {
         "libtokio_stream",
         "libzerocopy",
     ],
+    rlibs: [
+        "libbluetooth_stack_sys",
+    ],
     whole_static_libs: [
         "libbluetooth_le_audio_rs_bridge",
     ],
@@ -64,6 +67,73 @@ rust_ffi_static {
         ":bluetooth_le_audio_rust_packets",
     ],
     host_supported: true,
+}
+
+rust_bindgen {
+    name: "libbluetooth_stack_sys",
+    crate_name: "bluetooth_stack_sys",
+    wrapper_src: "src/sys/stack.h",
+    source_stem: "bindings",
+    bindgen_flags: [
+        "--default-enum-style=newtype",
+        "--flexarray-dst",
+        "--ignore-methods",
+        "--raw-line",
+        "use zerocopy::{Immutable, IntoBytes, FromBytes, KnownLayout};",
+    ],
+    bindgen_flag_files: [
+        "src/sys/bta_gattc.bindgen",
+    ],
+    cflags: [
+        "-DBINDGEN",
+    ],
+    cpp_std: "",
+    header_libs: [
+        "internal_include_headers",
+        "libbluetooth_headers",
+        "libbluetooth_system_headers",
+        "libbt-bta-headers",
+        "libbt-stack-headers",
+        "libc++",
+    ],
+    static_libs: [
+        "libbluetooth_log",
+        "libbluetooth_rs_sys_bridge",
+        "libbluetooth_types",
+        "libosi",
+    ],
+    rustlibs: [
+        "libzerocopy",
+    ],
+    host_supported: true,
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
+}
+
+cc_library_static {
+    name: "libbluetooth_rs_sys_bridge",
+    defaults: ["bluetooth_cflags"],
+    srcs: [
+        "src/sys/bta_gattc.cc",
+    ],
+    include_dirs: [
+        "packages/modules/Bluetooth/system",
+        "packages/modules/Bluetooth/system/bta/include",
+        "packages/modules/Bluetooth/system/gd",
+        "packages/modules/Bluetooth/system/include",
+        "packages/modules/Bluetooth/system/internal_include",
+        "packages/modules/Bluetooth/system/stack/include",
+    ],
+    static_libs: [
+        "libbluetooth_hci_pdl",
+        "libbluetooth_log",
+        "libbluetooth_types",
+        "libchrome",
+        "libosi",
+    ],
+    host_supported: true,
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
 }
 
 rust_test {
@@ -92,14 +162,22 @@ rust_test {
     ],
     static_libs: [
         "libbase",
+        "libbluetooth_crypto_toolbox",
+        "libbluetooth_gd",
+        "libbluetooth_hci_pdl",
         "libbluetooth_log",
+        "libbluetooth_metrics_mock",
+        "libbluetooth_sysprop_mock",
         "libbluetooth_types",
         "libbt-bta-mock",
+        "libbt-common",
         "libbt-stack-mock",
         "libbte-mock",
         "libchrome",
+        "libevent",
         "libgmock",
         "libgtest",
         "liblog",
+        "libosi",
     ],
 }

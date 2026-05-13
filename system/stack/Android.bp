@@ -2374,3 +2374,11 @@ cc_library_static {
         "libbluetooth_headers",
     ],
 }
+
+cc_library_headers {
+    name: "libbt-stack-headers",
+    export_include_dirs: ["include"],
+    host_supported: true,
+    apex_available: ["com.android.bt"],
+    min_sdk_version: "36",
+}

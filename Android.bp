@@ -353,3 +353,19 @@ java_defaults {
         extra_check_modules: ["BluetoothLintChecker"],
     },
 }
+
+// TODO: remove this library when internal libraries
+// are updated with qualified export include paths.
+cc_library_headers {
+    name: "libbluetooth_system_headers",
+    visibility: [
+        "//packages/modules/Bluetooth/system/rust:__subpackages__",
+    ],
+    export_include_dirs: ["system"],
+    host_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.bt",
+    ],
+    min_sdk_version: "36",
+}
