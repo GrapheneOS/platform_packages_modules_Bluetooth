@@ -23,6 +23,7 @@ import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTING;
+import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCheckFlagsRule;
 
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
@@ -53,6 +54,7 @@ import android.media.AudioManager;
 import android.media.BluetoothProfileConnectionInfo;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.test.filters.MediumTest;
@@ -91,6 +93,7 @@ import java.util.List;
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class A2dpServiceTest {
+    @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
     @Rule public final SetFlagsRule mSetFlagsRule;
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
@@ -113,6 +116,8 @@ public class A2dpServiceTest {
     private InOrder mInOrder;
     private TestLooper mLooper;
     private A2dpService mA2dpService;
+    private int mExpectedEnableStorageCalls;
+    private int mExpectedDisableStorageCalls;
 
     @Parameters(name = "{0}")
     public static List<FlagsWrapper> getParams() {
@@ -744,73 +749,65 @@ public class A2dpServiceTest {
      */
     @Test
     public void testUpdateOptionalCodecsSupport() {
+        mExpectedEnableStorageCalls = 0;
+        mExpectedDisableStorageCalls = 0;
         int verifySupportTime = 0;
         int verifyNotSupportTime = 0;
-        int verifyEnabledTime = 0;
         // Test for device supports optional codec
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                ++verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 verifySupportTime,
-                verifyNotSupportTime,
-                ++verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                ++verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 true,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 ++verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
 
         // Test for device not supports optional codec
         testUpdateOptionalCodecsSupportCase(
@@ -818,64 +815,55 @@ public class A2dpServiceTest {
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORT_UNKNOWN,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 verifySupportTime,
-                ++verifyNotSupportTime,
-                verifyEnabledTime);
+                ++verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN,
                 verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED,
                 verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
         testUpdateOptionalCodecsSupportCase(
                 BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED,
                 false,
                 BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED,
                 verifySupportTime,
-                verifyNotSupportTime,
-                verifyEnabledTime);
+                verifyNotSupportTime);
     }
 
     /**
@@ -1071,15 +1059,13 @@ public class A2dpServiceTest {
      * @param previousEnabled previous optional codec enable status
      * @param verifySupportTime verify times of optional codec set to support
      * @param verifyNotSupportTime verify times of optional codec set to not support
-     * @param verifyEnabledTime verify times of optional codec set to enabled
      */
     private void testUpdateOptionalCodecsSupportCase(
             int previousSupport,
             boolean support,
             int previousEnabled,
             int verifySupportTime,
-            int verifyNotSupportTime,
-            int verifyEnabledTime) {
+            int verifyNotSupportTime) {
         doReturn(true).when(mMockNativeInterface).setActiveDevice(any(BluetoothDevice.class));
 
         BluetoothCodecConfig codecConfigSbc =
@@ -1152,8 +1138,27 @@ public class A2dpServiceTest {
                         mDevice, BluetoothA2dp.OPTIONAL_CODECS_NOT_SUPPORTED);
         verify(mStorage, times(verifySupportTime))
                 .setA2dpOptionalCodecsSupported(mDevice, BluetoothA2dp.OPTIONAL_CODECS_SUPPORTED);
-        verify(mStorage, times(verifyEnabledTime))
+        if (support) {
+            if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+                if (previousEnabled == BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED) {
+                    mExpectedDisableStorageCalls++;
+                } else {
+                    mExpectedEnableStorageCalls++;
+                }
+            } else {
+                if (previousEnabled == BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN) {
+                    mExpectedEnableStorageCalls++;
+                }
+            }
+        }
+
+        verify(mStorage, times(mExpectedEnableStorageCalls))
                 .setA2dpOptionalCodecsEnabled(mDevice, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED);
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            verify(mStorage, times(mExpectedDisableStorageCalls))
+                    .setA2dpOptionalCodecsEnabled(
+                            mDevice, BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED);
+        }
     }
 
     private static BluetoothCodecConfig buildBluetoothCodecConfig(

@@ -1258,7 +1258,12 @@ public class A2dpService extends ConnectableProfile {
         if (supportsOptional) {
             int enabled = getOptionalCodecsEnabled(device);
             if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
-                setOptionalCodecsEnabled(device, enabled);
+                if (enabled == BluetoothA2dp.OPTIONAL_CODECS_PREF_UNKNOWN) {
+                    // Enable optional codec by default.
+                    setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED);
+                } else {
+                    setOptionalCodecsEnabled(device, enabled);
+                }
             } else {
                 switch (enabled) {
                     case BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED -> enableOptionalCodecs(device);

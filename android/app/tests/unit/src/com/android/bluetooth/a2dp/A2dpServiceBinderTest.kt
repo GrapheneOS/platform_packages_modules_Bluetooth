@@ -25,9 +25,11 @@ import android.companion.CompanionDeviceManager
 import android.content.AttributionSource
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.android.tests.bluetooth.MockitoRule
@@ -47,6 +49,7 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class A2dpServiceBinderTest {
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
     @get:Rule val mockitoRule = MockitoRule()
 
@@ -172,13 +175,23 @@ class A2dpServiceBinderTest {
     @Test
     fun enableOptionalCodecs() {
         binder.enableOptionalCodecs(device, source)
-        verify(a2dpService).enableOptionalCodecs(device)
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            verify(a2dpService)
+                .setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_ENABLED)
+        } else {
+            verify(a2dpService).enableOptionalCodecs(device)
+        }
     }
 
     @Test
     fun disableOptionalCodecs() {
         binder.disableOptionalCodecs(device, source)
-        verify(a2dpService).disableOptionalCodecs(device)
+        if (Flags.a2dpMergeOptionalCodecsEnableDisableApi()) {
+            verify(a2dpService)
+                .setOptionalCodecsEnabled(device, BluetoothA2dp.OPTIONAL_CODECS_PREF_DISABLED)
+        } else {
+            verify(a2dpService).disableOptionalCodecs(device)
+        }
     }
 
     @Test
