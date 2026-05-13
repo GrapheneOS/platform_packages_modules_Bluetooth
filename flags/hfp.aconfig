@@ -173,3 +173,13 @@ flag {
     description: "Enforce BLUETOOTH_PRIVILEGED permission for BluetoothHeadset connect and disconnect APIs"
     bug: "510994718"
 }
+
+flag {
+    name: "wakelock_sco_conn_open"
+    namespace: "bluetooth"
+    description: "Hold wakelock when SCO connection is open."
+    bug: "512876362"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
