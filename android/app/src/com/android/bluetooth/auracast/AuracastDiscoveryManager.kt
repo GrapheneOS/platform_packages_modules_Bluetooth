@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.auracast
 
+import android.annotation.RequiresPermission
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -38,6 +39,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.android.bluetooth.R
 import com.android.bluetooth.bass_client.BassClientService
 import com.android.bluetooth.bass_client.BassClientService.BassClientScanCallback
+import com.android.bluetooth.btservice.AdapterService
 import com.android.internal.annotations.VisibleForTesting
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -60,7 +62,7 @@ private val Context.auracastDataStore: DataStore<Preferences> by
 class AuracastDiscoveryManager
 @JvmOverloads
 constructor(
-    private val context: Context,
+    private val context: AdapterService,
     private val bassClientService: BassClientService,
     looper: Looper? = null,
     private val dataStore: DataStore<Preferences> = context.auracastDataStore,
@@ -220,6 +222,7 @@ constructor(
                 handler.post { Log.v(TAG, "onScanStopFailed: reason=$reason") }
             }
 
+            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceFound(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -264,6 +267,7 @@ constructor(
                 }
             }
 
+            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceUpdated(
                 sourceDevice: BluetoothDevice,
                 metadata: BluetoothLeBroadcastMetadata,
@@ -275,6 +279,7 @@ constructor(
                 }
             }
 
+            @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             override fun onSourceLost(broadcastId: Int) {
                 handler.post {
                     Log.v(TAG, "onSourceLost: broadcastId=$broadcastId")
@@ -405,6 +410,7 @@ constructor(
         return false
     }
 
+    @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
     private fun notifySourceUpdate(
         sourceDevice: BluetoothDevice?,
         metadata: BluetoothLeBroadcastMetadata,
@@ -477,6 +483,16 @@ constructor(
                 return
             }
         } else {
+            val bondedDevices = context.bondedDevices
+            val hasLeAudioPaired = bondedDevices.any { device ->
+                device.uuids?.contains(android.bluetooth.BluetoothUuid.LE_AUDIO) == true
+            }
+            if (!hasLeAudioPaired) {
+                Log.d(TAG, "No LE Audio device paired, suppressing notification.")
+                dismissNotification()
+                return
+            }
+
             val title =
                 if (numSources > 1) {
                     context.getString(R.string.auracast_multiple_notification_title)
