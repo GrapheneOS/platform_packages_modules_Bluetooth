@@ -60,13 +60,6 @@ std::string ahal_codec_configuration::ToString() const {
   return result_string;
 }
 
-bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
-  if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::AIDL) {
-    return aidl::a2dp::update_codec_offloading_capabilities(supports_a2dp_hw_offload_v2);
-  }
-  return false;
-}
-
 // Check if new bluetooth_audio is enabled
 bool is_hal_enabled() {
   if (HalVersionManager::GetHalTransport() == BluetoothAudioHalTransport::HIDL) {

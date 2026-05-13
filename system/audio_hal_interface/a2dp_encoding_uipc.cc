@@ -244,9 +244,6 @@ PresentationPosition GetPresentationPosition() {
 // delay reports from AVDTP is based on 1/10 ms (100us)
 void set_remote_delay(uint16_t delay_report) { remote_delay_report_ = delay_report; }
 
-// Inform audio server about offloading codec; not used for now
-bool update_codec_offloading_capabilities(bool /*supports_a2dp_hw_offload_v2*/) { return false; }
-
 // Checking if new bluetooth_audio is enabled
 bool is_hal_enabled() { return true; }
 

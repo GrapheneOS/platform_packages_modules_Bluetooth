@@ -71,8 +71,6 @@ bool capabilities_updated = false;
 
 }  // namespace
 
-bool update_codec_offloading_capabilities(bool /* supports_a2dp_hw_offload_v2 */) { return true; }
-
 // Checking if new bluetooth_audio is enabled
 bool is_hal_enabled() { return active_hal_interface != nullptr; }
 

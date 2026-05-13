@@ -66,7 +66,6 @@ std::string ahal_codec_configuration::ToString() const {
 }
 
 void set_remote_delay(uint16_t /*delay_report*/) {}
-bool update_codec_offloading_capabilities(bool /*supports_a2dp_hw_offload_v2*/) { return false; }
 
 bool is_hal_enabled() { return true; }
 bool is_hal_offloading() { return false; }

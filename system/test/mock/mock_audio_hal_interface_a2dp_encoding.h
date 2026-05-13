@@ -235,16 +235,6 @@ struct start_session {
 };
 extern struct start_session start_session;
 
-// Name: update_codec_offloading_capabilities
-// Return: bool
-struct update_codec_offloading_capabilities {
-  static bool return_value;
-  std::function<bool(bool supports_a2dp_hw_offload_v2)> body{
-          [](bool /*supports_a2dp_hw_offload_v2*/) { return return_value; }};
-  bool operator()(bool supports_a2dp_hw_offload_v2) { return body(supports_a2dp_hw_offload_v2); }
-};
-extern struct update_codec_offloading_capabilities update_codec_offloading_capabilities;
-
 }  // namespace audio_hal_interface_a2dp_encoding
 }  // namespace mock
 }  // namespace test

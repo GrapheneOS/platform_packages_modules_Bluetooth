@@ -31,8 +31,6 @@ namespace audio {
 namespace aidl {
 namespace a2dp {
 
-bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2);
-
 /***
  * Check if new bluetooth_audio is enabled
  ***/

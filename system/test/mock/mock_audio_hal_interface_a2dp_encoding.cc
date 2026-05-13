@@ -54,7 +54,6 @@ struct set_audio_low_latency_mode_allowed set_audio_low_latency_mode_allowed;
 struct set_remote_delay set_remote_delay;
 struct setup_codec setup_codec;
 struct start_session start_session;
-struct update_codec_offloading_capabilities update_codec_offloading_capabilities;
 
 }  // namespace audio_hal_interface_a2dp_encoding
 }  // namespace mock
@@ -73,7 +72,6 @@ bool is_hal_offloading::return_value = false;
 tA2DP_STATUS parse_a2dp_configuration::return_value = A2DP_SUCCESS;
 size_t read::return_value = 0;
 bool setup_codec::return_value = false;
-bool update_codec_offloading_capabilities::return_value = false;
 
 }  // namespace audio_hal_interface_a2dp_encoding
 }  // namespace mock
@@ -154,11 +152,6 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
 void start_session() {
   inc_func_call_count(__func__);
   test::mock::audio_hal_interface_a2dp_encoding::start_session();
-}
-bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::update_codec_offloading_capabilities(
-          supports_a2dp_hw_offload_v2);
 }
 
 }  // namespace bluetooth::audio::a2dp
