@@ -195,6 +195,9 @@ void btm_sec_add_device(const RawAddress& bd_addr, const DEV_CLASS& dev_class,
 
   p_device->sec_rec.rmt_io_caps = BtIoCap::DISPLAY_ONLY;
   p_device->device_type |= BT_DEVICE_TYPE_BREDR;
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    p_device->bond_loss_reason = std::nullopt;
+  }
 }
 
 uint16_t BTM_GetCachedClockOffset(const RawAddress& bd_addr) {
@@ -793,6 +796,9 @@ BtmDevice* btm_sec_allocate_dev_rec(const RawAddress& bd_addr) {
   p_device->sec_rec.rmt_io_caps = BtIoCap::IO_CAP_UNKNOWN;
   p_device->suggested_tx_octets = 0;
   p_device->bd_addr = bd_addr;
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    p_device->bond_loss_reason = std::nullopt;
+  }
 
   return p_device;
 }

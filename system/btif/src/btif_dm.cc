@@ -169,6 +169,7 @@ struct btif_dm_pairing_cb_t {
   bool is_ctkd;
   bool is_le_to_bredr_ctkd;  // This is a temp field, will be merged into is_ctkd later.
   PairingType pairing_type;
+  bool is_repairing;
 
   enum ServiceDiscoveryState { NOT_STARTED, SCHEDULED, FINISHED };
 
@@ -305,9 +306,9 @@ static void add_advertised_uuids_to_properties(std::vector<bt_property_t>& bt_pr
                                                tBTA_DM_INQ_RES& inq_res,
                                                std::vector<uint8_t>& uuids_value);
 
-void btif_dm_repair_success_cb(const RawAddress& bd_addr, tBT_TRANSPORT transport,
-                               PairingType pairing_type, uint8_t fail_reason,
-                               PairingInitiator pairing_initiator);
+static void btif_dm_repair_success_cb(const RawAddress& bd_addr, tBT_TRANSPORT transport,
+                                      PairingType pairing_type, uint8_t fail_reason,
+                                      PairingInitiator pairing_initiator);
 /******************************************************************************
  *  Functions
  *****************************************************************************/
@@ -320,6 +321,21 @@ static bool is_empty_128bit(uint8_t* data) {
 static bool is_bonding_or_sdp() {
   return pairing_cb.state == BT_BOND_STATE_BONDING ||
          (pairing_cb.state == BT_BOND_STATE_BONDED && pairing_cb.sdp_attempts);
+}
+
+static bool is_repairing(const RawAddress& bd_addr) {
+  if (!is_autonomous_repairing_supported()) {
+    return false;
+  }
+
+  bool bond_lost = btm_is_bond_lost(bd_addr);
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    if (pairing_cb.bd_addr == bd_addr || pairing_cb.static_bdaddr == bd_addr) {
+      return pairing_cb.is_repairing || bond_lost;
+    }
+  }
+
+  return bond_lost;
 }
 
 void btif_dm_init(uid_set_t* set) { uid_set = set; }
@@ -584,7 +600,7 @@ static void clear_pairing_cb() {
 static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
                                tBT_TRANSPORT transport, bt_bond_state_t state,
                                PairingType pairing_type = kPairingTypeNone) {
-  bool bond_loss_scenario = is_autonomous_repairing_supported() && btm_is_bond_lost(bd_addr);
+  bool bond_loss_scenario = is_repairing(bd_addr);
   // TODO (b/472924859): Use appropriate pairing initiator value which will be passed through the
   // callers.
   PairingInitiator pairing_initiator = PairingInitiator::APP;
@@ -698,6 +714,7 @@ static void bond_state_changed(bt_status_t status, const RawAddress& bd_addr,
     // Save state for the device is bonding or SDP or GATT over LE discovery
     pairing_cb.state = state;
     pairing_cb.bd_addr = bd_addr;
+    pairing_cb.is_repairing = btm_is_bond_lost(bd_addr);
   } else {
     clear_pairing_cb();
   }
@@ -1013,8 +1030,7 @@ static void btif_dm_pin_req_evt(tBTA_DM_PIN_REQ* p_pin_req) {
   if (!com_android_bluetooth_flags_btsec_disable_legacy_auto_pair()) {
     /* check for auto pair possibility only if bond was initiated by local device
      */
-    if (!(is_autonomous_repairing_supported() && btm_is_bond_lost(bd_addr)) &&
-        pairing_cb.is_local_initiated && !p_pin_req->min_16_digit) {
+    if (!is_repairing(bd_addr) && pairing_cb.is_local_initiated && !p_pin_req->min_16_digit) {
       if (btif_check_cod(bd_addr, COD_AV_HEADSETS) || btif_check_cod(bd_addr, COD_AV_HEADPHONES) ||
           btif_check_cod(bd_addr, COD_AV_PORTABLE_AUDIO) ||
           btif_check_cod(bd_addr, COD_AV_HIFI_AUDIO) ||
@@ -1058,8 +1074,7 @@ static void btif_dm_pin_req_evt(tBTA_DM_PIN_REQ* p_pin_req) {
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_bredr_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-      btm_is_bond_lost(bd_addr) &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_pin_reply(bd_addr, /*accept=*/0, 0, bt_pin_code_t{});
@@ -1145,8 +1160,7 @@ static void btif_dm_ssp_cfm_req_evt(tBTA_DM_SP_CFM_REQ* p_ssp_cfm_req) {
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_bredr_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-      btm_is_bond_lost(bd_addr) &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_ssp_reply(bd_addr, PairingVariant::PASSKEY_CONFIRMATION, /*accept=*/0);
@@ -1323,6 +1337,7 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
       if (is_crosskey) {
         log::debug("bonding initiated due to cross key, adding static address");
         pairing_cb.static_bdaddr = bd_addr;
+        pairing_cb.is_repairing = pairing_cb.is_repairing || btm_is_bond_lost(bd_addr);
       }
       if (!is_crosskey || !(stack_config_get_interface()->get_pts_crosskey_sdp_disable())) {
         // Ensure inquiry is stopped before attempting service discovery
@@ -1432,21 +1447,33 @@ static void btif_dm_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
       /* Remove Device as bonded in nvram as authentication failed */
       log::verbose("removing hid pointing device from nvram");
     }
+
+    if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+      // Disconnect the link if repairing could not be started
+      if (is_repairing(bd_addr) && p_auth_cmpl->fail_reason == HCI_ERR_ILLEGAL_COMMAND) {
+        log::warn("Repairing could not be started, disconnecting the link");
+        btif_dm_disconnect_acl(bd_addr,
+                               BT_TRANSPORT_AUTO);  // Disconnect all connected transports
+      }
+    }
+
     // Report bond state change to java only if we are bonding to a device or
     // a device is removed from the pairing list.
     if (pairing_cb.state == BT_BOND_STATE_BONDING) {
       bond_state_changed(status, bd_addr, BT_TRANSPORT_BR_EDR, state, pairing_cb.pairing_type);
     }
 
-    // If the bonding is initiated by local device (on a bond los device) and it fails, we should
-    // disconnect the link. This should be done at the end, as if the auth_cmpl failed because of
-    // any reason, it will be handled above (such as re-pairing attempt).
-    // This reason: HCI_ERR_ILLEGAL_COMMAND is used to report AUTH_COMPL from BTM_SecBond().
-    if (is_autonomous_repairing_supported() && btm_is_bond_lost(bd_addr) &&
-        p_auth_cmpl->fail_reason == HCI_ERR_ILLEGAL_COMMAND) {
-      log::info("Disconnecting the link, because create bond failed.");
-      btif_dm_disconnect_acl(
-              bd_addr, BT_TRANSPORT_AUTO);  // `btif_dm_disconnect_acl` will identify the transport.
+    if (!com_android_bluetooth_flags_reset_bond_loss_status()) {
+      // Disconnect the link if repairing failed to start. This should be done at the end, as if the
+      // auth_cmpl failed because of any reason, it will be handled above (such as re-pairing
+      // attempt). This reason: HCI_ERR_ILLEGAL_COMMAND is used to report AUTH_COMPL from
+      // BTM_SecBond().
+      if (is_repairing(bd_addr) && p_auth_cmpl->fail_reason == HCI_ERR_ILLEGAL_COMMAND) {
+        log::info("Disconnecting the link, because create bond failed.");
+        btif_dm_disconnect_acl(
+                bd_addr,
+                BT_TRANSPORT_AUTO);  // `btif_dm_disconnect_acl` will identify the transport.
+      }
     }
   }
 }
@@ -3009,7 +3036,7 @@ void btif_dm_cancel_bond(const RawAddress bd_addr) {
       } else {
         BTA_DmConfirm(bd_addr, false);
         BTA_DmBondCancel(bd_addr);
-        if (!is_autonomous_repairing_supported() || !btm_is_bond_lost(bd_addr)) {
+        if (!is_repairing(bd_addr)) {
           btif_storage_remove_bonded_device(bd_addr);
         }
       }
@@ -3037,7 +3064,8 @@ void btif_dm_remove_bond(const RawAddress bd_addr) {
   log::verbose("bd_addr={}", bd_addr);
 
   // reset the bond lost status first
-  if (is_autonomous_repairing_supported()) {
+  if (is_autonomous_repairing_supported() &&
+      !com_android_bluetooth_flags_reset_bond_loss_status()) {
     btm_reset_bond_loss_state(bd_addr);
   }
 
@@ -3700,8 +3728,7 @@ static void btif_dm_ble_passkey_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif)
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_ble_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-      btm_is_bond_lost(bd_addr) &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_ssp_reply(bd_addr, PairingVariant::PASSKEY_CONFIRMATION, /*accept=*/0);
@@ -3829,7 +3856,7 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
               "finished for {}, state: {}",
               bd_addr, pairing_cb.gatt_over_le);
     }
-  } else if (is_autonomous_repairing_supported() && btm_is_bond_lost(bd_addr)) {
+  } else if (is_repairing(bd_addr)) {
     log::info("Re-pairing failed for {}, will not remove the keys", bd_addr);
     status = BT_STATUS_AUTH_FAILURE;  // this will be overwritten by the bond_state_changed anyways.
   } else {
@@ -3887,7 +3914,6 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
     bond_state_changed(status, bd_addr, BT_TRANSPORT_LE, BT_BOND_STATE_BONDING,
                        pairing_cb.pairing_type);
   }
-  bond_state_changed(status, bd_addr, BT_TRANSPORT_LE, state, pairing_cb.pairing_type);
 
   // If the bonding is initiated by local device (on a bond loss device) and it fails, we should
   // disconnect the link. This should be done at the end, as if the auth_cmpl failed because of
@@ -3898,10 +3924,21 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   bool disconnect = com_android_bluetooth_flags_bugfix_autonomous_repairing()
                             ? state == BT_BOND_STATE_NONE
                             : p_auth_cmpl->fail_reason == HCI_ERR_ILLEGAL_COMMAND;
-  if (is_autonomous_repairing_supported() && btm_is_bond_lost(bd_addr) && disconnect) {
-    log::info("Disconnecting the link, because create bond failed.");
-    btif_dm_disconnect_acl(
-            bd_addr, BT_TRANSPORT_AUTO);  // `btif_dm_disconnect_acl` will identify the transport.
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    if (is_repairing(bd_addr) && disconnect) {
+      log::warn("Repairing could not be started, disconnecting the link");
+      btif_dm_disconnect_acl(bd_addr, BT_TRANSPORT_AUTO);  // Disconnect all connected transports
+    }
+  }
+
+  bond_state_changed(status, bd_addr, BT_TRANSPORT_LE, state, pairing_cb.pairing_type);
+
+  if (!com_android_bluetooth_flags_reset_bond_loss_status()) {
+    if (is_repairing(bd_addr) && disconnect) {
+      log::info("Disconnecting the link, because create bond failed.");
+      btif_dm_disconnect_acl(
+              bd_addr, BT_TRANSPORT_AUTO);  // `btif_dm_disconnect_acl` will identify the transport.
+    }
   }
   // TODO(240451061): Calling `stop_oob_advertiser();` gets command
   // disallowed...
@@ -4040,8 +4077,7 @@ static void btif_dm_ble_sec_req_evt(tBTA_DM_BLE_SEC_REQ* p_ble_req, bool consent
     // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
     // doesn't store variant, and have nothing for BLE only devices.
     std::optional<PairingType> existing_pairing_type = btif_storage_get_ble_pairing_type(bd_addr);
-    if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-        btm_is_bond_lost(bd_addr) &&
+    if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
         compare_pairing_type_for_downgrade(existing_pairing_type.value(),
                                            pairing_cb.pairing_type)) {
       // Reject the re-pairing.
@@ -4094,8 +4130,7 @@ static void btif_dm_ble_passkey_req_evt(tBTA_DM_PIN_REQ* p_passkey_req) {
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_ble_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-      btm_is_bond_lost(bd_addr) &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_pin_reply(bd_addr, /*accept=*/0, 0, bt_pin_code_t{});
@@ -4131,8 +4166,7 @@ static void btif_dm_ble_key_nc_req_evt(tBTA_DM_SP_KEY_NOTIF* p_notif_req) {
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_ble_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
-      btm_is_bond_lost(bd_addr) &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_ssp_reply(bd_addr, PairingVariant::PASSKEY_CONFIRMATION, /*accept=*/0);
@@ -4494,16 +4528,17 @@ void btif_dm_metadata_changed(const RawAddress& remote_bd_addr, int key,
   }
 }
 
-void btif_dm_repair_success_cb(const RawAddress& bd_addr, tBT_TRANSPORT transport,
-                               PairingType pairing_type, uint8_t fail_reason,
-                               PairingInitiator pairing_initiator) {
-  if (!is_autonomous_repairing_supported() || !btm_is_bond_lost(bd_addr)) {
-    log::error(
-            "Autonomous repair is not supported or bond is not lost. Incorrect state, returning.");
-    return;
+static void btif_dm_repair_success_cb(const RawAddress& bd_addr, tBT_TRANSPORT transport,
+                                      PairingType pairing_type, uint8_t fail_reason,
+                                      PairingInitiator pairing_initiator) {
+  if (!com_android_bluetooth_flags_reset_bond_loss_status()) {
+    if (!is_repairing(bd_addr)) {
+      log::error("Autonomous repairing not supported or bond loss not detected");
+      return;
+    }
+    log::info("Reset the bond lost status, re-pairing was successful.");
+    btm_reset_bond_loss_state(bd_addr);
   }
-  log::info("Reset the bond lost status, re-pairing was successful.");
-  btm_reset_bond_loss_state(bd_addr);
 
   // BOND_BONDED -> BOND_NONE
   GetInterfaceToProfiles()->events->invoke_bond_state_changed_cb(

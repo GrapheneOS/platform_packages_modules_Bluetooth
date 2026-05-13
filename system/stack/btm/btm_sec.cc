@@ -4122,6 +4122,10 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
   p_device->sec_rec.enc_key_size = 16;
   p_device->sec_rec.link_key = link_key;
 
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    p_device->bond_loss_reason = std::nullopt;
+  }
+
   if (BtmSecurity::Get().pairing_state_ != BTM_PAIR_STATE_IDLE &&
       BtmSecurity::Get().link_spec_.addrt.bda == bda) {
     if (BtmSecurity::Get().pairing_flags_ & BTM_PAIR_FLAGS_WE_STARTED_DD) {
@@ -5313,6 +5317,7 @@ bool btm_is_bond_lost(const RawAddress& bd_addr) {
   return p_device->bond_loss_reason.has_value();
 }
 
+// TODO (b/501164923): Remove this function when the flag reset_bond_loss_status is shipped
 void btm_reset_bond_loss_state(const RawAddress& bd_addr) {
   BtmDevice* p_device = btm_get_dev(bd_addr);
   if (p_device == nullptr) {

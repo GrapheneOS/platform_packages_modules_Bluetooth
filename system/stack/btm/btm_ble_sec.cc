@@ -641,6 +641,10 @@ void btm_sec_save_le_key(const RawAddress& bd_addr, tBTM_LE_KEY_TYPE key_type,
 
   btm_ble_init_pseudo_addr(p_device, bd_addr);
 
+  if (com_android_bluetooth_flags_reset_bond_loss_status()) {
+    p_device->bond_loss_reason = std::nullopt;
+  }
+
   switch (key_type) {
     case BTM_LE_KEY_PENC:
       p_device->sec_rec.ble_keys.pltk = key.penc_key.ltk;
