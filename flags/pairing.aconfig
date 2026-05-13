@@ -301,3 +301,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "avoid_encrypting_while_repairing"
+    namespace: "bluetooth"
+    description: "Ignore SMP Security Request when remote bond loss is detected"
+    bug: "501174270"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
