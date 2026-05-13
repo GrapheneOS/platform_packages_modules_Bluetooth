@@ -6732,7 +6732,7 @@ packet LeCreateBigComplete : LeMetaEvent (subevent_code = CREATE_BIG_COMPLETE) {
   irc : 8,
   max_pdu : 16,
   iso_interval : 16,
-  _size_(connection_handle) : 8,
+  _count_(connection_handle) : 8,
   connection_handle : 16[],
 }
 
@@ -6751,7 +6751,7 @@ packet LeBigSyncEstablished : LeMetaEvent (subevent_code = BIG_SYNC_ESTABLISHED)
   irc : 8,
   max_pdu : 16,
   iso_interval : 16,
-  _size_(connection_handle) : 8,
+  _count_(connection_handle) : 8,
   connection_handle : 16[],
 }
 
