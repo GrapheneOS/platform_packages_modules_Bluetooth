@@ -32,27 +32,28 @@ import java.util.regex.Pattern;
 
 public final class ObexTime {
 
+    /*
+     * Match OBEX time string: YYYYMMDDTHHMMSS with optional UTF offset +/-hhmm
+     *
+     * Matched groups are numberes as follows:
+     *
+     *     YYYY MM DD T HH MM SS + hh mm
+     *     ^^^^ ^^ ^^   ^^ ^^ ^^ ^ ^^ ^^
+     *     1    2  3    4  5  6  8 9  10
+     *                          |---7---|
+     *
+     * All groups are guaranteed to be numeric so conversion will always succeed (except group 8
+     * which is either + or -)
+     */
+    private static final Pattern TIMESTAMP_PATTERN =
+            Pattern.compile(
+                    "(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})(([+-])(\\d{2})(\\d{2})"
+                            + ")?");
+
     private Instant mInstant;
 
     public ObexTime(String time) {
-        /*
-         * Match OBEX time string: YYYYMMDDTHHMMSS with optional UTF offset +/-hhmm
-         *
-         * Matched groups are numberes as follows:
-         *
-         *     YYYY MM DD T HH MM SS + hh mm
-         *     ^^^^ ^^ ^^   ^^ ^^ ^^ ^ ^^ ^^
-         *     1    2  3    4  5  6  8 9  10
-         *                          |---7---|
-         *
-         * All groups are guaranteed to be numeric so conversion will always succeed (except group 8
-         * which is either + or -)
-         */
-        Pattern p =
-                Pattern.compile(
-                        "(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})(([+-])(\\d{2})(\\d{2})"
-                                + ")?");
-        Matcher m = p.matcher(time);
+        Matcher m = TIMESTAMP_PATTERN.matcher(time);
 
         if (m.matches()) {
             /*
