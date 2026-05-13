@@ -1895,10 +1895,64 @@ public class LeAudioBroadcastServiceTest {
 
     @Test
     @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
+    public void testSetBigChannelMapClassification_supported() throws RemoteException {
+        final int broadcastId = 1;
+        final int action = 3;
+        final byte[] code = {0x00, 0x01, 0x00, 0x02};
+        final BluetoothDevice sink = getTestDevice(0);
+
+        doReturn(true).when(mAdapterService).isLeBigSetChannelClassificationSupported();
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder().build();
+        startBroadcastAndVerify(broadcastId, buildBroadcastSettingsFromMetadata(meta, code, 1));
+
+        // Call the method to be tested with a proper HCI support
+        mService.setBigChannelMapClassification(action, sink, broadcastId);
+
+        // Verify that the call is forwarded to the native interface
+        verify(mLeAudioBroadcasterNativeInterface)
+                .setBigChannelMapClassification(eq(action), eq(sink), eq(broadcastId));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
+    public void testSetBigChannelMapClassification_unsupported() throws RemoteException {
+        final int broadcastId = 1;
+        final int action = 3;
+        final byte[] code = {0x00, 0x01, 0x00, 0x02};
+        final BluetoothDevice sink = getTestDevice(0);
+
+        doReturn(false).when(mAdapterService).isLeBigSetChannelClassificationSupported();
+
+        synchronized (mService.mBroadcastCallbacks) {
+            mService.mBroadcastCallbacks.register(mCallbacks);
+        }
+
+        BluetoothLeAudioContentMetadata meta =
+                new BluetoothLeAudioContentMetadata.Builder().build();
+        startBroadcastAndVerify(broadcastId, buildBroadcastSettingsFromMetadata(meta, code, 1));
+
+        // Call the method to be tested without the HCI support
+        mService.setBigChannelMapClassification(action, sink, broadcastId);
+
+        // Verify that the call is NOT forwarded to the native interface
+        verify(mLeAudioBroadcasterNativeInterface, never())
+                .setBigChannelMapClassification(anyInt(), any(BluetoothDevice.class), anyInt());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_BROADCAST_SOURCE_CHANNEL_MAP_CLASSIFICATION)
     public void testSetBigChannelMapClassification_noBroadcast() {
         final int broadcastId = 1;
         final int action = 3;
         final BluetoothDevice sink = getTestDevice(0);
+
+        doReturn(true).when(mAdapterService).isLeBigSetChannelClassificationSupported();
 
         // Call the method to be tested without creating a broadcast first
         mService.setBigChannelMapClassification(action, sink, broadcastId);

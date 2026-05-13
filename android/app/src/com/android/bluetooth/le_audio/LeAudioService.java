@@ -1696,6 +1696,10 @@ public class LeAudioService extends ConnectableProfile {
             return;
         }
 
+        if (!getAdapterService().isLeBigSetChannelClassificationSupported()) {
+            return;
+        }
+
         if (mLeAudioBroadcasterNativeInterface.isEmpty()) {
             Log.w(TAG, "Native interface not available.");
             return;
