@@ -167,6 +167,89 @@ class AuracastDiscoveryManagerTest {
     }
 
     @Test
+    fun startScanFailed_resetsIsScanRequested() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        // Trigger screen unlock first time -> starts scan -> isScanRequested = true
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+
+        // Simulate start scan failure callback
+        scanCallback.onScanStartFailed(1)
+        looper.dispatchAll() // Dispatch handler posts
+
+        // Trigger screen unlock second time -> should retry starting scan
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
+        // Should be called a second time (total: 2)
+        verify(mockBassClientService, times(2)).startLowPowerSearchingForSources(emptyList())
+    }
+
+    @Test
+    fun stopScanFailed_resetsIsScanRequested() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        val callbackCaptor = argumentCaptor<BassClientScanCallback>()
+        verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
+        val scanCallback = callbackCaptor.firstValue
+
+        // Start scan first
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+
+        // Trigger screen off first time -> stops scan -> isScanRequested = false
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
+        verify(mockBassClientService, times(1)).stopSearchingForSources()
+
+        // Simulate stop scan failure callback
+        scanCallback.onScanStopFailed(1)
+        looper.dispatchAll() // Sets isScanRequested = true
+
+        // Trigger screen off second time -> should retry stopping scan
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
+
+        // Should be called a second time (total: 2)
+        verify(mockBassClientService, times(2)).stopSearchingForSources()
+    }
+
+    @Test
+    fun scanControlGating_ignoresRedundantRequests() {
+        manager.start()
+
+        val receiverCaptor = argumentCaptor<BroadcastReceiver>()
+        verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
+        val screenStateReceiver = receiverCaptor.allValues[0]
+
+        // Trigger screen unlock -> starts scan -> isScanRequested = true
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+
+        // Redundant unlock -> ignored by gating
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+        verify(mockBassClientService, times(1)).startLowPowerSearchingForSources(emptyList())
+
+        // Trigger screen off -> stops scan -> isScanRequested = false
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
+        verify(mockBassClientService, times(1)).stopSearchingForSources()
+
+        // Redundant screen off -> ignored by gating
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
+        verify(mockBassClientService, times(1)).stopSearchingForSources()
+    }
+
+    @Test
     fun screenUnlocked_duringCooldown_doesNotStartScan() {
         manager.start()
 
@@ -196,6 +279,11 @@ class AuracastDiscoveryManagerTest {
 
         val screenStateReceiver = receiverCaptor.allValues[0]
 
+        // Start scan first
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+        verify(mockBassClientService).startLowPowerSearchingForSources(emptyList())
+
+        // Now stop it
         screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_SCREEN_OFF))
 
         verify(mockBassClientService).stopSearchingForSources()
@@ -214,6 +302,13 @@ class AuracastDiscoveryManagerTest {
         verify(mockBassClientService).registerInternalScanCallback(callbackCaptor.capture())
 
         val scanCallback = callbackCaptor.firstValue
+
+        val mockTarget = BassClientService.AuracastReceiverGroup(emptyList(), "MockDevice")
+        doReturn(mockTarget).whenever(mockBassClientService).findTargetGroupDevicesForAuracastJoin()
+
+        // Start scan first to set isScanRequested = true
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
 
         // Setup mock source found
         val mockDevice = mock<BluetoothDevice>()
@@ -243,6 +338,10 @@ class AuracastDiscoveryManagerTest {
 
         val actionReceiver = receiverCaptor.allValues[1]
 
+        // Start scan first to set isScanRequested = true
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
+
         val intent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_TAPPED_CONNECT_DEVICE)
 
         actionReceiver.onReceive(mockContext, intent)
@@ -267,6 +366,10 @@ class AuracastDiscoveryManagerTest {
         verify(mockContext, times(2)).registerReceiver(receiverCaptor.capture(), any(), any<Int>())
 
         val actionReceiver = receiverCaptor.allValues[1]
+
+        // Start scan first to set isScanRequested = true
+        val screenStateReceiver = receiverCaptor.allValues[0]
+        screenStateReceiver.onReceive(mockContext, Intent(Intent.ACTION_USER_PRESENT))
 
         val intent = Intent(AuracastDiscoveryManager.ACTION_NOTIFICATION_TAPPED_SETTINGS)
 

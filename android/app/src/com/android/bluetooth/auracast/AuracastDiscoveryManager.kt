@@ -206,7 +206,10 @@ constructor(
             }
 
             override fun onScanStartFailed(reason: Int) {
-                handler.post { Log.v(TAG, "onScanStartFailed: reason=$reason") }
+                handler.post {
+                    Log.v(TAG, "onScanStartFailed: reason=$reason")
+                    isScanRequested = false
+                }
             }
 
             override fun onScanStopped() {
@@ -219,7 +222,10 @@ constructor(
             }
 
             override fun onScanStopFailed(reason: Int) {
-                handler.post { Log.v(TAG, "onScanStopFailed: reason=$reason") }
+                handler.post {
+                    Log.v(TAG, "onScanStopFailed: reason=$reason")
+                    isScanRequested = true
+                }
             }
 
             @RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
@@ -378,12 +384,18 @@ constructor(
     }
 
     private fun startScan() {
+        if (isScanRequested) {
+            return
+        }
         Log.d(TAG, "Requesting BassClientService to start low power scan.")
         isScanRequested = true
         bassClientService.startLowPowerSearchingForSources(emptyList())
     }
 
     private fun stopScan() {
+        if (!isScanRequested) {
+            return
+        }
         Log.d(TAG, "Requesting BassClientService to stop scan.")
         isScanRequested = false
         bassClientService.stopSearchingForSources()
