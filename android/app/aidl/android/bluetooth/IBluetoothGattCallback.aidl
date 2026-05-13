@@ -23,8 +23,6 @@ import android.bluetooth.BluetoothGattService;
 @JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface IBluetoothGattCallback {
     void onClientRegistered(in int status);
-    void onClientConnectionState(in int status,
-                                 in boolean connected, in BluetoothDevice device);
     void onSearchComplete(in BluetoothDevice device, in List<BluetoothGattService> services, in int status);
     void onCharacteristicRead(in BluetoothDevice device, in int status, in int handle, in byte[] value);
     void onCharacteristicWrite(in BluetoothDevice device, in int status, in int handle, in byte[] value);

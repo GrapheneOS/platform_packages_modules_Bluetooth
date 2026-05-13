@@ -21,6 +21,7 @@ import android.bluetooth.BluetoothDevice;
 /** Callback definitions for interacting with LE Connection */
 @JavaPassthrough(annotation="@android.annotation.Hide")
 oneway interface ILeConnectionCallback {
+    void onConnectionState(in int status, in boolean connected, in BluetoothDevice device);
     void onPhyUpdate(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
     void onPhyRead(in BluetoothDevice device, in int txPhy, in int rxPhy, in int status);
     void onConnectionUpdated(in BluetoothDevice device, in int interval, in int latency,

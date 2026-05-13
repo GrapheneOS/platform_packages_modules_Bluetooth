@@ -316,48 +316,6 @@ public final class BluetoothGatt implements BluetoothProfile {
         }
 
 
-        /** Client connection state changed */
-        @Hide
-        @Override
-        @RequiresBluetoothConnectPermission
-        @RequiresPermission(BLUETOOTH_CONNECT)
-        public void onClientConnectionState(int status, boolean connected, BluetoothDevice device) {
-            Log.d(
-                    TAG,
-                    "onClientConnectionState() -"
-                            + (" status=" + status)
-                            + (" connected=" + connected)
-                            + (" device=" + device));
-            if (!mDevice.equals(device)) {
-                return;
-            }
-            int profileState = connected ? STATE_CONNECTED : STATE_DISCONNECTED;
-
-            if (!connected && !mAutoConnect) {
-                unregisterApp();
-            }
-
-            synchronized (mStateLock) {
-                if (connected) {
-                    mConnState = CONN_STATE_CONNECTED;
-                } else {
-                    mConnState = CONN_STATE_IDLE;
-                }
-            }
-
-            synchronized (mDeviceBusyLock) {
-                mDeviceBusy = false;
-            }
-
-            runOrQueueCallback(
-                    () -> {
-                        final BluetoothGattCallback callback = mCallback;
-                        if (callback != null) {
-                            callback.onConnectionStateChange(
-                                    BluetoothGatt.this, status, profileState);
-                        }
-                    });
-        }
 
         /**
          * Remote search has been completed. The internal object structure should now reflect the
@@ -800,6 +758,49 @@ public final class BluetoothGatt implements BluetoothProfile {
     private class LeConnectionCallback extends ILeConnectionCallback.Stub {
         private void runOrQueueCallback(final Runnable cb) {
             executeFromBinder(mExecutor, cb);
+        }
+
+        /** Client connection state changed */
+        @Hide
+        @Override
+        @RequiresBluetoothConnectPermission
+        @RequiresPermission(BLUETOOTH_CONNECT)
+        public void onConnectionState(int status, boolean connected, BluetoothDevice device) {
+            Log.d(
+                    TAG,
+                    "onConnectionState() -"
+                            + (" status=" + status)
+                            + (" connected=" + connected)
+                            + (" device=" + device));
+            if (!mDevice.equals(device)) {
+                return;
+            }
+            int profileState = connected ? STATE_CONNECTED : STATE_DISCONNECTED;
+
+            if (!connected && !mAutoConnect) {
+                unregisterApp();
+            }
+
+            synchronized (mStateLock) {
+                if (connected) {
+                    mConnState = CONN_STATE_CONNECTED;
+                } else {
+                    mConnState = CONN_STATE_IDLE;
+                }
+            }
+
+            synchronized (mDeviceBusyLock) {
+                mDeviceBusy = false;
+            }
+
+            runOrQueueCallback(
+                    () -> {
+                        final BluetoothGattCallback callback = mCallback;
+                        if (callback != null) {
+                            callback.onConnectionStateChange(
+                                    BluetoothGatt.this, status, profileState);
+                        }
+                    });
         }
 
         @Hide

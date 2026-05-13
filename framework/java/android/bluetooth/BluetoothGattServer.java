@@ -100,29 +100,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
         }
 
-        /** Server connection state changed */
-        @Hide
-        @Override
-        @RequiresNoPermission // Callback to app
-        public void onServerConnectionState(int status, boolean connected, BluetoothDevice device) {
-            Log.d(
-                    TAG,
-                    ("onServerConnectionState(): status=" + status)
-                            + (", connected=" + connected)
-                            + (", device=" + device));
-
-            Attributable.setAttributionSource(device, mAttributionSource);
-            try {
-                executeFromBinder(
-                        () ->
-                                mCallback.onConnectionStateChange(
-                                        device,
-                                        status,
-                                        connected ? STATE_CONNECTED : STATE_DISCONNECTED));
-            } catch (RuntimeException ex) { // TODO b/507947603 - remove
-                Log.w(TAG, "onServerConnectionState(): Unhandled exception in callback", ex);
-            }
-        }
 
         /** Service has been added */
         @Hide
@@ -392,6 +369,30 @@ public final class BluetoothGattServer implements BluetoothProfile {
     private final ILeConnectionCallback mLeConnectionCallback = new LeConnectionCallback();
 
     private class LeConnectionCallback extends ILeConnectionCallback.Stub {
+        /** Server connection state changed */
+        @Hide
+        @Override
+        @RequiresNoPermission // Callback to app
+        public void onConnectionState(int status, boolean connected, BluetoothDevice device) {
+            Log.d(
+                    TAG,
+                    ("onConnectionState(): status=" + status)
+                            + (", connected=" + connected)
+                            + (", device=" + device));
+
+            Attributable.setAttributionSource(device, mAttributionSource);
+            try {
+                executeFromBinder(
+                        () ->
+                                mCallback.onConnectionStateChange(
+                                        device,
+                                        status,
+                                        connected ? STATE_CONNECTED : STATE_DISCONNECTED));
+            } catch (RuntimeException ex) { // TODO b/507947603 - remove
+                Log.w(TAG, "onConnectionState(): Unhandled exception in callback", ex);
+            }
+        }
+
         @Hide
         @Override
         @RequiresNoPermission // Callback to app

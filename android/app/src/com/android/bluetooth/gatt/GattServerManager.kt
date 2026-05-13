@@ -220,7 +220,7 @@ class GattServerManager(
             Log.d(TAG, "$header uid_not_found=${app.name}")
         }
 
-        callbackToApp { app.callback.onServerConnectionState(0, stateToReport, device) }
+        callbackToApp { app.leConnectionCallback.onConnectionState(0, stateToReport, device) }
         metricsReporter.logAppPackage(serverIf, device, applicationUid)
         metricsReporter.logConnectionStateChange(device, serverIf, connectionState, -1)
     }

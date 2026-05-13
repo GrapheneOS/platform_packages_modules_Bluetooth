@@ -158,19 +158,19 @@ class GattServerManagerTest {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
 
-        verify(gattServerCallback).onServerConnectionState(eq(GATT_SUCCESS), eq(true), eq(device))
+        verify(leConnectionCallback).onConnectionState(eq(GATT_SUCCESS), eq(true), eq(device))
     }
 
     @Test
     fun serverClientConnects_bearerExistsForSameDevice_stateDoesNotChange() {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
-        clearInvocations(gattServerCallback)
+        clearInvocations(leConnectionCallback)
 
         // Second call should do nothing
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID_2, SERVER_IF)
-        verify(gattServerCallback, never())
-            .onServerConnectionState(eq(GATT_SUCCESS), any<Boolean>(), any())
+        verify(leConnectionCallback, never())
+            .onConnectionState(eq(GATT_SUCCESS), any<Boolean>(), any())
     }
 
     @Test
@@ -181,7 +181,7 @@ class GattServerManagerTest {
         // connected = false should remove connection
         onDisconnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
         assertThat(serverManager.serverMap.getConnectionByApp(SERVER_IF)).isEmpty()
-        verify(gattServerCallback).onServerConnectionState(eq(GATT_SUCCESS), eq(false), eq(device))
+        verify(leConnectionCallback).onConnectionState(eq(GATT_SUCCESS), eq(false), eq(device))
     }
 
     @Test
@@ -189,7 +189,7 @@ class GattServerManagerTest {
         register(TRANSPORT_LE, SERVER_IF, gattServerCallback, onRegistered = true)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
         onConnected(device, TRANSPORT_LE, SERVER_CONN_ID_2, SERVER_IF)
-        clearInvocations(gattServerCallback)
+        clearInvocations(leConnectionCallback)
 
         // connected = false should remove only connection for given connection id
         onDisconnected(device, TRANSPORT_LE, SERVER_CONN_ID, SERVER_IF)
@@ -197,8 +197,7 @@ class GattServerManagerTest {
         val connectionByApp = serverManager.serverMap.getConnectionByApp(SERVER_IF)
         assertThat(connectionByApp.firstOrNull { it.connId == SERVER_CONN_ID }).isNull()
         assertThat(connectionByApp.firstOrNull { it.connId == SERVER_CONN_ID_2 }).isNotNull()
-        verify(gattServerCallback, never())
-            .onServerConnectionState(any<Int>(), any<Boolean>(), any())
+        verify(leConnectionCallback, never()).onConnectionState(any<Int>(), any<Boolean>(), any())
     }
 
     @Test

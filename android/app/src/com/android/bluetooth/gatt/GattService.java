@@ -327,18 +327,18 @@ public class GattService extends ProfileService {
     }
 
     void onConnectedFromNative(
-            int clientIf, int connId, int transport, int status, BluetoothDevice device) {
+            int appId, int connId, int transport, int status, BluetoothDevice device) {
         enforceGattThread();
         Log.d(
                 TAG,
-                ("onConnected(): clientIf=" + clientIf + " connId=" + connId)
+                ("onConnected(): appId=" + appId + " connId=" + connId)
                         + (" transport=" + transportToString(transport))
                         + (" status=" + statusToString(status) + " device=" + device));
         int connectionState = BluetoothProtoEnums.CONNECTION_STATE_DISCONNECTED;
         if (status != BluetoothGatt.GATT_SUCCESS) {
-            getAdapterService().notifyGattClientConnectFailed(clientIf, device);
+            getAdapterService().notifyGattClientConnectFailed(appId, device);
         } else {
-            mClientMap.addConnection(clientIf, connId, transport, device);
+            mClientMap.addConnection(appId, connId, transport, device);
 
             // Allow one writeCharacteristic operation at a time for each connected remote device.
             synchronized (mPermits) {
@@ -348,26 +348,27 @@ public class GattService extends ProfileService {
             connectionState = BluetoothProtoEnums.CONNECTION_STATE_CONNECTED;
         }
 
-        var app = mClientMap.getById(clientIf);
-        mMetricsReporter.logConnectionStateChange(device, clientIf, connectionState, status);
+        var app = mClientMap.getById(appId);
+        mMetricsReporter.logConnectionStateChange(device, appId, connectionState, status);
         if (app == null) {
             return;
         }
         final var connected = status == BluetoothGatt.GATT_SUCCESS;
-        callbackToApp(() -> app.getCallback().onClientConnectionState(status, connected, device));
+        callbackToApp(
+                () -> app.getLeConnectionCallback().onConnectionState(status, connected, device));
         mMetricsReporter.logConnectStatus(device, status, app.getUid());
     }
 
     void onDisconnectedFromNative(
-            int clientIf, int connId, int transport, int status, BluetoothDevice device) {
+            int appId, int connId, int transport, int status, BluetoothDevice device) {
         enforceGattThread();
         Log.d(
                 TAG,
-                ("onDisconnected(): clientIf=" + clientIf + ", connId=" + connId)
+                ("onDisconnected(): appId=" + appId + ", connId=" + connId)
                         + (", transport=" + transportToString(transport) + ", device=" + device));
-        mClientMap.removeConnection(clientIf, connId);
-        getAdapterService().notifyGattClientDisconnect(clientIf, device);
-        var app = mClientMap.getById(clientIf);
+        mClientMap.removeConnection(appId, connId);
+        getAdapterService().notifyGattClientDisconnect(appId, device);
+        var app = mClientMap.getById(appId);
         mRestrictedHandles.remove(connId);
 
         // Remove AtomicBoolean representing permit if no other connections rely on this remote
@@ -387,7 +388,7 @@ public class GattService extends ProfileService {
         }
 
         mMetricsReporter.logConnectionStateChange(
-                device, clientIf, BluetoothProtoEnums.CONNECTION_STATE_DISCONNECTED, status);
+                device, appId, BluetoothProtoEnums.CONNECTION_STATE_DISCONNECTED, status);
         if (app == null) {
             return;
         }
@@ -417,7 +418,9 @@ public class GattService extends ProfileService {
         }
         final int disconnectStatus = status;
         callbackToApp(
-                () -> app.getCallback().onClientConnectionState(disconnectStatus, false, device));
+                () ->
+                        app.getLeConnectionCallback()
+                                .onConnectionState(disconnectStatus, false, device));
         mMetricsReporter.logDisconnectSuccess(device, app.getUid());
     }
 
