@@ -29,7 +29,8 @@
 
 A2dpCodecConfig* A2dpCodecConfig::createCodec(
         btav_a2dp_codec_index_t /* codec_index */, btav_a2dp_codec_priority_t /* codec_priority */,
-        btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */) {
+        btav_a2dp_codec_sample_rate_t /* supported_pcm_sample_rates */,
+        std::optional<btav_a2dp_codec_info_t> /* codec_info */) {
   inc_func_call_count(__func__);
   return nullptr;
 }

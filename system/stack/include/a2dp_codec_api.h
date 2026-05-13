@@ -63,7 +63,8 @@ public:
           btav_a2dp_codec_index_t codec_index,
           btav_a2dp_codec_priority_t codec_priority = BTAV_A2DP_CODEC_PRIORITY_DEFAULT,
           btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates =
-                  BTAV_A2DP_CODEC_SAMPLE_RATE_NONE);
+                  BTAV_A2DP_CODEC_SAMPLE_RATE_NONE,
+          std::optional<btav_a2dp_codec_info_t> codec_info = std::nullopt);
 
   virtual ~A2dpCodecConfig() = 0;
 

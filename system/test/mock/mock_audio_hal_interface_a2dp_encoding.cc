@@ -42,8 +42,6 @@ namespace audio_hal_interface_a2dp_encoding {
 struct ack_stream_started ack_stream_started;
 struct ack_stream_suspended ack_stream_suspended;
 struct cleanup cleanup;
-struct codec_index_str codec_index_str;
-struct codec_info codec_info;
 struct end_session end_session;
 struct get_a2dp_configuration get_a2dp_configuration;
 struct init init;
@@ -55,10 +53,7 @@ struct read read;
 struct set_audio_low_latency_mode_allowed set_audio_low_latency_mode_allowed;
 struct set_remote_delay set_remote_delay;
 struct setup_codec setup_codec;
-struct sink_codec_index sink_codec_index;
-struct source_codec_index source_codec_index;
 struct start_session start_session;
-struct supports_codec supports_codec;
 struct update_codec_offloading_capabilities update_codec_offloading_capabilities;
 
 }  // namespace audio_hal_interface_a2dp_encoding
@@ -70,8 +65,6 @@ namespace test {
 namespace mock {
 namespace audio_hal_interface_a2dp_encoding {
 
-std::optional<const char*> codec_index_str::return_value = std::nullopt;
-bool codec_info::return_value = false;
 std::optional<a2dp_configuration> get_a2dp_configuration::return_value = std::nullopt;
 bool init::return_value = false;
 bool init_decoder::return_value = false;
@@ -80,9 +73,6 @@ bool is_hal_offloading::return_value = false;
 tA2DP_STATUS parse_a2dp_configuration::return_value = A2DP_SUCCESS;
 size_t read::return_value = 0;
 bool setup_codec::return_value = false;
-std::optional<btav_a2dp_codec_index_t> sink_codec_index::return_value = std::nullopt;
-std::optional<btav_a2dp_codec_index_t> source_codec_index::return_value = std::nullopt;
-bool supports_codec::return_value = false;
 bool update_codec_offloading_capabilities::return_value = false;
 
 }  // namespace audio_hal_interface_a2dp_encoding
@@ -103,16 +93,6 @@ void ack_stream_suspended(Status status) {
 void cleanup() {
   inc_func_call_count(__func__);
   test::mock::audio_hal_interface_a2dp_encoding::cleanup();
-}
-std::optional<const char*> provider::codec_index_str(btav_a2dp_codec_index_t codec_index) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::codec_index_str(codec_index);
-}
-bool provider::codec_info(btav_a2dp_codec_index_t codec_index, bluetooth::a2dp::CodecId* codec_id,
-                          uint8_t* codec_info, btav_a2dp_codec_config_t* codec_config) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::codec_info(codec_index, codec_id,
-                                                                   codec_info, codec_config);
 }
 void end_session() {
   inc_func_call_count(__func__);
@@ -171,21 +151,9 @@ bool setup_codec(const ::bluetooth::audio::a2dp::ahal_codec_configuration& confi
   inc_func_call_count(__func__);
   return test::mock::audio_hal_interface_a2dp_encoding::setup_codec(config);
 }
-std::optional<btav_a2dp_codec_index_t> provider::sink_codec_index(const uint8_t* p_codec_info) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::sink_codec_index(p_codec_info);
-}
-std::optional<btav_a2dp_codec_index_t> provider::source_codec_index(const uint8_t* p_codec_info) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::source_codec_index(p_codec_info);
-}
 void start_session() {
   inc_func_call_count(__func__);
   test::mock::audio_hal_interface_a2dp_encoding::start_session();
-}
-bool provider::supports_codec(btav_a2dp_codec_index_t codec_index) {
-  inc_func_call_count(__func__);
-  return test::mock::audio_hal_interface_a2dp_encoding::supports_codec(codec_index);
 }
 bool update_codec_offloading_capabilities(bool supports_a2dp_hw_offload_v2) {
   inc_func_call_count(__func__);

@@ -197,14 +197,14 @@ bool HardwareCodecManager::CodecCapabilities(btav_a2dp_codec_index_t codec_index
   return true;
 }
 
-std::vector<btav_a2dp_codec_info_t> HardwareCodecManager::GetSourceCodecs() const {
+bool HardwareCodecManager::HasSourceCodecs() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  return source_codecs_;
+  return !source_codecs_.empty();
 }
 
-std::vector<btav_a2dp_codec_info_t> HardwareCodecManager::GetSinkCodecs() const {
+bool HardwareCodecManager::HasSinkCodecs() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  return sink_codecs_;
+  return !sink_codecs_.empty();
 }
 
 }  // namespace bluetooth::a2dp

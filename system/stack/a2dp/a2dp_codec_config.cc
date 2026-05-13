@@ -41,6 +41,7 @@
 #include "stack/include/a2dp_codec_api.h"
 #include "stack/include/a2dp_constants.h"
 #include "stack/include/a2dp_ext.h"
+#include "stack/include/a2dp_hardware_codec_manager.h"
 #include "stack/include/a2dp_sbc.h"
 #include "stack/include/a2dp_vendor.h"
 #include "stack/include/a2dp_vendor_aptx_constants.h"
@@ -131,6 +132,7 @@ std::string CodecIdToString(CodecId codec_id) {
 
 using namespace bluetooth;
 using bluetooth::a2dp::CodecId;
+using bluetooth::a2dp::HardwareCodecManager;
 
 // Initializes the codec config.
 // |codec_config| is the codec config to initialize.
@@ -184,12 +186,13 @@ void A2dpCodecConfig::setDefaultCodecPriority() {
 
 A2dpCodecConfig* A2dpCodecConfig::createCodec(
         btav_a2dp_codec_index_t codec_index, btav_a2dp_codec_priority_t codec_priority,
-        btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) {
+        btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates,
+        std::optional<btav_a2dp_codec_info_t> codec_info) {
   // Hardware offload codec extensibility:
-  // management of the codec is moved under the ProviderInfo
-  // class of the aidl audio HAL client.
-  if (::bluetooth::audio::a2dp::provider::supports_codec(codec_index)) {
-    return new A2dpCodecConfigExt(codec_index, codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX);
+  // management of the codec is moved under the HardwareCodecManager.
+  if (codec_info.has_value()) {
+    return new A2dpCodecConfigExt(codec_index, codec_info.value(),
+                                  codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX);
   }
 
   A2dpCodecConfig* codec_config = nullptr;
@@ -682,8 +685,11 @@ bool A2dpCodecs::init(btav_a2dp_codec_sample_rate_t supported_pcm_sample_rates) 
       log::info("OPUS codec disabled, updated priority to {}", codec_priority);
     }
 
-    A2dpCodecConfig* codec_config =
-            A2dpCodecConfig::createCodec(codec_index, codec_priority, supported_pcm_sample_rates);
+    std::optional<btav_a2dp_codec_info_t> codec_info =
+            HardwareCodecManager::GetInstance()->GetCodecInfo(codec_index);
+
+    A2dpCodecConfig* codec_config = A2dpCodecConfig::createCodec(
+            codec_index, codec_priority, supported_pcm_sample_rates, codec_info);
     if (codec_config == nullptr) {
       continue;
     }
@@ -1449,7 +1455,7 @@ bool A2DP_BuildCodecHeader(const uint8_t* p_codec_info, BT_HDR* p_buf, uint16_t 
 const tA2DP_ENCODER_INTERFACE* A2DP_GetEncoderInterface(const uint8_t* p_codec_info) {
   tA2DP_CODEC_TYPE codec_type = A2DP_GetCodecType(p_codec_info);
 
-  if (::bluetooth::audio::a2dp::provider::supports_codec(A2DP_SourceCodecIndex(p_codec_info))) {
+  if (HardwareCodecManager::GetInstance()->SupportsCodec(A2DP_SourceCodecIndex(p_codec_info))) {
     return A2DP_GetEncoderInterfaceExt(p_codec_info);
   }
 
@@ -1493,7 +1499,7 @@ const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterface(const uint8_t* p_codec_i
 btav_a2dp_codec_index_t A2DP_SourceCodecIndex(const uint8_t* p_codec_info) {
   tA2DP_CODEC_TYPE codec_type = A2DP_GetCodecType(p_codec_info);
 
-  auto ext_codec_index = bluetooth::audio::a2dp::provider::source_codec_index(p_codec_info);
+  auto ext_codec_index = HardwareCodecManager::GetInstance()->SourceCodecIndex(p_codec_info);
   if (ext_codec_index.has_value()) {
     return ext_codec_index.value();
   }
@@ -1518,7 +1524,7 @@ btav_a2dp_codec_index_t A2DP_SourceCodecIndex(const uint8_t* p_codec_info) {
 btav_a2dp_codec_index_t A2DP_SinkCodecIndex(const uint8_t* p_codec_info) {
   tA2DP_CODEC_TYPE codec_type = A2DP_GetCodecType(p_codec_info);
 
-  auto ext_codec_index = bluetooth::audio::a2dp::provider::sink_codec_index(p_codec_info);
+  auto ext_codec_index = HardwareCodecManager::GetInstance()->SinkCodecIndex(p_codec_info);
   if (ext_codec_index.has_value()) {
     return ext_codec_index.value();
   }
@@ -1545,10 +1551,7 @@ std::string A2DP_CodecIndexStr(btav_a2dp_codec_index_t codec_index) {
        codec_index < BTAV_A2DP_CODEC_INDEX_SOURCE_EXT_MAX) ||
       (codec_index >= BTAV_A2DP_CODEC_INDEX_SINK_EXT_MIN &&
        codec_index < BTAV_A2DP_CODEC_INDEX_SINK_EXT_MAX)) {
-    auto codec_index_str = bluetooth::audio::a2dp::provider::codec_index_str(codec_index);
-    if (codec_index_str.has_value()) {
-      return std::string(codec_index_str.value());
-    }
+    return HardwareCodecManager::GetInstance()->CodecIndexStr(codec_index);
   }
 
   switch (codec_index) {

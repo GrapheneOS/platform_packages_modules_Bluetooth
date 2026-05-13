@@ -86,8 +86,8 @@ protected:
 }  // namespace
 
 TEST_F(HardwareCodecManagerTest, InitialStateIsEmpty) {
-  EXPECT_TRUE(manager_.GetSourceCodecs().empty());
-  EXPECT_TRUE(manager_.GetSinkCodecs().empty());
+  EXPECT_FALSE(manager_.HasSourceCodecs());
+  EXPECT_FALSE(manager_.HasSinkCodecs());
   EXPECT_FALSE(manager_.SupportsCodec(BTAV_A2DP_CODEC_INDEX_SOURCE_SBC));
 }
 
@@ -101,6 +101,8 @@ TEST_F(HardwareCodecManagerTest, InitializeStandardCodecsCorrectly) {
 
   manager_.Initialize(hal_info);
 
+  EXPECT_TRUE(manager_.HasSourceCodecs());
+  EXPECT_TRUE(manager_.HasSinkCodecs());
   EXPECT_TRUE(manager_.SupportsCodec(BTAV_A2DP_CODEC_INDEX_SOURCE_SBC));
   EXPECT_TRUE(manager_.SupportsCodec(BTAV_A2DP_CODEC_INDEX_SOURCE_AAC));
   EXPECT_TRUE(manager_.SupportsCodec(BTAV_A2DP_CODEC_INDEX_SOURCE_LHDCV5));
