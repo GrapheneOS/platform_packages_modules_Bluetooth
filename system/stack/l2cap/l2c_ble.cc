@@ -57,6 +57,7 @@
 #include "stack/include/l2cap_controller_interface.h"
 #include "stack/include/l2cap_hci_link_interface.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/main_thread.h"
 #include "stack/l2cap/l2c_int.h"
@@ -530,8 +531,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           if (!lead_cid_set) {
             p_ccb = temp_p_ccb;
             p_ccb->local_conn_cfg.mtu = L2CAP_SDU_LENGTH_LE_MAX;
-            p_ccb->local_conn_cfg.mps =
-                    bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+            p_ccb->local_conn_cfg.mps = bluetooth::stack::l2cap::GetMaxLocalMps();
             p_lcb->pending_lead_cid = p_ccb->local_cid;
             lead_cid_set = true;
           }

@@ -20,6 +20,7 @@
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <utility>
@@ -36,6 +37,7 @@
 #include "stack/include/bt_psm_types.h"
 #include "stack/include/btm_sec_api.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 #include "stack/include/l2cdefs.h"
 #include "stack/include/main_thread.h"
 
@@ -159,7 +161,7 @@ struct eatt_impl {
       eatt_dev = add_eatt_device(bda);
     }
 
-    uint16_t max_mps = shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+    uint16_t max_mps = bluetooth::stack::l2cap::GetMaxLocalMps();
 
     tL2CAP_LE_CFG_INFO local_coc_cfg = {
             .result = tL2CAP_CFG_RESULT::L2CAP_CFG_OK,
@@ -546,7 +548,7 @@ struct eatt_impl {
   void connect_eatt(eatt_device* eatt_dev, uint8_t num_of_channels = L2CAP_CREDIT_BASED_MAX_CIDS) {
     /* Let us use maximum possible mps */
     if (eatt_dev->rx_mps_ == EATT_MIN_MTU_MPS) {
-      eatt_dev->rx_mps_ = shim::GetController()->GetLeBufferSize().le_data_packet_length_;
+      eatt_dev->rx_mps_ = bluetooth::stack::l2cap::GetMaxLocalMps();
     }
 
     tL2CAP_LE_CFG_INFO local_coc_cfg = {

@@ -353,3 +353,12 @@ prop {
     access: Readonly
     prop_name: "bluetooth.ble.scan.scan_allowance_seconds.config"
 }
+
+# Maximum PDU Payload Size (MPS) for LE CoC and ECOC
+prop {
+    api_name: "max_local_mps"
+    type: UInt
+    scope: Internal
+    access: Readonly
+    prop_name: "persist.bluetooth.core.le.max_local_mps"
+}

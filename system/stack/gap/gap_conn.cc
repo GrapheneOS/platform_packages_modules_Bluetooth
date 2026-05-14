@@ -33,6 +33,7 @@
 #include "stack/include/bt_hdr.h"
 #include "stack/include/btm_client_interface.h"
 #include "stack/include/l2cap_interface.h"
+#include "stack/include/l2cap_utils.h"
 
 using namespace bluetooth;
 
@@ -216,17 +217,14 @@ uint16_t GAP_ConnOpen(const char* /* p_serv_name */, uint8_t service_id, bool is
             (p_ccb->cfg.init_credit_present) ? p_ccb->cfg.init_credit : L2CA_LeCreditDefault();
     p_ccb->local_coc_cfg.mtu = p_cfg->mtu;
 
+    uint16_t max_mps = bluetooth::stack::l2cap::GetMaxLocalMps();
     if (com_android_bluetooth_flags_consider_l2c_header_bytes_for_mps_selection()) {
-      uint16_t max_le_buf_size =
-              bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_ -
-              L2CAP_PKT_OVERHEAD;
-
+      uint16_t max_le_buf_size = max_mps - L2CAP_PKT_OVERHEAD;
       if (le_mps > max_le_buf_size) {
         log::info("Limiting MPS to one buffer size - {}", max_le_buf_size);
         le_mps = max_le_buf_size;
       }
     } else {
-      uint16_t max_mps = bluetooth::shim::GetController()->GetLeBufferSize().le_data_packet_length_;
       if (le_mps > max_mps) {
         log::info("Limiting MPS to one buffer size - {}", max_mps);
         le_mps = max_mps;
