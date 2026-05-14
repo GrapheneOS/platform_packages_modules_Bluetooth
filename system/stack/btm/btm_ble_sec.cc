@@ -1509,19 +1509,9 @@ static void btm_ble_complete_evt(const RawAddress& bd_addr, BtmDevice* p_device,
 
   if (res == tBTM_STATUS::BTM_SUCCESS) {
     p_device->sec_rec.le_link = tSECURITY_STATE::IDLE;
-
-    if (p_device->sec_rec.bond_type != BOND_TYPE_TEMPORARY) {
-      // Add all bonded device into resolving list if IRK is available.
-      btm_ble_resolving_list_load_dev(*p_device);
-    } else if (p_device->ble_hci_handle == HCI_INVALID_HANDLE) {
-      // At this point LTK should have been dropped by btif.
-      // Reset the flags here if LE is not connected (over BR),
-      // otherwise they would be reset on disconnected.
-      log::debug("SMP over BR triggered by temporary bond has completed, resetting the LK flags");
-      p_device->sec_rec.sec_flags &= ~(BTM_SEC_LE_LINK_KEY_KNOWN);
-      p_device->sec_rec.ble_keys.key_type = BTM_LE_KEY_NONE;
-    }
+    btm_ble_resolving_list_load_dev(*p_device);
   }
+
   BD_NAME remote_name = {};
   if (BTM_GetRemoteDeviceName(p_device->ble.pseudo_addr, remote_name) &&
       interop_match_name(INTEROP_SUSPEND_ATT_TRAFFIC_DURING_PAIRING, (const char*)remote_name)) {
