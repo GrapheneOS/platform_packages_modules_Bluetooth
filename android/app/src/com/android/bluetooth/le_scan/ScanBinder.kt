@@ -79,9 +79,12 @@ class ScanBinder(
         callback: IScannerCallback,
         filters: List<ScanFilter>,
         settings: ScanSettings,
-        workSource: WorkSource?,
+        workSource: WorkSource?, // TODO(b/513108367) Remove nullable on flag cleanup
     ): Int {
-        if (workSource != null) { // TODO update to non-null worksource
+        if (Flags.enforceNonNullWorksource()) {
+            requireNotNull(workSource) // TODO(b/513108367) Remove nullable on flag cleanup
+        }
+        if (workSource != null) { // TODO(b/513108367) Remove if on flag cleanup
             adapterService.enforceCallingOrSelfPermission(UPDATE_DEVICE_STATS, null)
         }
 

@@ -97,6 +97,7 @@ flag {
 
 flag {
     name: "enforce_non_null_worksource"
+    is_exported: true
     namespace: "bluetooth"
     description: "Enforce null validation for WorkSource in BluetoothLeScanner.startScanFromSource"
     bug: "513108367"

@@ -28,6 +28,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
 import static java.util.Objects.requireNonNullElseGet;
 
+import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -137,13 +138,14 @@ public final class BluetoothLeScanner {
      * @param callback Callback used to deliver scan results.
      * @throws IllegalArgumentException If {@code callback} is null.
      */
+    @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission
     @RequiresBluetoothLocationPermission
     @RequiresPermission(
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN},
             conditional = true)
-    public void startScan(final ScanCallback callback) {
+    public void startScan(@NonNull final ScanCallback callback) {
         startScan(null, new ScanSettings.Builder().build(), callback);
     }
 
@@ -178,18 +180,22 @@ public final class BluetoothLeScanner {
      * @param callback Callback used to deliver scan results.
      * @throws IllegalArgumentException If {@code settings} or {@code callback} is null.
      */
+    @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
     @RequiresLegacyBluetoothAdminPermission
     @RequiresBluetoothScanPermission
     @RequiresBluetoothLocationPermission
     @RequiresPermission(
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN},
             conditional = true)
-    public void startScan(List<ScanFilter> filters, ScanSettings settings, ScanCallback callback) {
+    public void startScan(
+            @Nullable final List<ScanFilter> filters,
+            @NonNull final ScanSettings settings,
+            @NonNull final ScanCallback callback) {
         if (callback == null) {
-            throw new IllegalArgumentException("callback is null");
+            throw new IllegalArgumentException("Callback is null");
         }
         if (settings == null) {
-            throw new IllegalArgumentException("settings is null");
+            throw new IllegalArgumentException("Settings is null");
         }
         IBluetoothScan scan = mAdapter.getBluetoothScan();
         if (scan == null) {
@@ -203,7 +209,7 @@ public final class BluetoothLeScanner {
             return;
         }
 
-        filters = requireNonNullElse(filters, Collections.emptyList());
+        final List<ScanFilter> finalFilters = requireNonNullElse(filters, Collections.emptyList());
 
         synchronized (mScanClients) {
             if (mScanClients.containsKey(callback)) {
@@ -214,7 +220,7 @@ public final class BluetoothLeScanner {
             mScanClients.put(callback, wrapper);
             int registrationError;
             try {
-                registrationError = scan.startScan(mSource, wrapper, filters, settings);
+                registrationError = scan.startScan(mSource, wrapper, finalFilters, settings);
             } catch (RemoteException e) {
                 logRemoteException(TAG, e);
                 registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
@@ -269,11 +275,11 @@ public final class BluetoothLeScanner {
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN},
             conditional = true)
     public int startScan(
-            @Nullable List<ScanFilter> filters,
-            @Nullable ScanSettings settings,
-            @NonNull PendingIntent callbackIntent) {
+            @Nullable final List<ScanFilter> filters,
+            @Nullable final ScanSettings settings,
+            @NonNull final PendingIntent callbackIntent) {
         if (callbackIntent == null) {
-            throw new IllegalArgumentException("callback is null");
+            throw new IllegalArgumentException("Callback is null");
         }
         IBluetoothScan scan = mAdapter.getBluetoothScan();
         if (scan == null) {
@@ -281,16 +287,18 @@ public final class BluetoothLeScanner {
             return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
         }
 
-        settings = requireNonNullElseGet(settings, () -> new ScanSettings.Builder().build());
-        filters = requireNonNullElse(filters, Collections.emptyList());
+        final ScanSettings finalSettings =
+                requireNonNullElseGet(settings, () -> new ScanSettings.Builder().build());
+        final List<ScanFilter> finalFilters = requireNonNullElse(filters, Collections.emptyList());
 
         if (!Flags.checkScanHardwareResourcesAvailabilityInBinder()
-                && !isHardwareResourcesAvailableForScan(settings)) {
+                && !isHardwareResourcesAvailableForScan(finalSettings)) {
             return ScanCallback.SCAN_FAILED_OUT_OF_HARDWARE_RESOURCES;
         }
 
         try {
-            return scan.startScanPendingIntent(mSource, callbackIntent, filters, settings);
+            return scan.startScanPendingIntent(
+                    mSource, callbackIntent, finalFilters, finalSettings);
         } catch (RemoteException e) {
             logRemoteException(TAG, e);
             return ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
@@ -313,6 +321,7 @@ public final class BluetoothLeScanner {
      *     the scan.
      * @param callback Callback used to deliver scan results.
      */
+    @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
     @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
@@ -321,7 +330,8 @@ public final class BluetoothLeScanner {
     @RequiresPermission(
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS},
             conditional = true)
-    public void startScanFromSource(final WorkSource workSource, final ScanCallback callback) {
+    public void startScanFromSource(
+            @NonNull final WorkSource workSource, @NonNull final ScanCallback callback) {
         startScanFromSource(null, new ScanSettings.Builder().build(), workSource, callback);
     }
 
@@ -353,6 +363,7 @@ public final class BluetoothLeScanner {
      *     the scan.
      * @param callback Callback used to deliver scan results.
      */
+    @FlaggedApi(Flags.FLAG_ENFORCE_NON_NULL_WORKSOURCE)
     @Hide
     @SystemApi
     @RequiresLegacyBluetoothAdminPermission
@@ -362,15 +373,18 @@ public final class BluetoothLeScanner {
             allOf = {BLUETOOTH_PRIVILEGED, BLUETOOTH_SCAN, UPDATE_DEVICE_STATS},
             conditional = true)
     public void startScanFromSource(
-            List<ScanFilter> filters,
-            ScanSettings settings,
-            final WorkSource workSource,
-            final ScanCallback callback) {
+            @Nullable final List<ScanFilter> filters,
+            @NonNull final ScanSettings settings,
+            @NonNull final WorkSource workSource,
+            @NonNull final ScanCallback callback) {
         if (callback == null) {
-            throw new IllegalArgumentException("callback is null");
+            throw new IllegalArgumentException("Callback is null");
         }
         if (settings == null) {
-            throw new IllegalArgumentException("settings is null");
+            throw new IllegalArgumentException("Settings is null");
+        }
+        if (Flags.enforceNonNullWorksource() && workSource == null) {
+            throw new IllegalArgumentException("WorkSource is null");
         }
         IBluetoothScan scan = mAdapter.getBluetoothScan();
         if (scan == null) {
@@ -384,7 +398,7 @@ public final class BluetoothLeScanner {
             return;
         }
 
-        filters = requireNonNullElse(filters, Collections.emptyList());
+        final List<ScanFilter> finalFilters = requireNonNullElse(filters, Collections.emptyList());
 
         synchronized (mScanClients) {
             if (mScanClients.containsKey(callback)) {
@@ -397,7 +411,7 @@ public final class BluetoothLeScanner {
             try {
                 registrationError =
                         scan.startScanFromWorkSource(
-                                mSource, wrapper, filters, settings, workSource);
+                                mSource, wrapper, finalFilters, settings, workSource);
             } catch (RemoteException e) {
                 logRemoteException(TAG, e);
                 registrationError = ScanCallback.SCAN_FAILED_INTERNAL_ERROR;
