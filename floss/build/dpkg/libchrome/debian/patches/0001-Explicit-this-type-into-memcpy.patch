@@ -24,13 +24,13 @@ Cr-Commit-Position: refs/heads/main@{#1469772}
 
 CrOS-Libchrome-Original-Commit: 50b409e993d5468ee2a8e6e1b9726e70e00280d9
 ---
- base/trace_event/trace_arguments.h | 2 +-
+ libchrome/base/trace_event/trace_arguments.h | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/base/trace_event/trace_arguments.h b/base/trace_event/trace_arguments.h
+diff --git a/libchrome/base/trace_event/trace_arguments.h b/libchrome/base/trace_event/trace_arguments.h
 index cad0b83c83..f4325bd1a4 100644
---- a/base/trace_event/trace_arguments.h
-+++ b/base/trace_event/trace_arguments.h
+--- a/libchrome/base/trace_event/trace_arguments.h
++++ b/libchrome/base/trace_event/trace_arguments.h
 @@ -653,7 +653,7 @@ class BASE_EXPORT TraceArguments {
  
    // Allow move operations.
