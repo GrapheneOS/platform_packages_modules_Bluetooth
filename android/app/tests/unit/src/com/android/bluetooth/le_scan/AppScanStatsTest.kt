@@ -185,6 +185,6 @@ class AppScanStatsTest {
         appScanStats.addResults(scannerId1, 70, true)
         AppScanStats.setScreenState(true)
 
-        appScanStats.dump(listOf(app1, app2))
+        appScanStats.dump(indexLabel = "1/1", apps = listOf(app1, app2))
     }
 }

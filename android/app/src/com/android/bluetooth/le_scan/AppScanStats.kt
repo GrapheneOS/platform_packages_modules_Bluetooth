@@ -360,7 +360,7 @@ class AppScanStats(
     fun getAttributionTagFromScannerId(scannerId: ScannerId): String =
         getScanFromScannerId(scannerId)?.attributionTag ?: ""
 
-    fun dump(apps: List<ScannerApp>) = buildString {
+    fun dump(indexLabel: String, apps: List<ScannerApp>) = buildString {
         val currentTime = System.currentTimeMillis()
         val elapsedTime = timeProvider.elapsedRealtime()
         val opportunisticScan = oppScan
@@ -406,7 +406,7 @@ class AppScanStats(
                 lowLatencyScanTime * WEIGHT_LOW_LATENCY +
                 ambientDiscoveryScanTime * WEIGHT_AMBIENT_DISCOVERY) / 100
 
-        appendLine("$name${if (isRegistered) " (Registered):" else ":"}")
+        appendLine("[$indexLabel] $name${if (isRegistered) " (Registered):" else ":"}")
 
         if (isRegistered) {
             for (app in apps) {

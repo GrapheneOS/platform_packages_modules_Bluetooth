@@ -179,10 +179,11 @@ class ScannerMap(
         sb.appendLine()
 
         sb.appendLine("LE Scanner Map:")
-        sb.appendLine("  Entries: ${appScanStatsMap.size}")
-        for (appScanStats in appScanStatsMap.values) {
+        val entriesSize = appScanStatsMap.size
+        sb.appendLine("  Entries: $entriesSize")
+        appScanStatsMap.values.forEachIndexed { index, appScanStats ->
             val scannerApps = apps.filter { it.name == appScanStats.name }
-            sb.appendLine(appScanStats.dump(scannerApps).indent("  "))
+            sb.appendLine(appScanStats.dump("${index + 1}/$entriesSize", scannerApps).indent("  "))
         }
     }
 
