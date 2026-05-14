@@ -94,3 +94,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "enforce_non_null_worksource"
+    namespace: "bluetooth"
+    description: "Enforce null validation for WorkSource in BluetoothLeScanner.startScanFromSource"
+    bug: "513108367"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
