@@ -473,8 +473,15 @@ void smp_proc_sec_req(tSMP_CB* p_cb, tSMP_INT_DATA* p_data) {
   }
 
   tBTM_LE_AUTH_REQ auth_req = *(tBTM_LE_AUTH_REQ*)p_data->p_data;
-  tBTM_BLE_SEC_REQ_ACT sec_req_act =
-          get_security_client_interface().BTM_BleLinkSecCheck(p_cb->pairing_bda, auth_req);
+
+  tBTM_BLE_SEC_REQ_ACT sec_req_act;
+  if (com_android_bluetooth_flags_avoid_encrypting_while_repairing() &&
+      is_autonomous_repairing_supported() && btm_is_bond_lost(p_cb->pairing_bda)) {
+    log::warn("Ignoring security request as bond loss handling would have triggered repairing");
+    sec_req_act = BTM_BLE_SEC_REQ_ACT_DISCARD;
+  } else {
+    sec_req_act = get_security_client_interface().BTM_BleLinkSecCheck(p_cb->pairing_bda, auth_req);
+  }
 
   p_cb->cb_evt = SMP_EVT_NONE;
   log::verbose("auth_req={:#x} sec_req_act={}", auth_req, sec_req_act);
