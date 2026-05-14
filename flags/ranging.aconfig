@@ -28,3 +28,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "adapt_cs_config_for_audio"
+    namespace: "bluetooth"
+    description: "Adapt CS configuration based on BT audio streaming."
+    bug: "513171153"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
