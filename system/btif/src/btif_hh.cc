@@ -94,7 +94,6 @@ static int btif_hh_keylockstates = 0;  // The current key state of each key
 typedef enum {
   BTIF_HH_CONNECT_REQ_EVT = 0,
   BTIF_HH_DISCONNECT_REQ_EVT,
-  BTIF_HH_VUP_REQ_EVT,
   BTIF_HH_BG_CONNECT_REQ_EVT,
 } btif_hh_req_evt_t;
 
@@ -1560,13 +1559,6 @@ static void btif_hh_handle_evt(uint16_t event, char* p_param) {
       }
     } break;
 
-    case BTIF_HH_VUP_REQ_EVT: {
-      log::debug("BTIF_HH_VUP_REQ_EVT: link spec:{}", link_spec);
-      if (!btif_hh_virtual_unplug(link_spec)) {
-        log::warn("Unable to virtual unplug device remote:{}", link_spec);
-      }
-    } break;
-
     default: {
       log::error("Unknown event received:{} remote:{}", event, link_spec);
     } break;
@@ -1796,46 +1788,6 @@ static BtStatus disconnect(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRA
 
   return btif_transfer_context(btif_hh_handle_evt, BTIF_HH_DISCONNECT_REQ_EVT,
                                (char*)&p_dev->link_spec, sizeof(AclLinkSpec), NULL);
-}
-
-/*******************************************************************************
- *
- * Function         virtual_unplug
- *
- * Description      Virtual UnPlug (VUP) the specified HID device.
- *
- * Returns         BtStatus
- *
- ******************************************************************************/
-static BtStatus virtual_unplug(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type,
-                               tBT_TRANSPORT transport) {
-  CHECK_BTHH_INIT();
-  AclLinkSpec link_spec = {};
-  link_spec.addrt.bda = bd_addr;
-  link_spec.addrt.type = addr_type;
-  link_spec.transport = transport;
-
-  BTHH_LOG_LINK(link_spec);
-
-  BTHH_CHECK_NOT_DISABLED();
-
-  btif_hh_device_t* p_dev = btif_hh_find_dev_by_link_spec(link_spec);
-  bool pending_connection = false;
-  for (auto ls : btif_hh_cb.new_connection_requests) {
-    if (ls.addrt.bda == link_spec.addrt.bda) {
-      pending_connection = true;
-      break;
-    }
-  }
-
-  if (p_dev == nullptr && btif_hh_find_added_dev(link_spec) && !pending_connection) {
-    BTHH_LOG_UNKNOWN_LINK(link_spec);
-    return BtifStatus(DEVICE_NOT_FOUND);
-  }
-
-  btif_transfer_context(btif_hh_handle_evt, BTIF_HH_VUP_REQ_EVT, (char*)&link_spec,
-                        sizeof(AclLinkSpec), NULL);
-  return BtifStatus();
 }
 
 /*******************************************************************************
@@ -2263,7 +2215,6 @@ static const bthh_interface_t bthhInterface = {
         init,
         connect,
         disconnect,
-        virtual_unplug,
         set_info,
         get_protocol,
         set_protocol,

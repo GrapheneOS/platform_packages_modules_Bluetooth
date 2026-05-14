@@ -292,24 +292,6 @@ static jboolean getProtocolModeNative(JNIEnv* env, jobject /* object */, jbyteAr
   return ret;
 }
 
-static jboolean virtualUnPlugNative(JNIEnv* env, jobject /* object */, jbyteArray address,
-                                    jint address_type, jint transport) {
-  if (!sBluetoothHidInterface) {
-    return JNI_FALSE;
-  }
-
-  RawAddress bd_addr = addressFromJByteArray(env, address);
-  jboolean ret = JNI_TRUE;
-  BtStatus status = sBluetoothHidInterface->virtual_unplug(bd_addr, (tBLE_ADDR_TYPE)address_type,
-                                                           (tBT_TRANSPORT)transport);
-  if (!status) {
-    log::error("Failed virtual unplug, status: {}", status);
-    ret = JNI_FALSE;
-  }
-
-  return ret;
-}
-
 static jboolean setProtocolModeNative(JNIEnv* env, jobject /* object */, jbyteArray address,
                                       jint address_type, jint transport, jint protocolMode) {
   if (!sBluetoothHidInterface) {
@@ -454,7 +436,6 @@ int register_com_android_bluetooth_hid_host(JNIEnv* env) {
           {"connectHidNative", "([BIIZ)Z", (void*)connectHidNative},
           {"disconnectHidNative", "([BIII)Z", (void*)disconnectHidNative},
           {"getProtocolModeNative", "([BII)Z", (void*)getProtocolModeNative},
-          {"virtualUnPlugNative", "([BII)Z", (void*)virtualUnPlugNative},
           {"setProtocolModeNative", "([BIIB)Z", (void*)setProtocolModeNative},
           {"getReportNative", "([BIIBBI)Z", (void*)getReportNative},
           {"setReportNative", "([BIIBLjava/lang/String;)Z", (void*)setReportNative},

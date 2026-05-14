@@ -163,15 +163,6 @@ class HidHostServiceBinder extends IBluetoothHidHost.Stub implements IProfileSer
     }
 
     @Override
-    public boolean virtualUnplug(BluetoothDevice device, AttributionSource source) {
-        HidHostService service = getService(source);
-        if (service == null) {
-            return false;
-        }
-        return service.virtualUnplug(device);
-    }
-
-    @Override
     public boolean setProtocolMode(
             BluetoothDevice device, int protocolMode, AttributionSource source) {
         HidHostService service = getService(source);

@@ -115,12 +115,6 @@ class HidHostServiceBinderTest {
     }
 
     @Test
-    fun virtualUnplug() {
-        binder.virtualUnplug(device, source)
-        verify(service).virtualUnplug(device)
-    }
-
-    @Test
     fun setProtocolMode() {
         val protocolMode = 1
         binder.setProtocolMode(device, protocolMode, source)

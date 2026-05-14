@@ -429,22 +429,6 @@ class HidHostTest {
     }
 
     /**
-     * Test Virtual Unplug from Hid Host
-     * 1. Android creates bonding and connect the HID Device
-     * 2. Android Virtual Unplug and verifies Bonding
-     */
-    @SuppressLint("MissingPermission")
-    @Test
-    fun hidVirtualUnplugFromHidHostTest() {
-        hidService.virtualUnplug(device)
-        verifyIntentReceived(
-            hasAction(ACTION_BOND_STATE_CHANGED),
-            hasExtra(EXTRA_DEVICE, device),
-            hasExtra(EXTRA_BOND_STATE, BOND_NONE),
-        )
-    }
-
-    /**
      * Test Virtual Unplug from Hid Device
      * 1. Android creates bonding and connect the HID Device
      * 2. Bumble Virtual Unplug and Android verifies Bonding

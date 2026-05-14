@@ -114,7 +114,6 @@ public class HidHostService extends ConnectableProfile {
     private static final int MESSAGE_DISCONNECT = 2;
     private static final int MESSAGE_CONNECT_STATE_CHANGED = 3;
     private static final int MESSAGE_GET_PROTOCOL_MODE = 4;
-    private static final int MESSAGE_VIRTUAL_UNPLUG = 5;
     private static final int MESSAGE_ON_GET_PROTOCOL_MODE = 6;
     private static final int MESSAGE_SET_PROTOCOL_MODE = 7;
     private static final int MESSAGE_GET_REPORT = 8;
@@ -356,7 +355,6 @@ public class HidHostService extends ConnectableProfile {
                 case MESSAGE_CONNECT_STATE_CHANGED -> handleMessageConnectStateChanged(msg);
                 case MESSAGE_GET_PROTOCOL_MODE -> handleMessageGetProtocolMode(msg);
                 case MESSAGE_ON_GET_PROTOCOL_MODE -> handleMessageOnGetProtocolMode(msg);
-                case MESSAGE_VIRTUAL_UNPLUG -> handleMessageVirtualUnplug(msg);
                 case MESSAGE_SET_PROTOCOL_MODE -> handleMessageSetProtocolMode(msg);
                 case MESSAGE_GET_REPORT -> handleMessageGetReport(msg);
                 case MESSAGE_ON_GET_REPORT -> handleMessageOnGetReport(msg);
@@ -571,14 +569,6 @@ public class HidHostService extends ConnectableProfile {
                 getTransport(device),
                 protocolMode)) {
             Log.w(TAG, "Error: set protocol mode native returns false");
-        }
-    }
-
-    private void handleMessageVirtualUnplug(Message msg) {
-        BluetoothDevice device = (BluetoothDevice) msg.obj;
-        if (!mNativeInterface.virtualUnPlug(
-                getByteAddress(device), getAddressType(device), getTransport(device))) {
-            Log.w(TAG, "Error: virtual unplug native returns false");
         }
     }
 
@@ -971,17 +961,6 @@ public class HidHostService extends ConnectableProfile {
             return false;
         }
         Message msg = mHandler.obtainMessage(MESSAGE_GET_PROTOCOL_MODE, device);
-        mHandler.sendMessage(msg);
-        return true;
-    }
-
-    boolean virtualUnplug(BluetoothDevice device) {
-        Log.i(TAG, "virtualUnplug: device=" + device);
-        int state = this.getConnectionState(device);
-        if (state != STATE_CONNECTED) {
-            return false;
-        }
-        Message msg = mHandler.obtainMessage(MESSAGE_VIRTUAL_UNPLUG, device);
         mHandler.sendMessage(msg);
         return true;
     }

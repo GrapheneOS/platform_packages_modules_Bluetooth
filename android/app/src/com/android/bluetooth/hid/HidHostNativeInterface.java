@@ -48,10 +48,6 @@ public class HidHostNativeInterface extends NativeInterface<HidHostNativeCallbac
         return getProtocolModeNative(address, addressType, transport);
     }
 
-    boolean virtualUnPlug(byte[] address, int addressType, int transport) {
-        return virtualUnPlugNative(address, addressType, transport);
-    }
-
     boolean setProtocolMode(byte[] address, int addressType, int transport, byte protocolMode) {
         return setProtocolModeNative(address, addressType, transport, protocolMode);
     }
@@ -94,8 +90,6 @@ public class HidHostNativeInterface extends NativeInterface<HidHostNativeCallbac
             byte[] btAddress, int addressType, int transport, int reconnectPolicy);
 
     private native boolean getProtocolModeNative(byte[] btAddress, int addressType, int transport);
-
-    private native boolean virtualUnPlugNative(byte[] btAddress, int addressType, int transport);
 
     private native boolean setProtocolModeNative(
             byte[] btAddress, int addressType, int transport, byte protocolMode);

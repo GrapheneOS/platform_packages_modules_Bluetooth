@@ -222,9 +222,6 @@ typedef struct {
   BtStatus (*disconnect)(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
                          bthh_reconnect_policy_t reconnect_policy);
 
-  /** Virtual UnPlug (VUP) the specified HID device */
-  BtStatus (*virtual_unplug)(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport);
-
   /** Set the HID device descriptor for the specified HID device. */
   BtStatus (*set_info)(RawAddress bd_addr, tBLE_ADDR_TYPE addr_type, tBT_TRANSPORT transport,
                        bthh_hid_info_t hid_info);

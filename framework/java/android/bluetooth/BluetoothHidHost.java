@@ -530,32 +530,6 @@ public final class BluetoothHidHost implements BluetoothProfile {
     }
 
     /**
-     * Initiate virtual unplug for a HID input device.
-     *
-     * @param device Remote Bluetooth Device
-     * @return false on immediate error, true otherwise
-     */
-    @Hide
-    @RequiresLegacyBluetoothAdminPermission
-    @RequiresBluetoothConnectPermission
-    @RequiresPermission(BLUETOOTH_CONNECT)
-    public boolean virtualUnplug(BluetoothDevice device) {
-        log("virtualUnplug(" + device + ")");
-        final IBluetoothHidHost service = getService();
-        if (service == null) {
-            Log.w(TAG, "Proxy not attached to service");
-            log(Log.getStackTraceString(new Throwable()));
-        } else if (isEnabled() && isValidDevice(device)) {
-            try {
-                return service.virtualUnplug(device, mAttributionSource);
-            } catch (RemoteException e) {
-                Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
-            }
-        }
-        return false;
-    }
-
-    /**
      * Send Get_Protocol_Mode command to the connected HID input device.
      *
      * @param device Remote Bluetooth Device

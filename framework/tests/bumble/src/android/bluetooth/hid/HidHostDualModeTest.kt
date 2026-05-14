@@ -387,16 +387,6 @@ class HidHostDualModeTest {
         )
     }
 
-    @Test
-    fun hogpVirtualUnplugFromHidHostTest() {
-        hidService.virtualUnplug(device)
-        verifyIntentReceived(
-            hasAction(ACTION_BOND_STATE_CHANGED),
-            hasExtra(EXTRA_DEVICE, device),
-            hasExtra(EXTRA_BOND_STATE, BOND_NONE),
-        )
-    }
-
     private fun verifyTransportSwitch(
         device: BluetoothDevice,
         fromTransport: Int,

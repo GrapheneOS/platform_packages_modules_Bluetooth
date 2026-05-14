@@ -682,9 +682,6 @@ class BluetoothSnippet(snippet_client_v2.SnippetClientV2):
     def getHidHostPreferredTransport(self, address: str) -> int:
         ...
 
-    def virtualUnplug(self, address: str) -> bool:
-        ...
-
     def getHidHostProtocolMode(self, address: str) -> bool:
         ...
 
