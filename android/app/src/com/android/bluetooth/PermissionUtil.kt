@@ -468,25 +468,22 @@ object PermissionUtil {
      * Verifies whether the calling package name matches the calling app uid
      *
      * @param context the Bluetooth AdapterService context
-     * @param callingPackage the calling application package name
-     * @param callingUid the calling application uid
+     * @param packageName the calling application package name
+     * @param uid the calling application uid
      * @return `true` if the package name matches the calling app uid, `false` otherwise
      */
     @JvmStatic
-    fun Context.isPackageNameAccurate(callingPackage: String, callingUid: Int): Boolean {
-        val header = "isPackageNameAccurate: App with package name $callingPackage"
-        val callingUser = UserHandle.getUserHandleForUid(callingUid)
+    fun Context.isPackageNameAccurate(packageName: String, uid: Int): Boolean {
+        val header = "isPackageNameAccurate($packageName, uid=$uid):"
 
-        // Verifies the integrity of the calling package name
-        try {
-            val packageUid =
-                createContextAsUser(callingUser, 0).packageManager.getPackageUid(callingPackage, 0)
-            if (packageUid != callingUid) {
-                Log.e(TAG, "$header is UID $packageUid but caller is $callingUid")
-                return false
-            }
-        } catch (_: PackageManager.NameNotFoundException) {
-            Log.e(TAG, "$header does not exist")
+        val packageInfo = getPackageInfoAsUser(packageName, uid) ?: return false
+        val packageUid = packageInfo.applicationInfo?.uid
+        if (packageUid == null) {
+            Log.e(TAG, "$header Has no applicationInfo UID")
+            return false
+        }
+        if (packageUid != uid) {
+            Log.e(TAG, "$header ApplicationInfo's package UID is different=$packageUid")
             return false
         }
         return true
