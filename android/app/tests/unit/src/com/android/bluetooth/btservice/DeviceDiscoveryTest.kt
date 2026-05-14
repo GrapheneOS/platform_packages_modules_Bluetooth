@@ -20,6 +20,7 @@ import android.bluetooth.BluetoothAdapter
 import android.content.AttributionSource
 import android.content.Intent
 import android.os.Bundle
+import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import androidx.test.filters.SmallTest
@@ -162,7 +163,9 @@ class DeviceDiscoveryTest {
         assertThat(stateMachine.isNativeDiscovering()).isFalse()
     }
 
+    // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
     @Test
+    @DisableFlags(Flags.FLAG_FIX_ADD_DISCOVERING_PKG)
     fun discoveryStateChangeCallback_Started_setsNativeDiscoveringTrue() {
         // Verifies that starting discovery updates the state and broadcasts the correct intent.
         assertThat(stateMachine.isNativeDiscovering()).isFalse()
@@ -185,7 +188,9 @@ class DeviceDiscoveryTest {
         assertThat(intentCaptor.value.action).isEqualTo(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
     }
 
+    // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
     @Test
+    @DisableFlags(Flags.FLAG_FIX_ADD_DISCOVERING_PKG)
     fun discoveryStateChangeCallback_Stopped_setsNativeDiscoveringFalse() {
         // Verifies that stopping discovery updates the state and broadcasts the correct intent.
         // Start discovery first to ensure the state changes.
