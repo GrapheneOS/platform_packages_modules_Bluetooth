@@ -112,8 +112,8 @@ void generateArbitrarySdpDiscAttrVal(FuzzedDataProvider* fdp, tSDP_DISC_ATVAL* n
 std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider* fdp,
                                                              bool allow_null, uint8_t depth) {
   // Give it a chance to return a nullptr
-  if (depth >= 10 || (allow_null && !fdp->ConsumeBool()) ||
-      sdp_disc_attr_vect.size() >= kMaxVectorSize) {
+  if (allow_null && (depth >= 10 || !fdp->ConsumeBool() ||
+                     sdp_disc_attr_vect.size() >= kMaxVectorSize)) {
     return nullptr;
   }
 
@@ -139,8 +139,8 @@ std::shared_ptr<tSDP_DISC_ATTR> generateArbitrarySdpDiscAttr(FuzzedDataProvider*
 std::shared_ptr<tSDP_DISC_REC> generateArbitrarySdpDiscRecord(FuzzedDataProvider* fdp,
                                                               bool allow_null, uint8_t depth = 0) {
   // Give it a chance to return a nullptr
-  if (depth >= 10 || (allow_null && !fdp->ConsumeBool()) ||
-      sdp_disc_rec_vect.size() >= kMaxVectorSize) {
+  if (allow_null && (depth >= 10 || !fdp->ConsumeBool() ||
+                     sdp_disc_rec_vect.size() >= kMaxVectorSize)) {
     return nullptr;
   }
 
