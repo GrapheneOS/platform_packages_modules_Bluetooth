@@ -16,6 +16,7 @@
 
 package com.android.bluetooth.btservice
 
+import android.Manifest.permission.BLUETOOTH_SCAN
 import android.app.BroadcastOptions
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -34,14 +35,14 @@ import com.android.internal.util.State
 import com.android.internal.util.StateMachine
 import java.io.PrintWriter
 
+private const val TAG = Util.BT_PREFIX + "DeviceDiscovery"
+
 /** Manages device discovery process and interactions with AdapterService. */
 class DeviceDiscovery(
     private val adapterService: AdapterService,
     looper: Looper,
     private val nativeInterface: AdapterNativeInterface,
 ) {
-
-    private val TAG = Util.BT_PREFIX + DeviceDiscovery::class.java.simpleName
 
     private val discoveringPackages: MutableMap<String, DiscoveringPackageInfo> = HashMap()
 
@@ -57,10 +58,10 @@ class DeviceDiscovery(
     private val deviceDiscoveryLogger = BluetoothEventLogger(15, "Device Discovery Events")
 
     // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
-    internal var nativeDiscovering: Boolean = false
+    private var nativeDiscovering: Boolean = false
 
     @Volatile
-    internal var discoveryEndMs: Long = 0 // Time (ms since epoch) that discovery ended or will end.
+    private var discoveryEndMs: Long = 0 // Time (ms since epoch) that discovery ended or will end.
 
     private val stateMachine = DiscoveryStateMachine(looper)
 
@@ -89,13 +90,13 @@ class DeviceDiscovery(
             setInitialState(stateIdle)
         }
 
-        internal inner class StateIdle : State() {
+        private inner class StateIdle : State() {
             override fun enter() {
                 Log.d(TAG, "Entering StateIdle")
             }
 
-            override fun processMessage(msg: Message): Boolean {
-                return when (msg.what) {
+            override fun processMessage(msg: Message): Boolean =
+                when (msg.what) {
                     START_DISCOVERY_API -> {
                         val pair = msg.obj as Pair<String, DiscoveringPackageInfo>
                         val packageName = pair.first
@@ -120,17 +121,16 @@ class DeviceDiscovery(
                     }
                     else -> NOT_HANDLED
                 }
-            }
         }
 
-        internal inner class StateDiscovering : State() {
+        private inner class StateDiscovering : State() {
             override fun enter() {
                 Log.d(TAG, "Entering StateDiscovering")
                 executeDiscoveryStartedCb()
             }
 
-            override fun processMessage(msg: Message): Boolean {
-                return when (msg.what) {
+            override fun processMessage(msg: Message): Boolean =
+                when (msg.what) {
                     START_DISCOVERY_API -> {
                         val pair = msg.obj as Pair<String, DiscoveringPackageInfo>
                         val packageName = pair.first
@@ -175,16 +175,15 @@ class DeviceDiscovery(
                     }
                     else -> NOT_HANDLED
                 }
-            }
         }
 
-        internal inner class StateTransitionToStart : State() {
+        private inner class StateTransitionToStart : State() {
             override fun enter() {
                 Log.d(TAG, "Entering StateTransitionToStart")
             }
 
-            override fun processMessage(msg: Message): Boolean {
-                return when (msg.what) {
+            override fun processMessage(msg: Message): Boolean =
+                when (msg.what) {
                     START_DISCOVERY_API -> {
                         // Do nothing, already in transition to start and the package will be added
                         // to discoveringPackages once the transition is complete.
@@ -209,16 +208,15 @@ class DeviceDiscovery(
                     }
                     else -> NOT_HANDLED
                 }
-            }
         }
 
-        internal inner class StateTransitionToCancel : State() {
+        private inner class StateTransitionToCancel : State() {
             override fun enter() {
                 Log.d(TAG, "Entering StateTransitionToCancel")
             }
 
-            override fun processMessage(msg: Message): Boolean {
-                return when (msg.what) {
+            override fun processMessage(msg: Message): Boolean =
+                when (msg.what) {
                     START_DISCOVERY_API -> {
                         deferMessage(msg)
                         HANDLED
@@ -239,20 +237,9 @@ class DeviceDiscovery(
                     }
                     else -> NOT_HANDLED
                 }
-            }
         }
 
-        fun isStateDiscovering(): Boolean {
-            return currentState is StateDiscovering
-        }
-    }
-
-    /** @return broadcast options for ACTION_DISCOVERY_FINISHED broadcast */
-    fun getBroadcastOptionsForDiscoveryFinished(): Bundle {
-        val options = Util.getTempBroadcastOptions()
-        options.setDeliveryGroupPolicy(BroadcastOptions.DELIVERY_GROUP_POLICY_MOST_RECENT)
-        options.setDeferralPolicy(BroadcastOptions.DEFERRAL_POLICY_UNTIL_ACTIVE)
-        return options.toBundle()
+        fun isStateDiscovering(): Boolean = currentState is StateDiscovering
     }
 
     fun startDiscovery(source: AttributionSource, pkgInfo: DiscoveringPackageInfo): Boolean {
@@ -295,7 +282,7 @@ class DeviceDiscovery(
     }
 
     // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
-    internal fun startDiscoveryLegacy(
+    private fun startDiscoveryLegacy(
         callingPackage: String,
         pkgInfo: DiscoveringPackageInfo,
     ): Boolean {
@@ -368,7 +355,7 @@ class DeviceDiscovery(
     }
 
     // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
-    internal fun cancelDiscoveryLegacy(callingPackage: String): Boolean {
+    private fun cancelDiscoveryLegacy(callingPackage: String): Boolean {
         synchronized(discoveringPackages) {
             // If there are no discovering packages, we can't cancel discovery.
             if (discoveringPackages.isEmpty()) {
@@ -389,23 +376,17 @@ class DeviceDiscovery(
         return nativeInterface.cancelDiscovery()
     }
 
-    fun broadcastDiscoveryStartedIntent(packageName: String) {
+    private fun broadcastDiscoveryStartedIntent(packageName: String) {
         val intent = Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
         intent.setPackage(packageName)
-        adapterService.sendBroadcast(
-            intent,
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            Util.getTempBroadcastBundle(),
-        )
+        adapterService.sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle())
     }
 
-    fun broadcastDiscoveryResults(packageName: String, pkgInfo: DiscoveringPackageInfo) {
+    private fun broadcastDiscoveryResults(packageName: String, pkgInfo: DiscoveringPackageInfo) {
         synchronized(discoveringPackages) {
             for (device in discoveredDevices) {
-                val deviceProp = adapterService.remoteDevices.getDeviceProperties(device)
-                if (deviceProp == null) {
-                    continue
-                }
+                val deviceProp =
+                    adapterService.remoteDevices.getDeviceProperties(device) ?: continue
                 val discoveryResIntent = RemoteDevices.prepareDiscoveryResultIntent(deviceProp)
                 sendDiscoveryResult(packageName, pkgInfo, device, discoveryResIntent)
             }
@@ -413,7 +394,7 @@ class DeviceDiscovery(
     }
 
     // Commit the discovering packages in transition to the actual discovering packages.
-    fun commitDiscoveringPackagesInTransition() {
+    private fun commitDiscoveringPackagesInTransition() {
         synchronized(discoveringPackages) {
             discoveringPackages.putAll(discoveringPackagesInTransition)
             discoveringPackagesInTransition.clear()
@@ -421,7 +402,7 @@ class DeviceDiscovery(
     }
 
     // Clear the discovery data, but keep the discovering packages in transition.
-    fun clearDiscoveryData() {
+    private fun clearDiscoveryData() {
         synchronized(discoveringPackages) {
             deviceDiscoveryLogger.logi(
                 TAG,
@@ -511,7 +492,7 @@ class DeviceDiscovery(
     }
 
     // TODO: (b/505006218) - Remove once the flag `fix_add_discovering_pkg` is shipped.
-    internal fun discoveryStateChangeCallbackLegacy(state: Int) {
+    private fun discoveryStateChangeCallbackLegacy(state: Int) {
         if (state == AbstractionLayer.BT_DISCOVERY_STOPPED) {
             deviceDiscoveryLogger.logi(TAG, "Native discovery stopped")
             nativeDiscovering = false
@@ -520,7 +501,7 @@ class DeviceDiscovery(
             val intent = Intent(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             adapterService.sendBroadcast(
                 intent,
-                android.Manifest.permission.BLUETOOTH_SCAN,
+                BLUETOOTH_SCAN,
                 getBroadcastOptionsForDiscoveryFinished(),
             )
         } else if (state == AbstractionLayer.BT_DISCOVERY_STARTED) {
@@ -528,15 +509,11 @@ class DeviceDiscovery(
             nativeDiscovering = true
             discoveryEndMs = System.currentTimeMillis() + DEFAULT_DISCOVERY_TIMEOUT_MS
             val intent = Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
-            adapterService.sendBroadcast(
-                intent,
-                android.Manifest.permission.BLUETOOTH_SCAN,
-                Util.getTempBroadcastBundle(),
-            )
+            adapterService.sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle())
         }
     }
 
-    fun executeDiscoveryFinishedCb() {
+    private fun executeDiscoveryFinishedCb() {
         deviceDiscoveryLogger.logi(TAG, "Native discovery stopped")
         clearDiscoveryData()
         discoveryEndMs = System.currentTimeMillis()
@@ -545,12 +522,21 @@ class DeviceDiscovery(
         val intent = Intent(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
         adapterService.sendBroadcast(
             intent,
-            android.Manifest.permission.BLUETOOTH_SCAN,
+            BLUETOOTH_SCAN,
             getBroadcastOptionsForDiscoveryFinished(),
         )
     }
 
-    fun executeDiscoveryStartedCb() {
+    /** @return broadcast options for ACTION_DISCOVERY_FINISHED broadcast */
+    private fun getBroadcastOptionsForDiscoveryFinished(): Bundle =
+        Util.getTempBroadcastOptions()
+            .apply {
+                deliveryGroupPolicy = BroadcastOptions.DELIVERY_GROUP_POLICY_MOST_RECENT
+                deferralPolicy = BroadcastOptions.DEFERRAL_POLICY_UNTIL_ACTIVE
+            }
+            .toBundle()
+
+    private fun executeDiscoveryStartedCb() {
         deviceDiscoveryLogger.logi(TAG, "Native discovery started")
         discoveryEndMs = System.currentTimeMillis() + DEFAULT_DISCOVERY_TIMEOUT_MS
 
@@ -559,11 +545,7 @@ class DeviceDiscovery(
 
         // Broadcast ACTION_DISCOVERY_STARTED intent
         val intent = Intent(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
-        adapterService.sendBroadcast(
-            intent,
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            Util.getTempBroadcastBundle(),
-        )
+        adapterService.sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle())
     }
 
     private fun sendDiscoveryResult(
@@ -583,15 +565,11 @@ class DeviceDiscovery(
         if (pkgInfo.permission != null) {
             adapterService.sendBroadcastMultiplePermissions(
                 intent,
-                arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, pkgInfo.permission),
+                arrayOf(BLUETOOTH_SCAN, pkgInfo.permission),
                 Util.getTempBroadcastOptions(),
             )
         } else {
-            adapterService.sendBroadcast(
-                intent,
-                android.Manifest.permission.BLUETOOTH_SCAN,
-                Util.getTempBroadcastBundle(),
-            )
+            adapterService.sendBroadcast(intent, BLUETOOTH_SCAN, Util.getTempBroadcastBundle())
         }
     }
 
@@ -611,6 +589,6 @@ class DeviceDiscovery(
         const val DISCOVERY_STARTED_CB = 3
         const val DISCOVERY_FINISHED_CB = 4
 
-        const val DEFAULT_DISCOVERY_TIMEOUT_MS: Long = 12800
+        const val DEFAULT_DISCOVERY_TIMEOUT_MS = 12800L
     }
 }

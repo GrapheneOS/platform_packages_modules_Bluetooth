@@ -46,7 +46,6 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class DeviceDiscoveryTest {
-
     @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
@@ -62,9 +61,6 @@ class DeviceDiscoveryTest {
 
         stateMachine = DeviceDiscovery(adapterService, testLooper.looper, nativeInterface)
         stateMachine.start()
-
-        // Wait for initialization
-        testLooper.dispatchAll()
     }
 
     @After
@@ -79,7 +75,7 @@ class DeviceDiscoveryTest {
         val pkgInfo = DiscoveringPackageInfo(null, false)
 
         doReturn(true).whenever(nativeInterface).startDiscovery()
-        doReturn(true).whenever(adapterService).isNativeAvailable()
+        doReturn(true).whenever(adapterService).isNativeAvailable
 
         assertThat(stateMachine.startDiscovery(attributionSource, pkgInfo)).isTrue()
 
@@ -112,7 +108,7 @@ class DeviceDiscoveryTest {
         val attributionSource = AttributionSource.Builder(1).setPackageName("com.pkg").build()
 
         doReturn(true).whenever(nativeInterface).cancelDiscovery()
-        doReturn(true).whenever(adapterService).isNativeAvailable()
+        doReturn(true).whenever(adapterService).isNativeAvailable
         clearInvocations(adapterService)
 
         assertThat(stateMachine.cancelDiscovery(attributionSource)).isTrue()
@@ -142,7 +138,7 @@ class DeviceDiscoveryTest {
         val pkgInfo = DiscoveringPackageInfo(null, false)
 
         doReturn(false).whenever(nativeInterface).startDiscovery()
-        doReturn(true).whenever(adapterService).isNativeAvailable()
+        doReturn(true).whenever(adapterService).isNativeAvailable
 
         assertThat(stateMachine.startDiscovery(attributionSource, pkgInfo)).isTrue()
 
@@ -225,7 +221,7 @@ class DeviceDiscoveryTest {
         val pkgInfo = DiscoveringPackageInfo(null, false)
 
         doReturn(true).whenever(nativeInterface).startDiscovery()
-        doReturn(true).whenever(adapterService).isNativeAvailable()
+        doReturn(true).whenever(adapterService).isNativeAvailable
 
         assertThat(stateMachine.startDiscovery(attributionSource, pkgInfo)).isTrue()
         testLooper.dispatchAll()
@@ -247,7 +243,7 @@ class DeviceDiscoveryTest {
 
         doReturn(true).whenever(nativeInterface).startDiscovery()
         doReturn(true).whenever(nativeInterface).cancelDiscovery()
-        doReturn(true).whenever(adapterService).isNativeAvailable()
+        doReturn(true).whenever(adapterService).isNativeAvailable
 
         assertThat(stateMachine.startDiscovery(attributionSource, pkgInfo)).isTrue()
         testLooper.dispatchAll()
