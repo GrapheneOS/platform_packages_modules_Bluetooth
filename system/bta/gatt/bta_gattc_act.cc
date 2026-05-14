@@ -465,6 +465,16 @@ void bta_gattc_continue_with_version_and_cache_known(tBTA_GATTC_CLCB* p_clcb,
   bta_gattc_start_discover_internal(p_clcb);
 }
 
+static void bta_gatt_notify_clients_discovery_done(const RawAddress& bd_addr) {
+  log::info("bd_addr:{}", bd_addr);
+  for (const auto& [app_id, p_rcb] : bta_gattc_cb.cl_rcb_map) {
+    if (p_rcb->cback.p_srvc_disc_done_cb) {
+      log::verbose("app_id:{}", app_id);
+      p_rcb->cback.p_srvc_disc_done_cb(bd_addr);
+    }
+  }
+}
+
 /** discovery on server is finished */
 void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_data */) {
   const tBTA_GATTC_DATA* p_q_cmd = p_clcb->p_q_cmd;
@@ -515,6 +525,11 @@ void bta_gattc_disc_cmpl(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATTC_DATA* /* p_da
 
   /* Make sure that if there is any queued gatt command. If it is, let's execute it. */
   bta_gattc_continue(p_clcb);
+
+  if (com_android_bluetooth_flags_gatt_fix_service_discovery_done_cb()) {
+    bta_gatt_notify_clients_discovery_done(p_clcb->p_srcb->server_bda);
+    return;
+  }
 
   if (p_clcb->p_rcb->cback.p_srvc_disc_done_cb) {
     p_clcb->p_rcb->cback.p_srvc_disc_done_cb(p_clcb->p_srcb->server_bda);
