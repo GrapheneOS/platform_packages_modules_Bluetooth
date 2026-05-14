@@ -483,7 +483,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_device_not_found) {
 
 TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_not_bonded_br_edr) {
   // Not bonded
-  p_device_->sec_rec.bond_type = BOND_TYPE_UNKNOWN;
+  p_device_->sec_rec.persistent = false;
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   CallProcessPairingCommand();
   EXPECT_EQ(cb_.status, SMP_XTRANS_DERIVE_NOT_ALLOW);
@@ -491,7 +491,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_not_bonded_br_edr) {
 
 TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_temp_paired) {
   // Temporarily paired
-  p_device_->sec_rec.bond_type = BOND_TYPE_TEMPORARY;
+  p_device_->sec_rec.persistent = false;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -502,7 +502,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_temp_paired) {
 TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_no_sc) {
   // Bonded but no SC
   cb_.status = SMP_SUCCESS;
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::BREDR_LEGACY;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -511,7 +511,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_no_sc) {
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_device_not_encrypted) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags &= ~BTM_SEC_ENCRYPTED;  // Not encrypted
@@ -521,7 +521,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_device_not_encrypted) {
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_already_bonded_le_higher_security) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -540,7 +540,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_ctkd_already_bonded_le_higher_securi
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_encryption_key_size_too_small) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -553,7 +553,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_encryption_key_size_too_small) {
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_invalid_parameters) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -567,7 +567,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_invalid_parameters) {
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_success_as_peripheral) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;
@@ -588,7 +588,7 @@ TEST_F(SmpBrProcessPairingCommandTest, test_success_as_peripheral) {
 }
 
 TEST_F(SmpBrProcessPairingCommandTest, test_success_as_central) {
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.set_link_key_known();
   p_device_->sec_rec.pairing_algorithm = PairingAlgorithm::SC;
   p_device_->sec_rec.sec_flags |= BTM_SEC_ENCRYPTED;

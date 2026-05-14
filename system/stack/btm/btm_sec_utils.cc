@@ -198,8 +198,8 @@ bool btm_dev_16_digit_authenticated(const BtmDevice* p_device) {
  *
  * Function         access_secure_service_from_temp_bond
  *
- * Description      a utility function to test whether an access to
- *                  secure service from temp bonding is happening
+ * Description      Checks whether the access to a secure service is initiated
+ *                  on a temporarily paired link
  *
  * Returns          true if the aforementioned condition holds,
  *                  false otherwise
@@ -208,7 +208,7 @@ bool btm_dev_16_digit_authenticated(const BtmDevice* p_device) {
 bool access_secure_service_from_temp_bond(const BtmDevice* p_device, bool locally_initiated,
                                           uint16_t security_req) {
   return !locally_initiated && (security_req & BTM_SEC_IN_AUTHENTICATE) &&
-         p_device->sec_rec.is_bond_type_temporary();
+         !p_device->sec_rec.persistent;
 }
 
 bool BTM_CanReadDiscoverableCharacteristics(const RawAddress& bd_addr) {

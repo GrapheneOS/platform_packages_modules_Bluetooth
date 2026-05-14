@@ -458,25 +458,7 @@ typedef struct {
   bool smp_over_br;
 } tBTM_LE_COMPLT;
 
-enum tBTM_BOND_TYPE : uint8_t {
-  BOND_TYPE_UNKNOWN = 0,
-  BOND_TYPE_PERSISTENT = 1,
-  BOND_TYPE_TEMPORARY = 2
-};
-
-inline std::string bond_type_text(const tBTM_BOND_TYPE& bond_type) {
-  switch (bond_type) {
-    CASE_RETURN_TEXT(BOND_TYPE_UNKNOWN);
-    CASE_RETURN_TEXT(BOND_TYPE_PERSISTENT);
-    CASE_RETURN_TEXT(BOND_TYPE_TEMPORARY);
-    default:
-      return std::format("UNKNOWN[{}]", static_cast<uint8_t>(bond_type));
-  }
-}
-
 namespace std {
 template <>
 struct formatter<tBTM_BLE_SEC_ACT> : enum_formatter<tBTM_BLE_SEC_ACT> {};
-template <>
-struct formatter<tBTM_BOND_TYPE> : enum_formatter<tBTM_BOND_TYPE> {};
 }  // namespace std

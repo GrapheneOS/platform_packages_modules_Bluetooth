@@ -602,8 +602,7 @@ tBTM_STATUS btm_sec_bond_by_transport(const RawAddress& bd_addr, tBLE_ADDR_TYPE 
   /* Finished if connection is active and already paired */
   if (!com_android_bluetooth_flags_check_bond_status_before_pairing()) {
     if (transport == BT_TRANSPORT_BR_EDR && p_device->hci_handle != HCI_INVALID_HANDLE &&
-        p_device->sec_rec.bond_type == BOND_TYPE_PERSISTENT &&
-        (p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED)) {
+        p_device->sec_rec.persistent && (p_device->sec_rec.sec_flags & BTM_SEC_AUTHENTICATED)) {
       log::warn("Already Paired");
       return tBTM_STATUS::BTM_SUCCESS;
     }
@@ -1334,7 +1333,7 @@ static bool security_upgrade_possible(const BtmDevice* p_device, bool outgoing) 
   uint16_t bond_check = outgoing ? BTM_SEC_OUT_AUTHENTICATE : BTM_SEC_IN_AUTHENTICATE;
   bool bonding_required = sec_rec.security_required & bond_check;
 
-  if (bonding_required && !sec_rec.is_bond_type_persistent()) {
+  if (bonding_required && !sec_rec.persistent) {
     log::debug("Not bonded, upgrade is possible sec_flags: 0x{:x}", sec_rec.sec_flags);
     return true;
   }
@@ -3930,10 +3929,10 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
     }
   }
 
-  log::debug("device:{} name:{} state:{} reason:{} flag:0x{:x} bond_type:{} sec_req:0x{:x}",
+  log::debug("device:{} name:{} state:{} reason:{} flag:0x{:x} persistent:{} sec_req:0x{:x}",
              p_device->bd_addr, reinterpret_cast<char const*>(p_device->sec_bd_name),
              btm_pair_state_descr(BtmSecurity::Get().pairing_state_), hci_reason_code_text(reason),
-             p_device->sec_rec.sec_flags, bond_type_text(p_device->sec_rec.bond_type),
+             p_device->sec_rec.sec_flags, p_device->sec_rec.persistent ? "true" : "false",
              p_device->sec_rec.security_required);
 
   /* see sec_flags processing in btm_acl_removed */
@@ -3955,7 +3954,7 @@ void btm_sec_disconnected(uint16_t handle, tHCI_REASON reason, std::string comme
     p_device->sec_rec.enc_key_size = 0;
 
     // Remove temporary key.
-    if (p_device->sec_rec.bond_type == BOND_TYPE_TEMPORARY) {
+    if (!p_device->sec_rec.persistent) {
       p_device->sec_rec.sec_flags &= ~(BTM_SEC_LINK_KEY_KNOWN);
     }
   }
@@ -4155,7 +4154,7 @@ void btm_sec_link_key_notification(const RawAddress& bda, const Octet16& link_ke
     }
   }
 
-  if (p_device->sec_rec.is_bond_type_persistent() &&
+  if (p_device->sec_rec.persistent &&
       (p_device->is_device_type_br_edr() || p_device->is_device_type_dual_mode())) {
     btm_sec_store_device_sc_support(p_device->get_br_edr_hci_handle(),
                                     p_device->HostSupportsSecureConnections(),

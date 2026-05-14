@@ -234,21 +234,6 @@ TEST_F(StackBtmSecTest, btm_oob_data_text) {
                   .c_str());
 }
 
-TEST_F(StackBtmSecTest, bond_type_text) {
-  std::vector<std::pair<tBTM_BOND_TYPE, std::string>> datas = {
-          std::make_pair(BOND_TYPE_UNKNOWN, "BOND_TYPE_UNKNOWN"),
-          std::make_pair(BOND_TYPE_PERSISTENT, "BOND_TYPE_PERSISTENT"),
-          std::make_pair(BOND_TYPE_TEMPORARY, "BOND_TYPE_TEMPORARY"),
-  };
-  for (const auto& data : datas) {
-    ASSERT_STREQ(data.second.c_str(), bond_type_text(data.first).c_str());
-  }
-  auto unknown = std::format("UNKNOWN[{}]", std::numeric_limits<std::uint8_t>::max());
-  ASSERT_STREQ(unknown.c_str(),
-               bond_type_text(static_cast<tBTM_BOND_TYPE>(std::numeric_limits<std::uint8_t>::max()))
-                       .c_str());
-}
-
 TEST_F(StackBtmSecWithInitFreeTest, wipe_secrets_and_remove) {
   RawAddress bd_addr = RawAddress("A1:A2:A3:A4:A5:A6");
   const uint16_t classic_handle = 0x1234;
@@ -299,7 +284,7 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_temp_bond_auth_authenticated_tempora
 
   p_device->sec_rec.sec_flags |= BTM_SEC_AUTHENTICATED;
   p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_TEMPORARY;
+  p_device->sec_rec.persistent = false;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
   BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_IDLE;
@@ -323,7 +308,7 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_temp_bond_auth_non_authenticated_tem
 
   p_device->sec_rec.sec_flags &= ~BTM_SEC_AUTHENTICATED;
   p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_TEMPORARY;
+  p_device->sec_rec.persistent = false;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
   BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_IDLE;
@@ -349,7 +334,7 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_temp_bond_auth_authenticated_persist
 
   p_device->sec_rec.sec_flags |= BTM_SEC_AUTHENTICATED;
   p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device->sec_rec.persistent = true;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
   BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_IDLE;
@@ -375,7 +360,7 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_temp_bond_auth_upgrade_needed) {
 
   p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
   p_device->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device->sec_rec.persistent = true;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
   BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_IDLE;
@@ -406,7 +391,7 @@ TEST_F(StackBtmSecWithInitFreeTest, btm_sec_temp_bond_auth_encryption_required) 
 
   p_device->sec_rec.sec_flags |= BTM_SEC_AUTHENTICATED;
   p_device->sec_rec.sec_flags |= BTM_SEC_NAME_KNOWN;
-  p_device->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device->sec_rec.persistent = true;
 
   BtmSecurity::Get().security_mode_ = BTM_SEC_MODE_SERVICE;
   BtmSecurity::Get().pairing_state_ = BTM_PAIR_STATE_IDLE;
@@ -448,7 +433,7 @@ TEST_F(StackBtmSecSecurityUpgradeTest, PairedNoUpgradeNeeded) {
   // Setup: Paired with authenticated key, persistent bond, no special requirements.
   p_device_->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
   p_device_->sec_rec.link_key_type = BTM_LKEY_TYPE_AUTH_COMB;
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   uint16_t initial_sec_flags = p_device_->sec_rec.sec_flags;
   uint8_t initial_sm4 = p_device_->sm4;
 
@@ -465,7 +450,7 @@ TEST_F(StackBtmSecSecurityUpgradeTest, PairedNoUpgradeNeeded) {
 TEST_F(StackBtmSecSecurityUpgradeTest, TemporaryBondingUpgrade) {
   // Setup: Paired with a temporary bond.
   p_device_->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
-  p_device_->sec_rec.bond_type = BOND_TYPE_TEMPORARY;
+  p_device_->sec_rec.persistent = false;
 
   // Action: Request access for a service that requires authentication.
   btm_sec_service_access_request(kRawAddress, true /* outgoing */, BTM_SEC_OUT_AUTHENTICATE, NULL,
@@ -482,7 +467,7 @@ TEST_F(StackBtmSecSecurityUpgradeTest, MitmUpgradePossible) {
   // Setup: Paired with an unauthenticated key, but MITM is possible.
   p_device_->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
   p_device_->sec_rec.link_key_type = BTM_LKEY_TYPE_UNAUTH_COMB;
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.rmt_io_caps = BtIoCap::KEYBOARD_ONLY;
 
   // Action: Request access for a service that requires MITM.
@@ -499,7 +484,7 @@ TEST_F(StackBtmSecSecurityUpgradeTest, MitmUpgradeNotPossible) {
   // Setup: Paired with an unauthenticated key, but MITM is not possible.
   p_device_->sec_rec.sec_flags |= BTM_SEC_LINK_KEY_KNOWN;
   p_device_->sec_rec.link_key_type = BTM_LKEY_TYPE_UNAUTH_COMB;
-  p_device_->sec_rec.bond_type = BOND_TYPE_PERSISTENT;
+  p_device_->sec_rec.persistent = true;
   p_device_->sec_rec.rmt_io_caps = BtIoCap::NO_INPUT_NO_OUTPUT;
   uint16_t initial_sec_flags = p_device_->sec_rec.sec_flags;
   uint8_t initial_sm4 = p_device_->sm4;
