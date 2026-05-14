@@ -26,7 +26,6 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.Message
 import android.util.Log
-import android.util.Pair
 import com.android.bluetooth.BluetoothEventLogger
 import com.android.bluetooth.Util
 import com.android.bluetooth.flags.Flags
@@ -98,8 +97,8 @@ class DeviceDiscovery(
             override fun processMessage(msg: Message): Boolean =
                 when (msg.what) {
                     START_DISCOVERY_API -> {
-                        val pair = msg.obj as Pair<String, DiscoveringPackageInfo>
-                        val packageName = pair.first
+                        val request = msg.obj as DiscoveryRequest
+                        val packageName = request.pkgName
 
                         synchronized(discoveringPackages) {
                             if (discoveringPackagesInTransition.containsKey(packageName)) {
@@ -132,9 +131,9 @@ class DeviceDiscovery(
             override fun processMessage(msg: Message): Boolean =
                 when (msg.what) {
                     START_DISCOVERY_API -> {
-                        val pair = msg.obj as Pair<String, DiscoveringPackageInfo>
-                        val packageName = pair.first
-                        val pkgInfo = pair.second
+                        val request = msg.obj as DiscoveryRequest
+                        val packageName = request.pkgName
+                        val pkgInfo = request.pkgInfo
 
                         synchronized(discoveringPackages) {
                             val currentPkgInfo = discoveringPackagesInTransition.remove(packageName)
@@ -274,7 +273,7 @@ class DeviceDiscovery(
             discoveringPackagesInTransition[callingPackage] = pkgInfo
 
             val msg = stateMachine.obtainMessage(START_DISCOVERY_API)
-            msg.obj = Pair(callingPackage, pkgInfo)
+            msg.obj = DiscoveryRequest(callingPackage, pkgInfo)
             stateMachine.sendMessage(msg)
         }
 
@@ -582,6 +581,8 @@ class DeviceDiscovery(
         writer.println("  Discovering: ${isDiscovering()}")
         writer.println("  DiscoveryEndMs: $discoveryEndMs")
     }
+
+    private data class DiscoveryRequest(val pkgName: String, val pkgInfo: DiscoveringPackageInfo)
 
     companion object {
         const val START_DISCOVERY_API = 1
