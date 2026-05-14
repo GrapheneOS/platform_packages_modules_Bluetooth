@@ -64,6 +64,16 @@ flag {
 }
 
 flag {
+    name: "gatt_fix_service_discovery_done_cb"
+    namespace: "bluetooth"
+    description: "Make sure to send to all the clients the service discovery done"
+    bug: "513162476"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "gatt_reg_notification_on_jni_thread"
     namespace: "bluetooth"
     description: "Push register notification callback on JNI thread"
