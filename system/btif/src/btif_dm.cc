@@ -3960,11 +3960,10 @@ static void read_dis_cback(const RawAddress& bd_addr, tDIS_VALUE* p_dis_value) {
  *
  ******************************************************************************/
 static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
-  /* Save link key, if not temporary */
   bt_status_t status = BT_STATUS_FAIL;
   bt_bond_state_t state = BT_BOND_STATE_NONE;
 
-  RawAddress bd_addr = p_auth_cmpl->bd_addr;
+  const RawAddress& bd_addr = p_auth_cmpl->bd_addr;
   pairing_cb.is_ctkd = (pairing_cb.is_ctkd || p_auth_cmpl->is_ctkd);
   if (pairing_cb.is_ctkd) {
     pairing_cb.pairing_type.algorithm = PairingAlgorithm::SC;
@@ -3982,13 +3981,8 @@ static void btif_dm_ble_auth_cmpl_evt(tBTA_DM_AUTH_CMPL* p_auth_cmpl) {
   if (pairing_cb.state == BT_BOND_STATE_BONDING) {
     bluetooth::metrics::LogPairingType(bd_addr, pairing_cb.pairing_type.algorithm, true);
   }
+  oob_cb = {};  // Clear OOB data
 
-  /* Clear OOB data */
-  memset(&oob_cb, 0, sizeof(oob_cb));
-
-  if ((p_auth_cmpl->success) && (p_auth_cmpl->key_present)) {
-    /* store keys */
-  }
   if (p_auth_cmpl->success) {
     status = BT_STATUS_SUCCESS;
     state = BT_BOND_STATE_BONDED;
