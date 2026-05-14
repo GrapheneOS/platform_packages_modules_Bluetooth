@@ -1203,7 +1203,7 @@ static void btif_dm_ssp_key_notif_evt(tBTA_DM_SP_KEY_NOTIF* p_ssp_key_notif) {
   // TODO (b/476882345): Query from device record (instead of persistent storage), currently it
   // doesn't store variant, and have nothing for BLE only devices.
   std::optional<PairingType> existing_pairing_type = btif_storage_get_bredr_pairing_type(bd_addr);
-  if (is_autonomous_repairing_supported() && existing_pairing_type.has_value() &&
+  if (is_repairing(bd_addr) && existing_pairing_type.has_value() &&
       compare_pairing_type_for_downgrade(existing_pairing_type.value(), pairing_cb.pairing_type)) {
     // Reject the re-pairing.
     btif_dm_ssp_reply(bd_addr, PairingVariant::PASSKEY_CONFIRMATION, /*accept=*/0);
