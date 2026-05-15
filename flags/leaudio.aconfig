@@ -566,6 +566,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_peripheral_use_dedicated_hal_client"
+    namespace: "bluetooth"
+    description: "Use new dedicated Audio HAL client for LE Audio Peripheral"
+    bug: "508030803"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_peripheral_persistent_storage"
     namespace: "bluetooth"
     description: "Enable persistent storage and notification logic for LE Audio Peripheral attributes"
