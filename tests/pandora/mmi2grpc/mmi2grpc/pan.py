@@ -64,7 +64,7 @@ class PANProxy(ProfileProxy):
         """
 
         self.host.Connect(address=pts_addr)
-        if test in "BNEP/CTRL/BV-02-C":
+        if "BNEP/CTRL/BV-02-C" in test or "PAN/PANU" in test:
             self.pan.ConnectPan(address=pts_addr)
 
         return "OK"
