@@ -280,6 +280,7 @@ typedef struct {
   tBTA_AV_CHNL chnl;
   tBTA_AV_HNDL hndl;
   tBTA_AV_STATUS status;
+  bool restart_output; /* true if stream restart required; false if local update only or failed */
 } tBTA_AV_RECONFIG;
 
 /* data associated with BTA_AV_PROTECT_REQ_EVT */

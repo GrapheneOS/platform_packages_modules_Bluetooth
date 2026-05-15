@@ -2401,6 +2401,13 @@ bool BtifAvStateMachine::StateOpened::ProcessEvent(tBTA_AV_EVT event, void* p_da
       break;
 
     case BTA_AV_RECONFIG_EVT:
+      log::info("Peer {} : event={} status={} restart_output={} flags={}",
+                peer_.PeerAddress(), event, p_av->reconfig.status,
+                p_av->reconfig.restart_output, peer_.FlagsToString());
+      if (!p_av->reconfig.restart_output) {
+        log::info("Peer {} : reconfiguration without stream restart", peer_.PeerAddress());
+        break;
+      }
       if (p_av->reconfig.status != BTA_AV_SUCCESS) {
         log::warn("Peer {} : failed reconfiguration", peer_.PeerAddress());
         if (peer_.CheckFlags(BtifAvPeer::kFlagStarting)) {
@@ -2708,6 +2715,12 @@ bool BtifAvStateMachine::StateStarted::ProcessEvent(tBTA_AV_EVT event, void* p_d
                                    peer_.IsSource() ? A2dpType::kSink : A2dpType::kSource);
 
       peer_.StateMachine().TransitionTo(BtifAvStateMachine::kStateIdle);
+      break;
+
+    case BTA_AV_RECONFIG_EVT:
+      log::info("Peer {} : event={} status={} restart_output={} flags={}",
+                peer_.PeerAddress(), event, p_av->reconfig.status,
+                p_av->reconfig.restart_output, peer_.FlagsToString());
       break;
 
     case BTIF_AV_OFFLOAD_START_REQ_EVT:
@@ -3033,6 +3046,20 @@ void btif_av_report_source_codec_state(
                                     codec_config, codecs_local_capabilities,
                                     codecs_selectable_capabilities));
   }
+}
+
+void btif_av_handle_reconfig_event(const RawAddress& peer_address, bool restart_output,
+                                   bool success) {
+  log::info("peer={} restart_output={} success={}", peer_address, restart_output, success);
+  tBTA_AV local_reconfig = {};
+  local_reconfig.reconfig = {
+      .status = static_cast<tBTA_AV_STATUS>(success ? BTA_AV_SUCCESS : BTA_AV_FAIL),
+      .restart_output = restart_output,
+  };
+
+  BtifAvEvent btif_av_event(BTA_AV_RECONFIG_EVT, &local_reconfig, sizeof(tBTA_AV));
+
+  btif_av_handle_event(AVDT_TSEP_SNK, peer_address, kBtaHandleUnknown, btif_av_event);
 }
 
 /**

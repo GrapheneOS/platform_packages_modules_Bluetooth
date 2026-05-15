@@ -254,6 +254,16 @@ void btif_av_report_source_codec_state(
         const std::vector<btav_a2dp_codec_config_t>& codecs_selectable_capabilities);
 
 /**
+ * Handle the reconfiguration event.
+ *
+ * @param peer_address the address of the peer to report
+ * @param restart_output whether the output stream restart is required
+ * @param success whether the reconfiguration is successful
+ */
+void btif_av_handle_reconfig_event(const RawAddress& peer_address, bool restart_output,
+                                   bool success);
+
+/**
  * Initialize / shut down the A2DP Source service.
  *
  * @param enable true to enable the A2DP Source service, false to disable it

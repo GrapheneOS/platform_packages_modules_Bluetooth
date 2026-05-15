@@ -749,6 +749,10 @@ static void btif_a2dp_source_encoder_user_config_update_event(
       peer_ready_promise.set_value();
     }
   }
+
+  // Report the reconfiguration event completed and no action required at the
+  // protocol level.
+  btif_av_handle_reconfig_event(peer_address, restart_output, success);
 }
 
 void btif_a2dp_source_feeding_update_req(const btav_a2dp_codec_config_t& codec_audio_config) {

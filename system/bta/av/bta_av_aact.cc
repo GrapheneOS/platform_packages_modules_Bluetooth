@@ -2678,6 +2678,7 @@ void bta_av_rcfg_str_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .chnl = p_scb->chnl,
                             .hndl = p_scb->hndl,
                             .status = BTA_AV_SUCCESS,
+                            .restart_output = true,
                     },
     };
     (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
@@ -2706,6 +2707,7 @@ void bta_av_rcfg_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                             .chnl = p_scb->chnl,
                             .hndl = p_scb->hndl,
                             .status = BTA_AV_FAIL_STREAM,
+                            .restart_output = true,
                     },
     };
     (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
@@ -2771,6 +2773,7 @@ void bta_av_rcfg_discntd(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /*p_data*/) {
                             .chnl = p_scb->chnl,
                             .hndl = p_scb->hndl,
                             .status = BTA_AV_FAIL_STREAM,
+                            .restart_output = true,
                     },
     };
     (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
@@ -2808,6 +2811,7 @@ void bta_av_suspend_cont(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
                               .chnl = p_scb->chnl,
                               .hndl = p_scb->hndl,
                               .status = BTA_AV_FAIL,
+                              .restart_output = true,
                       },
       };
       (*bta_av_cb.p_cback)(BTA_AV_RECONFIG_EVT, &bta_av_data);
