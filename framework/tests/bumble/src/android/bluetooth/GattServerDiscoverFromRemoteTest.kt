@@ -21,8 +21,6 @@ import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertisingSet
 import android.bluetooth.le.AdvertisingSetCallback
 import android.bluetooth.le.AdvertisingSetParameters
-import android.bluetooth.le.BluetoothLeAdvertiser
-import android.bluetooth.le.BluetoothLeScanner
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -41,9 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.eq
-import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
@@ -53,8 +49,6 @@ import pandora.GattProto.AttStatusCode
 import pandora.GattProto.DiscoverServiceByUuidRequest
 import pandora.GattProto.DiscoverServicesResponse
 import pandora.GattProto.GattCharacteristic
-import pandora.GattProto.GattCharacteristicDescriptor
-import pandora.GattProto.GattService
 import pandora.GattProto.ReadCharacteristicDescriptorRequest
 import pandora.GattProto.ReadCharacteristicDescriptorResponse
 import pandora.GattProto.ReadCharacteristicRequest
@@ -67,6 +61,8 @@ import pandora.HostProto.OwnAddressType
 import pandora.HostProto.ScanRequest
 import pandora.HostProto.ScanningResponse
 
+private const val TAG = "GattServerDiscoverFromRemoteTest"
+
 /** Test cases for [BluetoothGattServer]. */
 @RunWith(AndroidJUnit4::class)
 class GattServerDiscoverFromRemoteTest {
@@ -75,17 +71,12 @@ class GattServerDiscoverFromRemoteTest {
     @get:Rule(order = 0) val bumble = PandoraDevice()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val bluetoothManager = context.getSystemService(BluetoothManager::class.java)
-    private val bluetoothAdapter = bluetoothManager.adapter
-    private val leScanner: BluetoothLeScanner? = bluetoothAdapter.bluetoothLeScanner
-    private val leAdvertiser: BluetoothLeAdvertiser? = bluetoothAdapter.bluetoothLeAdvertiser
-
     private val advertisingSetCallbacksToClear = mutableListOf<AdvertisingSetCallback>()
 
     @Test
     fun testGattServerCharRequirements() {
         val gattServerCallback = mock<BluetoothGattServerCallback>()
-        val gattServer = bluetoothManager.openGattServer(context, gattServerCallback)
+        val gattServer = manager.openGattServer(context, gattServerCallback)
         assertThat(startAdvertisingWithServiceUuid(null, TEST_GATT_SERVICE_UUID_2)).isNotNull()
         Log.i(TAG, "calling scan for UUID")
         val scanResult = scanWithBumble(TEST_GATT_SERVICE_UUID_2)
@@ -93,26 +84,26 @@ class GattServerDiscoverFromRemoteTest {
         verify(gattServerCallback, never()).onConnectionStateChange(any(), any(), any())
 
         // Make the Bumble connect to the GATT advertisement.
-        var connectLEResponse =
+        val connectLEResponse =
             bumble
                 .hostBlocking()
                 .connectLE(
                     HostProto.ConnectLERequest.newBuilder()
-                        .setOwnAddressType(HostProto.OwnAddressType.RANDOM)
+                        .setOwnAddressType(OwnAddressType.RANDOM)
                         .setRandom(advAddress)
                         .build()
                 )
         verify(gattServerCallback, timeout(TIMEOUT_GATT_CONNECTION_MS))
-            .onConnectionStateChange(any(), eq(0), eq(BluetoothProfile.STATE_CONNECTED))
+            .onConnectionStateChange(any(), eq(0), eq(STATE_CONNECTED))
 
         // Get the list of Chars present in phone
-        var charsofGattServer = getAllCharsOfGattServer(connectLEResponse.connection)
+        val charsOfGattServer = getAllCharsOfGattServer(connectLEResponse.connection)
 
         // Test the chars to have required read permissions & expectations
-        checkReadRequirements(charsofGattServer, connectLEResponse.connection)
+        checkReadRequirements(charsOfGattServer, connectLEResponse.connection)
 
         // Test the chars to have required write permissions & expectations
-        checkWriteRequirements(charsofGattServer, connectLEResponse.connection)
+        checkWriteRequirements(charsOfGattServer, connectLEResponse.connection)
 
         bumble
             .hostBlocking()
@@ -172,7 +163,7 @@ class GattServerDiscoverFromRemoteTest {
                 }
             }
 
-        leAdvertiser?.startAdvertisingSet(
+        leAdvertiser.startAdvertisingSet(
             parameters,
             advertiseData,
             null,
@@ -195,17 +186,17 @@ class GattServerDiscoverFromRemoteTest {
     }
 
     fun checkReadRequirements(chars: List<GattCharacteristic>, leConnection: Connection) {
-        for (c: GattCharacteristic in chars) {
-            var u = c.uuid
-            Log.d(TAG, "checking if char uuid is readable: $u")
+        for (characteristic in chars) {
+            val characteristicUuid = characteristic.uuid
+            Log.d(TAG, "checking if char uuid is readable: $characteristicUuid")
             val responseObserver =
                 StreamObserverSpliterator<ReadCharacteristicRequest, ReadCharacteristicResponse>()
             bumble
                 .gatt()
                 .readCharacteristicFromHandle(
-                    GattProto.ReadCharacteristicRequest.newBuilder()
+                    ReadCharacteristicRequest.newBuilder()
                         .setConnection(leConnection)
-                        .setHandle(c.handle)
+                        .setHandle(characteristic.handle)
                         .build(),
                     responseObserver,
                 )
@@ -213,13 +204,13 @@ class GattServerDiscoverFromRemoteTest {
             var response: ReadCharacteristicResponse
             val responseObserverIterator = responseObserver.iterator()
             response = responseObserverIterator.next()
-            if (c.uuid.equals(GATT_UUID_GATT_SRV_CHGD_string)) {
+            if (characteristic.uuid.equals(GATT_UUID_GATT_SRV_CHGD_string)) {
                 // service_changed uuid is not readable
                 assertThat(response.status).isEqualTo(AttStatusCode.READ_NOT_PERMITTED)
 
-                for (d: GattCharacteristicDescriptor in c.descriptorsList) {
-                    var dUuid = d.uuid
-                    Log.d(TAG, "dUuid: $dUuid")
+                for (descriptor in characteristic.descriptorsList) {
+                    val descriptorUuid = descriptor.uuid
+                    Log.d(TAG, "descriptorUuid: $descriptorUuid")
                     // service changed should have descriptor and It should be readable
                     val responseObserver =
                         StreamObserverSpliterator<
@@ -229,9 +220,9 @@ class GattServerDiscoverFromRemoteTest {
                     bumble
                         .gatt()
                         .readCharacteristicDescriptorFromHandle(
-                            GattProto.ReadCharacteristicDescriptorRequest.newBuilder()
+                            ReadCharacteristicDescriptorRequest.newBuilder()
                                 .setConnection(leConnection)
-                                .setHandle(d.handle)
+                                .setHandle(descriptor.handle)
                                 .build(),
                             responseObserver,
                         )
@@ -239,7 +230,7 @@ class GattServerDiscoverFromRemoteTest {
                     var response: ReadCharacteristicDescriptorResponse
                     val responseObserverIterator = responseObserver.iterator()
                     response = responseObserverIterator.next()
-                    if (d.uuid.equals(GATT_UUID_CLIENT_CHAR_CONFIGURATION_string)) {
+                    if (descriptor.uuid.equals(GATT_UUID_CLIENT_CHAR_CONFIGURATION_string)) {
                         assertThat(response.status).isEqualTo(AttStatusCode.SUCCESS)
                     }
                 }
@@ -250,17 +241,17 @@ class GattServerDiscoverFromRemoteTest {
     }
 
     fun checkWriteRequirements(chars: List<GattCharacteristic>, leConnection: Connection) {
-        for (c: GattCharacteristic in chars) {
-            var u = c.uuid
+        for (characteristic in chars) {
+            val u = characteristic.uuid
             Log.d(TAG, "checking if char uuid is writable: $u")
             val responseObserver = StreamObserverSpliterator<WriteRequest, WriteResponse>()
             val bytes = ByteString.copyFrom(byteArrayOf(0x01, 0x01))
             bumble
                 .gatt()
                 .writeAttFromHandle(
-                    GattProto.WriteRequest.newBuilder()
+                    WriteRequest.newBuilder()
                         .setConnection(leConnection)
-                        .setHandle(c.handle)
+                        .setHandle(characteristic.handle)
                         .setValue(bytes)
                         .build(),
                     responseObserver,
@@ -269,24 +260,24 @@ class GattServerDiscoverFromRemoteTest {
             var response: WriteResponse
             val responseObserverIterator = responseObserver.iterator()
             response = responseObserverIterator.next()
-            if (c.uuid.equals(GATT_UUID_CLIENT_SUP_FEAT_string)) {
+            if (characteristic.uuid.equals(GATT_UUID_CLIENT_SUP_FEAT_string)) {
                 // clients can only write to client supported features
                 assertThat(response.status).isEqualTo(AttStatusCode.SUCCESS)
-            } else if (c.uuid.equals(GATT_UUID_GATT_SRV_CHGD_string)) {
+            } else if (characteristic.uuid.equals(GATT_UUID_GATT_SRV_CHGD_string)) {
                 assertThat(response.status).isEqualTo(AttStatusCode.WRITE_NOT_PERMITTED)
 
-                for (d: GattCharacteristicDescriptor in c.descriptorsList) {
-                    var dUuid = d.uuid
-                    Log.d(TAG, "dUuid: $dUuid")
+                for (descriptor in characteristic.descriptorsList) {
+                    val descriptorUuid = descriptor.uuid
+                    Log.d(TAG, "descriptorUuid: $descriptorUuid")
                     // service changed should have descriptor and It should be writable
                     val responseObserver = StreamObserverSpliterator<WriteRequest, WriteResponse>()
                     val bytes = ByteString.copyFrom(byteArrayOf(0x01, 0x00))
                     bumble
                         .gatt()
                         .writeAttFromHandle(
-                            GattProto.WriteRequest.newBuilder()
+                            WriteRequest.newBuilder()
                                 .setConnection(leConnection)
-                                .setHandle(d.handle)
+                                .setHandle(descriptor.handle)
                                 .setValue(bytes)
                                 .build(),
                             responseObserver,
@@ -295,7 +286,7 @@ class GattServerDiscoverFromRemoteTest {
                     var response: WriteResponse
                     val responseObserverIterator = responseObserver.iterator()
                     response = responseObserverIterator.next()
-                    if (d.uuid.equals(GATT_UUID_CLIENT_CHAR_CONFIGURATION_string)) {
+                    if (descriptorUuid.equals(GATT_UUID_CLIENT_CHAR_CONFIGURATION_string)) {
                         assertThat(response.status).isEqualTo(AttStatusCode.SUCCESS)
                     }
                 }
@@ -327,17 +318,17 @@ class GattServerDiscoverFromRemoteTest {
 
         val charUuids = mutableListOf<UUID>()
         val charDescList = mutableListOf<GattCharacteristic>()
-        for (s: GattService in response.servicesList) {
-            var ser_uuid = s.uuid
-            Log.d(TAG, "service uuid: $ser_uuid")
-            if (s.uuid.equals(UUID_SERVCLASS_GATT_SERVER)) {
+        for (service in response.servicesList) {
+            val serviceUuid = service.uuid
+            Log.d(TAG, "service uuid: $serviceUuid")
+            if (service.uuid.equals(UUID_SERVCLASS_GATT_SERVER)) {
                 // discover GATT chars of this service
                 Log.d(TAG, "gatt server service")
-                for (c: GattCharacteristic in s.characteristicsList) {
-                    var u = c.uuid
+                for (characteristic in service.characteristicsList) {
+                    val u = characteristic.uuid
                     Log.d(TAG, "char uuid: $u")
-                    Utils.uuidFromString(c.uuid)?.let { uuid -> charUuids.add(uuid) }
-                    charDescList.add(c)
+                    Utils.uuidFromString(characteristic.uuid)?.let { uuid -> charUuids.add(uuid) }
+                    charDescList.add(characteristic)
                 }
             }
         }
@@ -356,7 +347,6 @@ class GattServerDiscoverFromRemoteTest {
     }
 
     companion object {
-        private const val TAG = "GattServerDiscoverFromRemoteTest"
         private const val TIMEOUT_GATT_CONNECTION_MS = 2_000L
         private val TEST_GATT_SERVICE_UUID_2 =
             UUID.fromString("00000000-0000-0000-0000-000000022222")
@@ -364,7 +354,7 @@ class GattServerDiscoverFromRemoteTest {
         private val GATT_UUID_GATT_SRV_CHGD =
             UUID.fromString("00002A05-0000-1000-8000-00805F9B34FB")
 
-        private val GATT_UUID_GATT_SRV_CHGD_string = "2A05"
+        private const val GATT_UUID_GATT_SRV_CHGD_string = "2A05"
 
         private val GATT_UUID_SERVER_SUP_FEAT =
             UUID.fromString("00002B3A-0000-1000-8000-00805F9B34FB")
@@ -372,7 +362,7 @@ class GattServerDiscoverFromRemoteTest {
         private val GATT_UUID_CLIENT_SUP_FEAT =
             UUID.fromString("00002B29-0000-1000-8000-00805F9B34FB")
 
-        private val GATT_UUID_CLIENT_SUP_FEAT_string = "2B29"
+        private const val GATT_UUID_CLIENT_SUP_FEAT_string = "2B29"
 
         private val GATT_UUID_DATABASE_HASH =
             UUID.fromString("00002B2A-0000-1000-8000-00805F9B34FB")
@@ -380,8 +370,8 @@ class GattServerDiscoverFromRemoteTest {
         private val GATT_UUID_CLIENT_CHAR_CONFIGURATION =
             UUID.fromString("00002902-0000-1000-8000-00805F9B34FB")
 
-        private val GATT_UUID_CLIENT_CHAR_CONFIGURATION_string = "2902"
-        private val UUID_SERVCLASS_GATT_SERVER = "1801"
+        private const val GATT_UUID_CLIENT_CHAR_CONFIGURATION_string = "2902"
+        private const val UUID_SERVCLASS_GATT_SERVER = "1801"
         private const val ADVERTISING_TIMEOUT_MS = 2_000L
     }
 }
