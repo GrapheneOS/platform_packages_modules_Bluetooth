@@ -585,11 +585,7 @@ constructor(
         if (type is ScannerApp.Type.Callback) {
             type.linkToDeath(app.toString()) { post { onDeadScanClient(scannerId) } }
         }
-        when (type) {
-            is ScannerApp.Type.Callback.Internal -> startScanInternal(app)
-            is ScannerApp.Type.Callback.External -> startScan(app)
-            is ScannerApp.Type.PendingIntent -> dispatchPendingIntentStartScan(app)
-        }
+        dispatchStartScan(app)
     }
 
     // Check if a scan record matches a specific filters or original address (defaults to `null`)
@@ -1072,32 +1068,6 @@ constructor(
         }
     }
 
-    private fun startScan(app: ScannerApp) {
-        Log.d(TAG, "startScan($app)")
-        val client = ScanClient(app)
-        dispatchStartScan(app, client)
-    }
-
-    /** Intended for internal use within the Bluetooth app. Bypass permission check */
-    private fun startScanInternal(app: ScannerApp) {
-        // This ScanClient will be billed to the Bluetooth app due to its internal usage
-        val client = ScanClient(app, isInternal = true)
-        dispatchStartScan(app, client)
-    }
-
-    private fun dispatchStartScan(app: ScannerApp, client: ScanClient) {
-        scanManager.fetchAppForegroundState(client)
-        client.appScanStats.recordScanStart(
-            client.settings,
-            client.filters,
-            client.isFiltered,
-            app.type is ScannerApp.Type.Callback,
-            client.scannerId,
-            app.attributionTag,
-        )
-        scanManager.startScan(client)
-    }
-
     fun startScanPendingIntent(
         source: AttributionSource,
         pendingIntent: PendingIntent,
@@ -1164,20 +1134,6 @@ constructor(
         }
     }
 
-    private fun dispatchPendingIntentStartScan(app: ScannerApp) {
-        val client = ScanClient(app)
-        scanManager.fetchAppForegroundState(client)
-        client.appScanStats.recordScanStart(
-            app.settings,
-            app.filters,
-            client.isFiltered,
-            false,
-            app.scannerId,
-            app.attributionTag,
-        )
-        scanManager.startScan(client)
-    }
-
     fun flushPendingBatchResults(callback: IScannerCallback) = enforceThread {
         val app = scannerMap.findApp(callback)
         if (app != null) {
@@ -1231,6 +1187,21 @@ constructor(
     fun numHwTrackFiltersAvailable(): Int = enforceThread {
         return (adapterService.totalNumOfTrackableAdvertisements -
             scanManager.getCurrentUsedTrackingAdvertisement())
+    }
+
+    private fun dispatchStartScan(app: ScannerApp) {
+        // This ScanClient will be billed to the Bluetooth app if it is an internal ScannerApp
+        val client = ScanClient(app, isInternal = app.type is ScannerApp.Type.Callback.Internal)
+        scanManager.fetchAppForegroundState(client)
+        client.appScanStats.recordScanStart(
+            client.settings,
+            client.filters,
+            client.isFiltered,
+            app.type is ScannerApp.Type.Callback,
+            client.scannerId,
+            app.attributionTag,
+        )
+        scanManager.startScan(client)
     }
 
     /** PERIODIC SCANNING */
