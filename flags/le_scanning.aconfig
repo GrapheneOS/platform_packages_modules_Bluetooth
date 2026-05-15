@@ -105,3 +105,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "test_flag_will_be_deleted"
+    namespace: "bluetooth"
+    description: "Testing Gantry creation. Will be deleted ASAP."
+    bug: "513480893"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
