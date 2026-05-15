@@ -567,7 +567,8 @@ public class HeadsetService extends ConnectableProfile {
                         + state
                         + " transport: "
                         + transport);
-        if (state != BluetoothDevice.BOND_NONE) {
+        if (state != BluetoothDevice.BOND_NONE
+                || (Flags.manageBondsByTransport() && transport == BluetoothDevice.TRANSPORT_LE)) {
             return;
         }
         synchronized (mStateMachines) {

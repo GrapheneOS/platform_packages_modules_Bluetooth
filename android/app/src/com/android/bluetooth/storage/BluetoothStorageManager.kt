@@ -38,6 +38,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.android.bluetooth.BluetoothEventLogger
 import com.android.bluetooth.beta.flags.Flags
 import com.android.bluetooth.btservice.AdapterService
+import com.android.bluetooth.flags.Flags as BluetoothFlags
 import com.android.bluetooth.storage.ActiveAudioPolicy.Type as ActiveAudioPolicy
 import com.android.bluetooth.storage.MediaProfile.Type as MediaProfile
 import com.android.bluetooth.storage.VoiceProfile.Type as VoiceProfile
@@ -270,6 +271,16 @@ constructor(
 
     fun onBondStateChanged(device: BluetoothDevice, fromState: Int, toState: Int) {
         if (toState == BOND_NONE) {
+            if (
+                BluetoothFlags.manageBondsByTransport() &&
+                    (adapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_LE) != null ||
+                        adapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_BREDR) !=
+                            null)
+            ) {
+                // Skip removing the device if it is still bonded on any transport
+                return
+            }
+
             removeDevice(device)
         } else if (fromState == BOND_BONDED) {
             // Remove the permissions for unbonded devices

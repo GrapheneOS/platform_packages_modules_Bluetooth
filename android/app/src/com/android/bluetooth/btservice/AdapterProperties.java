@@ -387,7 +387,8 @@ public class AdapterProperties {
                 debugLog("Adding bonded device:" + device);
                 cleanupPrevBondRecordsFor(device);
             }
-        } else if (state == BluetoothDevice.BOND_NONE) {
+        } else if (state == BluetoothDevice.BOND_NONE
+                && !(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
             // remove device from list
             if (mBondedDevices.remove(device)) {
                 debugLog("Removing bonded device:" + device);

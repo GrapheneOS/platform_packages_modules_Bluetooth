@@ -2375,7 +2375,9 @@ public class BassClientService extends ConnectableProfile {
                         + transport);
 
         // Remove state machine if the bonding for a device is removed
-        if (bondState != BluetoothDevice.BOND_NONE) {
+        if (bondState != BluetoothDevice.BOND_NONE
+                || (Flags.manageBondsByTransport()
+                        && transport == BluetoothDevice.TRANSPORT_BREDR)) {
             return;
         }
 

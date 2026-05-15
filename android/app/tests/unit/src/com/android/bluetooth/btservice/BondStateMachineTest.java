@@ -665,7 +665,7 @@ public class BondStateMachineTest {
         // Random profile intentionally left out to test empty case
         doReturn(Optional.empty()).when(mAdapterService).getHapClientService();
 
-        mStateMachine.clearPermissionsAndPolicies(mDevice);
+        mStateMachine.clearPermissionsAndPolicies(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
         InOrder inOrder =
                 inOrder(

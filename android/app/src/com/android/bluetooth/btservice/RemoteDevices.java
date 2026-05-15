@@ -609,6 +609,25 @@ public class RemoteDevices {
             }
         }
 
+        BondStatus resetBondStatus(int transport) {
+            BondStatus bondStatus = null;
+            synchronized (mObject) {
+                switch (transport) {
+                    case TRANSPORT_BREDR -> {
+                        bondStatus = mBredrBond;
+                        mBredrBond = null;
+                    }
+                    case TRANSPORT_LE -> {
+                        bondStatus = mLeBond;
+                        mLeBond = null;
+                    }
+                    default ->
+                            errorLog("resetBondStatus(): unexpected transport value " + transport);
+                }
+            }
+            return bondStatus;
+        }
+
         void setBondStatus(int transport, int pairingAlgorithm, int pairingVariant) {
             synchronized (mObject) {
                 switch (transport) {
@@ -1736,8 +1755,10 @@ public class RemoteDevices {
                 sendPairingCancelIntent(device);
             } else if (getBondState(device) == BluetoothDevice.BOND_NONE
                     && deviceProperties.getBondingInitiator()
-                            != DeviceProperties.BONDING_INITIATOR_NONE) {
-                // Don't remove device properties if bonding never attempted
+                            != DeviceProperties.BONDING_INITIATOR_NONE
+                    && (!Flags.manageBondsByTransport() || !isBonded(device))) {
+                // Don't remove device properties if bonding never attempted or bonded over other
+                // transport.
                 removeDeviceProperties(Util.getAddressStringFromByte(address));
             }
             mAdapterService.notifyAclDisconnected(device, transport);
@@ -1947,8 +1968,21 @@ public class RemoteDevices {
                                 + (pairingVariant != null
                                         ? Util.pairingVariantToString(pairingVariant)
                                         : "null"));
-
+        DeviceProperties deviceProperties = getDeviceProperties(device);
         if (newState == BluetoothDevice.BOND_NONE) {
+            if (deviceProperties != null) {
+                if (transport == TRANSPORT_AUTO) {
+                    deviceProperties.resetBondStatus(TRANSPORT_BREDR);
+                    deviceProperties.resetBondStatus(TRANSPORT_LE);
+                } else {
+                    deviceProperties.resetBondStatus(transport);
+                }
+            }
+
+            if (Flags.manageBondsByTransport() && isBonded(device)) {
+                return;
+            }
+
             removeDeviceProperties(address);
         } else if (newState == BluetoothDevice.BOND_BONDED) {
             if (pairingAlgorithm == null || pairingVariant == null) {
@@ -1959,7 +1993,6 @@ public class RemoteDevices {
                 return;
             }
 
-            DeviceProperties deviceProperties = getDeviceProperties(device);
             if (deviceProperties != null) {
                 deviceProperties.setBondStatus(transport, pairingAlgorithm, pairingVariant);
             }
@@ -2663,5 +2696,38 @@ public class RemoteDevices {
         }
 
         return intent;
+    }
+
+    /**
+     * Check if the device is bonded on the given transport.
+     *
+     * @param device The device to check.
+     * @param transport The transport to check.
+     * @return true if the device is bonded on the given transport, false otherwise.
+     */
+    boolean isBonded(BluetoothDevice device, int transport) {
+        DeviceProperties deviceProp = getDeviceProperties(device);
+        if (deviceProp == null) {
+            return false;
+        }
+        if (transport != TRANSPORT_BREDR && deviceProp.getBondStatus(TRANSPORT_LE) != null) {
+            return true;
+        }
+
+        if (transport != TRANSPORT_LE && deviceProp.getBondStatus(TRANSPORT_BREDR) != null) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if the device is bonded on any transport.
+     *
+     * @param device The device to check.
+     * @return true if the device is bonded on any transport, false otherwise.
+     */
+    boolean isBonded(BluetoothDevice device) {
+        return isBonded(device, TRANSPORT_AUTO);
     }
 }

@@ -24,6 +24,7 @@ import static com.android.bluetooth.BluetoothStatsLog.BLUETOOTH_CROSS_LAYER_EVEN
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.NonNull;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
@@ -44,11 +45,15 @@ import com.android.bluetooth.Util;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
+import com.android.bluetooth.profile.ConnectableProfile;
+import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -190,8 +195,8 @@ public final class BondStateMachine extends StateMachine {
                             if (reason == BluetoothDevice.BOND_SUCCESS) {
                                 reason = BluetoothDevice.UNBOND_REASON_REMOVED;
                             }
-                            clearPermissionsAndPolicies(dev);
                             transport = msg.getData().getInt(KEY_BOND_TRANSPORT);
+                            clearPermissionsAndPolicies(dev, transport);
                         }
 
                         handleBondStateChanged(
@@ -288,7 +293,7 @@ public final class BondStateMachine extends StateMachine {
                             if (reason == BluetoothDevice.BOND_SUCCESS) {
                                 reason = BluetoothDevice.UNBOND_REASON_REMOVED;
                             }
-                            clearPermissionsAndPolicies(dev);
+                            clearPermissionsAndPolicies(dev, transport);
                         }
                         if (mDevices.isEmpty()) {
                             transitionTo(mStateIdle);
@@ -621,22 +626,15 @@ public final class BondStateMachine extends StateMachine {
         DeviceProperties devProp = mRemoteDevices.getDeviceProperties(device);
         int oldState = devProp != null ? devProp.getBondState() : BluetoothDevice.BOND_NONE;
 
-        if (newState == BluetoothDevice.BOND_BONDED && devProp.getLastBondedInitiator().isEmpty()) {
-            // save the pairing initiator, because this may not be broadcasted if UUIDs are missing.
-            devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
-        } else if (newState == BluetoothDevice.BOND_NONE
-                && oldState == BluetoothDevice.BOND_BONDING) {
-
-            /*
-             * This case is added for autonomous repair scenario, so pairingContext here should be
-             * REPAIRING. But if the newState is BOND_NONE, it means pairing has failed and bond is
-             * going to be removed, so no point in keeping the key missing count alive. Hence the
-             * checks did not account for pairingContext. Also, the bond-state change sequence will
-             * follow now. So, just clear the bond-loss state as the bond is now re-established (in
-             * REPAIRING case), or removed, in both cases key missing count should be reset.
-             */
-            mAdapterService.updateKeyMissingCount(device, false);
-        }
+        logD(
+                "handleBondStateChanged: "
+                        + device
+                        + " "
+                        + bondStateToString(oldState)
+                        + " => "
+                        + bondStateToString(newState)
+                        + " transport: "
+                        + Util.transportToString(transport));
 
         // Internal bond state update.
         if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
@@ -644,6 +642,19 @@ public final class BondStateMachine extends StateMachine {
             // list.
             mRemoteDevices.onBondStateChange(
                     device, transport, newState, pairingAlgorithm, pairingVariant);
+        }
+
+        if (newState == BluetoothDevice.BOND_BONDED && devProp.getLastBondedInitiator().isEmpty()) {
+            // save the pairing initiator, because this may not be broadcasted if UUIDs are missing.
+            devProp.setLastBondedInitiator(Optional.of(pairingInitiator));
+        } else if (newState == BluetoothDevice.BOND_NONE
+                && oldState == BluetoothDevice.BOND_BONDING) {
+
+            // Clear only if the device is not bonded on any transport.
+            if (!(Flags.manageBondsByTransport()
+                    && mRemoteDevices.isBonded(device))) {
+                mAdapterService.updateKeyMissingCount(device, false);
+            }
         }
 
         // If the device is waiting for UUIDs the last state was bonded.
@@ -1018,13 +1029,8 @@ public final class BondStateMachine extends StateMachine {
         sendMessage(msg);
     }
 
-    /**
-     * Reset the connection policy of all profiles to default and remove access permissions.
-     *
-     * <p>This is used when the bond is removed.
-     */
-    @VisibleForTesting
-    void clearPermissionsAndPolicies(BluetoothDevice device) {
+    // TODO: (b/511161360) - Remove this once the flag `manage_bonds_by_transport` is shipped.
+    private void clearPermissionsAndPoliciesLegacy(BluetoothDevice device) {
         // Clear access permissions
         mAdapterService.setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
         mAdapterService.setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
@@ -1047,6 +1053,61 @@ public final class BondStateMachine extends StateMachine {
                         profile -> {
                             profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN);
                         });
+    }
+
+    /**
+     * Reset the connection policy for the given device related to the unbonded transport.
+     *
+     * <p>This is used when the bond is removed.
+     *
+     * @param device The device to clear permissions and policies for.
+     * @param transport The transport to clear permissions and policies for.
+     */
+    @VisibleForTesting
+    void clearPermissionsAndPolicies(@NonNull BluetoothDevice device, int transport) {
+        if (!Flags.manageBondsByTransport()) {
+            clearPermissionsAndPoliciesLegacy(device);
+            return;
+        }
+
+        List<Optional<? extends ConnectableProfile>> connectableProfiles = new ArrayList<>();
+        boolean bredrBondRemoved =
+                transport == BluetoothDevice.TRANSPORT_BREDR
+                        || transport == BluetoothDevice.TRANSPORT_AUTO
+                        || mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_BREDR)
+                                == null;
+        boolean leBondRemoved =
+                transport == BluetoothDevice.TRANSPORT_LE
+                        || transport == BluetoothDevice.TRANSPORT_AUTO
+                        || mAdapterService.getBondStatus(device, BluetoothDevice.TRANSPORT_LE)
+                                == null;
+
+        if (bredrBondRemoved) {
+            // Clear access permissions, if BREDR bond is not present.
+            mAdapterService.setPhonebookAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
+            mAdapterService.setMessageAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
+            mAdapterService.setSimAccessPermission(device, BluetoothDevice.ACCESS_UNKNOWN);
+            connectableProfiles.add(mAdapterService.getA2dpService());
+            connectableProfiles.add(mAdapterService.getHeadsetService());
+            connectableProfiles.add(mAdapterService.getHeadsetClientService());
+            connectableProfiles.add(mAdapterService.getA2dpSinkService());
+            connectableProfiles.add(mAdapterService.getPbapClientService());
+        }
+
+        if (leBondRemoved) {
+            connectableProfiles.add(mAdapterService.getLeAudioService());
+            connectableProfiles.add(mAdapterService.getCsipSetCoordinatorService());
+            connectableProfiles.add(mAdapterService.getVolumeControlService());
+            connectableProfiles.add(mAdapterService.getHapClientService());
+        }
+
+        if (bredrBondRemoved && leBondRemoved) {
+            connectableProfiles.add(mAdapterService.getHidHostService());
+        }
+
+        connectableProfiles.stream()
+                .flatMap(Optional::stream)
+                .forEach(profile -> profile.setConnectionPolicy(device, CONNECTION_POLICY_UNKNOWN));
     }
 
     /**

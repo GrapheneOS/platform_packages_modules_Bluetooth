@@ -150,10 +150,12 @@ constructor(
 
     private fun bondStateChanged(device: BluetoothDevice, bondState: Int, transport: Int) {
         Log.d(TAG, "Bond state changed for device: $device state: $bondState transport: $transport")
-        if (bondState != BluetoothDevice.BOND_NONE) {
+        if (
+            bondState != BluetoothDevice.BOND_NONE ||
+                (Flags.manageBondsByTransport() && transport == BluetoothDevice.TRANSPORT_BREDR)
+        ) {
             return
         }
-
         synchronized(stateMachines) {
             val sm = stateMachines[device] ?: return
             if (sm.getConnectionState() != BluetoothProfile.STATE_DISCONNECTED) {
