@@ -31,6 +31,12 @@ public:
   static constexpr uint64_t kDefaultEventMaskPage2 = 0x2000000;
   static constexpr uint64_t kDefaultLeEventMask = 0x000000077f02fe7f;
   static constexpr uint64_t kLeCSEventMask = 0x0007f80000000000;
+  // TODO(b/513494906): Update temporary assigned numbers
+  // Bit 56: LE CIS Update event. Note: This is for LE Event Mask (standard),
+  // which is distinct from LL Features bit 56 (reserved/vendor-specific).
+  // Bit 58: LE Update CIG Peripheral Request event
+  // Bit 59: LE CIS Established [v3] event
+  static constexpr uint64_t kLeIPUEventMask = 0x0D00000000000000;
 
   Controller() = default;
   virtual ~Controller() = default;
@@ -120,6 +126,10 @@ public:
   virtual bool SupportsBleConnectionSubrating() const = 0;
   virtual bool SupportsBleConnectionSubratingHost() const = 0;
   virtual bool SupportsBleChannelSounding() const = 0;
+  virtual bool SupportsCisTransportLatencyChangeHostSupport() const = 0;
+  virtual bool SupportsCisTransportLatencyChange() const = 0;
+  virtual bool SupportsCisParameterUpdateHostSupport() const = 0;
+  virtual bool SupportsCisParameterUpdate() const = 0;
   virtual bool SupportsBleHighDataThroughputPhy() const = 0;
 
   virtual uint16_t GetAclPacketLength() const = 0;

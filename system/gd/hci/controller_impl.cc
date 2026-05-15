@@ -91,7 +91,6 @@ struct ControllerImpl::impl {
     if (module_.SupportsBleChannelSounding()) {
       le_event_mask |= kLeCSEventMask;
     }
-    le_set_event_mask(MaskLeEventMask(local_version_information_.hci_version_, le_event_mask));
 
     hci_->EnqueueCommand(
             ReadBufferSizeBuilder::Create(),
@@ -227,6 +226,25 @@ struct ControllerImpl::impl {
                                               Enable::ENABLED),
               handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
     }
+
+    if (com_android_bluetooth_flags_core_ipu_support() &&
+        android::sysprop::bluetooth::LeAudio::ipu_enabled() &&
+        is_supported(OpCode::LE_SET_HOST_FEATURE) && module_.SupportsCisParameterUpdate()) {
+      if (module_.SupportsCisTransportLatencyChange()) {
+        hci_->EnqueueCommand(
+                LeSetHostFeatureBuilder::Create(
+                        LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT,
+                        Enable::ENABLED),
+                handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
+      }
+      hci_->EnqueueCommand(
+              LeSetHostFeatureBuilder::Create(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT,
+                                              Enable::ENABLED),
+              handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
+      le_event_mask |= kLeIPUEventMask;
+    }
+
+    le_set_event_mask(MaskLeEventMask(local_version_information_.hci_version_, le_event_mask));
 
     if (is_supported(OpCode::READ_DEFAULT_ERRONEOUS_DATA_REPORTING)) {
       hci_->EnqueueCommand(
@@ -1401,6 +1419,11 @@ LOCAL_LE_FEATURE_ACCESSOR(SupportsBlePeriodicAdvertisingAdi, 36)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleConnectionSubrating, 37)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleConnectionSubratingHost, 38)
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleChannelSounding, 46)
+// TODO(b/513494906): Update temporary assigned numbers
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisTransportLatencyChangeHostSupport, 52)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisTransportLatencyChange, 53)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisParameterUpdateHostSupport, 61)
+LOCAL_LE_FEATURE_ACCESSOR(SupportsCisParameterUpdate, 62)
 // TODO(b/455578977): Update the bit later, bit 56 is reserved for furture use in spec
 LOCAL_LE_FEATURE_ACCESSOR(SupportsBleHighDataThroughputPhy, 56)
 

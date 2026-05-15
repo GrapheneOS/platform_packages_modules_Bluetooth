@@ -17,7 +17,9 @@
 #include "hci/controller_impl.h"
 
 #include <bluetooth/log.h>
+#include <bluetooth/sysprop.h>
 #include <com_android_bluetooth_flags.h>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
 
@@ -159,7 +161,7 @@ public:
       } break;
       case (OpCode::READ_LOCAL_VERSION_INFORMATION): {
         LocalVersionInformation local_version_information;
-        local_version_information.hci_version_ = HciVersion::V_5_0;
+        local_version_information.hci_version_ = HciVersion::V_6_0;
         local_version_information.hci_revision_ = 0x1234;
         local_version_information.lmp_version_ = LmpVersion::V_4_2;
         local_version_information.manufacturer_name_ = 0xBAD;
@@ -294,6 +296,13 @@ public:
         event_mask = view.GetEventMask();
         event_builder = SetEventMaskCompleteBuilder::Create(num_packets, ErrorCode::SUCCESS);
       } break;
+      case (OpCode::LE_SET_HOST_FEATURE): {
+        auto view = LeSetHostFeatureView::Create(LeSecurityCommandView::Create(command));
+        ASSERT_TRUE(view.IsValid());
+        le_set_host_feature_bits.push_back(view.GetBitNumber());
+        le_set_host_feature_enables.push_back(view.GetBitValue());
+        event_builder = LeSetHostFeatureCompleteBuilder::Create(num_packets, ErrorCode::SUCCESS);
+      } break;
       case (OpCode::LE_SET_EVENT_MASK): {
         auto view = LeSetEventMaskView::Create(command);
         ASSERT_TRUE(view.IsValid());
@@ -340,6 +349,8 @@ public:
   }
 
   std::unique_ptr<EventBuilder> vendor_capabilities_ = nullptr;
+  std::vector<LeHostFeatureBits> le_set_host_feature_bits;
+  std::vector<Enable> le_set_host_feature_enables;
   uint64_t le_features_to_return = kDefaultLeFeatures;
   constexpr static uint16_t acl_data_packet_length = 1024;
   constexpr static uint8_t synchronous_data_packet_length = 60;
@@ -368,6 +379,7 @@ protected:
   }
 
   void TearDown() override {
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");
     client_handler_->Clear();
     client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
 
@@ -529,7 +541,7 @@ TEST_F(ControllerTest, read_controller_info) {
             test_hci_layer_->total_num_synchronous_data_packets);
   ASSERT_EQ(controller_->GetMacAddress(), Address::kAny);
   LocalVersionInformation local_version_information = controller_->GetLocalVersionInformation();
-  ASSERT_EQ(HciVersion::V_5_0, local_version_information.hci_version_);
+  ASSERT_EQ(HciVersion::V_6_0, local_version_information.hci_version_);
   ASSERT_EQ(0x1234, local_version_information.hci_revision_);
   ASSERT_EQ(LmpVersion::V_4_2, local_version_information.lmp_version_);
   ASSERT_EQ(0xBAD, local_version_information.manufacturer_name_);
@@ -1283,6 +1295,89 @@ TEST_F(ControllerTest, Dump) {
   // Optionally, you can assert that the output contains expected strings.
   // For example, checking for a key phrase in the dump output.
   ASSERT_NE(std::string(buffer).find("HCI ControllerImpl Dumpsys:"), std::string::npos);
+}
+TEST_F(ControllerTest, IpuSupported) {
+  set_com_android_bluetooth_flags_core_ipu_support(true);
+  bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
+  // Set the features to be returned by the fake
+  uint64_t le_features = kDefaultLeFeatures;
+  test_hci_layer_->le_set_host_feature_bits.clear();
+
+  // Enable CisParameterUpdate (bit 62) and CisTransportLatencyChange (bit 53)
+  le_features |= (uint64_t)LLFeaturesBits::CIS_TRANSPORT_LATENCY_CHANGE;
+  le_features |= (uint64_t)LLFeaturesBits::CIS_PARAMETER_UPDATE;
+  test_hci_layer_->le_features_to_return = le_features;
+
+  // Re-initialize the controller to read the new features
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  // Verify LE_SET_HOST_FEATURE calls
+  EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
+              testing::Contains(LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT));
+  EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
+              testing::Contains(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT));
+  for (size_t i = 0; i < test_hci_layer_->le_set_host_feature_bits.size(); i++) {
+    if (test_hci_layer_->le_set_host_feature_bits[i] ==
+                LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT ||
+        test_hci_layer_->le_set_host_feature_bits[i] ==
+                LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT) {
+      EXPECT_EQ(test_hci_layer_->le_set_host_feature_enables[i], Enable::ENABLED);
+    }
+  }
+  EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask,
+            Controller::kLeIPUEventMask);
+}
+
+TEST_F(ControllerTest, IpuSupported_PropertyDisabled) {
+  set_com_android_bluetooth_flags_core_ipu_support(true);
+  bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");
+  // Set the features to be returned by the fake
+  uint64_t le_features = kDefaultLeFeatures;
+  test_hci_layer_->le_set_host_feature_bits.clear();
+
+  // Enable CisParameterUpdate (bit 62) and CisTransportLatencyChange (bit 53)
+  le_features |= (uint64_t)LLFeaturesBits::CIS_TRANSPORT_LATENCY_CHANGE;
+  le_features |= (uint64_t)LLFeaturesBits::CIS_PARAMETER_UPDATE;
+  test_hci_layer_->le_features_to_return = le_features;
+
+  // Re-initialize the controller to read the new features
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  // Verify LE_SET_HOST_FEATURE calls do not contain IPU features
+  EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
+              testing::Not(testing::Contains(
+                      LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT)));
+  EXPECT_THAT(
+          test_hci_layer_->le_set_host_feature_bits,
+          testing::Not(testing::Contains(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT)));
+  EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask, 0ULL);
+}
+
+TEST_F(ControllerTest, IpuSupported_FlagDisabled) {
+  set_com_android_bluetooth_flags_core_ipu_support(false);
+  // Set the features to be returned by the fake
+  uint64_t le_features = kDefaultLeFeatures;
+  test_hci_layer_->le_set_host_feature_bits.clear();
+
+  // Enable CisParameterUpdate (bit 62) and CisTransportLatencyChange (bit 53)
+  le_features |= (uint64_t)LLFeaturesBits::CIS_TRANSPORT_LATENCY_CHANGE;
+  le_features |= (uint64_t)LLFeaturesBits::CIS_PARAMETER_UPDATE;
+  test_hci_layer_->le_features_to_return = le_features;
+
+  // Re-initialize the controller to read the new features
+  controller_ = std::make_unique<ControllerImpl>(client_handler_, test_hci_layer_.get());
+  thread_->GetReactor()->WaitForIdle(std::chrono::seconds(1));
+
+  // Verify LE_SET_HOST_FEATURE calls are empty
+  EXPECT_THAT(test_hci_layer_->le_set_host_feature_bits,
+              testing::Not(testing::Contains(
+                      LeHostFeatureBits::CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT)));
+  EXPECT_THAT(
+          test_hci_layer_->le_set_host_feature_bits,
+          testing::Not(testing::Contains(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT)));
+  EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask, 0ULL);
 }
 }  // namespace hci
 }  // namespace bluetooth

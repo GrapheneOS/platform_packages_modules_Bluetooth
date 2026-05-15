@@ -31,6 +31,7 @@ namespace testing {
 
 class MockController : public Controller {
 public:
+  // clang-format off
   MOCK_METHOD(void, RegisterCompletedAclPacketsCallback, (CompletedAclPacketsCallback cb));
   MOCK_METHOD(void, UnregisterCompletedAclPacketsCallback, ());
   MOCK_METHOD(void, RegisterCompletedMonitorAclPacketsCallback, (CompletedAclPacketsCallback cb));
@@ -108,6 +109,10 @@ public:
   MOCK_METHOD(bool, SupportsBleConnectionSubrating, (), (const));
   MOCK_METHOD(bool, SupportsBleConnectionSubratingHost, (), (const));
   MOCK_METHOD(bool, SupportsBleChannelSounding, (), (const));
+  MOCK_METHOD(bool, SupportsCisTransportLatencyChangeHostSupport, (), (const));
+  MOCK_METHOD(bool, SupportsCisTransportLatencyChange, (), (const));
+  MOCK_METHOD(bool, SupportsCisParameterUpdateHostSupport, (), (const));
+  MOCK_METHOD(bool, SupportsCisParameterUpdate, (), (const));
   MOCK_METHOD(bool, SupportsBleHighDataThroughputPhy, (), (const));
   MOCK_METHOD(uint16_t, GetAclPacketLength, (), (const));
   MOCK_METHOD(uint16_t, GetNumAclPacketBuffers, (), (const));
@@ -155,6 +160,7 @@ public:
   MOCK_METHOD((const std::array<DynamicAudioBufferCodecCapability, 32>&), GetDabCodecCapabilities,
               (), (const));
   MOCK_METHOD(void, SetDabAudioBufferTime, (uint16_t buffer_time_ms));
+  // clang-format on
 };
 
 }  // namespace testing

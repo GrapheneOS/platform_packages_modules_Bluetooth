@@ -120,6 +120,10 @@ public:
   virtual bool SupportsBleConnectionSubrating() const override;
   virtual bool SupportsBleConnectionSubratingHost() const override;
   virtual bool SupportsBleChannelSounding() const override;
+  virtual bool SupportsCisTransportLatencyChangeHostSupport() const override;
+  virtual bool SupportsCisTransportLatencyChange() const override;
+  virtual bool SupportsCisParameterUpdateHostSupport() const override;
+  virtual bool SupportsCisParameterUpdate() const override;
   virtual bool SupportsBleHighDataThroughputPhy() const override;
 
   virtual uint16_t GetAclPacketLength() const override;
