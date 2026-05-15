@@ -35,10 +35,12 @@ import io.grpc.Deadline
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.eq
+import org.mockito.junit.MockitoJUnit
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -66,17 +68,32 @@ private const val TAG = "GattServerDiscoverFromRemoteTest"
 /** Test cases for [BluetoothGattServer]. */
 @RunWith(AndroidJUnit4::class)
 class GattServerDiscoverFromRemoteTest {
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
     @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-
-    @get:Rule(order = 0) val bumble = PandoraDevice()
+    @get:Rule(order = 2) val bumble = PandoraDevice()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val advertisingSetCallbacksToClear = mutableListOf<AdvertisingSetCallback>()
 
+    private var gattServer: BluetoothGattServer? = null
+
+    @After
+    fun tearDown() {
+        for (callback in advertisingSetCallbacksToClear) {
+            try {
+                leAdvertiser.stopAdvertisingSet(callback)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to stop advertising set", e)
+            }
+        }
+        advertisingSetCallbacksToClear.clear()
+        gattServer?.close()
+    }
+
     @Test
     fun testGattServerCharRequirements() {
         val gattServerCallback = mock<BluetoothGattServerCallback>()
-        val gattServer = manager.openGattServer(context, gattServerCallback)
+        gattServer = manager.openGattServer(context, gattServerCallback)
         assertThat(startAdvertisingWithServiceUuid(null, TEST_GATT_SERVICE_UUID_2)).isNotNull()
         Log.i(TAG, "calling scan for UUID")
         val scanResult = scanWithBumble(TEST_GATT_SERVICE_UUID_2)
