@@ -350,6 +350,7 @@ protected:
     test::mock_distance_measurement_manager_ = nullptr;
 
     handler_->Clear();
+    handler_->WaitUntilStopped(std::chrono::milliseconds(2000));
     delete handler_;
     delete thread_;
 
