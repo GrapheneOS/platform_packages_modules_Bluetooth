@@ -554,3 +554,13 @@ flag {
     description: "LE Audio Auracast live mic feature"
     bug: "512326491"
 }
+
+flag {
+    name: "leaudio_peripheral_persistent_storage"
+    namespace: "bluetooth"
+    description: "Enable persistent storage and notification logic for LE Audio Peripheral attributes"
+    bug: "507340730"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
