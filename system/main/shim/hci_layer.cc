@@ -103,6 +103,9 @@ static bool register_subevent_code(bluetooth::hci::SubeventCode subevent_code) {
     case bluetooth::hci::SubeventCode::BIG_SYNC_LOST:
     case bluetooth::hci::SubeventCode::REQUEST_PEER_SCA_COMPLETE:
     case bluetooth::hci::SubeventCode::PATH_LOSS_THRESHOLD:
+    case bluetooth::hci::SubeventCode::CIS_ESTABLISHED_V3:
+    case bluetooth::hci::SubeventCode::CIS_UPDATE:
+    case bluetooth::hci::SubeventCode::UPDATE_CIG_PERIPHERAL_REQUEST:
       return true;
     default:
       return false;
