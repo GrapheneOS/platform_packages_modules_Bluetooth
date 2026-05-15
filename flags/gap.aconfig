@@ -159,3 +159,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "private_gatt_peer_address"
+    namespace: "bluetooth"
+    description: "Assign arbitrary address to peer device connected to private GATT advertisement"
+    bug: "513638138"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
