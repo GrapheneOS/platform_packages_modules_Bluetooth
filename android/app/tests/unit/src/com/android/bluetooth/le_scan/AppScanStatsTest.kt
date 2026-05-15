@@ -53,7 +53,7 @@ class AppScanStatsTest {
     }
 
     @Test
-    fun constructor_initializesCorrectly() {
+    fun constructor() {
         val name = "appName"
         val uid = 1234
         val pid = 5678
@@ -67,7 +67,12 @@ class AppScanStatsTest {
                 metricsReporter,
                 timeProvider,
             )
-        assertThat(appScanStats.isScanning()).isFalse()
+        assertThat(appScanStats.uid).isEqualTo(uid)
+        assertThat(appScanStats.pid).isEqualTo(pid)
+        assertThat(appScanStats.name).isEqualTo(name)
+        assertThat(appScanStats.isRegistered).isFalse()
+        assertThat(appScanStats.isAppDead).isFalse()
+        assertThat(appScanStats.results).isEqualTo(0)
     }
 
     @Test

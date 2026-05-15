@@ -106,11 +106,11 @@ class AppScanStats(
 
     private val consumptionStats = AppCurrentConsumptionStats(timeProvider)
 
+    val scanAllowanceLedger = ScanAllowanceLedger(timeProvider.elapsedRealtime())
+
     var isAppDead = false
     var isRegistered = false
     var appImportance = IMPORTANCE_CACHED
-
-    var scanAllowanceLedger = ScanAllowanceLedger(timeProvider.elapsedRealtime())
 
     private var scansStarted = 0
     private var scansStopped = 0
@@ -176,8 +176,6 @@ class AppScanStats(
         )
     }
 
-    fun isScanning() = ongoingScans.isNotEmpty()
-
     fun isScanTimeout(scannerId: ScannerId) = getScanFromScannerId(scannerId)?.isTimeout ?: false
 
     fun isScanDowngraded(scannerId: ScannerId) =
@@ -226,7 +224,7 @@ class AppScanStats(
             filters.forEach { scan.filterStringBuilder.appendLine(it.toStringWithoutNullParam()) }
         }
 
-        if (!isScanning()) {
+        if (!isScanning) {
             scanStartTimestamp = startTimestamp
         }
 
@@ -311,14 +309,14 @@ class AppScanStats(
     }
 
     fun setScanTimeout(scannerId: ScannerId) {
-        if (!isScanning()) {
+        if (!isScanning) {
             return
         }
         getScanFromScannerId(scannerId)?.isTimeout = true
     }
 
     fun setScanDowngrade(scannerId: ScannerId, isDowngrade: Boolean) {
-        if (!isScanning()) {
+        if (!isScanning) {
             return
         }
         getScanFromScannerId(scannerId)?.isDowngraded = isDowngrade
@@ -338,7 +336,7 @@ class AppScanStats(
     }
 
     fun isScanningTooLong(): Boolean {
-        if (!isScanning()) {
+        if (!isScanning) {
             return false
         }
         return Duration.ofMillis(timeProvider.elapsedRealtime() - scanStartTimestamp) >=
@@ -346,7 +344,7 @@ class AppScanStats(
     }
 
     fun hasRecentScan(): Boolean {
-        if (!isScanning() || lastScans.isEmpty()) {
+        if (!isScanning || lastScans.isEmpty()) {
             return false
         }
         val lastScan = lastScans.last()
@@ -590,6 +588,9 @@ class AppScanStats(
 
         if (isFilterScan) append(filterStringBuilder.toString().indent("  └ "))
     }
+
+    private val isScanning: Boolean
+        get() = ongoingScans.isNotEmpty()
 
     companion object {
         private const val LARGE_SCAN_TIME_GAP_MS = 24000
