@@ -428,7 +428,10 @@ public final class BondStateMachine extends StateMachine {
                 logW("removeBond: Device can't be removed by this user");
                 // Removes user storage for this device
                 mAdapterService.handleBondStateChanged(
-                        dev, BluetoothDevice.BOND_BONDED, BluetoothDevice.BOND_NONE);
+                        dev,
+                        BluetoothDevice.BOND_BONDED,
+                        BluetoothDevice.BOND_NONE,
+                        BluetoothDevice.TRANSPORT_AUTO);
                 return false;
             }
 
@@ -719,7 +722,7 @@ public final class BondStateMachine extends StateMachine {
         }
 
         // Inform AdapterService of the state change & send Intent
-        mAdapterService.handleBondStateChanged(device, oldState, newState);
+        mAdapterService.handleBondStateChanged(device, oldState, newState, transport);
 
         // Skip broadcasting the bond state changed if the device is in bond-loss state.
         if (!(Util.isAutonomousRepairingSupported() && mAdapterService.isBondLost(device))) {
@@ -749,7 +752,11 @@ public final class BondStateMachine extends StateMachine {
         }
 
         // Inform AdapterService of the state change & send Intent.
-        mAdapterService.handleBondStateChanged(device, BluetoothDevice.BOND_BONDING, oldState);
+        // Sending TRANSPORT_AUTO for now, as this part of the code is going to be removed with the
+        // SDP refactoring (separating pairing and service discovery), to avoid relaying transport.
+        // Also, for BOND_BONDED profile ignores this transport parameter.
+        mAdapterService.handleBondStateChanged(
+                device, BluetoothDevice.BOND_BONDING, oldState, BluetoothDevice.TRANSPORT_AUTO);
 
         if (devProp != null && devProp.getLastBondedInitiator().isPresent()) {
             pairingInitiator = devProp.getLastBondedInitiator().get();

@@ -309,7 +309,16 @@ public class BluetoothPbapService extends ConnectableProfile implements IObexCon
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        Log.v(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + toState
+                        + " transport: "
+                        + transport);
         if (toState == BluetoothDevice.BOND_BONDED && mIsPseDynamicVersionUpgradeEnabled) {
             mSessionStatusHandler.sendMessageDelayed(
                     mSessionStatusHandler.obtainMessage(HANDLE_VERSION_UPDATE_NOTIFICATION, device),

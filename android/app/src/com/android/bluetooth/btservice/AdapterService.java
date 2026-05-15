@@ -4465,19 +4465,26 @@ public class AdapterService extends Service {
     }
 
     /** Handle Bluetooth profiles when bond state changes with a {@link BluetoothDevice} */
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        handleBondStateChange(BluetoothProfile.HEADSET, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.A2DP, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.LE_AUDIO, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.HEARING_AID, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.HAP_CLIENT, device, fromState, toState);
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        handleBondStateChange(BluetoothProfile.HEADSET, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.A2DP, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.LE_AUDIO, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.HEARING_AID, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.HAP_CLIENT, device, fromState, toState, transport);
         handleBondStateChange(
-                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.BATTERY, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.VOLUME_CONTROL, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.PBAP, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.CSIP_SET_COORDINATOR, device, fromState, toState);
-        handleBondStateChange(BluetoothProfile.MCP_CLIENT, device, fromState, toState);
+                BluetoothProfile.LE_AUDIO_BROADCAST_ASSISTANT,
+                device,
+                fromState,
+                toState,
+                transport);
+        handleBondStateChange(BluetoothProfile.BATTERY, device, fromState, toState, transport);
+        handleBondStateChange(
+                BluetoothProfile.VOLUME_CONTROL, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.PBAP, device, fromState, toState, transport);
+        handleBondStateChange(
+                BluetoothProfile.CSIP_SET_COORDINATOR, device, fromState, toState, transport);
+        handleBondStateChange(BluetoothProfile.MCP_CLIENT, device, fromState, toState, transport);
 
         mStorage.onBondStateChanged(device, fromState, toState);
 
@@ -4490,10 +4497,14 @@ public class AdapterService extends Service {
         }
     }
 
-    private void handleBondStateChange(int id, BluetoothDevice device, int fromState, int toState) {
+    private void handleBondStateChange(
+            int id, BluetoothDevice device, int fromState, int toState, int transport) {
         getStartedConnectableProfile(id)
                 .filter(ConnectableProfile::isAvailable)
-                .ifPresent(profile -> profile.handleBondStateChanged(device, fromState, toState));
+                .ifPresent(
+                        profile ->
+                                profile.handleBondStateChanged(
+                                        device, fromState, toState, transport));
     }
 
     static int convertScanModeToHal(int mode) {

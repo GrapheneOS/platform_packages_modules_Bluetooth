@@ -131,6 +131,7 @@ class ConnectableProfileTest {
             device,
             BluetoothDevice.BOND_NONE,
             BluetoothDevice.BOND_NONE,
+            BluetoothDevice.TRANSPORT_AUTO,
         )
     }
 

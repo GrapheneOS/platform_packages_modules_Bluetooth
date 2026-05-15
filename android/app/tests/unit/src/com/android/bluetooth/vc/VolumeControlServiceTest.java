@@ -326,7 +326,7 @@ public class VolumeControlServiceTest {
         assertThat(mService.getConnectionState(mDevice1)).isEqualTo(STATE_CONNECTING);
         assertThat(mService.getDevices()).contains(mDevice1);
 
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         assertThat(mService.getDevices()).contains(mDevice1);
         assertThat(mLooper.nextMessage().what)
                 .isEqualTo(VolumeControlStateMachine.MESSAGE_DISCONNECT);
@@ -339,7 +339,7 @@ public class VolumeControlServiceTest {
         assertThat(mService.getConnectionState(mDevice1)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getDevices()).contains(mDevice1);
 
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         assertThat(mService.getDevices()).contains(mDevice1);
         assertThat(mLooper.nextMessage().what)
                 .isEqualTo(VolumeControlStateMachine.MESSAGE_DISCONNECT);
@@ -353,7 +353,7 @@ public class VolumeControlServiceTest {
         assertThat(mService.getConnectionState(mDevice1)).isEqualTo(STATE_DISCONNECTING);
         assertThat(mService.getDevices()).contains(mDevice1);
 
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         assertThat(mService.getDevices()).contains(mDevice1);
         assertThat(mLooper.nextMessage().what)
                 .isEqualTo(VolumeControlStateMachine.MESSAGE_DISCONNECT);
@@ -368,7 +368,7 @@ public class VolumeControlServiceTest {
         assertThat(mService.getConnectionState(mDevice1)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices()).contains(mDevice1);
 
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices()).doesNotContain(mDevice1);
     }
@@ -405,7 +405,7 @@ public class VolumeControlServiceTest {
 
         // Unbond first device, group and second device volume should remain
         doReturn(BOND_NONE).when(mAdapterService).getBondState(mDevice1);
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
 
         expect.that(mService.getDevices()).doesNotContain(mDevice1);
         expect.that(mService.getDevices()).contains(mDevice2);
@@ -415,7 +415,7 @@ public class VolumeControlServiceTest {
 
         // Unbond second device, both devices and group data should be removed
         doReturn(BOND_NONE).when(mAdapterService).getBondState(mDevice2);
-        mService.bondStateChanged(mDevice2, BOND_NONE);
+        mService.bondStateChanged(mDevice2, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
 
         expect.that(mService.getDevices()).doesNotContain(mDevice1);
@@ -443,7 +443,7 @@ public class VolumeControlServiceTest {
         assertThat(mService.getDevices()).contains(mDevice1);
 
         doReturn(BOND_NONE).when(mAdapterService).getBondState(any());
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         assertThat(mService.getDevices()).contains(mDevice1);
 
         generateConnectionMessageFromNative(mDevice1, STATE_DISCONNECTED, STATE_DISCONNECTING);
@@ -478,9 +478,9 @@ public class VolumeControlServiceTest {
 
         // Unbond both devices, data should remain
         doReturn(BOND_NONE).when(mAdapterService).getBondState(mDevice1);
-        mService.bondStateChanged(mDevice1, BOND_NONE);
+        mService.bondStateChanged(mDevice1, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         doReturn(BOND_NONE).when(mAdapterService).getBondState(mDevice2);
-        mService.bondStateChanged(mDevice2, BOND_NONE);
+        mService.bondStateChanged(mDevice2, BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         assertThat(mService.getDevices()).contains(mDevice1);
         assertThat(mService.getDevices()).contains(mDevice2);
         assertThat(mService.getDeviceVolume(mDevice1)).isEqualTo(groupVolume);

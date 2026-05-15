@@ -1483,14 +1483,22 @@ public class VolumeControlService extends ConnectableProfile {
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        mHandler.post(() -> bondStateChanged(device, toState));
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        mHandler.post(() -> bondStateChanged(device, toState, transport));
     }
 
     /** Remove state machine if the bonding for a device is removed */
     @VisibleForTesting
-    void bondStateChanged(BluetoothDevice device, int bondState) {
-        Log.v(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+    void bondStateChanged(BluetoothDevice device, int bondState, int transport) {
+        Log.v(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + bondState
+                        + " transport: "
+                        + transport);
         // Remove state machine if the bonding for a device is removed
         if (bondState != BOND_NONE) {
             return;

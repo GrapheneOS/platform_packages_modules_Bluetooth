@@ -424,7 +424,8 @@ public class A2dpServiceTest {
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
 
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         dispatchAtLeastOneMessage();
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
 
@@ -448,7 +449,8 @@ public class A2dpServiceTest {
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
 
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         dispatchAtLeastOneMessage();
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
 
@@ -540,7 +542,8 @@ public class A2dpServiceTest {
         generateConnectionMessageFromNative(mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         dispatchAtLeastOneMessage();
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
     }
@@ -560,41 +563,47 @@ public class A2dpServiceTest {
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_CONNECTING);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
         // Device unbond - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         // Verify that the intent CONNECTION_STATE_CHANGED is generated
         // for the existing connections.
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTED, STATE_CONNECTING);
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
 
         // A2DP stack event: CONNECTION_STATE_CONNECTED - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_BONDED);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_BONDED, BluetoothDevice.TRANSPORT_BREDR);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTED, STATE_CONNECTING);
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
         // Device unbond - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         // Verify that the intent CONNECTION_STATE_CHANGED is generated
         // for the existing connections.
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
 
         // A2DP stack event: CONNECTION_STATE_DISCONNECTING - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_BONDED);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_BONDED, BluetoothDevice.TRANSPORT_BREDR);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTED, STATE_CONNECTING);
         generateConnectionMessageFromNative(mDevice, STATE_DISCONNECTING, STATE_CONNECTED);
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTING);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
         // Device unbond - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         // Verify that the intent CONNECTION_STATE_CHANGED is generated
         // for the existing connections.
         verifyConnectionStateIntent(mDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
 
         // A2DP stack event: CONNECTION_STATE_DISCONNECTED - state machine is not removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_BONDED);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_BONDED, BluetoothDevice.TRANSPORT_BREDR);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTING, STATE_DISCONNECTED);
         generateConnectionMessageFromNative(mDevice, STATE_CONNECTED, STATE_CONNECTING);
         generateConnectionMessageFromNative(mDevice, STATE_DISCONNECTING, STATE_CONNECTED);
@@ -602,7 +611,8 @@ public class A2dpServiceTest {
         assertThat(mA2dpService.getConnectionState(mDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mA2dpService.getDevices()).contains(mDevice);
         // Device unbond - state machine is removed
-        mA2dpService.bondStateChanged(mDevice, BluetoothDevice.BOND_NONE);
+        mA2dpService.bondStateChanged(
+                mDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_BREDR);
         dispatchAtLeastOneMessage();
         assertThat(mA2dpService.getDevices()).doesNotContain(mDevice);
     }

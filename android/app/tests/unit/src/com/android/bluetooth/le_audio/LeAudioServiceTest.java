@@ -756,7 +756,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTING);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
 
@@ -774,7 +775,8 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
 
@@ -814,19 +816,21 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTING);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTED, STATE_CONNECTING);
 
         // LeAudio stack event: CONNECTION_STATE_CONNECTED - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         generateConnectionMessageFromNative(mLeftDevice, STATE_CONNECTED, STATE_DISCONNECTED);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_CONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         verifyConnectionStateIntent(mLeftDevice, STATE_DISCONNECTING, STATE_CONNECTED);
@@ -834,22 +838,24 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
 
         // LeAudio stack event: CONNECTION_STATE_DISCONNECTING - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTING);
         // Device unbond - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
 
         // LeAudio stack event: CONNECTION_STATE_DISCONNECTED - state machine is not removed
-        mService.bondStateChanged(mLeftDevice, BOND_BONDED);
+        mService.bondStateChanged(mLeftDevice, BOND_BONDED, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         generateConnectionMessageFromNative(mLeftDevice, STATE_DISCONNECTED, STATE_DISCONNECTING);
         assertThat(mService.getConnectionState(mLeftDevice)).isEqualTo(STATE_DISCONNECTED);
         assertThat(mService.getDevices().contains(mLeftDevice)).isTrue();
         // Device unbond - state machine is removed
-        mService.bondStateChanged(mLeftDevice, BluetoothDevice.BOND_NONE);
+        mService.bondStateChanged(
+                mLeftDevice, BluetoothDevice.BOND_NONE, BluetoothDevice.TRANSPORT_LE);
         mLooper.dispatchAll();
         assertThat(mService.getDevices().contains(mLeftDevice)).isFalse();
     }

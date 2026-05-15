@@ -139,12 +139,17 @@ constructor(
         }
     }
 
-    override fun handleBondStateChanged(device: BluetoothDevice, fromState: Int, toState: Int) {
-        handler.post { bondStateChanged(device, toState) }
+    override fun handleBondStateChanged(
+        device: BluetoothDevice,
+        fromState: Int,
+        toState: Int,
+        transport: Int,
+    ) {
+        handler.post { bondStateChanged(device, toState, transport) }
     }
 
-    private fun bondStateChanged(device: BluetoothDevice, bondState: Int) {
-        Log.d(TAG, "Bond state changed for device: $device state: $bondState")
+    private fun bondStateChanged(device: BluetoothDevice, bondState: Int, transport: Int) {
+        Log.d(TAG, "Bond state changed for device: $device state: $bondState transport: $transport")
         if (bondState != BluetoothDevice.BOND_NONE) {
             return
         }

@@ -412,7 +412,7 @@ class HearingAidServiceTest {
         assertThat(service.getConnectionState(leftDevice)).isEqualTo(STATE_CONNECTING)
         assertThat(service.getDevices()).contains(leftDevice)
 
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.getDevices()).contains(leftDevice)
     }
 
@@ -423,7 +423,7 @@ class HearingAidServiceTest {
         assertThat(service.getConnectionState(leftDevice)).isEqualTo(STATE_CONNECTED)
         assertThat(service.getDevices()).contains(leftDevice)
 
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.getDevices()).contains(leftDevice)
     }
 
@@ -435,7 +435,7 @@ class HearingAidServiceTest {
         assertThat(service.getConnectionState(leftDevice)).isEqualTo(STATE_DISCONNECTING)
         assertThat(service.getDevices()).contains(leftDevice)
 
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.getDevices()).contains(leftDevice)
     }
 
@@ -448,7 +448,7 @@ class HearingAidServiceTest {
         assertThat(service.getConnectionState(leftDevice)).isEqualTo(STATE_DISCONNECTED)
         assertThat(service.getDevices()).contains(leftDevice)
 
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.getDevices()).doesNotContain(leftDevice)
     }
 
@@ -470,7 +470,7 @@ class HearingAidServiceTest {
         assertThat(service.getDevices()).contains(leftDevice)
 
         doReturn(BOND_NONE).whenever(adapterService).getBondState(any())
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.getDevices()).contains(leftDevice)
 
         generateConnectionMessageFromNative(leftDevice, STATE_DISCONNECTED, STATE_DISCONNECTING)
@@ -598,7 +598,7 @@ class HearingAidServiceTest {
     @Test
     fun deviceUnbonded_removeHiSyncId() {
         getHiSyncIdFromNative()
-        service.bondStateChanged(leftDevice, BOND_NONE)
+        service.bondStateChanged(leftDevice, BOND_NONE, BluetoothDevice.TRANSPORT_LE)
         assertThat(service.hiSyncIdMap).doesNotContainKey(leftDevice)
     }
 

@@ -247,18 +247,26 @@ public class HapClientService extends ConnectableProfile {
     }
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
         if (Flags.hapOnMainLooper()) {
-            bondStateChanged(device, toState);
+            bondStateChanged(device, toState, transport);
         } else {
-            mHandler.post(() -> bondStateChanged(device, toState));
+            mHandler.post(() -> bondStateChanged(device, toState, transport));
         }
     }
 
     @VisibleForTesting
-    void bondStateChanged(BluetoothDevice device, int bondState) {
+    void bondStateChanged(BluetoothDevice device, int bondState, int transport) {
         enforceMainLooperIsUsed();
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + bondState);
+        Log.d(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + bondState
+                        + " transport: "
+                        + transport);
 
         // Remove state machine if the bonding for a device is removed
         if (bondState != BluetoothDevice.BOND_NONE) {

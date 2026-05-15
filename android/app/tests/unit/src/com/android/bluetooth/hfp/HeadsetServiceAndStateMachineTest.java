@@ -356,7 +356,10 @@ public class HeadsetServiceAndStateMachineTest {
         verifyConnectionStateIntent(device, STATE_DISCONNECTED, STATE_CONNECTING);
 
         mHeadsetService.handleBondStateChanged(
-                device, BluetoothDevice.BOND_BONDED, BluetoothDevice.BOND_NONE);
+                device,
+                BluetoothDevice.BOND_BONDED,
+                BluetoothDevice.BOND_NONE,
+                BluetoothDevice.TRANSPORT_BREDR);
         mTestLooper.dispatchAll();
         // Check that the state machine is actually destroyed
         ArgumentCaptor<HeadsetStateMachine> stateMachineArgument =

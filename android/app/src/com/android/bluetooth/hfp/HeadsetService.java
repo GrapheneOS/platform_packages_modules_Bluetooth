@@ -553,12 +553,20 @@ public class HeadsetService extends ConnectableProfile {
             };
 
     @Override
-    public void handleBondStateChanged(BluetoothDevice device, int fromState, int toState) {
-        mHandler.post(() -> bondStateChanged(device, toState));
+    public void handleBondStateChanged(
+            BluetoothDevice device, int fromState, int toState, int transport) {
+        mHandler.post(() -> bondStateChanged(device, toState, transport));
     }
 
-    private void bondStateChanged(BluetoothDevice device, int state) {
-        Log.d(TAG, "Bond state changed for device: " + device + " state: " + state);
+    private void bondStateChanged(BluetoothDevice device, int state, int transport) {
+        Log.d(
+                TAG,
+                "Bond state changed for device: "
+                        + device
+                        + " state: "
+                        + state
+                        + " transport: "
+                        + transport);
         if (state != BluetoothDevice.BOND_NONE) {
             return;
         }

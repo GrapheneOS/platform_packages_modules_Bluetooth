@@ -143,7 +143,12 @@ constructor(
     ): Boolean
 
     /** Process a change in the bonding state for a device */
-    open fun handleBondStateChanged(device: BluetoothDevice, fromState: Int, toState: Int) {
+    open fun handleBondStateChanged(
+        device: BluetoothDevice,
+        fromState: Int,
+        toState: Int,
+        transport: Int,
+    ) {
         Log.w(name, "handleBondStateChanged(): Called but not implemented")
     }
 

@@ -168,6 +168,7 @@ class McpClientServiceTest {
             device,
             BluetoothDevice.BOND_BONDED,
             BluetoothDevice.BOND_NONE,
+            BluetoothDevice.TRANSPORT_AUTO,
         )
         looper.dispatchAll()
 
