@@ -22,6 +22,7 @@ aconfig_declarations {
         "btif_dm.aconfig",
         "btm_ble.aconfig",
         "btm_iso.aconfig",
+        "call_audio.aconfig",
         "classic_connections.aconfig",
         "connectivity.aconfig",
         "framework.aconfig",

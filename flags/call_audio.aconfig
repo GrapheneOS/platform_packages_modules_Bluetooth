@@ -1,0 +1,9 @@
+package: "com.android.bluetooth.flags"
+container: "com.android.bt"
+
+flag {
+    name: "call_audio_server"
+    namespace: "bluetooth"
+    description: "Create a central Call/Audio server abstraction that can server Classic and LE Audio call experiences"
+    bug: "513664454"
+}
