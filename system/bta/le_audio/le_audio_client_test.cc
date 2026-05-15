@@ -15715,6 +15715,7 @@ protected:
     com_android_bluetooth_flags_reset_flags();
     set_com_android_bluetooth_flags_leaudio_game_detector(true);
     set_com_android_bluetooth_flags_leaudio_fix_clear_cises_in_the_cig(true);
+    set_com_android_bluetooth_flags_leaudio_game_handling_fixes(true);
     GmapClient::UpdateGmapOffloaderSupport(true);
     GmapServer::UpdateGmapOffloaderSupport(true);
   }
@@ -17228,7 +17229,7 @@ TEST_F(UnicastTestGmap, TestGameMode_EmptyMetadata_FallbackToGameContext) {
     // Expect GAME context to be added to source (remote Sink)
     types::BidirectionalPair<types::AudioContexts> metadata_contexts = {
             .sink = types::AudioContexts(types::LeAudioContextType::GAME),
-            .source = types::AudioContexts()};
+            .source = types::AudioContexts(types::LeAudioContextType::GAME)};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
     std::vector<struct playback_track_metadata> tracks = {};
@@ -17576,7 +17577,7 @@ TEST_F(UnicastTestGmap, TestGamePlusConversationalGmapPrio_SetInGame) {
     auto scenario = types::LeAudioContextType::GAME;
     types::BidirectionalPair<types::AudioContexts> metadata_contexts = {
             .sink = types::AudioContexts(types::LeAudioContextType::GAME),
-            .source = types::AudioContexts()};
+            .source = types::AudioContexts(types::LeAudioContextType::GAME)};
     EXPECT_CALL(mock_state_machine_, StartStream(_, scenario, metadata_contexts, _)).Times(1);
 
     LeAudioClient::Get()->SetInGame(true, false);
