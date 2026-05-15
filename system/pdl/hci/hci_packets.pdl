@@ -8,12 +8,25 @@ enum Enable : 8 {
   ENABLED = 0x01,
 }
 
+enum CigConfigState : 8 {
+  CREATED_OR_MODIFIED = 0x00,
+  UPDATE_INITIATED = 0x01,
+  UPDATE_COMPLETED = 0x02,
+  REMOVED = 0x03,
+}
+
 enum Framing : 8 {
   UNFRAMED = 0x00,
   FRAMED_SEGMENTABLE = 0x01,
   FRAMED_UNSEGMENTED = 0x02,
 }
 
+enum CisEncryptionEnabled : 8 {
+  DISABLED = 0x00,
+  ENABLED = 0x01,
+  ENABLED_WITH_KEY_SCHEDULE = 0x02,
+  OPPORTUNISTIC_ENABLED_WITH_KEY_SCHEDULE = 0x03,
+}
 
 // https://www.bluetooth.com/specifications/assigned-numbers/generic-access-profile
 enum GapDataType : 8 {
@@ -451,6 +464,18 @@ enum OpCode : 16 {
   LE_CS_PROCEDURE_ENABLE = 0x2094,
   LE_CS_TEST = 0x2095,
   LE_CS_TEST_END = 0x2096,
+  // TODO(b/513494906): Update temporary assigned numbers
+  LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY = 0xFBDF,
+  LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS = 0xFBE2,
+  LE_CREATE_CIS_V2 = 0xFBE8,
+  LE_UPDATE_CIG_TEST = 0xFBE9,
+  LE_UPDATE_CIG = 0xFBEA,
+  LE_REMOVE_CIG_CONFIGURATION = 0xFBEB,
+  LE_ADD_CIG_CONFIGURATION_TEST = 0xFBEC,
+  LE_ADD_CIG_CONFIGURATION = 0xFBED,
+  LE_READ_CIS_UPDATE_CAPABILITIES = 0xFBF0,
+  LE_SET_CIG_PARAMETERS_TEST_V2 = 0xFBFA,
+  LE_SET_CIG_PARAMETERS_V2 = 0xFBFB,
 
   // VENDOR_SPECIFIC
   // MSFT_OPCODE_xxxx below is needed for the tests.
@@ -798,6 +823,18 @@ enum OpCodeIndex : 16 {
   LE_SET_DEFAULT_SUBRATE = 460,
   LE_SUBRATE_REQUEST = 461,
   LE_SET_RESOLVABLE_PRIVATE_ADDRESS_TIMEOUT_V2 = 482,
+  // TODO(b/513494906): Update temporary assigned numbers
+  LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS = 604,
+  LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY = 607,
+  LE_ADD_CIG_CONFIGURATION = 611,
+  LE_ADD_CIG_CONFIGURATION_TEST = 612,
+  LE_REMOVE_CIG_CONFIGURATION = 613,
+  LE_UPDATE_CIG = 614,
+  LE_UPDATE_CIG_TEST = 615,
+  LE_CREATE_CIS_V2 = 616,
+  LE_READ_CIS_UPDATE_CAPABILITIES = 626,
+  LE_SET_CIG_PARAMETERS_V2 = 633,
+  LE_SET_CIG_PARAMETERS_TEST_V2 = 634,
 }
 
 packet Command {
@@ -934,6 +971,10 @@ enum SubeventCode : 8 {
   LE_CS_SUBEVENT_RESULT = 0x31,
   LE_CS_SUBEVENT_RESULT_CONTINUE = 0x32,
   LE_CS_TEST_END_COMPLETE = 0x33,
+  // TODO(b/513494906): Update temporary assigned numbers
+  UPDATE_CIG_PERIPHERAL_REQUEST = 0xF2,
+  CIS_UPDATE = 0xF7,
+  CIS_ESTABLISHED_V3 = 0xFA,
 }
 
 enum DevelopmentSubeventCode : 8 {
@@ -3320,6 +3361,13 @@ enum LLFeaturesBits : 64 {
   CONNECTION_SUBRATING                          = 0x0000002000000000,
   CONNECTION_SUBRATING_HOST_SUPPORT             = 0x0000004000000000,
   CHANNEL_CLASSIFICATION                        = 0x0000008000000000,
+
+  // Byte 6
+  // TODO(b/513494906): Update temporary assigned numbers
+  CIS_TRANSPORT_LATENCY_CHANGE                  = 0x0020000000000000,
+
+  // Byte 7
+  CIS_PARAMETER_UPDATE                          = 0x4000000000000000,
 }
 
 packet LeReadLocalSupportedFeatures : Command (op_code = LE_READ_LOCAL_SUPPORTED_FEATURES) {
@@ -3973,6 +4021,7 @@ enum SecondaryPhyType : 8 {
   LE_1M = 0x01,
   LE_2M = 0x02,
   LE_CODED = 0x03,
+  LE_HDT = 0x05,
 }
 
 packet LeSetExtendedAdvertisingParametersLegacy : LeAdvertisingCommand (op_code = LE_SET_EXTENDED_ADVERTISING_PARAMETERS) {
@@ -4793,6 +4842,9 @@ enum LeHostFeatureBits : 8 {
   CONNECTED_ISO_STREAM_HOST_SUPPORT = 32,
   CONNECTION_SUBRATING_HOST_SUPPORT = 38,
   CHANNEL_SOUNDING_HOST_SUPPORT = 47,
+  // TODO(b/513494906): Update temporary assigned numbers
+  CIS_TRANSPORT_LATENCY_CHANGE_HOST_SUPPORT = 52,
+  CIS_PARAMETER_UPDATE_HOST_SUPPORT = 61,
 }
 
 packet LeSetHostFeature : Command (op_code = LE_SET_HOST_FEATURE) {
@@ -7606,4 +7658,353 @@ packet LeAddDeviceToFilterAcceptListWithProximityThreshold : VendorCommand (op_c
 
 packet LeAddDeviceToFilterAcceptListWithProximityThresholdComplete : CommandComplete (command_op_code = LE_ADD_DEVICE_TO_FILTER_ACCEPT_LIST_WITH_PROXIMITY_THRESHOLD) {
   status : ErrorCode,
+}
+
+packet LeUpdateCigPeripheralRequestReply : Command (op_code = LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY) {
+  cig_id: 8,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+  update_status: 8,
+  update_offset: 16,
+}
+
+packet LeUpdateCigPeripheralRequestReplyComplete : CommandComplete (command_op_code = LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY) {
+  status: ErrorCode,
+  cig_id: 8,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+}
+
+packet LeSetDefaultCisUpdateParameters : LeIsoCommand (op_code = LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS) {
+  suggested_update_offset: 16,
+}
+
+packet LeSetDefaultCisUpdateParametersComplete : CommandComplete (command_op_code = LE_SET_DEFAULT_CIS_UPDATE_PARAMETERS) {
+  status: ErrorCode,
+}
+
+packet LeCreateCisV2 : LeIsoCommand (op_code = LE_CREATE_CIS_V2) {
+  config_id: 8,
+  _count_(cis_config) : 8,
+  cis_config : CreateCisConfig[],
+}
+
+packet LeCreateCisStatusV2 : CommandStatus (command_op_code = LE_CREATE_CIS_V2) {
+}
+
+packet LeUpdateCigTest : Command (op_code = LE_UPDATE_CIG_TEST) {
+  cig_id: 8,
+  role: Role,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+  update_offset: 16,
+  anchor_offset: 16
+}
+
+packet LeUpdateCigTestStatus : CommandStatus (command_op_code = LE_UPDATE_CIG_TEST) {
+}
+
+packet LeUpdateCig : LeIsoCommand (op_code = LE_UPDATE_CIG) {
+  cig_id: 8,
+  role: Role,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+  update_offset: 16,
+}
+
+packet LeUpdateCigStatus : CommandStatus (command_op_code = LE_UPDATE_CIG) {
+}
+
+packet LeRemoveCigConfiguration : LeIsoCommand (op_code = LE_REMOVE_CIG_CONFIGURATION) {
+  cig_id: 8,
+  config_id: 8,
+}
+
+packet LeRemoveCigConfigurationComplete : CommandComplete (command_op_code = LE_REMOVE_CIG_CONFIGURATION) {
+  status: ErrorCode,
+  cig_id: 8,
+  config_id: 8,
+}
+
+struct LeAddCigTestConfig {
+  connection_handle: 12,
+  _reserved_ : 4,
+  nse: 8,
+  max_sdu_c_to_p: 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c: 12,
+  _reserved_ : 4,
+  max_payload_c_to_p: 16,
+  max_payload_p_to_c: 16,
+  phy_c_to_p: 5,
+  _reserved_ : 3,
+  phy_p_to_c: 5,
+  _reserved_ : 3,
+  bn_c_to_p : 4,
+  _reserved_ : 4,
+  bn_p_to_c : 4,
+  _reserved_ : 4,
+  coded_rates_c_to_p: 2,
+  _reserved_ : 6,
+  coded_rates_p_to_c: 2,
+  _reserved_ : 6,
+  hdt_rates_c_to_p: 16,
+  hdt_rates_p_to_c: 16,
+  hdt_mic_length: 8,
+  hdt_payload_window_size_c_to_p: 8,
+  hdt_payload_window_size_p_to_c: 8,
+}
+
+packet LeAddCigConfigurationTest : LeIsoCommand (op_code = LE_ADD_CIG_CONFIGURATION_TEST) {
+  cig_id: 8,
+  config_id: 8,
+  config_group_id: 8,
+  tl_group_id: 8,
+  sdu_interval_c_to_p: 24,
+  sdu_interval_p_to_c: 24,
+  ft_c_to_p: 8,
+  ft_p_to_c: 8,
+  iso_interval: 16,
+  worst_case_sca: ClockAccuracy,
+  anchor_update_buffer_time: 16,
+  packing: Packing,
+  framing: Framing,
+  _count_(cis_config): 8,
+  cis_config: LeAddCigTestConfig[],
+}
+
+packet LeAddCigConfigurationTestComplete : CommandComplete (command_op_code = LE_ADD_CIG_CONFIGURATION_TEST) {
+  status: ErrorCode,
+  cig_id: 8,
+  config_id: 8,
+}
+
+struct LeAddCigConfig {
+  connection_handle: 12,
+  _reserved_ : 4,
+  max_sdu_c_to_p: 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c: 12,
+  _reserved_ : 4,
+  phy_c_to_p: 5,
+  _reserved_ : 3,
+  phy_p_to_c: 5,
+  _reserved_ : 3,
+  rtn_c_to_p : 4,
+  _reserved_ : 4,
+  rtn_p_to_c : 4,
+  _reserved_ : 4,
+  coded_rates_c_to_p: 2,
+  _reserved_ : 6,
+  coded_rates_p_to_c: 2,
+  _reserved_ : 6,
+  hdt_rates_c_to_p: 16,
+  hdt_rates_p_to_c: 16,
+  hdt_mic_length: 8,
+}
+
+packet LeAddCigConfiguration : LeIsoCommand (op_code = LE_ADD_CIG_CONFIGURATION) {
+  cig_id: 8,
+  config_id: 8,
+  config_group_id: 8,
+  tl_group_id: 8,
+  sdu_interval_c_to_p: 24,
+  sdu_interval_p_to_c: 24,
+  worst_case_sca: ClockAccuracy,
+  packing: Packing,
+  framing: Framing,
+  max_transport_latency_c_to_p: 16,
+  max_transport_latency_p_to_c: 16,
+  _count_(cis_config): 8,
+  cis_config: LeAddCigConfig[],
+}
+
+packet LeAddCigConfigurationComplete : CommandComplete (command_op_code = LE_ADD_CIG_CONFIGURATION) {
+  status: ErrorCode,
+  cig_id: 8,
+  config_id: 8,
+}
+
+packet LeReadCisUpdateCapabilities : LeIsoCommand (op_code = LE_READ_CIS_UPDATE_CAPABILITIES) {
+}
+
+packet LeReadCisUpdateCapabilitiesComplete : CommandComplete (command_op_code = LE_READ_CIS_UPDATE_CAPABILITIES) {
+  status: ErrorCode,
+  max_configs_local: 8,
+}
+
+struct LeCisParametersTestConfigV2 {
+  cis_id : 8,
+  nse : 8,
+  max_sdu_c_to_p : 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c : 12,
+  _reserved_ : 4,
+  max_payload_c_to_p : 16,
+  max_payload_p_to_c : 16,
+  phy_c_to_p : 5,
+  _reserved_ : 3,
+  phy_p_to_c : 5,
+  _reserved_ : 3,
+  bn_c_to_p : 4,
+  _reserved_ : 4,
+  bn_p_to_c : 4,
+  _reserved_ : 4,
+  coded_rates_c_to_p: 2,
+  _reserved_ : 6,
+  coded_rates_p_to_c: 2,
+  _reserved_ : 6,
+  hdt_rates_c_to_p: 16,
+  hdt_rates_p_to_c: 16,
+  hdt_mic_length: 8,
+  hdt_packet_format: 8,
+  hdt_payload_window_size_c_to_p: 8,
+  hdt_payload_window_size_p_to_c: 8,
+}
+
+packet LeSetCigParametersTestV2 : LeIsoCommand (op_code = LE_SET_CIG_PARAMETERS_TEST_V2) {
+  cig_id : 8,
+  sdu_interval_c_to_p : 24,
+  sdu_interval_p_to_c : 24,
+  ft_c_to_p : 8,
+  ft_p_to_c : 8,
+  iso_interval : 16,
+  worst_case_sca : ClockAccuracy,
+  anchor_update_buffer_time: 16,
+  packing : Packing,
+  framing : Framing,
+  _count_(cis_config) : 8,
+  cis_config : LeCisParametersTestConfigV2[],
+}
+
+packet LeSetCigParametersTestCompleteV2 : CommandComplete (command_op_code = LE_SET_CIG_PARAMETERS_TEST_V2) {
+  status : ErrorCode,
+  cig_id : 8,
+  _count_(connection_handle) : 8,
+  connection_handle : 16[],
+}
+
+struct CisParametersConfigV2 {
+  cis_id : 8,
+  max_sdu_c_to_p : 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c : 12,
+  _reserved_ : 4,
+  phy_c_to_p : 5,
+  _reserved_ : 3,
+  phy_p_to_c : 5,
+  _reserved_ : 3,
+  rtn_c_to_p : 4,
+  _reserved_ : 4,
+  rtn_p_to_c : 4,
+  _reserved_ : 4,
+  coded_rates_c_to_p: 2,
+  _reserved_ : 6,
+  coded_rates_p_to_c: 2,
+  _reserved_ : 6,
+  hdt_rates_c_to_p: 16,
+  hdt_rates_p_to_c: 16,
+  hdt_mic_length: 8,
+  hdt_packet_format: 8,
+}
+
+packet LeSetCigParametersV2 : LeIsoCommand (op_code = LE_SET_CIG_PARAMETERS_V2) {
+  cig_id : 8,
+  sdu_interval_c_to_p : 24,
+  sdu_interval_p_to_c : 24,
+  worst_case_sca : ClockAccuracy,
+  packing : Packing,
+  framing : Framing,
+  max_transport_latency_c_to_p : 16,
+  max_transport_latency_p_to_c : 16,
+  _count_(cis_config) : 8,
+  cis_config : CisParametersConfigV2[],
+}
+
+packet LeSetCigParametersV2Complete : CommandComplete (command_op_code = LE_SET_CIG_PARAMETERS_V2) {
+  status : ErrorCode,
+  cig_id : 8,
+  _count_(connection_handle) : 8,
+  connection_handle : 16[],
+}
+
+packet LeUpdateCigPeripheralRequest : LeMetaEvent (subevent_code = UPDATE_CIG_PERIPHERAL_REQUEST) {
+  cig_id: 8,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+}
+
+packet LeCisUpdate : LeMetaEvent (subevent_code = CIS_UPDATE) {
+  status: ErrorCode,
+  connection_handle: 12,
+  _reserved_ : 4,
+  config_id: 8,
+  tl_group_id: 8,
+  state: CigConfigState,
+  update_packet_sequence_number: 16,
+  cig_sync_delay: 24,
+  cis_sync_delay: 24,
+  transport_latency_c_to_p: 24,
+  transport_latency_p_to_c: 24,
+  phy_c_to_p: SecondaryPhyType,
+  phy_p_to_c: SecondaryPhyType,
+  nse: 8,
+  bn_c_to_p : 4,
+  _reserved_ : 4,
+  bn_p_to_c : 4,
+  _reserved_ : 4,
+  ft_c_to_p: 8,
+  ft_p_to_c: 8,
+  max_payload_c_to_p : 16,
+  max_payload_p_to_c : 16,
+  iso_interval: 16,
+  sub_interval: 24,
+  max_sdu_c_to_p: 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c: 12,
+  _reserved_ : 4,
+  rates_c_to_p: 16,
+  rates_p_to_c: 16,
+  hdt_mic_length: 8,
+}
+
+packet LeCisEstablishedV3 : LeMetaEvent (subevent_code = CIS_ESTABLISHED_V3) {
+  status : ErrorCode,
+  connection_handle : 12,
+  _reserved_ : 4,
+  cig_sync_delay : 24,
+  cis_sync_delay : 24,
+  transport_latency_c_to_p : 24,
+  transport_latency_p_to_c : 24,
+  phy_c_to_p : SecondaryPhyType,
+  phy_p_to_c : SecondaryPhyType,
+  nse : 8,
+  bn_c_to_p : 4,
+  _reserved_ : 4,
+  bn_p_to_c : 4,
+  _reserved_ : 4,
+  ft_c_to_p : 8,
+  ft_p_to_c : 8,
+  max_payload_c_to_p : 16,
+  max_payload_p_to_c : 16,
+  iso_interval : 16,
+  sub_interval: 24,
+  max_sdu_c_to_p: 12,
+  _reserved_ : 4,
+  max_sdu_p_to_c: 12,
+  _reserved_ : 4,
+  sdu_interval_c_to_p: 24,
+  sdu_interval_p_to_c: 24,
+  framing: Framing,
+  rates_c_to_p: 16,
+  rates_p_to_c: 16,
+  config_id: 8,
+  tl_group_id: 8,
+  encryption_enabled: CisEncryptionEnabled,
+  hdt_mic_length: 8,
 }
