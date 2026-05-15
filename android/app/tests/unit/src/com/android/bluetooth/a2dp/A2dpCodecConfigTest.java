@@ -16,6 +16,8 @@
 
 package com.android.bluetooth.a2dp;
 
+import static android.platform.test.flag.junit.DeviceFlagsValueProvider.createCheckFlagsRule;
+
 import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -33,6 +35,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.media.AudioManager;
 import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
 
 import androidx.test.filters.MediumTest;
 
@@ -52,6 +55,7 @@ import java.util.Arrays;
 @MediumTest
 @RunWith(BluetoothTestRunner.class)
 public class A2dpCodecConfigTest {
+    @Rule public final CheckFlagsRule mCheckFlagsRule = createCheckFlagsRule();
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
 
     @Mock private Context mContext;
