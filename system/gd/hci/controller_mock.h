@@ -113,6 +113,7 @@ public:
   MOCK_METHOD(bool, SupportsCisTransportLatencyChange, (), (const));
   MOCK_METHOD(bool, SupportsCisParameterUpdateHostSupport, (), (const));
   MOCK_METHOD(bool, SupportsCisParameterUpdate, (), (const));
+  MOCK_METHOD(uint8_t, GetCisUpdateCapabilities, (), (const));
   MOCK_METHOD(bool, SupportsBleHighDataThroughputPhy, (), (const));
   MOCK_METHOD(uint16_t, GetAclPacketLength, (), (const));
   MOCK_METHOD(uint16_t, GetNumAclPacketBuffers, (), (const));

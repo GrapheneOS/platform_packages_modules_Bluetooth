@@ -242,6 +242,10 @@ struct ControllerImpl::impl {
                                               Enable::ENABLED),
               handler_->BindOnceOn(this, &ControllerImpl::impl::le_set_host_feature_handler));
       le_event_mask |= kLeIPUEventMask;
+      hci_->EnqueueCommand(
+              LeReadCisUpdateCapabilitiesBuilder::Create(),
+              handler_->BindOnceOn(this,
+                                   &ControllerImpl::impl::read_cis_update_capabilities_handler));
     }
 
     le_set_event_mask(MaskLeEventMask(local_version_information_.hci_version_, le_event_mask));
@@ -331,6 +335,20 @@ struct ControllerImpl::impl {
     log::assert_that(complete_view.IsValid(), "Complete view is invalid");
     ErrorCode status = complete_view.GetStatus();
     log::assert_that(status == ErrorCode::SUCCESS, "Status {}", ErrorCodeText(status));
+  }
+
+  void read_cis_update_capabilities_handler(CommandCompleteView view) {
+    auto complete_view = LeReadCisUpdateCapabilitiesCompleteView::Create(view);
+    log::assert_that(complete_view.IsValid(), "Complete view is invalid");
+    ErrorCode status = complete_view.GetStatus();
+    if (status != ErrorCode::SUCCESS) {
+      log::error("Unexpected status: {}", ErrorCodeText(status));
+      // Core spec default fallback: at least 2 configurations (spec minimum range 2-31 for
+      // Max_Configs_Local) are assumed supported when feature is active.
+      cis_max_configs_count_ = 2;
+      return;
+    }
+    cis_max_configs_count_ = complete_view.GetMaxConfigsLocal();
   }
 
   void read_local_version_information_complete_handler(CommandCompleteView view) {
@@ -1314,6 +1332,7 @@ struct ControllerImpl::impl {
   VendorCapabilities vendor_capabilities_{};
   uint32_t dab_supported_codecs_{};
   std::array<DynamicAudioBufferCodecCapability, 32> dab_codec_capabilities_{};
+  uint8_t cis_max_configs_count_{0};
 };  // namespace hci
 
 void ControllerImpl::RegisterCompletedAclPacketsCallback(CompletedAclPacketsCallback cb) {
@@ -1331,6 +1350,8 @@ void ControllerImpl::RegisterCompletedMonitorAclPacketsCallback(CompletedAclPack
 void ControllerImpl::UnregisterCompletedMonitorAclPacketsCallback() {
   impl_->handler_->CallOn(impl_.get(), &impl::unregister_completed_monitor_acl_packets_callback);
 }
+
+uint8_t ControllerImpl::GetCisUpdateCapabilities() const { return impl_->cis_max_configs_count_; }
 
 LocalVersionInformation ControllerImpl::GetLocalVersionInformation() const {
   return impl_->local_version_information_;

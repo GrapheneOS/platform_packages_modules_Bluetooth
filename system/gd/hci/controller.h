@@ -198,6 +198,8 @@ public:
 
   virtual uint8_t GetLePeriodicAdvertiserListSize() const = 0;
 
+  virtual uint8_t GetCisUpdateCapabilities() const = 0;
+
   // 7.4.8 Read Local Supported Codecs command v1 only returns codecs on the BR/EDR transport
   virtual std::vector<uint8_t> GetLocalSupportedBrEdrCodecIds() const = 0;
 

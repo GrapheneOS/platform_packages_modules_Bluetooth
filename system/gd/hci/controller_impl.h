@@ -197,6 +197,8 @@ public:
 
   virtual VendorCapabilities GetVendorCapabilities() const override;
 
+  virtual uint8_t GetCisUpdateCapabilities() const override;
+
   virtual uint32_t GetDabSupportedCodecs() const override;
   virtual const std::array<DynamicAudioBufferCodecCapability, 32>& GetDabCodecCapabilities()
           const override;

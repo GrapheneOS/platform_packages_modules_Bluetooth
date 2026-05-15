@@ -309,6 +309,11 @@ public:
         le_event_mask = view.GetLeEventMask();
         event_builder = LeSetEventMaskCompleteBuilder::Create(num_packets, ErrorCode::SUCCESS);
       } break;
+      case (OpCode::LE_READ_CIS_UPDATE_CAPABILITIES): {
+        le_read_cis_update_capabilities_count++;
+        event_builder = LeReadCisUpdateCapabilitiesCompleteBuilder::Create(num_packets,
+                                                                           ErrorCode::SUCCESS, 5);
+      } break;
 
       case (OpCode::LE_RAND): {
         auto view = LeRandView::Create(LeSecurityCommandView::Create(command));
@@ -352,6 +357,7 @@ public:
   std::vector<LeHostFeatureBits> le_set_host_feature_bits;
   std::vector<Enable> le_set_host_feature_enables;
   uint64_t le_features_to_return = kDefaultLeFeatures;
+  int le_read_cis_update_capabilities_count = 0;
   constexpr static uint16_t acl_data_packet_length = 1024;
   constexpr static uint8_t synchronous_data_packet_length = 60;
   constexpr static uint16_t total_num_acl_data_packets = 10;
@@ -1327,6 +1333,8 @@ TEST_F(ControllerTest, IpuSupported) {
   }
   EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask,
             Controller::kLeIPUEventMask);
+  EXPECT_EQ(test_hci_layer_->le_read_cis_update_capabilities_count, 1);
+  EXPECT_EQ(controller_->GetCisUpdateCapabilities(), 5);
 }
 
 TEST_F(ControllerTest, IpuSupported_PropertyDisabled) {
@@ -1353,6 +1361,8 @@ TEST_F(ControllerTest, IpuSupported_PropertyDisabled) {
           test_hci_layer_->le_set_host_feature_bits,
           testing::Not(testing::Contains(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT)));
   EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask, 0ULL);
+  EXPECT_EQ(test_hci_layer_->le_read_cis_update_capabilities_count, 0);
+  EXPECT_EQ(controller_->GetCisUpdateCapabilities(), 0);
 }
 
 TEST_F(ControllerTest, IpuSupported_FlagDisabled) {
@@ -1378,6 +1388,8 @@ TEST_F(ControllerTest, IpuSupported_FlagDisabled) {
           test_hci_layer_->le_set_host_feature_bits,
           testing::Not(testing::Contains(LeHostFeatureBits::CIS_PARAMETER_UPDATE_HOST_SUPPORT)));
   EXPECT_EQ(test_hci_layer_->le_event_mask & Controller::kLeIPUEventMask, 0ULL);
+  EXPECT_EQ(test_hci_layer_->le_read_cis_update_capabilities_count, 0);
+  EXPECT_EQ(controller_->GetCisUpdateCapabilities(), 0);
 }
 }  // namespace hci
 }  // namespace bluetooth
