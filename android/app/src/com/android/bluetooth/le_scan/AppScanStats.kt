@@ -596,7 +596,6 @@ class AppScanStats(
         private const val LARGE_SCAN_TIME_GAP_MS = 24000
         private val sIsScreenOn = AtomicBoolean(false)
 
-        @JvmStatic
         fun setScreenState(isScreenOn: Boolean) {
             sIsScreenOn.set(isScreenOn)
         }

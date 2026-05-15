@@ -231,7 +231,6 @@ class ScanMetricsReporter(
         }
 
     companion object {
-        @JvmStatic
         fun convertScanMode(mode: Int): Int =
             when (mode) {
                 ScanSettings.SCAN_MODE_OPPORTUNISTIC ->
@@ -254,7 +253,6 @@ class ScanMetricsReporter(
                 else -> BluetoothStatsLog.LE_APP_SCAN_STATE_CHANGED__LE_SCAN_MODE__SCAN_MODE_UNKNOWN
             }
 
-        @JvmStatic
         fun convertScanType(scan: AppScanStats.LastScan?): Int =
             when {
                 scan == null ->
