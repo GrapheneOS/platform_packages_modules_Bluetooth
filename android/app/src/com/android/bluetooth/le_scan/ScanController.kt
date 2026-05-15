@@ -1190,8 +1190,7 @@ constructor(
     }
 
     private fun dispatchStartScan(app: ScannerApp) {
-        // This ScanClient will be billed to the Bluetooth app if it is an internal ScannerApp
-        val client = ScanClient(app, isInternal = app.type is ScannerApp.Type.Callback.Internal)
+        val client = ScanClient(app)
         scanManager.fetchAppForegroundState(client)
         client.appScanStats.recordScanStart(
             client.settings,

@@ -80,6 +80,7 @@ class ScanClientTest {
         val hasScanWithoutLocationPermission = true
         val app =
             mock<ScannerApp> {
+                doReturn(mock<ScannerApp.Type.Callback.Internal>()).whenever(it).type
                 doReturn(scannerId).whenever(it).scannerId
                 doReturn(uid).whenever(it).uid
                 doReturn(settings).whenever(it).settings
@@ -94,7 +95,7 @@ class ScanClientTest {
                     .hasScanWithoutLocationPermission
             }
 
-        val client = ScanClient(app, isInternal = true)
+        val client = ScanClient(app)
         assertThat(client.scannerId).isEqualTo(scannerId)
         assertThat(client.appUid).isEqualTo(uid)
         assertThat(client.settings).isEqualTo(settings)
