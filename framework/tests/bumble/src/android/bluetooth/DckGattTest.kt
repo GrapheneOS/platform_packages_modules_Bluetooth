@@ -56,6 +56,9 @@ import pandora.HostProto.OwnAddressType
 /** DCK GATT Tests */
 @RunWith(TestParameterInjector::class)
 class DckGattTest {
+    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 1) val bumble = PandoraDevice()
+    @get:Rule(order = 2) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
@@ -66,12 +69,6 @@ class DckGattTest {
         mock<BluetoothGattCallback> {
             on { onConnectionStateChange(gattCaptor.capture(), any(), any()) } doAnswer {}
         }
-
-    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
-
-    @get:Rule(order = 1) val bumble = PandoraDevice()
-
-    @get:Rule(order = 2) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Before
     fun setUp() {

@@ -44,9 +44,8 @@ import pandora.HostProto.OwnAddressType
 /** Test cases for [BluetoothGattServer]. */
 @RunWith(AndroidJUnit4::class)
 class GattServerConnectWithScanTest {
-    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-
-    @get:Rule(order = 0) val bumble = PandoraDevice()
+    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 1) val bumble = PandoraDevice()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 

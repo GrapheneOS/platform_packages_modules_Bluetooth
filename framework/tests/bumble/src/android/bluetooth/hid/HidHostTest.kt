@@ -99,11 +99,11 @@ import pandora.SecurityProto
 @RunWith(TestParameterInjector::class)
 @VirtualOnly
 class HidHostTest {
-    @get:Rule val mockitoRule = MockitoJUnit.rule()
-    @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 2) val bumble = PandoraDevice()
-    @get:Rule(order = 3) val enableBluetoothRule = EnableBluetoothRule(false, true)
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule(order = 2) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 3) val bumble = PandoraDevice()
+    @get:Rule(order = 4) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Mock private lateinit var receiver: BroadcastReceiver
     @Mock private lateinit var profileServiceListener: BluetoothProfile.ServiceListener

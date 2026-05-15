@@ -51,9 +51,9 @@ private const val TAG = "DeviceDiscoveryTest"
 
 @RunWith(AndroidJUnit4::class)
 class DeviceDiscoveryTest {
-    @get:Rule val mockitoRule = MockitoJUnit.rule()
-    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 1) val bumble = PandoraDevice()
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 2) val bumble = PandoraDevice()
 
     @Mock private lateinit var receiver: BroadcastReceiver
 

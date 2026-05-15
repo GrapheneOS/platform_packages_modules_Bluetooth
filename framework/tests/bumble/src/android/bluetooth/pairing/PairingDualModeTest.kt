@@ -58,11 +58,11 @@ private const val TAG = "PairingDualModeTest"
 
 @RunWith(TestParameterInjector::class)
 class PairingDualModeTest {
-    @get:Rule val mockitoRule = MockitoJUnit.rule()
-    @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 1) val bumble = PandoraDevice()
-    @get:Rule(order = 2) val secondBumble = PandoraDevice.createSecondPandoraDevice()
-    @get:Rule(order = 3) val enableBluetoothRule = EnableBluetoothRule(false, true)
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 2) val bumble = PandoraDevice()
+    @get:Rule(order = 3) val secondBumble = PandoraDevice.createSecondPandoraDevice()
+    @get:Rule(order = 4) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Mock private lateinit var profileServiceListener: BluetoothProfile.ServiceListener
 

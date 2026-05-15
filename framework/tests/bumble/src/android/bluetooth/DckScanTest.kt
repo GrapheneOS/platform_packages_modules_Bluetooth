@@ -50,9 +50,7 @@ class DckScanTest(
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
-
     @get:Rule(order = 1) val bumble = PandoraDevice()
-
     @get:Rule(order = 2)
     val dck =
         DckTestRule(
@@ -62,7 +60,6 @@ class DckScanTest(
             isRemoteAdvertisingWithUuid = isRemoteAdvertisingWithUuid,
             isGattConnected = isGattConnected,
         )
-
     @get:Rule(order = 3) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Test

@@ -63,10 +63,10 @@ private const val TAG = "GetUuidsFromLeAdvertisingDataTest"
 /** Test cases for getting BLE UUIDs from [BluetoothDevice.ACTION_FOUND]. */
 @RunWith(TestParameterInjector::class)
 class GetUuidsFromLeAdvertisingDataTest {
-    @get:Rule val mockitoRule = MockitoJUnit.rule()
-    @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 2) val bumble = PandoraDevice()
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule(order = 2) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 3) val bumble = PandoraDevice()
 
     @Mock private lateinit var receiver: BroadcastReceiver
 

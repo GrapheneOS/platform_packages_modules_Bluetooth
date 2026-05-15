@@ -41,7 +41,6 @@ private const val TAG = "LeAdvertisingTest"
 @RunWith(AndroidJUnit4::class)
 class LeAdvertisingTest {
     @get:Rule(order = 0) val permissionRule = AdoptShellPermissionsRule()
-
     @get:Rule(order = 1) val bumble = PandoraDevice()
 
     @Test

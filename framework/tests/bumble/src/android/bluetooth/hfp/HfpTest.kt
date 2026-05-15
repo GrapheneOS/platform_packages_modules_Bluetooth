@@ -90,11 +90,11 @@ private const val TAG = "HfpTest"
 
 @RunWith(TestParameterInjector::class)
 class HfpTest {
-    @get:Rule val mockitoRule = MockitoJUnit.rule()
-    @get:Rule(order = 0) val permissionRule: AdoptShellPermissionsRule = AdoptShellPermissionsRule()
-    @get:Rule(order = 1) val bumble = PandoraDevice()
-    @get:Rule(order = 2) val secondBumble = PandoraDevice.createSecondPandoraDevice()
-    @get:Rule(order = 3) val enableBluetoothRule = EnableBluetoothRule(false, true)
+    @get:Rule(order = 0) val mockitoRule = MockitoJUnit.rule()
+    @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
+    @get:Rule(order = 2) val bumble = PandoraDevice()
+    @get:Rule(order = 3) val secondBumble = PandoraDevice.createSecondPandoraDevice()
+    @get:Rule(order = 4) val enableBluetoothRule = EnableBluetoothRule(false, true)
 
     @Mock private lateinit var receiver: BroadcastReceiver
     @Mock private lateinit var serviceListener: BluetoothProfile.ServiceListener

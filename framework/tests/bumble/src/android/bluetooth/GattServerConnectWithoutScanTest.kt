@@ -47,9 +47,7 @@ private const val TAG = "GattServerConnectWithoutScanTest"
 @RunWith(AndroidJUnit4::class)
 class GattServerConnectWithoutScanTest {
     @get:Rule(order = 0) val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
     @get:Rule(order = 1) val permissionRule = AdoptShellPermissionsRule()
-
     @get:Rule(order = 2) val bumble = PandoraDevice()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
