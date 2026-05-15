@@ -28,3 +28,15 @@ pub static TASK_EXECUTOR: Lazy<Runtime> = Lazy::new(|| {
         .build()
         .expect("Failed to create shared Tokio runtime executor")
 });
+
+/// Spawns a task on the current Tokio runtime if available, otherwise on the shared TASK_EXECUTOR.
+pub fn spawn<F>(future: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(future);
+    } else {
+        TASK_EXECUTOR.spawn(future);
+    }
+}

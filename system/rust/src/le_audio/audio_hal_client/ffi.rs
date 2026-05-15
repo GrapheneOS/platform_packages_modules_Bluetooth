@@ -22,7 +22,6 @@ use crate::le_audio::audio_hal_client::traits::{
     AudioBuffer, SinkAudioHalClientCallbacks, SourceAudioHalClientCallbacks,
 };
 use crate::le_audio::types as lea_types;
-use crate::runtime::TASK_EXECUTOR;
 use crate::utils::Pool;
 
 #[cxx::bridge(namespace = "bluetooth::le_audio")]
@@ -197,7 +196,7 @@ impl SinkAudioHalClientCallbacksWrapper {
     fn on_sink_audio_resume(&self) {
         let responder = self.responder.clone();
         let future = self.callbacks.on_resume();
-        TASK_EXECUTOR.spawn(async move {
+        crate::runtime::spawn(async move {
             if future.await.is_ok() {
                 responder.confirm();
             } else {
@@ -241,7 +240,7 @@ impl SourceAudioHalClientCallbacksWrapper {
     fn on_source_audio_resume(&self) {
         let responder = self.responder.clone();
         let future = self.callbacks.on_resume();
-        TASK_EXECUTOR.spawn(async move {
+        crate::runtime::spawn(async move {
             if future.await.is_ok() {
                 responder.confirm();
             } else {
@@ -272,7 +271,8 @@ mod tests {
     const TEST_TIME_OUT: Duration = Duration::from_millis(200);
 
     #[googletest::test]
-    fn on_sink_audio_resume_notifies_callbacks_and_confirms_on_success() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn on_sink_audio_resume_notifies_callbacks_and_confirms_on_success() {
         // Verify that a successful resume request results in a confirmation sent to the client.
 
         let (resume_sender, resume_receiver) = mpsc::channel();
@@ -305,7 +305,8 @@ mod tests {
     }
 
     #[googletest::test]
-    fn on_sink_audio_resume_handles_callback_error_gracefully() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn on_sink_audio_resume_handles_callback_error_gracefully() {
         // Verify that a failed resume request follows the error path (cancellation).
 
         let (resume_sender, resume_receiver) = mpsc::channel();
@@ -405,7 +406,8 @@ mod tests {
     }
 
     #[googletest::test]
-    fn on_source_audio_resume_notifies_callbacks() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn on_source_audio_resume_notifies_callbacks() {
         // Verify that the source resume request triggers the asynchronous callback.
 
         let (sender, receiver) = mpsc::channel();
