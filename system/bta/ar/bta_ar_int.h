@@ -32,7 +32,6 @@
 #include "stack/include/avdt_api.h"
 
 #define BTA_AR_AV_MASK 0x01
-#define BTA_AR_AVK_MASK 0x02
 using namespace bluetooth::avrcp;
 
 /* data associated with BTA_AR */

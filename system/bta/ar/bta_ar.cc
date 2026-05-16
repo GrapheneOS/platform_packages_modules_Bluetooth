@@ -112,12 +112,14 @@ void bta_ar_reg_avdt(AvdtpRcb* p_reg, tAVDT_CTRL_CBACK* p_cback) {
  *
  ******************************************************************************/
 void bta_ar_dereg_avdt() {
+  if ((bta_ar_cb.avdt_registered & BTA_AR_AV_MASK) == 0) {
+    log::warn("BTA_AV was not registered with AVDTP. Skipping deregistration.");
+    return;
+  }
+
   bta_ar_cb.p_av_conn_cback = NULL;
   bta_ar_cb.avdt_registered &= ~BTA_AR_AV_MASK;
-
-  if (bta_ar_cb.avdt_registered == 0) {
-    AVDT_Deregister();
-  }
+  AVDT_Deregister();
 }
 
 /*******************************************************************************
@@ -146,11 +148,13 @@ void bta_ar_reg_avct() {
  *
  ******************************************************************************/
 void bta_ar_dereg_avct() {
-  bta_ar_cb.avct_registered &= ~BTA_AR_AV_MASK;
-
-  if (bta_ar_cb.avct_registered == 0) {
-    AVCT_Deregister();
+  if ((bta_ar_cb.avct_registered & BTA_AR_AV_MASK) == 0) {
+    log::warn("BTA_AV was not registered with AVCTP. Skipping deregistration.");
+    return;
   }
+
+  bta_ar_cb.avct_registered &= ~BTA_AR_AV_MASK;
+  AVCT_Deregister();
 }
 
 /******************************************************************************
