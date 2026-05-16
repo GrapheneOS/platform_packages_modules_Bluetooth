@@ -31,6 +31,7 @@ import com.android.bluetooth.le_scan.ScannerId
 import com.google.common.truth.Truth.assertThat
 import org.mockito.Mockito
 import org.mockito.Mockito.lenient
+import org.mockito.kotlin.KStubbing
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -84,6 +85,21 @@ internal inline fun <reified T : Any> Context.mockGetSystemService(service: T = 
     doReturn(service).whenever(this).getSystemService(serviceClass)
     doReturn(service).whenever(this).getSystemService(serviceName)
     doReturn(serviceName).whenever(this).getSystemServiceName(serviceClass)
+}
+
+/** Extension property that provides a clean entry point for getSystemService stubbing. */
+internal val KStubbing<Context>.onGetSystemService: SystemServiceBuilder
+    get() = SystemServiceBuilder(this)
+
+/** Fluent builder allowing clean assignment syntax inside the mock initialization block. */
+internal class SystemServiceBuilder(private val kStubbing: KStubbing<Context>) {
+    infix fun <S : Any> doReturn(serviceInstance: S) {
+        val serviceClass = serviceInstance::class.java
+        val serviceName = context.getSystemServiceName(serviceClass)!!
+        kStubbing.on { getSystemService(serviceClass) } doReturn serviceInstance
+        kStubbing.on { getSystemService(serviceName) } doReturn serviceInstance
+        kStubbing.on { getSystemServiceName(serviceClass) } doReturn serviceName
+    }
 }
 
 internal fun Context.mockPackageManager(packageManager: PackageManager = mock<PackageManager>()) =

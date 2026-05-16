@@ -28,44 +28,31 @@ import android.os.UserHandle
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
-import com.android.bluetooth.mockPackageManager
 import com.android.tests.bluetooth.BluetoothTestRunner
-import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mock
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 /** Test cases for [ScannerMap]. */
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class ScannerMapTest {
-    @get:Rule val mockitoRule = MockitoRule()
 
-    @Mock private lateinit var source: AttributionSource
-    @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var batteryStatsManager: BatteryStatsManager
-    @Mock private lateinit var packageManager: PackageManager
-    @Mock private lateinit var callback: IScannerCallback
-    @Mock private lateinit var userHandle: UserHandle
-
+    private val packageManager =
+        mock<PackageManager> { on { getNameForUid(UID) } doReturn APP_NAME }
+    private val adapterService =
+        mock<AdapterService> { on { packageManager } doReturn packageManager }
+    private val batteryStatsManager = mock<BatteryStatsManager>()
+    private val callback = mock<IScannerCallback>()
+    private val source = mock<AttributionSource>()
+    private val userHandle = mock<UserHandle>()
     private val emptyFilters = emptyList<ScanFilter>()
     private val defaultSettings = ScanSettings.Builder().build()
 
-    private lateinit var scannerMap: ScannerMap
-
-    @Before
-    fun setUp() {
-        adapterService.mockPackageManager(packageManager)
-        doReturn(APP_NAME).whenever(packageManager).getNameForUid(UID)
-        scannerMap = ScannerMap(adapterService, batteryStatsManager)
-    }
+    private val scannerMap = ScannerMap(adapterService, batteryStatsManager)
 
     @Test
     fun findPendingApp() {

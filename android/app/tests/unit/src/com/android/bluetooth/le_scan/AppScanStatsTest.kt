@@ -28,14 +28,10 @@ import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.util.TimeProvider
 import com.android.bluetooth.util.WorkSourceUtil
 import com.android.tests.bluetooth.BluetoothTestRunner
-import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mock
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -44,17 +40,12 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class AppScanStatsTest {
-    @get:Rule val mockitoRule = MockitoRule()
 
-    @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var workSourceUtil: WorkSourceUtil
-    @Mock private lateinit var metricsReporter: ScanMetricsReporter
-    @Mock private lateinit var timeProvider: TimeProvider
-
-    @Before
-    fun setUp() {
-        doReturn(ScanUtil.DEFAULT_SCAN_QUOTA_COUNT).whenever(adapterService).scanQuotaCount
-    }
+    private val adapterService =
+        mock<AdapterService> { on { scanQuotaCount } doReturn ScanUtil.DEFAULT_SCAN_QUOTA_COUNT }
+    private val metricsReporter = mock<ScanMetricsReporter>()
+    private val timeProvider = mock<TimeProvider>()
+    private val workSourceUtil = mock<WorkSourceUtil>()
 
     @Test
     fun constructor() {

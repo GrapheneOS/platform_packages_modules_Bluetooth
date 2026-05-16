@@ -48,19 +48,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
 import com.android.bluetooth.getTestDevice
-import com.android.bluetooth.mockGetSystemService
-import com.android.bluetooth.mockPackageManager
 import com.android.bluetooth.mockPrivilegedPermission
+import com.android.bluetooth.onGetSystemService
 import com.android.tests.bluetooth.BluetoothTestRunner
-import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
 import java.util.function.Supplier
 import org.junit.Assert.assertThrows
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
@@ -74,63 +70,50 @@ import org.mockito.kotlin.whenever
 @SmallTest
 @RunWith(BluetoothTestRunner::class)
 class ScanBinderTest {
-    @get:Rule val mockitoRule = MockitoRule()
     @get:Rule val setFlagsRule = SetFlagsRule()
 
-    @Mock private lateinit var source: AttributionSource
-    @Mock private lateinit var callback: IScannerCallback
-    @Mock private lateinit var locationManager: LocationManager
-    @Mock private lateinit var permissionManager: PermissionManager
-    @Mock private lateinit var adapterService: AdapterService
-    @Mock private lateinit var scanController: ScanController
-
     private val context = InstrumentationRegistry.getInstrumentation().context
+    private val locationManager =
+        mock<LocationManager> { on { isLocationEnabledForUser(any()) } doReturn true }
+    private val permissionManager =
+        mock<PermissionManager> {
+            on {
+                checkPermissionForDataDeliveryFromDataSource(eq(ACCESS_FINE_LOCATION), any(), any())
+            } doReturn PackageManager.PERMISSION_GRANTED
+        }
+    private val adapterService =
+        mock<AdapterService> {
+            on { packageManager } doReturn context.packageManager
+            on { createPackageContextAsUser(any(), any(), any()) } doReturn it
+            on { attributionSource } doReturn context.attributionSource
+            on { state } doReturn State.ON
+            on { numOfOffloadedScanFilterSupported } doReturn DEFAULT_NUM_OFFLOAD_SCAN_FILTER
+            on { offloadedScanResultStorage } doReturn DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE
+            onGetSystemService doReturn locationManager
+            onGetSystemService doReturn permissionManager
+        }
+    private val callback = mock<IScannerCallback>()
+    private val scanController =
+        mock<ScanController> {
+            on { numHwTrackFiltersAvailable() } doReturn DEFAULT_NUM_HW_TRACK_FILTERS
+            on { post(any<ScanController.() -> Unit>()) } doAnswer
+                { invocation ->
+                    val block = invocation.getArgument<ScanController.() -> Unit>(0)
+                    it.block()
+                    null
+                }
+            on { fetchSync<Any>(any(), any()) } doAnswer
+                { invocation ->
+                    val supplier = invocation.getArgument<Supplier<*>>(0)
+                    supplier.get()
+                }
+        }
+    private val source = mock<AttributionSource> { on { packageName } doReturn context.packageName }
     private val emptyFilters = emptyList<ScanFilter>()
     private val defaultSettings = ScanSettings.Builder().build()
     private val device = getTestDevice(89)
 
-    private lateinit var binder: ScanBinder
-
-    @Before
-    fun setUp() {
-        adapterService.mockPackageManager(context.packageManager)
-        doReturn(adapterService)
-            .whenever(adapterService)
-            .createPackageContextAsUser(any(), any(), any())
-        doReturn(context.attributionSource).whenever(adapterService).attributionSource
-        doReturn(context.packageName).whenever(source).packageName
-        adapterService.mockGetSystemService(locationManager)
-        doReturn(true).whenever(locationManager).isLocationEnabledForUser(any())
-        adapterService.mockGetSystemService(permissionManager)
-        doReturn(State.ON).whenever(adapterService).state
-
-        doReturn(DEFAULT_NUM_HW_TRACK_FILTERS).whenever(scanController).numHwTrackFiltersAvailable()
-        doReturn(DEFAULT_NUM_OFFLOAD_SCAN_FILTER)
-            .whenever(adapterService)
-            .numOfOffloadedScanFilterSupported
-        doReturn(DEFAULT_BYTES_OFFLOAD_SCAN_RESULT_STORAGE)
-            .whenever(adapterService)
-            .offloadedScanResultStorage
-
-        doReturn(PackageManager.PERMISSION_GRANTED)
-            .whenever(permissionManager)
-            .checkPermissionForDataDeliveryFromDataSource(eq(ACCESS_FINE_LOCATION), any(), any())
-        doAnswer { invocation ->
-                val block = invocation.getArgument<ScanController.() -> Unit>(0)
-                scanController.block()
-                null
-            }
-            .whenever(scanController)
-            .post(any<ScanController.() -> Unit>())
-        doAnswer { invocation ->
-                val supplier = invocation.getArgument<Supplier<*>>(0)
-                supplier.get()
-            }
-            .whenever(scanController)
-            .fetchSync<Any>(any(), any())
-
-        binder = ScanBinder(adapterService, scanController)
-    }
+    private val binder = ScanBinder(adapterService, scanController)
 
     @Test
     fun startScan() {

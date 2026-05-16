@@ -21,31 +21,22 @@ import android.content.AttributionSource
 import android.os.IBinder
 import android.os.RemoteException
 import com.android.bluetooth.ActionOnDeathRecipient
-import com.android.tests.bluetooth.MockitoRule
 import com.google.common.truth.Truth.assertThat
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class ScannerAppTest {
-    @get:Rule val mockitoRule = MockitoRule()
 
-    @Mock private lateinit var binder: IBinder
-    @Mock private lateinit var source: AttributionSource
-    @Mock private lateinit var callback: IScannerCallback
-
-    @Before
-    fun setUp() {
-        doReturn(binder).whenever(callback).asBinder()
-    }
+    private val binder = mock<IBinder>()
+    private val source = mock<AttributionSource>()
+    private val callback = mock<IScannerCallback> { on { asBinder() } doReturn binder }
 
     @Test
     fun typeCallback_linkToDeath_invokesActionOnDeath() {
