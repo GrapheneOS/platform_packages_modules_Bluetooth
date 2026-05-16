@@ -94,12 +94,12 @@ static void bta_ar_avdt_cback(uint8_t handle, const RawAddress& bd_addr, uint8_t
  ******************************************************************************/
 void bta_ar_reg_avdt(AvdtpRcb* p_reg, tAVDT_CTRL_CBACK* p_cback) {
   bta_ar_cb.p_av_conn_cback = p_cback;
-  if (bta_ar_cb.avdt_registered == 0) {
+  if (!bta_ar_cb.avdt_registered) {
     AVDT_Register(p_reg, bta_ar_avdt_cback);
+    bta_ar_cb.avdt_registered = true;
   } else {
     log::warn("doesn't register again (registered:{})", bta_ar_cb.avdt_registered);
   }
-  bta_ar_cb.avdt_registered |= BTA_AR_AV_MASK;
 }
 
 /*******************************************************************************
@@ -112,13 +112,13 @@ void bta_ar_reg_avdt(AvdtpRcb* p_reg, tAVDT_CTRL_CBACK* p_cback) {
  *
  ******************************************************************************/
 void bta_ar_dereg_avdt() {
-  if ((bta_ar_cb.avdt_registered & BTA_AR_AV_MASK) == 0) {
+  if (!bta_ar_cb.avdt_registered) {
     log::warn("BTA_AV was not registered with AVDTP. Skipping deregistration.");
     return;
   }
 
   bta_ar_cb.p_av_conn_cback = NULL;
-  bta_ar_cb.avdt_registered &= ~BTA_AR_AV_MASK;
+  bta_ar_cb.avdt_registered = false;
   AVDT_Deregister();
 }
 
@@ -132,10 +132,10 @@ void bta_ar_dereg_avdt() {
  *
  ******************************************************************************/
 void bta_ar_reg_avct() {
-  if (bta_ar_cb.avct_registered == 0) {
+  if (!bta_ar_cb.avct_registered) {
     AVCT_Register();
+    bta_ar_cb.avct_registered = true;
   }
-  bta_ar_cb.avct_registered |= BTA_AR_AV_MASK;
 }
 
 /*******************************************************************************
@@ -148,12 +148,12 @@ void bta_ar_reg_avct() {
  *
  ******************************************************************************/
 void bta_ar_dereg_avct() {
-  if ((bta_ar_cb.avct_registered & BTA_AR_AV_MASK) == 0) {
+  if (!bta_ar_cb.avct_registered) {
     log::warn("BTA_AV was not registered with AVCTP. Skipping deregistration.");
     return;
   }
 
-  bta_ar_cb.avct_registered &= ~BTA_AR_AV_MASK;
+  bta_ar_cb.avct_registered = false;
   AVCT_Deregister();
 }
 
