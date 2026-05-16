@@ -106,6 +106,7 @@ pub enum StateMachineEvent<Backend: BroadcastSinkBackend> {
     },
     StreamingStopped {
         broadcast_id: lea_types::BroadcastId,
+        bis_handles: Vec<IsoConnectionHandle>,
     },
 }
 
@@ -711,10 +712,14 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             data.clone()
         };
 
+        let bis_handles: Vec<_> = big_sync_data.conn_handle_to_bis_index.keys().cloned().collect();
         let _ = self
             .context
             .event_sender
-            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .send(StateMachineEvent::StreamingStopped {
+                broadcast_id: self.context.broadcast_id,
+                bis_handles,
+            })
             .await;
 
         let context = self.context.clone();
@@ -784,10 +789,15 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
         let active_big_sync_data = last_big_sync_data.clone();
 
+        let bis_handles: Vec<_> =
+            last_big_sync_data.conn_handle_to_bis_index.keys().cloned().collect();
         let _ = self
             .context
             .event_sender
-            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .send(StateMachineEvent::StreamingStopped {
+                broadcast_id: self.context.broadcast_id,
+                bis_handles,
+            })
             .await;
 
         let context = self.context.clone();
@@ -939,10 +949,18 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         }
 
         warn!("{self}: BIG Sync Lost: {reason:?}");
+        let bis_handles = if let BigSyncState::Synced(data, _) = &self.big_sync_state {
+            data.conn_handle_to_bis_index.keys().cloned().collect()
+        } else {
+            Vec::new()
+        };
         let _ = self
             .context
             .event_sender
-            .send(StateMachineEvent::StreamingStopped { broadcast_id: self.context.broadcast_id })
+            .send(StateMachineEvent::StreamingStopped {
+                broadcast_id: self.context.broadcast_id,
+                bis_handles,
+            })
             .await;
         self.transition_big(
             BigSyncState::Idle,

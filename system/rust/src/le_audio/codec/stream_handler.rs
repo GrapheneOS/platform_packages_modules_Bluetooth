@@ -766,6 +766,9 @@ impl Drop for SenderTaskGuard {
 }
 
 /// Payload for dynamically adding new streams to the data path task.
+// TODO(b/483518040): Add codec_config, pcm_config, and octets_per_frame to support
+// proper validation and decoder initialization.
+#[derive(Debug)]
 pub struct DynamicStreamPayload<T> {
     /// The map of ISO connection handles to their corresponding data streams.
     pub streams: BTreeMap<IsoConnectionHandle, T>,

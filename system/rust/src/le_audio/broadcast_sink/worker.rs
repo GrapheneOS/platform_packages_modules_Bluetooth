@@ -16,7 +16,7 @@
 
 #![allow(dead_code)]
 
-use log::{error, info};
+use log::{error, info, warn};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, mpsc as std_mpsc};
@@ -29,7 +29,9 @@ use crate::le_audio::broadcast_sink::state_machine::{
     StateMachine, StateMachineEvent, StateMachineMessage,
 };
 use crate::le_audio::broadcast_sink::traits::{BroadcastSinkBackend, Error, Result};
-use crate::le_audio::codec::stream_handler::{DataPathControl, StreamHandler, run_data_path_task};
+use crate::le_audio::codec::stream_handler::{
+    DataPathControl, DynamicStreamPayload, StreamHandler, run_data_path_task,
+};
 use crate::le_audio::iso_manager::traits::{BigSync, IsoDataStream, IsoManager};
 use crate::le_audio::periodic_advertising_sync::traits::PeriodicAdvertisingCreateSyncParameters;
 use crate::le_audio::types as lea_types;
@@ -71,10 +73,47 @@ struct SourceRegistry<Backend: BroadcastSinkBackend + fmt::Debug> {
     state_machines: HashMap<lea_types::BroadcastId, mpsc::Sender<StateMachineMessage<Backend>>>,
 }
 
+#[derive(Debug)]
+struct AbortOnDropHandle {
+    task: Option<JoinHandle<()>>,
+}
+
+impl AbortOnDropHandle {
+    fn new(task: JoinHandle<()>) -> Self {
+        Self { task: Some(task) }
+    }
+
+    fn into_inner(mut self) -> JoinHandle<()> {
+        self.task.take().unwrap()
+    }
+}
+
+impl Drop for AbortOnDropHandle {
+    fn drop(&mut self) {
+        if let Some(task) = &self.task {
+            task.abort();
+        }
+    }
+}
+
 // Registry of active audio data paths.
-struct StreamRegistry {
-    tasks: HashMap<lea_types::BroadcastId, JoinHandle<()>>,
-    controls: HashMap<lea_types::BroadcastId, mpsc::Sender<DataPathControl>>,
+#[derive(Debug)]
+struct StreamRegistry<T> {
+    task: Option<AbortOnDropHandle>,
+    control: Option<mpsc::Sender<DataPathControl>>,
+    new_streams: Option<mpsc::Sender<DynamicStreamPayload<T>>>,
+}
+
+impl<T> StreamRegistry<T> {
+    async fn shutdown(&mut self) {
+        if let Some(control_sender) = self.control.take() {
+            let _ = control_sender.send(DataPathControl::Stop).await;
+        }
+        if let Some(task) = self.task.take() {
+            let _ = task.into_inner().await;
+        }
+        self.new_streams = None;
+    }
 }
 
 // Worker that runs the broadcast sink.
@@ -85,7 +124,7 @@ pub struct Worker<Backend: BroadcastSinkBackend + fmt::Debug> {
 
     backend: Arc<BackendContext<Backend>>,
     sources: SourceRegistry<Backend>,
-    streams: StreamRegistry,
+    streams: StreamRegistry<<<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis>,
 }
 
 impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
@@ -104,7 +143,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
             state_machine_event_sender,
             backend: Arc::new(BackendContext::new(iso_manager, pa_sync_manager, callbacks)),
             sources: SourceRegistry { state_machines: HashMap::new() },
-            streams: StreamRegistry { tasks: HashMap::new(), controls: HashMap::new() },
+            streams: StreamRegistry { task: None, control: None, new_streams: None },
         }
     }
 
@@ -223,6 +262,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                 for sender in self.sources.state_machines.values() {
                     let _ = sender.send(StateMachineMessage::Cleanup).await;
                 }
+                self.streams.shutdown().await;
                 return false;
             }
         }
@@ -242,15 +282,44 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
             } => {
                 info!("Starting data path for broadcast id: {broadcast_id}");
 
-                let bis_objects = big_sync
+                let mut bis_objects = big_sync
                     .bis_connections()
                     .into_iter()
                     .map(|bis| (bis.conn_handle(), bis))
                     .collect::<BTreeMap<_, _>>();
                 let bis_handles: Vec<_> = bis_objects.keys().copied().collect();
 
+                // Check if task is already running.
+                if let Some(new_streams_sender) = &self.streams.new_streams {
+                    // Task already running, try to send new streams.
+                    let data = DynamicStreamPayload {
+                        streams: bis_objects,
+                        codec_id,
+                        locations: iso_conn_handle_to_location.clone(),
+                        source_id: lea_types::AudioSourceId::Broadcast(broadcast_id),
+                    };
+                    match new_streams_sender.send(data).await {
+                        Ok(_) => return,
+                        Err(error) => {
+                            warn!(
+                                "Failed to send new streams to running task \
+                                 (might have exited): {:?}",
+                                error
+                            );
+                            // Recover bis_objects from error.
+                            bis_objects = error.0.streams;
+                            // Fall through to create a new task.
+                            self.streams.task = None;
+                            self.streams.control = None;
+                            self.streams.new_streams = None;
+                        }
+                    }
+                }
+
                 let hal_client = Box::new(SinkAudioHalClientImpl::new_broadcast());
                 let (control_sender, control_receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
+                let (new_streams_sender, new_streams_receiver) =
+                    mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
 
                 let mut handler = StreamHandler::<
                     <<Backend::IsoManager as IsoManager>::BigSync as BigSync>::Bis,
@@ -270,33 +339,25 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     &pcm_config,
                     octets_per_frame,
                 ) {
-                    let (_, new_streams_receiver) = mpsc::channel(1);
                     let task = tokio::spawn(run_data_path_task(
                         handler,
                         control_receiver,
                         new_streams_receiver,
                     ));
-                    self.streams.tasks.insert(broadcast_id, task);
-                    self.streams.controls.insert(broadcast_id, control_sender);
+                    self.streams.task = Some(AbortOnDropHandle::new(task));
+                    self.streams.control = Some(control_sender);
+                    self.streams.new_streams = Some(new_streams_sender);
                 } else {
                     error!(
                         "StreamingStarted: Failed to setup codecs for broadcast_id {broadcast_id}"
                     );
                 }
             }
-            StateMachineEvent::StreamingStopped { broadcast_id } => {
-                info!("Stopping data path for broadcast_id: {broadcast_id}");
-                let control_sender = self.streams.controls.remove(&broadcast_id);
-                let task = self.streams.tasks.remove(&broadcast_id);
-
-                tokio::spawn(async move {
-                    if let Some(sender) = control_sender {
-                        let _ = sender.send(DataPathControl::Stop).await;
-                    }
-                    if let Some(t) = task {
-                        let _ = t.await;
-                    }
-                });
+            StateMachineEvent::StreamingStopped { broadcast_id, bis_handles } => {
+                info!("Removing streams for broadcast_id: {broadcast_id}");
+                if let Some(control_sender) = &self.streams.control {
+                    let _ = control_sender.send(DataPathControl::RemoveStreams(bis_handles)).await;
+                }
             }
         }
     }
@@ -769,15 +830,16 @@ mod test {
         worker
             .handle_state_machine_event(StateMachineEvent::StreamingStopped {
                 broadcast_id: TEST_BROADCAST_ID,
+                bis_handles: Vec::new(),
             })
             .await;
     }
 
     #[googletest::test]
     #[tokio::test]
-    async fn streaming_stopped_cleans_up_active_registries() {
-        // Verify that receiving a StreamingStopped event for an active stream correctly
-        // removes its control and task entries from the internal registry.
+    async fn streaming_stopped_does_not_eagerly_clean_up_registries() {
+        // Verify that receiving a StreamingStopped event for an active stream does not
+        // eagerly remove its control and task entries from the internal registry.
 
         // Arrange
         let (_msg_sender, msg_receiver) = mpsc::channel(CHANNEL_CAPACITY);
@@ -789,19 +851,20 @@ mod test {
         );
         let (control_sender, _control_receiver) = mpsc::channel(CHANNEL_CAPACITY);
         let mock_task = tokio::spawn(async {});
-        worker.streams.controls.insert(TEST_BROADCAST_ID, control_sender);
-        worker.streams.tasks.insert(TEST_BROADCAST_ID, mock_task);
+        worker.streams.control = Some(control_sender);
+        worker.streams.task = Some(AbortOnDropHandle::new(mock_task));
 
         // Act
         worker
             .handle_state_machine_event(StateMachineEvent::StreamingStopped {
                 broadcast_id: TEST_BROADCAST_ID,
+                bis_handles: Vec::new(),
             })
             .await;
 
         // Assert
-        expect_that!(worker.streams.controls.contains_key(&TEST_BROADCAST_ID), is_false());
-        expect_that!(worker.streams.tasks.contains_key(&TEST_BROADCAST_ID), is_false());
+        expect_that!(worker.streams.control, some(anything()));
+        expect_that!(worker.streams.task, some(anything()));
     }
 
     #[googletest::test]
@@ -845,7 +908,7 @@ mod test {
         worker.handle_state_machine_event(event).await;
 
         // Assert
-        expect_that!(worker.streams.controls.contains_key(&TEST_BROADCAST_ID), is_true());
-        expect_that!(worker.streams.tasks.contains_key(&TEST_BROADCAST_ID), is_true());
+        expect_that!(worker.streams.control, some(anything()));
+        expect_that!(worker.streams.task, some(anything()));
     }
 }
