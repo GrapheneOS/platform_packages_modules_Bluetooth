@@ -1123,7 +1123,7 @@ mod tests {
     use crate::le_audio::broadcast_sink::traits::{
         MockBroadcastSinkBackend, MockLeAudioBroadcastSinkCallbacks,
     };
-    use crate::le_audio::iso_manager::traits::MockIsoManager;
+    use crate::le_audio::iso_manager::traits::{DataPathId, MockBigSync, MockIsoManager};
     use crate::le_audio::periodic_advertising_sync::traits::{
         AdvertisingSid, MockPeriodicAdvertisingSync, MockPeriodicAdvertisingSyncManager,
         PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncInfo, SyncHandle,
@@ -1254,6 +1254,25 @@ mod tests {
         .unwrap()
         .unwrap();
         create_test_broadcast_metadata(base)
+    }
+
+    fn create_dummy_config() -> BroadcastConfiguration {
+        BroadcastConfiguration {
+            name: "dummy",
+            sampling_frequency: lea_types::SamplingFrequency::Hz16000,
+            frame_duration: lea_types::FrameDuration::Us10000,
+            octets_per_frame: 40,
+            channel_count_per_bis: 1,
+            num_bis: 1,
+            data_path_configuration: lea_types::LeAudioDataPathConfiguration {
+                data_path_id: DataPathId::Hci,
+                vendor_specific_config: vec![],
+                logical_coding_format: 0x06,
+                codec_id: lea_types::LE_AUDIO_CODEC_ID_TRANSPARENT,
+                controller_delay: Duration::from_micros(0),
+                codec_configuration: vec![],
+            },
+        }
     }
 
     async fn expect_sync_status_changed(
@@ -2062,5 +2081,73 @@ mod tests {
         sm.on_update_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
 
         expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_complete_when_not_syncing_or_updating_terminates_big() {
+        // Verify that receiving a join source complete event when the state machine is
+        // not in the Syncing or Updating state terminates the BIG sync.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.big_sync_state = BigSyncState::Idle;
+
+        let mut mock_big_sync = MockBigSync::default();
+        mock_big_sync.expect_terminate().returning(|| Box::pin(async move { Ok(()) }));
+
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            conn_handle_to_bis_index: HashMap::new(),
+            established_conn_handles: HashSet::new(),
+            config: create_dummy_config(),
+        };
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_join_source_complete(big_sync_data).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_failed_when_not_syncing_or_updating_is_ignored() {
+        // Verify that receiving a join source failed event when the state machine is not
+        // in the Syncing or Updating state is ignored.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.big_sync_state = BigSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_join_source_failed().await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_complete_when_not_leaving_is_ignored() {
+        // Verify that receiving a leave source complete event when the state machine is
+        // not in the Leaving state is ignored.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.big_sync_state = BigSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_leave_source_complete().await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
     }
 }
