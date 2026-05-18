@@ -2498,7 +2498,7 @@ impl IBluetoothGatt for BluetoothGatt {
     }
 
     fn read_remote_rssi(&self, client_id: i32, addr: RawAddress) {
-        self.gatt.lock().unwrap().client.read_remote_rssi(client_id, addr);
+        self.gatt.lock().unwrap().le_connection.read_remote_rssi(client_id, addr);
     }
 
     fn configure_mtu(&self, client_id: i32, addr: RawAddress, mtu: i32) {
@@ -2520,7 +2520,7 @@ impl IBluetoothGatt for BluetoothGatt {
         min_ce_len: u16,
         max_ce_len: u16,
     ) {
-        self.gatt.lock().unwrap().client.conn_parameter_update(
+        self.gatt.lock().unwrap().le_connection.conn_parameter_update(
             addr,
             min_interval,
             max_interval,
@@ -2561,7 +2561,7 @@ impl IBluetoothGatt for BluetoothGatt {
             return;
         }
 
-        self.gatt.lock().unwrap().client.set_preferred_phy(
+        self.gatt.lock().unwrap().le_connection.set_preferred_phy(
             addr,
             tx_phy.to_u8().unwrap(),
             rx_phy.to_u8().unwrap(),
@@ -2570,7 +2570,7 @@ impl IBluetoothGatt for BluetoothGatt {
     }
 
     fn client_read_phy(&mut self, client_id: i32, addr: RawAddress) {
-        self.gatt.lock().unwrap().client.read_phy(client_id, addr);
+        self.gatt.lock().unwrap().le_connection.read_phy(client_id, addr);
     }
 
     // GATT Server
@@ -2719,7 +2719,7 @@ impl IBluetoothGatt for BluetoothGatt {
         rx_phy: LePhy,
         phy_options: i32,
     ) {
-        self.gatt.lock().unwrap().server.set_preferred_phy(
+        self.gatt.lock().unwrap().le_connection.set_preferred_phy(
             addr,
             tx_phy.to_u8().unwrap_or_default(),
             rx_phy.to_u8().unwrap_or_default(),
@@ -2728,7 +2728,7 @@ impl IBluetoothGatt for BluetoothGatt {
     }
 
     fn server_read_phy(&self, server_id: i32, addr: RawAddress) {
-        self.gatt.lock().unwrap().server.read_phy(server_id, addr);
+        self.gatt.lock().unwrap().le_connection.read_phy(server_id, addr);
     }
 }
 

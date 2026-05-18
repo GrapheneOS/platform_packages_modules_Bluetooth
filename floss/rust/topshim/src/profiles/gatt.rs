@@ -132,8 +132,6 @@ pub mod ffi {
 
         type GattClientIntf;
 
-        fn GetGattClientProfile(btif: &BtIntf) -> UniquePtr<GattClientIntf>;
-
         fn register_client(
             self: &GattClientIntf,
             uuid: Uuid,
@@ -212,43 +210,7 @@ pub mod ffi {
             bd_addr: RawAddress,
             handle: u16,
         ) -> u32;
-        fn read_remote_rssi(self: &GattClientIntf, client_if: i32, bd_addr: RawAddress) -> u32;
-        fn get_device_type(self: &GattClientIntf, bd_addr: RawAddress) -> i32;
         fn configure_mtu(self: &GattClientIntf, conn_id: i32, mtu: i32) -> u32;
-        #[allow(clippy::too_many_arguments)]
-        fn conn_parameter_update(
-            self: &GattClientIntf,
-            bd_addr: RawAddress,
-            min_interval: i32,
-            max_interval: i32,
-            latency: i32,
-            timeout: i32,
-            min_ce_len: u16,
-            max_ce_len: u16,
-        ) -> u32;
-        fn set_preferred_phy(
-            self: &GattClientIntf,
-            bd_addr: RawAddress,
-            tx_phy: u8,
-            rx_phy: u8,
-            phy_options: u16,
-        ) -> u32;
-        fn read_phy(self: &GattClientIntf, client_if: i32, bt_addr: RawAddress) -> u32;
-        fn subrate_request(
-            self: &GattClientIntf,
-            bd_addr: RawAddress,
-            subrate_min: i32,
-            subrate_max: i32,
-            max_latency: i32,
-            cont_num: i32,
-            timeout: i32,
-        ) -> u32;
-        fn subrate_mode_request(
-            self: &GattClientIntf,
-            client_if: i32,
-            bd_addr: RawAddress,
-            subrate_mode: u8,
-        ) -> u32;
         fn offload_characteristics(
             self: &GattClientIntf,
             conn_id: i32,
@@ -260,8 +222,6 @@ pub mod ffi {
         ) -> u32;
 
         type GattServerIntf;
-
-        fn GetGattServerProfile(btif: &BtIntf) -> UniquePtr<GattServerIntf>;
 
         fn register_server(self: &GattServerIntf, uuid: Uuid, eatt_support: bool) -> u32;
         fn unregister_server(self: &GattServerIntf, server_if: i32) -> u32;
@@ -302,14 +262,6 @@ pub mod ffi {
             status: i32,
             response: BtGattResponse,
         ) -> u32;
-        fn set_preferred_phy(
-            self: &GattServerIntf,
-            bd_addr: RawAddress,
-            tx_phy: u8,
-            rx_phy: u8,
-            phy_options: u16,
-        ) -> u32;
-        fn read_phy(self: &GattServerIntf, server_if: i32, bt_addr: RawAddress) -> u32;
         fn offload_characteristics(
             self: &GattServerIntf,
             conn_id: i32,
@@ -321,6 +273,45 @@ pub mod ffi {
         ) -> u32;
         fn unoffload_characteristics(self: &GattServerIntf, conn_id: i32, session_id: i32) -> u32;
 
+        type LeConnectionIntf;
+
+        fn read_remote_rssi(self: &LeConnectionIntf, app_id: i32, bd_addr: RawAddress) -> u32;
+        fn get_device_type(self: &LeConnectionIntf, bd_addr: RawAddress) -> i32;
+        #[allow(clippy::too_many_arguments)]
+        fn conn_parameter_update(
+            self: &LeConnectionIntf,
+            bd_addr: RawAddress,
+            min_interval: i32,
+            max_interval: i32,
+            latency: i32,
+            timeout: i32,
+            min_ce_len: u16,
+            max_ce_len: u16,
+        ) -> u32;
+        fn set_preferred_phy(
+            self: &LeConnectionIntf,
+            bd_addr: RawAddress,
+            tx_phy: u8,
+            rx_phy: u8,
+            phy_options: u16,
+        ) -> u32;
+        fn read_phy(self: &LeConnectionIntf, app_id: i32, bt_addr: RawAddress) -> u32;
+        fn subrate_request(
+            self: &LeConnectionIntf,
+            bd_addr: RawAddress,
+            subrate_min: i32,
+            subrate_max: i32,
+            max_latency: i32,
+            cont_num: i32,
+            timeout: i32,
+        ) -> u32;
+        fn subrate_mode_request(
+            self: &LeConnectionIntf,
+            app_id: i32,
+            bd_addr: RawAddress,
+            subrate_mode: u8,
+        ) -> u32;
+
         type GattIntf;
 
         fn GetGattProfile(btif: &BtIntf) -> UniquePtr<GattIntf>;
@@ -328,6 +319,9 @@ pub mod ffi {
         fn init(self: &GattIntf) -> u32;
         fn cleanup(self: &GattIntf);
 
+        fn GetGattClientIntf(self: &GattIntf) -> UniquePtr<GattClientIntf>;
+        fn GetGattServerIntf(self: &GattIntf) -> UniquePtr<GattServerIntf>;
+        fn GetLeConnectionIntf(self: &GattIntf) -> UniquePtr<LeConnectionIntf>;
         fn GetBleAdvertiserIntf(self: &GattIntf) -> UniquePtr<BleAdvertiserIntf>;
         fn GetBleScannerIntf(self: &GattIntf) -> UniquePtr<BleScannerIntf>;
     }
@@ -1552,59 +1546,8 @@ impl GattClient {
     }
 
     #[log_args]
-    pub fn read_remote_rssi(&self, client_if: i32, addr: RawAddress) -> BtStatus {
-        self.internal.read_remote_rssi(client_if, addr).into()
-    }
-
-    #[log_args]
-    pub fn get_device_type(&self, addr: RawAddress) -> i32 {
-        self.internal.get_device_type(addr)
-    }
-
-    #[log_args]
     pub fn configure_mtu(&self, conn_id: i32, mtu: i32) -> BtStatus {
         self.internal.configure_mtu(conn_id, mtu).into()
-    }
-
-    #[log_args]
-    #[allow(clippy::too_many_arguments)]
-    pub fn conn_parameter_update(
-        &self,
-        addr: RawAddress,
-        min_interval: i32,
-        max_interval: i32,
-        latency: i32,
-        timeout: i32,
-        min_ce_len: u16,
-        max_ce_len: u16,
-    ) -> BtStatus {
-        self.internal
-            .conn_parameter_update(
-                addr,
-                min_interval,
-                max_interval,
-                latency,
-                timeout,
-                min_ce_len,
-                max_ce_len,
-            )
-            .into()
-    }
-
-    #[log_args]
-    pub fn set_preferred_phy(
-        &self,
-        addr: RawAddress,
-        tx_phy: u8,
-        rx_phy: u8,
-        phy_options: u16,
-    ) -> BtStatus {
-        self.internal.set_preferred_phy(addr, tx_phy, rx_phy, phy_options).into()
-    }
-
-    #[log_args]
-    pub fn read_phy(&mut self, client_if: i32, addr: RawAddress) -> BtStatus {
-        self.internal.read_phy(client_if, addr).into()
     }
 }
 
@@ -1707,6 +1650,47 @@ impl GattServer {
         }
         self.internal.send_response(conn_id, trans_id, status, response).into()
     }
+}
+
+pub struct LeConnection {
+    internal: cxx::UniquePtr<ffi::LeConnectionIntf>,
+}
+
+impl LeConnection {
+    #[log_args]
+    pub fn read_remote_rssi(&self, app_id: i32, addr: RawAddress) -> BtStatus {
+        self.internal.read_remote_rssi(app_id, addr).into()
+    }
+
+    #[log_args]
+    pub fn get_device_type(&self, addr: RawAddress) -> i32 {
+        self.internal.get_device_type(addr)
+    }
+
+    #[log_args]
+    #[allow(clippy::too_many_arguments)]
+    pub fn conn_parameter_update(
+        &self,
+        addr: RawAddress,
+        min_interval: i32,
+        max_interval: i32,
+        latency: i32,
+        timeout: i32,
+        min_ce_len: u16,
+        max_ce_len: u16,
+    ) -> BtStatus {
+        self.internal
+            .conn_parameter_update(
+                addr,
+                min_interval,
+                max_interval,
+                latency,
+                timeout,
+                min_ce_len,
+                max_ce_len,
+            )
+            .into()
+    }
 
     #[log_args]
     pub fn set_preferred_phy(
@@ -1720,8 +1704,8 @@ impl GattServer {
     }
 
     #[log_args]
-    pub fn read_phy(&mut self, server_if: i32, addr: RawAddress) -> BtStatus {
-        self.internal.read_phy(server_if, addr).into()
+    pub fn read_phy(&mut self, app_id: i32, addr: RawAddress) -> BtStatus {
+        self.internal.read_phy(app_id, addr).into()
     }
 }
 
@@ -1730,11 +1714,6 @@ pub struct BleScanner {
 }
 
 impl BleScanner {
-    // TODO(b/383549885) Devise a method to print bound type BleScannerIntf
-    pub(crate) fn new(internal: cxx::UniquePtr<ffi::BleScannerIntf>) -> Self {
-        BleScanner { internal }
-    }
-
     #[log_args]
     pub fn register_scanner(&mut self, app_uuid: Uuid) {
         self.internal.pin_mut().RegisterScanner(app_uuid);
@@ -1919,11 +1898,6 @@ pub struct BleAdvertiser {
 }
 
 impl BleAdvertiser {
-    // TODO(b/383549885) Devise a method to print bound type BleAdvertiserIntf
-    pub(crate) fn new(internal: cxx::UniquePtr<ffi::BleAdvertiserIntf>) -> Self {
-        BleAdvertiser { internal }
-    }
-
     #[log_args]
     pub fn register_advertiser(&mut self) {
         self.internal.pin_mut().RegisterAdvertiser();
@@ -2016,6 +1990,7 @@ pub struct Gatt {
 
     pub client: GattClient,
     pub server: GattServer,
+    pub le_connection: LeConnection,
     pub scanner: BleScanner,
     pub advertiser: BleAdvertiser,
 }
@@ -2024,8 +1999,9 @@ impl Gatt {
     #[log_args]
     pub fn new(intf: &BluetoothInterface) -> Gatt {
         let gatt_intf = ffi::GetGattProfile(intf.as_btif());
-        let gatt_client_intf = ffi::GetGattClientProfile(intf.as_btif());
-        let gatt_server_intf = ffi::GetGattServerProfile(intf.as_btif());
+        let gatt_client_intf = gatt_intf.GetGattClientIntf();
+        let gatt_server_intf = gatt_intf.GetGattServerIntf();
+        let gatt_le_connection_intf = gatt_intf.GetLeConnectionIntf();
         let gatt_scanner_intf = gatt_intf.GetBleScannerIntf();
         let gatt_advertiser_intf = gatt_intf.GetBleAdvertiserIntf();
 
@@ -2034,8 +2010,9 @@ impl Gatt {
             is_init: false,
             client: GattClient { internal: gatt_client_intf },
             server: GattServer { internal: gatt_server_intf },
-            scanner: BleScanner::new(gatt_scanner_intf),
-            advertiser: BleAdvertiser::new(gatt_advertiser_intf),
+            le_connection: LeConnection { internal: gatt_le_connection_intf },
+            scanner: BleScanner { internal: gatt_scanner_intf },
+            advertiser: BleAdvertiser { internal: gatt_advertiser_intf },
         }
     }
 

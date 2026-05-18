@@ -70,8 +70,6 @@ private:
   const btgatt_client_interface_t* client_intf_;
 };
 
-std::unique_ptr<GattClientIntf> GetGattClientProfile(const BtIntf& intf);
-
 class GattServerIntf {
 public:
   GattServerIntf(const btgatt_server_interface_t* server_intf) : server_intf_(server_intf) {}
@@ -98,8 +96,6 @@ public:
 private:
   const btgatt_server_interface_t* server_intf_;
 };
-
-std::unique_ptr<GattServerIntf> GetGattServerProfile(const BtIntf& intf);
 
 class LeConnectionIntf {
 public:
@@ -132,9 +128,11 @@ public:
   tBT_STATUS_LEGACY init() const;
   void cleanup() const;
 
+  std::unique_ptr<GattClientIntf> GetGattClientIntf() const;
+  std::unique_ptr<GattServerIntf> GetGattServerIntf() const;
+  std::unique_ptr<LeConnectionIntf> GetLeConnectionIntf() const;
   std::unique_ptr<BleAdvertiserIntf> GetBleAdvertiserIntf() const;
   std::unique_ptr<BleScannerIntf> GetBleScannerIntf() const;
-  std::unique_ptr<LeConnectionIntf> GetLeConnectionIntf() const;
 
 private:
   const btgatt_interface_t* gatt_intf_;

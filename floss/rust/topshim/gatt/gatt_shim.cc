@@ -30,9 +30,10 @@ namespace rust {
 namespace internal {
 
 // Singleton instance of Gatt Interfaces
+static GattIntf* g_gatt_if;
 static GattClientIntf* g_client_if;
 static GattServerIntf* g_server_if;
-static GattIntf* g_gatt_if;
+static LeConnectionIntf* g_le_connection_if;
 static BleAdvertiserIntf* g_ble_advertiser_if;
 static BleScannerIntf* g_ble_scanner_if;
 
@@ -74,9 +75,6 @@ static void write_descriptor_callback(int conn_id, int status, uint16_t handle, 
 static void execute_write_callback(int conn_id, int status) {
   rusty::gc_execute_write_cb(conn_id, status);
 }
-static void read_remote_rssi_callback(int app_id, const RawAddress& bda, int rssi, int status) {
-  rusty::gc_read_remote_rssi_cb(app_id, bda, rssi, status);
-}
 static void configure_mtu_callback(int conn_id, int status, int mtu) {
   rusty::gc_configure_mtu_cb(conn_id, status, mtu);
 }
@@ -90,17 +88,7 @@ static void get_gatt_db_callback(int conn_id, const btgatt_db_element_t* db, int
 static void services_removed_callback(int conn_id, uint16_t start_handle, uint16_t end_handle) {}
 static void services_added_callback(int conn_id, const btgatt_db_element_t& added,
                                     int added_count) {}
-static void gc_phy_updated_callback(int conn_id, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
-  rusty::gc_phy_updated_cb(conn_id, tx_phy, rx_phy, status);
-}
-static void gc_conn_updated_callback(int conn_id, uint16_t interval, uint16_t latency,
-                                     uint16_t timeout, uint8_t status) {
-  rusty::gc_conn_updated_cb(conn_id, interval, latency, timeout, status);
-}
 static void service_changed_callback(int conn_id) { rusty::gc_service_changed_cb(conn_id); }
-static void gc_subrate_change_callback(int conn_id, uint16_t subrate_factor, uint16_t latency,
-                                       uint16_t cont_num, uint16_t timeout, uint8_t subrate_mode,
-                                       uint8_t status) {}
 static void gc_characteristics_unoffloaded_callback(int conn_id, int session_id, uint8_t status) {}
 
 void ReadPhyCallback(int app_id, RawAddress addr, uint8_t tx_phy, uint8_t rx_phy, uint8_t status) {
@@ -197,6 +185,7 @@ btgatt_server_callbacks_t gatt_server_callbacks = {
         gs_characteristics_unoffloaded_callback,
 };
 
+// LE Connection callbacks
 static void le_conn_read_remote_rssi_callback(int client_if, const RawAddress& bda, int rssi,
                                               int status) {
   rusty::gc_read_remote_rssi_cb(client_if, bda, rssi, status);
@@ -217,8 +206,6 @@ static void le_conn_conn_updated_callback(int conn_id, uint16_t interval, uint16
 static void le_conn_subrate_change_callback(int conn_id, uint16_t subrate_factor, uint16_t latency,
                                             uint16_t cont_num, uint16_t timeout,
                                             uint8_t subrate_mode, uint8_t status) {
-  rusty::gc_subrate_chg_cb(conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
-                           status);
   rusty::gs_subrate_chg_cb(conn_id, subrate_factor, latency, cont_num, timeout, subrate_mode,
                            status);
 }
@@ -340,18 +327,6 @@ tBT_STATUS_LEGACY GattClientIntf::unoffload_characteristics(int conn_id, int ses
   return toLegacyStatus(client_intf_->unoffload_characteristics(conn_id, session_id));
 }
 
-std::unique_ptr<GattClientIntf> GetGattClientProfile(const BtIntf& intf) {
-  if (internal::g_client_if) {
-    std::abort();
-  }
-
-  auto gatt_if = reinterpret_cast<const btgatt_interface_t*>(
-          intf.get_profile_interface(BT_PROFILE_GATT_ID));
-  auto client_if = std::make_unique<GattClientIntf>(gatt_if->client);
-  internal::g_client_if = client_if.get();
-  return client_if;
-}
-
 tBT_STATUS_LEGACY GattServerIntf::register_server(Uuid uuid, bool eatt_support) const {
   return toLegacyStatus(server_intf_->register_server(uuid, "FlossServer", eatt_support));
 }
@@ -403,48 +378,6 @@ tBT_STATUS_LEGACY GattServerIntf::unoffload_characteristics(int conn_id, int ses
   return toLegacyStatus(server_intf_->unoffload_characteristics(conn_id, session_id));
 }
 
-std::unique_ptr<GattServerIntf> GetGattServerProfile(const BtIntf& intf) {
-  if (internal::g_server_if) {
-    std::abort();
-  }
-
-  auto gatt_if = reinterpret_cast<const btgatt_interface_t*>(
-          intf.get_profile_interface(BT_PROFILE_GATT_ID));
-  auto server_if = std::make_unique<GattServerIntf>(gatt_if->server);
-  internal::g_server_if = server_if.get();
-  return server_if;
-}
-
-tBT_STATUS_LEGACY GattIntf::init() const {
-  return toLegacyStatus(gatt_intf_->init(&internal::gatt_callbacks));
-}
-
-void GattIntf::cleanup() const { gatt_intf_->cleanup(); }
-
-std::unique_ptr<BleAdvertiserIntf> GattIntf::GetBleAdvertiserIntf() const {
-  if (internal::g_ble_advertiser_if) {
-    std::abort();
-  }
-
-  auto g_ble_advertiser_if = std::make_unique<BleAdvertiserIntf>(gatt_intf_->advertiser);
-  internal::g_ble_advertiser_if = g_ble_advertiser_if.get();
-  return g_ble_advertiser_if;
-}
-
-std::unique_ptr<BleScannerIntf> GattIntf::GetBleScannerIntf() const {
-  if (internal::g_ble_scanner_if) {
-    std::abort();
-  }
-
-  auto g_ble_scanner_if = std::make_unique<BleScannerIntf>(gatt_intf_->scanner);
-  internal::g_ble_scanner_if = g_ble_scanner_if.get();
-  return g_ble_scanner_if;
-}
-
-std::unique_ptr<LeConnectionIntf> GattIntf::GetLeConnectionIntf() const {
-  return std::make_unique<LeConnectionIntf>(gatt_intf_->le_connection);
-}
-
 tBT_STATUS_LEGACY LeConnectionIntf::read_remote_rssi(int client_if, RawAddress bd_addr) const {
   return toLegacyStatus(le_conn_intf_->read_remote_rssi(client_if, bd_addr));
 }
@@ -481,6 +414,62 @@ tBT_STATUS_LEGACY LeConnectionIntf::subrate_request(RawAddress bd_addr, int subr
 tBT_STATUS_LEGACY LeConnectionIntf::subrate_mode_request(int client_if, RawAddress bd_addr,
                                                          uint8_t subrate_mode) const {
   return toLegacyStatus(le_conn_intf_->subrate_mode_request(client_if, bd_addr, subrate_mode));
+}
+
+tBT_STATUS_LEGACY GattIntf::init() const {
+  return toLegacyStatus(gatt_intf_->init(&internal::gatt_callbacks));
+}
+
+void GattIntf::cleanup() const { gatt_intf_->cleanup(); }
+
+std::unique_ptr<GattClientIntf> GattIntf::GetGattClientIntf() const {
+  if (internal::g_client_if) {
+    std::abort();
+  }
+
+  auto g_client_if = std::make_unique<GattClientIntf>(gatt_intf_->client);
+  internal::g_client_if = g_client_if.get();
+  return g_client_if;
+}
+
+std::unique_ptr<GattServerIntf> GattIntf::GetGattServerIntf() const {
+  if (internal::g_server_if) {
+    std::abort();
+  }
+
+  auto g_server_if = std::make_unique<GattServerIntf>(gatt_intf_->server);
+  internal::g_server_if = g_server_if.get();
+  return g_server_if;
+}
+
+std::unique_ptr<LeConnectionIntf> GattIntf::GetLeConnectionIntf() const {
+  if (internal::g_le_connection_if) {
+    std::abort();
+  }
+
+  auto g_le_connection_if = std::make_unique<LeConnectionIntf>(gatt_intf_->le_connection);
+  internal::g_le_connection_if = g_le_connection_if.get();
+  return g_le_connection_if;
+}
+
+std::unique_ptr<BleAdvertiserIntf> GattIntf::GetBleAdvertiserIntf() const {
+  if (internal::g_ble_advertiser_if) {
+    std::abort();
+  }
+
+  auto g_ble_advertiser_if = std::make_unique<BleAdvertiserIntf>(gatt_intf_->advertiser);
+  internal::g_ble_advertiser_if = g_ble_advertiser_if.get();
+  return g_ble_advertiser_if;
+}
+
+std::unique_ptr<BleScannerIntf> GattIntf::GetBleScannerIntf() const {
+  if (internal::g_ble_scanner_if) {
+    std::abort();
+  }
+
+  auto g_ble_scanner_if = std::make_unique<BleScannerIntf>(gatt_intf_->scanner);
+  internal::g_ble_scanner_if = g_ble_scanner_if.get();
+  return g_ble_scanner_if;
 }
 
 std::unique_ptr<GattIntf> GetGattProfile(const BtIntf& intf) {
