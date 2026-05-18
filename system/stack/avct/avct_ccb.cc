@@ -83,8 +83,8 @@ void avct_ccb_dealloc(tAVCT_CCB* p_ccb) {
   } else {
     // control channel is down, but the browsing channel is still connected
     // so disconnect it now
-    avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_UNBIND_EVT, (tAVCT_LCB_EVT*)&p_ccb);
     p_ccb->p_lcb = nullptr;
+    avct_bcb_event(p_ccb->p_bcb, AVCT_LCB_UL_UNBIND_EVT, (tAVCT_LCB_EVT*)&p_ccb);
   }
 }
 
