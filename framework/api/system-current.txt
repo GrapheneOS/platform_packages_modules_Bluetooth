@@ -839,6 +839,21 @@ package android.bluetooth {
     method @NonNull public android.bluetooth.BluetoothLeBroadcastSettings.Builder setPublicBroadcastMetadata(@Nullable android.bluetooth.BluetoothLeAudioContentMetadata);
   }
 
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public final class BluetoothLeBroadcastSinkSettings {
+    method @Nullable public byte[] getBroadcastCode();
+    method public int getBroadcastId();
+    method public long getSelectedChannels();
+  }
+
+  @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public static final class BluetoothLeBroadcastSinkSettings.Builder {
+    ctor public BluetoothLeBroadcastSinkSettings.Builder();
+    ctor public BluetoothLeBroadcastSinkSettings.Builder(@NonNull android.bluetooth.BluetoothLeBroadcastSinkSettings);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings build();
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setBroadcastCode(@Nullable byte[]);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setBroadcastId(int);
+    method @NonNull public android.bluetooth.BluetoothLeBroadcastSinkSettings.Builder setSelectedChannels(long);
+  }
+
   @FlaggedApi("com.android.bluetooth.flags.leaudio_broadcast_sink_feature") public final class BluetoothLeBroadcastSinkSyncStatus {
     method public int getBigSyncState();
     method public int getBroadcastId();
