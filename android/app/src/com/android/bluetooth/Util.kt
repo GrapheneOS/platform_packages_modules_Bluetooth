@@ -159,8 +159,8 @@ object Util {
     @JvmStatic
     fun addressTypeToString(addressType: Int) =
         when (addressType) {
-            BluetoothDevice.ADDRESS_TYPE_PUBLIC -> "Public "
-            BluetoothDevice.ADDRESS_TYPE_RANDOM -> "Random "
+            BluetoothDevice.ADDRESS_TYPE_PUBLIC -> "Public"
+            BluetoothDevice.ADDRESS_TYPE_RANDOM -> "Random"
             else -> "Unknown"
         }
 
