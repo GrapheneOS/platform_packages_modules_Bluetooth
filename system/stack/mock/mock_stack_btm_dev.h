@@ -39,6 +39,13 @@ struct btm_get_dev {
 };
 extern struct btm_get_dev btm_get_dev;
 
+struct btm_find_or_alloc_dev {
+  std::function<BtmDevice*(const RawAddress& bd_addr)> body{
+          [](const RawAddress&) { return nullptr; }};
+  BtmDevice* operator()(const RawAddress& bd_addr) { return body(bd_addr); }
+};
+extern struct btm_find_or_alloc_dev btm_find_or_alloc_dev;
+
 struct BTM_Sec_AddressKnown {
   std::function<bool(const RawAddress& address)> body{
           [](const RawAddress& /* address */) { return false; }};

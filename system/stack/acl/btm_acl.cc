@@ -762,7 +762,9 @@ static void maybe_chain_more_commands_after_read_remote_version_complete(uint8_t
   switch (p_acl_cb->link_spec.transport) {
     case BT_TRANSPORT_LE:
       l2cble_notify_le_connection(p_acl_cb->link_spec.addrt.bda);
-      l2cble_use_preferred_conn_params(p_acl_cb->link_spec.addrt.bda);
+      if (!com_android_bluetooth_flags_fix_ppcp_behavior()) {
+        l2cble_use_preferred_conn_params(p_acl_cb->link_spec.addrt.bda);
+      }
       bta_gattc_continue_discovery_if_needed(p_acl_cb->link_spec.addrt.bda, p_acl_cb->Handle());
       break;
     case BT_TRANSPORT_BR_EDR:

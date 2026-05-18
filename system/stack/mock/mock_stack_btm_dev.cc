@@ -37,6 +37,7 @@ namespace stack_btm_dev {
 
 struct btm_find_dev btm_find_dev;
 struct btm_get_dev btm_get_dev;
+struct btm_find_or_alloc_dev btm_find_or_alloc_dev;
 struct BTM_Sec_AddressKnown BTM_Sec_AddressKnown;
 
 struct maybe_resolve_address maybe_resolve_address;
@@ -60,9 +61,9 @@ const BtmDevice* btm_find_dev_by_handle(uint16_t /* handle */) {
   inc_func_call_count(__func__);
   return nullptr;
 }
-BtmDevice* btm_find_or_alloc_dev(const RawAddress& /* bd_addr */) {
+BtmDevice* btm_find_or_alloc_dev(const RawAddress& bd_addr) {
   inc_func_call_count(__func__);
-  return nullptr;
+  return test::mock::stack_btm_dev::btm_find_or_alloc_dev(bd_addr);
 }
 BtmDevice* btm_sec_alloc_dev(const RawAddress& /* bd_addr */) {
   inc_func_call_count(__func__);
