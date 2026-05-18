@@ -303,7 +303,7 @@ class PeriodicScanManager {
         }
     }
 
-    fun transferSync(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) = enforceThread {
+    fun transferSync(device: BluetoothDevice, serviceData: Int, syncHandle: Int) = enforceThread {
         Log.d(TAG, "transferSync()")
         val entry = findSync(syncHandle)
         if (entry == null) {
@@ -311,12 +311,12 @@ class PeriodicScanManager {
             return@enforceThread
         }
         // check for duplicate transfers
-        syncTransfers[entry.key] = SyncTransferInfo(bda.address, entry.value.callback)
-        legacyNativeInterface.syncTransfer(bda, serviceData, syncHandle)
+        syncTransfers[entry.key] = SyncTransferInfo(device.address, entry.value.callback)
+        legacyNativeInterface.syncTransfer(device, serviceData, syncHandle)
     }
 
     fun transferSetInfo(
-        bda: BluetoothDevice,
+        device: BluetoothDevice,
         serviceData: Int,
         advHandle: Int,
         callback: IPeriodicAdvertisingCallback,
@@ -328,13 +328,13 @@ class PeriodicScanManager {
         } catch (e: RemoteException) {
             throw IllegalArgumentException("Can't link to periodic scanner death")
         }
-        val addr = bda.address
+        val addr = device.address
         synchronized(syncTransfers) {
             // Remove previous pending transfer for the same address to avoid ambiguity.
             syncTransfers.entries.removeIf { e -> addr == e.value.address }
-            syncTransfers[binder] = SyncTransferInfo(bda.address, callback)
+            syncTransfers[binder] = SyncTransferInfo(device.address, callback)
         }
-        legacyNativeInterface.transferSetInfo(bda, serviceData, advHandle)
+        legacyNativeInterface.transferSetInfo(device, serviceData, advHandle)
     }
 
     private fun findSyncTransfer(address: String): Map.Entry<IBinder, SyncTransferInfo>? {

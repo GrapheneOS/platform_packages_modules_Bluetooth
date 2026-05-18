@@ -39,11 +39,11 @@ class PeriodicScanNativeInterface(nativeCallback: PeriodicScanNativeCallback) :
 
     fun cancelSync(sid: Int, address: String) = cancelSyncNative(sid, address)
 
-    fun syncTransfer(bda: BluetoothDevice, serviceData: Int, syncHandle: Int) =
-        syncTransferNative(PA_SOURCE_REMOTE, bda.address, serviceData, syncHandle)
+    fun syncTransfer(device: BluetoothDevice, serviceData: Int, syncHandle: Int) =
+        syncTransferNative(PA_SOURCE_REMOTE, device.address, serviceData, syncHandle)
 
-    fun transferSetInfo(bda: BluetoothDevice, serviceData: Int, advHandle: Int) =
-        transferSetInfoNative(PA_SOURCE_LOCAL, bda.address, serviceData, advHandle)
+    fun transferSetInfo(device: BluetoothDevice, serviceData: Int, advHandle: Int) =
+        transferSetInfoNative(PA_SOURCE_LOCAL, device.address, serviceData, advHandle)
 
     private external fun initializeNative()
 
