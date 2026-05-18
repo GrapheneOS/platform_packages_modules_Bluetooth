@@ -20,6 +20,7 @@ import static com.android.bluetooth.TestUtils.getTestDevice;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -76,7 +77,7 @@ public class BluetoothConnectionTest {
         doReturn(Call.State.ACTIVE).when(mCall).getState();
         doReturn(TEST_NUMBER).when(mCall).getUri();
         doReturn(null).when(mCall).getParent();
-        doReturn(true).when(mCall).supportsFeature(Call.Feature.IN_BAND_RING);
+        doReturn(true).when(mCall).supportsFeature(any(Call.Feature.class));
         doReturn(Call.AudioRoute.NONE).when(mCall).getAudioRoute();
 
         UUID uuid2 = UUID.randomUUID();
@@ -86,7 +87,7 @@ public class BluetoothConnectionTest {
         doReturn(Call.State.ACTIVE).when(mCall2).getState();
         doReturn(TEST_NUMBER_2).when(mCall2).getUri();
         doReturn(null).when(mCall2).getParent();
-        doReturn(true).when(mCall2).supportsFeature(Call.Feature.IN_BAND_RING);
+        doReturn(true).when(mCall2).supportsFeature(any(Call.Feature.class));
         doReturn(Call.AudioRoute.NONE).when(mCall2).getAudioRoute();
     }
 
@@ -171,11 +172,46 @@ public class BluetoothConnectionTest {
         doReturn(Call.State.HELD).when(update).getState(); // State changes
         doReturn(TEST_NUMBER).when(update).getUri();
         doReturn(null).when(update).getParent();
-        doReturn(true).when(update).supportsFeature(Call.Feature.IN_BAND_RING);
-
+        doReturn(true).when(update).supportsFeature(any(Call.Feature.class));
         mBluetoothConnection.updateCall(update);
 
         assertThat(mBluetoothConnection.getCall()).isEqualTo(update);
+    }
+
+    @Test
+    public void handleCallChanged_featuresUpdated() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
+
+        assertThat(mBluetoothConnection.getConnectionCapabilities())
+                .isEqualTo(
+                        Connection.CAPABILITY_SUPPORT_HOLD
+                                | Connection.CAPABILITY_MUTE
+                                | Connection.CAPABILITY_SEPARATE_FROM_CONFERENCE
+                                | Connection.CAPABILITY_DISCONNECT_FROM_CONFERENCE
+                                | Connection.CAPABILITY_HOLD);
+
+        doReturn(false).when(mCall).supportsFeature(Call.Feature.MUTE);
+
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertThat(mBluetoothConnection.getConnectionCapabilities())
+                .isEqualTo(
+                        Connection.CAPABILITY_SUPPORT_HOLD
+                                | Connection.CAPABILITY_SEPARATE_FROM_CONFERENCE
+                                | Connection.CAPABILITY_DISCONNECT_FROM_CONFERENCE
+                                | Connection.CAPABILITY_HOLD);
+
+        doReturn(false).when(mCall).supportsFeature(Call.Feature.HOLD);
+
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertThat(mBluetoothConnection.getConnectionCapabilities())
+                .isEqualTo(
+                        Connection.CAPABILITY_SUPPORT_HOLD
+                                | Connection.CAPABILITY_SEPARATE_FROM_CONFERENCE
+                                | Connection.CAPABILITY_DISCONNECT_FROM_CONFERENCE);
     }
 
     @Test

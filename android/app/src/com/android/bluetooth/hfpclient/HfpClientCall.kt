@@ -80,12 +80,18 @@ class HfpClientCall(
                     HeadsetClientHalConstants.CALL_STATE_WAITING -> Call.State.WAITING
                     else -> Call.State.TERMINATED
                 }
+            setFeature(Call.Feature.HOLD, state == Call.State.ACTIVE || state == Call.State.HELD)
         }
 
     init {
         hfpState = hfpStateIn
         uri = number
         setFeature(Call.Feature.IN_BAND_RING, isInBandRing)
+        setFeature(Call.Feature.MUTE, false)
+        setFeature(Call.Feature.SEPARATE_FROM_CONFERENCE, true)
+        setFeature(Call.Feature.DISCONNECT_FROM_CONFERENCE, true)
+        setFeature(Call.Feature.SUPPORTS_HOLD, true)
+        setFeature(Call.Feature.HOLD, state == Call.State.ACTIVE || state == Call.State.HELD)
     }
 
     // ---------------------------------------------------------------------------------------------

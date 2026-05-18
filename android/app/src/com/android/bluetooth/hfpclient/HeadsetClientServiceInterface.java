@@ -16,9 +16,7 @@
 
 package com.android.bluetooth.hfpclient;
 
-import android.annotation.Nullable;
 import android.bluetooth.BluetoothDevice;
-import android.os.Bundle;
 import android.util.Log;
 
 import com.android.bluetooth.btservice.AdapterService;
@@ -29,7 +27,6 @@ import com.android.bluetooth.call_audio.sink.DirectCall;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -63,14 +60,6 @@ public class HeadsetClientServiceInterface {
         var uuid1 = call1 != null ? call1.getUuid() : null;
         var uuid2 = call2 != null ? call2.getUuid() : null;
         return withHeadsetClient(hC -> hC.conference(device, uuid1, uuid2), false);
-    }
-
-    public @Nullable Set<Integer> getCurrentAgFeatures(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.getCurrentAgFeatures(device), null);
-    }
-
-    public Bundle getCurrentAgEvents(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.getCurrentAgEvents(device), null);
     }
 
     public List<BluetoothDevice> getConnectedDevices() {

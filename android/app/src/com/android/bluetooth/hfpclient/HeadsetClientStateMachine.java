@@ -2513,13 +2513,16 @@ public class HeadsetClientStateMachine extends StateMachine {
         // Update calls and conference with the new audio state. "Connected" means the audio is
         // pulled local to us. Otherwise, the audio is non-existent or on the remote side.
         Call.AudioRoute route = audioStateToRoute(newState);
+        boolean muteCurrentlySupported = (route == Call.AudioRoute.LOCAL);
         for (HfpClientCall call : mCalls.values()) {
             call.setAudioRoute(route);
+            call.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
             HfpClientConnectionService.onCallChanged(mDevice, call);
         }
 
         if (mConference != null) {
             mConference.setAudioRoute(route);
+            mConference.setFeature(Call.Feature.MUTE, muteCurrentlySupported);
             HfpClientConnectionService.onConferenceCallChanged(mDevice, mConference);
         }
     }

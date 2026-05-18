@@ -41,7 +41,6 @@ import org.mockito.Mock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /** Test cases for {@link HeadsetClientServiceInterface}. */
@@ -126,25 +125,6 @@ public class HeadsetClientServiceInterfaceTest {
         assertThat(mServiceInterface.conference(mDevice, mTestCall, mTestCall2)).isTrue();
         doReturn(false).when(mHeadsetClientService).conference(mDevice, uuid1, uuid2);
         assertThat(mServiceInterface.conference(mDevice, mTestCall, mTestCall2)).isFalse();
-    }
-
-    @Test
-    public void testGetCurrentAgFeatures() {
-        Set<Integer> features = Set.of(HeadsetClientHalConstants.PEER_FEAT_3WAY);
-        assertThat(mServiceInterface.getCurrentAgFeatures(mDevice)).isNull();
-        makeHeadsetClientServiceAvailable();
-
-        doReturn(features).when(mHeadsetClientService).getCurrentAgFeatures(mDevice);
-        assertThat(mServiceInterface.getCurrentAgFeatures(mDevice)).isEqualTo(features);
-    }
-
-    @Test
-    public void testGetCurrentAgEvents() {
-        assertThat(mServiceInterface.getCurrentAgEvents(mDevice)).isNull();
-        makeHeadsetClientServiceAvailable();
-
-        doReturn(TEST_BUNDLE).when(mHeadsetClientService).getCurrentAgEvents(mDevice);
-        assertThat(mServiceInterface.getCurrentAgEvents(mDevice)).isEqualTo(TEST_BUNDLE);
     }
 
     @Test

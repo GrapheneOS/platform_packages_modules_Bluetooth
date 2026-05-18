@@ -136,20 +136,38 @@ class BluetoothConnection extends Connection {
             default -> error("handleCallChanged(): Unexpected state, state=" + state);
         }
 
-        // Hold state is a function of the call state, so check the capabilities each time we update
-        // the state
-        setConnectionCapabilities(
-                CAPABILITY_SUPPORT_HOLD
-                        | CAPABILITY_MUTE
-                        | CAPABILITY_SEPARATE_FROM_CONFERENCE
-                        | CAPABILITY_DISCONNECT_FROM_CONFERENCE
-                        | (getState() == STATE_ACTIVE || getState() == STATE_HOLDING
-                                ? CAPABILITY_HOLD
-                                : 0));
+        // Update call/connection capabilities
+        updateConnectionCapabilities();
 
         setAudioState(route);
 
         mPreviousCallState = state;
+    }
+
+    private synchronized void updateConnectionCapabilities() {
+        int capabilities = 0;
+        if (mCurrentCall == null) {
+            setConnectionCapabilities(capabilities);
+            return;
+        }
+
+        if (mCurrentCall.supportsFeature(Call.Feature.SEPARATE_FROM_CONFERENCE)) {
+            capabilities |= CAPABILITY_SEPARATE_FROM_CONFERENCE;
+        }
+        if (mCurrentCall.supportsFeature(Call.Feature.DISCONNECT_FROM_CONFERENCE)) {
+            capabilities |= CAPABILITY_DISCONNECT_FROM_CONFERENCE;
+        }
+        if (mCurrentCall.supportsFeature(Call.Feature.MUTE)) {
+            capabilities |= CAPABILITY_MUTE;
+        }
+        if (mCurrentCall.supportsFeature(Call.Feature.SUPPORTS_HOLD)) {
+            capabilities |= CAPABILITY_SUPPORT_HOLD;
+        }
+        if (mCurrentCall.supportsFeature(Call.Feature.HOLD)) {
+            capabilities |= CAPABILITY_HOLD;
+        }
+
+        setConnectionCapabilities(capabilities);
     }
 
     synchronized void close(int cause) {

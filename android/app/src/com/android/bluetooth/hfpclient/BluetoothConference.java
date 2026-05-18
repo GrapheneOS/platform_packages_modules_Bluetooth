@@ -67,13 +67,32 @@ class BluetoothConference extends Conference {
             default -> error("onConferenceUpdated(): Unexpected state, state=" + state);
         }
 
-        boolean manage = mConferenceCall.supportsFeature(Call.Feature.MANAGE_CONFERENCE);
-        setConnectionCapabilities(
-                Connection.CAPABILITY_SUPPORT_HOLD
-                        | Connection.CAPABILITY_HOLD
-                        | (manage ? Connection.CAPABILITY_MANAGE_CONFERENCE : 0));
+        updateConnectionCapabilities();
 
         setAudioState(route);
+    }
+
+    private synchronized void updateConnectionCapabilities() {
+        int capabilities = 0;
+        if (mConferenceCall == null) {
+            setConnectionCapabilities(capabilities);
+            return;
+        }
+
+        if (mConferenceCall.supportsFeature(Call.Feature.MANAGE_CONFERENCE)) {
+            capabilities |= Connection.CAPABILITY_MANAGE_CONFERENCE;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.MUTE)) {
+            capabilities |= Connection.CAPABILITY_MUTE;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.SUPPORTS_HOLD)) {
+            capabilities |= Connection.CAPABILITY_SUPPORT_HOLD;
+        }
+        if (mConferenceCall.supportsFeature(Call.Feature.HOLD)) {
+            capabilities |= Connection.CAPABILITY_HOLD;
+        }
+
+        setConnectionCapabilities(capabilities);
     }
 
     public BluetoothDevice getDevice() {
