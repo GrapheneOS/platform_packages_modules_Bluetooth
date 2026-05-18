@@ -18,3 +18,13 @@ flag {
     }
 }
 
+flag {
+    name: "system_server_skip_role_permission_listener"
+    namespace: "com_android_bt"
+    description: "Since the permission are module protected and not role protected, we don't need to wait on the role being granted"
+    bug: "514442621"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+

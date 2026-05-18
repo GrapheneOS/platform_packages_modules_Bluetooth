@@ -1374,7 +1374,7 @@ public class BluetoothManagerService {
         // Enable without persisting the setting as it doesn't change when Bluetooth restarts
         mEnable = true;
         mActiveLogs.add(ENABLE_DISABLE_REASON_RESTARTED, true);
-        handleEnable();
+        bindToAdapterService();
     }
 
     private void prepareUserSwitch(UserHandle nextUser) {
@@ -1471,7 +1471,50 @@ public class BluetoothManagerService {
         return true;
     }
 
-    private void handleEnable() {
+    private void bindToAdapterService() {
+        if (!Flags.systemServerSkipRolePermissionListener()) {
+            old_handleEnable();
+            return;
+        }
+        requireNonNull(mUser, "There is no user to start for");
+
+        if (mAdapter != null) {
+            Log.w(TAG, "bindToAdapterService: Adapter already created");
+            return;
+        } else if (isBinding()) {
+            Log.w(TAG, "bindToAdapterService: Binding in progress");
+            return;
+        }
+
+        bluetoothStateChangeHandler(State.OFF, State.BLE_TURNING_ON);
+
+        int bindFlags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
+        var intent =
+                new Intent(IAdapter.class.getName())
+                        .putExtra(EXTRA_LOCAL_NAME, mName)
+                        .putExtra(EXTRA_LOCAL_HCI_INSTANCE_NAME, mHciInstanceName)
+                        .setComponent(mBluetoothComponent.getComponentName());
+
+        Log.d(TAG, "bindToAdapterService: Start binding with intent=" + intent);
+        mLastBindingTime = Instant.now();
+        if (!mContext.bindServiceAsUser(intent, mConnection, bindFlags, mUser)) {
+            Log.e(TAG, "bindToAdapterService: Fail to bind intent=" + intent);
+            mContext.unbindService(mConnection);
+            bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
+            mBleAppManager.clearBleApps();
+            mActiveLogs.add(ENABLE_DISABLE_REASON_START_ERROR, false);
+            return;
+        }
+
+        // Leave more time to bind to Bluetooth if the boot is not completed
+        var delay = mIsBootCompleted ? TIMEOUT_BIND : TIMEOUT_BIND.multipliedBy(20);
+        sendMessageDelayed(MESSAGE_TIMEOUT_BIND, delay);
+    }
+
+    private void old_handleEnable() {
+        if (Flags.systemServerSkipRolePermissionListener()) {
+            throw new IllegalStateException("Invalid when flag is enabled");
+        }
         if (mAdapter != null) {
             Log.w(TAG, "handleEnable: Adapter already created");
             return;
@@ -1482,10 +1525,14 @@ public class BluetoothManagerService {
 
         bluetoothStateChangeHandler(State.OFF, State.BLE_TURNING_ON);
         mLastBindingTime = Instant.now(); // Lie to prevent crash in dump
-        RolePermissionListener.registerForUser(mLooper, mUserContext, mUser, this::onRoleGranted);
+        RolePermissionListener.registerForUser(
+                mLooper, mUserContext, mUser, this::old_onRoleGranted);
     }
 
-    private Unit onRoleGranted() {
+    private Unit old_onRoleGranted() {
+        if (Flags.systemServerSkipRolePermissionListener()) {
+            throw new IllegalStateException("Invalid when flag is enabled");
+        }
         if (!(mEnableExternal || mBleAppManager.isBleAppPresent())) {
             Log.w(TAG, "onRoleGranted: external=" + mEnableExternal + " ble=" + mBleAppManager);
             bluetoothStateChangeHandler(State.BLE_TURNING_ON, State.OFF);
@@ -1494,12 +1541,15 @@ public class BluetoothManagerService {
         } else if (isBinding()) {
             Log.w(TAG, "onRoleGranted: Binding in progress");
         } else {
-            bindToAdapter();
+            old_bindToAdapter();
         }
         return Unit.INSTANCE;
     }
 
-    private void bindToAdapter() {
+    private void old_bindToAdapter() {
+        if (Flags.systemServerSkipRolePermissionListener()) {
+            throw new IllegalStateException("Invalid when flag is enabled");
+        }
         requireNonNull(mUser, "There is no user to start for");
         int flags = Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT;
         Intent intent = new Intent(IAdapter.class.getName());
@@ -1817,7 +1867,7 @@ public class BluetoothManagerService {
             return;
         }
 
-        handleEnable();
+        bindToAdapterService();
     }
 
     private void addCrashLog() {
