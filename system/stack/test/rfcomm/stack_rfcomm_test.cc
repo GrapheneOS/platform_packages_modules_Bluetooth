@@ -330,7 +330,7 @@ TEST_F(StackRfcommTest, collide_then_establish_outgoing_conn) {
 
   log::verbose("Step 3");
   // outgoing request may be accepted
-  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::L2CAP_CONN_OK);
+  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::OK);
   tL2CAP_CFG_INFO local_cfg_req = {.mtu_present = true, .mtu = test_mtu};
   log::verbose("Step 4");
   l2cap_appl_info_.pL2CA_ConfigInd_Cb(outgoing_lcid, &local_cfg_req);
@@ -387,8 +387,7 @@ TEST_F(StackRfcommTest, collide_then_err_outgoing_conn) {
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_WAIT_SABME);
 
   log::verbose("Step 3");
-  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid,
-                                  static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR));
+  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
   log::verbose("Step 4");
   ASSERT_EQ(p_mcb->collision_outgoing_lcid, 0);
 }
@@ -456,8 +455,7 @@ TEST_F(StackRfcommTest, collide_then_err_outgoing_after_timeout) {
   EXPECT_CALL(rfcomm_callback_,
               PortManagementCallback(tPORT_RESULT::PORT_START_FAILED, client_handle, 1));
   log::verbose("Step 5");
-  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid,
-                                  static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_OTHER_ERROR));
+  l2cap_appl_info_.pL2CA_Error_Cb(outgoing_lcid, static_cast<uint16_t>(tL2CAP_CONN::OTHER_ERROR));
   log::verbose("Step 6");
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_IDLE);
 }
@@ -489,7 +487,7 @@ TEST_F(StackRfcommTest, collide_then_close_outgoing_after_timeout) {
 
   log::verbose("Step 3");
   // outgoing request may be accepted
-  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::L2CAP_CONN_OK);
+  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::OK);
   tL2CAP_CFG_INFO local_cfg_req = {.mtu_present = true, .mtu = test_mtu};
   log::verbose("Step 4");
   l2cap_appl_info_.pL2CA_ConfigInd_Cb(outgoing_lcid, &local_cfg_req);
@@ -554,7 +552,7 @@ TEST_F(StackRfcommTest, collide_local_wins) {
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_WAIT_CONN_CNF);
 
   // Verify that the outgoing connection can successfully complete.
-  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::L2CAP_CONN_OK);
+  l2cap_appl_info_.pL2CA_ConnectCfm_Cb(outgoing_lcid, tL2CAP_CONN::OK);
   ASSERT_EQ(p_mcb->state, RFC_MX_STATE_CONFIGURE);
 
   tL2CAP_CFG_INFO local_cfg_req = {.mtu_present = true, .mtu = test_mtu};
@@ -655,8 +653,8 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_PartialRead) {
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING_SIZE))
           .WillOnce([](uint8_t /* handle */, uint8_t* p_buf, uint16_t /* len */, int /* type */) {
             int* p_size = (int*)p_buf;
-            *p_size = 100; // Say we have 100 bytes available
-            return 1; // Success
+            *p_size = 100;  // Say we have 100 bytes available
+            return 1;       // Success
           });
 
   // 2. Mock OUTGOING call
@@ -676,7 +674,7 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_PartialRead) {
   status = PORT_WriteDataCO(client_handle, &written_len);
 
   ASSERT_EQ(status, PORT_SUCCESS);
-  ASSERT_EQ(written_len, 10); // Since we only returned 10 in the first call and 0 in the second!
+  ASSERT_EQ(written_len, 10);  // Since we only returned 10 in the first call and 0 in the second!
 
   // Clean up
   mock_co_callback = nullptr;
@@ -701,7 +699,7 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_AppendToLastBuffer) {
           .WillOnce([](uint8_t /* handle */, uint8_t* p_buf, uint16_t /* len */, int /* type */) {
             int* p_size = (int*)p_buf;
             *p_size = 10;
-            return 1; // Success
+            return 1;  // Success
           });
 
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING))
@@ -721,7 +719,7 @@ TEST_F(StackRfcommTest, test_PORT_WriteDataCO_AppendToLastBuffer) {
           .WillOnce([](uint8_t /* handle */, uint8_t* p_buf, uint16_t /* len */, int /* type */) {
             int* p_size = (int*)p_buf;
             *p_size = 20;
-            return 1; // Success
+            return 1;  // Success
           });
 
   EXPECT_CALL(local_mock, Callback(client_handle, _, _, DATA_CO_CALLBACK_TYPE_OUTGOING))

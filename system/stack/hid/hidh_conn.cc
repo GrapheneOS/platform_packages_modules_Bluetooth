@@ -367,7 +367,7 @@ static void hidh_on_l2cap_error(uint16_t l2cap_cid, uint16_t result) {
 
   hidh_conn_disconnect(dhandle);
 
-  if (result != static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_CFG_FAILED_NO_REASON)) {
+  if (result != static_cast<uint16_t>(tL2CAP_CONN::CFG_FAILED_NO_REASON)) {
 #if (HID_HOST_MAX_CONN_RETRY > 0)
     if (hh_cb.devices[dhandle].conn_tries <= HID_HOST_MAX_CONN_RETRY &&
         (result == HCI_ERR_CONNECTION_TOUT || result == HCI_ERR_UNSPECIFIED ||
@@ -415,7 +415,7 @@ static void hidh_l2cif_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
     return;
   }
 
-  if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result != tL2CAP_CONN::OK) {
     // TODO: We need to provide the real HCI status if we want to retry.
     log::warn("invoked with non OK status, CID 0x{:x}", l2cap_cid);
     return;

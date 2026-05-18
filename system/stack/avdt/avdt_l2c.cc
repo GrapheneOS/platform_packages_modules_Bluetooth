@@ -104,7 +104,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
     if (p_ccb == NULL) {
       /* no ccb available, reject L2CAP connection */
       log::warn("no ccb available, reject imcoming L2CAP connection for {}", bd_addr);
-      result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+      result = tL2CAP_CONN::NO_RESOURCES;
     } else {
       /* allocate and set up entry; first channel is always signaling */
       p_tbl = avdt_ad_tc_tbl_alloc(p_ccb);
@@ -145,7 +145,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
           /* still no ccb available after aborting the outgoing connection,
            * reject the incoming L2CAP connection. */
           log::warn("still no ccb available, reject imcoming L2CAP connection for {}", bd_addr);
-          result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+          result = tL2CAP_CONN::NO_RESOURCES;
         } else {
           p_tbl = avdt_ad_tc_tbl_alloc(p_ccb);
           avdt_ad_init_tc(p_ccb, p_tbl, lcid);
@@ -153,7 +153,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
         }
       } else {
         /* reject their connection */
-        result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+        result = tL2CAP_CONN::NO_RESOURCES;
       }
     } else {
       /* This must be a traffic channel; are we accepting a traffic channel
@@ -163,7 +163,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
       if (p_tbl != NULL) {
         log::verbose("lcid: 0x{:04x} AVDT_CHAN_MEDIA", lcid);
         /* yes; proceed with connection */
-        result = tL2CAP_CONN::L2CAP_CONN_OK;
+        result = tL2CAP_CONN::OK;
       } else {
         /* this must be a reporting channel; are we accepting a reporting
          * channel for this ccb?
@@ -172,10 +172,10 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
         if (p_tbl != NULL) {
           log::verbose("lcid: 0x{:04x} AVDT_CHAN_REPORT", lcid);
           /* yes; proceed with connection */
-          result = tL2CAP_CONN::L2CAP_CONN_OK;
+          result = tL2CAP_CONN::OK;
         } else {
           /* else we're not listening for traffic channel; reject */
-          result = tL2CAP_CONN::L2CAP_CONN_NO_PSM;
+          result = tL2CAP_CONN::NO_PSM;
         }
       }
     }
@@ -185,7 +185,7 @@ static void avdt_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
           bd_addr, bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_REQUEST_RECEIVED, result);
 
   /* If we reject the connection, send DisconnectReq */
-  if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result != tL2CAP_CONN::OK) {
     log::warn("lcid: 0x{:04x}, result: {}", lcid, l2cap_result_code_text(result));
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
       log::warn("Unable to disconnect L2CAP lcid: 0x{:04x}", lcid);
@@ -258,7 +258,7 @@ static void avdt_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
     return;
   }
 
-  if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result != tL2CAP_CONN::OK) {
     log::warn("lcid: 0x{:04x}, result: {}", lcid, l2cap_result_code_text(result));
     return;
   }
@@ -375,7 +375,7 @@ static void avdt_l2c_disconnect_ind_cback(uint16_t lcid, bool ack_needed) {
     bluetooth::metrics::LogAvdtpL2capEvent(
             p_ccb->peer_addr,
             bluetooth::metrics::EventType::AVDTP_L2CAP_DISCONNECTION_REQUEST_RECEIVED,
-            tL2CAP_CONN::L2CAP_CONN_OK);
+            tL2CAP_CONN::OK);
   }
 
   avdt_ad_tc_close_ind(p_tbl);
@@ -458,5 +458,5 @@ static void avdt_ad_init_tc(AvdtpCcb* p_ccb, AvdtpTransportChannel* p_tbl, uint1
   avdtp_cb.ad.rt_tbl[avdt_ccb_to_idx(p_ccb)][p_tbl->tcid].lcid = p_tbl->lcid;
   bluetooth::metrics::LogAvdtpL2capEvent(
           p_ccb->peer_addr, bluetooth::metrics::EventType::AVDTP_L2CAP_CONNECTION_REQUEST_RECEIVED,
-          tL2CAP_CONN::L2CAP_CONN_OK);
+          tL2CAP_CONN::OK);
 }

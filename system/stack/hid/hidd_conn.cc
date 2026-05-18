@@ -269,7 +269,7 @@ static void hidd_l2cif_connect_cfm(uint16_t cid, tL2CAP_CONN result) {
     return;
   }
 
-  if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result != tL2CAP_CONN::OK) {
     log::warn("invoked with non OK status, cid {:04x}", cid);
     return;
   }

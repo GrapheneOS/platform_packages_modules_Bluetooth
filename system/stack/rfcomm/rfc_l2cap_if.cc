@@ -167,7 +167,7 @@ void RFCOMM_ConnectCnf(uint16_t lcid, tL2CAP_CONN result) {
       if (mcb == nullptr || mcb->collision_outgoing_lcid != lcid) {
         continue;
       }
-      if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+      if (result != tL2CAP_CONN::OK) {
         /* We cached the corresponding lcid but its connection failed. */
         /* We can remove from cache */
         bluetooth::metrics::LogRfcommMxEvent(mcb->bd_addr,
@@ -248,7 +248,7 @@ void RFCOMM_ConfigCnf(uint16_t lcid, uint16_t /* initiator */, tL2CAP_CFG_INFO* 
     log::error("RFCOMM_ConfigCnf no MCB LCID:0x{:x}", lcid);
     return;
   }
-  uintptr_t result_as_ptr = static_cast<unsigned>(tL2CAP_CONN::L2CAP_CONN_OK);
+  uintptr_t result_as_ptr = static_cast<unsigned>(tL2CAP_CONN::OK);
   rfc_mx_sm_execute(p_mcb, RFC_MX_EVENT_CONF_CNF, (void*)result_as_ptr);
 }
 

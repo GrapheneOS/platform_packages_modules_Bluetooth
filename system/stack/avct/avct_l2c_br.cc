@@ -104,7 +104,7 @@ static bool avct_l2c_br_is_passive(tAVCT_BCB* p_bcb) {
  ******************************************************************************/
 void avct_l2c_br_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t /* psm */,
                                    uint8_t /* id */) {
-  tL2CAP_CONN result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+  tL2CAP_CONN result = tL2CAP_CONN::NO_RESOURCES;
   tAVCT_BCB* p_bcb{nullptr};
 
   tAVCT_LCB* p_lcb = avct_lcb_by_bd(bd_addr);
@@ -119,22 +119,22 @@ void avct_l2c_br_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uin
        * - accept connection */
       p_bcb->allocated = p_lcb->allocated; /* copy the index from lcb */
 
-      result = tL2CAP_CONN::L2CAP_CONN_OK;
+      result = tL2CAP_CONN::OK;
     } else {
       if (!avct_l2c_br_is_passive(p_bcb) || (p_bcb->ch_state == AVCT_CH_OPEN)) {
         /* this BCB included CT role - reject */
-        result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+        result = tL2CAP_CONN::NO_RESOURCES;
       } else {
         /* add channel ID to conflict ID */
         p_bcb->conflict_lcid = p_bcb->ch_lcid;
-        result = tL2CAP_CONN::L2CAP_CONN_OK;
+        result = tL2CAP_CONN::OK;
         log::verbose("Detected conflict_lcid:0x{:x}", p_bcb->conflict_lcid);
       }
     }
   }
 
   /* if result ok, proceed with connection */
-  if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result == tL2CAP_CONN::OK) {
     /* store LCID */
     p_bcb->ch_lcid = lcid;
     /* transition to configuration state */
@@ -189,7 +189,7 @@ void avct_l2c_br_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
   }
   if (p_bcb->ch_state == AVCT_CH_CONN) {
     /* if result successful */
-    if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+    if (result == tL2CAP_CONN::OK) {
       /* set channel state */
       p_bcb->ch_state = AVCT_CH_CFG;
     } else {
@@ -198,7 +198,7 @@ void avct_l2c_br_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
     }
   } else if (p_bcb->conflict_lcid == lcid) {
     /* we must be in AVCT_CH_CFG state for the ch_lcid channel */
-    if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+    if (result == tL2CAP_CONN::OK) {
       /* just in case the peer also accepts our connection - Send L2CAP
        * disconnect req */
       log::verbose("Disconnect conflict_lcid:0x{:x}", p_bcb->conflict_lcid);
@@ -311,10 +311,9 @@ void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
   }
 
   /* result value may be previously stored */
-  uint16_t res = (p_bcb->ch_result != tL2CAP_CONN::L2CAP_CONN_OK)
-                         ? static_cast<uint16_t>(p_bcb->ch_result)
-                         : result;
-  p_bcb->ch_result = tL2CAP_CONN::L2CAP_CONN_OK;
+  uint16_t res =
+          (p_bcb->ch_result != tL2CAP_CONN::OK) ? static_cast<uint16_t>(p_bcb->ch_result) : result;
+  p_bcb->ch_result = tL2CAP_CONN::OK;
 
   tAVCT_LCB_EVT avct_lcb_evt = {
           .result = res,

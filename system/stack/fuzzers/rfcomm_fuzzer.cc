@@ -174,7 +174,7 @@ static void FuzzAsClient(FuzzedDataProvider* fdp) {
   }
 
   // Simulating outbound connection confirm event
-  appl_info.pL2CA_ConnectCfm_Cb(kDummyCID, tL2CAP_CONN::L2CAP_CONN_OK);
+  appl_info.pL2CA_ConnectCfm_Cb(kDummyCID, tL2CAP_CONN::OK);
 
   // Simulating configuration confirmation event
   tL2CAP_CFG_INFO cfg = {};

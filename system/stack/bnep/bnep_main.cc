@@ -179,7 +179,7 @@ static void bnep_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* If the connection response contains success status, then */
   /* Transition to the next state and startup the timer.      */
-  if ((result == tL2CAP_CONN::L2CAP_CONN_OK) && (p_bcb->con_state == BNEP_STATE_CONN_START)) {
+  if ((result == tL2CAP_CONN::OK) && (p_bcb->con_state == BNEP_STATE_CONN_START)) {
     p_bcb->con_state = BNEP_STATE_CFG_SETUP;
 
     /* Start timer waiting for config results */

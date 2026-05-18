@@ -106,7 +106,7 @@ static void sdp_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result) {
 
   /* If the connection response contains success status, then */
   /* Transition to the next state and startup the timer.      */
-  if ((result == tL2CAP_CONN::L2CAP_CONN_OK) && (p_ccb->con_state == tSDP_STATE::CONN_SETUP)) {
+  if ((result == tL2CAP_CONN::OK) && (p_ccb->con_state == tSDP_STATE::CONN_SETUP)) {
     p_ccb->con_state = tSDP_STATE::CFG_SETUP;
   } else {
     log::error("invoked with non OK status");

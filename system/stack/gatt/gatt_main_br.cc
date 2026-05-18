@@ -95,7 +95,7 @@ void gatt_init_br() {
  ******************************************************************************/
 static void gatt_l2cif_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid,
                                          uint16_t /* psm */, uint8_t /* id */) {
-  tL2CAP_CONN result = tL2CAP_CONN::L2CAP_CONN_OK;
+  tL2CAP_CONN result = tL2CAP_CONN::OK;
   log::info("Connection indication cid = {}", lcid);
 
   /* new connection ? */
@@ -105,17 +105,17 @@ static void gatt_l2cif_connect_ind_cback(const RawAddress& bd_addr, uint16_t lci
     p_tcb = gatt_allocate_tcb_by_bdaddr(bd_addr, BT_TRANSPORT_BR_EDR);
     if (p_tcb == NULL) {
       /* no tcb available, reject L2CAP connection */
-      result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+      result = tL2CAP_CONN::NO_RESOURCES;
     } else {
       p_tcb->att_lcid = lcid;
     }
   } else {
     /* existing connection , reject it */
-    result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+    result = tL2CAP_CONN::NO_RESOURCES;
   }
 
   /* If we reject the connection, send DisconnectReq */
-  if (result != tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result != tL2CAP_CONN::OK) {
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
       log::warn("Unable to disconnect L2CAP peer:{} cid:{}", bd_addr, lcid);
     }
@@ -151,7 +151,7 @@ static void gatt_l2cif_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
   log::verbose("result: {} ch_state: {}, lcid:0x{:x}", result, gatt_get_ch_state(p_tcb),
                p_tcb->att_lcid);
 
-  if (gatt_get_ch_state(p_tcb) == GATT_CH_CONN && result == tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (gatt_get_ch_state(p_tcb) == GATT_CH_CONN && result == tL2CAP_CONN::OK) {
     gatt_set_ch_state(p_tcb, GATT_CH_CFG);
   } else {
     gatt_on_l2cap_error(lcid, static_cast<uint16_t>(result));

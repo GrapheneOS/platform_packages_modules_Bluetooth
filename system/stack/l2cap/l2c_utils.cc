@@ -449,7 +449,7 @@ void l2cu_send_peer_connect_req(tL2C_CCB* p_ccb) {
  *
  ******************************************************************************/
 void l2cu_send_peer_connect_rsp(tL2C_CCB* p_ccb, tL2CAP_CONN result, uint16_t status) {
-  if (result == tL2CAP_CONN::L2CAP_CONN_PENDING) {
+  if (result == tL2CAP_CONN::PENDING) {
     /* if we already sent pending response */
     if (p_ccb->flags & CCB_FLAG_SENT_PENDING) {
       log::warn("Already sent connection pending, not sending again");

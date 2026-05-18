@@ -79,7 +79,7 @@ TEST_F(StackHidTest, disconnect_bad_cid) {
   tHID_STATUS status = hidh_conn_reg();
   ASSERT_EQ(HID_SUCCESS, status);
 
-  l2cap_callbacks.pL2CA_Error_Cb(123, static_cast<uint16_t>(tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES));
+  l2cap_callbacks.pL2CA_Error_Cb(123, static_cast<uint16_t>(tL2CAP_CONN::NO_RESOURCES));
 }
 
 TEST_F(StackHidTest, hd_data_ind_HID_TRANS_DATA) {

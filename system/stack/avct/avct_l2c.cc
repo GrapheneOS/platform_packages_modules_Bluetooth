@@ -103,7 +103,7 @@ static bool avct_l2c_is_passive(tAVCT_LCB* p_lcb) {
  ******************************************************************************/
 void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16_t /* psm */,
                                 uint8_t /* id */) {
-  tL2CAP_CONN result = tL2CAP_CONN::L2CAP_CONN_OK;
+  tL2CAP_CONN result = tL2CAP_CONN::OK;
 
   /* do we already have a channel for this peer? */
   tAVCT_LCB* p_lcb = avct_lcb_by_bd(bd_addr);
@@ -112,13 +112,13 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
     p_lcb = avct_lcb_alloc(bd_addr);
     if (p_lcb == nullptr) {
       /* no ccb available, reject L2CAP connection */
-      result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+      result = tL2CAP_CONN::NO_RESOURCES;
     }
   } else {
     /* else we already have a channel for this peer */
     if (!avct_l2c_is_passive(p_lcb) || (p_lcb->ch_state == AVCT_CH_OPEN)) {
       /* this LCB included CT role - reject */
-      result = tL2CAP_CONN::L2CAP_CONN_NO_RESOURCES;
+      result = tL2CAP_CONN::NO_RESOURCES;
     } else {
       /* TG role only - accept the connection from CT. move the channel ID to
        * the conflict list */
@@ -129,7 +129,7 @@ void avct_l2c_connect_ind_cback(const RawAddress& bd_addr, uint16_t lcid, uint16
   }
 
   /* if result ok, proceed with connection */
-  if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+  if (result == tL2CAP_CONN::OK) {
     if (btif_av_src_sink_coexist_enabled()) {
       tAVCT_CCB* p_ccb = &avct_cb.ccb[0];
       for (uint8_t i = 0; i < AVCT_NUM_CONN; i++, p_ccb++) {
@@ -211,7 +211,7 @@ void avct_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
     /* if in correct state */
     if (p_lcb->ch_state == AVCT_CH_CONN) {
       /* if result successful */
-      if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+      if (result == tL2CAP_CONN::OK) {
         /* set channel state */
         p_lcb->ch_state = AVCT_CH_CFG;
       } else {
@@ -223,7 +223,7 @@ void avct_l2c_connect_cfm_cback(uint16_t lcid, tL2CAP_CONN result) {
       /* we must be in AVCT_CH_CFG state for the ch_lcid channel */
       log::verbose("ch_state:{} conflict_lcid:0x{:04x}", avct_ch_state_text(p_lcb->ch_state),
                    p_lcb->conflict_lcid);
-      if (result == tL2CAP_CONN::L2CAP_CONN_OK) {
+      if (result == tL2CAP_CONN::OK) {
         /* just in case the peer also accepts our connection - Send L2CAP
          * disconnect req */
         if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
@@ -335,10 +335,9 @@ void avct_l2c_disconnect(uint16_t lcid, uint16_t result) {
     log::verbose("avct_l2c_disconnect_cfm_cback: 0x{:x}, ch_state: {}, res: {}", lcid,
                  p_lcb->ch_state, result);
     /* result value may be previously stored */
-    uint16_t res = (p_lcb->ch_result != tL2CAP_CONN::L2CAP_CONN_OK)
-                           ? static_cast<uint16_t>(p_lcb->ch_result)
-                           : result;
-    p_lcb->ch_result = tL2CAP_CONN::L2CAP_CONN_OK;
+    uint16_t res = (p_lcb->ch_result != tL2CAP_CONN::OK) ? static_cast<uint16_t>(p_lcb->ch_result)
+                                                         : result;
+    p_lcb->ch_result = tL2CAP_CONN::OK;
 
     tAVCT_LCB_EVT avct_lcb_evt = {
             .result = res,

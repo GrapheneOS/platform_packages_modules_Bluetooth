@@ -214,7 +214,7 @@ static void FuzzAsClient(FuzzedDataProvider& fdp) {
     SDP_ServiceSearchAttributeRequest(kDummyAddr, p_db.get(),
                                       [](const RawAddress& bd_addr, tSDP_RESULT result) {});
   }
-  cb_info.pL2CA_ConnectCfm_Cb(kDummyCID, tL2CAP_CONN::L2CAP_CONN_OK);
+  cb_info.pL2CA_ConnectCfm_Cb(kDummyCID, tL2CAP_CONN::OK);
 
   tL2CAP_CFG_INFO cfg = {};
   cb_info.pL2CA_ConfigCfm_Cb(kDummyCID, 0, &cfg);
