@@ -834,6 +834,20 @@ public class TbsGeneric {
                                                         .CALL_CONTROL_POINT_RESULT_OPCODE_NOT_SUPPORTED;
                                         break;
                                     }
+                                    if (call.getState() == BluetoothLeCall.STATE_INCOMING) {
+                                        // A call that is in an incoming ringing state cannot be
+                                        // held.
+                                        // Holding a call involves pausing the RTP audio streams for
+                                        // a call, which don't exist when the call is ringing.
+                                        Log.w(
+                                                TAG,
+                                                "onCallControlPointRequest: Cannot hold incoming"
+                                                        + " call");
+                                        result =
+                                                TbsGatt
+                                                        .CALL_CONTROL_POINT_RESULT_OPERATION_NOT_POSSIBLE;
+                                        break;
+                                    }
                                     bearer.callback.onHoldCall(requestId, callId);
                                 } else {
                                     if ((bearer.capabilities & Capability.HOLD_CALL) == 0) {
