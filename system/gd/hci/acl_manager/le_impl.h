@@ -772,12 +772,21 @@ public:
             conn_handle, DataAsPeripheral{adv_set_address, adv_set_id, is_discoverable});
 
     if (connection != nullptr) {
+      hci::AddressWithType remote_address = connection->GetRemoteAddress();
+      if (com_android_bluetooth_flags_private_gatt_peer_address() && adv_set_address.IsNrpa() &&
+          !remote_address.IsNrpa()) {
+        hci::AddressWithType new_address = le_address_manager_->NewNonResolvableAddress();
+        log::warn("Assigning arbitrary address {} to {} since we are using NRPA", new_address,
+                  remote_address);
+        remote_address = new_address;
+        connection->SetAssignedAddress(new_address);
+      }
+
       // Remove one hop from the handling of LE Advertising Set Terminated event.
       // Serialize the OnLeConnectSuccess call as these are on the same thread and handler.
       // This is added to handle the LTK and LE Advertising Set Terminated events in the same
       // order in cases where LTK comes very close to LE Advertising Set Terminated event.
-      le_client_callbacks_->OnLeConnectSuccess(connection->GetRemoteAddress(),
-                                                std::move(connection));
+      le_client_callbacks_->OnLeConnectSuccess(remote_address, std::move(connection));
     }
   }
 

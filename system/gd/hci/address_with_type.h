@@ -43,7 +43,13 @@ public:
   /* Is this an Resolvable Private Address ? */
   inline bool IsRpa() const {
     return address_type_ == hci::AddressType::RANDOM_DEVICE_ADDRESS &&
-           ((address_.data())[5] & 0xc0) == 0x40;
+           ((address_.data())[5] & 0b11000000) == 0b01000000;
+  }
+
+  /* Is this a Non-Resolvable Private Address ? */
+  inline bool IsNrpa() const {
+    return address_type_ == hci::AddressType::RANDOM_DEVICE_ADDRESS &&
+           ((address_.data())[5] & 0b11000000) == 0b00000000;
   }
 
   /* Is this an Resolvable Private Address, that was generated from given irk ? */
