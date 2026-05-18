@@ -165,6 +165,7 @@ pub struct BigSyncData<Backend: BroadcastSinkBackend> {
     pub conn_handle_to_bis_index: HashMap<IsoConnectionHandle, u8>,
     pub established_conn_handles: HashSet<IsoConnectionHandle>,
     pub config: BroadcastConfiguration,
+    pub broadcast_code: Option<lea_types::BroadcastCode>,
 }
 
 // Internal representation of BIG synchronization state.
@@ -742,6 +743,18 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     ) {
         let state_name = format!("{self}");
 
+        let last_big_sync_data = {
+            let BigSyncState::Synced(data, _) = &self.big_sync_state else {
+                warn!(
+                    "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
+                    self.big_sync_state
+                );
+                let _ = responder.send(Err(BroadcastSinkError::InvalidState));
+                return;
+            };
+            data
+        };
+
         let (pa_sync_data, config) = match self.get_pa_sync_data_and_config(bis_index_mask).await {
             Some(res) => res,
             None => {
@@ -752,17 +765,22 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             }
         };
 
-        let last_big_sync_data = {
-            let BigSyncState::Synced(data, _) = &self.big_sync_state else {
-                warn!(
-                    "{self}: UpdateSource ignored, state mismatch (current BIG state: {:?})",
-                    self.big_sync_state
-                );
-                let _ = responder.send(Err(BroadcastSinkError::InvalidState));
-                return;
-            };
-            data.clone()
-        };
+        // Avoid update source if the target state (BIS indices, broadcast code, and config)
+        // are identical.
+        let current_bis: HashSet<u8> =
+            last_big_sync_data.conn_handle_to_bis_index.values().copied().collect();
+        let target_bis: HashSet<u8> = bis_index_mask.indices().collect();
+        let is_bis_same = current_bis == target_bis;
+        let is_code_same = last_big_sync_data.broadcast_code == broadcast_code;
+        let is_config_same = last_big_sync_data.config == config;
+
+        if is_bis_same && is_code_same && is_config_same {
+            info!("{self}: UpdateSource ignored, target state is identical to current state");
+            let _ = responder.send(Ok(()));
+            return;
+        }
+
+        let active_big_sync_data = last_big_sync_data.clone();
 
         let _ = self
             .context
@@ -776,7 +794,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
             tokio::spawn(async move {
                 match Self::task_update_source(
                     context.clone(),
-                    last_big_sync_data,
+                    active_big_sync_data,
                     pa_sync_data,
                     bis_index_mask,
                     broadcast_code,
@@ -1054,6 +1072,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                 .collect(),
             established_conn_handles,
             config,
+            broadcast_code,
         };
 
         Ok(big_sync_data)
@@ -1115,6 +1134,7 @@ mod tests {
 
     use futures::future;
     use googletest::prelude::*;
+    use tokio::sync::mpsc::error::TryRecvError;
     use tokio::sync::{MutexGuard, oneshot};
     use tokio::{task, time};
     use tokio_stream::wrappers::ReceiverStream;
@@ -2142,6 +2162,7 @@ mod tests {
             conn_handle_to_bis_index: HashMap::new(),
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
+            broadcast_code: None,
         };
 
         {
@@ -2664,6 +2685,7 @@ mod tests {
             conn_handle_to_bis_index: HashMap::new(),
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
+            broadcast_code: None,
         };
 
         let monitor = ManagedTask::default();
@@ -2793,6 +2815,7 @@ mod tests {
             conn_handle_to_bis_index,
             established_conn_handles,
             config: create_dummy_config(),
+            broadcast_code: None,
         };
         let monitor = ManagedTask::default();
         sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
@@ -2890,6 +2913,7 @@ mod tests {
             conn_handle_to_bis_index: HashMap::new(),
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
+            broadcast_code: None,
         };
 
         let monitor = ManagedTask::default();
@@ -2973,6 +2997,7 @@ mod tests {
             conn_handle_to_bis_index: HashMap::new(),
             established_conn_handles: HashSet::new(),
             config: create_dummy_config(),
+            broadcast_code: None,
         };
         let monitor = ManagedTask::default();
         sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
@@ -2991,5 +3016,150 @@ mod tests {
 
         let event = event_receiver.recv().await.unwrap();
         expect_that!(matches!(event, StateMachineEvent::StreamingStopped { .. }), is_true());
+    }
+
+    async fn assert_update_source_skip_behavior(
+        initial_code: Option<lea_types::BroadcastCode>,
+        initial_sampling_frequency: lea_types::SamplingFrequency,
+        target_bis_bits: u32,
+        target_code: Option<lea_types::BroadcastCode>,
+        should_skip: bool,
+    ) {
+        let (mut sm, _msg_sender, _event_sender, mut event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_big_sync = MockBigSync::default();
+        if !should_skip {
+            mock_big_sync.expect_terminate().returning(|| Box::pin(async move { Ok(()) }));
+        }
+        mock_big_sync
+            .expect_on_lost()
+            .returning(move || Box::pin(async move { future::pending().await }));
+        mock_big_sync.expect_clone().returning(make_mock_big_sync);
+
+        // Prepare Mock PA and metadata
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let bis_indices = [1];
+        let base = create_test_base(&[&bis_indices]);
+        let broadcast_metadata = create_test_broadcast_metadata(base);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        let mut conn_handle_to_bis_index = HashMap::new();
+        conn_handle_to_bis_index.insert(TEST_BIG_CONN_HANDLE_1, 1);
+
+        let mut established_conn_handles = HashSet::new();
+        established_conn_handles.insert(TEST_BIG_CONN_HANDLE_1);
+
+        let (_, mut initial_config) =
+            sm.get_pa_sync_data_and_config(lea_types::BisIndexMask::from_bits(1)).await.unwrap();
+        initial_config.sampling_frequency = initial_sampling_frequency;
+
+        let big_sync_data = BigSyncData {
+            big_sync: mock_big_sync,
+            conn_handle_to_bis_index,
+            established_conn_handles,
+            config: initial_config,
+            broadcast_code: initial_code,
+        };
+        let monitor = ManagedTask::default();
+        sm.big_sync_state = BigSyncState::Synced(big_sync_data, monitor);
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        if !should_skip {
+            expect_sync_status_changed(
+                &backend.callbacks,
+                lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+                lea_types::PeriodicAdvertisingSyncState::Synced,
+                lea_types::BigSyncState::Updating,
+            )
+            .await;
+        }
+
+        sm.on_update_source(
+            lea_types::BisIndexMask::from_bits(target_bis_bits),
+            target_code,
+            resp_sender,
+        )
+        .await;
+
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        if should_skip {
+            expect_that!(matches!(sm.big_sync_state, BigSyncState::Synced(_, _)), is_true());
+            expect_that!(event_receiver.try_recv(), err(eq(&TryRecvError::Empty)));
+        } else {
+            let event = event_receiver.recv().await.unwrap();
+            expect_that!(matches!(event, StateMachineEvent::StreamingStopped { .. }), is_true());
+        }
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_skipped_when_target_state_is_identical() {
+        // Verify that UpdateSource is skipped when target BIS indices, passcode,
+        // and configuration are identical to the current active ones.
+        let initial_code = None;
+        let initial_sampling_frequency = lea_types::SamplingFrequency::Hz16000;
+        let target_bis_bits = 1;
+        let target_code = None;
+        let should_skip = true;
+
+        assert_update_source_skip_behavior(
+            initial_code,
+            initial_sampling_frequency,
+            target_bis_bits,
+            target_code,
+            should_skip,
+        )
+        .await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_not_skipped_when_broadcast_code_changes() {
+        // Verify that UpdateSource is NOT skipped when target BIS indices and configuration
+        // are identical but the broadcast code changes (re-keying).
+        let initial_code = Some(lea_types::BroadcastCode([1; 16]));
+        let initial_sampling_frequency = lea_types::SamplingFrequency::Hz16000;
+        let target_bis_bits = 1;
+        let target_code = Some(lea_types::BroadcastCode([2; 16]));
+        let should_skip = false;
+
+        assert_update_source_skip_behavior(
+            initial_code,
+            initial_sampling_frequency,
+            target_bis_bits,
+            target_code,
+            should_skip,
+        )
+        .await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_not_skipped_when_config_changes() {
+        // Verify that UpdateSource is NOT skipped when target BIS indices and passcode
+        // are identical but the physical stream configuration has changed.
+        let initial_code = None;
+        let initial_sampling_frequency = lea_types::SamplingFrequency::Hz32000;
+        let target_bis_bits = 1;
+        let target_code = None;
+        let should_skip = false;
+
+        assert_update_source_skip_behavior(
+            initial_code,
+            initial_sampling_frequency,
+            target_bis_bits,
+            target_code,
+            should_skip,
+        )
+        .await;
     }
 }
