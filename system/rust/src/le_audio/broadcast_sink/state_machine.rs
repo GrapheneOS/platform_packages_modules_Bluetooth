@@ -533,7 +533,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
                     source_addr: info.advertiser_addr,
                     advertising_sid: info.advertising_sid,
                     broadcast_code: None,
-                    periodic_advertising_interval: Duration::from_millis(0),
+                    periodic_advertising_interval: info.periodic_advertising_interval,
                     broadcast_name: String::new(),
                     public_announcement: None,
                     base: base.clone(),
@@ -1125,14 +1125,15 @@ mod tests {
     };
     use crate::le_audio::iso_manager::traits::MockIsoManager;
     use crate::le_audio::periodic_advertising_sync::traits::{
-        MockPeriodicAdvertisingSync, MockPeriodicAdvertisingSyncManager,
-        PeriodicAdvertisingSyncError, SyncHandle,
+        AdvertisingSid, MockPeriodicAdvertisingSync, MockPeriodicAdvertisingSyncManager,
+        PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncInfo, SyncHandle,
     };
     use crate::pdl::hci::AddressType;
 
     const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
     const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
     const TEST_PA_SYNC_HANDLE: SyncHandle = SyncHandle::from_masked(3);
+    const TEST_ADV_SID: AdvertisingSid = AdvertisingSid::from_masked(4);
 
     fn setup_test_components(
         iso_manager: Arc<MockIsoManager>,
@@ -1193,6 +1194,38 @@ mod tests {
             skip: 0,
             sync_timeout: Duration::from_secs(1),
         }
+    }
+
+    fn create_test_pa_sync_info() -> PeriodicAdvertisingSyncInfo {
+        PeriodicAdvertisingSyncInfo {
+            reg_id: 42,
+            sync_handle: TEST_PA_SYNC_HANDLE,
+            advertising_sid: TEST_ADV_SID,
+            advertiser_addr_type: AddressType::PublicDeviceAddress,
+            advertiser_addr: Address::default(),
+            advertiser_phy: 1,
+            periodic_advertising_interval: Duration::from_millis(100),
+        }
+    }
+
+    fn create_valid_adv_data() -> Vec<u8> {
+        let mut data = vec![
+            0x02, 0x01, 0x06, // Flags structure
+            0x11, 0x16, 0x51, 0x18, // BAP Service Data Header (0x16, UUID: 0x1851)
+        ];
+        let base_data = vec![
+            0x02, 0x01, 0x00, // Presentation Delay
+            0x01, // Num Subgroups
+            0x01, // Num BIS
+            0x06, // Codec ID
+            0x00, 0x00, 0x00, 0x00, // Company and Vendor IDs
+            0x00, // Codec Config Len
+            0x00, // Metadata Len
+            0x01, // BIS Index
+            0x00, // BIS Codec Config Len
+        ];
+        data.extend(base_data);
+        data
     }
 
     async fn expect_sync_status_changed(
@@ -1679,5 +1712,100 @@ mod tests {
         sm.on_pa_sync_lost().await;
 
         expect_that!(matches!(sm.pa_sync_state, PaSyncState::Syncing(_)), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_report_when_not_synced_is_ignored() {
+        // Verify that receiving a PA sync report when the state machine is not in the
+        // Synced state is ignored and does not trigger the metadata callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_pa_sync_report(&[1, 2, 3]).await;
+
+        expect_that!(matches!(sm.pa_sync_state, PaSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_report_with_new_data_calls_metadata_callback() {
+        // Verify that receiving a PA sync report with new valid advertising data when in
+        // the Synced state triggers the metadata callback.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        let info = create_test_pa_sync_info();
+        mock_pa_sync.expect_info().return_const(info);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(None),
+        }));
+
+        let adv_data = create_valid_adv_data();
+
+        let info_clone = create_test_pa_sync_info();
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard
+                .expect_on_source_metadata_changed()
+                .times(1)
+                .withf(move |metadata| {
+                    metadata.broadcast_id == TEST_BROADCAST_ID
+                        && metadata.source_addr == info_clone.advertiser_addr
+                        && metadata.source_addr_type == info_clone.advertiser_addr_type
+                        && metadata.advertising_sid == info_clone.advertising_sid
+                        && metadata.periodic_advertising_interval
+                            == info_clone.periodic_advertising_interval
+                })
+                .returning(|_| ());
+        }
+
+        sm.on_pa_sync_report(&adv_data).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn pa_report_with_duplicate_data_skips_metadata_callback() {
+        // Verify that receiving a PA sync report with duplicate advertising data when in the
+        // Synced state does not trigger the metadata callback a second time.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        let info = create_test_pa_sync_info();
+        mock_pa_sync.expect_info().return_const(info);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(None),
+        }));
+
+        let adv_data = create_valid_adv_data();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_source_metadata_changed().times(1).returning(|_| ());
+        }
+        sm.on_pa_sync_report(&adv_data).await;
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_source_metadata_changed().times(0);
+        }
+
+        sm.on_pa_sync_report(&adv_data).await;
     }
 }
