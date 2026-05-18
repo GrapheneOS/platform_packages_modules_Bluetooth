@@ -906,7 +906,7 @@ class ScanControllerTest(flags: FlagsWrapper) {
             scanResponseLen = 3,
             scanResponse = ByteString.copyFrom(byteArrayOf(0x04)),
             filtIndex = 5,
-            advState = ScanController.ADVT_STATE_ONFOUND,
+            advState = ScanUtil.ADVT_STATE_ONFOUND,
             advInfoPresent = 7,
             address = TEST_ADDRESS,
             addressType = ADDRESS_TYPE_RANDOM,

@@ -80,6 +80,10 @@ object ScanUtil {
     const val SCAN_RESULT_TYPE_FULL = 2
     const val SCAN_RESULT_TYPE_BOTH = 3
 
+    // onFoundLost related constants
+    const val ADVT_STATE_ONFOUND = 0
+    const val ADVT_STATE_ONLOST = 1
+
     private const val ONFOUND_SIGHTINGS_AGGRESSIVE = 1
     private const val ONFOUND_SIGHTINGS_STICKY = 4
 
@@ -516,6 +520,16 @@ object ScanUtil {
         manufacturerDataMask?.let { append(" ManufacturerDataMask=").append(it.contentToString()) }
         append(" ]")
     }
+}
+
+@JvmInline
+value class AdvState(val value: Int) {
+    override fun toString() =
+        when (value) {
+            ScanUtil.ADVT_STATE_ONFOUND -> "ON_FOUND"
+            ScanUtil.ADVT_STATE_ONLOST -> "ON_LOST"
+            else -> "UNKNOWN($value)"
+        }
 }
 
 @JvmInline

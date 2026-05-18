@@ -60,6 +60,7 @@ import com.android.bluetooth.PermissionUtil.callerTargetSdk
 import com.android.bluetooth.PermissionUtil.hasDisavowedLocationForScan
 import com.android.bluetooth.R
 import com.android.bluetooth.Util
+import com.android.bluetooth.Util.addressTypeToString
 import com.android.bluetooth.Util.callbackToApp
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.flags.Flags
@@ -773,7 +774,8 @@ constructor(
             TAG,
             "onTrackAdvFoundLost(): $scannerId" +
                 ", address=${BluetoothUtils.toAnonymizedAddress(address)}" +
-                ", addressType=${trackingInfo.addressType}, advState=${trackingInfo.advState}",
+                ", addressType=${addressTypeToString(trackingInfo.addressType)}" +
+                ", advState=${AdvState(trackingInfo.advState)}",
         )
 
         val app = scannerMap.findApp(scannerId)
@@ -831,7 +833,7 @@ constructor(
 
             val settings = client.settings
             if (
-                advertiserState == ADVT_STATE_ONFOUND &&
+                advertiserState == ScanUtil.ADVT_STATE_ONFOUND &&
                     (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
             ) {
                 if (app.type is ScannerApp.Type.Callback) {
@@ -847,7 +849,7 @@ constructor(
                     )
                 }
             } else if (
-                advertiserState == ADVT_STATE_ONLOST &&
+                advertiserState == ScanUtil.ADVT_STATE_ONLOST &&
                     (settings.callbackType and CALLBACK_TYPE_MATCH_LOST) != 0
             ) {
                 if (app.type is ScannerApp.Type.Callback) {
@@ -1330,10 +1332,6 @@ constructor(
 
         @VisibleForTesting const val SCAN_RESPONSE_TIMEOUT_MS = 5000L
         private const val SCAN_RESPONSE_STALE_MS = 30000L
-
-        // onFoundLost related constants
-        @VisibleForTesting const val ADVT_STATE_ONFOUND = 0
-        private const val ADVT_STATE_ONLOST = 1
 
         private const val ET_SCANNABLE_MASK = 0x02
         private const val ET_SCAN_RESPONSE_MASK = 0x08

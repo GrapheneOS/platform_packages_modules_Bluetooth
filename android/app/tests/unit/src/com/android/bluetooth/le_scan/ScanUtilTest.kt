@@ -31,6 +31,16 @@ import org.junit.runner.RunWith
 class ScanUtilTest {
 
     @Test
+    fun advStateToString() =
+        assertMappings(
+            ScanUtil.ADVT_STATE_ONFOUND to "ON_FOUND",
+            ScanUtil.ADVT_STATE_ONLOST to "ON_LOST",
+            3 to "UNKNOWN(3)",
+        ) {
+            AdvState(it)
+        }
+
+    @Test
     fun callbackTypeToString() =
         assertMappings(
             ScanSettings.CALLBACK_TYPE_ALL_MATCHES to "ALL_MATCHES",
