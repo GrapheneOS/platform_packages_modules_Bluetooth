@@ -65,6 +65,11 @@ std::optional<uint8_t> bluetooth::shim::ACL_GetAdvertisingSetConnectedTo(
   return std::nullopt;
 }
 
+bool bluetooth::shim::ACL_IsLeConnectionUp(const RawAddress& /* address */) {
+  inc_func_call_count(__func__);
+  return false;
+}
+
 void bluetooth::shim::ACL_LeSubrateRequest(uint16_t /* hci_handle */, uint16_t /* subrate_min */,
                                            uint16_t /* subrate_max */, uint16_t /* max_latency */,
                                            uint16_t /* cont_num */, uint16_t /* sup_tout */) {

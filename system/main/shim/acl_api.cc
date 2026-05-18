@@ -129,6 +129,10 @@ std::optional<uint8_t> bluetooth::shim::ACL_GetAdvertisingSetConnectedTo(const R
   return future.get();
 }
 
+bool bluetooth::shim::ACL_IsLeConnectionUp(const RawAddress& address) {
+  return Stack::GetInstance()->GetAcl()->IsLeConnectionUp(address);
+}
+
 void bluetooth::shim::ACL_ClearFilterAcceptList() {
   Stack::GetInstance()->GetAcl()->ClearFilterAcceptList();
 }

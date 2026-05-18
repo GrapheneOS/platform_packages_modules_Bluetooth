@@ -25,6 +25,7 @@
 #include <com_android_bluetooth_flags.h>
 
 #include "hci/controller.h"
+#include "main/shim/acl_api.h"
 #include "main/shim/entry.h"
 #include "stack/btm/btm_dev.h"
 #include "stack/connection_manager/connection_manager.h"
@@ -98,6 +99,14 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
         ret = true;
       }
     } else {
+      if (com_android_bluetooth_flags_gatt_prevent_reconnect_hang_during_disconnect() &&
+          bluetooth::shim::ACL_IsLeConnectionUp(bd_addr)) {
+        log::warn(
+                "ACL connection is already up in GD but no TCB exists "
+                "(likely disconnecting). Rejecting connection attempt to {}",
+                bd_addr);
+        return false;
+      }
       log::verbose("Connecting without tcb to: {}", bd_addr);
       bool has_direct_conn = connection_manager::is_direct_connection(bd_addr);
       ret = connection_manager::direct_connect_add(app_id, bd_addr, addr_type, prefer_relax_mode);
@@ -124,7 +133,6 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
       }
     }
   }
-
   tGATT_TCB* p_tcb = gatt_find_tcb_by_addr(bd_addr, BT_TRANSPORT_LE);
   // background connections don't necessarily create tcb
   if (p_tcb && ret) {

@@ -44,6 +44,7 @@ void ACL_ReadPeerConnectionAddress(uint16_t handle, RawAddress& conn_addr,
                                    tBLE_ADDR_TYPE* p_addr_type, bool ota_address);
 
 std::optional<uint8_t> ACL_GetAdvertisingSetConnectedTo(const RawAddress& addr);
+bool ACL_IsLeConnectionUp(const RawAddress& address);
 
 void ACL_ClearFilterAcceptList();
 void ACL_SendConnectionParameterUpdateRequest(uint16_t handle, uint16_t conn_int_min,

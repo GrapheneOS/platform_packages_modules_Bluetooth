@@ -1041,6 +1041,17 @@ struct shim::Acl::impl {
     return;
   }
 
+  void is_le_connection_up(const RawAddress& remote_bda, std::promise<bool> promise) {
+    bluetooth::hci::Address remote_address = remote_bda;
+    for (const auto& [unused_handle, connection] : handle_to_le_connection_map_) {
+      if (connection->GetRemoteAddressWithType().GetAddress() == remote_address) {
+        promise.set_value(true);
+        return;
+      }
+    }
+    promise.set_value(false);
+  }
+
   void clear_acceptlist() { GetAclManagerLe()->ClearFilterAcceptList(); }
 
   void check_for_orphaned_acl_connections(std::promise<bool> promise) {
@@ -1296,6 +1307,13 @@ void shim::Acl::GetAdvertisingSetConnectedTo(const RawAddress& remote_bda,
   log::debug("GetAdvertisingSetConnectedTo {}", remote_bda);
   handler_->CallOn(pimpl_.get(), &Acl::impl::get_advertising_set_connected_to, remote_bda,
                    std::move(promise));
+}
+
+bool shim::Acl::IsLeConnectionUp(const RawAddress& remote_bda) {
+  std::promise<bool> promise;
+  auto future = promise.get_future();
+  handler_->CallOn(pimpl_.get(), &Acl::impl::is_le_connection_up, remote_bda, std::move(promise));
+  return future.get();
 }
 
 void shim::Acl::OnLeLinkDisconnected(HciHandle handle, hci::ErrorCode reason) {
