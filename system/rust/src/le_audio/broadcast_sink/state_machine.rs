@@ -1211,15 +1211,18 @@ mod tests {
     fn create_valid_adv_data() -> Vec<u8> {
         let mut data = vec![
             0x02, 0x01, 0x06, // Flags structure
-            0x11, 0x16, 0x51, 0x18, // BAP Service Data Header (0x16, UUID: 0x1851)
+            0x1b, 0x16, 0x51, 0x18, // BAP Service Data Header (0x16, UUID: 0x1851)
         ];
         let base_data = vec![
             0x02, 0x01, 0x00, // Presentation Delay
             0x01, // Num Subgroups
             0x01, // Num BIS
-            0x06, // Codec ID
-            0x00, 0x00, 0x00, 0x00, // Company and Vendor IDs
-            0x00, // Codec Config Len
+            0x06, 0x00, 0x00, 0x00, 0x00, // Codec ID
+            0x0a, // Codec Config Len (10 bytes)
+            // Codec Config LTV:
+            0x02, 0x01, 0x03, // Sampling Frequency: 16kHz
+            0x02, 0x02, 0x01, // Frame Duration: 10ms
+            0x03, 0x04, 0x28, 0x00, // Octets Per Frame: 40
             0x00, // Metadata Len
             0x01, // BIS Index
             0x00, // BIS Codec Config Len
@@ -1963,5 +1966,101 @@ mod tests {
         }
 
         sm.on_big_info_report(true).await;
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_when_big_not_idle_returns_invalid_state() {
+        // Verify that trying to join a source when BIG sync is not in the Idle state (e.g.,
+        // already Syncing or Synced) returns an InvalidState error.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.big_sync_state = BigSyncState::Syncing(ManagedTask::default(), None);
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_when_pa_not_synced_returns_invalid_parameter() {
+        // Verify that trying to join a source when PA is not synced returns an
+        // InvalidParameter error.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.pa_sync_state = PaSyncState::Idle;
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
+
+        expect_that!(
+            resp_receiver.recv(),
+            ok(err(eq(&BroadcastSinkError::InvalidParameter(
+                "Invalid BIS indices or configuration".to_string()
+            ))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn leave_source_when_big_not_synced_returns_invalid_state() {
+        // Verify that trying to leave a source when BIG sync is not in the Synced state
+        // returns an InvalidState error.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        sm.big_sync_state = BigSyncState::Idle;
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_leave_source(resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn update_source_when_big_not_synced_returns_invalid_state() {
+        // Verify that trying to update a source when BIG sync is not in the Synced state
+        // returns an InvalidState error.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+        let mock_pa_sync = Arc::new(MockPeriodicAdvertisingSync::default());
+        let broadcast_metadata = create_test_broadcast_metadata_with_valid_base();
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: mock_pa_sync,
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        sm.big_sync_state = BigSyncState::Idle;
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard: MutexGuard<'_, MockLeAudioBroadcastSinkCallbacks> =
+                backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        sm.on_update_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
+
+        expect_that!(resp_receiver.recv(), ok(err(eq(&BroadcastSinkError::InvalidState))));
     }
 }
