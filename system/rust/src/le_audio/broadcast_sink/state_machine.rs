@@ -1256,6 +1256,35 @@ mod tests {
         create_test_broadcast_metadata(base)
     }
 
+    fn create_test_base(
+        subgroups_bis_indices: &[&[u8]],
+    ) -> lea_types::BroadcastAudioSourceEndpoint {
+        let subgroups = subgroups_bis_indices
+            .iter()
+            .map(|&bis_indices| lea_types::BroadcastAudioSourceEndpointSubgroup {
+                codec_id: CodecId::default(),
+                codec_specific_config: lea_types::CodecSpecificConfiguration {
+                    sampling_frequency: Some(lea_types::SamplingFrequency::Hz16000),
+                    frame_duration: Some(lea_types::FrameDuration::Us10000),
+                    octets_per_codec_frame: Some(lea_types::OctetsPerCodecFrame::from(40)),
+                    ..Default::default()
+                },
+                metadata: lea_types::Metadata::default(),
+                bis_configs: bis_indices
+                    .iter()
+                    .map(|&idx| lea_types::BroadcastAudioSourceEndpointBis {
+                        bis_index: idx,
+                        codec_specific_config: lea_types::CodecSpecificConfiguration::default(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        lea_types::BroadcastAudioSourceEndpoint {
+            presentation_delay: Duration::from_micros(0),
+            subgroups,
+        }
+    }
+
     fn create_dummy_config() -> BroadcastConfiguration {
         BroadcastConfiguration {
             name: "dummy",
@@ -2147,6 +2176,117 @@ mod tests {
         }
 
         sm.on_leave_source_complete().await;
+
+        expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_with_invalid_bis_indices_returns_invalid_parameter() {
+        // Verify that JoinSource fails with InvalidParameter when requested BIS indices span
+        // across subgroups.
+        let (mut sm, _msg_sender, _event_sender, _event_receiver, backend) =
+            setup_test_state_machine();
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let bis_indices1 = [1];
+        let bis_indices2 = [2];
+        let base = create_test_base(&[&bis_indices1, &bis_indices2]);
+
+        let broadcast_metadata = create_test_broadcast_metadata(base);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+        sm.big_sync_state = BigSyncState::Idle;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        {
+            let mut callbacks_guard = backend.callbacks.lock().await;
+            callbacks_guard.expect_on_sync_status_changed().times(0);
+        }
+
+        // Act: Select BIS 1 and BIS 2 (bits 1 and 2) -> mask 3
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(3), None, resp_sender).await;
+
+        // Assert
+        expect_that!(
+            resp_receiver.recv(),
+            ok(err(matches_pattern!(BroadcastSinkError::InvalidParameter(_))))
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn join_source_fails_when_big_create_sync_fails() {
+        // Verify that JoinSource fails and transitions back to Idle when big_create_sync fails.
+        let callbacks = Arc::new(Mutex::new(MockLeAudioBroadcastSinkCallbacks::default()));
+        let mut mock_iso_manager = MockIsoManager::default();
+
+        mock_iso_manager.expect_big_create_sync().returning(move |_| {
+            Box::pin(async move { Err(IsoManagerError::HciError(HciStatus::ConnectionTimeout)) })
+        });
+
+        let iso_manager = Arc::new(mock_iso_manager);
+        let pa_sync_manager = Arc::new(MockPeriodicAdvertisingSyncManager::default());
+
+        let (context, mut msg_receiver, _event_sender, _event_receiver, backend) =
+            setup_test_components(iso_manager, pa_sync_manager, callbacks);
+
+        let (_, dummy_receiver) = mpsc::channel(1);
+        let mut sm = StateMachine {
+            context: context.clone(),
+            message_receiver: dummy_receiver,
+            config_provider: BroadcastConfigurationProvider::new(),
+            pa_sync_state: PaSyncState::Idle,
+            big_sync_state: BigSyncState::Idle,
+        };
+
+        let mut mock_pa_sync = MockPeriodicAdvertisingSync::default();
+        mock_pa_sync.expect_handle().return_const(TEST_PA_SYNC_HANDLE);
+
+        let bis_indices = [1];
+        let base = create_test_base(&[&bis_indices]);
+        let broadcast_metadata = create_test_broadcast_metadata(base);
+
+        sm.pa_sync_state = PaSyncState::Synced(Arc::new(PaSyncData {
+            pa_sync: Arc::new(mock_pa_sync),
+            broadcast_metadata: Mutex::new(Some(broadcast_metadata)),
+        }));
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::LocalAppRequest,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Syncing,
+        )
+        .await;
+
+        let (resp_sender, resp_receiver) = std_mpsc::channel();
+
+        sm.on_join_source(lea_types::BisIndexMask::from_bits(1), None, resp_sender).await;
+        expect_that!(resp_receiver.recv(), ok(ok(())));
+
+        let msg = time::timeout(Duration::from_secs(1), msg_receiver.recv())
+            .await
+            .expect("Timeout waiting for message")
+            .expect("Channel closed without message");
+        expect_that!(matches!(msg, StateMachineMessage::JoinSourceFailed), is_true());
+
+        expect_sync_status_changed(
+            &backend.callbacks,
+            lea_types::BroadcastSinkStatusChangedReason::JoinSourceFailed,
+            lea_types::PeriodicAdvertisingSyncState::Synced,
+            lea_types::BigSyncState::Idle,
+        )
+        .await;
+
+        let mut pa_event_stream = None;
+        sm.handle_message(msg, &mut pa_event_stream).await;
 
         expect_that!(matches!(sm.big_sync_state, BigSyncState::Idle), is_true());
     }
