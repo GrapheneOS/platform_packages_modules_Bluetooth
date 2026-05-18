@@ -391,15 +391,15 @@ TEST_F(McpClientTest, optional_characteristics_missing_success) {
   gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 }
 
-TEST_F(McpClientTest, discover_fallback_to_gmcs) {
+TEST_F(McpClientTest, discovery_failed_gmcs_not_found) {
   EXPECT_CALL(mock_btm_security_, BTM_IsBonded(kTestAddress, BT_TRANSPORT_LE))
           .WillOnce(Return(true));
   mcp_client_->Connect(kTestAddress);
   SimulateGattConnect(kTestAddress, kTestConnId);
 
-  // 1. Simulate Search Complete with ONLY MCS (no GMCS)
+  // Simulate Search Complete with ONLY MCS (no GMCS)
 
-  // Mock GetServices to return only MCS initially
+  // Mock GetServices to return only MCS
   std::list<gatt::Service> mcs_only_services;
   gatt::Service mcs_service;
   mcs_service.uuid = kMediaControlServiceUuid;
@@ -410,25 +410,14 @@ TEST_F(McpClientTest, discover_fallback_to_gmcs) {
   EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId))
           .WillOnce(Return(&mcs_only_services));
 
-  // Expect a NEW search request for GMCS
-  EXPECT_CALL(gatt_client_interface_, ServiceSearchRequest(kTestConnId));
+  // Expect the connection to be closed immediately
+  EXPECT_CALL(gatt_client_interface_, Close(kTestConnId));
 
   gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
 
-  // 2. Simulate Second Search Complete with GMCS
-  // Use BuildServices from fixture which creates GMCS
-  fake_services_ = BuildServices({});
-
-  EXPECT_CALL(gatt_client_interface_, GetServices(kTestConnId)).WillOnce(Return(&fake_services_));
-
-  // Expect discovery success
-  EXPECT_CALL(*mock_callbacks_, OnDiscovered(kTestAddress));
-
-  // Expect registration for notifications (ignoring specific handles for brevity)
-  EXPECT_CALL(gatt_client_interface_, RegisterForNotifications(_, _, _)).Times(AnyNumber());
-  EXPECT_CALL(gatt_queue_mock_, ReadCharacteristic(_, _, _, _)).Times(AnyNumber());
-
-  gatt_callback_->p_search_cmpl_cb(kTestConnId, GATT_SUCCESS);
+  // Simulate the Close callback to clean up the device state
+  gatt_callback_->p_close_cb(kTestConnId, GATT_SUCCESS, kTestAppId, kTestAddress, BT_TRANSPORT_LE,
+                             GATT_CONN_TERMINATE_LOCAL_HOST);
 }
 
 TEST_F(McpClientTest, multiple_services_discovery_and_operation) {

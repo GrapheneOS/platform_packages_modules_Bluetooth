@@ -416,17 +416,11 @@ public:
     }
 
     if (!gmcs_found) {
-      if (device->searching_for_gmcs) {
-        log::error("GMCS not found on device {}", device->addr);
-        BTA_GATTC_Close(device->conn_id);
-        return;
-      }
-      device->ClearHandles();
-      device->searching_for_gmcs = true;
-      BTA_GATTC_ServiceSearchRequest(device->conn_id);
+      log::error("GMCS not found on device {}", device->addr);
+      BTA_GATTC_Close(device->conn_id);
       return;
     }
-    device->searching_for_gmcs = false;
+
     if (!com::android::bluetooth::flags::leaudio_peripheral_mcp_link_abstraction_layer()) {
       device->service_found = true;
     }

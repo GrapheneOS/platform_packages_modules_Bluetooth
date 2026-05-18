@@ -131,7 +131,6 @@ public:
   void ClearHandles() {
     service_found = false;
     services.clear();
-    searching_for_gmcs = false;
   }
 
   Mcs* GetService(int service_id) {
@@ -153,7 +152,6 @@ public:
   }
 
   std::vector<Mcs> services;
-  bool searching_for_gmcs = false;
 };
 
 }  // namespace mcp
