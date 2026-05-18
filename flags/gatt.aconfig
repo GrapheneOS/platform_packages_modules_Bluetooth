@@ -132,3 +132,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "gatt_prevent_reconnect_hang_during_disconnect"
+    namespace: "bluetooth"
+    description: "Prevent GATT reconnect hang by checking ACL state when TCB is missing during disconnection"
+    bug: "514235318"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
