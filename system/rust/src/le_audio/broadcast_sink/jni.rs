@@ -192,9 +192,25 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
             ))?;
             return Ok(());
         };
+        let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid broadcast_id"),
+            ))?;
+            return Ok(());
+        };
+        let Some(advertising_sid) =
+            u8::try_from(advertising_sid).ok().and_then(|val| val.try_into().ok())
+        else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid advertising_sid"),
+            ))?;
+            return Ok(());
+        };
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: (broadcast_id as u32).try_into().unwrap(),
-            advertising_sid: (advertising_sid as u8).try_into().unwrap(),
+            broadcast_id,
+            advertising_sid,
             advertiser_addr: address,
             advertiser_addr_type: match advertiser_addr_type {
                 1 => AddressType::RandomDeviceAddress,
@@ -220,16 +236,27 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceInfoNative<
     'local,
 >(
-    _env: EnvUnowned<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
 ) {
-    let mut state_guard = STATE.lock().unwrap();
-    if let Some(state) = state_guard.as_mut()
-        && let Err(error) = state.sink.terminate_pa_sync((broadcast_id as u32).try_into().unwrap())
-    {
-        error!("Failed to termonate PA sync: {error:?}");
-    }
+    env.with_env(|env| -> Result<()> {
+        let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid broadcast_id"),
+            ))?;
+            return Ok(());
+        };
+        let mut state_guard = STATE.lock().unwrap();
+        if let Some(state) = state_guard.as_mut()
+            && let Err(error) = state.sink.terminate_pa_sync(broadcast_id)
+        {
+            error!("Failed to terminate PA sync: {error:?}");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 // Joins a broadcast source.
@@ -244,6 +271,13 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     broadcast_code: JByteArray<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
+        let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid broadcast_id"),
+            ))?;
+            return Ok(());
+        };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
         let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
@@ -256,11 +290,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.join_source(
-                (broadcast_id as u32).try_into().unwrap(),
-                bis_index_mask,
-                code,
-            )
+            && let Err(error) = state.sink.join_source(broadcast_id, bis_index_mask, code)
         {
             error!("Failed to join source: {error:?}");
         }
@@ -281,6 +311,13 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
     broadcast_code: JByteArray<'local>,
 ) {
     env.with_env(|env| -> Result<()> {
+        let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid broadcast_id"),
+            ))?;
+            return Ok(());
+        };
         let bis_index_mask = lea_types::BisIndexMask::from(bis_index_mask as u32);
         let code_vec = env.convert_byte_array(&broadcast_code).unwrap_or_default();
         let code = if code_vec.len() == lea_types::BROADCAST_CODE_LENGTH {
@@ -293,11 +330,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.update_source(
-                (broadcast_id as u32).try_into().unwrap(),
-                bis_index_mask,
-                code,
-            )
+            && let Err(error) = state.sink.update_source(broadcast_id, bis_index_mask, code)
         {
             error!("Failed to update source: {error:?}");
         }
@@ -311,16 +344,27 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcastSinkNativeInterface_unsyncSourceStreamNative<
     'local,
 >(
-    _env: EnvUnowned<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     broadcast_id: jint,
 ) {
-    let mut state_guard = STATE.lock().unwrap();
-    if let Some(state) = state_guard.as_mut()
-        && let Err(error) = state.sink.leave_source((broadcast_id as u32).try_into().unwrap())
-    {
-        error!("Failed to leave source: {error:?}");
-    }
+    env.with_env(|env| -> Result<()> {
+        let Ok(broadcast_id) = (broadcast_id as u32).try_into() else {
+            env.throw((
+                jni_str!("java/lang/IllegalArgumentException"),
+                jni_str!("Invalid broadcast_id"),
+            ))?;
+            return Ok(());
+        };
+        let mut state_guard = STATE.lock().unwrap();
+        if let Some(state) = state_guard.as_mut()
+            && let Err(error) = state.sink.leave_source(broadcast_id)
+        {
+            error!("Failed to leave source: {error:?}");
+        }
+        Ok(())
+    })
+    .resolve::<ThrowRuntimeExAndDefault>();
 }
 
 // --- JNI Object Preparation Layered Helpers ---
