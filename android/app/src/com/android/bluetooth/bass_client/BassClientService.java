@@ -61,6 +61,7 @@ import android.os.ParcelUuid;
 import android.os.Process;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
+import android.os.SystemProperties;
 import android.sysprop.BluetoothProperties;
 import android.util.Log;
 import android.util.Pair;
@@ -75,6 +76,7 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.LeAudioConstants;
+import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
@@ -195,6 +197,30 @@ public class BassClientService extends ConnectableProfile {
     private final Map<Integer, PauseReason> mPausedBroadcastIds = new HashMap<>();
     private final Map<Integer, HashSet<BluetoothDevice>> mLocalBroadcastReceivers =
             new ConcurrentHashMap<>();
+
+    /** Tracks the last poor quality threshold trigger RSSI level for a given broadcast ID. */
+    private final Map<Integer, Integer> mPoorQualityBroadcastsRssi = new ConcurrentHashMap<>();
+
+    private static final int RSSI_POOR_THRESHOLD =
+            SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_poor_threshold", -70);
+    private static final int RSSI_HYSTERESIS_GAP =
+            SystemProperties.getInt("bluetooth.le_audio.auracast_rssi_hysteresis_gap", 10);
+
+    /**
+     * Tracks the UI alert deduplication state per CSIP group. Both earbuds in a Coordinated Set
+     * undergo underlying sync updates for a single broadcast, but the notification/earcon should
+     * only be presented once per coordinated headset pair. Fallbacks are used for independent
+     * devices without CSIP.
+     */
+    private final Map<Integer, java.util.concurrent.atomic.AtomicBoolean>
+            mPoorQualityWarningTriggered = new ConcurrentHashMap<>();
+
+    /**
+     * Calculates and stores the Exponential Moving Average (EMA) of broadcast RSSI readings to
+     * filter transient spikes or dips and accurately determine signal degradation.
+     */
+    private final Map<Integer, Double> mBroadcastsSmoothedRssi = new ConcurrentHashMap<>();
+
     private final BassScanCallbackWrapper mBassScanCallback = new BassScanCallbackWrapper();
 
     private final ScanController mScanController;
@@ -1112,6 +1138,9 @@ public class BassClientService extends ConnectableProfile {
         mBroadcastMetadataMap.clear();
         mPausedBroadcastSinks.clear();
         mSinksToRestoreFromPeer.clear();
+        mPoorQualityBroadcastsRssi.clear();
+        mPoorQualityWarningTriggered.clear();
+        mBroadcastsSmoothedRssi.clear();
 
         synchronized (mPendingSourcesToAddByUri) {
             for (PendingSourceToAddByUri pending : mPendingSourcesToAddByUri) {
@@ -1517,6 +1546,19 @@ public class BassClientService extends ConnectableProfile {
                         + (" device: " + sink)
                         + (", broadcastId: " + broadcastId)
                         + (", sourceId: " + sourceId));
+
+        if (Flags.leaudioAuracastSignalResilience()) {
+            // The logic in BassClientStateMachine relies on
+            // `mService.getPeriodicAdvertisementResult()` returning a non-null result with a valid
+            // syncHandle at the moment processPASyncState is called. Here provides a fallback
+            // to initiate PAST if the phone is actually synced, then initiate PAST.
+            Integer syncHandle = getSyncHandleForBroadcastId(broadcastId);
+            if (getActiveSyncedSources().contains(syncHandle)) {
+                Log.i(TAG, "syncRequestForPast: Already synced, initiating PAST immediately");
+                initiatePaSyncTransferToSink(sink, syncHandle, sourceId);
+                return;
+            }
+        }
 
         synchronized (mPastResponseTimeouts) {
             PastResponseTimeout timeout = new PastResponseTimeout(sink, sourceId, broadcastId);
@@ -3023,6 +3065,25 @@ public class BassClientService extends ConnectableProfile {
         }
     }
 
+    private void initiatePaSyncTransferToSink(BluetoothDevice sink, int syncHandle, int sourceId) {
+        synchronized (mStateMachines) {
+            BassClientStateMachine sm = mStateMachines.get(sink);
+            if (sm == null) {
+                Log.w(
+                        TAG,
+                        "initiatePaSyncTransferToSink: failed to get state machine "
+                                + "for device: "
+                                + sink);
+                return;
+            }
+
+            Message message = sm.obtainMessage(BassClientStateMachine.INITIATE_PA_SYNC_TRANSFER);
+            message.arg1 = syncHandle;
+            message.arg2 = sourceId;
+            sm.sendMessage(message);
+        }
+    }
+
     /** Internal periodic Advertising manager callback */
     final class PACallback extends IPeriodicAdvertisingCallback.Stub {
         @Override
@@ -3099,7 +3160,11 @@ public class BassClientService extends ConnectableProfile {
                 // it is a duplicate
                 clearAllDataForSyncHandle(BassConstants.PENDING_SYNC_HANDLE);
 
-                if (isMonitoringOrResumingPauseReason(broadcastId)) {
+                boolean shouldMonitorOor = isMonitoringOrResumingPauseReason(broadcastId);
+                if (Flags.leaudioAuracastSignalResilience()) {
+                    shouldMonitorOor |= mPausedBroadcastIds.containsKey(broadcastId);
+                }
+                if (shouldMonitorOor) {
                     if (!mTimeoutHandler.isStarted(broadcastId, MESSAGE_OOR_MONITOR_TIMEOUT)) {
                         mPausedBroadcastIds.put(broadcastId, PauseReason.OOR_MONITORING);
                         logPausedBroadcastsAndSinks();
@@ -3232,37 +3297,27 @@ public class BassClientService extends ConnectableProfile {
             handleSelectSourceRequest();
         }
 
-        private void initiatePaSyncTransferToSink(
-                BluetoothDevice sink, int syncHandle, int sourceId) {
-            synchronized (mStateMachines) {
-                BassClientStateMachine sm = mStateMachines.get(sink);
-                if (sm == null) {
-                    Log.w(
-                            TAG,
-                            "initiatePaSyncTransferToSink: failed to get state machine "
-                                    + "for device: "
-                                    + sink);
-                    return;
-                }
-
-                Message message =
-                        sm.obtainMessage(BassClientStateMachine.INITIATE_PA_SYNC_TRANSFER);
-                message.arg1 = syncHandle;
-                message.arg2 = sourceId;
-                sm.sendMessage(message);
-            }
-        }
-
         @Override
         public void onPeriodicAdvertisingReport(PeriodicAdvertisingReport report) {
             int syncHandle = report.getSyncHandle();
             int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
+
+            int rssi = report.getRssi();
             Log.d(
                     TAG,
                     "onPeriodicAdvertisingReport: syncHandle="
                             + syncHandle
                             + ", broadcastID="
-                            + broadcastId);
+                            + broadcastId
+                            + ", rssi="
+                            + rssi);
+
+            // Process the RSSI reading only if valid and the broadcast is actively received/synced.
+            if (Flags.leaudioAuracastSignalResilience()
+                    && rssi != BluetoothLeBroadcastMetadata.RSSI_UNKNOWN
+                    && isAnyReceiverSyncedToBroadcast(broadcastId)) {
+                processBroadcastSignalStrength(broadcastId, rssi);
+            }
 
             if (isAnnouncementMonitored(broadcastId)) {
                 byte[] advData = report.getData().getServiceData(BassConstants.BASIC_AUDIO_UUID);
@@ -3350,6 +3405,83 @@ public class BassClientService extends ConnectableProfile {
             }
         }
 
+        /**
+         * Processes periodic advertising (PA) RSSI readings to assess broadcast signal strength,
+         * performing Exponential Moving Average (EMA) smoothing and evaluating the smoothed result
+         * through hysteresis bounds for poor-signal silencing and good-signal resumption.
+         *
+         * @param broadcastId the broadcast ID associated with this PA train
+         * @param rssi the instant RSSI reading from the incoming PA report
+         */
+        private void processBroadcastSignalStrength(int broadcastId, int rssi) {
+            // Apply Exponential Moving Average (EMA) filter to damp single-packet fluctuations.
+            // Weight current reading by alpha (0.2) and previous by (0.8).
+            double alpha = 0.2;
+            double previousRssi = mBroadcastsSmoothedRssi.getOrDefault(broadcastId, (double) rssi);
+            double smoothedRssi = alpha * rssi + (1.0 - alpha) * previousRssi;
+            mBroadcastsSmoothedRssi.put(broadcastId, smoothedRssi);
+
+            final var leAudio = getAdapterService().getLeAudioService();
+            if (leAudio.isEmpty()) {
+                return;
+            }
+
+            // Evaluate the smoothed RSSI against the poor threshold.
+            if (smoothedRssi < RSSI_POOR_THRESHOLD
+                    && !mPausedBroadcastIds.containsKey(broadcastId)) {
+                Log.w(
+                        TAG,
+                        "Poor RSSI detected: "
+                                + smoothedRssi
+                                + " for broadcast: "
+                                + broadcastId);
+                silenceBroadcast(broadcastId);
+                mPoorQualityBroadcastsRssi.put(broadcastId, (int) smoothedRssi);
+
+                for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
+                        getReceiveStateDevicePairs(broadcastId)) {
+                    BluetoothDevice sink = pair.second;
+                    int groupId = leAudio.get().getGroupId(sink);
+                    // Ensure that poor quality alerts fire exactly once per CSIP group,
+                    // rather than redundantly for each individual device sink in the group.
+                    if (mPoorQualityWarningTriggered
+                            .computeIfAbsent(
+                                    groupId,
+                                    k -> new java.util.concurrent.atomic.AtomicBoolean(false))
+                            .compareAndSet(false, true)) {
+                        AuracastUtils.showPoorQualityAlert(BassClientService.this);
+                    }
+                }
+
+            } else if (smoothedRssi > RSSI_POOR_THRESHOLD + RSSI_HYSTERESIS_GAP) {
+                // Utilize the hysteresis gap to ensure robust signal recovery
+                // before un-silencing the stream, which prevents rapid state flapping.
+                if (mPoorQualityBroadcastsRssi.remove(broadcastId) != null) {
+                    Log.i(
+                            TAG,
+                            "Good RSSI restored: "
+                                    + smoothedRssi
+                                    + " for broadcast: "
+                                    + broadcastId);
+                    resumeBroadcast(broadcastId);
+
+
+                    for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
+                            getReceiveStateDevicePairs(broadcastId)) {
+                        BluetoothDevice sink = pair.second;
+                        int groupId = leAudio.get().getGroupId(sink);
+                        mPoorQualityWarningTriggered.computeIfPresent(
+                                groupId,
+                                (k, state) -> {
+                                    state.set(false);
+                                    return state;
+                                });
+                    }
+
+                }
+            }
+        }
+
         @Override
         public void onSyncLost(int syncHandle) {
             int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
@@ -3362,7 +3494,8 @@ public class BassClientService extends ConnectableProfile {
                 }
                 mTimeoutHandler.stop(broadcastId, MESSAGE_SYNC_LOST_TIMEOUT);
                 if ((Flags.leaudioBroadcastAlwaysUseBackgroundScanner()
-                                && getBroadcastsToKeepSynced().contains(broadcastId))
+                                && getBroadcastsToKeepSynced(/* includeActiveSinkStreams= */ false)
+                                        .contains(broadcastId))
                         || (!Flags.leaudioBroadcastAlwaysUseBackgroundScanner()
                                 && isMonitoringOrResumingPauseReason(broadcastId))) {
                     if (!mTimeoutHandler.isStarted(broadcastId, MESSAGE_OOR_MONITOR_TIMEOUT)) {
@@ -3512,13 +3645,17 @@ public class BassClientService extends ConnectableProfile {
 
     private void clearAllDataForSyncHandle(Integer syncHandle) {
         synchronized (mSourceSyncRequestsQueue) {
+            int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
+            if (Flags.leaudioAuracastSignalResilience()
+                    && broadcastId != LeAudioConstants.INVALID_BROADCAST_ID) {
+                clearPoorQualityState(broadcastId);
+            }
             removeActiveSyncedSource(syncHandle);
             mPeriodicAdvCallbacksMap.remove(syncHandle);
             mSyncHandleToBaseDataMap.remove(syncHandle);
             mBisDiscoveryCounterMap.remove(syncHandle);
             BluetoothDevice srcDevice = getDeviceForSyncHandle(syncHandle);
             mSyncHandleToDeviceMap.remove(syncHandle);
-            int broadcastId = getBroadcastIdForSyncHandle(syncHandle);
             synchronized (mPendingSourcesToAdd) {
                 mPendingSourcesToAdd.removeIf(
                         pendingSourcesToAdd ->
@@ -4858,8 +4995,30 @@ public class BassClientService extends ConnectableProfile {
         }
     }
 
+    private void clearPoorQualityState(int broadcastId) {
+        // Remove the broadcast from the list of broadcasts with poor quality RSSI, reset any
+        // corresponding deduplication alert triggers for its sinks, and cancel the notification.
+        mBroadcastsSmoothedRssi.remove(broadcastId);
+        if (mPoorQualityBroadcastsRssi.remove(broadcastId) != null) {
+            final var leAudio = getAdapterService().getLeAudioService();
+            if (leAudio.isEmpty()) {
+                return;
+            }
+            for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
+                    getReceiveStateDevicePairs(broadcastId)) {
+                BluetoothDevice sink = pair.second;
+                int groupId = leAudio.get().getGroupId(sink);
+                mPoorQualityWarningTriggered.remove(groupId);
+            }
+        }
+    }
+
     private void stopSourceReceivers(int broadcastId) {
         Log.i(TAG, "stopSourceReceivers broadcastId: " + broadcastId);
+
+        if (Flags.leaudioAuracastSignalResilience()) {
+            clearPoorQualityState(broadcastId);
+        }
 
         for (BluetoothDevice sink : mPausedBroadcastSinks) {
             removeSinkMetadata(sink, broadcastId);
@@ -5885,6 +6044,10 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private Set<Integer> getBroadcastsToKeepSynced() {
+        return getBroadcastsToKeepSynced(/* includeActiveSinkStreams= */ true);
+    }
+
+    private Set<Integer> getBroadcastsToKeepSynced(boolean includeActiveSinkStreams) {
         // Collect broadcasts which should stay synced after search stops
         HashSet<Integer> broadcastsToKeepSynced = new HashSet<>();
 
@@ -5908,6 +6071,11 @@ public class BassClientService extends ConnectableProfile {
 
         // Keep monitored announcement
         broadcastsToKeepSynced.addAll(mAudioActiveStates.keySet());
+
+        // Keep external broadcasts that are actively synced to receivers
+        if (includeActiveSinkStreams && Flags.leaudioAuracastSignalResilience()) {
+            broadcastsToKeepSynced.addAll(getExternalBroadcastsActiveOnSinks());
+        }
 
         Log.d(TAG, "Broadcasts to keep synced: " + broadcastsToKeepSynced);
 
@@ -6316,6 +6484,60 @@ public class BassClientService extends ConnectableProfile {
             obtainMessage(MSG_BASS_STATE_SETUP_FAILED, sink).sendToTarget();
         }
     }
+
+    private void silenceBroadcast(int broadcastId) {
+        Log.d(TAG, "silenceBroadcast broadcastId: " + broadcastId);
+        List<Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice>> pairs =
+                getReceiveStateDevicePairs(broadcastId);
+
+        for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair : pairs) {
+            BluetoothLeBroadcastReceiveState state = pair.first;
+            BluetoothDevice sink = pair.second;
+            if (isReceiveStateSyncedToBis(state)) {
+                // To silence, we update the source with 0 BIS sync indices
+                BluetoothLeBroadcastMetadata metadata =
+                        getMetadataFromSinkWithBroadcastId(sink, broadcastId);
+                BassClientStateMachine sm = mStateMachines.get(sink);
+                if (metadata != null && sm != null) {
+                    BluetoothLeBroadcastMetadata silencedMetadata =
+                            getMetadataWithChannelUnselected(metadata);
+
+                    sendModifySource(
+                            sm,
+                            sink,
+                            state.getSourceId(),
+                            BassConstants.FLAG_SYNC_PA
+                                    | BassConstants.FLAG_SYNC_BIS_CHANNEL_PREFERENCE,
+                            silencedMetadata,
+                            ModifyCallReason.SUSPEND);
+
+                    if (!mTimeoutHandler.isStarted(broadcastId, MESSAGE_OOR_MONITOR_TIMEOUT)) {
+                        mPausedBroadcastIds.put(broadcastId, PauseReason.OOR_MONITORING);
+                        logPausedBroadcastsAndSinks();
+                        mTimeoutHandler.start(
+                                broadcastId, MESSAGE_OOR_MONITOR_TIMEOUT, sOorMonitorTimeout);
+                    }
+                }
+            }
+        }
+    }
+
+    private void resumeBroadcast(int broadcastId) {
+        Log.d(TAG, "resumeBroadcast broadcastId: " + broadcastId);
+        List<Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice>> pairs =
+                getReceiveStateDevicePairs(broadcastId);
+        for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair : pairs) {
+            BluetoothLeBroadcastReceiveState state = pair.first;
+            BluetoothDevice sink = pair.second;
+            BluetoothLeBroadcastMetadata metadata =
+                    getMetadataFromSinkWithBroadcastId(sink, broadcastId);
+            if (metadata != null) {
+                mPausedBroadcastIds.put(broadcastId, PauseReason.RESUMING);
+                updateSourceToResumeBroadcast(sink, state.getSourceId(), metadata);
+            }
+        }
+    }
+
 
     @Override
     public void dump(StringBuilder sb) {

@@ -16,15 +16,23 @@
 
 package com.android.bluetooth.auracast
 
+import android.content.Context
+import android.media.AudioManager
 import com.android.bluetooth.le_audio.LeAudioConstants
 import com.android.tests.bluetooth.BluetoothTestRunner
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @RunWith(BluetoothTestRunner::class)
 class AuracastUtilsTest {
@@ -213,5 +221,59 @@ class AuracastUtilsTest {
         val notification = captor.firstValue
         assertThat(notification.contentIntent).isNull()
         assertThat(notification.actions).isNull()
+    }
+
+    @Test
+    fun showPoorQualityAlert_requestsAndAbandonsAudioFocus() {
+        val baseContext =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val context = spy(baseContext)
+        val mockAudioManager = mock<AudioManager>()
+
+        doReturn(mockAudioManager).whenever(context).getSystemService(Context.AUDIO_SERVICE)
+        doReturn(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            .whenever(mockAudioManager)
+            .requestAudioFocus(any())
+
+        AuracastUtils.showPoorQualityAlert(context)
+
+        verify(mockAudioManager).requestAudioFocus(any())
+        verify(mockAudioManager, timeout(4000)).abandonAudioFocusRequest(any())
+    }
+
+    @Test
+    fun showPoorQualityAlert_audioFocusFailed_doesNotPlayOrAbandon() {
+        val baseContext =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val context = spy(baseContext)
+        val mockAudioManager = mock<AudioManager>()
+
+        doReturn(mockAudioManager).whenever(context).getSystemService(Context.AUDIO_SERVICE)
+        doReturn(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+            .whenever(mockAudioManager)
+            .requestAudioFocus(any())
+
+        AuracastUtils.showPoorQualityAlert(context)
+
+        verify(mockAudioManager).requestAudioFocus(any())
+        verify(mockAudioManager, never()).abandonAudioFocusRequest(any())
+    }
+
+    @Test
+    fun showPoorQualityAlert_audioFocusDelayed_doesNotPlayOrAbandon() {
+        val baseContext =
+            androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+        val context = spy(baseContext)
+        val mockAudioManager = mock<AudioManager>()
+
+        doReturn(mockAudioManager).whenever(context).getSystemService(Context.AUDIO_SERVICE)
+        doReturn(AudioManager.AUDIOFOCUS_REQUEST_DELAYED)
+            .whenever(mockAudioManager)
+            .requestAudioFocus(any())
+
+        AuracastUtils.showPoorQualityAlert(context)
+
+        verify(mockAudioManager).requestAudioFocus(any())
+        verify(mockAudioManager, never()).abandonAudioFocusRequest(any())
     }
 }
