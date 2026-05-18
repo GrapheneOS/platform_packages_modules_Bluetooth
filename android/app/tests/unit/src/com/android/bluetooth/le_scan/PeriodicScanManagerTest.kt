@@ -245,19 +245,19 @@ class PeriodicScanManagerTest {
     }
 
     @Test
-    fun onSyncTransferredCallback_withRegisteredTransfer_callsCallback() {
+    fun onSyncTransferred_withRegisteredTransfer_callsCallback() {
         periodicScanManager.transferSetInfo(device, 1, 2, callback)
-        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferred(0, 0, REMOTE_DEVICE_ADDRESS)
         verify(callback).onSyncTransferred(eq(device), eq(0))
     }
 
     @Test
-    fun onSyncTransferredCallback_removesPendingTransfer() {
+    fun onSyncTransferred_removesPendingTransfer() {
         periodicScanManager.transferSetInfo(device, 0, 1, callback)
 
         // Trigger the callback twice
-        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
-        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferred(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferred(0, 0, REMOTE_DEVICE_ADDRESS)
 
         // Verify the callback was only notified once, indicating removal after the first trigger
         verify(callback, times(1)).onSyncTransferred(eq(device), eq(0))
@@ -280,7 +280,7 @@ class PeriodicScanManagerTest {
 
         clearInvocations(*callbacks)
 
-        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferred(0, 0, REMOTE_DEVICE_ADDRESS)
 
         // Verify that only the most recently registered callback was notified
         for (i in 0 until callbacks.size - 1) {
@@ -289,7 +289,7 @@ class PeriodicScanManagerTest {
         verify(callbacks.last()).onSyncTransferred(eq(device), eq(0))
 
         // Trigger again and ensure no more interactions occur
-        periodicScanManager.onSyncTransferredCallback(0, 0, REMOTE_DEVICE_ADDRESS)
+        periodicScanManager.onSyncTransferred(0, 0, REMOTE_DEVICE_ADDRESS)
         for (cb in callbacks) {
             verifyNoMoreInteractions(cb)
         }

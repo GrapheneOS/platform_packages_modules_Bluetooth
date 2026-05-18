@@ -51,9 +51,9 @@ class PeriodicScanNativeCallback(
         post { onSyncLost(syncHandle) }
     }
 
-    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
-        Log.d(TAG, "onSyncTransferredCallback()")
-        post { onSyncTransferredCallback(paSource, status, bda) }
+    fun onSyncTransferred(paSource: Int, status: Int, bda: String) {
+        Log.d(TAG, "onSyncTransferred()")
+        post { onSyncTransferred(paSource, status, bda) }
     }
 
     fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {

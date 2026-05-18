@@ -88,7 +88,7 @@ static jmethodID method_onMsftAdvMonitorEnable;
 static jmethodID method_onSyncLost;
 static jmethodID method_onSyncReport;
 static jmethodID method_onSyncStarted;
-static jmethodID method_onSyncTransferredCallback;
+static jmethodID method_onSyncTransferred;
 static jmethodID method_onBigInfoReport;
 
 /** Pointer to the LE scanner interface methods.*/
@@ -267,8 +267,8 @@ public:
     }
     ScopedLocalRef<jstring> addr = addressToJString(sCallbackEnv, address);
 
-    sCallbackEnv->CallVoidMethod(mPeriodicScanCallbacksObj, method_onSyncTransferredCallback,
-                                 pa_source, status, addr.get());
+    sCallbackEnv->CallVoidMethod(mPeriodicScanCallbacksObj, method_onSyncTransferred, pa_source,
+                                 status, addr.get());
   }
 
   void OnBigInfoReport(uint16_t sync_handle, bool encrypted) {
@@ -1011,8 +1011,7 @@ static int register_com_android_bluetooth_periodic_scan(JNIEnv* env) {
           {"onSyncStarted", "(IIIILjava/lang/String;III)V", &method_onSyncStarted},
           {"onSyncReport", "(IIII[B)V", &method_onSyncReport},
           {"onSyncLost", "(I)V", &method_onSyncLost},
-          {"onSyncTransferredCallback", "(IILjava/lang/String;)V",
-           &method_onSyncTransferredCallback},
+          {"onSyncTransferred", "(IILjava/lang/String;)V", &method_onSyncTransferred},
           {"onBigInfoReport", "(IZ)V", &method_onBigInfoReport},
   };
   GET_JAVA_METHODS(env, "com/android/bluetooth/le_scan/PeriodicScanNativeCallback", javaMethods);

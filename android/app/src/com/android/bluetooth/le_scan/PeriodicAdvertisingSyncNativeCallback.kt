@@ -62,9 +62,9 @@ class PeriodicAdvertisingSyncNativeCallback(
         post { manager.onSyncLost(syncHandle) }
     }
 
-    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) {
-        Log.d(TAG, "onSyncTransferredCallback(): paSource=$paSource status=$status")
-        post { manager.onSyncTransferredCallback(paSource, status, bda) }
+    fun onSyncTransferred(paSource: Int, status: Int, bda: String) {
+        Log.d(TAG, "onSyncTransferred(): paSource=$paSource status=$status")
+        post { manager.onSyncTransferred(paSource, status, bda) }
     }
 
     fun onBigInfoReport(syncHandle: Int, encrypted: Boolean) {

@@ -482,11 +482,11 @@ async fn handle_transfer_completed(
         let j_addr = env.new_string(address.to_full_string())?;
         if let Err(error) = env.call_method(
             j_callback,
-            jni_str!("onSyncTransferredCallback"),
+            jni_str!("onSyncTransferred"),
             jni_sig!("(IILjava/lang/String;)V"),
             &[JValue::Int(pa_source), JValue::Int(status), JValue::Object(&j_addr.into())],
         ) {
-            error!("PA Sync JNI: Failed to call onSyncTransferredCallback: {:?}", error);
+            error!("PA Sync JNI: Failed to call onSyncTransferred: {:?}", error);
         }
         Ok::<(), jni::errors::Error>(())
     })

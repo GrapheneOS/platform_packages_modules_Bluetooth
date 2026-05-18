@@ -292,7 +292,7 @@ class PeriodicScanManager {
         }
     }
 
-    fun onSyncTransferredCallback(paSource: Int, status: Int, bda: String) = enforceThread {
+    fun onSyncTransferred(paSource: Int, status: Int, bda: String) = enforceThread {
         val entry = findSyncTransfer(bda) ?: return@enforceThread
         syncTransfers.remove(entry.key)
         val callback = entry.value.callback
