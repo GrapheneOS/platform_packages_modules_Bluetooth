@@ -676,7 +676,7 @@ public:
 
     if (!hearingDevice->accepting_audio && hearingDevice->connection_update_status == COMPLETED &&
         hearingDevice->gap_opened) {
-      OnDeviceReady(hearingDevice->address);
+      OnDeviceReady(hearingDevice);
     }
 
     for (auto& device : hearingDevices.devices) {
@@ -1124,12 +1124,8 @@ public:
   }
 
   /* CoC Socket, BLE connection parameter are ready */
-  void OnDeviceReady(const RawAddress& address) {
-    HearingDevice* hearingDevice = hearingDevices.FindByAddress(address);
-    if (!hearingDevice) {
-      log::error("unknown device: bd_addr={}", address);
-      return;
-    }
+  void OnDeviceReady(HearingDevice* hearingDevice) {
+    auto address = hearingDevice->address;
 
     log::info("bd_addr={}", address);
 
@@ -1683,7 +1679,7 @@ public:
         }
         hearingDevice->gap_opened = true;
         if (hearingDevice->connection_update_status == COMPLETED) {
-          OnDeviceReady(address);
+          OnDeviceReady(hearingDevice);
         }
         break;
       }
