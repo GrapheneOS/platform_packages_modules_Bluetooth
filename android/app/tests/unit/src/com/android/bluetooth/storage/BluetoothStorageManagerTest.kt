@@ -279,6 +279,22 @@ class BluetoothStorageManagerTest(flags: FlagsWrapper) : BaseRealStorageManagerT
             assertThat(storage.getCustomMetadata(device2, key)).isNull()
         }
 
+    @Test
+    fun dump_withConnectedDevices_addressIsAnonymized() =
+        runTest(testDispatcher) {
+            deviceConnectionHistory()
+
+            val ADDRESS_PATTERN = "(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"
+
+            // Validate address are detected
+            val testStringWithAddress = "hey\ndevice=${device1.address} foo\nbar"
+            assertThat(testStringWithAddress).containsMatch(ADDRESS_PATTERN)
+
+            val sb = StringBuilder()
+            storage.dump(sb)
+            assertThat(sb.toString()).doesNotContainMatch(ADDRESS_PATTERN)
+        }
+
     companion object {
         @JvmStatic @Parameters(name = "{0}") fun getParams() = FlagsWrapper.progressionOf()
     }

@@ -26,6 +26,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN
 import android.bluetooth.BluetoothProfile.getProfileName
 import android.bluetooth.BluetoothSinkAudioPolicy
+import android.bluetooth.BluetoothUtils
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -62,7 +63,6 @@ import kotlinx.coroutines.runBlocking
 private const val TAG = "BluetoothStorageManager"
 private const val COMPACTION_THRESHOLD = 100_000
 
-private val PATTERN_TO_OBFUSCATE = "(?:[0-9A-F]{2}:){4}([0-9A-F]{2}:[0-9A-F]{2})".toRegex()
 private val PATTERN_DELETE_VALUE_FIELD = "^.*_value: \\d+$".toRegex()
 
 private fun String.cleanProtoDump(): String {
@@ -77,7 +77,10 @@ private fun StringBuilder.appendWithSeparator(sep: String, vararg items: String)
     return this
 }
 
-private fun String.anonymizeAddress() = this.replace(PATTERN_TO_OBFUSCATE, "XX:XX:XX:XX:$1")
+private fun String.anonymize() = BluetoothUtils.toAnonymizedAddress(this)
+
+private fun List<String>.anonymize() =
+    this.joinToString(prefix = "[", separator = ", ", postfix = "]") { it.anonymize() }
 
 // The new storage manager for Bluetooth user data.
 // This class is responsible for storing and retrieving user data using Proto DataStore.
@@ -165,7 +168,7 @@ constructor(
         currentConnectionCounter =
             userStorage.devicesMap.values.maxOfOrNull { it.connectionCounter } ?: 0L
         userStorage.devicesMap.keys.forEach {
-            Log.v(TAG, "Device loaded from disk: ${it.anonymizeAddress()}")
+            Log.v(TAG, "Device loaded from disk: ${it.anonymize()}")
         }
 
         if (currentConnectionCounter > COMPACTION_THRESHOLD) {
@@ -188,8 +191,8 @@ constructor(
         appendWithSeparator(
             separator,
             "is_tethering_on: $isTetheringOn",
-            "active_a2dp_devices: ${activeA2DpDevicesList.map { it.anonymizeAddress() }}",
-            "active_hfp_devices: ${activeHfpDevicesList.map { it.anonymizeAddress() }}",
+            "active_a2dp_devices: ${activeA2DpDevicesList.anonymize()}",
+            "active_hfp_devices: ${activeHfpDevicesList.anonymize()}",
         )
 
         val cachedAddresses = synchronized(memoryOnlyCache) { memoryOnlyCache.keys.toSet() }
@@ -201,7 +204,7 @@ constructor(
                 }
             appendWithSeparator(
                 separator,
-                "Device: ${address.anonymizeAddress()} $locationTag {",
+                "Device: ${address.anonymize()} $locationTag {",
                 dumpDevice(device, separator).indent("  "),
                 "}",
             )
@@ -883,14 +886,14 @@ constructor(
                         activeA2DpDevices.clear()
                         activeA2DpDevices.addAll(newActives)
                         activeA2DpDevices += address
-                        logEvent(device, "active A2DP contains: $activeA2DpDevices")
+                        logEvent(device, "Added to active A2DP: ${activeA2DpDevices.anonymize()}")
                     }
                     BluetoothProfile.HEADSET -> {
                         val newActives = activeHfpDevices.filter { it != address }
                         activeHfpDevices.clear()
                         activeHfpDevices.addAll(newActives)
                         activeHfpDevices += address
-                        logEvent(device, "active HFP contains: $activeHfpDevices")
+                        logEvent(device, "Added to active HFP: ${activeHfpDevices.anonymize()}")
                     }
                 }
             }
@@ -912,13 +915,13 @@ constructor(
                         val newActives = activeA2DpDevices.filter { it != device.address }
                         activeA2DpDevices.clear()
                         activeA2DpDevices.addAll(newActives)
-                        logEvent(device, "no longer A2DP active. Remains $activeA2DpDevices")
+                        logEvent(device, "Removed from A2DP: ${activeA2DpDevices.anonymize()}")
                     }
                     BluetoothProfile.HEADSET -> {
                         val newActives = activeHfpDevices.filter { it != device.address }
                         activeHfpDevices.clear()
                         activeHfpDevices.addAll(newActives)
-                        logEvent(device, "no longer HFP active. Remains $activeHfpDevices")
+                        logEvent(device, "Removed from HFP: ${activeHfpDevices.anonymize()}")
                     }
                 }
             }
@@ -1068,7 +1071,7 @@ constructor(
 
     /** Logs a metadata change event for dumpsys. */
     private fun logEvent(device: BluetoothDevice, log: String) {
-        eventLog.logi(TAG, "$device: ${log.anonymizeAddress()}")
+        eventLog.logi(TAG, "${device.anonymizedAddress}: $log")
     }
 
     // Serializer for the UserStorage proto to tells DataStore how to read and write the data.
