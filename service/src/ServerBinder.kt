@@ -37,8 +37,6 @@ import java.io.PrintWriter
 import kotlin.text.Charsets.UTF_8
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 
 private const val TAG = "ServerBinder"
 
@@ -83,14 +81,8 @@ class ServerBinder(
     private val checker = PermissionChecker(context, permissionManager)
 
     private fun <T> runOnServerThread(block: suspend () -> T): T {
-        // Blocks the current Binder thread  until the coroutine completes
-        return runBlocking {
-            // Any method should most likely be done in under 1 seconds.
-            // But real life shows that the system server thread may sometimes be unwillingly busy.
-            // By putting a 10 seconds timeout we make sure this will generate an ANR (on purpose).
-            // ANR will be investigated and fixed
-            withTimeout(10_000L) { withContext(serviceDispatcher) { block() } }
-        }
+        // Blocks the current Binder thread  until the coroutine completes on the correct thread
+        return runBlocking(serviceDispatcher) { block() }
     }
 
     override fun registerAdapter(callback: IBluetoothManagerCallback) = runOnServerThread {
