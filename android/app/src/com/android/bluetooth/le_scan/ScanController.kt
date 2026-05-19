@@ -831,8 +831,18 @@ constructor(
             }
             // TODO(b/509370007): Extract end of duplicated section
 
-            val settings = client.settings
-            if (advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch) {
+            val isFoundMatch = advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch
+            val isLostMatch = advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost
+            if (!isFoundMatch && !isLostMatch) {
+                Log.w(
+                    TAG,
+                    "onTrackAdvFoundLost(): Not reporting OnFound/OnLost for unexpected" +
+                        " callbackType=${CallbackType(client.settings.callbackType)}",
+                )
+                return
+            }
+
+            if (isFoundMatch) {
                 if (app.type is ScannerApp.Type.Callback) {
                     callbackToApp(app.type.callback) { cb: IScannerCallback ->
                         cb.onFoundOrLost(true, result)
@@ -845,7 +855,7 @@ constructor(
                         client,
                     )
                 }
-            } else if (advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost) {
+            } else if (isLostMatch) {
                 if (app.type is ScannerApp.Type.Callback) {
                     callbackToApp(app.type.callback) { cb: IScannerCallback ->
                         cb.onFoundOrLost(false, result)
@@ -858,12 +868,6 @@ constructor(
                         client,
                     )
                 }
-            } else {
-                Log.d(
-                    TAG,
-                    "Not reporting onlost/onfound - advertiserState=$advertiserState" +
-                        ", ${client.scannerId}, callbackType=${settings.callbackType}",
-                )
             }
         }
     }
