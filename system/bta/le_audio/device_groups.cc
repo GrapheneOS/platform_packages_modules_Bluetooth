@@ -412,11 +412,11 @@ bool LeAudioDeviceGroup::IsDirectionAvailableForConfiguration(
                                 ? GetCachedPreferredConfiguration(configuration_context_type)
                                 : GetCachedConfiguration(configuration_context_type);
   log::verbose("configuration_context_type_ = {}, group_id: {}, remote_direction: {}",
-             common::ToString(configuration_context_type), group_id_,
-             remote_direction == types::kLeAudioDirectionSink ? "Sink" : "Source");
+               common::ToString(configuration_context_type), group_id_,
+               remote_direction == types::kLeAudioDirectionSink ? "Sink" : "Source");
   if (current_config) {
     log::verbose("name: {}, size: {}", current_config->name,
-               current_config->confs.get(remote_direction).size());
+                 current_config->confs.get(remote_direction).size());
     return current_config->confs.get(remote_direction).size() != 0;
   }
   log::verbose("no cached configuration");
@@ -715,6 +715,88 @@ std::optional<types::CigQosConfig> LeAudioDeviceGroup::GetActiveCigQosConfig(voi
   }
 
   return config;
+}
+
+std::optional<types::AseQosConfiguration> LeAudioDeviceGroup::GetValidatedQosConfig(
+        LeAudioContextType context_type, const RawAddress& bd_addr, uint8_t direction) const {
+  if (direction != types::kLeAudioDirectionSink && direction != types::kLeAudioDirectionSource) {
+    log::error("Invalid direction");
+    return std::nullopt;
+  }
+
+  auto audio_set_config = IsUsingPreferredAudioSetConfiguration(context_type)
+                                  ? GetCachedPreferredConfiguration(context_type)
+                                  : GetCachedConfiguration(context_type);
+  if (!audio_set_config) {
+    return std::nullopt;
+  }
+  return audio_set_config->getValidatedQosConfig(bd_addr, direction);
+}
+
+bool LeAudioDeviceGroup::HasValidatedQosConfig(LeAudioContextType context_type,
+                                               const RawAddress& bd_addr) const {
+  auto audio_set_config = IsUsingPreferredAudioSetConfiguration(context_type)
+                                  ? GetCachedPreferredConfiguration(context_type)
+                                  : GetCachedConfiguration(context_type);
+  if (!audio_set_config) {
+    return false;
+  }
+
+  return audio_set_config->hasValidatedQosConfig(bd_addr);
+}
+
+void LeAudioDeviceGroup::StoreValidatedQosConfig(LeAudioContextType context_type) {
+  std::shared_ptr<types::AudioSetConfiguration> current_config = nullptr;
+  if (IsUsingPreferredAudioSetConfiguration(context_type)) {
+    if (context_to_preferred_configuration_cache_map_.count(context_type) != 0) {
+      current_config = context_to_preferred_configuration_cache_map_.at(context_type).second;
+    }
+  } else {
+    if (context_to_configuration_cache_map_.count(context_type) != 0) {
+      current_config = context_to_configuration_cache_map_.at(context_type).second;
+    }
+  }
+
+  if (!current_config) {
+    log::warn("No cached configuration for group {} for context_type: {}", group_id_,
+              common::ToString(context_type));
+    return;
+  }
+
+  auto store_validated_qos = [](const RawAddress& bd_addr, const struct ase& ase,
+                                std::vector<types::AseConfiguration>& configurations) {
+    for (auto& config : configurations) {
+      if (config.validated_qos) {
+        continue;
+      }
+      log::info("codec_config: {}, ase_codec_config: {}", common::ToString(config.codec),
+                common::ToString(ase.codec_config));
+
+      /* Audio HAL is required to provide channel allocation. Software path is not.
+       * If audio allocation is provided then make sure to store qos_config to config where
+       * config.codec matches ase.codec_config */
+      if (config.codec.GetAudioChannelAllocation() != 0 && config.codec != ase.codec_config) {
+        continue;
+      }
+      config.validated_qos = std::make_pair(bd_addr, ase.qos_config);
+      return true;
+    }
+    return false;
+  };
+
+  for (const auto& leAudioDevice : leAudioDevices_) {
+    if (auto dev = leAudioDevice.lock()) {
+      for (const auto& ase : dev->ases_) {
+        if (!ase.active) {
+          continue;
+        }
+        auto result =
+                store_validated_qos(dev->address_, ase, current_config->confs.get(ase.direction));
+        log::debug("{} QoS config group_id: {}, {}, ase_id: {}",
+                   result ? "Stored" : "Could NOT store ", group_id_, dev->address_, ase.id);
+      }
+    }
+  }
 }
 
 uint32_t LeAudioDeviceGroup::GetSduInterval(uint8_t direction) const {
@@ -1027,9 +1109,9 @@ BidirectionalPair<bool> LeAudioDeviceGroup::GetDirectionSupport(
   }
 
   if (audio_context_type_manager->IsAnyMetadataSet()) {
-    /* If current configuration according to context type manager is different then provided ctx type
-     * as a parameter, it means, this functions is called to build a cache which should not depend
-     * on current context configuration
+    /* If current configuration according to context type manager is different than provided ctx
+     * type as a parameter, it means, this function is called to build a cache which should not
+     * depend on current context configuration
      */
     auto [config_context, remote_contexts] =
             audio_context_type_manager->GetAudioContextsForTheGroup(this);
@@ -2615,22 +2697,21 @@ void LeAudioDeviceGroup::RemoveCisFromStreamIfNeeded(LeAudioDevice* leAudioDevic
   for (auto dir : {types::kLeAudioDirectionSink, types::kLeAudioDirectionSource}) {
     auto& params = stream_conf.stream_params.get(dir);
     params.stream_config.stream_map.erase(
-            std::remove_if(params.stream_config.stream_map.begin(),
-                           params.stream_config.stream_map.end(),
-                           [leAudioDevice, &cis_conn_hdl, &params, dir](auto& info) {
-                             if (!cis_conn_hdl) {
-                               cis_conn_hdl = info.stream_handle;
-                             }
-                             auto ases_pair = leAudioDevice->GetAsesByCisConnHdl(cis_conn_hdl);
-                             if (ases_pair.get(dir) && cis_conn_hdl == info.stream_handle) {
-                               params.num_of_devices--;
-                               params.num_of_channels -=
-                                       ases_pair.get(dir)
-                                               ->codec_config.channel_count_per_iso_stream;
-                               params.audio_channel_allocation &= ~info.audio_channel_allocation;
-                             }
-                             return ases_pair.get(dir) && cis_conn_hdl == info.stream_handle;
-                           }),
+            std::remove_if(
+                    params.stream_config.stream_map.begin(), params.stream_config.stream_map.end(),
+                    [leAudioDevice, &cis_conn_hdl, &params, dir](auto& info) {
+                      if (!cis_conn_hdl) {
+                        cis_conn_hdl = info.stream_handle;
+                      }
+                      auto ases_pair = leAudioDevice->GetAsesByCisConnHdl(cis_conn_hdl);
+                      if (ases_pair.get(dir) && cis_conn_hdl == info.stream_handle) {
+                        params.num_of_devices--;
+                        params.num_of_channels -=
+                                ases_pair.get(dir)->codec_config.channel_count_per_iso_stream;
+                        params.audio_channel_allocation &= ~info.audio_channel_allocation;
+                      }
+                      return ases_pair.get(dir) && cis_conn_hdl == info.stream_handle;
+                    }),
             params.stream_config.stream_map.end());
   }
 
@@ -2915,10 +2996,8 @@ static void dumpAdditionalConfigurationData(
   }
   stream << "\tName: " << configuration->name << "\n";
 
-  std::vector<uint8_t> directions = {types::kLeAudioDirectionSink, types::kLeAudioDirectionSource};
-
-  for (auto& dir : directions) {
-    auto conf = configuration->confs.get(dir);
+  for (auto dir : {types::kLeAudioDirectionSink, types::kLeAudioDirectionSource}) {
+    const auto& conf = configuration->confs.get(dir);
     if (conf.empty()) {
       continue;
     }
@@ -2930,15 +3009,25 @@ static void dumpAdditionalConfigurationData(
     }
 
     int i = 0;
-    for (auto& cc : conf) {
+    for (const auto& cc : conf) {
       stream << "\t\t\t" << i++ << ". codec: " << cc.codec.id.ToString()
-             << ", sampleFreq: " << +cc.codec.GetSamplingFrequencyHz()
-             << ", qos:[ tl: " << +cc.qos.target_latency
-             << ", rtn: " << +cc.qos.retransmission_number
-             << ", max_tl: " << +cc.qos.max_transport_latency
-             << ", sduInt: " << +cc.qos.sduIntervalUs << ", maxSdu : " << +cc.qos.maxSdu
-             << ", phy TBD"
-             << "]\n";
+             << ", sampleFreq: " << +cc.codec.GetSamplingFrequencyHz();
+
+      if (cc.validated_qos) {
+        auto [addr, qos] = *cc.validated_qos;
+        stream << ", validated_qos:[ " << addr.ToRedactedStringForLogging()
+               << ", p_delay: " << +qos.presentation_delay
+               << ", max_tl: " << +qos.max_transport_latency << ", rtn: " << +qos.retrans_nb
+               << ", sduInt: " << +qos.sdu_interval << ", maxSdu : " << +qos.max_sdu_size
+               << ", phy: " << +qos.phy << "]\n";
+      } else {
+        stream << ", qos:[ tl: " << +cc.qos.target_latency
+               << ", rtn: " << +cc.qos.retransmission_number
+               << ", max_tl: " << +cc.qos.max_transport_latency
+               << ", sduInt: " << +cc.qos.sduIntervalUs << ", maxSdu : " << +cc.qos.maxSdu
+               << ", phy TBD"
+               << "]\n";
+      }
     }
   }
   stream << "\n";

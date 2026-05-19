@@ -212,6 +212,12 @@ public:
                  types::BidirectionalPair<std::vector<uint8_t>> ccid_lists = {.sink = {},
                                                                               .source = {}});
   std::optional<types::CigQosConfig> GetActiveCigQosConfig(void);
+  std::optional<types::AseQosConfiguration> GetValidatedQosConfig(
+          types::LeAudioContextType context_type, const RawAddress& bd_addr,
+          uint8_t direction) const;
+  void StoreValidatedQosConfig(types::LeAudioContextType context_type);
+  bool HasValidatedQosConfig(types::LeAudioContextType context_type,
+                             const RawAddress& bd_addr = RawAddress::kEmpty) const;
   uint32_t GetSduInterval(uint8_t direction) const;
   uint8_t GetSCA(void) const;
   uint8_t GetPacking(void) const;

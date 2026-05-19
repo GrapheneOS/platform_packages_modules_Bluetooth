@@ -2705,6 +2705,9 @@ TEST_F(StateMachineTest, testConfigureQosSingle) {
   ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
 
   ASSERT_EQ(0, get_func_call_count("alarm_cancel"));
+
+  log::info("Check there is no validated_qos stored in the config");
+  ASSERT_FALSE(group->HasValidatedQosConfig(context_type));
 }
 
 TEST_F(StateMachineTest, testConfigureQosSingleRecoverCig) {
@@ -2924,6 +2927,9 @@ TEST_F(StateMachineTest, testRemoveDataPathByCisHandleInvalidHandle) {
 
   // Trigger ACL disconnect which will call RemoveDataPathByCisHandle
   InjectAclDisconnected_andWait(group, leAudioDevice);
+
+  log::info("Check there is no validated_qos stored in the config");
+  ASSERT_FALSE(group->HasValidatedQosConfig(context_type));
 }
 
 TEST_F(StateMachineTest, testRemoveDataPathByCisHandleDsaValid) {
@@ -3063,6 +3069,9 @@ TEST_F(StateMachineTest, testStreamSingle) {
   ASSERT_EQ(1, get_func_call_count("alarm_cancel"));
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
   VerifyAllTheCisesAreAssigned(group);
+
+  log::info("Check configuration contains validated_qos stored ");
+  ASSERT_TRUE(group->HasValidatedQosConfig(context_type));
 }
 
 TEST_F(StateMachineTest, testStreamSingleRetryCisFailure) {

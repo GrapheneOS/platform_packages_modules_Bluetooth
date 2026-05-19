@@ -1314,11 +1314,12 @@ struct AseConfiguration {
   AseConfiguration(CodecConfigSetting codec, QosConfigSetting qos = {.target_latency = 0,
                                                                      .retransmission_number = 0,
                                                                      .max_transport_latency = 0})
-      : codec(codec), qos(qos) {}
+      : codec(codec), qos(qos), validated_qos(std::nullopt) {}
   types::DataPathConfiguration data_path_configuration;
   CodecConfigSetting codec;
   QosConfigSetting qos;
   types::LeAudioLtvMap metadata;
+  std::optional<std::pair<RawAddress, AseQosConfiguration>> validated_qos;
 
   bool operator!=(const AseConfiguration& other) { return !(*this == other); }
 
@@ -1341,6 +1342,36 @@ struct AudioSetConfiguration {
 
   bool operator==(const AudioSetConfiguration& other) const {
     return (packing == other.packing) && (confs == other.confs);
+  }
+
+  bool hasValidatedQosConfig(const RawAddress& bd_addr) const {
+    bool has_valid_qos_config = false;
+    for (auto dir : {bluetooth::le_audio::types::kLeAudioDirectionSink,
+                     bluetooth::le_audio::types::kLeAudioDirectionSource}) {
+      for (const auto& config : confs.get(dir)) {
+        /* When bd_addr is kEmpty it means this function checks if whole group has validated QoS */
+        if (bd_addr == RawAddress::kEmpty) {
+          has_valid_qos_config = true;
+          if (!config.validated_qos) {
+            return false;
+          }
+        } else if (config.validated_qos && config.validated_qos->first == bd_addr) {
+          return true;
+        }
+      }
+    }
+    /* if we reached here with kEmpty, this is a success, otherwise false */
+    return has_valid_qos_config;
+  }
+
+  std::optional<AseQosConfiguration> getValidatedQosConfig(const RawAddress& bd_addr,
+                                                           uint8_t direction) const {
+    for (const auto& config : confs.get(direction)) {
+      if (config.validated_qos && config.validated_qos->first == bd_addr) {
+        return config.validated_qos->second;
+      }
+    }
+    return std::nullopt;
   }
 
   bool hasDsaBackChannel() const {

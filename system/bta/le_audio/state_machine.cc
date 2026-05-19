@@ -953,11 +953,7 @@ public:
     if (group->GetNotifyStreamingWhenCisesAreReadyFlag() && group->IsGroupStreamReady()) {
       group->SetNotifyStreamingWhenCisesAreReadyFlag(false);
       log::info("Ready to notify Group Streaming.");
-      cancel_watchdog_if_needed(group->group_id_);
-      if (group->GetState() != AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-        group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
-      }
-      state_machine_callbacks_->StatusReportCb(group->group_id_, GroupStreamStatus::STREAMING);
+      MoveToStreamingState(group);
     };
   }
 
@@ -1044,6 +1040,21 @@ public:
     }
 
     group->ClearAllCises();
+  }
+
+  void MoveToStreamingState(LeAudioDeviceGroup* group) {
+    if (group == nullptr) {
+      log::warn("Group is null.");
+      return;
+    }
+
+    /* This function is called for new STREAMING state */
+    cancel_watchdog_if_needed(group->group_id_);
+    group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+    if (com_android_bluetooth_flags_leaudio_improve_configuration_caching()) {
+      group->StoreValidatedQosConfig(group->GetConfigurationContextType());
+    }
+    state_machine_callbacks_->StatusReportCb(group->group_id_, GroupStreamStatus::STREAMING);
   }
 
   void SendStreamingStatusCbIfNeeded(LeAudioDeviceGroup* group) {
@@ -3459,13 +3470,8 @@ private:
         }
 
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING) {
-          /* No more transition for group */
-          cancel_watchdog_if_needed(group->group_id_);
-
           /* Last node is in streaming state */
-          group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
-
-          state_machine_callbacks_->StatusReportCb(group->group_id_, GroupStreamStatus::STREAMING);
+          MoveToStreamingState(group);
           return;
         }
 
