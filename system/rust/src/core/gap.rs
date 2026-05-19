@@ -97,6 +97,45 @@ pub trait Connection {
 
     /// Indicates the Bluetooth address of the connected device
     fn address(&self) -> Address;
+
+    /// Sets the PHY for this connection.
+    fn set_phy(&self, phy: LePhy) -> impl Future<Output = Result<(), Self::Error>>;
+
+    /// Sets the connection parameters for this connection.
+    ///
+    /// Returns the negotiated parameters.
+    fn set_connection_parameters(
+        &self,
+        params: LeConnectionParameters,
+    ) -> impl Future<Output = Result<LeConnectionParameters, Self::Error>>;
+}
+
+/// LE PHY types.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum LePhy {
+    /// 1M PHY
+    Le1M,
+    /// 2M PHY
+    Le2M,
+    /// Coded PHY
+    LeCoded,
+}
+
+/// LE connection parameters.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct LeConnectionParameters {
+    /// Minimum connection interval, in 1.25ms increments.
+    pub min_interval: u16,
+    /// Maximum connection interval, in 1.25ms increments.
+    pub max_interval: u16,
+    /// Maximum peripheral latency
+    pub max_latency: u16,
+    /// Supervision timeout, in 10ms increments.
+    pub supervision_timeout: u16,
+    /// Minimum connection event length, in 0.625 ms increments.
+    pub min_ce_len: u16,
+    /// Maximum connection event length, in 0.625 ms increments.
+    pub max_ce_len: u16,
 }
 
 /// Defines the mode of operation of an L2CAP channel.
