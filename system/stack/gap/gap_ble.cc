@@ -380,7 +380,7 @@ static void client_cmpl_cback(tCONN_ID conn_id, tGATTC_OPTYPE op, tGATT_STATUS s
       break;
 
     case GATT_UUID_GAP_DEVICE_NAME:
-      len = (uint16_t)strlen((char*)pp);
+      len = (uint16_t)strnlen((char*)pp, sizeof(p_data->att_value.value));
       if (len > GAP_CHAR_DEV_NAME_SIZE) {
         len = GAP_CHAR_DEV_NAME_SIZE;
       }
