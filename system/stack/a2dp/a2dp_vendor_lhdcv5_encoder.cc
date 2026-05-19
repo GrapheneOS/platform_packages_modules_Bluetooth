@@ -15,6 +15,7 @@
  */
 
 #define LOG_TAG "bluetooth-a2dp"
+#define ATRACE_TAG ATRACE_TAG_AUDIO
 
 #include "stack/include/a2dp_vendor_lhdcv5_encoder.h"
 
@@ -23,6 +24,10 @@
 #include <lhdcv5BT.h>
 #include <stdio.h>
 #include <string.h>
+
+#ifdef __ANDROID__
+#include <cutils/trace.h>
+#endif
 
 #include "common/time_util.h"
 #include "osi/include/allocator.h"
@@ -968,18 +973,24 @@ static std::string quality_mode_index_to_name(uint32_t quality_mode_index) {
 void a2dp_vendor_lhdcv5_set_transmit_queue_length(size_t transmit_queue_length) {
   a2dp_lhdc_encoder_cb.TxQueueLength = transmit_queue_length;
 
-  /* TODO: the implementation for lhdc_auto_adjust_bitrate is not present in
-           the lhdc rust library
-    int32_t lib_ret = 0;
-    tA2DP_LHDCV5_ENCODER_PARAMS* p_encoder_params = &a2dp_lhdc_encoder_cb.lhdc_encoder_params;
-    if (p_encoder_params->quality_mode_index == LHDC_QUALITY_AUTO) {
-        lib_ret = lhdc_auto_adjust_bitrate(a2dp_lhdc_encoder_cb.lhdc_handle,
-                                           (uint32_t)transmit_queue_length);
-        if (lib_ret != LHDC_FRET_SUCCESS) {
-          log::error("[lib_ret] lhdc_auto_adjust_bitrate error {}", lib_ret);
-        }
+  tA2DP_LHDCV5_ENCODER_PARAMS* p_encoder_params = &a2dp_lhdc_encoder_cb.lhdc_encoder_params;
+  if (p_encoder_params->quality_mode_index == LHDC_QUALITY_AUTO) {
+    if (a2dp_lhdc_encoder_cb.has_lhdc_handle) {
+      int32_t lib_ret = lhdcv5BT_adjust_bitrate(a2dp_lhdc_encoder_cb.lhdc_handle,
+                                                (uint32_t)transmit_queue_length);
+      if (lib_ret != LHDC_FRET_SUCCESS) {
+        log::error("[lib_ret] lhdcv5BT_adjust_bitrate error {}", lib_ret);
+      }
+
+      uint32_t current_bitrate = 0;
+      lib_ret = lhdcv5BT_get_bitrate(a2dp_lhdc_encoder_cb.lhdc_handle, &current_bitrate);
+      if (lib_ret == LHDC_FRET_SUCCESS) {
+#ifdef __ANDROID__
+        ATRACE_INT("LHDCV5 bitrate", current_bitrate);
+#endif
+      }
     }
-   */
+  }
 }
 
 void A2dpCodecConfigLhdcV5Source::debug_codec_dump(int fd) {
