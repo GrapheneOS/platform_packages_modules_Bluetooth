@@ -832,10 +832,7 @@ constructor(
             // TODO(b/509370007): Extract end of duplicated section
 
             val settings = client.settings
-            if (
-                advertiserState == ScanUtil.ADVT_STATE_ONFOUND &&
-                    (settings.callbackType and CALLBACK_TYPE_FIRST_MATCH) != 0
-            ) {
+            if (advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch) {
                 if (app.type is ScannerApp.Type.Callback) {
                     callbackToApp(app.type.callback) { cb: IScannerCallback ->
                         cb.onFoundOrLost(true, result)
@@ -848,10 +845,7 @@ constructor(
                         client,
                     )
                 }
-            } else if (
-                advertiserState == ScanUtil.ADVT_STATE_ONLOST &&
-                    (settings.callbackType and CALLBACK_TYPE_MATCH_LOST) != 0
-            ) {
+            } else if (advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost) {
                 if (app.type is ScannerApp.Type.Callback) {
                     callbackToApp(app.type.callback) { cb: IScannerCallback ->
                         cb.onFoundOrLost(false, result)

@@ -249,8 +249,7 @@ object ScanUtil {
     fun deliveryMode(client: ScanClient): Int {
         val header = "deliveryMode($client):"
         return when {
-            (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0 ||
-                (client.settings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0 -> {
+            client.isFirstMatch || client.isMatchLost -> {
                 val types = "CALLBACK_TYPE_FIRST_MATCH OR CALLBACK_TYPE_MATCH_LOST"
                 Log.d(TAG, "$header Callback type is $types, using DELIVERY_MODE_ON_FOUND_LOST")
                 DELIVERY_MODE_ON_FOUND_LOST

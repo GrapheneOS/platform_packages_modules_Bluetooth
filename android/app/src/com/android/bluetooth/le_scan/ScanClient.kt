@@ -115,14 +115,17 @@ class ScanClient(private val app: ScannerApp) {
     val isPendingIntentScan: Boolean
         get() = app.type is ScannerApp.Type.PendingIntent
 
-    val isAllMatchesAutoBatch: Boolean
-        get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
-
     val isBatch: Boolean
         get() = settings.isBatchScan()
 
     val isFirstMatch: Boolean
         get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_FIRST_MATCH) != 0
+
+    val isMatchLost: Boolean
+        get() = (settings.callbackType and ScanSettings.CALLBACK_TYPE_MATCH_LOST) != 0
+
+    val isAllMatchesAutoBatch: Boolean
+        get() = settings.callbackType == ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
 
     val isOpportunistic: Boolean
         get() = adjustedScanMode == SCAN_MODE_OPPORTUNISTIC
