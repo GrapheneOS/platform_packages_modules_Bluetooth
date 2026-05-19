@@ -17,6 +17,7 @@
 #include <bluetooth/log.h>
 #include <bluetooth/types/uuid.h>
 #include <fuzzer/FuzzedDataProvider.h>
+#include <gmock/gmock.h>
 
 #include <cstdint>
 #include <vector>
@@ -28,9 +29,11 @@
 #include "stack/mock/mock_stack_btm_dev.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
 #include "test/mock/mock_btif_config.h"
+#include "test/mock/mock_main_shim_entry.h"
 
 using bluetooth::Uuid;
 using ::testing::NiceMock;
+using ::testing::Return;
 using ::testing::Unused;
 
 namespace {
@@ -51,6 +54,11 @@ class FakeBtStack {
 
 public:
   FakeBtStack() {
+    bluetooth::hci::testing::mock_controller_ =
+            std::make_unique<NiceMock<bluetooth::hci::testing::MockController>>();
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, GetMacAddress)
+            .WillByDefault(Return(bluetooth::hci::Address{{0x11, 0x22, 0x33, 0x44, 0x55, 0x66}}));
+
     ON_CALL(mock_l2cap_interface, L2CA_DataWrite).WillByDefault([](uint16_t cid, BT_HDR* p_data) {
       bluetooth::log::assert_that(cid == kDummyCid, "assert failed: cid == kDummyCid");
       osi_free(p_data);
@@ -77,7 +85,10 @@ public:
     bluetooth::testing::stack::l2cap::set_interface(&mock_l2cap_interface);
   }
 
-  ~FakeBtStack() { bluetooth::testing::stack::l2cap::reset_interface(); }
+  ~FakeBtStack() {
+    bluetooth::testing::stack::l2cap::reset_interface();
+    bluetooth::hci::testing::mock_controller_.reset();
+  }
 };
 
 class Fakes {
