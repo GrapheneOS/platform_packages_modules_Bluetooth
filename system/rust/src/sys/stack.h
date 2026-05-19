@@ -25,3 +25,5 @@
 #include "hardware/bt_common_types.h"
 #include "l2cap_types.h"
 #include "profiles_api.h"
+#include "stack_closure.h"
+#include "stack_gap.h"

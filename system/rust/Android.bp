@@ -75,14 +75,19 @@ rust_bindgen {
     wrapper_src: "src/sys/stack.h",
     source_stem: "bindings",
     bindgen_flags: [
+        "--allowlist-function=bluetooth_rs_do_on_main_thread",
         "--default-enum-style=newtype",
         "--flexarray-dst",
         "--ignore-methods",
+        "--with-derive-default",
+
+        // Keep these options contiguous.
         "--raw-line",
         "use zerocopy::{Immutable, IntoBytes, FromBytes, KnownLayout};",
     ],
     bindgen_flag_files: [
         "src/sys/bta_gattc.bindgen",
+        "src/sys/stack_gap.bindgen",
     ],
     cflags: [
         "-DBINDGEN",
@@ -115,6 +120,8 @@ cc_library_static {
     defaults: ["bluetooth_cflags"],
     srcs: [
         "src/sys/bta_gattc.cc",
+        "src/sys/stack_closure.cc",
+        "src/sys/stack_gap.cc",
     ],
     include_dirs: [
         "packages/modules/Bluetooth/system",
