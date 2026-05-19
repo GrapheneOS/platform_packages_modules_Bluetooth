@@ -1470,6 +1470,8 @@ mod test {
     use super::*;
 
     use googletest::prelude::*;
+    use std::time::Instant;
+    use tokio::task;
 
     use crate::le_audio::iso_manager::traits::{
         AclConnectionHandle, AdvertisingHandle, BigCreateSyncParameters, CigParameters, CodecId,
@@ -1486,6 +1488,21 @@ mod test {
     const TEST_SLEEP_TIMEOUT_10_MS: Duration = Duration::from_millis(10);
     const TEST_SLEEP_TIMEOUT_50_MS: Duration = Duration::from_millis(50);
     const TEST_SLEEP_TIMEOUT_100_MS: Duration = Duration::from_millis(100);
+
+    async fn wait_for_condition<F>(mut predicate: F) -> bool
+    where
+        F: FnMut() -> bool,
+    {
+        let start = Instant::now();
+        let timeout = Duration::from_millis(500);
+        while start.elapsed() < timeout {
+            if predicate() {
+                return true;
+            }
+            time::sleep(Duration::from_millis(2)).await;
+        }
+        false
+    }
 
     // --- CIS / CIG Tests ---
 
@@ -1572,7 +1589,9 @@ mod test {
 
         let sender_clone = sender.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+            while sender_clone.receiver_count() == 0 {
+                time::sleep(Duration::from_millis(2)).await;
+            }
             let _ = sender_clone.send(HciStatus::RemoteUserTerminatedConnection);
         });
         let reason = time::timeout(DEFAULT_TIMEOUT, cis.on_disconnected()).await;
@@ -1597,21 +1616,16 @@ mod test {
             // but the internal Drop impl will check count == 1 and proceed.
         }
 
-        let mut cleaned_up = false;
-        for _ in 0..10 {
-            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
-            if manager
+        let cleaned_up = wait_for_condition(|| {
+            manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .disconnect_cis
                 .contains_key(&TEST_ISO_CONN_HANDLE_1)
-            {
-                cleaned_up = true;
-                break;
-            }
-        }
+        })
+        .await;
         expect_that!(cleaned_up, is_true());
     }
 
@@ -1632,7 +1646,9 @@ mod test {
             }));
         }
 
-        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        for _ in 0..10 {
+            task::yield_now().await;
+        }
         expect_that!(
             manager
                 .iso_registry
@@ -1660,16 +1676,27 @@ mod test {
 
         let manager_clone = manager.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
-            let sender = manager_clone
-                .iso_registry
-                .lock()
-                .unwrap()
-                .pending_requests
-                .setup_iso_data_path
-                .remove(&TEST_ISO_CONN_HANDLE_1);
-            if let Some(sender) = sender {
-                let _ = sender.send(Ok(()));
+            let has_key = wait_for_condition(|| {
+                manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .setup_iso_data_path
+                    .contains_key(&TEST_ISO_CONN_HANDLE_1)
+            })
+            .await;
+            if has_key {
+                let sender = manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .setup_iso_data_path
+                    .remove(&TEST_ISO_CONN_HANDLE_1);
+                if let Some(sender) = sender {
+                    let _ = sender.send(Ok(()));
+                }
             }
         });
 
@@ -1712,16 +1739,27 @@ mod test {
 
         let manager_clone = manager.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
-            let sender = manager_clone
-                .iso_registry
-                .lock()
-                .unwrap()
-                .pending_requests
-                .read_iso_link_quality
-                .remove(&TEST_ISO_CONN_HANDLE_1);
-            if let Some(sender) = sender {
-                let _ = sender.send(Ok(expected_quality));
+            let has_key = wait_for_condition(|| {
+                manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .read_iso_link_quality
+                    .contains_key(&TEST_ISO_CONN_HANDLE_1)
+            })
+            .await;
+            if has_key {
+                let sender = manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .read_iso_link_quality
+                    .remove(&TEST_ISO_CONN_HANDLE_1);
+                if let Some(sender) = sender {
+                    let _ = sender.send(Ok(expected_quality));
+                }
             }
         });
 
@@ -1794,21 +1832,16 @@ mod test {
             }));
         }
 
-        let mut cleaned_up = false;
-        for _ in 0..10 {
-            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
-            if manager
+        let cleaned_up = wait_for_condition(|| {
+            manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .remove_cig
                 .contains_key(&TEST_CIG_ID)
-            {
-                cleaned_up = true;
-                break;
-            }
-        }
+        })
+        .await;
         expect_that!(cleaned_up, is_true());
     }
 
@@ -1826,16 +1859,27 @@ mod test {
 
         let manager_clone = manager.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
-            let sender = manager_clone
-                .iso_registry
-                .lock()
-                .unwrap()
-                .pending_requests
-                .remove_cig
-                .remove(&TEST_CIG_ID);
-            if let Some(sender) = sender {
-                let _ = sender.send(Ok(()));
+            let has_key = wait_for_condition(|| {
+                manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .remove_cig
+                    .contains_key(&TEST_CIG_ID)
+            })
+            .await;
+            if has_key {
+                let sender = manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .remove_cig
+                    .remove(&TEST_CIG_ID);
+                if let Some(sender) = sender {
+                    let _ = sender.send(Ok(()));
+                }
             }
         });
 
@@ -1858,7 +1902,9 @@ mod test {
             }));
         }
 
-        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        for _ in 0..10 {
+            task::yield_now().await;
+        }
         expect_that!(
             manager
                 .iso_registry
@@ -1943,21 +1989,16 @@ mod test {
             }));
         }
 
-        let mut cleaned_up = false;
-        for _ in 0..10 {
-            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
-            if manager
+        let cleaned_up = wait_for_condition(|| {
+            manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .terminate_big
                 .contains_key(&TEST_BIG_HANDLE)
-            {
-                cleaned_up = true;
-                break;
-            }
-        }
+        })
+        .await;
         expect_that!(cleaned_up, is_true());
     }
 
@@ -1978,16 +2019,27 @@ mod test {
 
         let manager_clone = manager.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
-            let sender = manager_clone
-                .iso_registry
-                .lock()
-                .unwrap()
-                .pending_requests
-                .terminate_big
-                .remove(&TEST_BIG_HANDLE);
-            if let Some(sender) = sender {
-                let _ = sender.send(Ok(()));
+            let has_key = wait_for_condition(|| {
+                manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .terminate_big
+                    .contains_key(&TEST_BIG_HANDLE)
+            })
+            .await;
+            if has_key {
+                let sender = manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .terminate_big
+                    .remove(&TEST_BIG_HANDLE);
+                if let Some(sender) = sender {
+                    let _ = sender.send(Ok(()));
+                }
             }
         });
 
@@ -2013,7 +2065,9 @@ mod test {
             }));
         }
 
-        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        for _ in 0..10 {
+            task::yield_now().await;
+        }
         expect_that!(
             manager
                 .iso_registry
@@ -2043,16 +2097,27 @@ mod test {
 
         let manager_clone = manager.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
-            let sender = manager_clone
-                .iso_registry
-                .lock()
-                .unwrap()
-                .pending_requests
-                .big_terminate_sync
-                .remove(&TEST_BIG_HANDLE);
-            if let Some(sender) = sender {
-                let _ = sender.send(Ok(()));
+            let has_key = wait_for_condition(|| {
+                manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .big_terminate_sync
+                    .contains_key(&TEST_BIG_HANDLE)
+            })
+            .await;
+            if has_key {
+                let sender = manager_clone
+                    .iso_registry
+                    .lock()
+                    .unwrap()
+                    .pending_requests
+                    .big_terminate_sync
+                    .remove(&TEST_BIG_HANDLE);
+                if let Some(sender) = sender {
+                    let _ = sender.send(Ok(()));
+                }
             }
         });
 
@@ -2077,7 +2142,9 @@ mod test {
 
         let tx_clone = sender.clone();
         tokio::spawn(async move {
-            time::sleep(TEST_SLEEP_TIMEOUT_10_MS).await;
+            while tx_clone.receiver_count() == 0 {
+                time::sleep(Duration::from_millis(2)).await;
+            }
             let _ = tx_clone.send(HciStatus::ConnectionTimeout);
         });
         let reason = time::timeout(DEFAULT_TIMEOUT, big.on_lost()).await;
@@ -2102,21 +2169,16 @@ mod test {
             }));
         }
 
-        let mut cleaned_up = false;
-        for _ in 0..10 {
-            time::sleep(TEST_SLEEP_TIMEOUT_50_MS).await;
-            if manager
+        let cleaned_up = wait_for_condition(|| {
+            manager
                 .iso_registry
                 .lock()
                 .unwrap()
                 .pending_requests
                 .big_terminate_sync
                 .contains_key(&TEST_BIG_HANDLE)
-            {
-                cleaned_up = true;
-                break;
-            }
-        }
+        })
+        .await;
         expect_that!(cleaned_up, is_true());
     }
 
@@ -2138,7 +2200,9 @@ mod test {
             }));
         }
 
-        time::sleep(TEST_SLEEP_TIMEOUT_100_MS).await;
+        for _ in 0..10 {
+            task::yield_now().await;
+        }
         expect_that!(
             manager
                 .iso_registry
@@ -2576,22 +2640,29 @@ mod test {
             bis_indices: vec![1],
         };
 
-        // This call is expected to time out after DEFAULT_TIMEOUT.
-        // We use a small delay in the background to check the state while it's waiting.
         let manager_clone = manager.clone();
-        tokio::spawn(async move {
-            // Wait for create_sync to start and timeout.
-            time::sleep(DEFAULT_TIMEOUT + TEST_SLEEP_TIMEOUT_10_MS).await;
+        let handle = tokio::spawn(async move {
+            manager_clone.big_create_sync_internal(TEST_BIG_HANDLE, params).await
+        });
 
-            // At this point, create_sync should have timed out and called terminate_sync.
-            // Check if terminate_sync is now in pending_requests and fulfill it.
-            let mut reg = manager_clone.iso_registry.lock().unwrap();
+        // Let the task start and block on the timeout.
+        task::yield_now().await;
+
+        // Wait for the timeout.
+        time::sleep(DEFAULT_TIMEOUT + TEST_SLEEP_TIMEOUT_10_MS).await;
+
+        // Fulfill the terminate_sync request which should be triggered by the timeout.
+        {
+            let mut reg = manager.iso_registry.lock().unwrap();
             if let Some(sender) = reg.pending_requests.big_terminate_sync.remove(&TEST_BIG_HANDLE) {
                 let _ = sender.send(Ok(()));
             }
-        });
+        }
 
-        let result = manager.big_create_sync_internal(TEST_BIG_HANDLE, params).await;
+        // Let the spawned task finish.
+        task::yield_now().await;
+
+        let result = handle.await.unwrap();
         expect_that!(result, err(matches_pattern!(IsoManagerError::Timeout)));
     }
 
@@ -2619,8 +2690,10 @@ mod test {
         });
 
         // 2. Simulate a lost event.
-        // Small delay to ensure the task has subscribed.
-        time::sleep(Duration::from_millis(10)).await;
+        // Wait until the task has subscribed.
+        while lost_sender.receiver_count() == 0 {
+            time::sleep(Duration::from_millis(2)).await;
+        }
         let reason = HciStatus::ConnectionFailedEstablishment;
         lost_sender.send(reason).unwrap();
 
