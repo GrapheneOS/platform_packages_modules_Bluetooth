@@ -415,7 +415,6 @@ public:
   BtifAvSource()
       : callbacks_(nullptr),
         enabled_(false),
-        a2dp_offload_enabled_(false),
         max_connected_peers_(kDefaultMaxConnectedAudioDevices) {}
   ~BtifAvSource();
 
@@ -429,7 +428,6 @@ public:
 
   btav_source_callbacks_t* Callbacks() { return callbacks_; }
   bool Enabled() const { return enabled_; }
-  bool A2dpOffloadEnabled() const { return a2dp_offload_enabled_; }
   BtifAvPeer* FindPeer(const RawAddress& peer_address);
   BtifAvPeer* FindPeerByHandle(tBTA_AV_HNDL bta_handle);
   BtifAvPeer* FindPeerByPeerId(uint8_t peer_id);
@@ -638,7 +636,6 @@ private:
 
   btav_source_callbacks_t* callbacks_;
   bool enabled_;
-  bool a2dp_offload_enabled_;
   int max_connected_peers_;
   std::map<RawAddress, BtifAvPeer*> peers_;
   std::set<RawAddress> silenced_peers_;
@@ -758,7 +755,6 @@ private:
 
   btav_sink_callbacks_t* callbacks_;
   bool enabled_;
-  bool a2dp_offload_enabled_;
   int max_connected_peers_;
   std::map<RawAddress, BtifAvPeer*> peers_;
   RawAddress active_peer_;
@@ -1187,10 +1183,10 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   Cleanup();
   CleanupAllPeers();
 
-  a2dp_offload_enabled_ = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
-  log::info("a2dp_offload.enable={}", a2dp_offload_enabled_);
+  auto a2dp_offload_enabled = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
+  log::info("a2dp_offload.enable={}", a2dp_offload_enabled);
 
-  if (a2dp_offload_enabled_) {
+  if (a2dp_offload_enabled) {
     tBTM_BLE_VSC_CB vsc_cb = {};
     BTM_BleGetVendorCapabilities(&vsc_cb);
     bool supports_a2dp_hw_offload_v2 =
@@ -1207,7 +1203,7 @@ void BtifAvSource::Init(btav_source_callbacks_t* callbacks, int max_connected_au
   bta_av_co_init(codec_priorities, supported_pcm_sample_rates,
                  std::move(optional_codecs_disabled_devices), supported_codecs);
 
-  if (!btif_a2dp_source_init(a2dp_offload_enabled_)) {
+  if (!btif_a2dp_source_init(a2dp_offload_enabled)) {
     complete_promise.set_value(BtifStatus(FAIL));
     return;
   }
@@ -1454,8 +1450,8 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
   log::info("(max_connected_audio_devices={})", max_connected_audio_devices);
   Cleanup();
   CleanupAllPeers();
-  a2dp_offload_enabled_ = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
-  log::info("a2dp_offload.enable={}", a2dp_offload_enabled_);
+  auto a2dp_offload_enabled = GetInterfaceToProfiles()->config->isA2DPOffloadEnabled();
+  log::info("a2dp_offload.enable={}", a2dp_offload_enabled);
 
   max_connected_peers_ = max_connected_audio_devices;
   callbacks_ = callbacks;
@@ -1464,7 +1460,7 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
    * overwrite it. */
   if (!btif_av_source.Enabled()) {
     std::vector<btav_a2dp_codec_config_t> codec_priorities;  // Default priorities
-    if (a2dp_offload_enabled_) {
+    if (a2dp_offload_enabled) {
       tBTM_BLE_VSC_CB vsc_cb = {};
       BTM_BleGetVendorCapabilities(&vsc_cb);
       bool supports_a2dp_hw_offload_v2 =
@@ -1479,7 +1475,7 @@ void BtifAvSink::Init(btav_sink_callbacks_t* callbacks, int max_connected_audio_
                    &supported_codecs);
   }
 
-  if (!btif_a2dp_sink_init(a2dp_offload_enabled_)) {
+  if (!btif_a2dp_sink_init(a2dp_offload_enabled)) {
     complete_promise.set_value(BtifStatus(FAIL));
     return;
   }
