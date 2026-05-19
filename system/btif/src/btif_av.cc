@@ -310,7 +310,6 @@ public:
   bool Is3Mbps() const { return (edr_ & BTA_AV_EDR_3MBPS) != 0; }
 
   bool IsConnected() const;
-  bool IsStreaming() const;
   bool IsInSilenceMode() const { return is_silenced_; }
 
   void SetSilence(bool silence) { is_silenced_ = silence; }
@@ -1161,11 +1160,6 @@ bool BtifAvPeer::IsConnected() const {
   int state = state_machine_.StateId();
   return (state == BtifAvStateMachine::kStateOpened) ||
          (state == BtifAvStateMachine::kStateStarted);
-}
-
-bool BtifAvPeer::IsStreaming() const {
-  int state = state_machine_.StateId();
-  return state == BtifAvStateMachine::kStateStarted;
 }
 
 BtifAvSource::~BtifAvSource() { CleanupAllPeers(); }
@@ -4156,7 +4150,6 @@ static void btif_debug_av_peer_dump(int fd, const BtifAvPeer& peer) {
 
   dprintf(fd, "  Peer: %s\n", peer.PeerAddress().ToRedactedStringForLogging().c_str());
   dprintf(fd, "    Connected: %s\n", peer.IsConnected() ? "true" : "false");
-  dprintf(fd, "    Streaming: %s\n", peer.IsStreaming() ? "true" : "false");
   dprintf(fd, "    SEP: %d(%s)\n", peer.PeerSep(), (peer.IsSource()) ? "Source" : "Sink");
   dprintf(fd, "    State Machine: %s\n", state_str.c_str());
   dprintf(fd, "    Flags: %s\n", peer.FlagsToString().c_str());
