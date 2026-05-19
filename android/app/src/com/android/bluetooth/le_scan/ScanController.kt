@@ -842,32 +842,17 @@ constructor(
                 return
             }
 
-            if (isFoundMatch) {
-                if (app.type is ScannerApp.Type.Callback) {
-                    callbackToApp(app.type.callback) { cb: IScannerCallback ->
-                        cb.onFoundOrLost(true, result)
-                    }
-                } else if (app.type is ScannerApp.Type.PendingIntent) {
-                    sendResultByPendingIntent(
-                        app.type.intent,
-                        result,
-                        CALLBACK_TYPE_FIRST_MATCH,
-                        client,
-                    )
+            if (app.type is ScannerApp.Type.Callback) {
+                callbackToApp(app.type.callback) { cb: IScannerCallback ->
+                    cb.onFoundOrLost(isFoundMatch, result)
                 }
-            } else if (isLostMatch) {
-                if (app.type is ScannerApp.Type.Callback) {
-                    callbackToApp(app.type.callback) { cb: IScannerCallback ->
-                        cb.onFoundOrLost(false, result)
-                    }
-                } else if (app.type is ScannerApp.Type.PendingIntent) {
-                    sendResultByPendingIntent(
-                        app.type.intent,
-                        result,
-                        CALLBACK_TYPE_MATCH_LOST,
-                        client,
-                    )
-                }
+            } else if (app.type is ScannerApp.Type.PendingIntent) {
+                sendResultByPendingIntent(
+                    app.type.intent,
+                    result,
+                    if (isFoundMatch) CALLBACK_TYPE_FIRST_MATCH else CALLBACK_TYPE_MATCH_LOST,
+                    client,
+                )
             }
         }
     }
