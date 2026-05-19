@@ -3717,6 +3717,15 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
                 .when(mPackageManager)
                 .getApplicationInfo(eq(gamePackageName), anyInt());
 
+        // Simulate device being active to trigger Uid importance tracking
+        if (Flags.leaudioGameHandlingFixes()) {
+            connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+            injectAudioConfChanged(
+                    mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+            injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+            mLooper.dispatchAll();
+        }
+
         ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
                 ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
 
@@ -3787,6 +3796,15 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         doReturn(gameAppInfo)
                 .when(mPackageManager)
                 .getApplicationInfo(eq(gamePackageName2), anyInt());
+
+        // Simulate device being active to trigger Uid importance tracking
+        if (Flags.leaudioGameHandlingFixes()) {
+            connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+            injectAudioConfChanged(
+                    mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+            injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+            mLooper.dispatchAll();
+        }
 
         ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
                 ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
@@ -3916,6 +3934,60 @@ public class LeAudioServiceTest extends BaseRealStorageManagerTest {
         mInOrder.verify(mAdapterService)
                 .sendBroadcastWithMultiplePermissions(
                         MockitoHamcrest.argThat(AllOf.allOf(matchers)), any());
+    }
+
+    @Test
+    @EnableFlags({Flags.FLAG_LEAUDIO_GAME_DETECTOR, Flags.FLAG_LEAUDIO_GAME_HANDLING_FIXES})
+    public void testGameDetectorRegistration_BasedOnGroupState() throws Exception {
+        Mockito.clearInvocations(mActivityManager);
+        Mockito.clearInvocations(mNativeInterface);
+
+        assertThat(mService.mGameTrackingList).isEmpty();
+
+        connectTestDevice(mLeftDevice, TEST_GROUP_ID);
+        injectAudioConfChanged(mLeftDevice, TEST_GROUP_ID, BluetoothLeAudio.CONTEXT_TYPE_MEDIA, 3);
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_ACTIVE);
+
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<ActivityManager.OnUidImportanceListener> listenerCaptor =
+                ArgumentCaptor.forClass(ActivityManager.OnUidImportanceListener.class);
+        verify(mActivityManager)
+                .addOnUidImportanceListener(
+                        listenerCaptor.capture(),
+                        eq(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE));
+
+        int testUid = 1001;
+        String gamePackageName = "com.example.testgame";
+        doReturn(new String[] {gamePackageName}).when(mPackageManager).getPackagesForUid(testUid);
+
+        ApplicationInfo gameAppInfo = new ApplicationInfo();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            gameAppInfo.category = ApplicationInfo.CATEGORY_GAME;
+        } else {
+            gameAppInfo.flags = ApplicationInfo.FLAG_IS_GAME;
+        }
+        doReturn(gameAppInfo)
+                .when(mPackageManager)
+                .getApplicationInfo(eq(gamePackageName), anyInt());
+
+        listenerCaptor
+                .getValue()
+                .onUidImportance(
+                        testUid, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        mLooper.dispatchAll();
+
+        assertThat(mService.mGameTrackingList).hasSize(1);
+
+        verify(mNativeInterface).setInGame(true, false);
+
+        injectGroupStatusChange(TEST_GROUP_ID, LeAudioStackEvent.GROUP_STATUS_INACTIVE);
+        mLooper.dispatchAll();
+
+        verify(mActivityManager).removeOnUidImportanceListener(listenerCaptor.getValue());
+        assertThat(mService.mGameTrackingList).isEmpty();
+
+        verify(mNativeInterface).setInGame(false, false);
     }
 
     @SafeVarargs

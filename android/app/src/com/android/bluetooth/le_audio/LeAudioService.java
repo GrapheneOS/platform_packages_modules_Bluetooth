@@ -182,6 +182,7 @@ public class LeAudioService extends ConnectableProfile {
     boolean mBluetoothEnabled = false;
 
     private boolean mSystemSuspended = false;
+    private boolean mIsUidImportanceListenerRegistered = false;
 
     private final ActivityManager mActivityManager;
     private final PackageManager mPackageManager;
@@ -428,7 +429,10 @@ public class LeAudioService extends ConnectableProfile {
         } else {
             mPackageManager = getAdapterService().getPackageManager();
         }
-        registerOnUidImportanceListener();
+
+        if (!Flags.leaudioGameHandlingFixes()) {
+            registerOnUidImportanceListener();
+        }
     }
 
     private boolean isGameApplication(int uid) {
@@ -495,6 +499,25 @@ public class LeAudioService extends ConnectableProfile {
     @VisibleForTesting
     int getTmapRoleMask() {
         return mTmapRoleMask;
+    }
+
+    private void evaluateGameDetectorRegistration() {
+        boolean isAnyGroupActive =
+                (getActiveGroupId() != LE_AUDIO_GROUP_ID_INVALID)
+                        || (getFirstGroupIdInGettingActiveState() != LE_AUDIO_GROUP_ID_INVALID);
+        if (isAnyGroupActive) {
+            registerOnUidImportanceListener();
+        } else {
+            unregisterOnUidImportanceListener();
+            if (!mGameTrackingList.isEmpty()) {
+                Log.d(TAG, "evaluateGameDetectorRegistration: Clearing game tracking list");
+                for (GameTracker tracker : mGameTrackingList) {
+                    tracker.stopBackgroundMonitor();
+                }
+                mGameTrackingList.clear();
+                mNativeInterface.setInGame(false, false);
+            }
+        }
     }
 
     private class LeAudioGroupDescriptor {
@@ -575,6 +598,10 @@ public class LeAudioService extends ConnectableProfile {
                     ("LeAudioGroupDescriptor.setActiveState (groupId: " + mGroupId + "): ")
                             + (getStateString(mActiveState) + " -> " + getStateString(state)));
             mActiveState = state;
+
+            if (Flags.leaudioGameHandlingFixes()) {
+                mHandler.post(() -> evaluateGameDetectorRegistration());
+            }
         }
 
         String getActiveStateString() {
@@ -6285,7 +6312,7 @@ public class LeAudioService extends ConnectableProfile {
     }
 
     private void registerOnUidImportanceListener() {
-        if (!Flags.leaudioGameDetector()) {
+        if (!Flags.leaudioGameDetector() || mIsUidImportanceListenerRegistered) {
             return;
         }
 
@@ -6295,19 +6322,21 @@ public class LeAudioService extends ConnectableProfile {
                     mUidImportanceListener,
                     ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE);
             checkForGameApplications(mActivityManager.getRunningAppProcesses());
+            mIsUidImportanceListenerRegistered = true;
         } else {
             Log.e(TAG, "registerOnUidImportanceListener, No Activity Manager");
         }
     }
 
     private void unregisterOnUidImportanceListener() {
-        if (!Flags.leaudioGameDetector()) {
+        if (!Flags.leaudioGameDetector() || !mIsUidImportanceListenerRegistered) {
             return;
         }
 
         if (mActivityManager != null) {
             Log.v(TAG, "unregisterOnUidImportanceListener");
             mActivityManager.removeOnUidImportanceListener(mUidImportanceListener);
+            mIsUidImportanceListenerRegistered = false;
         } else {
             Log.e(TAG, "unregisterOnUidImportanceListener, No Activity Manager");
         }
