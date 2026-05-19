@@ -46,7 +46,7 @@ public:
   MOCK_METHOD(void, BTA_DmAllowWakeByHid,
               (std::vector<RawAddress> classic_hid_devices,
                std::vector<LeAddressWithType> le_hid_devices));
-  MOCK_METHOD(void, BTA_DmBleAuthCmplCbRegister, (tBTA_DM_SEC_CBACK * p_cback));
+  MOCK_METHOD(void, BTA_DmBleAuthCmplCbRegister, (const tBTA_DM_SEC_CBACK& cback));
   MOCK_METHOD(void, BTA_DmBleConfigLocalPrivacy, (bool privacy_enable));
   MOCK_METHOD(void, BTA_DmBleConfirmReply, (const RawAddress& bd_addr, bool accept));
   MOCK_METHOD(void, BTA_DmBleCsisObserve, (bool observe, tBTA_DM_SEARCH_CBACK* p_results_cb));
@@ -88,7 +88,7 @@ public:
   MOCK_METHOD(void, BTA_DmSetEventFilterInquiryResultAllDevices, ());
   MOCK_METHOD(bool, BTA_DmSetLocalDiRecord, (tSDP_DI_RECORD* p_device_info));
   MOCK_METHOD(void, BTA_DmSirkConfirmDeviceReply, (const RawAddress& bd_addr, bool accept));
-  MOCK_METHOD(void, BTA_DmSirkSecCbRegister, (tBTA_DM_SEC_CBACK* p_cback));
+  MOCK_METHOD(void, BTA_DmSirkSecCbRegister, (const tBTA_DM_SEC_CBACK& cback));
   MOCK_METHOD(void, BTA_dm_init, ());
   // clang-format on
 

@@ -38,8 +38,6 @@
 #include "bta/sys/bta_sys.h"
 #include "hci/le_rand_callback.h"
 #include "internal_include/bt_target.h"
-#include "internal_include/bt_trace.h"
-#include "macros.h"
 
 /*****************************************************************************
  *  Constants and data types
@@ -294,7 +292,7 @@ extern tBTA_DM_DI_CB bta_dm_di_cb;
 void BTA_dm_on_hw_on(const std::string local_name, std::promise<void> enable_promise);
 void BTA_dm_on_hw_off();
 
-void bta_dm_enable(tBTA_DM_SEC_CBACK*, tBTA_DM_ACL_CBACK*);
+void bta_dm_enable(const tBTA_DM_SEC_CBACK&, tBTA_DM_ACL_CBACK*);
 void bta_dm_disable();
 void bta_dm_set_dev_name(const std::vector<uint8_t>&);
 

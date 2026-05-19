@@ -45,6 +45,7 @@ protected:
   }
 
   void TearDown() override {
+    bta_dm_sec_cb = {};
     bluetooth::testing::stack::rnr::reset_interface();
     BtaWithHwOnTest::TearDown();
   }
@@ -54,11 +55,10 @@ protected:
 
 TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithName) {
   constexpr uint32_t kNumVal = 1234;
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
 
-  static tBTA_DM_SP_CFM_REQ cfm_req{};
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
+  tBTA_DM_SP_CFM_REQ cfm_req{};
+  bta_dm_sec_enable([&callback_sent, &cfm_req](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
     callback_sent = true;
     cfm_req = p_data->cfm_req;
   });
@@ -100,15 +100,14 @@ TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithName) {
 
 TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithoutName_RNRSuccess) {
   constexpr uint32_t kNumVal = 1234;
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
   reset_mock_btm_client_interface();
 
   EXPECT_CALL(mock_stack_rnr_interface_, BTM_ReadRemoteDeviceName(_, _, _))
           .WillOnce(Return(tBTM_STATUS::BTM_CMD_STARTED));
 
-  static tBTA_DM_SP_CFM_REQ cfm_req{};
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
+  tBTA_DM_SP_CFM_REQ cfm_req{};
+  bta_dm_sec_enable([&callback_sent, &cfm_req](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
     callback_sent = true;
     cfm_req = p_data->cfm_req;
   });
@@ -139,14 +138,13 @@ TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithoutName_RNRSuccess) {
 
 TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithoutName_RNRFail) {
   constexpr uint32_t kNumVal = 1234;
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
 
   EXPECT_CALL(mock_stack_rnr_interface_, BTM_ReadRemoteDeviceName(_, _, _))
           .WillOnce(Return(tBTM_STATUS::BTM_SUCCESS));
 
-  static tBTA_DM_SP_CFM_REQ cfm_req{};
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
+  tBTA_DM_SP_CFM_REQ cfm_req{};
+  bta_dm_sec_enable([&callback_sent, &cfm_req](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
     callback_sent = true;
     cfm_req = p_data->cfm_req;
   });
@@ -185,10 +183,9 @@ TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_CFM_REQ_EVT_WithoutName_RNRFail) {
 }
 
 TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_SUCCESS) {
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
 
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* /*p_data*/) {
+  bta_dm_sec_enable([&callback_sent](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* /*p_data*/) {
     callback_sent = true;
   });
 
@@ -201,10 +198,9 @@ TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_SUCCESS) {
 }
 
 TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_CMD_STARTED) {
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
 
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* /*p_data*/) {
+  bta_dm_sec_enable([&callback_sent](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* /*p_data*/) {
     callback_sent = true;
   });
 
@@ -217,18 +213,16 @@ TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_CMD_STARTED) {
 }
 
 TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_ERR_PROCESSING) {
-  static bool callback_sent = false;
-  callback_sent = false;
-  static tBTA_DM_SEC_EVT sent_event;
-  sent_event = static_cast<tBTA_DM_SEC_EVT>(0);
-  static tBTA_DM_SEC sent_data;
-  sent_data = {};
+  bool callback_sent = false;
+  tBTA_DM_SEC_EVT sent_event = static_cast<tBTA_DM_SEC_EVT>(0);
+  tBTA_DM_SEC sent_data{};
 
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
-    callback_sent = true;
-    sent_event = event;
-    sent_data = *p_data;
-  });
+  bta_dm_sec_enable(
+          [&callback_sent, &sent_event, &sent_data](tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data) {
+            callback_sent = true;
+            sent_event = event;
+            sent_data = *p_data;
+          });
 
   EXPECT_CALL(mock_security_client_interface_, BTM_SecBondCancel(kRawAddress))
           .WillOnce(Return(tBTM_STATUS::BTM_ERR_PROCESSING));
@@ -242,14 +236,13 @@ TEST_F(BtaSecTest, bta_dm_bond_cancel__BTM_ERR_PROCESSING) {
 
 TEST_F(BtaSecTest, bta_dm_sp_cback__BTM_SP_KEY_NOTIF_EVT) {
   constexpr uint32_t kPassKey = 1234;
-  static bool callback_sent = false;
-  callback_sent = false;
+  bool callback_sent = false;
 
   ON_CALL(mock_stack_rnr_interface_, BTM_ReadRemoteDeviceName(_, _, _))
           .WillByDefault(Return(tBTM_STATUS::BTM_CMD_STARTED));
 
-  static tBTA_DM_SP_KEY_NOTIF key_notif{};
-  bta_dm_sec_enable([](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
+  tBTA_DM_SP_KEY_NOTIF key_notif{};
+  bta_dm_sec_enable([&callback_sent, &key_notif](tBTA_DM_SEC_EVT /*event*/, tBTA_DM_SEC* p_data) {
     callback_sent = true;
     key_notif = p_data->key_notif;
   });

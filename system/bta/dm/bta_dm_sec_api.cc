@@ -273,14 +273,14 @@ void BTA_DmSetEncryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
  * Description      This procedure registeres in requested a callback for
  *                  verification by CSIP potential set member.
  *
- * Parameters       p_cback     - callback to member verificator
+ * Parameters       cback     - callback to member verificator
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmSirkSecCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmSirkSecCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   log::debug("");
-  bta_dm_ble_sirk_sec_cb_register(p_cback);
+  bta_dm_ble_sirk_sec_cb_register(cback);
 }
 
 /*******************************************************************************
@@ -308,12 +308,12 @@ void BTA_DmSirkConfirmDeviceReply(const RawAddress& bd_addr, bool accept) {
  * Description      This procedure registers in requested a callback for
  *                  authentication complete event.
  *
- * Parameters       p_cback     - callback to be called
+ * Parameters       cback     - callback to be called
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmBleAuthCmplCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   log::debug("");
-  bta_dm_ble_auth_cmpl_cb_register(p_cback);
+  bta_dm_ble_auth_cmpl_cb_register(cback);
 }

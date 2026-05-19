@@ -249,7 +249,7 @@ typedef union {
 } tBTA_DM_SEC;
 
 /* Security callback */
-typedef void(tBTA_DM_SEC_CBACK)(tBTA_DM_SEC_EVT event, tBTA_DM_SEC* p_data);
+using tBTA_DM_SEC_CBACK = std::function<void(tBTA_DM_SEC_EVT, tBTA_DM_SEC*)>;
 
 /* Encryption callback*/
 typedef void(tBTA_DM_ENCRYPT_CBACK)(const RawAddress& bd_addr, tBT_TRANSPORT transport,
@@ -470,12 +470,12 @@ void BTA_DmSetEncryption(const RawAddress& bd_addr, tBT_TRANSPORT transport,
  * Description      This procedure registeres in requested a callback for
  *                  verification by CSIS potential set member.
  *
- * Parameters       p_cback     - callback to member verificator
+ * Parameters       cback     - callback to member verificator
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmSirkSecCbRegister(tBTA_DM_SEC_CBACK* p_cback);
+void BTA_DmSirkSecCbRegister(const tBTA_DM_SEC_CBACK& cback);
 
 /*******************************************************************************
  *
@@ -499,12 +499,12 @@ void BTA_DmSirkConfirmDeviceReply(const RawAddress& bd_addr, bool accept);
  * Description      This procedure registers in requested a callback for
  *                  authentication complete event.
  *
- * Parameters       p_cback     - callback to be called
+ * Parameters       cback     - callback to be called
  *
  * Returns          void
  *
  ******************************************************************************/
-void BTA_DmBleAuthCmplCbRegister(tBTA_DM_SEC_CBACK* p_cback);
+void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback);
 
 namespace std {
 template <>

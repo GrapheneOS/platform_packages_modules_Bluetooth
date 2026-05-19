@@ -136,12 +136,12 @@ static void bta_dm_delay_role_switch_cback(void* data);
 static void bta_dm_wait_for_acl_to_drain_cback(void* data);
 
 /** Initialises the BT device manager */
-void bta_dm_enable(tBTA_DM_SEC_CBACK* p_sec_cback, tBTA_DM_ACL_CBACK* p_acl_cback) {
+void bta_dm_enable(const tBTA_DM_SEC_CBACK& sec_cback, tBTA_DM_ACL_CBACK* p_acl_cback) {
   if (p_acl_cback != NULL) {
     bta_dm_acl_cb.p_acl_cback = p_acl_cback;
   }
 
-  bta_dm_sec_enable(p_sec_cback);
+  bta_dm_sec_enable(sec_cback);
 }
 
 /*******************************************************************************
@@ -456,10 +456,10 @@ void bta_dm_process_remove_device(const RawAddress& bd_addr) {
   // Conclude service search if it was pending
   bta_dm_disc_remove_device(bd_addr);
 
-  if (bta_dm_sec_cb.p_sec_cback) {
+  if (bta_dm_sec_cb.sec_cback) {
     tBTA_DM_SEC sec_event;
     sec_event.dev_unpair.bd_addr = bd_addr;
-    bta_dm_sec_cb.p_sec_cback(BTA_DM_DEV_UNPAIRED_EVT, &sec_event);
+    bta_dm_sec_cb.sec_cback(BTA_DM_DEV_UNPAIRED_EVT, &sec_event);
   }
 }
 

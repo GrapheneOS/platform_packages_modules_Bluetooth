@@ -329,16 +329,6 @@ struct bta_dm_eir_update_uuid {
 };
 extern struct bta_dm_eir_update_uuid bta_dm_eir_update_uuid;
 
-// Name: bta_dm_enable
-// Params: tBTA_DM_SEC_CBACK* p_sec_cback
-// Return: void
-struct bta_dm_enable {
-  std::function<void(tBTA_DM_SEC_CBACK* p_sec_cback)> body{
-          [](tBTA_DM_SEC_CBACK* /* p_sec_cback */) {}};
-  void operator()(tBTA_DM_SEC_CBACK* p_sec_cback) { body(p_sec_cback); }
-};
-extern struct bta_dm_enable bta_dm_enable;
-
 // Name: bta_dm_encrypt_cback
 // Params: const RawAddress* bd_addr, tBT_TRANSPORT transport, void* p_ref_data,
 // tBTM_STATUS result Return: void

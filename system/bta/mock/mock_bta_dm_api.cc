@@ -54,9 +54,9 @@ void BTA_DmAllowWakeByHid(std::vector<RawAddress> classic_hid_devices,
   }
 }
 
-void BTA_DmBleAuthCmplCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmBleAuthCmplCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   if (instance) {
-    instance->BTA_DmBleAuthCmplCbRegister(p_cback);
+    instance->BTA_DmBleAuthCmplCbRegister(cback);
   }
 }
 
@@ -252,9 +252,9 @@ void BTA_DmSirkConfirmDeviceReply(const RawAddress& bd_addr, bool accept) {
   }
 }
 
-void BTA_DmSirkSecCbRegister(tBTA_DM_SEC_CBACK* p_cback) {
+void BTA_DmSirkSecCbRegister(const tBTA_DM_SEC_CBACK& cback) {
   if (instance) {
-    instance->BTA_DmSirkSecCbRegister(p_cback);
+    instance->BTA_DmSirkSecCbRegister(cback);
   }
 }
 

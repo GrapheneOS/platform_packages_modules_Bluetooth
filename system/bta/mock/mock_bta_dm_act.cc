@@ -67,7 +67,6 @@ struct bta_dm_confirm bta_dm_confirm;
 struct bta_dm_disable bta_dm_disable;
 struct bta_dm_eir_update_cust_uuid bta_dm_eir_update_cust_uuid;
 struct bta_dm_eir_update_uuid bta_dm_eir_update_uuid;
-struct bta_dm_enable bta_dm_enable;
 struct bta_dm_encrypt_cback bta_dm_encrypt_cback;
 struct bta_dm_is_search_request_queued bta_dm_is_search_request_queued;
 struct bta_dm_pin_reply bta_dm_pin_reply;
@@ -186,10 +185,6 @@ void bta_dm_eir_update_cust_uuid(const tBTA_CUSTOM_UUID& curr, bool adding) {
 void bta_dm_eir_update_uuid(uint16_t uuid16, bool adding) {
   inc_func_call_count(__func__);
   test::mock::bta_dm_act::bta_dm_eir_update_uuid(uuid16, adding);
-}
-void bta_dm_enable(tBTA_DM_SEC_CBACK* p_sec_cback) {
-  inc_func_call_count(__func__);
-  test::mock::bta_dm_act::bta_dm_enable(p_sec_cback);
 }
 void bta_dm_encrypt_cback(RawAddress bd_addr, tBT_TRANSPORT transport, void* p_ref_data,
                           tBTM_STATUS result) {

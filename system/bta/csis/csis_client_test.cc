@@ -31,11 +31,9 @@
 #include "bta_csis_api.h"
 #include "bta_gatt_queue_mock.h"
 #include "bta_le_audio_uuids.h"
-#include "btif/include/btif_profile_storage.h"
 #include "btm_api_mock.h"
 #include "csis_types.h"
 #include "gatt/database_builder.h"
-#include "hardware/bt_gatt_types.h"
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
@@ -1732,9 +1730,9 @@ TEST_F(CsisClientTest, test_database_out_of_sync) {
 TEST_F(CsisClientTest, test_bonding_failed) {
   uint16_t conn_id = 0x0001;
 
-  tBTA_DM_SEC_CBACK* p_ble_auth_cmpl_cb = nullptr;
+  tBTA_DM_SEC_CBACK ble_auth_cmpl_cb;
   EXPECT_CALL(dm_interface, BTA_DmBleAuthCmplCbRegister(_))
-          .WillOnce(DoAll(SaveArg<0>(&p_ble_auth_cmpl_cb)));
+          .WillOnce(DoAll(SaveArg<0>(&ble_auth_cmpl_cb)));
 
   SetSampleDatabaseCsis(conn_id, 1, 1);
   TestAppRegister();
@@ -1817,8 +1815,8 @@ TEST_F(CsisClientTest, test_bonding_failed) {
           .auth_cmpl.success = false,
           .auth_cmpl.bd_addr = test_address2,
   };
-  ASSERT_NE(p_ble_auth_cmpl_cb, nullptr);
-  p_ble_auth_cmpl_cb(BTA_DM_BLE_AUTH_CMPL_EVT, &data);
+  ASSERT_NE(ble_auth_cmpl_cb, nullptr);
+  ble_auth_cmpl_cb(BTA_DM_BLE_AUTH_CMPL_EVT, &data);
 
   // Assume the user restarts the scan, so the CSIS is notified again once the device is discovered
 
