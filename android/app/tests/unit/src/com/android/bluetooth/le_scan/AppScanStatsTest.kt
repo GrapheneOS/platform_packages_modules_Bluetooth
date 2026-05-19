@@ -19,6 +19,10 @@ package com.android.bluetooth.le_scan
 import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_FIRST_MATCH
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_MATCH_LOST
 import androidx.test.filters.SmallTest
 import com.android.bluetooth.btservice.AdapterService
 import com.android.bluetooth.util.TimeProvider
@@ -73,6 +77,51 @@ class AppScanStatsTest {
         assertThat(appScanStats.isRegistered).isFalse()
         assertThat(appScanStats.isAppDead).isFalse()
         assertThat(appScanStats.results).isEqualTo(0)
+    }
+
+    @Test
+    fun addResults_tracksPerCallbackTypeAndScreenState() {
+        val appScanStats =
+            AppScanStats(
+                1234,
+                5678,
+                "appName",
+                workSourceUtil,
+                adapterService,
+                metricsReporter,
+                timeProvider,
+            )
+
+        val scannerId = ScannerId(1)
+        val settings = ScanSettings.Builder().build()
+
+        appScanStats.recordScanStart(
+            settings = settings,
+            filters = emptyList(),
+            isFilterScan = false,
+            isCallbackScan = true,
+            scannerId = scannerId,
+            attributionTag = "test_tag",
+        )
+
+        AppScanStats.setScreenState(true)
+        appScanStats.addResults(scannerId, 15, CALLBACK_TYPE_ALL_MATCHES, false)
+        appScanStats.addResults(scannerId, 25, CALLBACK_TYPE_FIRST_MATCH, false)
+        appScanStats.addResults(scannerId, 10, CALLBACK_TYPE_ALL_MATCHES, false)
+
+        AppScanStats.setScreenState(false)
+        appScanStats.addResults(scannerId, 40, CALLBACK_TYPE_MATCH_LOST, false)
+        appScanStats.addResults(scannerId, 50, CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH, false)
+        appScanStats.addResults(scannerId, 5, CALLBACK_TYPE_MATCH_LOST, false)
+
+        assertThat(appScanStats.resultsScreenOnPerType[CALLBACK_TYPE_ALL_MATCHES]).isEqualTo(25)
+        assertThat(appScanStats.resultsScreenOnPerType[CALLBACK_TYPE_FIRST_MATCH]).isEqualTo(25)
+        assertThat(appScanStats.resultsScreenOnPerType[CALLBACK_TYPE_MATCH_LOST]).isNull()
+
+        assertThat(appScanStats.resultsScreenOffPerType[CALLBACK_TYPE_MATCH_LOST]).isEqualTo(45)
+        assertThat(appScanStats.resultsScreenOffPerType[CALLBACK_TYPE_ALL_MATCHES_AUTO_BATCH])
+            .isEqualTo(50)
+        assertThat(appScanStats.resultsScreenOffPerType[CALLBACK_TYPE_FIRST_MATCH]).isNull()
     }
 
     @Test
@@ -184,10 +233,10 @@ class AppScanStatsTest {
             attributionTag = "tag5",
         )
 
-        appScanStats.addResults(scannerId1, 50, true)
+        appScanStats.addResults(scannerId1, 50, CALLBACK_TYPE_ALL_MATCHES, true)
         AppScanStats.setScreenState(false)
-        appScanStats.addResults(scannerId2, 60, true)
-        appScanStats.addResults(scannerId1, 70, true)
+        appScanStats.addResults(scannerId2, 60, CALLBACK_TYPE_ALL_MATCHES, true)
+        appScanStats.addResults(scannerId1, 70, CALLBACK_TYPE_ALL_MATCHES, true)
         AppScanStats.setScreenState(true)
 
         appScanStats.dump(indexLabel = "1/1", apps = listOf(app1, app2))

@@ -451,6 +451,7 @@ constructor(
                 app.appScanStats.addResults(
                     client.scannerId,
                     numberOfNewResults = 1,
+                    client.settings.callbackType,
                     isBatch = false,
                 )
                 if (app.type is ScannerApp.Type.Callback) {
@@ -739,7 +740,12 @@ constructor(
             return
         }
         try {
-            app.appScanStats.addResults(client.scannerId, results.size, isBatch = true)
+            app.appScanStats.addResults(
+                client.scannerId,
+                results.size,
+                client.settings.callbackType,
+                isBatch = true,
+            )
             if (app.type is ScannerApp.Type.Callback) {
                 if (ScanUtil.isAutoBatchScanClientEnabled(client)) {
                     Log.d(TAG, "sendBatchScanResults() to onScanResult() for $client")
@@ -846,7 +852,12 @@ constructor(
                 return
             }
 
-            app.appScanStats.addResults(client.scannerId, numberOfNewResults = 1, isBatch = false)
+            app.appScanStats.addResults(
+                client.scannerId,
+                numberOfNewResults = 1,
+                client.settings.callbackType,
+                isBatch = false,
+            )
 
             if (app.type is ScannerApp.Type.Callback) {
                 callbackToApp(app.type.callback) { cb: IScannerCallback ->

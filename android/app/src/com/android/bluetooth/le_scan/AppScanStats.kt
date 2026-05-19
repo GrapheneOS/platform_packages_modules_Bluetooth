@@ -20,6 +20,7 @@ import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
 import android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanSettings
+import android.bluetooth.le.ScanSettings.CALLBACK_TYPE_ALL_MATCHES
 import android.bluetooth.le.ScanSettings.SCAN_MODE_AMBIENT_DISCOVERY
 import android.bluetooth.le.ScanSettings.SCAN_MODE_BALANCED
 import android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY
@@ -132,6 +133,9 @@ class AppScanStats(
     private var resultsScreenOff = 0
     private var scheduledBatchAlarmCount = 0
 
+    @VisibleForTesting val resultsScreenOnPerType = mutableMapOf(CALLBACK_TYPE_ALL_MATCHES to 0)
+    @VisibleForTesting val resultsScreenOffPerType = mutableMapOf(CALLBACK_TYPE_ALL_MATCHES to 0)
+
     @VisibleForTesting
     val results: Int
         get() = resultsScreenOn + resultsScreenOff
@@ -140,14 +144,25 @@ class AppScanStats(
 
     fun getScanFromScannerId(scannerId: ScannerId) = ongoingScans[scannerId]
 
-    fun addResults(scannerId: ScannerId, numberOfNewResults: Int, isBatch: Boolean) {
+    fun addResults(
+        scannerId: ScannerId,
+        numberOfNewResults: Int,
+        callbackType: Int,
+        isBatch: Boolean,
+    ) {
+        // Track cumulative historical results for this app's lifecycle, split by screen state
         val isScreenOn = sIsScreenOn.get()
         if (isScreenOn) {
             resultsScreenOn += numberOfNewResults
+            resultsScreenOnPerType[callbackType] =
+                resultsScreenOnPerType.getOrDefault(callbackType, 0) + numberOfNewResults
         } else {
             resultsScreenOff += numberOfNewResults
+            resultsScreenOffPerType[callbackType] =
+                resultsScreenOffPerType.getOrDefault(callbackType, 0) + numberOfNewResults
         }
 
+        // Attribute results to the specific, active scan session tied to this ScannerId
         val scan = getScanFromScannerId(scannerId) ?: return
         val resultsBeforeUpdate = scan.resultsTotal
         if (isScreenOn) {
@@ -474,16 +489,37 @@ class AppScanStats(
         appendLine(scansPerModeTable.indent("    "))
 
         appendLine("  Number of results:")
-        val resultsTable =
-            listOf(listOf("$resultsScreenOff", "$resultsScreenOn", "$results"))
-                .toTable(
-                    columns =
-                        listOf(
-                            Column("SCREEN_OFF") { it[0] },
-                            Column("SCREEN_ON") { it[1] },
-                            Column("TOTAL") { it[2] },
-                        )
+        val resultsPerCallbackType =
+            (resultsScreenOffPerType.keys + resultsScreenOnPerType.keys).toSortedSet().map { type ->
+                val screenOff = resultsScreenOffPerType.getOrDefault(type, 0)
+                val screenOn = resultsScreenOnPerType.getOrDefault(type, 0)
+                listOf(
+                    CallbackType(type).toString(),
+                    "$screenOff",
+                    "$screenOn",
+                    "${screenOff + screenOn}",
                 )
+            }
+
+        // Avoid showing a redundant footer if there is only a single type of CallbackType
+        val resultsTotalFooter =
+            if (resultsPerCallbackType.size == 1) {
+                null
+            } else {
+                listOf("TOTAL", "$resultsScreenOff", "$resultsScreenOn", "$results")
+            }
+
+        val resultsTable =
+            resultsPerCallbackType.toTable(
+                columns =
+                    listOf(
+                        Column("CALLBACK_TYPE") { it[0] },
+                        Column("SCREEN_OFF") { it[1] },
+                        Column("SCREEN_ON") { it[2] },
+                        Column("TOTAL") { it[3] },
+                    ),
+                footer = resultsTotalFooter,
+            )
         appendLine(resultsTable.indent("    "))
 
         if (scheduledBatchAlarmCount > 0) {
