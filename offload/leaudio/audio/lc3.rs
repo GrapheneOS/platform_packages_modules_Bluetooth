@@ -271,6 +271,10 @@ pub struct Lc3CConfig {
 }
 
 impl Lc3CConfig {
+    pub(crate) fn block_bytes(&self) -> c_int {
+        self.block_bytes
+    }
+
     pub fn for_test() -> Self {
         Self { hr_mode: false, block_bytes: 120 }
     }

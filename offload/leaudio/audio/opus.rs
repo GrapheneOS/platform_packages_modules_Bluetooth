@@ -181,6 +181,9 @@ pub(crate) struct OpusCConfig {
 }
 
 impl OpusCConfig {
+    pub(crate) fn frame_bytes(&self) -> c_int {
+        self.frame_bytes
+    }
     #[cfg(test)]
     #[allow(dead_code)]
     pub fn for_test() -> Self {

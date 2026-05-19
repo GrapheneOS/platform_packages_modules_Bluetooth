@@ -38,7 +38,6 @@ pub trait Callbacks: Send + Sync + 'static {
 #[derive(Clone, Copy, Default)]
 struct IsoState {
     streams: [IsoStream; 2],
-    count: usize,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -62,10 +61,11 @@ impl<Cb: Callbacks> Streamer<Cb> {
         callbacks: Cb,
     ) -> Result<Self, String> {
         let iso = IsoState::from(iso)?;
-        let channels_by_stream = match iso.streams().count() {
-            1 => iso.streams[0].channels,
-            _ => 1,
-        };
+        let channels_by_stream = iso.channels_per_stream();
+
+        if channels_by_stream == 0 {
+            return Err("Invalid channel count: 0".to_string());
+        }
 
         if !matches!(audio.bitdepth, 16 | 24 | 32) {
             return Err(format!("Invalid bitdepth: {}", audio.bitdepth));
@@ -82,15 +82,27 @@ impl<Cb: Callbacks> Streamer<Cb> {
         })
     }
 
+    pub fn frame_duration_us(&self) -> u32 {
+        self.audio.frame_duration_us
+    }
+
     pub fn enable(
         &self,
         handle: u16,
         t0: Instant,
         link_feedback: bool,
         sdu_interval_us: u32,
-        max_sdu_size: usize,
+        mut max_sdu_size: usize,
     ) {
         let mut state = self.state.lock().unwrap();
+        if max_sdu_size == 0 {
+            max_sdu_size = match self.audio.codec {
+                codec::CodecConfig::Lc3(lc3_config) => lc3_config.block_bytes() as usize,
+                #[cfg(feature = "opus")]
+                codec::CodecConfig::Opus(opus_config) => opus_config.frame_bytes() as usize,
+            };
+            log::info!("max_sdu_size is 0, fallback to codec frame bytes: {}", max_sdu_size);
+        }
 
         {
             let mut iso = self.iso.write().unwrap();
@@ -111,7 +123,8 @@ impl<Cb: Callbacks> Streamer<Cb> {
             let sample_rate = self.audio.sample_rate;
             let frame_duration_us = self.audio.frame_duration_us;
             let frame_len = ((sample_rate as u64 * frame_duration_us as u64) / 1_000_000) as usize;
-            let fifo = Fifo::new(self.audio.bitdepth, frame_len);
+            let channels = self.iso.read().unwrap().total_channels();
+            let fifo = Fifo::new(channels, self.audio.bitdepth, frame_len);
 
             let cb_clone = self.callbacks.clone();
             *state = State::Running {
@@ -202,11 +215,21 @@ impl IsoState {
             return Err("Missing allocation for Left or Right channel".to_string());
         }
 
-        Ok(Self { streams, count: src.len() })
+        Ok(Self { streams })
     }
 
-    fn streams(&self) -> impl Iterator<Item = &'_ IsoStream> {
-        self.streams.iter().take(self.count)
+    fn total_channels(&self) -> usize {
+        self.streams.iter().map(|s| s.channels).sum()
+    }
+
+    /// Returns the number of channels per stream.
+    /// Since inactive streams have 0 channels, the max channels of the two slots
+    /// always represents the channels per stream for all valid configurations:
+    /// - Mono (1 stream, 1 ch): max(1, 0) or max(0, 1) => 1
+    /// - Stereo (1 stream, 2 ch): max(2, 0) => 2
+    /// - Left + Right (2 streams, 1 ch each): max(1, 1) => 1
+    fn channels_per_stream(&self) -> usize {
+        max(self.streams[0].channels, self.streams[1].channels)
     }
 
     fn active(&self) -> bool {
@@ -359,7 +382,13 @@ where
 
             let pcm = match iso.channels {
                 0 => continue,
-                1 => PcmFrame::from_fifo(&frame).channel(i),
+                1 => {
+                    if frame.channels == 1 {
+                        PcmFrame::from_fifo(&frame)
+                    } else {
+                        PcmFrame::from_fifo(&frame).channel(i)
+                    }
+                }
                 2.. => PcmFrame::from_fifo(&frame),
             };
 
@@ -459,12 +488,11 @@ pub struct FifoFrame<'a> {
 }
 
 impl Fifo {
-    fn new(bitdepth: usize, length: usize) -> Self {
-        let channels = 2;
+    fn new(channels: usize, bitdepth: usize, length: usize) -> Self {
         let capacity = channels * length * (bitdepth / 8);
         Self {
             inner: Arc::new(InnerFifo {
-                channels: 2,
+                channels,
                 bitdepth,
                 queue: Mutex::new(VecDeque::with_capacity(capacity)),
                 cvar_rd: Condvar::new(),

@@ -134,6 +134,16 @@ impl IHciProxyCallbacks for HciClient {
 
         match direction {
             DataDirection::INPUT => {
+                let mut sdu_interval_us = sdu_interval_us;
+                if sdu_interval_us == 0 {
+                    if let Some(streamer) = state.tx_sessions.get(&handle) {
+                        sdu_interval_us = streamer.frame_duration_us();
+                        log::info!(
+                            "sdu_interval is 0, fallback to frame_duration: {}",
+                            sdu_interval_us
+                        );
+                    }
+                }
                 if configuration.linkFeedbackSupported {
                     state.tx_iso.insert(
                         handle,
@@ -353,9 +363,25 @@ impl Stream {
             state.tx_sessions.insert(iso_stream.handle, streamer.clone());
         }
 
-        for (&h, iso) in iso_streams.iter().filter_map(|e| state.tx_iso.get_key_value(&e.handle)) {
-            if let Some(t0) = iso.t0 {
-                streamer.enable(h, t0, iso.clock.is_some(), iso.sdu_interval_us, iso.max_sdu_size);
+        for iso_stream in iso_streams {
+            if let Some(iso) = state.tx_iso.get_mut(&iso_stream.handle) {
+                if iso.sdu_interval_us == 0 {
+                    iso.sdu_interval_us = audio_config.frame_duration_us;
+                    log::info!(
+                        "Deferred fallback for sdu_interval to {} for handle 0x{:04x}",
+                        iso.sdu_interval_us,
+                        iso_stream.handle
+                    );
+                }
+                if let Some(t0) = iso.t0 {
+                    streamer.enable(
+                        iso_stream.handle,
+                        t0,
+                        iso.clock.is_some(),
+                        iso.sdu_interval_us,
+                        iso.max_sdu_size,
+                    );
+                }
             }
         }
 
@@ -582,6 +608,89 @@ mod tests {
         }
     }
 
+    /// Verify that `startStream` handles both `sduIntervalUs` and `maxSduSize`
+    /// being 0 by falling back to appropriate defaults, preventing crashes
+    /// and ensuring correct timing.
+    #[test]
+    fn test_hciclient_start_stream_input_fallback() {
+        // Define a dummy struct with the exact same layout as CCallbacks in ffi.rs.
+        // This allows us to construct it in the test without making its fields
+        // public in production.
+        // SAFETY: CCallbacks is marked #[repr(C)] in ffi.rs, so its layout is guaranteed to be
+        // identical to this repr(C) struct.
+        #[repr(C)]
+        struct DummyCCallbacks {
+            handle: *const std::ffi::c_void,
+            start: unsafe extern "C" fn(*const std::ffi::c_void),
+            stop: unsafe extern "C" fn(*const std::ffi::c_void),
+        }
+
+        unsafe extern "C" fn dummy_start(_: *const std::ffi::c_void) {}
+        unsafe extern "C" fn dummy_stop(_: *const std::ffi::c_void) {}
+
+        let dummy_ccb =
+            DummyCCallbacks { handle: std::ptr::null(), start: dummy_start, stop: dummy_stop };
+
+        // SAFETY: We are transmuting between two repr(C) structs with identical
+        // field types and order.
+        // This is safe as long as the definition of CCallbacks in ffi.rs does not change.
+        let ccb: crate::ffi::CCallbacks = unsafe { std::mem::transmute(dummy_ccb) };
+
+        let state = Arc::new(Mutex::new(State::default()));
+        let status = Arc::new(Mutex::new(HashMap::new()));
+        let client = HciClient { state: state.clone(), status: status.clone() };
+
+        struct DummyHciProxy;
+        impl Interface for DummyHciProxy {}
+        impl IHciProxy for DummyHciProxy {
+            fn registerCallbacks(
+                &self,
+                _callbacks: &Strong<dyn IHciProxyCallbacks>,
+            ) -> BinderResult<()> {
+                Ok(())
+            }
+            fn sendPacket(&self, _handle: i32, _seqnum: i32, _data: &[u8]) -> BinderResult<()> {
+                Ok(())
+            }
+        }
+
+        use aidl::android::hardware::bluetooth::offload::leaudio::IHciProxy::BnHciProxy;
+        let dummy_hci = BnHciProxy::new_binder(DummyHciProxy, BinderFeatures::default());
+        let weak_hci = Strong::downgrade(&dummy_hci);
+
+        let events = StreamerEvents { ccb: Mutex::new(ccb), hci: weak_hci, status: status.clone() };
+
+        let iso_streams = vec![CIsoStream { handle: 0x456, channel_allocation: 3 }];
+        let audio_config = AudioConfig::dummy_for_test();
+        let streamer = Arc::new(
+            Streamer::new(&iso_streams, &audio_config, Duration::from_millis(0), events).unwrap(),
+        );
+
+        {
+            let mut st = state.lock().unwrap();
+            st.tx_sessions.insert(0x456, streamer.clone());
+        }
+
+        let config = StreamConfiguration {
+            isoIntervalUs: 10000,
+            sduIntervalUs: 0, // Trigger fallback for sdu_interval
+            maxSduSize: 0,    // Trigger fallback for maxSduSize
+            linkFeedbackSupported: false,
+            flushTimeout: 0,
+        };
+
+        // startStream INPUT
+        let result = client.startStream(0x456, DataDirection::INPUT, &config);
+        assert!(result.is_ok());
+
+        // Verify sdu_interval fallback in tx_iso
+        {
+            let st = state.lock().unwrap();
+            let iso = st.tx_iso.get(&0x456).unwrap();
+            assert_eq!(iso.sdu_interval_us, audio_config.frame_duration_us);
+        }
+    }
+
     #[test]
     fn test_hciclient_on_iso_data_received() {
         let state = Arc::new(Mutex::new(State::default()));
@@ -591,5 +700,101 @@ mod tests {
         // Ensure it doesn't crash even if rx_sessions is empty
         let result = client.onIsoDataReceived(0x123, &[0, 1, 2, 3]);
         assert!(result.is_ok());
+    }
+
+    // Helper to create dummy events for testing Streamer
+    fn create_dummy_events() -> StreamerEvents {
+        #[repr(C)]
+        struct DummyCCallbacks {
+            handle: *const std::ffi::c_void,
+            start: unsafe extern "C" fn(*const std::ffi::c_void),
+            stop: unsafe extern "C" fn(*const std::ffi::c_void),
+        }
+        unsafe extern "C" fn dummy_start(_: *const std::ffi::c_void) {}
+        unsafe extern "C" fn dummy_stop(_: *const std::ffi::c_void) {}
+        let dummy_ccb =
+            DummyCCallbacks { handle: std::ptr::null(), start: dummy_start, stop: dummy_stop };
+        // SAFETY: DummyCCallbacks has the same layout as CCallbacks.
+        let ccb: crate::ffi::CCallbacks = unsafe { std::mem::transmute(dummy_ccb) };
+
+        let status = Arc::new(Mutex::new(HashMap::new()));
+        struct DummyHciProxy;
+        impl Interface for DummyHciProxy {}
+        impl IHciProxy for DummyHciProxy {
+            fn registerCallbacks(
+                &self,
+                _callbacks: &Strong<dyn IHciProxyCallbacks>,
+            ) -> BinderResult<()> {
+                Ok(())
+            }
+            fn sendPacket(&self, _handle: i32, _seqnum: i32, _data: &[u8]) -> BinderResult<()> {
+                Ok(())
+            }
+        }
+        use aidl::android::hardware::bluetooth::offload::leaudio::IHciProxy::BnHciProxy;
+        let dummy_hci = BnHciProxy::new_binder(DummyHciProxy, BinderFeatures::default());
+        let weak_hci = Strong::downgrade(&dummy_hci);
+        StreamerEvents { ccb: Mutex::new(ccb), hci: weak_hci, status }
+    }
+
+    #[test]
+    fn test_streamer_mono_allocation_0() {
+        let events = create_dummy_events();
+        let iso_streams = vec![CIsoStream { handle: 0x456, channel_allocation: 0 }];
+        let audio_config = AudioConfig::dummy_for_test();
+
+        let streamer = Streamer::new(&iso_streams, &audio_config, Duration::from_millis(0), events);
+        assert!(streamer.is_ok());
+        let streamer = streamer.unwrap();
+
+        let t0 = Instant::now();
+        streamer.enable(0x456, t0, false, audio_config.frame_duration_us, 120);
+    }
+
+    #[test]
+    fn test_streamer_left_only() {
+        let events = create_dummy_events();
+        let iso_streams = vec![CIsoStream { handle: 0x456, channel_allocation: 1 }];
+        let audio_config = AudioConfig::dummy_for_test();
+
+        let streamer = Streamer::new(&iso_streams, &audio_config, Duration::from_millis(0), events);
+        assert!(streamer.is_ok());
+        let streamer = streamer.unwrap();
+
+        let t0 = Instant::now();
+        streamer.enable(0x456, t0, false, audio_config.frame_duration_us, 120);
+    }
+
+    #[test]
+    fn test_streamer_right_only() {
+        let events = create_dummy_events();
+        let iso_streams = vec![CIsoStream { handle: 0x456, channel_allocation: 2 }];
+        let audio_config = AudioConfig::dummy_for_test();
+
+        let streamer = Streamer::new(&iso_streams, &audio_config, Duration::from_millis(0), events);
+        assert!(streamer.is_ok());
+        let streamer = streamer.unwrap();
+
+        let t0 = Instant::now();
+        streamer.enable(0x456, t0, false, audio_config.frame_duration_us, 120);
+    }
+
+    #[test]
+    fn test_streamer_dual_stream_stereo() {
+        let events = create_dummy_events();
+        let iso_streams = vec![
+            CIsoStream { handle: 0x111, channel_allocation: 1 },
+            CIsoStream { handle: 0x222, channel_allocation: 2 },
+        ];
+        let audio_config = AudioConfig::dummy_for_test();
+
+        let streamer = Streamer::new(&iso_streams, &audio_config, Duration::from_millis(0), events);
+        assert!(streamer.is_ok());
+        let streamer = streamer.unwrap();
+
+        let t0 = Instant::now();
+        // Enable both streams
+        streamer.enable(0x111, t0, false, audio_config.frame_duration_us, 120);
+        streamer.enable(0x222, t0, false, audio_config.frame_duration_us, 120);
     }
 }
