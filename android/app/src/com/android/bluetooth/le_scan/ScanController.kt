@@ -448,7 +448,11 @@ constructor(
             }
 
             try {
-                app.appScanStats.addResults(client.scannerId, 1, isBatch = false)
+                app.appScanStats.addResults(
+                    client.scannerId,
+                    numberOfNewResults = 1,
+                    isBatch = false,
+                )
                 if (app.type is ScannerApp.Type.Callback) {
                     app.type.callback.onScanResult(result)
                 } else if (app.type is ScannerApp.Type.PendingIntent) {
@@ -841,6 +845,8 @@ constructor(
                 )
                 return
             }
+
+            app.appScanStats.addResults(client.scannerId, numberOfNewResults = 1, isBatch = false)
 
             if (app.type is ScannerApp.Type.Callback) {
                 callbackToApp(app.type.callback) { cb: IScannerCallback ->
