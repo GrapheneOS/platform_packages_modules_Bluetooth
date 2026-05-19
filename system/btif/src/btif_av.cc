@@ -246,11 +246,11 @@ private:
 class BtifAvPeer {
 public:
   enum {
-    kFlagSuspending = 0x1,          // Local SUSPEND in progress; stack is waiting for response.
-    kFlagRemoteSuspended = 0x2,     // Stream suspended by the remote device.
-    kFlagStarting = 0x4,            // Local START in progress; stack is waiting for response.
-    kFlagStopping = 0x8,            // Local STOP/CLOSE in progress; stack is waiting for response.
-    kFlagPendingReconfigure = 0x10, // Reconfig pending, waiting for START process to finished.
+    kFlagSuspending = 0x1,           // Local SUSPEND in progress; stack is waiting for response
+    kFlagRemoteSuspended = 0x2,      // Stream suspended by the remote device
+    kFlagStarting = 0x4,             // Local START in progress; stack is waiting for response
+    kFlagStopping = 0x8,             // Local STOP/CLOSE in progress; stack is waiting for response
+    kFlagPendingReconfigure = 0x10,  // Reconfig pending, waiting for START process to finished
   };
   static constexpr uint64_t kTimeoutAvOpenOnRcMs = 2 * 1000;  // 2s
 
@@ -3345,25 +3345,26 @@ static void btif_av_handle_bta_av_event(tAVDT_TSEP peer_sep, const BtifAvEvent& 
     case BTA_AV_VENDOR_CMD_EVT:
     case BTA_AV_VENDOR_RSP_EVT:
     case BTA_AV_META_MSG_EVT: {
-      if (btif_av_src_sink_coexist_enabled()) {
-        if (peer_sep == AVDT_TSEP_INVALID) {
-          const tBTA_AV_REMOTE_CMD& rc_rmt_cmd = p_data->remote_cmd;
-          peer_address = btif_rc_get_addr_by_handle(rc_rmt_cmd.rc_handle);
-          if (peer_address == RawAddress::kEmpty) {
-            peer_address = btif_av_source.ActivePeer();
-            if (peer_address == RawAddress::kEmpty) {
-              peer_address = btif_av_sink.ActivePeer();
-            }
-          }
-        } else if (peer_sep == AVDT_TSEP_SNK) {
+      // AVRCP META events use the active peer address since the events are handled here.
+      // btif_rc will use the handle of the caller device to send the response anyway.
+      if (btif_av_src_sink_coexist_enabled() && peer_sep == AVDT_TSEP_INVALID) {
+        peer_address = btif_rc_get_addr_by_handle(p_data->meta_msg.rc_handle);
+        if (peer_address == RawAddress::kEmpty) {
           peer_address = btif_av_source.ActivePeer();
-        } else if (peer_sep == AVDT_TSEP_SRC) {
-          peer_address = btif_av_sink.ActivePeer();
+          if (peer_address == RawAddress::kEmpty) {
+            peer_address = btif_av_sink.ActivePeer();
+          }
         }
-        break;
-      } else {
-        [[fallthrough]];
+      } else if (peer_sep == AVDT_TSEP_SNK) {
+        peer_address = btif_av_source.ActivePeer();
+      } else if (peer_sep == AVDT_TSEP_SRC) {
+        peer_address = btif_av_sink.ActivePeer();
       }
+      // If no active AV device yet, fallback to the meta_msg sender's address.
+      if (peer_address == RawAddress::kEmpty && p_data != nullptr) {
+        peer_address = btif_rc_get_addr_by_handle(p_data->meta_msg.rc_handle);
+      }
+      break;
     }
     case BTA_AV_OFFLOAD_START_RSP_EVT: {
       // TODO: Might be wrong - this code will be removed once those
