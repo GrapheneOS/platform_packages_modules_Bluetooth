@@ -222,6 +222,16 @@ flag {
 }
 
 flag {
+    name: "leaudio_peripheral_otp_features"
+    namespace: "bluetooth"
+    description: "LE Audio peripheral OTP features"
+    bug: "514549507"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
     name: "leaudio_improve_switching_le_audio_devices"
     namespace: "bluetooth"
     description: "Decreasing time when switching between leAudio devices"
