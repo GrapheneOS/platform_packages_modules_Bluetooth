@@ -167,11 +167,6 @@ std::vector<std::function<void(FuzzedDataProvider*, uint8_t*)>> a2dp_codec_info_
           A2DP_GetDecoderInterface(codec_info);
         },
 
-        // A2DP_AdjustCodec
-        [](FuzzedDataProvider* /*fdp*/, uint8_t* codec_info) -> void {
-          A2DP_AdjustCodec(codec_info);
-        },
-
         // A2DP_SourceCodecIndex
         [](FuzzedDataProvider* /*fdp*/, uint8_t* codec_info) -> void {
           A2DP_SourceCodecIndex(codec_info);

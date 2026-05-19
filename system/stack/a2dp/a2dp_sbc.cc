@@ -786,23 +786,6 @@ const tA2DP_DECODER_INTERFACE* A2DP_GetDecoderInterfaceSbc(const uint8_t* p_code
   return &a2dp_decoder_interface_sbc;
 }
 
-bool A2DP_AdjustCodecSbc(uint8_t* p_codec_info) {
-  tA2DP_SBC_CIE cfg_cie;
-
-  if (A2DP_ParseInfoSbc(&cfg_cie, p_codec_info, true) != A2DP_SUCCESS) {
-    return false;
-  }
-
-  // Updated the max bitpool
-  if (cfg_cie.max_bitpool > A2DP_SBC_MAX_BITPOOL) {
-    log::warn("Updated the SBC codec max bitpool from {} to {}", cfg_cie.max_bitpool,
-              A2DP_SBC_MAX_BITPOOL);
-    cfg_cie.max_bitpool = A2DP_SBC_MAX_BITPOOL;
-  }
-
-  return A2DP_BuildInfoSbc(AVDT_MEDIA_TYPE_AUDIO, &cfg_cie, p_codec_info);
-}
-
 bool A2DP_InitCodecConfigSbc(AvdtpSepConfig* p_cfg) {
   return A2DP_BuildInfoSbc(AVDT_MEDIA_TYPE_AUDIO, &a2dp_sbc_source_caps, p_cfg->codec_info);
 }
