@@ -26,7 +26,11 @@ package com.android.bluetooth.util
  */
 data class Column<T>(val header: String, val width: Int? = null, val value: (T) -> Any)
 
-fun <T> Iterable<T>.toTable(vararg columns: Column<T>) = toTable(columns.toList())
+fun <T> Iterable<T>.toTable(
+    vararg columns: Column<T>,
+    footer: T? = null,
+    footerRowHeader: Any? = null,
+) = toTable(columns.toList(), null, footer, footerRowHeader)
 
 /**
  * Formats an iterable of items into a monospaced string table
@@ -41,9 +45,16 @@ fun <T> Iterable<T>.toTable(vararg columns: Column<T>) = toTable(columns.toList(
  *
  * @param columns A list of `Column` objects defining the table's structure.
  * @param rowHeader Optional lambda to extract a row header (leftmost column) from each item.
+ * @param footer Optional item to render as a footer row.
+ * @param footerRowHeader Optional header for the footer row (used if [rowHeader] is present).
  * @return A formatted string table or an empty string if the input is empty.
  */
-fun <T> Iterable<T>.toTable(columns: List<Column<T>>, rowHeader: ((T) -> Any)? = null): String {
+fun <T> Iterable<T>.toTable(
+    columns: List<Column<T>>,
+    rowHeader: ((T) -> Any)? = null,
+    footer: T? = null,
+    footerRowHeader: Any? = null,
+): String {
     val data = this.toList()
     if (data.isEmpty() || columns.isEmpty()) {
         return ""
@@ -51,16 +62,21 @@ fun <T> Iterable<T>.toTable(columns: List<Column<T>>, rowHeader: ((T) -> Any)? =
 
     // Determine width of the left-hand row header column if a rowHeader extractor is provided
     val firstColWidth =
-        rowHeader?.let { extractor -> data.maxOfOrNull { extractor(it).toString().length } ?: 0 }
-            ?: 0
+        rowHeader?.let { extractor ->
+            val dataMax = data.maxOfOrNull { extractor(it).toString().length } ?: 0
+            val footerMax = footerRowHeader?.toString()?.length ?: 0
+            maxOf(dataMax, footerMax)
+        } ?: 0
 
     // Determine the width of every other column (dynamic based on content, or hardcoded)
     val otherColWidths = columns.map { column ->
         column.width
-            ?: maxOf(
-                column.header.length,
-                data.maxOfOrNull { column.value(it).toString().length } ?: 0,
-            )
+            ?: run {
+                val headerLen = column.header.length
+                val dataMax = data.maxOfOrNull { column.value(it).toString().length } ?: 0
+                val footerMax = footer?.let { column.value(it).toString().length } ?: 0
+                maxOf(headerLen, dataMax, footerMax)
+            }
     }
 
     return buildString {
@@ -98,6 +114,33 @@ fun <T> Iterable<T>.toTable(columns: List<Column<T>>, rowHeader: ((T) -> Any)? =
 
             if (rowHeader != null) {
                 val rowHeaderCell = rowHeader(item).toString().padEnd(firstColWidth)
+                appendLine("$rowHeaderCell $dataCells")
+            } else {
+                appendLine(dataCells)
+            }
+        }
+
+        // --- 4. RENDER FOOTER ROW ---
+        if (footer != null || (footerRowHeader != null && rowHeader != null)) {
+            // Render the same separator line as the one after the header
+            if (rowHeader != null) {
+                val firstColSep = "-".repeat(firstColWidth)
+                appendLine("$firstColSep $otherColsSep")
+            } else {
+                appendLine(otherColsSep)
+            }
+
+            val dataCells =
+                footer?.let { f ->
+                    columns
+                        .zip(otherColWidths) { column, width ->
+                            column.value(f).toString().padEnd(width)
+                        }
+                        .joinToString(" ")
+                } ?: "".padEnd(otherColsSep.length)
+
+            if (rowHeader != null) {
+                val rowHeaderCell = (footerRowHeader ?: "").toString().padEnd(firstColWidth)
                 appendLine("$rowHeaderCell $dataCells")
             } else {
                 appendLine(dataCells)
