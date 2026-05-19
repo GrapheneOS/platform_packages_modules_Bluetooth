@@ -175,7 +175,7 @@ static void execute_delayed_tasks() {
                   std::move(task).Run();
                   num_delayed_tasks--;
                 },
-                std::move(task), std::ref(num_async_tasks)))) {
+                std::move(task), std::ref(num_delayed_tasks)))) {
       bluetooth::log::error("failed to post task to task runner!");
       return;
     }
@@ -198,12 +198,12 @@ void init_message_loop_thread() {
 
 static void init_delayed_message_loop_thread() {
   num_delayed_tasks = 0;
-  message_loop_thread.StartUp();
-  if (!message_loop_thread.IsRunning()) {
+  delayed_message_loop_thread.StartUp();
+  if (!delayed_message_loop_thread.IsRunning()) {
     FAIL() << "unable to create delayed message loop thread.";
   }
 
-  if (!message_loop_thread.EnableRealTimeScheduling()) {
+  if (!delayed_message_loop_thread.EnableRealTimeScheduling()) {
     bluetooth::log::error("Unable to set real time scheduling");
   }
 }
@@ -1990,6 +1990,17 @@ protected:
       return;
     }
     while (num_async_tasks > 0) {
+    }
+  }
+
+  void SyncOnDelayedMainLoop() {
+    // Wait for the main loop to flush
+    // WARNING: Not tested with Timers pushing periodic tasks to the main loop
+    if (delayed_message_loop_thread.IsRunningOnSameThread()) {
+      log::warn("Tried syncing on the main loop from inside the main loop thread.");
+      return;
+    }
+    while (num_delayed_tasks > 0) {
     }
   }
 
@@ -4301,6 +4312,76 @@ TEST_F(UnicastTestCsis, ConnectDeviceWithCsisButNotUsedForGrouping) {
   ConnectLeAudio(test_address0);
   SyncOnMainLoop();
   Mock::VerifyAndClearExpectations(&mock_audio_hal_client_callbacks_);
+}
+
+TEST_F(UnicastTestCsis, ConnectDuring__Connected_Autoconnect_Getting_Ready) {
+  // First earbud
+  const RawAddress test_address0 = GetTestAddress(0);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address0, true)).Times(1);
+  ConnectCsisDevice(test_address0, 1 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontLeft,
+                    codec_spec_conf::kLeAudioLocationFrontLeft, group_id_1_size_, group_id_1_,
+                    1 /* rank*/);
+
+  // Second earbud
+  const RawAddress test_address1 = GetTestAddress(1);
+  EXPECT_CALL(mock_btif_storage_, AddLeaudioAutoconnect(test_address1, true)).Times(1);
+  ConnectCsisDevice(test_address1, 2 /*conn_id*/, codec_spec_conf::kLeAudioLocationFrontRight,
+                    codec_spec_conf::kLeAudioLocationFrontRight, group_id_1_size_, group_id_1_,
+                    2 /* rank*/, true /*connect_through_csis*/);
+
+  SetUpMockCodecManager(::bluetooth::le_audio::types::CodecLocation::HOST);
+
+  // Start streaming
+  LeAudioClient::Get()->GroupSetActive(group_id_1_);
+  SyncOnMainLoop();
+  StartStreaming(AUDIO_USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC, group_id_1_);
+  auto group = streaming_groups.at(group_id_1_);
+  auto device1 = group->GetFirstDevice();
+  auto device2 = group->GetNextDevice(device1);
+
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_BKG_CONNECT_TARGETED_ANNOUNCEMENTS))
+          .WillByDefault(Return());
+  ON_CALL(mock_gatt_interface_, Open(_, _, BTM_BLE_DIRECT_CONNECTION)).WillByDefault(Return());
+
+  hold_delayed_tasks = true;
+  DisconnectLeAudioWithAclClose(test_address0, 1);
+  DisconnectLeAudioWithAclClose(test_address1, 2);
+
+  /* Simulate first device connected from Targeted announcement */
+  hold_delayed_tasks = false;
+  SyncOnMainLoop();
+
+  /* scheduleAutoconnct is a delayed task: executee it now*/
+  execute_delayed_tasks();
+  SyncOnDelayedMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+
+  /* Remove default action on IsEncrypted to force to stay in CONNECTED_AUTOCONNECT_GETTING_READY
+   * state  */
+  ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(false));
+  InjectConnectedEvent(test_address0, 1);
+  SyncOnMainLoop();
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_AUTOCONNECT_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_AUTOCONNECT);
+
+  execute_delayed_tasks();
+  SyncOnMainLoop();
+
+  do_in_main_thread(base::BindOnce(&LeAudioClient::Connect, base::Unretained(LeAudioClient::Get()),
+                                   test_address0));
+  do_in_main_thread(base::BindOnce(&LeAudioClient::Connect, base::Unretained(LeAudioClient::Get()),
+                                   test_address1));
+  SyncOnMainLoop();
+
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTING_BY_USER);
+
+  InjectConnectedEvent(test_address1, 2);
+  SyncOnMainLoop();
+  ASSERT_EQ(device1->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
+  ASSERT_EQ(device2->connection_state_, DeviceConnectState::CONNECTED_BY_USER_GETTING_READY);
 }
 
 TEST_F(UnicastTestCsis, AutoconnectTwoEarbudsOneEarlyConnected) {
