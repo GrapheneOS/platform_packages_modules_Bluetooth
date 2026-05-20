@@ -199,8 +199,8 @@ public final class BluetoothSocket implements Closeable {
      * Starting with Android C (CINNAMON_BUN), RFCOMM Sockets will return -1 on EOF to be consistent
      * with IOStream documentation and with LE CoC sockets behavior
      */
-    @EnabledSince(targetSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @ChangeId
+    @EnabledSince(targetSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     static final long MAKE_SOCKET_READ_BEHAVIOR_CONSISTENT = 383671392L;
 
     /** prevents all native calls after destroyNative() */
