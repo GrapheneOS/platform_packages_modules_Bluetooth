@@ -497,16 +497,14 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         if (temp_p_ccb) {
           log::warn("L2CAP - rcvd conn req for duplicated cid: 0x{:04x}", rcid);
           p_lcb->pending_ecoc_connection_cids[i] = 0;
-          p_lcb->pending_l2cap_result =
-                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED);
+          p_lcb->pending_l2cap_le_result = tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED;
         } else {
           /* Allocate a ccb for this.*/
           temp_p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
           if (temp_p_ccb == NULL) {
             log::error("L2CAP - unable to allocate CCB");
             p_lcb->pending_ecoc_connection_cids[i] = 0;
-            p_lcb->pending_l2cap_result =
-                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
+            p_lcb->pending_l2cap_le_result = tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
             continue;
           }
 
@@ -542,9 +540,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       if (!lead_cid_set) {
         log::error("L2CAP - unable to allocate CCB");
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, num_of_channels,
-                static_cast<tL2CAP_LE_RESULT_CODE>(p_lcb->pending_l2cap_result));
+        l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
+                                          p_lcb->pending_l2cap_le_result);
         return;
       }
 

@@ -590,7 +590,7 @@ public:
   uint8_t pending_ecoc_conn_cnt;
 
   uint16_t pending_lead_cid;
-  tL2CAP_CONN pending_l2cap_result;
+  tL2CAP_LE_RESULT_CODE pending_l2cap_le_result;
 
   unsigned number_of_active_dynamic_channels() const {
     unsigned cnt = 0;

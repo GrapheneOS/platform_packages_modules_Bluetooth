@@ -3297,7 +3297,7 @@ void l2cu_send_peer_credit_based_conn_res(tL2C_CCB* p_ccb, std::vector<uint16_t>
      * resources for allocation all the requrested channels,
      * before user indication.
      */
-    result = static_cast<tL2CAP_LE_RESULT_CODE>(p_ccb->p_lcb->pending_l2cap_result);
+    result = p_ccb->p_lcb->pending_l2cap_le_result;
   }
 
   uint16_t result_u16 = static_cast<uint16_t>(result);
