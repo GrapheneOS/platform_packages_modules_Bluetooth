@@ -1573,6 +1573,20 @@ bool LeAudioDeviceGroup::IsReleasing(void) const {
   return (target_state_ == AseState::BTA_LE_AUDIO_ASE_STATE_IDLE) && in_transition_;
 }
 
+bool LeAudioDeviceGroup::IsFastEnablePossible(LeAudioContextType context_type) const {
+  /* Fast Enable is only possible if supported on device side and validated QoS settings are
+   * available (stored).
+   */
+  if (!IsFastEnableSupported()) {
+    return false;
+  }
+  if (os::GetSystemPropertyBool(kFastEnableUseDefaultQoSProp, false)) {
+    return true;
+  }
+
+  return HasValidatedQosConfig(context_type);
+}
+
 bool LeAudioDeviceGroup::IsFastEnableSupported(void) const {
   if (!com_android_bluetooth_flags_leaudio_fast_enable_support()) {
     return false;

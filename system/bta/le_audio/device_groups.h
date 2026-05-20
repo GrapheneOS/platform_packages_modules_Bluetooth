@@ -224,6 +224,7 @@ public:
   void StoreValidatedQosConfig(types::LeAudioContextType context_type);
   bool HasValidatedQosConfig(types::LeAudioContextType context_type,
                              const RawAddress& bd_addr = RawAddress::kEmpty) const;
+  bool IsFastEnablePossible(types::LeAudioContextType context_type) const;
   uint32_t GetSduInterval(uint8_t direction) const;
   uint8_t GetSCA(void) const;
   uint8_t GetPacking(void) const;

@@ -152,6 +152,7 @@ using bluetooth::le_audio::utils::IsCodecUsingLtvFormat;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeCodecConfiguration;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeDisable;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeEnable;
+using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeFastEnable;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeQosConfiguration;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStartReady;
 using bluetooth::le_audio::client_parser::ascs::kCtpOpcodeReceiverStopReady;
@@ -343,7 +344,7 @@ public:
               if (com_android_bluetooth_flags_leaudio_fix_cis_handle_assign_on_cig_reuse()) {
                 if (AssignCisIdsToTheGroup(group)) {
                   group->AssignCisConnHandlesToAses();
-                  if (group->IsFastEnableSupported()) {
+                  if (group->IsFastEnablePossible(context_type)) {
                     if (PrepareAndSendFastEnableToTheGroup(group)) {
                       return true;
                     }
@@ -351,7 +352,7 @@ public:
                     return true;
                   }
                 }
-              } else if (group->IsFastEnableSupported()) {
+              } else if (group->IsFastEnablePossible(context_type)) {
                 if (PrepareAndSendFastEnableToTheGroup(group)) {
                   return true;
                 }
@@ -402,8 +403,11 @@ public:
         /* All ASEs should aim to achieve target state */
         SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
         bool result = false;
-        if (group->IsFastEnableSupported()) {
+        if (group->IsFastEnablePossible(group->GetConfigurationContextType())) {
           result = PrepareCigForFastEnable(group);
+          if (result && group->cig.GetState() == CigState::CREATED) {
+            result = PrepareAndSendEnableToTheGroup(group);
+          }
         } else {
           result = PrepareAndSendCodecConfigToTheGroup(group);
         }
@@ -662,6 +666,17 @@ public:
             leAudioDevice->last_ase_ctp_command_sent, ase_entry.response_code, ase_entry.reason);
   }
 
+  void processFastEnableCtpFailed(
+          LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
+          const struct bluetooth::le_audio::client_parser::ascs::ctp_ase_entry& ase_entry) {
+    log::error("Fast enabled failed for group_id: {}, device: {}", group->group_id_,
+               leAudioDevice->address_);
+    group->InvalidateCachedConfigurations(group->GetConfigurationContextType());
+
+    // Fall through to send release
+    processCommonCtpFailed(kCtpOpcodeFastEnable, group, leAudioDevice, ase_entry);
+  }
+
   void processCommonCtpFailed(
           uint8_t op, LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice,
           const struct bluetooth::le_audio::client_parser::ascs::ctp_ase_entry& ase_entry) {
@@ -750,6 +765,9 @@ public:
       switch (ntf->op) {
         case kCtpOpcodeRelease:
           processReleaseCtpFailed(leAudioDevice, entry);
+          return;
+        case kCtpOpcodeFastEnable:
+          processFastEnableCtpFailed(group, leAudioDevice, entry);
           return;
         case kCtpOpcodeCodecConfiguration:
         case kCtpOpcodeDisable:
@@ -906,7 +924,7 @@ public:
       AddAbrCigConfigurations(group);
     }
 
-    if (group->IsFastEnableSupported()) {
+    if (group->IsFastEnablePossible(group->GetConfigurationContextType())) {
       PrepareAndSendFastEnableToTheGroup(group);
     } else {
       /* No need to handle return here. If QoS fails, PrepareAndSendQoSToTheGroup will handle the
@@ -2701,13 +2719,13 @@ private:
     }
     if (group->cig.GetState() == CigState::CREATED) {
       log::info("CIG already created for group {}", group->group_id_);
-      return PrepareAndSendFastEnableToTheGroup(group);
+      return true;
     }
     return CigCreate(group);
   }
 
   bool PrepareAndSendFastEnable(LeAudioDeviceGroup* group, LeAudioDevice* leAudioDevice) {
-    struct bluetooth::le_audio::client_parser::ascs::ctp_fast_enable conf;
+    struct bluetooth::le_audio::client_parser::ascs::ctp_fast_enable conf = {};
     std::vector<struct bluetooth::le_audio::client_parser::ascs::ctp_fast_enable> confs;
     struct ase* ase;
     std::stringstream msg_stream;
@@ -2766,9 +2784,12 @@ private:
 
     std::vector<uint8_t> value;
     log::info("{} -> ", leAudioDevice->address_);
-    bluetooth::le_audio::client_parser::ascs::PrepareAseCtpFastEnable(confs, value);
-    WriteToControlPoint(leAudioDevice, value);
+    if (!bluetooth::le_audio::client_parser::ascs::PrepareAseCtpFastEnable(confs, value)) {
+      log::error("Failed to prepare Fast Enable command for address: {}", leAudioDevice->address_);
+      return false;
+    }
 
+    WriteToControlPoint(leAudioDevice, value);
     log_history_->AddLogHistory(kLogControlPointCmd, group->group_id_, leAudioDevice->address_,
                                 msg_stream.str(), extra_stream.str());
     return true;
