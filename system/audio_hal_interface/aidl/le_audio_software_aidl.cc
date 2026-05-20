@@ -177,7 +177,11 @@ void LeAudioTransport::SetLatencyMode(LatencyMode latency_mode) {
   if (dsa_mode_ != prev_dsa_mode && cached_source_metadata_.tracks != nullptr &&
       cached_source_metadata_.tracks != 0) {
     log::info(", latency mode changed, update source metadata");
-    stream_cb_.on_metadata_update_(cached_source_metadata_, dsa_mode_);
+    if (stream_cb_.on_metadata_update_) {
+      stream_cb_.on_metadata_update_(cached_source_metadata_, dsa_mode_);
+    } else {
+      log::warn("on_metadata_update_ is not set");
+    }
   }
 }
 
@@ -218,7 +222,11 @@ void LeAudioTransport::SourceMetadataChanged(const source_metadata_v7_t& source_
   cached_source_metadata_.track_count = track_count;
   cached_source_metadata_.tracks = tracks;
 
-  stream_cb_.on_metadata_update_(source_metadata, dsa_mode_);
+  if (stream_cb_.on_metadata_update_) {
+    stream_cb_.on_metadata_update_(source_metadata, dsa_mode_);
+  } else {
+    log::warn("on_metadata_update_ is not set");
+  }
 }
 
 void LeAudioTransport::SinkMetadataChanged(const sink_metadata_v7_t& sink_metadata) {

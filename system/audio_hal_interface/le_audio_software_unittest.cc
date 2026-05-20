@@ -739,6 +739,100 @@ TEST_F(LeAudioSoftwareUnicastTestAidl, TrackListUpdate) {
           source_metadata_v7_t({.track_count = 0, .tracks = nullptr}));
 }
 
+// Test scenario: Test that when partial stream callbacks are registered (e.g.
+// on_metadata_update_ and on_sink_metadata_update_ are null/empty), sending metadata
+// updates or changing latency modes does not crash.
+TEST_F(LeAudioSoftwareUnicastTestAidl, TrackListUpdateWithPartialCallbacks) {
+  if (sink_) {
+    LeAudioClientInterface::Get()->ReleaseSink(sink_);
+    sink_ = nullptr;
+  }
+  if (source_) {
+    LeAudioClientInterface::Get()->ReleaseSource(source_);
+    source_ = nullptr;
+  }
+
+  StreamCallbacks partial_sink_callbacks{
+          .on_resume_ = [](bool) { return true; },
+          .on_suspend_ = []() { return true; },
+          .on_metadata_update_ = {},
+          .on_sink_metadata_update_ = {},
+  };
+
+  StreamCallbacks partial_source_callbacks{
+          .on_resume_ = [](bool) { return true; },
+          .on_suspend_ = []() { return true; },
+          .on_metadata_update_ = {},
+          .on_sink_metadata_update_ = {},
+  };
+
+  sink_ = LeAudioClientInterface::Get()->GetSink(partial_sink_callbacks, &message_loop_thread,
+                                                 is_broadcast_);
+  source_ = LeAudioClientInterface::Get()->GetSource(partial_source_callbacks, &message_loop_thread,
+                                                     is_broadcast_);
+
+  ASSERT_NE(nullptr, sink_);
+  ASSERT_NE(nullptr, source_);
+
+  auto& sink_transport =
+          ::bluetooth::audio::aidl::le_audio::LeAudioSinkTransport::interface_unicast_;
+  ASSERT_NE(sink_transport, nullptr);
+
+  auto& source_transport =
+          ::bluetooth::audio::aidl::le_audio::LeAudioSourceTransport::interface_unicast_;
+  ASSERT_NE(source_transport, nullptr);
+
+  playback_track_metadata_v7 playback_tracks[] = {
+          {
+                  .base =
+                          {
+                                  .usage = AUDIO_USAGE_MEDIA,
+                                  .content_type = AUDIO_CONTENT_TYPE_MOVIE,
+                                  .gain = 1.0f,
+                          },
+                  .channel_mask =
+                          audio_channel_mask_t(AUDIO_CHANNEL_IN_LEFT | AUDIO_CHANNEL_IN_RIGHT),
+                  .tags = {'t', 'a', 'g'},
+          },
+  };
+
+  // Calling SourceMetadataChanged on both transports should not crash
+  EXPECT_NO_FATAL_FAILURE(sink_transport->GetTransportInstance()->SourceMetadataChanged(
+          source_metadata_v7_t({.track_count = 1, .tracks = playback_tracks})));
+
+  EXPECT_NO_FATAL_FAILURE(source_transport->GetTransportInstance()->SourceMetadataChanged(
+          source_metadata_v7_t({.track_count = 1, .tracks = playback_tracks})));
+
+  record_track_metadata_v7 recording_tracks[] = {
+          {
+                  .base =
+                          {
+                                  .source = AUDIO_SOURCE_MIC,
+                                  .gain = 1.0f,
+                                  .dest_device = AUDIO_DEVICE_IN_DEFAULT,
+                          },
+                  .channel_mask =
+                          audio_channel_mask_t(AUDIO_CHANNEL_IN_LEFT | AUDIO_CHANNEL_IN_RIGHT),
+                  .tags = {'t', 'a', 'g'},
+          },
+  };
+
+  // Calling SinkMetadataChanged on both transports should not crash
+  EXPECT_NO_FATAL_FAILURE(sink_transport->GetTransportInstance()->SinkMetadataChanged(
+          sink_metadata_v7_t({.track_count = 1, .tracks = recording_tracks})));
+
+  EXPECT_NO_FATAL_FAILURE(source_transport->GetTransportInstance()->SinkMetadataChanged(
+          sink_metadata_v7_t({.track_count = 1, .tracks = recording_tracks})));
+
+  // Changing latency mode triggers SetLatencyMode, which also must not crash (with the guard in
+  // place)
+  EXPECT_NO_FATAL_FAILURE(sink_transport->GetTransportInstance()->SetLatencyMode(
+          bluetooth::audio::aidl::LatencyMode::LOW_LATENCY));
+
+  EXPECT_NO_FATAL_FAILURE(source_transport->GetTransportInstance()->SetLatencyMode(
+          bluetooth::audio::aidl::LatencyMode::LOW_LATENCY));
+}
+
 class LeAudioSoftwareUnicastTestHidl : public LeAudioSoftwareUnicastTest {
 protected:
   virtual void SetUp() override {

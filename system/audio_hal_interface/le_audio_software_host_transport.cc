@@ -104,7 +104,11 @@ void LeAudioTransport::SourceMetadataChanged(const source_metadata_v7_t& source_
     return;
   }
 
-  stream_cb_.on_metadata_update_(source_metadata, ::bluetooth::le_audio::DsaMode::DISABLED);
+  if (stream_cb_.on_metadata_update_) {
+    stream_cb_.on_metadata_update_(source_metadata, ::bluetooth::le_audio::DsaMode::DISABLED);
+  } else {
+    log::warn("on_metadata_update_ is not set");
+  }
 }
 
 void LeAudioTransport::SinkMetadataChanged(const sink_metadata_v7_t& sink_metadata) {
@@ -115,7 +119,11 @@ void LeAudioTransport::SinkMetadataChanged(const sink_metadata_v7_t& sink_metada
     return;
   }
 
-  stream_cb_.on_sink_metadata_update_(sink_metadata);
+  if (stream_cb_.on_sink_metadata_update_) {
+    stream_cb_.on_sink_metadata_update_(sink_metadata);
+  } else {
+    log::warn("on_sink_metadata_update_ is not set");
+  }
 }
 
 void LeAudioTransport::ResetPresentationPosition() {

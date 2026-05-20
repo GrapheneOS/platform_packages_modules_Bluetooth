@@ -193,7 +193,11 @@ void LeAudioTransport::MetadataChanged(const source_metadata_t& source_metadata)
   const source_metadata_v7_t source_metadata_v7 = {.track_count = tracks_vec.size(),
                                                    .tracks = tracks_vec.data()};
 
-  stream_cb_.on_metadata_update_(source_metadata_v7, DsaMode::DISABLED);
+  if (stream_cb_.on_metadata_update_) {
+    stream_cb_.on_metadata_update_(source_metadata_v7, DsaMode::DISABLED);
+  } else {
+    log::warn("on_metadata_update_ is not set");
+  }
 }
 
 void LeAudioTransport::ResetPresentationPosition() {
