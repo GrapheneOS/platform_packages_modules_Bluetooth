@@ -55,3 +55,13 @@ prop {
     access: Readonly
     prop_name: "bluetooth.le_audio.auracast_rssi_hysteresis_gap"
 }
+
+# Enable support for ISO Parameter Update (IPU)
+prop {
+    api_name: "ipu_enabled"
+    type: Boolean
+    default_value: "false"
+    scope: Internal
+    access: Readonly
+    prop_name: "bluetooth.le_audio.ipu.enabled"
+}
