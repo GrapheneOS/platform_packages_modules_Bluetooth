@@ -7662,9 +7662,9 @@ packet LeAddDeviceToFilterAcceptListWithProximityThresholdComplete : CommandComp
 
 packet LeUpdateCigPeripheralRequestReply : Command (op_code = LE_UPDATE_CIG_PERIPHERAL_REQUEST_REPLY) {
   cig_id: 8,
+  config_id: 8,
   connection_handle: 12,
   _reserved_ : 4,
-  config_id: 8,
   update_status: 8,
   update_offset: 16,
 }
