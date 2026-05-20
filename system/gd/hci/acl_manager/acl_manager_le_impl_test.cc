@@ -158,8 +158,12 @@ protected:
     test_controller_.reset();
     test_hci_layer_.reset();
 
-    client_handler_->Clear();
-    client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      client_handler_->ClearAndWaitUntilStopped();
+    } else {
+      client_handler_->Clear();
+      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    }
 
     delete client_handler_;
     delete thread_;

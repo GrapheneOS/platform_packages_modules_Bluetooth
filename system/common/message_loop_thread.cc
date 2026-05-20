@@ -184,6 +184,17 @@ void MessageLoopThread::Suspend(os::Handler* caller_handler) {
   log::assert_that(future.wait_for(kHandlerStopTimeout) == std::future_status::ready,
                    "assert failed: Thread {} is not idle after waiting for {} ms",
                    handler_thread_->GetThreadName(), kHandlerStopTimeout.count());
+
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
+    temp_handler->ClearAndWaitUntilStopped(kHandlerStopTimeout);
+
+    if (caller_handler == nullptr) {
+      // Restore only if caller_handler is not provided, otherwise caller (ShutDown()) will manage.
+      handler_ = temp_handler;
+    }
+    return;
+  }
   {
     std::lock_guard<std::recursive_mutex> api_lock(api_mutex_);
     temp_handler->Clear();

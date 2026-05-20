@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
+
 #include <chrono>
 #include <future>
 
@@ -37,8 +39,12 @@ protected:
     handler_ = new Handler(thread_);
   }
   void TearDown() override {
-    handler_->Clear();
-    handler_->WaitUntilStopped(2s);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }

@@ -232,8 +232,12 @@ public:
     storage.reset();
     hal.reset();
 
-    client_handler_->Clear();
-    client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      client_handler_->ClearAndWaitUntilStopped();
+    } else {
+      client_handler_->Clear();
+      client_handler_->WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+    }
 
     delete client_handler_;
     delete thread_;
@@ -926,15 +930,14 @@ TEST_F(HciTest, log_link_layer_command_status_RejectSynchronousConnection) {
 TEST_F(HciTest, log_link_layer_command_status_LeCreateConnection) {
   // 1. Create the LeCreateConnPhyScanParameters object
   vector<LeCreateConnPhyScanParameters> phy_params;
-  LeCreateConnPhyScanParameters le_phy_params(0x0123,  // scan_interval
-                                              0x4567,  // scan_window
-                                              0x0ABC,  // conn_interval_min
-                                              0x0DEF,  // conn_interval_max
-                                              0x0102,  // conn_latency
-                                              0x0304,  // supervision_timeout
-                                              0x0506,  // min_ce_length
-                                              0x0708   // max_ce_length
-  );
+  LeCreateConnPhyScanParameters le_phy_params(0x0123,   // scan_interval
+                                              0x4567,   // scan_window
+                                              0x0ABC,   // conn_interval_min
+                                              0x0DEF,   // conn_interval_max
+                                              0x0102,   // conn_latency
+                                              0x0304,   // supervision_timeout
+                                              0x0506,   // min_ce_length
+                                              0x0708);  // max_ce_length
   phy_params.push_back(le_phy_params);
 
   // 3. Send the command and expect a status response.
@@ -968,15 +971,14 @@ TEST_F(HciTest, log_link_layer_command_status_LeCreateConnection) {
 
 TEST_F(HciTest, log_link_layer_command_status_LeExtendedCreateConnection) {
   vector<LeCreateConnPhyScanParameters> phy_params;
-  LeCreateConnPhyScanParameters le_phy_params(0x0123,  // scan_interval
-                                              0x4567,  // scan_window
-                                              0x0ABC,  // conn_interval_min
-                                              0x0DEF,  // conn_interval_max
-                                              0x0102,  // conn_latency
-                                              0x0304,  // supervision_timeout
-                                              0x0506,  // min_ce_length
-                                              0x0708   // max_ce_length
-  );
+  LeCreateConnPhyScanParameters le_phy_params(0x0123,   // scan_interval
+                                              0x4567,   // scan_window
+                                              0x0ABC,   // conn_interval_min
+                                              0x0DEF,   // conn_interval_max
+                                              0x0102,   // conn_latency
+                                              0x0304,   // supervision_timeout
+                                              0x0506,   // min_ce_length
+                                              0x0708);  // max_ce_length
   phy_params.push_back(le_phy_params);
 
   Address peer_addr = Address::FromString("A1:A2:A3:A4:A5:A6").value();

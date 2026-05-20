@@ -17,6 +17,7 @@
 #include "os/handler.h"
 
 #include <base/functional/callback.h>
+#include <com_android_bluetooth_flags.h>
 
 #include <future>
 #include <thread>
@@ -37,8 +38,15 @@ protected:
     handler_ = new Handler(thread_);
   }
   void TearDown() override {
-    handler_->WaitUntilStopped(2s);
-    delete handler_;
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      if (handler_) {
+        handler_->ClearAndWaitUntilStopped();
+        delete handler_;
+      }
+    } else {
+      handler_->WaitUntilStopped(2s);
+      delete handler_;
+    }
     delete thread_;
   }
 
@@ -46,7 +54,11 @@ protected:
   Thread* thread_;
 };
 
-TEST_F(HandlerTest, empty) { handler_->Clear(); }
+TEST_F(HandlerTest, empty) {
+  if (!com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler_->Clear();
+  }
+}
 
 TEST_F(HandlerTest, post_task_invoked) {
   int val = 0;
@@ -61,7 +73,9 @@ TEST_F(HandlerTest, post_task_invoked) {
   handler_->Post(std::move(closure));
   future.wait();
   ASSERT_EQ(val, 1);
-  handler_->Clear();
+  if (!com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler_->Clear();
+  }
 }
 
 TEST_F(HandlerTest, post_task_cleared) {
@@ -70,23 +84,40 @@ TEST_F(HandlerTest, post_task_cleared) {
   auto closure_started_future = closure_started.get_future();
   std::promise<void> closure_can_continue;
   auto can_continue_future = closure_can_continue.get_future();
-  std::promise<void> closure_finished;
-  auto closure_finished_future = closure_finished.get_future();
   handler_->Post(common::BindOnce(
-          [](int* val, std::promise<void> closure_started, std::future<void> can_continue_future,
-             std::promise<void> closure_finished) {
+          [](int* val, std::promise<void> closure_started, std::future<void> can_continue_future) {
             closure_started.set_value();
-            *val = *val + 1;
+            *val = 1;
             can_continue_future.wait();
-            closure_finished.set_value();
           },
-          common::Unretained(&val), std::move(closure_started), std::move(can_continue_future),
-          std::move(closure_finished)));
+          common::Unretained(&val), std::move(closure_started), std::move(can_continue_future)));
   handler_->Post(common::BindOnce([]() { FAIL(); }));
-  closure_started_future.wait();
+
+  closure_started_future.wait();  // Wait for the first task to start and hold the handler thread
+
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    // Call ClearAndWaitUntilStopped in a separate thread to avoid deadlock
+    std::thread clear_thread([&]() {
+      handler_->ClearAndWaitUntilStopped();
+      delete handler_;
+      handler_ = nullptr;
+    });
+
+    // Deterministically wait for ClearAndWaitUntilStopped to clear the task queue.
+    // Handler::Post returns the closure (has_value() == true) if the handler has been cleared.
+    while (!handler_->Post(common::BindOnce([] {})).has_value()) {
+      std::this_thread::sleep_for(1ms);
+    }
+
+    // Now that the task queue is cleared (and our FAIL task is dropped),
+    // allow the first task to finish.
+    closure_can_continue.set_value();
+    clear_thread.join();
+    ASSERT_EQ(val, 1);
+    return;
+  }
   handler_->Clear();
   closure_can_continue.set_value();
-  closure_finished_future.wait();
   ASSERT_EQ(val, 1);
   handler_->WaitUntilStopped(10ms);
 }
@@ -101,7 +132,9 @@ TEST_F(HandlerTest, once_callback) {
   auto once_callback = common::BindOnce(&check_int, std::move(number), to_change);
   std::move(once_callback).Run();
   EXPECT_EQ(*to_change, 1);
-  handler_->Clear();
+  if (!com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler_->Clear();
+  }
 }
 
 TEST_F(HandlerTest, callback_with_promise) {
@@ -111,7 +144,9 @@ TEST_F(HandlerTest, callback_with_promise) {
           common::BindOnce(&std::promise<void>::set_value, common::Unretained(&promise));
   std::move(once_callback).Run();
   future.wait();
-  handler_->Clear();
+  if (!com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler_->Clear();
+  }
 }
 
 // Check that the handler is correctly notified when a task is pushed while the thread is active
@@ -134,9 +169,13 @@ TEST_F(HandlerTest, regression_489590494) {
   // The task posted on the original handler should execute within a reasonable delay.
   EXPECT_EQ(value_future.wait_for(10ms), std::future_status::ready);
 
-  other_handler->Clear();
-  handler_->Clear();
-  other_handler->WaitUntilStopped(2s);
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    other_handler->ClearAndWaitUntilStopped();
+  } else {
+    other_handler->Clear();
+    handler_->Clear();
+    other_handler->WaitUntilStopped(2s);
+  }
   delete other_handler;
 }
 
@@ -145,25 +184,35 @@ class HandlerDeathTest : public ::testing::Test {};
 
 TEST_F(HandlerDeathTest, clear_after_handler_cleared) {
   Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
-  Handler* handler_ = new Handler(thread_);
-  handler_->Clear();
+  Handler* handler = new Handler(thread_);
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler->ClearAndWaitUntilStopped();
 
-  ASSERT_DEATH(handler_->Clear(), "Handlers must only be cleared once");
+    ASSERT_DEATH(handler->ClearAndWaitUntilStopped(), "Handlers must only be cleared once");
+  } else {
+    handler->Clear();
 
-  handler_->WaitUntilStopped(2s);
-  delete handler_;
+    ASSERT_DEATH(handler->Clear(), "Handlers must only be cleared once");
+
+    handler->WaitUntilStopped(2s);
+  }
+  delete handler;
   delete thread_;
 }
 
 TEST_F(HandlerDeathTest, not_cleared_before_destruction) {
   Thread* thread_ = new Thread("test_thread", Thread::Priority::NORMAL);
-  Handler* handler_ = new Handler(thread_);
+  Handler* handler = new Handler(thread_);
 
-  ASSERT_DEATH({ delete handler_; }, "Handlers must be cleared");
+  ASSERT_DEATH({ delete handler; }, "Handlers must be cleared");
 
-  handler_->Clear();
-  handler_->WaitUntilStopped(2s);
-  delete handler_;
+  if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+    handler->ClearAndWaitUntilStopped();
+  } else {
+    handler->Clear();
+    handler->WaitUntilStopped(2s);
+  }
+  delete handler;
   delete thread_;
 }
 

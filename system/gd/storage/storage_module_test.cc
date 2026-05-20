@@ -17,6 +17,7 @@
 #include "storage/storage_module.h"
 
 #include <bluetooth/log.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -67,8 +68,12 @@ protected:
 
   void TearDown() override {
     DeleteConfigFiles();
-    handler_->Clear();
-    handler_->WaitUntilStopped(200ms);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(200ms);
+    }
     delete handler_;
     delete thread_;
     storage_.reset();

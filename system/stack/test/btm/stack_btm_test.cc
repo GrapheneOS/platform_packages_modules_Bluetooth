@@ -16,6 +16,7 @@
  */
 
 #include <bluetooth/types/ble_address_with_type.h>
+#include <com_android_bluetooth_flags.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -108,10 +109,18 @@ protected:
     EXPECT_CALL(*bluetooth::hci::testing::mock_hci_layer_, RegisterForDisconnects(_));
   }
   void TearDown() override {
-    up_handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      up_handler_->ClearAndWaitUntilStopped();
+    } else {
+      up_handler_->Clear();
+    }
     delete up_handler_;
     delete up_thread_;
-    down_handler_->Clear();
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      down_handler_->ClearAndWaitUntilStopped();
+    } else {
+      down_handler_->Clear();
+    }
     delete down_handler_;
     delete down_thread_;
     bluetooth::hci::testing::mock_hci_layer_.release();

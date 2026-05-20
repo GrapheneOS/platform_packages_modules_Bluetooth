@@ -70,10 +70,16 @@ public:
   virtual std::optional<base::OnceClosure> Post(base::OnceClosure closure) override;
 
   // Remove all pending events from the queue of this handler, and asynchronously stop the handler.
+  // Deprecated by flag threading_clear_and_wait_for_handler
   void Clear();
 
   // Die if the current reactable doesn't stop before the timeout.  Must be called after Clear()
+  // Deprecated by flag threading_clear_and_wait_for_handler
   void WaitUntilStopped(std::chrono::milliseconds timeout);
+
+  // Remove all pending events from the queue of this handler, and wait synchronously
+  // Must have flag threading_clear_and_wait_for_handler
+  void ClearAndWaitUntilStopped(std::chrono::milliseconds timeout = kHandlerStopTimeout);
 
   template <typename Functor, typename... Args>
   void Call(Functor&& functor, Args&&... args) {
@@ -117,6 +123,10 @@ public:
   friend class RepeatingAlarm;
 
 private:
+  // Remove and merge method when cleaning threading_clear_and_wait_for_handler
+  void ClearInternal();
+  void WaitUntilStoppedInternal(std::chrono::milliseconds timeout);
+
   inline bool was_cleared() const EXCLUSIVE_LOCKS_REQUIRED(mutex_) {
     return tasks_ == nullptr || delayed_tasks_ == nullptr;
   }

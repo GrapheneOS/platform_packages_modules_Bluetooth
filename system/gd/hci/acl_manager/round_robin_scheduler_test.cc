@@ -16,6 +16,7 @@
 
 #include "hci/acl_manager/round_robin_scheduler.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <gtest/gtest.h>
 
 #include "common/bidi_queue.h"
@@ -84,8 +85,12 @@ public:
     hci_queue_.GetDownEnd()->UnregisterDequeue();
     round_robin_scheduler_.reset();
     controller_.reset();
-    handler_->Clear();
-    handler_->WaitUntilStopped(2s);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }

@@ -16,6 +16,7 @@
 
 #include "os/queue.h"
 
+#include <com_android_bluetooth_flags.h>
 #include <sys/eventfd.h>
 
 #include <atomic>
@@ -47,12 +48,20 @@ protected:
     dequeue_handler_ = new Handler(dequeue_thread_);
   }
   void TearDown() override {
-    enqueue_handler_->Clear();
-    enqueue_handler_->WaitUntilStopped(kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      enqueue_handler_->ClearAndWaitUntilStopped();
+    } else {
+      enqueue_handler_->Clear();
+      enqueue_handler_->WaitUntilStopped(2s);
+    }
     delete enqueue_handler_;
     delete enqueue_thread_;
-    dequeue_handler_->Clear();
-    dequeue_handler_->WaitUntilStopped(kHandlerStopTimeout);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      dequeue_handler_->ClearAndWaitUntilStopped();
+    } else {
+      dequeue_handler_->Clear();
+      dequeue_handler_->WaitUntilStopped(2s);
+    }
     delete dequeue_handler_;
     delete dequeue_thread_;
     enqueue_handler_ = nullptr;
@@ -885,8 +894,12 @@ protected:
   }
 
   void TearDown() override {
-    handler_->Clear();
-    handler_->WaitUntilStopped(2s);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      handler_->ClearAndWaitUntilStopped();
+    } else {
+      handler_->Clear();
+      handler_->WaitUntilStopped(2s);
+    }
     delete handler_;
     delete thread_;
   }

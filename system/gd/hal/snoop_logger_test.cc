@@ -158,8 +158,12 @@ protected:
   }
 
   void TearDown() override {
-    shared_handler_->Clear();
-    shared_handler_->WaitUntilStopped(200ms);
+    if (com_android_bluetooth_flags_threading_clear_and_wait_for_handler()) {
+      shared_handler_->ClearAndWaitUntilStopped();
+    } else {
+      shared_handler_->Clear();
+      shared_handler_->WaitUntilStopped(200ms);
+    }
     delete shared_handler_;
 
     thread_->Stop();
