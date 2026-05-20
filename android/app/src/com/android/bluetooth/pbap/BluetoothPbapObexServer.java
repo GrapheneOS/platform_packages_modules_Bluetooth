@@ -28,6 +28,7 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.obex.ApplicationParameter;
 import com.android.obex.HeaderSet;
@@ -1489,24 +1490,46 @@ public class BluetoothPbapObexServer extends ServerRequestHandler {
     public final void onAuthenticationFailure(final byte[] userName) {}
 
     public static final String createSelectionPara(final int type) {
-        final String selection =
-                switch (type) {
-                    case ContentType.INCOMING_CALL_HISTORY ->
-                            "("
-                                    + Calls.TYPE
-                                    + "="
-                                    + CallLog.Calls.INCOMING_TYPE
-                                    + " OR "
-                                    + Calls.TYPE
-                                    + "="
-                                    + CallLog.Calls.REJECTED_TYPE
-                                    + ")";
-                    case ContentType.OUTGOING_CALL_HISTORY ->
-                            Calls.TYPE + "=" + CallLog.Calls.OUTGOING_TYPE;
-                    case ContentType.MISSED_CALL_HISTORY ->
-                            Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE;
-                    default -> null;
-                };
+        String selection = null;
+        if (Flags.pbapRejectedRecordAsMissed()) {
+            selection =
+                    switch (type) {
+                        case ContentType.INCOMING_CALL_HISTORY ->
+                                Calls.TYPE + "=" + CallLog.Calls.INCOMING_TYPE;
+                        case ContentType.OUTGOING_CALL_HISTORY ->
+                                Calls.TYPE + "=" + CallLog.Calls.OUTGOING_TYPE;
+                        case ContentType.MISSED_CALL_HISTORY ->
+                                "("
+                                        + Calls.TYPE
+                                        + "="
+                                        + CallLog.Calls.MISSED_TYPE
+                                        + " OR "
+                                        + Calls.TYPE
+                                        + "="
+                                        + CallLog.Calls.REJECTED_TYPE
+                                        + ")";
+                        default -> null;
+                    };
+        } else {
+            selection =
+                    switch (type) {
+                        case ContentType.INCOMING_CALL_HISTORY ->
+                                "("
+                                        + Calls.TYPE
+                                        + "="
+                                        + CallLog.Calls.INCOMING_TYPE
+                                        + " OR "
+                                        + Calls.TYPE
+                                        + "="
+                                        + CallLog.Calls.REJECTED_TYPE
+                                        + ")";
+                        case ContentType.OUTGOING_CALL_HISTORY ->
+                                Calls.TYPE + "=" + CallLog.Calls.OUTGOING_TYPE;
+                        case ContentType.MISSED_CALL_HISTORY ->
+                                Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE;
+                        default -> null;
+                    };
+        }
         Log.v(TAG, "Call log selection: " + selection);
         return selection;
     }

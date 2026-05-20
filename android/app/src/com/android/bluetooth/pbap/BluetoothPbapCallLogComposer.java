@@ -27,6 +27,7 @@ import android.util.Log;
 
 import com.android.bluetooth.BluetoothMethodProxy;
 import com.android.bluetooth.R;
+import com.android.bluetooth.flags.Flags;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.vcard.VCardBuilder;
 import com.android.vcard.VCardConfig;
@@ -231,17 +232,32 @@ public class BluetoothPbapCallLogComposer implements AutoCloseable {
         // when connected over bluetooth)
         //
         // e.g. "X-IRMC-CALL-DATETIME;MISSED:20050320T100000"
-        final String callLogTypeStr =
-                switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
-                    case Calls.REJECTED_TYPE, Calls.INCOMING_TYPE ->
-                            VCARD_PROPERTY_CALLTYPE_INCOMING;
-                    case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
-                    case Calls.MISSED_TYPE -> VCARD_PROPERTY_CALLTYPE_MISSED;
-                    default -> {
-                        Log.w(TAG, "Call log type not correct.");
-                        yield null;
-                    }
-                };
+        String callLogTypeStr = null;
+        if (Flags.pbapRejectedRecordAsMissed()) {
+            callLogTypeStr =
+                    switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
+                        case Calls.INCOMING_TYPE -> VCARD_PROPERTY_CALLTYPE_INCOMING;
+                        case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
+                        case Calls.REJECTED_TYPE, Calls.MISSED_TYPE ->
+                                VCARD_PROPERTY_CALLTYPE_MISSED;
+                        default -> {
+                            Log.w(TAG, "Call log type not correct.");
+                            yield null;
+                        }
+                    };
+        } else {
+            callLogTypeStr =
+                    switch (mCursor.getInt(CALL_TYPE_COLUMN_INDEX)) {
+                        case Calls.REJECTED_TYPE, Calls.INCOMING_TYPE ->
+                                VCARD_PROPERTY_CALLTYPE_INCOMING;
+                        case Calls.OUTGOING_TYPE -> VCARD_PROPERTY_CALLTYPE_OUTGOING;
+                        case Calls.MISSED_TYPE -> VCARD_PROPERTY_CALLTYPE_MISSED;
+                        default -> {
+                            Log.w(TAG, "Call log type not correct.");
+                            yield null;
+                        }
+                    };
+        }
         if (callLogTypeStr == null) {
             return;
         }

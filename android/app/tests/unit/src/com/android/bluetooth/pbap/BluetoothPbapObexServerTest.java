@@ -52,11 +52,15 @@ import static org.mockito.Mockito.verify;
 import android.os.Handler;
 import android.os.Message;
 import android.os.UserManager;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import android.provider.CallLog;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.pbap.BluetoothPbapObexServer.AppParamValue;
 import com.android.obex.ApplicationParameter;
 import com.android.obex.HeaderSet;
@@ -84,6 +88,7 @@ public class BluetoothPbapObexServerTest {
     private static final String TAG = BluetoothPbapObexServerTest.class.getSimpleName();
 
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock Handler mMockHandler;
     @Mock PbapStateMachine mMockStateMachine;
@@ -118,6 +123,34 @@ public class BluetoothPbapObexServerTest {
     @After
     public void tearDown() throws Exception {
         BluetoothMethodProxy.setInstanceForTesting(null);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateSelectionPara_incomingCallHistory_flagEnabled() {
+        String selection =
+                BluetoothPbapObexServer.createSelectionPara(
+                        BluetoothPbapObexServer.ContentType.INCOMING_CALL_HISTORY);
+        assertThat(selection).isEqualTo(CallLog.Calls.TYPE + "=" + CallLog.Calls.INCOMING_TYPE);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateSelectionPara_missedCallHistory_flagEnabled() {
+        String selection =
+                BluetoothPbapObexServer.createSelectionPara(
+                        BluetoothPbapObexServer.ContentType.MISSED_CALL_HISTORY);
+        assertThat(selection)
+                .isEqualTo(
+                        "("
+                                + CallLog.Calls.TYPE
+                                + "="
+                                + CallLog.Calls.MISSED_TYPE
+                                + " OR "
+                                + CallLog.Calls.TYPE
+                                + "="
+                                + CallLog.Calls.REJECTED_TYPE
+                                + ")");
     }
 
     @Test

@@ -30,13 +30,17 @@ import static org.mockito.Mockito.verify;
 
 import android.database.Cursor;
 import android.net.Uri;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CallLog;
+import android.provider.CallLog.Calls;
 import android.provider.ContactsContract;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bluetooth.BluetoothMethodProxy;
+import com.android.bluetooth.flags.Flags;
 import com.android.tests.bluetooth.BluetoothTestRunner;
 import com.android.tests.bluetooth.MockitoRule;
 
@@ -53,6 +57,7 @@ import org.mockito.Spy;
 @RunWith(BluetoothTestRunner.class)
 public class BluetoothPbapCallLogComposerTest {
     @Rule public final MockitoRule mMockitoRule = new MockitoRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock Cursor mMockCursor;
 
@@ -138,10 +143,27 @@ public class BluetoothPbapCallLogComposerTest {
     @Test
     public void testCreateOneEntry_success() {
         mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
+        doReturn(Calls.PRESENTATION_ALLOWED)
+                .when(mMockCursor)
+                .getInt(6); // NUMBER_PRESENTATION_COLUMN_INDEX
 
         assertThat(mComposer.createOneEntry(true)).isNotEmpty();
         assertThat(mComposer.getErrorReason()).isEqualTo(NO_ERROR);
         verify(mMockCursor).moveToNext();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PBAP_REJECTED_RECORD_AS_MISSED)
+    public void testCreateOneEntry_rejectedCall_flagEnabled() {
+        mComposer.init(CALL_LOG_URI, SELECTION, SELECTION_ARGS, SORT_ORDER);
+        doReturn(Calls.PRESENTATION_ALLOWED)
+                .when(mMockCursor)
+                .getInt(6); // NUMBER_PRESENTATION_COLUMN_INDEX
+        doReturn(Calls.REJECTED_TYPE).when(mMockCursor).getInt(2); // CALL_TYPE_COLUMN_INDEX
+
+        String entry = mComposer.createOneEntry(true);
+        assertThat(entry).contains(";MISSED:");
+        assertThat(mComposer.getErrorReason()).isEqualTo(NO_ERROR);
     }
 
     @Test
