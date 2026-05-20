@@ -298,12 +298,12 @@ struct EXT_CIS_CFG {
   uint8_t phy_p_to_c;
   uint8_t rtn_c_to_p;
   uint8_t rtn_p_to_c;
-  uint8_t coded_rates_c_to_p;
-  uint8_t coded_rates_p_to_c;
-  uint16_t hdt_rates_c_to_p;
-  uint16_t hdt_rates_p_to_c;
-  uint8_t hdt_mic_length;
-  uint8_t hdt_packet_format;
+  uint8_t coded_rates_c_to_p = HCI_LE_CODED_RATE_NOT_APPLICABLE;
+  uint8_t coded_rates_p_to_c = HCI_LE_CODED_RATE_NOT_APPLICABLE;
+  uint16_t hdt_rates_c_to_p = HCI_LE_HDT_RATE_NOT_APPLICABLE;
+  uint16_t hdt_rates_p_to_c = HCI_LE_HDT_RATE_NOT_APPLICABLE;
+  uint8_t hdt_mic_length = HCI_LE_HDT_MIC_LENGTH_NOT_APPLICABLE;
+  uint8_t hdt_packet_format = HCI_LE_HDT_PACKET_FORMAT_NOT_APPLICABLE;
 };
 
 void btsnd_hcic_ble_set_cig_params(uint8_t cig_id, uint32_t sdu_interval_c_to_p,
@@ -331,8 +331,45 @@ struct EXT_CIS_CREATE_CFG {
   uint16_t acl_conn_handle;
 };
 
-void btsnd_hcic_ble_create_cis(uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_create_cfg,
+struct EXT_ADD_CIS_CFG {
+  uint16_t cis_conn_handle;
+  uint16_t max_sdu_size_c_to_p;
+  uint16_t max_sdu_size_p_to_c;
+  uint8_t phy_c_to_p;
+  uint8_t phy_p_to_c;
+  uint8_t rtn_c_to_p;
+  uint8_t rtn_p_to_c;
+  uint8_t coded_rates_c_to_p = HCI_LE_CODED_RATE_NOT_APPLICABLE;
+  uint8_t coded_rates_p_to_c = HCI_LE_CODED_RATE_NOT_APPLICABLE;
+  uint16_t hdt_rates_c_to_p = HCI_LE_HDT_RATE_NOT_APPLICABLE;
+  uint16_t hdt_rates_p_to_c = HCI_LE_HDT_RATE_NOT_APPLICABLE;
+  uint8_t hdt_mic_length = HCI_LE_HDT_MIC_LENGTH_NOT_APPLICABLE;
+};
+
+void btsnd_hcic_ble_create_cis(uint8_t config_id, uint8_t num_cis,
+                               const EXT_CIS_CREATE_CFG* cis_create_cfg,
                                base::OnceCallback<void(uint8_t*, uint16_t)> cb);
+
+void btsnd_hcic_ble_add_cig_configuration(
+        uint8_t cig_id, uint8_t config_id, uint8_t config_group_id, uint8_t tl_group_id,
+        uint32_t sdu_interval_c_to_p, uint32_t sdu_interval_p_to_c, uint8_t sca, uint8_t packing,
+        uint8_t framing, uint16_t max_trans_lat_c_to_p, uint16_t max_trans_lat_p_to_c,
+        uint8_t cis_cnt, const EXT_ADD_CIS_CFG* cis_cfg,
+        base::OnceCallback<void(uint8_t*, uint16_t)> cb);
+
+void btsnd_hcic_ble_remove_cig_configuration(uint8_t cig_id, uint8_t config_id,
+                                             base::OnceCallback<void(uint8_t*, uint16_t)> cb);
+
+void btsnd_hcic_ble_update_cig(uint8_t cig_id, uint8_t role, uint16_t conn_handle,
+                               uint8_t config_id, uint16_t suggested_update_offset,
+                               base::OnceCallback<void(uint8_t*, uint16_t)> cb);
+
+void btsnd_hcic_ble_set_default_cis_update_params(uint16_t update_offset,
+                                                  base::OnceCallback<void(uint8_t*, uint16_t)> cb);
+
+void btsnd_hcic_ble_update_cig_peripheral_request_reply(
+        uint8_t cig_id, uint8_t config_id, uint16_t conn_handle, uint8_t update_status,
+        uint16_t update_offset, base::OnceCallback<void(uint8_t*, uint16_t)> cb);
 
 void btsnd_hcic_ble_remove_cig(uint8_t cig_id, base::OnceCallback<void(uint8_t*, uint16_t)> cb);
 

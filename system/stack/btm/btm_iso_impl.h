@@ -662,7 +662,8 @@ struct iso_impl {
       log::verbose("{}, cis_handle: {:#x}, flags: {:#x}", cis_hdl_to_addr[el.cis_conn_handle],
                    el.cis_conn_handle, stream_ptr->state_flags);
     }
-    btsnd_hcic_ble_create_cis(conn_params.conn_pairs.size(), conn_params.conn_pairs.data(),
+    btsnd_hcic_ble_create_cis(conn_params.config_id, conn_params.conn_pairs.size(),
+                              conn_params.conn_pairs.data(),
                               base::BindOnce(&iso_impl::on_status_establish_cis,
                                              weak_factory_.GetWeakPtr(), conn_params));
   }

@@ -37,8 +37,33 @@ public:
   MOCK_METHOD((void), RemoveCig, (uint8_t cig_id, base::OnceCallback<void(uint8_t*, uint16_t)> cb));
 
   MOCK_METHOD((void), CreateCis,
-              (uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_create_cfg,
+              (uint8_t config_id, uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_create_cfg,
                base::OnceCallback<void(uint8_t*, uint16_t)> cb));
+
+  MOCK_METHOD((void), AddCigConfiguration,
+              (uint8_t cig_id, uint8_t config_id, uint8_t config_group_id, uint8_t tl_group_id,
+               uint32_t sdu_interval_c_to_p, uint32_t sdu_interval_p_to_c,
+               uint8_t sca, uint8_t packing, uint8_t framing,
+               uint16_t max_trans_lat_c_to_p, uint16_t max_trans_lat_p_to_c,
+               uint8_t cis_cnt, const EXT_ADD_CIS_CFG* cis_cfg,
+               base::OnceCallback<void(uint8_t*, uint16_t)> cb));
+
+  MOCK_METHOD((void), RemoveCigConfiguration,
+              (uint8_t cig_id, uint8_t config_id,
+               base::OnceCallback<void(uint8_t*, uint16_t)> cb));
+
+  MOCK_METHOD((void), UpdateCig,
+              (uint8_t cig_id, uint8_t role, uint16_t conn_handle,
+               uint8_t config_id, uint16_t suggested_update_offset,
+               base::OnceCallback<void(uint8_t*, uint16_t)> cb));
+
+  MOCK_METHOD((void), SetDefaultCisUpdateParams,
+              (uint16_t update_offset,
+               base::OnceCallback<void(uint8_t*, uint16_t)> cb));
+
+  MOCK_METHOD((void), UpdateCigPeripheralRequestReply,
+              (uint8_t cig_id, uint8_t config_id, uint16_t conn_handle, uint8_t update_status,
+               uint16_t update_offset, base::OnceCallback<void(uint8_t*, uint16_t)> cb));
 
   MOCK_METHOD((void), SetupIsoDataPath,
               (uint16_t iso_handle, uint8_t data_path_dir, uint8_t data_path_id,

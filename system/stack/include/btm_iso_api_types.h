@@ -122,6 +122,7 @@ struct cis_data_evt {
 };
 
 struct cis_establish_params {
+  uint8_t config_id = 0;
   std::vector<EXT_CIS_CREATE_CFG> conn_pairs;
 };
 

@@ -213,7 +213,8 @@ protected:
 
     // Default mock CreateCis action
     ON_CALL(hcic_interface_, CreateCis)
-            .WillByDefault([](uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_cfg,
+            .WillByDefault([](uint8_t /* config_id */, uint8_t num_cis,
+                              const EXT_CIS_CREATE_CFG* cis_cfg,
                               base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
               for (const EXT_CIS_CREATE_CFG* cis = cis_cfg; num_cis != 0; num_cis--, cis++) {
                 std::vector<uint8_t> buf(28);
@@ -483,7 +484,10 @@ static bool operator==(const EXT_CIS_CFG& x, const EXT_CIS_CFG& y) {
   return (x.cis_id == y.cis_id) && (x.max_sdu_size_c_to_p == y.max_sdu_size_c_to_p) &&
          (x.max_sdu_size_p_to_c == y.max_sdu_size_p_to_c) && (x.phy_c_to_p == y.phy_c_to_p) &&
          (x.phy_p_to_c == y.phy_p_to_c) && (x.rtn_c_to_p == y.rtn_c_to_p) &&
-         (x.rtn_p_to_c == y.rtn_p_to_c);
+         (x.rtn_p_to_c == y.rtn_p_to_c) && (x.coded_rates_c_to_p == y.coded_rates_c_to_p) &&
+         (x.coded_rates_p_to_c == y.coded_rates_p_to_c) &&
+         (x.hdt_rates_c_to_p == y.hdt_rates_c_to_p) && (x.hdt_rates_p_to_c == y.hdt_rates_p_to_c) &&
+         (x.hdt_mic_length == y.hdt_mic_length) && (x.hdt_packet_format == y.hdt_packet_format);
 }
 
 static bool operator==(const struct bluetooth::hci::iso_manager::cig_create_params& x,
@@ -1410,7 +1414,7 @@ TEST_F(IsoManagerTest, EstablishCisHciCall) {
   }
 
   EXPECT_CALL(hcic_interface_,
-              CreateCis(2,
+              CreateCis(_, 2,
                         iso_matchers::EqPointedArray(
                                 params.conn_pairs.data(),
                                 params.conn_pairs.size() * sizeof(params.conn_pairs.data()[0])),
@@ -1448,7 +1452,8 @@ TEST_F(IsoManagerDeathTest, EstablishCisInvalidResponsePacket) {
                                        kDefaultCigParams);
 
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([this](uint8_t /* num_cis */, const EXT_CIS_CREATE_CFG* /* cis_cfg */,
+          .WillByDefault([this](uint8_t /* config_id */, uint8_t /* num_cis */,
+                                const EXT_CIS_CREATE_CFG* /* cis_cfg */,
                                 base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
               std::vector<uint8_t> buf(27);
@@ -1489,7 +1494,7 @@ TEST_F(IsoManagerTest, EstablishCisInvalidCommandStatus) {
   uint8_t invalid_status = 0x01;
 
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([invalid_status](uint8_t /* num_cis */,
+          .WillByDefault([invalid_status](uint8_t /* config_id */, uint8_t /* num_cis */,
                                           const EXT_CIS_CREATE_CFG* /* cis_cfg */,
                                           base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
             std::move(cb).Run((uint8_t*)&invalid_status, sizeof(invalid_status));
@@ -1525,7 +1530,8 @@ TEST_F(IsoManagerTest, EstablishCisInvalidStatus) {
 
   ON_CALL(hcic_interface_, CreateCis)
           .WillByDefault([this, invalid_status](
-                                 uint8_t /* num_cis */, const EXT_CIS_CREATE_CFG* /* cis_cfg */,
+                                 uint8_t /* config_id */, uint8_t /* num_cis */,
+                                 const EXT_CIS_CREATE_CFG* /* cis_cfg */,
                                  base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             for (auto& handle : volatile_test_cig_create_cmpl_evt_.conn_handles) {
               std::vector<uint8_t> buf(28);
@@ -1606,8 +1612,9 @@ TEST_F(IsoManagerTest, EstablishCisV3Valid) {
                                        kDefaultCigParams);
 
   // 1. Override mock CreateCis to not fire any callback automatically
-  EXPECT_CALL(hcic_interface_, CreateCis(_, _, _))
-          .WillOnce([](uint8_t /* num_cis */, const EXT_CIS_CREATE_CFG* /* cis_cfg */,
+  EXPECT_CALL(hcic_interface_, CreateCis(_, _, _, _))
+          .WillOnce([](uint8_t /* config_id */, uint8_t /* num_cis */,
+                       const EXT_CIS_CREATE_CFG* /* cis_cfg */,
                        base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {});
   // 2. Listen for CisEvents
   EXPECT_CALL(*cig_callbacks_,
@@ -1680,7 +1687,8 @@ TEST_F(IsoManagerTest, EstablishCisLateArrivingCallback) {
   EXT_CIS_CREATE_CFG cis_create_cfg;
   uint8_t cis_num = 0;
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([&](uint8_t num_cis, const EXT_CIS_CREATE_CFG* cis_cfg,
+          .WillByDefault([&](uint8_t /* config_id */, uint8_t num_cis,
+                             const EXT_CIS_CREATE_CFG* cis_cfg,
                              base::OnceCallback<void(uint8_t*, uint16_t)> cb) {
             cis_create_cfg = *cis_cfg;
             cis_num = num_cis;
@@ -1730,7 +1738,7 @@ TEST_F(IsoManagerTest, CancelPendingCreateCis_EstablishedThenDisconnected) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([](uint8_t, const EXT_CIS_CREATE_CFG*,
+          .WillByDefault([](uint8_t /* config_id */, uint8_t, const EXT_CIS_CREATE_CFG*,
                             base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             /* We override default mock. Nothing to do here */
           });
@@ -1804,7 +1812,7 @@ TEST_F(IsoManagerTest, CancelPendingCreateCis_DisconnectedThenEstablished) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([](uint8_t, const EXT_CIS_CREATE_CFG*,
+          .WillByDefault([](uint8_t /* config_id */, uint8_t, const EXT_CIS_CREATE_CFG*,
                             base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             /* We override default mock. Nothing to do here */
           });
@@ -1877,7 +1885,7 @@ TEST_F(IsoManagerTest, CancelPendingCreateCis_Race_EstablishedSucceedJustAfterSe
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([](uint8_t, const EXT_CIS_CREATE_CFG*,
+          .WillByDefault([](uint8_t /* config_id */, uint8_t, const EXT_CIS_CREATE_CFG*,
                             base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             /* We override default mock. Nothing to do here */
           });
@@ -1950,7 +1958,7 @@ TEST_F(IsoManagerTest, CancelPendingCreateCis_Race_EstablishedFailedJustAfterSen
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ON_CALL(hcic_interface_, CreateCis)
-          .WillByDefault([](uint8_t, const EXT_CIS_CREATE_CFG*,
+          .WillByDefault([](uint8_t /* config_id */, uint8_t, const EXT_CIS_CREATE_CFG*,
                             base::OnceCallback<void(uint8_t*, uint16_t)> /* cb */) {
             /* We override default mock. Nothing to do here */
           });
@@ -4015,7 +4023,7 @@ TEST_F(IsoManagerTest, HandleDisconnectValidCig) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   EXPECT_CALL(*big_callbacks_, OnBigSourceEvent).Times(0);
   EXPECT_CALL(*cig_callbacks_, OnCigEvent).Times(0);
@@ -4038,7 +4046,7 @@ TEST_F(IsoManagerTest, HandleDisconnectDisconnectedCig) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   EXPECT_CALL(*big_callbacks_, OnBigSourceEvent).Times(0);
   EXPECT_CALL(*cig_callbacks_, OnCigEvent).Times(0);
@@ -4063,7 +4071,7 @@ TEST_F(IsoManagerTest, HandleDisconnectLateArrivingCallback) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   EXPECT_CALL(*big_callbacks_, OnBigSourceEvent).Times(0);
   EXPECT_CALL(*cig_callbacks_, OnCigEvent).Times(0);
@@ -4083,7 +4091,7 @@ TEST_F(IsoManagerTest, HandleIsoData) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   EXPECT_CALL(*cig_callbacks_,
               OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisDataAvailable, _))
@@ -4108,7 +4116,7 @@ TEST_F(IsoManagerDeathTestNoCleanup, HandleLateArivingEventHandleIsoData) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   // Stop iso manager before trying to call the HCI callbacks
   IsoManager::GetInstance()->Stop();
@@ -4137,7 +4145,7 @@ TEST_F(IsoManagerDeathTestNoCleanup, HandleLateArivingEventHandleDisconnect) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   // Stop iso manager before trying to call the HCI callbacks
   IsoManager::GetInstance()->Stop();
@@ -4160,7 +4168,7 @@ TEST_F(IsoManagerDeathTestNoCleanup, HandleLateArivingEventHandleNumComplDataPkt
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   // Stop iso manager before trying to call the HCI callbacks
   IsoManager::GetInstance()->Stop();
@@ -4247,7 +4255,7 @@ TEST_F(IsoManagerTest, HandleIsoDataSameSeqNb) {
                                        kDefaultCigParams);
 
   auto handle = volatile_test_cig_create_cmpl_evt_.conn_handles[0];
-  IsoManager::GetInstance()->EstablishCis({{{handle, 1}}});
+  IsoManager::GetInstance()->EstablishCis({.conn_pairs = {{handle, 1}}});
 
   EXPECT_CALL(*cig_callbacks_,
               OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisDataAvailable, _))
