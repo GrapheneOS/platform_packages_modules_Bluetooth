@@ -17,6 +17,7 @@
 #include <aidl/android/hardware/bluetooth/BnBluetoothHci.h>
 #include <aidl/android/hardware/bluetooth/BnBluetoothHciCallbacks.h>
 #include <aidl/android/hardware/bluetooth/IBluetoothHci.h>
+#include <android/binder_ibinder_platform.h>
 #include <android/binder_manager.h>
 #include <bluetooth/log.h>
 #include <com_android_bluetooth_flags.h>
@@ -43,6 +44,15 @@ public:
     log::assert_that(status == AidlStatus::SUCCESS, "status == AidlStatus::SUCCESS");
     callbacks_->initializationComplete();
     return ::ndk::ScopedAStatus::ok();
+  }
+
+  ndk::SpAIBinder createBinder() override {
+    auto binder = BnBluetoothHciCallbacks::createBinder();
+    if (com_android_bluetooth_flags_hci_callbacks_set_inherit_rt()) {
+      log::info("HCI Callbacks set inherit RT");
+      AIBinder_setInheritRt(binder.get(), true);
+    }
+    return binder;
   }
 
   ::ndk::ScopedAStatus hciEventReceived(const std::vector<uint8_t>& packet) override {
@@ -107,6 +117,7 @@ public:
     auto death_link = AIBinder_linkToDeath(hci_->asBinder().get(), death_recipient_.get(), this);
     log::assert_that(death_link == STATUS_OK,
                      "Unable to set the death recipient for the Bluetooth HAL");
+    log::info("AidlHci constructor completed service: {}", service_name);
   }
 
   ~AidlHci() {
