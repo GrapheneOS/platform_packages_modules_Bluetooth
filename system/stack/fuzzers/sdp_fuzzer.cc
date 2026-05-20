@@ -58,8 +58,9 @@ tL2CAP_APPL_INFO cb_info = {
         .pL2CA_ConfigCfm_Cb = [](uint16_t lcid, uint16_t initiator,
                                  tL2CAP_CFG_INFO* p_cfg) {},              // tL2CA_CONFIG_CFM_CB
         .pL2CA_DisconnectInd_Cb = [](uint16_t lcid, bool should_ack) {},  // tL2CA_DISCONNECT_IND_CB
-        .pL2CA_DisconnectCfm_Cb = [](uint16_t lcid, uint16_t result) {},  // tL2CA_DISCONNECT_CFM_CB
-        .pL2CA_DataInd_Cb = [](uint16_t lcid, BT_HDR* data) {},           // tL2CA_DATA_IND_CB
+        .pL2CA_DisconnectCfm_Cb = [](uint16_t lcid,
+                                     tL2CAP_CONN result) {},     // tL2CA_DISCONNECT_CFM_CB
+        .pL2CA_DataInd_Cb = [](uint16_t lcid, BT_HDR* data) {},  // tL2CA_DATA_IND_CB
         .pL2CA_CongestionStatus_Cb = [](uint16_t lcid,
                                         bool is_congested) {},  // tL2CA_CONGESTION_STATUS_CB
         .pL2CA_TxComplete_Cb = [](uint16_t lcid, uint16_t num_sdu) {},   // tL2CA_TX_COMPLETE_CB

@@ -360,7 +360,7 @@ void sdp_disconnect(tCONN_CB* p_ccb, tSDP_REASON reason) {
  * Returns          void
  *
  ******************************************************************************/
-static void sdp_disconnect_cfm(uint16_t l2cap_cid, uint16_t /* result */) {
+static void sdp_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   /* Find CCB based on CID */
   tCONN_CB* p_ccb = sdpu_find_ccb_by_cid(l2cap_cid);
   if (p_ccb == NULL) {

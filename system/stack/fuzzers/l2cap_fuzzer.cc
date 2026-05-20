@@ -204,7 +204,7 @@ static void Fuzz(const uint8_t* data, size_t size) {
           .pL2CA_ConfigInd_Cb = [](uint16_t, tL2CAP_CFG_INFO*) {},
           .pL2CA_ConfigCfm_Cb = [](uint16_t, uint16_t, tL2CAP_CFG_INFO*) {},
           .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
-          .pL2CA_DisconnectCfm_Cb = [](uint16_t, uint16_t) {},
+          .pL2CA_DisconnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
           .pL2CA_DataInd_Cb =
                   [](uint16_t, BT_HDR* hdr) {
                     ConsumeData((const uint8_t*)hdr, hdr->offset + hdr->len);

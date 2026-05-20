@@ -336,11 +336,6 @@ inline std::string l2cap_cfg_result_text(const tL2CAP_CFG_RESULT& result) {
 #define L2CAP_DEFAULT_LATENCY 0xFFFFFFFF
 #define L2CAP_DEFAULT_DELAY 0xFFFFFFFF
 
-/* Define the L2CAP disconnect result codes
- */
-#define L2CAP_DISC_OK 0
-#define L2CAP_DISC_TIMEOUT 0xEEEE
-
 /* Define the L2CAP info resp result codes
  */
 #define L2CAP_INFO_RESP_RESULT_SUCCESS 0

@@ -328,7 +328,7 @@ TEST_F(StackL2capTest, test_for_max_incoming_sdp_connections) {
                                   .pL2CA_ConfigInd_Cb = [](uint16_t, tL2CAP_CFG_INFO*) {},
                                   .pL2CA_ConfigCfm_Cb = [](uint16_t, uint16_t, tL2CAP_CFG_INFO*) {},
                                   .pL2CA_DisconnectInd_Cb = [](uint16_t, bool) {},
-                                  .pL2CA_DisconnectCfm_Cb = [](uint16_t, uint16_t) {},
+                                  .pL2CA_DisconnectCfm_Cb = [](uint16_t, tL2CAP_CONN) {},
                                   .pL2CA_DataInd_Cb = [](uint16_t, BT_HDR*) {},
                                   .pL2CA_CongestionStatus_Cb = [](uint16_t, bool) {},
                                   .pL2CA_TxComplete_Cb = [](uint16_t, uint16_t) {},

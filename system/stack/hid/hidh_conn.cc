@@ -73,7 +73,7 @@ static void hidh_l2cif_connect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result);
 static void hidh_l2cif_config_ind(uint16_t l2cap_cid, tL2CAP_CFG_INFO* p_cfg);
 static void hidh_l2cif_config_cfm(uint16_t l2cap_cid, uint16_t result, tL2CAP_CFG_INFO* p_cfg);
 static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed);
-static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, uint16_t result);
+static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN result);
 static void hidh_l2cif_data_ind(uint16_t l2cap_cid, BT_HDR* p_msg);
 static void hidh_l2cif_cong_ind(uint16_t l2cap_cid, bool congested);
 static void hidh_on_l2cap_error(uint16_t l2cap_cid, tL2CAP_CONN result);
@@ -213,7 +213,7 @@ void hidh_conn_disconnect(uint8_t dhandle) {
     if (!stack::l2cap::get_interface().L2CA_DisconnectReq(cid)) {
       // On failure, call the disconnection callback directly because l2cap won't call it.
       log::warn("Unable to send L2CAP disconnect request cid:{}", cid);
-      hidh_l2cif_disconnect_cfm(cid, 0);
+      hidh_l2cif_disconnect_cfm(cid, tL2CAP_CONN::OK);
     }
 
     BTM_LogHistory(kBtmLogTag, hh_cb.devices[dhandle].addr, "Disconnecting", "local initiated");
@@ -650,7 +650,7 @@ static void hidh_l2cif_disconnect_ind(uint16_t l2cap_cid, bool ack_needed) {
  * Returns          void
  *
  ******************************************************************************/
-static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, uint16_t /* result */) {
+static void hidh_l2cif_disconnect_cfm(uint16_t l2cap_cid, tL2CAP_CONN /* result */) {
   /* Find CCB based on CID */
   const uint8_t dhandle = find_conn_by_cid(l2cap_cid);
   if (dhandle == kHID_HOST_MAX_DEVICES) {

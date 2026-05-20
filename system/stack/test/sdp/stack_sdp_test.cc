@@ -127,7 +127,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request) {
   ASSERT_EQ(p_ccb->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb->connection_id, tL2CAP_CONN::OK);
 
   ASSERT_EQ(p_ccb->con_state, tSDP_STATE::IDLE);
 }
@@ -184,7 +184,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request_queuing) {
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb2, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb2->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb2->connection_id, tL2CAP_CONN::OK);
 
   ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::IDLE);
   ASSERT_EQ(p_ccb2->con_state, tSDP_STATE::IDLE);
@@ -222,7 +222,7 @@ TEST_F(StackSdpInitTest, sdp_service_search_request_queuing_race_condition) {
   ASSERT_EQ(p_ccb1->con_state, tSDP_STATE::CONNECTED);
 
   sdp_disconnect(p_ccb1, tSDP_STATUS::SDP_SUCCESS);
-  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb1->connection_id, 0);
+  sdp_cb.reg_info.pL2CA_DisconnectCfm_Cb(p_ccb1->connection_id, tL2CAP_CONN::OK);
 
   const uint16_t cid2 = L2CA_ConnectReqWithSecurity_cid + 1;
   ASSERT_NE(cid1, cid2);  // The callback a queued a new request

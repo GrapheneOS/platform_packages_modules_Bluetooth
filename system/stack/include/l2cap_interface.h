@@ -78,7 +78,7 @@ typedef void(tL2CA_DISCONNECT_IND_CB)(uint16_t, bool);
  *              Local CID
  *              Result
  */
-typedef void(tL2CA_DISCONNECT_CFM_CB)(uint16_t, uint16_t);
+typedef void(tL2CA_DISCONNECT_CFM_CB)(uint16_t, tL2CAP_CONN);
 
 /* Disconnect confirm callback prototype. Parameters are
  *              Local CID

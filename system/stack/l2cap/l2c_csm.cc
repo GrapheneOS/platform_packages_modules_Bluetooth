@@ -858,7 +858,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
         tL2CA_DISCONNECT_CFM_CB* disconnect_cfm = p_ccb->p_rcb->api.pL2CA_DisconnectCfm_Cb;
         l2cu_release_ccb(p_ccb);
         if (disconnect_cfm != nullptr) {
-          (*disconnect_cfm)(local_cid, static_cast<uint16_t>(tL2CAP_CONN::NO_LINK));
+          (*disconnect_cfm)(local_cid, tL2CAP_CONN::NO_LINK);
         }
       }
       break;
@@ -1575,7 +1575,7 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
     case L2CEVT_L2CAP_DISCONNECT_RSP: /* Peer disconnect response */
       l2cu_release_ccb(p_ccb);
       if (disconnect_cfm != nullptr) {
-        (*disconnect_cfm)(local_cid, L2CAP_DISC_OK);
+        (*disconnect_cfm)(local_cid, tL2CAP_CONN::OK);
       }
       break;
 
@@ -1583,7 +1583,7 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
       l2cu_send_peer_disc_rsp(p_ccb->p_lcb, p_ccb->remote_id, p_ccb->local_cid, p_ccb->remote_cid);
       l2cu_release_ccb(p_ccb);
       if (disconnect_cfm != nullptr) {
-        (*disconnect_cfm)(local_cid, L2CAP_DISC_OK);
+        (*disconnect_cfm)(local_cid, tL2CAP_CONN::OK);
       }
       break;
 
@@ -1591,7 +1591,7 @@ static void l2c_csm_w4_l2cap_disconnect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void
     case L2CEVT_TIMEOUT:           /* Timeout */
       l2cu_release_ccb(p_ccb);
       if (disconnect_cfm != nullptr) {
-        (*disconnect_cfm)(local_cid, L2CAP_DISC_TIMEOUT);
+        (*disconnect_cfm)(local_cid, tL2CAP_CONN::TIMEOUT);
       }
 
       break;
