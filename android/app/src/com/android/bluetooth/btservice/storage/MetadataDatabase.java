@@ -33,7 +33,7 @@ import java.util.List;
 /** MetadataDatabase is a Room database stores Bluetooth persistence data */
 @Database(
         entities = {Metadata.class},
-        version = 125) // Deprecated. See the user_data.proto instead
+        version = 125) // Deprecated. DO NOT ATTEMPT TO MODIFY. See user_data.proto instead
 public abstract class MetadataDatabase extends RoomDatabase {
     /** The metadata database file name */
     public static final String DATABASE_NAME = "bluetooth_db";
@@ -73,6 +73,7 @@ public abstract class MetadataDatabase extends RoomDatabase {
                 .addMigrations(MIGRATION_122_123)
                 .addMigrations(MIGRATION_123_124)
                 .addMigrations(MIGRATION_124_125)
+                // Do not add any new migration
                 .allowMainThreadQueries()
                 .build();
     }

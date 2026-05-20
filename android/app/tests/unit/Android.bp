@@ -36,7 +36,6 @@ android_test {
         "androidx.media_media",
         "androidx.room_room-migration",
         "androidx.room_room-runtime",
-        "androidx.room_room-testing",
         "androidx.test.espresso.intents",
         "androidx.test.ext.junit",
         "androidx.test.ext.truth",
@@ -69,7 +68,6 @@ android_test {
     ],
 
     jarjar_rules: ":bluetooth-jarjar-rules-tests",
-    asset_dirs: ["src/com/android/bluetooth/btservice/storage/schemas"],
 
     // Include all test java and kotlin files.
     srcs: [
