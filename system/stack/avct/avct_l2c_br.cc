@@ -164,7 +164,7 @@ void avct_br_on_l2cap_error(uint16_t lcid, tL2CAP_CONN result) {
   p_bcb->ch_result = result;
 
   /* Send L2CAP disconnect req */
-  avct_l2c_br_disconnect(lcid, 0 /* is_ack_needed */);
+  avct_l2c_br_disconnect(lcid);
 }
 
 /*******************************************************************************
@@ -293,12 +293,12 @@ void avct_l2c_br_disconnect_ind_cback(uint16_t lcid, bool /* ack_needed */) {
   }
 
   tAVCT_LCB_EVT avct_lcb_evt = {
-          .result = AVCT_RESULT_FAIL,
+          .result = tL2CAP_CONN::OTHER_ERROR,
   };
   avct_bcb_event(p_bcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
 }
 
-void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
+void avct_l2c_br_disconnect(uint16_t lcid) {
   if (!stack::l2cap::get_interface().L2CA_DisconnectReq(lcid)) {
     log::warn("Unable to send L2CAP disconnect request cid:0x{:04x}", lcid);
   }
@@ -309,14 +309,10 @@ void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result) {
     return;
   }
 
-  /* result value may be previously stored */
-  uint16_t res =
-          (p_bcb->ch_result != tL2CAP_CONN::OK) ? static_cast<uint16_t>(p_bcb->ch_result) : result;
-  p_bcb->ch_result = tL2CAP_CONN::OK;
-
   tAVCT_LCB_EVT avct_lcb_evt = {
-          .result = res,
+          .result = p_bcb->ch_result,
   };
+  p_bcb->ch_result = tL2CAP_CONN::OK;
   avct_bcb_event(p_bcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
 }
 

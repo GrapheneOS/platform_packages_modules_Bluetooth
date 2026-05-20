@@ -131,7 +131,7 @@ typedef union {
   tAVCT_UL_MSG ul_msg;
   BT_HDR* p_buf;
   tAVCT_CCB* p_ccb;
-  uint16_t result;
+  tL2CAP_CONN result;
   bool cong;
   uint8_t err_code;
 } tAVCT_LCB_EVT;
@@ -207,8 +207,8 @@ extern tAVCT_CB avct_cb;
 extern const tL2CAP_APPL_INFO avct_l2c_appl;
 extern const tL2CAP_APPL_INFO avct_l2c_br_appl;
 
-void avct_l2c_disconnect(uint16_t lcid, uint16_t result);
-void avct_l2c_br_disconnect(uint16_t lcid, uint16_t result);
+void avct_l2c_disconnect(uint16_t lcid);
+void avct_l2c_br_disconnect(uint16_t lcid);
 
 constexpr uint16_t kAvrcMtu = 512;
 constexpr uint16_t kAvrcBrMtu = 1008;

@@ -125,7 +125,6 @@ static BT_HDR* avct_bcb_msg_asmbl(tAVCT_BCB* /* p_bcb */, BT_HDR* p_buf) {
  *
  ******************************************************************************/
 void avct_bcb_chnl_open(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
-  uint16_t result = AVCT_RESULT_FAIL;
   tAVCT_LCB* p_lcb = avct_lcb_by_bcb(p_bcb);
 
   /* call l2cap connect req */
@@ -134,8 +133,9 @@ void avct_bcb_chnl_open(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
     BT_PSM_AVCTP_BROWSE, p_lcb->peer_addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
   if (p_bcb->ch_lcid == 0) {
     /* if connect req failed, send ourselves close event */
-    tAVCT_LCB_EVT avct_lcb_evt;
-    avct_lcb_evt.result = result;
+    tAVCT_LCB_EVT avct_lcb_evt = {
+            .result = tL2CAP_CONN::OTHER_ERROR,
+    };
     avct_bcb_event(p_bcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
   }
 }
@@ -299,7 +299,7 @@ void avct_bcb_close_cfm(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
       if (p_ccb->p_lcb == nullptr) {
         avct_ccb_dealloc(p_ccb);
       }
-      (*p_cback)(idx, event, p_data->result, &p_bcb->peer_addr);
+      (*p_cback)(idx, event, static_cast<uint16_t>(p_data->result), &p_bcb->peer_addr);
     }
   }
 }
@@ -354,7 +354,7 @@ void avct_bcb_chk_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_bcb_chnl_disc(tAVCT_BCB* p_bcb, tAVCT_LCB_EVT* /* p_data */) {
-  avct_l2c_br_disconnect(p_bcb->ch_lcid, 0);
+  avct_l2c_br_disconnect(p_bcb->ch_lcid);
 }
 
 /*******************************************************************************

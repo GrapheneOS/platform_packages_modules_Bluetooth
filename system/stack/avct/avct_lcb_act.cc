@@ -188,15 +188,14 @@ static BT_HDR* avct_lcb_msg_asmbl(tAVCT_LCB* p_lcb, BT_HDR* p_buf) {
  *
  ******************************************************************************/
 void avct_lcb_chnl_open(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
-  uint16_t result = AVCT_RESULT_FAIL;
-
   p_lcb->ch_state = AVCT_CH_CONN;
   p_lcb->ch_lcid = stack::l2cap::get_interface().L2CA_ConnectReqWithSecurity(
     BT_PSM_AVCTP, p_lcb->peer_addr, BTA_SEC_AUTHENTICATE | BTA_SEC_ENCRYPT);
   if (p_lcb->ch_lcid == 0) {
     /* if connect req failed, send ourselves close event */
-    tAVCT_LCB_EVT avct_lcb_evt;
-    avct_lcb_evt.result = result;
+    tAVCT_LCB_EVT avct_lcb_evt = {
+            .result = tL2CAP_CONN::OTHER_ERROR,
+    };
     avct_lcb_event(p_lcb, AVCT_LCB_LL_CLOSE_EVT, &avct_lcb_evt);
   }
 }
@@ -342,7 +341,7 @@ void avct_lcb_open_fail(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
     if (p_ccb->allocated && (p_ccb->p_lcb == p_lcb)) {
       tAVCT_CTRL_CBACK* p_cback = p_ccb->cc.p_ctrl_cback;
       avct_ccb_dealloc(p_ccb);
-      (*p_cback)(i, AVCT_CONNECT_CFM_EVT, p_data->result, &p_lcb->peer_addr);
+      (*p_cback)(i, AVCT_CONNECT_CFM_EVT, static_cast<uint16_t>(p_data->result), &p_lcb->peer_addr);
       DEVICE_IOT_CONFIG_ADDR_INT_ADD_ONE(p_lcb->peer_addr, IOT_CONF_KEY_AVRCP_CONN_FAIL_COUNT);
     }
   }
@@ -407,7 +406,7 @@ void avct_lcb_close_cfm(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
       } else {
         p_ccb->p_lcb = nullptr;
       }
-      (*p_cback)(i, event, p_data->result, &p_lcb->peer_addr);
+      (*p_cback)(i, event, static_cast<uint16_t>(p_data->result), &p_lcb->peer_addr);
     }
   }
 }
@@ -462,7 +461,7 @@ void avct_lcb_chk_disc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* p_data) {
  *
  ******************************************************************************/
 void avct_lcb_chnl_disc(tAVCT_LCB* p_lcb, tAVCT_LCB_EVT* /* p_data */) {
-  avct_l2c_disconnect(p_lcb->ch_lcid, 0);
+  avct_l2c_disconnect(p_lcb->ch_lcid);
 }
 
 /*******************************************************************************
