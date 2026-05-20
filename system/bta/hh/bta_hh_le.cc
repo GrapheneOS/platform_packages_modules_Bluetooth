@@ -1655,7 +1655,8 @@ static void bta_hh_le_srvc_search_cmpl(tCONN_ID conn_id, tGATT_STATUS status) {
  ******************************************************************************/
 static void bta_hh_le_input_rpt_notify(tCONN_ID conn_id, const RawAddress& /*remote_bda*/,
                                        uint16_t handle, uint16_t len, const uint8_t* value,
-                                       bool /*is_notify*/, uint16_t /*cid*/) {
+                                       bool /*is_notify*/, uint16_t /*cid*/,
+                                       bool /*maybe_truncated*/) {
   tBTA_HH_DEV_CB* p_dev_cb = bta_hh_le_find_dev_cb_by_conn_id(conn_id);
   uint8_t* p_buf;
   tBTA_HH_LE_RPT* p_rpt;

@@ -1237,7 +1237,8 @@ protected:
   }
 
   void GetNotificationEvent(uint16_t handle, const std::vector<uint8_t>& value) {
-    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0,
+                              false);
   }
 };
 
@@ -1518,7 +1519,8 @@ protected:
   }
 
   void GetNotificationEvent(uint16_t handle, const std::vector<uint8_t>& value) {
-    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0,
+                              false);
   }
 
   void TearDown(void) override {
@@ -2051,7 +2053,8 @@ protected:
 
   void GetNotificationEvent(uint16_t conn_id, const RawAddress& test_address, uint16_t handle,
                             const std::vector<uint8_t>& value) {
-    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0);
+    gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(), true, 0,
+                              false);
   }
 };
 

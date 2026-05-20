@@ -174,7 +174,7 @@ protected:
 
   void SimulateNotification(uint16_t handle, const std::vector<uint8_t>& value) {
     captured_gatt_callback_->p_notif_cb(test_conn_id_, test_address_, handle, value.size(),
-                                        value.data(), true, 0);
+                                        value.data(), true, 0, false);
   }
 
   void InitRangingService() {

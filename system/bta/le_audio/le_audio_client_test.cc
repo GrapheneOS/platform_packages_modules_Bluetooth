@@ -623,7 +623,7 @@ protected:
             [](const tBTA_GATTC_CBACK* gatt_callback, uint16_t conn_id,
                const RawAddress& test_address, uint16_t handle, std::vector<uint8_t> value) {
               gatt_callback->p_notif_cb(conn_id, test_address, handle, value.size(), value.data(),
-                                        true, 0);
+                                        true, 0, false);
             },
             base::Unretained(this->gatt_callback), conn_id, test_address, handle, value));
   }

@@ -676,9 +676,18 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
       return;
     }
 
+    // As per Core Specification 6.3, Vol 3, Part F, Section 3.4.7.4.
+    // ATT_MULTIPLE_HANDLE_VALUE_NTF can't be truncated:
+    // "The server shall not truncate a Handle Length Value Tuple."
+    value.maybe_truncated = false;
   } else {
-    // For single value, just use the passed in len minus opcode length (2)
+    // For single value, just use the passed in len minus handle length (2)
     value.len = len - 2;
+
+    uint16_t payload_size = gatt_tcb_get_payload_size(tcb, cid);
+    /* "len" is (packet_length - 1), because opcode was extracted earlier from p_data.
+     * So we use len + 1 to get packet length */
+    value.maybe_truncated = (len + 1 == payload_size);
   }
 
   // Verify the new calculated length
@@ -761,6 +770,7 @@ static void gatt_process_notification(tGATT_TCB& tcb, uint16_t cid, uint8_t op_c
       log::error("Unexpected value.len (>GATT_MAX_ATTR_LEN), stop");
       return;
     }
+    // value.maybe_truncated is not reassigned, it stays false for all values.
     STREAM_TO_ARRAY(value.value, p, value.len);
     // Accounting
     rem_len -= value.len;

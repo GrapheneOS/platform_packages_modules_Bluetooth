@@ -647,7 +647,8 @@ private:
 
 public:
   void OnNotification(tCONN_ID conn_id, const RawAddress& /*remote_bda*/, uint16_t handle,
-                      uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid) {
+                      uint16_t len, const uint8_t* value, bool is_notify, uint16_t cid,
+                      bool /*maybe_truncated*/) {
     auto device = FindDevice(conn_id);
     if (!device) {
       return;
@@ -819,10 +820,10 @@ const tBTA_GATTC_CBACK ccp_callbacks = {
                 },
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
-                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                   const uint8_t* value, bool is_notify, uint16_t cid, bool maybe_truncated) {
                   if (instance) {
                     instance->OnNotification(conn_id, remote_bda, handle, len, value, is_notify,
-                                             cid);
+                                             cid, maybe_truncated);
                   }
                 },
         .p_srvc_chg_cb =

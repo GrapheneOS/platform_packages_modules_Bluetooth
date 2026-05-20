@@ -1099,7 +1099,8 @@ static void bta_gattc_proc_other_indication(tBTA_GATTC_CLCB* p_clcb, uint8_t op,
   if (p_clcb->p_rcb->cback.p_notif_cb) {
     p_clcb->p_rcb->cback.p_notif_cb(p_clcb->bta_conn_id, p_clcb->bda, p_data->att_value.handle,
                                     p_data->att_value.len, p_data->att_value.value,
-                                    (op == GATTC_OPTYPE_INDICATION) ? false : true, p_data->cid);
+                                    (op == GATTC_OPTYPE_INDICATION) ? false : true, p_data->cid,
+                                    p_data->att_value.maybe_truncated);
   }
 }
 

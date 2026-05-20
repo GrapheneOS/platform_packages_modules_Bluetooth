@@ -199,7 +199,7 @@ static const tBTA_GATTC_CBACK btif_gattc_callbacks = {
 
         .p_notif_cb =
                 [](tCONN_ID conn_id, const RawAddress& remote_bda, uint16_t handle, uint16_t len,
-                   const uint8_t* value, bool is_notify, uint16_t cid) {
+                   const uint8_t* value, bool is_notify, uint16_t cid, bool /*maybe_truncated*/) {
                   std::vector<uint8_t> val_vec(value, value + len);
                   do_in_jni_thread(base::BindOnce(
                           [](tCONN_ID conn_id, RawAddress remote_bda, uint16_t handle,

@@ -301,7 +301,7 @@ TEST_F(McpClientTest, media_state_notification) {
   EXPECT_CALL(*mock_callbacks_, OnMediaStateChanged(kTestAddress, 0, MediaState::PLAYING));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle, media_state_value.size(),
-                             media_state_value.data(), true, 0);
+                             media_state_value.data(), true, 0, false);
 }
 
 TEST_F(McpClientTest, media_control_point_notification) {
@@ -321,7 +321,7 @@ TEST_F(McpClientTest, media_control_point_notification) {
   EXPECT_CALL(gatt_client_interface_, SendIndConfirm(kTestConnId, _)).Times(0);
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMcpHandle, notification_value.size(),
-                             notification_value.data(), true, 0);
+                             notification_value.data(), true, 0, false);
 }
 
 TEST_F(McpClientTest, playing_order_command) {
@@ -353,7 +353,7 @@ TEST_F(McpClientTest, playing_order_notification) {
               OnPlayingOrderChanged(kTestAddress, 0, PlayingOrder::SHUFFLE_REPEAT));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kPlayingOrderHandle, value.size(),
-                             value.data(), true, 0);
+                             value.data(), true, 0, false);
 }
 
 TEST_F(McpClientTest, validation_failed_missing_mandatory_characteristic) {
@@ -551,7 +551,7 @@ TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
   EXPECT_CALL(*mock_callbacks_, OnMediaStateChanged(kTestAddress, 0, MediaState::PLAYING));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle, media_state_value.size(),
-                             media_state_value.data(), true, 0);
+                             media_state_value.data(), true, 0, false);
 
   // Notification on Service 1
   EXPECT_CALL(*mock_callbacks_,
@@ -559,7 +559,7 @@ TEST_F(McpClientTest, multiple_services_discovery_and_operation) {
 
   uint8_t paused_value[] = {0x02};
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kMediaStateHandle + offset, 1, paused_value,
-                             true, 0);
+                             true, 0, false);
 }
 
 TEST_F(McpClientTest, playback_speed_command) {
@@ -590,7 +590,7 @@ TEST_F(McpClientTest, playback_speed_notification) {
   EXPECT_CALL(*mock_callbacks_, OnPlaybackSpeedChanged(kTestAddress, 0, 20));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kPlaybackSpeedHandle, value.size(),
-                             value.data(), true, 0);
+                             value.data(), true, 0, false);
 }
 
 TEST_F(McpClientTest, seeking_speed_notification) {
@@ -606,7 +606,7 @@ TEST_F(McpClientTest, seeking_speed_notification) {
   EXPECT_CALL(*mock_callbacks_, OnSeekingSpeedChanged(kTestAddress, 0, 5));
 
   gatt_callback_->p_notif_cb(kTestConnId, kTestAddress, kSeekingSpeedHandle, value.size(),
-                             value.data(), true, 0);
+                             value.data(), true, 0, false);
 }
 
 TEST_F(McpClientTest, connect_cached_services_before_encryption) {
