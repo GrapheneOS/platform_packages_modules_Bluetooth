@@ -1,3 +1,4 @@
+import functools
 # Copyright (C) 2024 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,6 +14,7 @@
 # limitations under the License.
 """AVRCP proxy module."""
 
+import threading
 import time
 from typing import Optional
 
@@ -1010,9 +1012,13 @@ class AVRCPProxy(ProfileProxy):
         """
         # Currently disconnect is required in TG role
         if "TG" in test:
-            time.sleep(3)
-            self.host.Disconnect(connection=self.connection)
+            timer = threading.Timer(
+                3.0,
+                functools.partial(self.host.Disconnect, connection=self.connection),
+            )
             self.connection = None
+            timer.daemon = True
+            timer.start()
 
         return "OK"
 
