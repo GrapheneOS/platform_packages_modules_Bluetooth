@@ -91,7 +91,6 @@ rust_test {
         "libmockall",
     ],
     static_libs: [
-        "bluetooth_flags_c_lib_for_test",
         "libbase",
         "libbluetooth_log",
         "libbluetooth_types",
@@ -103,12 +102,4 @@ rust_test {
         "libgtest",
         "liblog",
     ],
-    shared_libs: [
-        "libaconfig_storage_read_api_cc",
-        "server_configurable_flags",
-    ],
-    // This sanitize option ensures that soong will correctly link with libclang_rt.
-    sanitize: {
-        address: true,
-    },
 }

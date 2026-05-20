@@ -628,6 +628,27 @@ mod test {
     use crate::le_audio::codec::traits::{MockAudioDecoder, MockAudioEncoder};
     use crate::le_audio::iso_manager::traits::MockCis;
 
+    // These flag stubs are required to satisfy the linker during rust_test execution.
+    // In production, these are provided by the bluetooth_flags_c_lib. In the
+    // rust_test environment, linking against bluetooth_flags_c_lib or even
+    // bluetooth_flags_c_lib_for_test can lead to symbol conflicts (e.g., duplicate
+    // Rust std). Providing these #[no_mangle] stubs allows the test binary to link
+    // successfully without those libraries.
+    //
+    // TODO: b/502940759 - Remove these flag definitions and the dependency on
+    // libbluetooth_le_audio_rs_test_mocks. These manual definitions exist only
+    // because the current Rust tests transitively link to C++ implementation files
+    // (like le_audio_utils.cc) that depend on C++ flag symbols.
+    // The long-term fix is to decouple the Rust tests from the C++ shim layer
+    // during testing, ensuring that the test binary does not have any
+    // unresolved C++ dependencies.
+
+    #[unsafe(no_mangle)]
+    extern "C" fn com_android_bluetooth_flags_leaudio_always_use_group_size_to_check_audio_config()
+    -> bool {
+        false
+    }
+
     const TEST_DATA_INTERVAL: Duration = Duration::from_micros(10000);
     const TEST_SAMPLES_PER_FRAME: usize = 160;
     const TEST_BITS_PER_SAMPLE: lea_types::BitsPerSample = lea_types::BitsPerSample::Bits16;
