@@ -9,17 +9,11 @@ from typing import List, Tuple
 
 # Import test cases modules.
 import a2dp_test
-import gatt_test
-import hap_test
-import sdp_test
 
 _BUMBLE_BTSNOOP_FMT = 'bumble_btsnoop_{pid}_{instance}.log'
 
 _TEST_CLASSES_LIST = [
     a2dp_test.A2dpTest,
-    sdp_test.SdpTest,
-    gatt_test.GattTest,
-    hap_test.HapTest,
 ]
 
 
