@@ -96,9 +96,9 @@ public:
 
   void DisconnectCis(uint16_t conn_handle, uint8_t reason);
 
-  void CreateBig(uint8_t big_handle, uint8_t advertising_handle, uint8_t num_bis, uint32_t sdu_itv,
-                 uint16_t max_sdu_size, uint16_t max_transport_latency, uint8_t rtn, uint8_t phy,
-                 bool packing, bool framing, bool encryption,
+  void CreateBig(uint8_t big_handle, uint8_t advertising_handle, uint8_t num_bis,
+                 uint32_t sdu_interval, uint16_t max_sdu_size, uint16_t max_transport_latency,
+                 uint8_t rtn, uint8_t phy, bool packing, bool framing, bool encryption,
                  std::array<uint8_t, 16> broadcast_code);
 
   void TerminateBig(uint8_t big_handle, uint8_t reason);

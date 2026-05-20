@@ -323,7 +323,7 @@ constexpr uint8_t kLeAudioMetadataHeadtrackerTransportLeAcl = 1;
 constexpr uint8_t kLeAudioMetadataHeadtrackerTransportLeIso = 2;
 
 /* Android Headtracker config parameters */
-constexpr uint32_t kLeAudioHeadtrackerSduItv = 20000;
+constexpr uint32_t kLeAudioHeadtrackerSduInterval = 20000;
 constexpr uint16_t kLeAudioHeadtrackerMaxTransLat = 20;
 constexpr uint16_t kLeAudioHeadtrackerMaxSduSize = 13;
 constexpr uint8_t kLeAudioHeadtrackerRtn = 2;
