@@ -22,7 +22,7 @@ use std::time::Duration;
 use crate::Address;
 use crate::le_audio::periodic_advertising_sync::manager::SyncRegistry;
 use crate::le_audio::periodic_advertising_sync::traits::{
-    AdvertisingSid, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
+    AdvertisingSid, PaSource, PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent,
     PeriodicAdvertisingSyncInfo, SyncHandle,
 };
 use crate::le_audio::types::BroadcastId;
@@ -65,6 +65,24 @@ pub mod inner_ffi {
             advertiser_addr: Address,
         );
 
+        #[cxx_name = "SyncTransfer"]
+        fn sync_transfer(
+            self: Pin<&mut BleScannerInterfaceShim>,
+            peer_addr: Address,
+            service_data: u16,
+            sync_handle: u16,
+            pa_source: i32,
+        );
+
+        #[cxx_name = "SetInfoTransfer"]
+        fn set_info_transfer(
+            self: Pin<&mut BleScannerInterfaceShim>,
+            peer_addr: Address,
+            service_data: u16,
+            advertising_handle: u8,
+            pa_source: i32,
+        );
+
         #[cxx_name = "RegisterCallbacksNative"]
         fn register_callbacks_native(
             self: Pin<&mut BleScannerInterfaceShim>,
@@ -105,6 +123,14 @@ pub mod inner_ffi {
         fn on_periodic_advertising_sync_lost(
             self: &PeriodicAdvertisingSyncCallbacks,
             sync_handle: u16,
+        );
+
+        #[cxx_name = "OnPeriodicAdvertisingSyncTransferred"]
+        fn on_periodic_advertising_sync_transferred(
+            self: &PeriodicAdvertisingSyncCallbacks,
+            pa_source: i32,
+            status: u8,
+            peer_addr: Address,
         );
 
         #[cxx_name = "OnBigInfoAdvertisingReport"]
@@ -241,6 +267,35 @@ impl PeriodicAdvertisingSyncCallbacks {
         sync_registry.active_syncs.retain(|_, info| info.sync_handle != sync_handle);
         sync_registry.ref_counts.remove(&sync_handle);
         sync_registry.event_subscribers.remove(&sync_handle);
+    }
+
+    pub fn on_periodic_advertising_sync_transferred(
+        &self,
+        pa_source_raw: i32,
+        status_raw: u8,
+        peer_addr: Address,
+    ) {
+        let status = HciStatus::try_from(status_raw).unwrap_or(HciStatus::StatusUnknown);
+        let result: std::result::Result<(), PeriodicAdvertisingSyncError> =
+            status.err_or(()).map_err(PeriodicAdvertisingSyncError::HciError);
+
+        let pa_source = match PaSource::try_from(pa_source_raw) {
+            Ok(src) => src,
+            Err(_) => {
+                log::error!(
+                    "on_periodic_advertising_sync_transferred: invalid pa_source {}",
+                    pa_source_raw
+                );
+                return;
+            }
+        };
+
+        let mut sync_registry = self.sync_registry.lock().unwrap();
+        if let Some(sender) =
+            sync_registry.pending_requests.sync_transfer.remove(&(peer_addr, pa_source))
+        {
+            let _ = sender.send(result);
+        }
     }
 
     pub fn on_biginfo_advertising_report(&self, sync_handle_raw: u16, encryption: bool) {
@@ -495,5 +550,25 @@ mod test {
                 encryption: eq(true)
             })))
         );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_on_periodic_advertising_sync_transferred_fulfills_pending_request() {
+        let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone());
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        let (sender, receiver) = oneshot::channel();
+        sync_registry
+            .lock()
+            .unwrap()
+            .pending_requests
+            .sync_transfer
+            .insert((address, PaSource::Local), sender);
+
+        callbacks.on_periodic_advertising_sync_transferred(1, HciStatus::Success.into(), address);
+
+        expect_that!(receiver.await, ok(ok(anything())));
     }
 }

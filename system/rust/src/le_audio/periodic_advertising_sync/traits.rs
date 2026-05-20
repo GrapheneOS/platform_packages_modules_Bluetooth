@@ -60,6 +60,28 @@ pub struct SyncHandle(u16);
 #[repr(transparent)]
 pub struct AdvertisingSid(u8);
 
+/// Periodic Advertising Source type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(i32)]
+pub enum PaSource {
+    /// The periodic advertising train originates from the local device.
+    Local = 1,
+    /// The periodic advertising train originates from a remote device.
+    Remote = 2,
+}
+
+impl TryFrom<i32> for PaSource {
+    type Error = ();
+
+    fn try_from(value: i32) -> std::result::Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Local),
+            2 => Ok(Self::Remote),
+            _ => Err(()),
+        }
+    }
+}
+
 /// Represents the parameters for starting PA sync.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeriodicAdvertisingCreateSyncParameters {
@@ -160,7 +182,7 @@ pub enum PeriodicAdvertisingSyncError {
     InvalidHandle,
 }
 
-/// A specialized Result type for PeriodicAdvertisingSyncManager operations.
+/// A specialized Result type for Periodic Advertising synchronization.
 pub type Result<T> = std::result::Result<T, PeriodicAdvertisingSyncError>;
 
 /// Trait defining the interface for a single Periodic Advertising synchronization.
@@ -210,4 +232,24 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
         advertising_sid: AdvertisingSid,
         advertiser_addr: Address,
     ) -> Result<()>;
+
+    /// Transfers an established synchronization to a remote device (PAST).
+    /// This method waits for the transfer to complete on the ACL link.
+    fn sync_transfer(
+        &self,
+        address: Address,
+        service_data: u16,
+        sync_handle: SyncHandle,
+        pa_source: PaSource,
+    ) -> impl Future<Output = Result<()>> + Send;
+
+    /// Transfers local advertising set information to a remote device (PAST).
+    /// This method waits for the transfer to complete on the ACL link.
+    fn set_info_transfer(
+        &self,
+        address: Address,
+        service_data: u16,
+        advertising_handle: u8,
+        pa_source: PaSource,
+    ) -> impl Future<Output = Result<()>> + Send;
 }

@@ -26,7 +26,9 @@ use futures::future::{FutureExt, ready};
 use log::{error, info};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fmt;
+use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -39,10 +41,11 @@ use crate::le_audio::periodic_advertising_sync::ffi::{
     PeriodicAdvertisingSyncCallbacks, inner_ffi as pa_ffi,
 };
 use crate::le_audio::periodic_advertising_sync::traits::{
-    AdvertisingSid, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
+    AdvertisingSid, PaSource, PeriodicAdvertisingCreateSyncParameters, PeriodicAdvertisingSync,
     PeriodicAdvertisingSyncError, PeriodicAdvertisingSyncEvent, PeriodicAdvertisingSyncInfo,
     PeriodicAdvertisingSyncManager, Result, SyncHandle,
 };
+
 use crate::le_audio::types::BroadcastId;
 
 // Pending requests for the manager to process.
@@ -51,6 +54,8 @@ pub(super) struct PendingRequests {
     // Maps reg_id (BroadcastId) to map of request_id -> sender.
     pub create_sync:
         HashMap<i32, HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>>,
+    // Maps (peer Address, pa_source) to the sender for sync transfer operations.
+    pub sync_transfer: HashMap<(Address, PaSource), oneshot::Sender<Result<()>>>,
 }
 
 // Registration information of periodic synchronization.
@@ -286,6 +291,107 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             .pin_mut()
             .create_sync_cancel(advertising_sid.into(), advertiser_addr);
         Ok(())
+    }
+
+    fn sync_transfer(
+        &self,
+        address: Address,
+        service_data: u16,
+        sync_handle: SyncHandle,
+        pa_source: PaSource,
+    ) -> impl Future<Output = Result<()>> + Send {
+        info!(
+            "sync_transfer: address: {}, service_data: {}, sync_handle: {}, pa_source: {:?}",
+            address, service_data, sync_handle, pa_source
+        );
+        let (sender, receiver) = oneshot::channel();
+        let mut is_pending = false;
+        {
+            let mut registry = self.sync_registry.lock().unwrap();
+            match registry.pending_requests.sync_transfer.entry((address, pa_source)) {
+                Entry::Vacant(entry) => {
+                    entry.insert(sender);
+                    self.shim.lock().unwrap().pin_mut().sync_transfer(
+                        address,
+                        service_data,
+                        sync_handle.into(),
+                        pa_source as i32,
+                    );
+                }
+                Entry::Occupied(_) => {
+                    is_pending = true;
+                }
+            }
+        }
+
+        let sync_registry = self.sync_registry.clone();
+        async move {
+            if is_pending {
+                return Err(PeriodicAdvertisingSyncError::AlreadyInProgress);
+            }
+            let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
+                Ok(Ok(res)) => res,
+                Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
+                Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
+            };
+            if let Err(error) = &result {
+                error!("sync_transfer failed: address: {}, error: {:?}", address, error);
+                let mut registry = sync_registry.lock().unwrap();
+                registry.pending_requests.sync_transfer.remove(&(address, pa_source));
+            }
+            result
+        }
+    }
+
+    fn set_info_transfer(
+        &self,
+        address: Address,
+        service_data: u16,
+        advertising_handle: u8,
+        pa_source: PaSource,
+    ) -> impl Future<Output = Result<()>> + Send {
+        info!(
+            "set_info_transfer: address: {}, service_data: {}, advertising_handle: {}, pa_source: {:?}",
+            address, service_data, advertising_handle, pa_source
+        );
+
+        let (sender, receiver) = oneshot::channel();
+        let mut is_pending = false;
+        {
+            let mut registry = self.sync_registry.lock().unwrap();
+            match registry.pending_requests.sync_transfer.entry((address, pa_source)) {
+                Entry::Vacant(entry) => {
+                    entry.insert(sender);
+                    self.shim.lock().unwrap().pin_mut().set_info_transfer(
+                        address,
+                        service_data,
+                        advertising_handle,
+                        pa_source as i32,
+                    );
+                }
+                Entry::Occupied(_) => {
+                    is_pending = true;
+                }
+            }
+        }
+
+        let sync_registry = self.sync_registry.clone();
+        async move {
+            if is_pending {
+                return Err(PeriodicAdvertisingSyncError::AlreadyInProgress);
+            }
+            let result = match time::timeout(DEFAULT_TIMEOUT, receiver).await {
+                Ok(Ok(res)) => res,
+                Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
+                Err(_) => Err(PeriodicAdvertisingSyncError::Timeout),
+            };
+            if let Err(error) = &result {
+                error!("set_info_transfer failed: address: {}, error: {:?}", address, error);
+                let mut registry = sync_registry.lock().unwrap();
+                registry.pending_requests.sync_transfer.remove(&(address, pa_source));
+            }
+            result
+        }
     }
 }
 
@@ -715,5 +821,118 @@ mod test {
         let manager = PeriodicAdvertisingSyncManagerImpl::new();
         let result = manager.create_sync_cancel(TEST_ADVERTISING_SID, Address::default());
         expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_set_info_transfer_timeout_returns_error() {
+        // Verify that a set info transfer operation correctly times out if the controller fails to
+        // report completion within the expected window.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let address = Address::from_be_bytes([1, 2, 3, 4, 5, 6]);
+
+        let result = manager.set_info_transfer(address, 0, 0, PaSource::Local).await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::Timeout)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_sync_transfer_timeout_returns_error() {
+        // Verify that a sync transfer operation correctly times out if the controller fails to
+        // report completion within the expected window.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info =
+            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let address = Address::from_be_bytes([1, 2, 3, 4, 5, 6]);
+
+        let result = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local).await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::Timeout)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_sync_transfer_success() {
+        // Verify that a sync transfer operation succeeds when the FFI callback is received.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info =
+            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        let manager_clone = manager.clone();
+        let lease_handle = tokio::spawn(async move {
+            manager_clone.sync_transfer(address, 0, info.sync_handle, PaSource::Local).await
+        });
+
+        // Wait for the request to register in the pending queue.
+        let registered = wait_for_condition(|| {
+            manager
+                .sync_registry
+                .lock()
+                .unwrap()
+                .pending_requests
+                .sync_transfer
+                .contains_key(&(address, PaSource::Local))
+        })
+        .await;
+        expect_that!(registered, is_true());
+
+        // Trigger the FFI callback.
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        callbacks.on_periodic_advertising_sync_transferred(1, 0, address);
+
+        let result = lease_handle.await.expect("Join failed");
+        expect_that!(result, ok(anything()));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_sync_transfer_already_in_progress() {
+        // Verify that a duplicate sync transfer operation returns AlreadyInProgress error.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let info =
+            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        // Start first transfer (active).
+        let _transfer_fut1 = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
+
+        // Attempt second concurrent transfer to the same address and source.
+        let transfer_fut2 = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
+
+        // Verify that the second transfer immediately returns AlreadyInProgress.
+        let result = transfer_fut2.await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
+
+        // Verify that the first request's sender is still in the map (not corrupted/cleared).
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(
+            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+            is_true()
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_set_info_transfer_already_in_progress() {
+        // Verify that a duplicate set info transfer operation returns AlreadyInProgress error.
+        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        // Start first transfer (active).
+        let _transfer_fut1 = manager.set_info_transfer(address, 0, 0, PaSource::Local);
+
+        // Attempt second concurrent transfer to the same address and source.
+        let transfer_fut2 = manager.set_info_transfer(address, 0, 0, PaSource::Local);
+
+        // Verify that the second transfer immediately returns AlreadyInProgress.
+        let result = transfer_fut2.await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
+
+        // Verify that the first request's sender is still in the map (not corrupted/cleared).
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(
+            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+            is_true()
+        );
     }
 }

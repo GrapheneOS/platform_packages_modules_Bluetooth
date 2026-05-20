@@ -82,6 +82,28 @@ void BleScannerInterfaceShim::CreateSyncCancel(uint8_t advertising_sid, Address 
   ble_scanner_interface_->CancelCreateSync(advertising_sid, ToRawAddress(advertiser_addr));
 }
 
+void BleScannerInterfaceShim::SyncTransfer(Address peer_addr, uint16_t service_data,
+                                           uint16_t sync_handle, int32_t pa_source) {
+  if (!ble_scanner_interface_) {
+    log::warn("ble_scanner_interface_ is null.");
+    return;
+  }
+
+  ble_scanner_interface_->TransferSync(ToRawAddress(peer_addr), service_data, sync_handle,
+                                       pa_source, kScannerClientIdLeAudio);
+}
+
+void BleScannerInterfaceShim::SetInfoTransfer(Address peer_addr, uint16_t service_data,
+                                              uint8_t advertising_handle, int32_t pa_source) {
+  if (!ble_scanner_interface_) {
+    log::warn("ble_scanner_interface_ is null.");
+    return;
+  }
+
+  ble_scanner_interface_->TransferSetInfo(ToRawAddress(peer_addr), service_data, advertising_handle,
+                                          pa_source, kScannerClientIdLeAudio);
+}
+
 void BleScannerInterfaceShim::RegisterCallbacksNative(
         rust::Box<PeriodicAdvertisingSyncCallbacks> callback, uint8_t app_id) {
   if (!ble_scanner_interface_) {
@@ -121,8 +143,9 @@ void ScanningCallbackShim::OnBatchScanThresholdCrossed(int) {
   // Ignored: Not used by the periodic sync manager.
 }
 
-void ScanningCallbackShim::OnPeriodicSyncTransferred(int, uint8_t, RawAddress) {
-  // Ignored: Not used by the periodic sync manager.
+void ScanningCallbackShim::OnPeriodicSyncTransferred(int pa_source, uint8_t status,
+                                                     RawAddress address) {
+  callbacks_->OnPeriodicAdvertisingSyncTransferred(pa_source, status, FromRawAddress(address));
 }
 
 void ScanningCallbackShim::OnPeriodicSyncStarted(int reg_id, uint8_t status, uint16_t sync_handle,
