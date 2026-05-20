@@ -806,71 +806,69 @@ constructor(
                 SystemClock.elapsedRealtimeNanos(),
             )
 
-        for (client in scanManager.regularScanQueue) {
-            if (client.scannerId != scannerId) {
-                continue
-            }
+        val client = scanManager.regularScanQueue.find { it.scannerId == scannerId }
+        if (client == null) {
+            Log.e(TAG, "onTrackAdvFoundLost(): Unexpectedly cannot find client for $scannerId")
+            return
+        }
 
-            // TODO(b/509370007): Extract these to code-reuse here and in #onScanResultInternal
-            if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
-                Log.i(TAG, "onTrackAdvFoundLost(): Location deny list for $client; Skip")
-                continue
-            }
+        if (client.hasDisavowedLocation && locationDenylistPredicate.test(result)) {
+            Log.i(TAG, "onTrackAdvFoundLost(): Location deny list for $client; Skip")
+            return
+        }
 
-            var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
-            if (!hasPermission) {
-                for (associatedDevice in client.associatedDevices) {
-                    if (associatedDevice.equals(address, ignoreCase = true)) {
-                        hasPermission = true
-                        break
-                    }
-                }
-            }
-
-            if (!hasPermission && client.isEligibleForSanitizedExposureNotification) {
-                val sanitized = ScanUtil.getSanitizedExposureNotification(scanRecord, result.rssi)
-                if (sanitized != null) {
+        var hasPermission = ScanUtil.hasScanResultPermission(adapterService, client)
+        if (!hasPermission) {
+            for (associatedDevice in client.associatedDevices) {
+                if (associatedDevice.equals(address, ignoreCase = true)) {
                     hasPermission = true
-                    result = sanitized
+                    break
                 }
             }
+        }
 
-            if (!hasPermission) {
-                Log.v(TAG, "onTrackAdvFoundLost(): No permission for $client; Skip")
-                continue
+        if (!hasPermission && client.isEligibleForSanitizedExposureNotification) {
+            val sanitized = ScanUtil.getSanitizedExposureNotification(scanRecord, result.rssi)
+            if (sanitized != null) {
+                hasPermission = true
+                result = sanitized
             }
-            // TODO(b/509370007): Extract end of duplicated section
+        }
 
-            val isFoundMatch = advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch
-            val isLostMatch = advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost
-            if (!isFoundMatch && !isLostMatch) {
-                Log.w(
-                    TAG,
-                    "onTrackAdvFoundLost(): Not reporting OnFound/OnLost for unexpected" +
-                        " callbackType=${CallbackType(client.settings.callbackType)}",
-                )
-                return
-            }
+        if (!hasPermission) {
+            Log.v(TAG, "onTrackAdvFoundLost(): No permission for $client; Skip")
+            return
+        }
 
-            app.appScanStats.addResults(
-                client.scannerId,
-                numberOfNewResults = 1,
-                client.settings.callbackType,
-                isBatch = false,
+        val isFoundMatch = advertiserState == ScanUtil.ADVT_STATE_ONFOUND && client.isFirstMatch
+        val isLostMatch = advertiserState == ScanUtil.ADVT_STATE_ONLOST && client.isMatchLost
+        if (!isFoundMatch && !isLostMatch) {
+            Log.w(
+                TAG,
+                "onTrackAdvFoundLost(): Not reporting OnFound/OnLost for unexpected" +
+                    " callbackType=${CallbackType(client.settings.callbackType)}",
             )
+            return
+        }
 
-            if (app.type is ScannerApp.Type.Callback) {
-                callbackToApp(app.type.callback) { cb: IScannerCallback ->
-                    cb.onFoundOrLost(isFoundMatch, result)
-                }
-            } else if (app.type is ScannerApp.Type.PendingIntent) {
-                sendResultByPendingIntent(
-                    app.type.intent,
-                    result,
-                    if (isFoundMatch) CALLBACK_TYPE_FIRST_MATCH else CALLBACK_TYPE_MATCH_LOST,
-                    client,
-                )
+        app.appScanStats.addResults(
+            client.scannerId,
+            numberOfNewResults = 1,
+            client.settings.callbackType,
+            isBatch = false,
+        )
+
+        if (app.type is ScannerApp.Type.Callback) {
+            callbackToApp(app.type.callback) { cb: IScannerCallback ->
+                cb.onFoundOrLost(isFoundMatch, result)
             }
+        } else if (app.type is ScannerApp.Type.PendingIntent) {
+            sendResultByPendingIntent(
+                app.type.intent,
+                result,
+                if (isFoundMatch) CALLBACK_TYPE_FIRST_MATCH else CALLBACK_TYPE_MATCH_LOST,
+                client,
+            )
         }
     }
 
@@ -1143,7 +1141,7 @@ constructor(
     fun flushPendingBatchResults(scannerId: ScannerId) = enforceThread {
         val client = scanManager.batchScanQueue.find { it.scannerId == scannerId }
         if (client == null) {
-            Log.e(TAG, "Unexpectedly cannot find batch scan client for $scannerId")
+            Log.e(TAG, "flushPendingBatchResults(): Unexpectedly cannot find client for $scannerId")
             return
         }
         scanManager.flushBatchScanResults(client)
