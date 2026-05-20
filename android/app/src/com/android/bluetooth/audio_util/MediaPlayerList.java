@@ -31,11 +31,9 @@ import android.media.AudioPlaybackConfiguration;
 import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemProperties;
-import android.provider.MediaStore;
 import android.sysprop.bluetooth.Core;
 import android.text.TextUtils;
 import android.util.Log;
@@ -719,17 +717,8 @@ public class MediaPlayerList {
 
     /** Retrieves a list of all packages that both are browsable and play audio */
     List<ResolveInfo> getValidBrowsablePlayersPackages() {
-
-        Intent intentPlayer = new Intent(Intent.ACTION_VIEW);
         Intent intentBrowsable =
                 new Intent(android.service.media.MediaBrowserService.SERVICE_INTERFACE);
-
-        Uri uri = Uri.withAppendedPath(MediaStore.Audio.Media.INTERNAL_CONTENT_URI, "1");
-        intentPlayer.setDataAndType(uri, "audio/*");
-        List<ResolveInfo> audioPlayerList =
-                mContext.getApplicationContext()
-                        .getPackageManager()
-                        .queryIntentActivities(intentPlayer, 0);
 
         // Don't query stopped apps, that would end up unstopping them
         intentBrowsable.addFlags(Intent.FLAG_EXCLUDE_STOPPED_PACKAGES);
@@ -739,14 +728,17 @@ public class MediaPlayerList {
                         .queryIntentServices(intentBrowsable, PackageManager.MATCH_ALL);
 
         List<ResolveInfo> validBrowsablePackagesList = new ArrayList<>();
+        String bluetoothPackageName = mContext.getPackageName();
         for (ResolveInfo browsablePlayerInfo : browsablePlayerList) {
-            for (ResolveInfo audioPlayerInfo : audioPlayerList) {
-                if (audioPlayerInfo.activityInfo.packageName != null
-                        && audioPlayerInfo.activityInfo.packageName.equals(
-                                browsablePlayerInfo.serviceInfo.packageName)) {
-                    validBrowsablePackagesList.add(browsablePlayerInfo);
-                    break;
-                }
+            if (browsablePlayerInfo == null) {
+                continue;
+            }
+            String browsablePlayerPackageName = browsablePlayerInfo.serviceInfo.packageName;
+            if (browsablePlayerPackageName == null) {
+                continue;
+            }
+            if (!browsablePlayerPackageName.equals(bluetoothPackageName)) {
+                validBrowsablePackagesList.add(browsablePlayerInfo);
             }
         }
         return validBrowsablePackagesList;
