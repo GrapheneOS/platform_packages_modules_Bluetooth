@@ -417,6 +417,35 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                evt->cis_conn_hdl, evt->cig_id, evt->cis_id, p_device->ble.pseudo_addr);
   }
 
+  void SetupIsoDataPathForStateMachine(AscsAseStateMachine* sm, uint16_t cis_conn_hdl) {
+    log::debug("Prepare ISO data path for SM in state: {}", sm->GetStateId());
+    event_tracker_->OnEvent(EVT_LOG_ISO_TAG, LeAudioEventTracker::EventType::POINT,
+                            "SetupIsoDataPath {}, conn_hdl: {}, peer: {}",
+                            sm->IsSinkAse() ? "Sink" : "Source", cis_conn_hdl, sm->GetPeer());
+
+    auto const data_path_params =
+            GetIsoDataPathParams(sm->data_path_configuration.value(), sm->IsSinkAse());
+
+    log::info("configure_data_path for {}", sm->IsSinkAse() ? "Decode" : "Encode");
+    ConfigureDataPath(sm->IsSinkAse() ? hci_data_direction_t::CONTROLLER_TO_HOST
+                                      : hci_data_direction_t::HOST_TO_CONTROLLER,
+                      sm->data_path_configuration->dataPathId,
+                      sm->data_path_configuration->dataPathConfig);
+    iso_app_->SetupIsoDataPath(cis_conn_hdl, std::move(data_path_params));
+
+    if (sm->IsSinkAse()) {
+      app_callbacks_->OnDecodingIsoChannelParametersUpdated(
+              sm->GetPeer(), BTM_Sec_GetAddressWithType(sm->GetPeer()), sm->GetAseId(),
+              cis_conn_hdl, sm->codec_configuration, sm->qos_configuration,
+              sm->target_latency.value_or(0), sm->metadata);
+    } else {
+      app_callbacks_->OnEncodingIsoChannelParametersUpdated(
+              cis_conn_hdl, sm->GetPeer(), BTM_Sec_GetAddressWithType(sm->GetPeer()),
+              sm->codec_configuration, sm->qos_configuration, sm->target_latency.value_or(0),
+              sm->metadata);
+    }
+  }
+
   void OnCisEstablishEvent(const hci::iso_manager::cis_establish_cmpl_evt* evt) {
     log::debug("CIS establish event, cis_conn_hdl: {}, status: {}", evt->cis_conn_hdl, evt->status);
 
@@ -435,34 +464,7 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
     }
 
     for (auto* sm : resuming_ase_state_machines) {
-      // Setup iso data path
-      log::debug("Prepare ISO data path for SM in state: {}", sm->GetStateId());
-      event_tracker_->OnEvent(EVT_LOG_ISO_TAG, LeAudioEventTracker::EventType::POINT,
-                              "CIS established: SetupIsoDataPath {}, conn_hdl: {}, peer: {}",
-                              sm->IsSinkAse() ? "Sink" : "Source", evt->cis_conn_hdl,
-                              sm->GetPeer());
-
-      auto const data_path_params =
-              GetIsoDataPathParams(sm->data_path_configuration.value(), sm->IsSinkAse());
-
-      log::info("configure_data_path for {}", sm->IsSinkAse() ? "Decode" : "Encode");
-      ConfigureDataPath(sm->IsSinkAse() ? hci_data_direction_t::CONTROLLER_TO_HOST
-                                        : hci_data_direction_t::HOST_TO_CONTROLLER,
-                        sm->data_path_configuration->dataPathId,
-                        sm->data_path_configuration->dataPathConfig);
-      iso_app_->SetupIsoDataPath(evt->cis_conn_hdl, std::move(data_path_params));
-
-      if (sm->IsSinkAse()) {
-        app_callbacks_->OnDecodingIsoChannelParametersUpdated(
-                sm->GetPeer(), BTM_Sec_GetAddressWithType(sm->GetPeer()), sm->GetAseId(),
-                evt->cis_conn_hdl, sm->codec_configuration, sm->qos_configuration,
-                sm->target_latency.value_or(0), sm->metadata);
-      } else {
-        app_callbacks_->OnEncodingIsoChannelParametersUpdated(
-                evt->cis_conn_hdl, sm->GetPeer(), BTM_Sec_GetAddressWithType(sm->GetPeer()),
-                sm->codec_configuration, sm->qos_configuration, sm->target_latency.value_or(0),
-                sm->metadata);
-      }
+      SetupIsoDataPathForStateMachine(sm, evt->cis_conn_hdl);
     }
 
     // If the specific session is already resumed, proceed these ASEs in ENABLING state to STREAMING
@@ -623,6 +625,10 @@ struct AseManager::manager_impl : public hci::iso_manager::CigCallbacks,
                                 sm->qos_configuration->cis_id);
         iso_app_->AddIncomingCisEventsListener(sm->GetPeer(), sm->qos_configuration->cig_id,
                                                sm->qos_configuration->cis_id);
+        if (iso_app_->HasCisConnected(sm->GetCisConnHandle())) {
+          log::info("CIS already established for ASE ID: {}, setting up data path", sm->GetAseId());
+          SetupIsoDataPathForStateMachine(sm, sm->GetCisConnHandle());
+        }
         break;
 
       case AscsAseStateMachine::StateId::STREAMING: {

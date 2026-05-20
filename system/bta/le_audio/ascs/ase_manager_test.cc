@@ -1725,4 +1725,125 @@ TEST_F(AseManagerTest, ConfigureCodecAndVerifyTargetLatency) {
   ASSERT_EQ(sm->GetStateId(), AscsAseStateMachine::StateId::STREAMING);
 }
 
+TEST_F(AseManagerTest, SecondAseIsoSetupWhenCisAlreadyEstablished) {
+  TestInitialize(1, 1);
+
+  uint8_t sink_ase_id = 1;
+  uint8_t source_ase_id = 2;
+  uint8_t target_latency = 10;
+
+  // Simulate device connection and ASE registration
+  ascs_callbacks_->OnDeviceConnected(test_address1_);
+  ascs_callbacks_->OnAscsRegistered({sink_ase_id}, {source_ase_id});
+
+  // Configure codec for both SINK and SOURCE
+  ascs::AseCodecConfigurationReq sink_codec_req = {
+          .ase_id = sink_ase_id,
+          .codec_configuration = {
+                  .target_latency = target_latency,
+                  .target_phy = 2,
+                  .codec_id = le_audio::types::LeAudioCodecIdLc3,
+                  .codec_spec_conf = {0x02, sink_ase_id, test_address1_.address[5]},
+          }};
+  ascs::AseCodecConfigurationReq source_codec_req = {
+          .ase_id = source_ase_id,
+          .codec_configuration = {
+                  .target_latency = target_latency,
+                  .target_phy = 2,
+                  .codec_id = le_audio::types::LeAudioCodecIdLc3,
+                  .codec_spec_conf = {0x02, source_ase_id, test_address1_.address[5]},
+          }};
+  Ascs::AseCtpRequest codec_config_request = {
+          .opcode = ascs::AseCtpOpcode::CONFIG_CODEC,
+          .request_params =
+                  std::vector<ascs::AseCodecConfigurationReq>{sink_codec_req, source_codec_req},
+  };
+
+  EXPECT_CALL(mock_ase_manager_cb_, OnCodecConfigRequest(test_address1_, _))
+          .WillOnce(
+                  Return(std::map<uint8_t, std::variant<std::pair<ascs::AseStateCodecConfiguration,
+                                                                  ascs::DataPathConfiguration>,
+                                                        std::pair<ascs::AseCtpResponseCode,
+                                                                  ascs::AseCtpResponseReason>>>{
+                          {sink_ase_id, std::make_pair(GetAseCodecConfiguredStateFromRequest(
+                                                               sink_codec_req.codec_configuration),
+                                                       ascs::DataPathConfiguration{})},
+                          {source_ase_id,
+                           std::make_pair(GetAseCodecConfiguredStateFromRequest(
+                                                  source_codec_req.codec_configuration),
+                                          ascs::DataPathConfiguration{})}}));
+  EXPECT_CALL(*mock_ascs_, AseCtpRequestResponse(test_address1_, _)).Times(1);
+  ascs_callbacks_->OnAseControlPointRequest(test_address1_, codec_config_request);
+  sync_main_handler();
+  testing::Mock::VerifyAndClearExpectations(mock_ascs_.get());
+  testing::Mock::VerifyAndClearExpectations(&mock_ase_manager_cb_);
+
+  auto& sink_sm = mock_iso_state_machines_by_device_and_ase_id_.at(test_address1_).at(sink_ase_id);
+  auto& source_sm =
+          mock_iso_state_machines_by_device_and_ase_id_.at(test_address1_).at(source_ase_id);
+  ASSERT_EQ(sink_sm->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
+  ASSERT_EQ(source_sm->GetStateId(), AscsAseStateMachine::StateId::CODEC_CONFIGURED);
+
+  // Proceed to QOS_CONFIGURED
+  uint8_t cig_id = 0x03;
+  uint8_t cis_id = 0x04;
+  // Configure both to use the same CIG/CIS (simulating bidirectional CIS or sharing the connection
+  // handle)
+  TestConfigureQos(sink_ase_id, test_address1_, cig_id, cis_id);
+  TestConfigureQos(source_ase_id, test_address1_, cig_id, cis_id);
+
+  // Enable Sink
+  TestEnable(sink_ase_id, test_address1_);
+
+  // Establish CIS for Sink
+  uint16_t cis_conn_hdl = 0x02;
+  EXPECT_CALL(*mock_iso_app_proxy_, AcceptIncomingCisConnection(_)).Times(1);
+
+  hci::iso_manager::cis_request_evt cis_request_evt;
+  cis_request_evt.acl_conn_hdl = GetMockedAclHandleForAddress(test_address1_);
+  cis_request_evt.cis_conn_hdl = cis_conn_hdl;
+  cis_request_evt.cig_id = cig_id;
+  cis_request_evt.cis_id = cis_id;
+
+  AclHandleToMockBtmDevice[cis_request_evt.acl_conn_hdl] =
+          BtmDevice{.ble.pseudo_addr = test_address1_};
+
+  cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisRequest,
+                                            &cis_request_evt);
+  testing::Mock::VerifyAndClearExpectations(mock_iso_app_proxy_);
+
+  EXPECT_CALL(legacy_hci_mock_, ConfigureDataPath(_, _, _)).Times(1);
+  EXPECT_CALL(mock_ase_manager_cb_,
+              OnDecodingIsoChannelParametersUpdated(_, _, sink_ase_id, cis_conn_hdl, _, _,
+                                                    target_latency, _))
+          .Times(1);
+
+  // Inject CIS established event
+  ON_CALL(*mock_iso_app_proxy_, HasCisConnected(cis_conn_hdl)).WillByDefault(Return(true));
+  hci::iso_manager::cis_establish_cmpl_evt cis_establish_evt;
+  cis_establish_evt.status = 0x00;
+  cis_establish_evt.cis_conn_hdl = cis_conn_hdl;
+  cis_establish_evt.cig_id = cig_id;
+  cig_callbacks_to_ase_manager_->OnCisEvent(hci::iso_manager::kIsoEventCisEstablishCmpl,
+                                            &cis_establish_evt);
+  sync_main_handler();
+  testing::Mock::VerifyAndClearExpectations(&mock_ase_manager_cb_);
+  testing::Mock::VerifyAndClearExpectations(&legacy_hci_mock_);
+
+  // Now enable Source ASE. The CIS is already established.
+  // We expect the immediate setup because CIS is active.
+  EXPECT_CALL(legacy_hci_mock_, ConfigureDataPath(_, _, _)).Times(1);
+  // Verify OnEncodingIsoChannelParametersUpdated expectation using the correct mock format (8 args)
+  EXPECT_CALL(mock_ase_manager_cb_,
+              OnEncodingIsoChannelParametersUpdated(cis_conn_hdl, test_address1_, _, _, _,
+                                                    target_latency, _))
+          .Times(1);
+
+  TestEnable(source_ase_id, test_address1_);
+  sync_main_handler();
+
+  testing::Mock::VerifyAndClearExpectations(&mock_ase_manager_cb_);
+  testing::Mock::VerifyAndClearExpectations(&legacy_hci_mock_);
+}
+
 }  // namespace bluetooth::le_audio::test
