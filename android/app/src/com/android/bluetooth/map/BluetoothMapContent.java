@@ -3297,8 +3297,9 @@ public class BluetoothMapContent {
             if (summary != null && cs != null && !cs.equals("UTF-8")) {
                 try {
                     // TODO: Not sure this is how to convert to UTF-8
-                    summary = new String(
-                            summary.getBytes(Charset.forName(cs)), StandardCharsets.UTF_8);
+                    summary =
+                            new String(
+                                    summary.getBytes(Charset.forName(cs)), StandardCharsets.UTF_8);
                 } catch (IllegalArgumentException e) {
                     Log.e(TAG, "populateSmsMmsConvoElement: " + e);
                 }

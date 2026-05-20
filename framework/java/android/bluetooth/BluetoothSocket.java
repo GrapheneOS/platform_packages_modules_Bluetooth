@@ -773,8 +773,7 @@ public final class BluetoothSocket implements Closeable {
                 }
             }
             Log.d(TAG, methodName + "(): channel=" + channel + ", mPort=" + mPort);
-            if (mPort <= -1
-                    || (!isOffload || Flags.fixedPsmForOffloadSocket())) {
+            if (mPort <= -1 || (!isOffload || Flags.fixedPsmForOffloadSocket())) {
                 mPort = channel;
             }
             return 0;

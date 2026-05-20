@@ -100,7 +100,6 @@ public final class BluetoothGattServer implements BluetoothProfile {
             }
         }
 
-
         /** Service has been added */
         @Hide
         @Override

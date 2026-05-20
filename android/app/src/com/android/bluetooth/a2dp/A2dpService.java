@@ -144,8 +144,7 @@ public class A2dpService extends ConnectableProfile {
 
         ActivityManager am = getSystemService(ActivityManager.class);
         boolean isLowRam = am != null && am.isLowRamDevice();
-        boolean isBatteryless =
-            SystemProperties.getBoolean("ro.config.batteryless", false);
+        boolean isBatteryless = SystemProperties.getBoolean("ro.config.batteryless", false);
 
         mUseForegroundPriority = isBatteryless && isLowRam;
         Log.i(TAG, "Using foreground priority intent broadcasts: " + mUseForegroundPriority);

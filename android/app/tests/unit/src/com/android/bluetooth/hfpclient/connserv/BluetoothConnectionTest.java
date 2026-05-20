@@ -27,7 +27,6 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import android.bluetooth.BluetoothDevice;
-import android.content.Context;
 import android.net.Uri;
 import android.telecom.Connection;
 import android.telecom.DisconnectCause;

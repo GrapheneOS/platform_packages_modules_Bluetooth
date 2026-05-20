@@ -17,11 +17,11 @@
 package android.bluetooth;
 
 import android.annotation.FlaggedApi;
-import android.annotation.SystemApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
-import android.annotation.Hide;
 import android.annotation.RequiresNoPermission;
+import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 

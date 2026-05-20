@@ -26,7 +26,6 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHeadsetClientCall;
 
 import com.android.tests.bluetooth.BluetoothTestRunner;
-
 import com.android.tests.bluetooth.MockitoRule;
 
 import org.junit.Rule;
@@ -90,7 +89,7 @@ public class HfpClientCallTest {
             case HfpClientCall.State.INCOMING -> BluetoothHeadsetClientCall.CALL_STATE_INCOMING;
             case HfpClientCall.State.WAITING -> BluetoothHeadsetClientCall.CALL_STATE_WAITING;
             case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD ->
-                   BluetoothHeadsetClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD;
+                    BluetoothHeadsetClientCall.CALL_STATE_HELD_BY_RESPONSE_AND_HOLD;
             case HfpClientCall.State.TERMINATED -> BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
             case HfpClientCall.State.UNKNOWN -> -1;
         };
@@ -132,14 +131,7 @@ public class HfpClientCallTest {
                         /* inBandRing= */ false,
                         /* stateMachine= */ mStateMachine);
         assertCall(
-                mDevice,
-                TEST_ID,
-                HfpClientCall.State.HELD,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+                mDevice, TEST_ID, HfpClientCall.State.HELD, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -306,14 +298,7 @@ public class HfpClientCallTest {
         call.setState(HfpClientCall.State.HELD);
 
         assertCall(
-                mDevice,
-                TEST_ID,
-                HfpClientCall.State.HELD,
-                TEST_NUMBER,
-                false,
-                true,
-                false,
-                call);
+                mDevice, TEST_ID, HfpClientCall.State.HELD, TEST_NUMBER, false, true, false, call);
     }
 
     @Test
@@ -378,14 +363,7 @@ public class HfpClientCallTest {
         call.setMultiparty(true);
 
         assertCall(
-                mDevice,
-                TEST_ID,
-                HfpClientCall.State.ACTIVE,
-                TEST_NUMBER,
-                true,
-                true,
-                false,
-                call);
+                mDevice, TEST_ID, HfpClientCall.State.ACTIVE, TEST_NUMBER, true, true, false, call);
     }
 
     @Test

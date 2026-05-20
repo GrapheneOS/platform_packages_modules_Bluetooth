@@ -76,7 +76,6 @@ import com.android.bluetooth.btservice.AdapterService;
 import com.android.bluetooth.btservice.RemoteDevices;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.le_audio.LeAudioConstants;
-import com.android.bluetooth.le_audio.LeAudioService;
 import com.android.bluetooth.le_audio.LeAudioStackEvent;
 import com.android.bluetooth.le_audio.LeAudioUtils;
 import com.android.bluetooth.le_scan.ScanController;
@@ -252,8 +251,8 @@ public class BassClientService extends ConnectableProfile {
     public record AuracastReceiverGroup(List<BluetoothDevice> devices, String deviceName) {}
 
     /**
-     * Interface for internal components, such as AuracastDiscoveryManager,
-     * to receive scan event notifications and status updates from BassClientService.
+     * Interface for internal components, such as AuracastDiscoveryManager, to receive scan event
+     * notifications and status updates from BassClientService.
      */
     public interface BassClientScanCallback {
 
@@ -358,8 +357,6 @@ public class BassClientService extends ConnectableProfile {
                     int bId = info.getBroadcastId();
                     byte[] bCode = info.getCode();
 
-
-
                     // Initiate the search/join via centralized logic
                     addAuracastSource(bName, bId, bCode);
 
@@ -400,9 +397,8 @@ public class BassClientService extends ConnectableProfile {
             new BluetoothEventLogger(LOG_NB_EVENTS, TAG + " event log");
 
     /**
-     * Registers an internal callback for scan events.
-     * Expected to be called by components within the Bluetooth process, like
-     * AuracastDiscoveryManager.
+     * Registers an internal callback for scan events. Expected to be called by components within
+     * the Bluetooth process, like AuracastDiscoveryManager.
      *
      * @param callback The callback instance to register.
      */
@@ -1895,8 +1891,11 @@ public class BassClientService extends ConnectableProfile {
         String title =
                 context.getResources().getString(R.string.auracast_notification_title, streamName);
         String text =
-                context.getResources().getString(
-                        R.string.auracast_connection_failed_message, streamName, deviceName);
+                context.getResources()
+                        .getString(
+                                R.string.auracast_connection_failed_message,
+                                streamName,
+                                deviceName);
         AuracastUtils.showNotification(this, nm, title, text, null, null, null);
     }
 
@@ -2627,8 +2626,7 @@ public class BassClientService extends ConnectableProfile {
      * @param filters ScanFilters for finding exact Broadcast Source
      */
     public void startLowPowerSearchingForSources(List<ScanFilter> filters) {
-        startSearchingForSources(
-                filters, /* foreground= */ true, ScanSettings.SCAN_MODE_LOW_POWER);
+        startSearchingForSources(filters, /* foreground= */ true, ScanSettings.SCAN_MODE_LOW_POWER);
     }
 
     private void startSearchingForSources(List<ScanFilter> filters, boolean foreground) {
@@ -3431,10 +3429,7 @@ public class BassClientService extends ConnectableProfile {
                     && !mPausedBroadcastIds.containsKey(broadcastId)) {
                 Log.w(
                         TAG,
-                        "Poor RSSI detected: "
-                                + smoothedRssi
-                                + " for broadcast: "
-                                + broadcastId);
+                        "Poor RSSI detected: " + smoothedRssi + " for broadcast: " + broadcastId);
                 silenceBroadcast(broadcastId);
                 mPoorQualityBroadcastsRssi.put(broadcastId, (int) smoothedRssi);
 
@@ -3465,7 +3460,6 @@ public class BassClientService extends ConnectableProfile {
                                     + broadcastId);
                     resumeBroadcast(broadcastId);
 
-
                     for (Pair<BluetoothLeBroadcastReceiveState, BluetoothDevice> pair :
                             getReceiveStateDevicePairs(broadcastId)) {
                         BluetoothDevice sink = pair.second;
@@ -3477,7 +3471,6 @@ public class BassClientService extends ConnectableProfile {
                                     return state;
                                 });
                     }
-
                 }
             }
         }
@@ -4316,13 +4309,12 @@ public class BassClientService extends ConnectableProfile {
     }
 
     /**
-     * Adds a Broadcast Source automatically tracking it to the primary device.
-     * This pauses any currently playing local media and ensures a failure
-     * notification is shown if the connection fails.
+     * Adds a Broadcast Source automatically tracking it to the primary device. This pauses any
+     * currently playing local media and ensures a failure notification is shown if the connection
+     * fails.
      */
     public void addAuracastSource(
-            BluetoothLeBroadcastMetadata sourceMetadata,
-            byte[] broadcastCode) {
+            BluetoothLeBroadcastMetadata sourceMetadata, byte[] broadcastCode) {
         AuracastReceiverGroup target = findTargetGroupDevicesForAuracastJoin();
 
         if (target.devices().isEmpty()) {
@@ -4337,9 +4329,7 @@ public class BassClientService extends ConnectableProfile {
                             .build();
         }
 
-        getAdapterService()
-                .getMcpService()
-                .ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSource(targetSink, sourceMetadata, /* isGroupOp= */ true);
@@ -4347,8 +4337,8 @@ public class BassClientService extends ConnectableProfile {
     }
 
     private String getFallbackDeviceName(BluetoothDevice device) {
-        String defaultDeviceName = getAdapterService().getResources()
-                .getString(R.string.auracast_default_device_name);
+        String defaultDeviceName =
+                getAdapterService().getResources().getString(R.string.auracast_default_device_name);
         if (device == null) return defaultDeviceName;
 
         RemoteDevices remoteDevices = getAdapterService().getRemoteDevices();
@@ -4594,13 +4584,11 @@ public class BassClientService extends ConnectableProfile {
     }
 
     /**
-     * Adds an Auracast source automatically tracking it to the primary device
-     * using the Broadcast Name and/or Broadcast ID.
-     * This pauses any currently playing local media and ensures a failure
+     * Adds an Auracast source automatically tracking it to the primary device using the Broadcast
+     * Name and/or Broadcast ID. This pauses any currently playing local media and ensures a failure
      * notification is shown if the connection fails.
      */
-    private void addAuracastSource(
-            String broadcastName, int broadcastId, byte[] broadcastCode) {
+    private void addAuracastSource(String broadcastName, int broadcastId, byte[] broadcastCode) {
         AuracastReceiverGroup target = findTargetGroupDevicesForAuracastJoin();
 
         if (target.devices().isEmpty()) {
@@ -4608,9 +4596,7 @@ public class BassClientService extends ConnectableProfile {
             return;
         }
 
-        getAdapterService()
-                .getMcpService()
-                .ifPresent(mcpService -> mcpService.pauseRequest());
+        getAdapterService().getMcpService().ifPresent(mcpService -> mcpService.pauseRequest());
 
         BluetoothDevice targetSink = target.devices().get(0);
         addSourceByUriInternal(targetSink, broadcastName, broadcastId, broadcastCode);
@@ -6245,13 +6231,12 @@ public class BassClientService extends ConnectableProfile {
                 case MSG_SEARCH_STOPPED -> callback.onScanStopped();
                 case MSG_SEARCH_STOPPED_FAILED -> callback.onScanStopFailed(reason);
                 case MSG_SOURCE_FOUND -> {
-                    BluetoothLeBroadcastMetadata metadata =
-                            (BluetoothLeBroadcastMetadata) msg.obj;
+                    BluetoothLeBroadcastMetadata metadata = (BluetoothLeBroadcastMetadata) msg.obj;
                     callback.onSourceFound(metadata.getSourceDevice(), metadata);
                 }
                 case MSG_SOURCE_LOST ->
-                    // arg2 is used for broadcastId in notifySourceLost
-                    callback.onSourceLost(msg.arg2);
+                        // arg2 is used for broadcastId in notifySourceLost
+                        callback.onSourceLost(msg.arg2);
                 default -> {}
             }
         }
@@ -6537,7 +6522,6 @@ public class BassClientService extends ConnectableProfile {
             }
         }
     }
-
 
     @Override
     public void dump(StringBuilder sb) {

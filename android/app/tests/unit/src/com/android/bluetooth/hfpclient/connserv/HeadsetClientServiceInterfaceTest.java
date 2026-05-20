@@ -67,15 +67,15 @@ public class HeadsetClientServiceInterfaceTest {
     @Before
     public void setUp() {
         mTestCall =
-            new HfpClientCall(
-                    mDevice,
-                    /* id= */ 0,
-                    HfpClientCall.State.ACTIVE,
-                    /* number= */ TEST_NUMBER,
-                    /* multiparty= */ false,
-                    /* outgoing= */ false,
-                    /* inBandRing= */ true,
-                    mHeadsetClientStateMachine);
+                new HfpClientCall(
+                        mDevice,
+                        /* id= */ 0,
+                        HfpClientCall.State.ACTIVE,
+                        /* number= */ TEST_NUMBER,
+                        /* multiparty= */ false,
+                        /* outgoing= */ false,
+                        /* inBandRing= */ true,
+                        mHeadsetClientStateMachine);
         mServiceInterface = new HeadsetClientServiceInterface();
     }
 

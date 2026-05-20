@@ -19,7 +19,6 @@ package com.android.bluetooth.hfpclient;
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
-import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_CONNECTING;
 import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -35,7 +34,6 @@ import static org.mockito.Mockito.verify;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.ParcelUuid;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
@@ -346,12 +344,9 @@ public class BluetoothCallingDeviceTest {
         BluetoothConference conference = mBluetoothCallingDevice.getConference();
 
         assertThat(conference).isNotNull();
-        assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_CONNECTED);
-        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_CONNECTED);
-        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_CONNECTED);
+        assertThat(conference.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
+        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
+        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
 
         mBluetoothCallingDevice.onAudioStateChange(AUDIO_STATE_DISCONNECTED, AUDIO_STATE_CONNECTED);
 
@@ -577,35 +572,43 @@ public class BluetoothCallingDeviceTest {
 
             if (call.getState() == HfpClientCall.State.INCOMING
                     || call.getState() == HfpClientCall.State.WAITING) {
-                telecomInOrder.verify(mTelecomManager)
+                telecomInOrder
+                        .verify(mTelecomManager)
                         .addNewIncomingCall(
-                            eq(mPhoneAccount.getAccountHandle()),
-                            argThat((a) -> {
-                                if (a == null) {
-                                    return false;
-                                }
-                                ParcelUuid uuid =
-                                        a.getParcelable(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS);
-                                if (uuid == null) {
-                                    return false;
-                                }
-                                return call.getUuid().equals(uuid.getUuid());
-                            }));
+                                eq(mPhoneAccount.getAccountHandle()),
+                                argThat(
+                                        (a) -> {
+                                            if (a == null) {
+                                                return false;
+                                            }
+                                            ParcelUuid uuid =
+                                                    a.getParcelable(
+                                                            TelecomManager
+                                                                    .EXTRA_INCOMING_CALL_EXTRAS);
+                                            if (uuid == null) {
+                                                return false;
+                                            }
+                                            return call.getUuid().equals(uuid.getUuid());
+                                        }));
             } else {
-                telecomInOrder.verify(mTelecomManager)
+                telecomInOrder
+                        .verify(mTelecomManager)
                         .addNewUnknownCall(
-                            eq(mPhoneAccount.getAccountHandle()),
-                            argThat((a) -> {
-                                if (a == null) {
-                                    return false;
-                                }
-                                ParcelUuid uuid =
-                                        a.getParcelable(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS);
-                                if (uuid == null) {
-                                    return false;
-                                }
-                                return call.getUuid().equals(uuid.getUuid());
-                            }));
+                                eq(mPhoneAccount.getAccountHandle()),
+                                argThat(
+                                        (a) -> {
+                                            if (a == null) {
+                                                return false;
+                                            }
+                                            ParcelUuid uuid =
+                                                    a.getParcelable(
+                                                            TelecomManager
+                                                                    .EXTRA_OUTGOING_CALL_EXTRAS);
+                                            if (uuid == null) {
+                                                return false;
+                                            }
+                                            return call.getUuid().equals(uuid.getUuid());
+                                        }));
             }
         }
     }
@@ -614,14 +617,7 @@ public class BluetoothCallingDeviceTest {
             int protocolId, HfpClientCall.State state, String address, boolean inConf) {
         HfpClientCall call =
                 new HfpClientCall(
-                        mDevice,
-                        protocolId,
-                        state,
-                        address,
-                        inConf,
-                        false,
-                        true,
-                        mStateMachine);
+                        mDevice, protocolId, state, address, inConf, false, true, mStateMachine);
         return call;
     }
 

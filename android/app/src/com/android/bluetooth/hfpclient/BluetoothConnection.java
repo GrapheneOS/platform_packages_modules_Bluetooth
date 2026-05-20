@@ -49,9 +49,7 @@ class BluetoothConnection extends Connection {
     // Constructor to be used when there's an existing call (such as that created on the AG or
     // when connection happens and we see calls for the first time).
     BluetoothConnection(
-            BluetoothDevice device,
-            HfpClientCall call,
-            HfpClientConnectionService connServ) {
+            BluetoothDevice device, HfpClientCall call, HfpClientConnectionService connServ) {
         mDevice = device;
         mConnServ = connServ;
         mCurrentCall = requireNonNull(call);

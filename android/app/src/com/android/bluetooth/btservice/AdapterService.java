@@ -135,6 +135,7 @@ import com.android.bluetooth.avrcp.AvrcpTargetService;
 import com.android.bluetooth.avrcpcontroller.AvrcpControllerService;
 import com.android.bluetooth.bas.BatteryService;
 import com.android.bluetooth.bass_client.BassClientService;
+import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 import com.android.bluetooth.btservice.InteropUtil.InteropFeature;
 import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.btservice.bluetoothkeystore.BluetoothKeystoreNativeInterface;
@@ -187,7 +188,6 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.BackgroundThread;
 import com.android.modules.utils.BytesMatcher;
-import com.android.bluetooth.broadcastsink.BroadcastSinkService;
 
 import libcore.util.SneakyThrow;
 
@@ -360,6 +360,7 @@ public class AdapterService extends Service {
 
     @GuardedBy("mDeviceDiscoveryLock")
     private DeviceDiscovery mDeviceDiscovery;
+
     private RemoteDevices mRemoteDevices;
     private Optional<AdapterSuspend> mAdapterSuspend = Optional.empty();
     private DisplayListener mDisplayListener;
@@ -5395,7 +5396,6 @@ public class AdapterService extends Service {
         }
         return false;
     }
-
 
     public BondStatus getBondStatus(BluetoothDevice device, int transport) {
         DeviceProperties deviceProp = mRemoteDevices.getDeviceProperties(device);

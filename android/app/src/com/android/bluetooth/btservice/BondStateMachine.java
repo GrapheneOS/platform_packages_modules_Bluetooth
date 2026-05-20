@@ -46,7 +46,6 @@ import com.android.bluetooth.btservice.RemoteDevices.DeviceProperties;
 import com.android.bluetooth.flags.Flags;
 import com.android.bluetooth.metrics.MetricsLogger;
 import com.android.bluetooth.profile.ConnectableProfile;
-import com.android.bluetooth.profile.ProfileService;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
@@ -651,8 +650,7 @@ public final class BondStateMachine extends StateMachine {
                 && oldState == BluetoothDevice.BOND_BONDING) {
 
             // Clear only if the device is not bonded on any transport.
-            if (!(Flags.manageBondsByTransport()
-                    && mRemoteDevices.isBonded(device))) {
+            if (!(Flags.manageBondsByTransport() && mRemoteDevices.isBonded(device))) {
                 mAdapterService.updateKeyMissingCount(device, false);
             }
         }

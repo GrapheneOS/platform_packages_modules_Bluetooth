@@ -33,8 +33,6 @@ package com.android.bluetooth.hfpclient;
 
 import static android.Manifest.permission.BLUETOOTH_CONNECT;
 import static android.Manifest.permission.BLUETOOTH_PRIVILEGED;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_FORBIDDEN;
-import static android.bluetooth.BluetoothProfile.CONNECTION_POLICY_UNKNOWN;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTED;
 import static android.bluetooth.BluetoothProfile.STATE_CONNECTING;
 import static android.bluetooth.BluetoothProfile.STATE_DISCONNECTED;
@@ -719,23 +717,23 @@ public class HeadsetClientStateMachine extends StateMachine {
         /**
          * Handle a connection state change from native
          *
-         * There are two relevant state changes in the Connecting state:
-         *  - DISCONNECTED: This means our underlying RFCOMM link has been disconnected, meaning we
-         *    are not trying to connect anymore. We can transition back to Disconnected.
-         *  - SLC_CONNECTED: This means our underlying RFCOMM link has been connected, _and_ we have
-         *    gone through the handshake required to set up our service level connections. We
-         *    consider the SLC being complete and connected our "real" indicator of a connection.
+         * <p>There are two relevant state changes in the Connecting state: - DISCONNECTED: This
+         * means our underlying RFCOMM link has been disconnected, meaning we are not trying to
+         * connect anymore. We can transition back to Disconnected. - SLC_CONNECTED: This means our
+         * underlying RFCOMM link has been connected, _and_ we have gone through the handshake
+         * required to set up our service level connections. We consider the SLC being complete and
+         * connected our "real" indicator of a connection.
          *
-         * These states do not matter to us:
-         *  - CONNECTING: This should not be sent, as this is the state we're already in. To leave
-         *    this state, we either need to connect RFCOMM and the SLC, or become disconnected.
-         *  - SLC_DISCONNECTED: While we do wait around in this Connecting after the SLC_CONNECTED
-         *    event has been sent, we don't need to react to the SLD_DISCONNECTED event. Eventually,
-         *    the DISCONNECTED event should be sent to take us back to the Disconnected state.
-         *  - CONNECTED: We should pass through this on the way to SLC_CONNECTED, so we're not
-         *    interested in this transient state. We're only considered Connected when the SLC is up
+         * <p>These states do not matter to us: - CONNECTING: This should not be sent, as this is
+         * the state we're already in. To leave this state, we either need to connect RFCOMM and the
+         * SLC, or become disconnected. - SLC_DISCONNECTED: While we do wait around in this
+         * Connecting after the SLC_CONNECTED event has been sent, we don't need to react to the
+         * SLD_DISCONNECTED event. Eventually, the DISCONNECTED event should be sent to take us back
+         * to the Disconnected state. - CONNECTED: We should pass through this on the way to
+         * SLC_CONNECTED, so we're not interested in this transient state. We're only considered
+         * Connected when the SLC is up
          *
-         * There is no native DISCONNECTING state.
+         * <p>There is no native DISCONNECTING state.
          */
         private void processConnectionEvent(int state, int peerFeat, int chldFeat) {
             debug(
@@ -1387,14 +1385,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         mCallsUpdate.put(
                 id,
                 new HfpClientCall(
-                        mDevice,
-                        id,
-                        state,
-                        number,
-                        multiParty,
-                        outgoing,
-                        mInBandRing,
-                        this));
+                        mDevice, id, state, number, multiParty, outgoing, mInBandRing, this));
     }
 
     private void queryCallsDone() {

@@ -315,8 +315,6 @@ public final class BluetoothGatt implements BluetoothProfile {
             }
         }
 
-
-
         /**
          * Remote search has been completed. The internal object structure should now reflect the
          * state of the remote device database. Let the application know that we are done at this

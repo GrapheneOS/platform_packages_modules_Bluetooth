@@ -188,8 +188,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             return null;
         }
 
-        if ((type == BluetoothSocket.TYPE_LE
-                && !PermissionUtil.callerHasPrivileged(mService))) {
+        if ((type == BluetoothSocket.TYPE_LE && !PermissionUtil.callerHasPrivileged(mService))) {
             // for non privileged app, ignore the input LE CoC Psm
             port = BluetoothAdapter.SOCKET_CHANNEL_AUTO_STATIC_NO_SDP;
         }

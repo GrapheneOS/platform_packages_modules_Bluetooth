@@ -25,6 +25,7 @@ import android.annotation.RequiresNoPermission;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
+
 import com.android.bluetooth.flags.Flags;
 
 import java.lang.annotation.Retention;

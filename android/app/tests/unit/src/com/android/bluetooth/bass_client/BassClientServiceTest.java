@@ -5777,7 +5777,7 @@ public class BassClientServiceTest {
             assertThat(mBassClientService.getActiveSyncedSources().size()).isEqualTo(0);
             assertThat(mBassClientService.getDeviceForSyncHandle(BassConstants.PENDING_SYNC_HANDLE))
                     .isEqualTo(mSourceDevice);
-        assertThat(mBassClientService.getDeviceForSyncHandle(TEST_SYNC_HANDLE_2)).isNull();
+            assertThat(mBassClientService.getDeviceForSyncHandle(TEST_SYNC_HANDLE_2)).isNull();
             assertThat(
                             mBassClientService.getBroadcastIdForSyncHandle(
                                     BassConstants.PENDING_SYNC_HANDLE))
@@ -10365,7 +10365,8 @@ public class BassClientServiceTest {
         injectDeviceDisconnection(mCurrentDevice);
 
         // Verify device is removed from NFC joining devices
-        assertThat(mBassClientService.mPendingAuracastJoiningDevices).doesNotContain(mCurrentDevice);
+        assertThat(mBassClientService.mPendingAuracastJoiningDevices)
+                .doesNotContain(mCurrentDevice);
 
         // Verify device is removed from pending sources by name.
         // Re-connect the device to test that it doesn't process the stale pending source.
@@ -10473,7 +10474,9 @@ public class BassClientServiceTest {
         verify(mAdapterService, atLeast(1))
                 .registerReceiver(
                         any(BroadcastReceiver.class),
-                        argThat((IntentFilter filter) -> filter.hasAction(Intent.ACTION_USER_PRESENT)),
+                        argThat(
+                                (IntentFilter filter) ->
+                                        filter.hasAction(Intent.ACTION_USER_PRESENT)),
                         anyInt());
     }
 
@@ -10491,7 +10494,9 @@ public class BassClientServiceTest {
         verify(mAdapterService, never())
                 .registerReceiver(
                         any(BroadcastReceiver.class),
-                        argThat((IntentFilter filter) -> filter.hasAction(Intent.ACTION_USER_PRESENT)),
+                        argThat(
+                                (IntentFilter filter) ->
+                                        filter.hasAction(Intent.ACTION_USER_PRESENT)),
                         anyInt());
     }
 

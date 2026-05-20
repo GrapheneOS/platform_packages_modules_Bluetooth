@@ -825,9 +825,10 @@ public class RemoteDevices {
             synchronized (mObject) {
                 this.mAlias = alias;
             }
-            Intent intent = new Intent(BluetoothDevice.ACTION_ALIAS_CHANGED)
-                    .putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice)
-                    .putExtra(BluetoothDevice.EXTRA_NAME, alias);
+            Intent intent =
+                    new Intent(BluetoothDevice.ACTION_ALIAS_CHANGED)
+                            .putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice)
+                            .putExtra(BluetoothDevice.EXTRA_NAME, alias);
             mAdapterService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
         }
 

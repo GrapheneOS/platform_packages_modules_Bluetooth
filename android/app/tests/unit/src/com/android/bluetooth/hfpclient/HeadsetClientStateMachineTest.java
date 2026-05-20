@@ -85,7 +85,6 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.hamcrest.MockitoHamcrest;
@@ -391,39 +390,45 @@ public class HeadsetClientStateMachineTest {
 
         // Verify the adding of a dialing call broadcast
         mInOrder.verify(mHeadsetClientService)
-            .sendBroadcast(
-                argThat(intent -> {
-                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(intent.getAction())) {
-                        return false;
-                    }
-                    BluetoothHeadsetClientCall call =
-                            intent.getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
-                    if (call == null) {
-                        return false;
-                    }
-                    return call.getState() == BluetoothHeadsetClientCall.CALL_STATE_DIALING;
-                }),
-                anyString(),
-                any(Bundle.class)
-            );
+                .sendBroadcast(
+                        argThat(
+                                intent -> {
+                                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(
+                                            intent.getAction())) {
+                                        return false;
+                                    }
+                                    BluetoothHeadsetClientCall call =
+                                            intent.getParcelableExtra(
+                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                    if (call == null) {
+                                        return false;
+                                    }
+                                    return call.getState()
+                                            == BluetoothHeadsetClientCall.CALL_STATE_DIALING;
+                                }),
+                        anyString(),
+                        any(Bundle.class));
 
         // Verify the removal of the failed dialing call broadcast
         mInOrder.verify(mHeadsetClientService)
-            .sendBroadcast(
-                argThat(intent -> {
-                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(intent.getAction())) {
-                        return false;
-                    }
-                    BluetoothHeadsetClientCall call =
-                            intent.getParcelableExtra(BluetoothHeadsetClient.EXTRA_CALL);
-                    if (call == null) {
-                        return false;
-                    }
-                    return call.getState() == BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
-                }),
-                anyString(),
-                any(Bundle.class)
-            );
+                .sendBroadcast(
+                        argThat(
+                                intent -> {
+                                    if (!BluetoothHeadsetClient.ACTION_CALL_CHANGED.equals(
+                                            intent.getAction())) {
+                                        return false;
+                                    }
+                                    BluetoothHeadsetClientCall call =
+                                            intent.getParcelableExtra(
+                                                    BluetoothHeadsetClient.EXTRA_CALL);
+                                    if (call == null) {
+                                        return false;
+                                    }
+                                    return call.getState()
+                                            == BluetoothHeadsetClientCall.CALL_STATE_TERMINATED;
+                                }),
+                        anyString(),
+                        any(Bundle.class));
 
         // To satisfy the @After verification
         verify(mHeadsetService).updateInbandRinging(eq(mDevice), eq(true));
@@ -2068,7 +2073,7 @@ public class HeadsetClientStateMachineTest {
 
         // Assert pending outgoing call with a request for the calls list too
         assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
         assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.State.DIALING);
         assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
 
@@ -2109,7 +2114,7 @@ public class HeadsetClientStateMachineTest {
 
         // Assert pending outgoing call with a request for the calls list too
         assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
         assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.State.DIALING);
         assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
 
@@ -2150,7 +2155,7 @@ public class HeadsetClientStateMachineTest {
 
         // Assert pending outgoing call with a request for the calls list too
         assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
         assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.State.DIALING);
         assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
 
@@ -2199,7 +2204,7 @@ public class HeadsetClientStateMachineTest {
 
         // Assert pending outgoing call with a request for the calls list too
         assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
         assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.State.DIALING);
         assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
 
@@ -2262,7 +2267,7 @@ public class HeadsetClientStateMachineTest {
 
         // Assert pending outgoing call with a request for the calls list too
         assertThat(dialedCall).isNotNull();
-        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */-1);
+        assertThat(dialedCall.getId()).isEqualTo(/* HF_ORIGINATED_CALL_ID= */ -1);
         assertThat(dialedCall.getState()).isEqualTo(HfpClientCall.State.DIALING);
         assertThat(mHeadsetClientStateMachine.getCurrentCalls()).contains(dialedCall);
 
@@ -2749,7 +2754,7 @@ public class HeadsetClientStateMachineTest {
             case HfpClientCall.State.INCOMING -> HeadsetClientHalConstants.CALL_STATE_INCOMING;
             case HfpClientCall.State.WAITING -> HeadsetClientHalConstants.CALL_STATE_WAITING;
             case HfpClientCall.State.HELD_BY_RESPONSE_AND_HOLD ->
-                   HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD;
+                    HeadsetClientHalConstants.CALL_STATE_HELD_BY_RESP_HOLD;
             case HfpClientCall.State.TERMINATED, HfpClientCall.State.UNKNOWN -> -1;
         };
     }

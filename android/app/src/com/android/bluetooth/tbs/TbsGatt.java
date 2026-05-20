@@ -963,8 +963,7 @@ public class TbsGatt {
             (prevState, newState) -> {
                 Log.v(
                         TAG,
-                        "onBluetoothStateChange: state="
-                                + BluetoothAdapter.nameForState(newState));
+                        "onBluetoothStateChange: state=" + BluetoothAdapter.nameForState(newState));
                 if (newState == State.ON) {
                     restoreCccValuesForStoredDevices();
                 }
