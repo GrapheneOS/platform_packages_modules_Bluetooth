@@ -254,7 +254,7 @@ inline std::string l2cap_cid_fixed_text(const tL2CAP_CID_FIXED& cid) {
     CASE_RETURN_STRING_HEX04(L2CAP_SMP_BR_CID);
     CASE_RETURN_STRING_HEX04(L2CAP_BASE_APPL_CID);
   }
-  RETURN_UNKNOWN_TYPE_STRING(type, cid);
+  RETURN_UNKNOWN_TYPE_STRING(tL2CAP_CID_FIXED, cid);
 }
 
 /* Fixed Channels mask bits */
@@ -295,7 +295,7 @@ inline std::string l2cap_cfg_result_text(const tL2CAP_CFG_RESULT& result) {
     CASE_RETURN_STRING_HEX04(tL2CAP_CFG_RESULT::L2CAP_CFG_UNKNOWN_OPTIONS);
     CASE_RETURN_STRING_HEX04(tL2CAP_CFG_RESULT::L2CAP_CFG_PENDING);
   }
-  RETURN_UNKNOWN_TYPE_STRING(type, result);
+  RETURN_UNKNOWN_TYPE_STRING(tL2CAP_CFG_RESULT, result);
 }
 
 /* Define the L2CAP configuration option types
