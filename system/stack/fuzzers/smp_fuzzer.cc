@@ -141,6 +141,11 @@ public:
     delete main_thread_ptr;
     main_thread_ptr = nullptr;
 
+    alarm_free(smp_cb.smp_rsp_timer_ent);
+    smp_cb.smp_rsp_timer_ent = nullptr;
+    alarm_free(smp_cb.delayed_auth_timer_ent);
+    smp_cb.delayed_auth_timer_ent = nullptr;
+
     test::mock::stack_acl::SetInstance(nullptr);
 
     test::mock::stack_btm_dev::btm_find_dev = {};
@@ -248,10 +253,6 @@ void Fuzz(const uint8_t* data, size_t size) {
 
   // Simulating disconnecting event
   chnl_reg->pL2CA_FixedConn_Cb(cid, kDummyAddr, false, 0, transport);
-
-  // Final cleanups to avoid memory leak
-  alarm_free(smp_cb.smp_rsp_timer_ent);
-  alarm_free(smp_cb.delayed_auth_timer_ent);
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* Data, size_t Size) {
