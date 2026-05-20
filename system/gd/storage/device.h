@@ -99,6 +99,10 @@ public:
                          std::to_string(current_value | value));
   }
 
+  // Set both device type and address type atomically.
+  // This holds the underlying ConfigCache recursive mutex to ensure atomicity.
+  void SetDeviceTypeAndAddressType(hci::DeviceType device_type, hci::AddressType address_type);
+
   std::optional<std::vector<Uuid>> GetServiceUuidsLe() const {
     auto value = config_->GetProperty(section_, BTIF_STORAGE_KEY_REMOTE_SERVICE_LE);
     if (!value) {

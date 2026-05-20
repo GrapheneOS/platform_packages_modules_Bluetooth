@@ -30,11 +30,13 @@ using ::testing::MatchesRegex;
 using ::testing::Optional;
 using ::testing::StrEq;
 
+const Address kTestAddress = {{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
+
 TEST(DeviceTest, create_new_device_using_legacy_key_address) {
   ConfigCache config(10, Device::kLinkKeyProperties);
 
   // A new device
-  Address address = {{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
+  Address address = kTestAddress;
   Device device(&config, address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
   ASSERT_EQ(device.GetLmpVersion(), std::nullopt);
 
@@ -49,7 +51,7 @@ TEST(DeviceTest, create_new_device_using_classic_address) {
   ConfigCache config(10, Device::kLinkKeyProperties);
 
   // A new device
-  Address address = {{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
+  Address address = kTestAddress;
   Device device(&config, address, Device::ConfigKeyAddressType::CLASSIC_ADDRESS);
   ASSERT_EQ(device.GetLmpVersion(), std::nullopt);
 
@@ -64,7 +66,7 @@ TEST(DeviceTest, create_new_device_using_le_identity_address) {
   ConfigCache config(10, Device::kLinkKeyProperties);
 
   // A new device
-  Address address = {{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
+  Address address = kTestAddress;
   Device device(&config, address, Device::ConfigKeyAddressType::LE_IDENTITY_ADDRESS);
   ASSERT_EQ(device.GetLmpVersion(), std::nullopt);
 
@@ -83,7 +85,7 @@ TEST(DeviceTest, create_new_device_using_le_identity_address) {
 TEST(DeviceTest, set_device_type) {
   ConfigCache config(10, Device::kLinkKeyProperties);
 
-  Address address = {{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}};
+  Address address = kTestAddress;
   Device device(&config, address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
   ASSERT_EQ(device.GetDeviceType(), std::nullopt);
 
@@ -92,4 +94,18 @@ TEST(DeviceTest, set_device_type) {
 
   device.SetDeviceType(DeviceType::LE);
   ASSERT_THAT(device.GetDeviceType(), Optional(Eq(DeviceType::DUAL)));
+}
+
+TEST(DeviceTest, set_device_type_and_address_type) {
+  ConfigCache config(10, Device::kLinkKeyProperties);
+
+  Address address = kTestAddress;
+  Device device(&config, address, Device::ConfigKeyAddressType::LEGACY_KEY_ADDRESS);
+  ASSERT_EQ(device.GetDeviceType(), std::nullopt);
+
+  device.SetDeviceTypeAndAddressType(DeviceType::LE,
+                                     bluetooth::hci::AddressType::PUBLIC_DEVICE_ADDRESS);
+  ASSERT_THAT(device.GetDeviceType(), Optional(Eq(DeviceType::LE)));
+  ASSERT_THAT(device.Le().GetAddressType(),
+              Optional(Eq(bluetooth::hci::AddressType::PUBLIC_DEVICE_ADDRESS)));
 }

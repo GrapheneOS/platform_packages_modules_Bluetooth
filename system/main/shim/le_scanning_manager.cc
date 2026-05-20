@@ -829,13 +829,9 @@ void BleScannerInterfaceImpl::handle_remote_properties(RawAddress bd_addr, tBLE_
   auto* storage_module = bluetooth::shim::GetStorage();
   bluetooth::hci::Address address = bd_addr;
 
-  // update device type
   bluetooth::storage::Device device = storage_module->GetDeviceByLegacyKey(address);
-  device.SetDeviceType(device_type);
-
-  // update address type
-  bluetooth::storage::LeDevice le_device = device.Le();
-  le_device.SetAddressType((bluetooth::hci::AddressType)addr_type);
+  device.SetDeviceTypeAndAddressType(device_type,
+                                     static_cast<bluetooth::hci::AddressType>(addr_type));
 }
 
 BleScannerInterface* bluetooth::shim::get_ble_scanner_instance() {

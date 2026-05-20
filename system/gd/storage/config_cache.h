@@ -49,6 +49,8 @@ namespace storage {
 //
 // This class is thread safe
 class ConfigCache {
+  friend class Device;
+
 public:
   ConfigCache(size_t temp_device_capacity,
               std::unordered_set<std::string_view> persistent_property_names);

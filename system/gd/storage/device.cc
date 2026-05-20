@@ -88,6 +88,13 @@ LeDevice Device::Le() {
   return LeDevice(config_, section_);
 }
 
+void Device::SetDeviceTypeAndAddressType(hci::DeviceType device_type,
+                                         hci::AddressType address_type) {
+  std::lock_guard<std::recursive_mutex> lock(config_->mutex_);
+  SetDeviceType(device_type);
+  Le().SetAddressType(address_type);
+}
+
 hci::Address Device::GetAddress() const {
   // section name of a device is its address
   auto addr = hci::Address::FromString(section_);
