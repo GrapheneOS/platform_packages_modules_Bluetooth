@@ -48,3 +48,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "pbap_rejected_record_as_missed"
+    namespace: "bluetooth"
+    description: "Map rejected calls to missed calls in PBAP"
+    bug: "514916027"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
