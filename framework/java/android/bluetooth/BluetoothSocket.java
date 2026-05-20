@@ -659,7 +659,7 @@ public final class BluetoothSocket implements Closeable {
                                 mUuid,
                                 mPort,
                                 getSecurityFlags(),
-                                AttributionSource.myAttributionSource());
+                                mAdapter.getAttributionSource());
             } else {
                 mPfd =
                         socketManager.connectSocketWithOffload(
@@ -673,7 +673,7 @@ public final class BluetoothSocket implements Closeable {
                                 mHubId,
                                 mEndpointId,
                                 mMaximumPacketSize,
-                                AttributionSource.myAttributionSource());
+                                mAdapter.getAttributionSource());
             }
 
             synchronized (this) {
@@ -818,7 +818,7 @@ public final class BluetoothSocket implements Closeable {
                             mUuid,
                             mPort,
                             getSecurityFlags(),
-                            AttributionSource.myAttributionSource());
+                            mAdapter.getAttributionSource());
         } catch (RemoteException e) {
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             return -1;
@@ -861,7 +861,7 @@ public final class BluetoothSocket implements Closeable {
                             mHubId,
                             mEndpointId,
                             mMaximumPacketSize,
-                            AttributionSource.myAttributionSource());
+                            mAdapter.getAttributionSource());
         } catch (RemoteException e) {
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             return -1;
@@ -1141,7 +1141,7 @@ public final class BluetoothSocket implements Closeable {
             IBluetoothSocketManager socketManager = bluetoothProxy.getSocketManager();
             if (socketManager == null) throw new IOException("bt get socket manager failed");
             socketManager.requestMaximumTxDataLength(
-                    mRemoteDevice.get(), AttributionSource.myAttributionSource());
+                    mRemoteDevice.get(), mAdapter.getAttributionSource());
         } catch (RemoteException e) {
             Log.e(TAG, e.toString() + "\n" + Log.getStackTraceString(new Throwable()));
             throw new IOException("unable to send RPC: " + e.getMessage());
