@@ -156,6 +156,16 @@ constructor(
     // available
     private val useMsftFiltering = !isFilteringSupported && isMsftSupported
 
+    private val numOfOffloadedScanFilterSupported: Int
+        get() =
+            if (useMsftFiltering) {
+                // In the MSFT case, we cannot query the controller for the number of monitor slots,
+                // so use the hardcoded minimum value.
+                MIN_NUM_MSFT_MONITOR_SLOTS
+            } else {
+                adapterService.numOfOffloadedScanFilterSupported
+            }
+
     @VisibleForTesting
     val scanThrottler = ScanThrottler(this, adapterService, handler, timeProvider)
     private val batchScanThrottler = BatchScanThrottler(timeProvider, screenOn)
@@ -239,10 +249,7 @@ constructor(
             )
         }
         Log.d(TAG, "MSFT: isSupported=$isMsftSupported, useFiltering=$useMsftFiltering")
-        Log.d(
-            TAG,
-            "Number of scan filter hardware offload slots: ${numOfOffloadedScanFilterSupported()}",
-        )
+        Log.d(TAG, "Number of scanFilterHardwareOffloadSlots=$numOfOffloadedScanFilterSupported")
     }
 
     fun cleanup() {
@@ -1296,7 +1303,7 @@ constructor(
 
     // Add scan filters. The logic is:
     // If no offload filter can/needs to be set, set ALL_PASS filter.
-    // Otherwise offload all filters to hardware and enable all filters.
+    // Otherwise, offload all filters to hardware and enable all filters.
     private fun configureScanFilters(client: ScanClient) {
         val scannerId = client.scannerId
         val deliveryMode = ScanUtil.deliveryMode(client)
@@ -1338,7 +1345,7 @@ constructor(
                         Log.e(TAG, "No hardware resources for onfound/onlost filter $trackEntries")
                         client.appScanStats.recordHwFilterNotAvailableCountMetrics(
                             scannerId,
-                            numOfOffloadedScanFilterSupported().toLong(),
+                            numOfOffloadedScanFilterSupported.toLong(),
                         )
                         scanController.onScanManagerErrorCallback(
                             scannerId,
@@ -1412,21 +1419,11 @@ constructor(
         if (client.filters.size > filterIndexStack.size) {
             client.appScanStats.recordHwFilterNotAvailableCountMetrics(
                 client.scannerId,
-                numOfOffloadedScanFilterSupported().toLong(),
+                numOfOffloadedScanFilterSupported.toLong(),
             )
             return true
         }
         return false
-    }
-
-    private fun numOfOffloadedScanFilterSupported(): Int {
-        // In the MSFT case, we cannot query the controller for the number of
-        // monitor slots, so use the hardcoded minimum value.
-        return if (useMsftFiltering) {
-            MIN_NUM_MSFT_MONITOR_SLOTS
-        } else {
-            adapterService.numOfOffloadedScanFilterSupported
-        }
     }
 
     private fun initFilterIndexStack() {
@@ -1435,7 +1432,7 @@ constructor(
         // index 1 is reserved for ALL_PASS filter for regular scan apps.
         // index 2 is reserved for ALL_PASS filter for batch scan apps.
         // index 3 is reserved for BAP/CAP Announcements
-        var maxFiltersSupported = numOfOffloadedScanFilterSupported()
+        val maxFiltersSupported = numOfOffloadedScanFilterSupported
         for (i in 4 until maxFiltersSupported) {
             filterIndexStack.add(i)
         }
