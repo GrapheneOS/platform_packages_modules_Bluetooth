@@ -881,7 +881,7 @@ static void bta_gattc_get_gatt_db_impl(tBTA_GATTC_SERV* p_srvc_cb, uint16_t star
 
     for (const IncludedService& p_isvc : service.included_services) {
       bta_gattc_fill_gatt_db_el(curr_db_attr, BTGATT_DB_INCLUDED_SERVICE, p_isvc.handle,
-                                p_isvc.start_handle, 0 /* e_handle */, p_isvc.handle, p_isvc.uuid,
+                                p_isvc.start_handle, p_isvc.end_handle, p_isvc.handle, p_isvc.uuid,
                                 0 /* property */);
       curr_db_attr++;
     }
