@@ -49,7 +49,7 @@ use crate::le_audio::periodic_advertising_sync::traits::{
 // Pending requests for the manager to process.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps reg_id to map of request_id -> sender.
+    // Maps reg_id to map of sync_request_token -> sender.
     pub create_sync:
         HashMap<i32, HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>>,
     // Maps (advertising_sid, advertiser_addr) to the list of reg_ids waiting for it.
@@ -109,7 +109,7 @@ impl fmt::Debug for PeriodicAdvertisingSyncManagerImpl {
     }
 }
 
-static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(0);
+static NEXT_SYNC_REQUEST_TOKEN: AtomicU64 = AtomicU64::new(0);
 
 static GLOBAL_MANAGER: Lazy<Arc<PeriodicAdvertisingSyncManagerImpl>> = Lazy::new(|| {
     Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()))
@@ -244,7 +244,7 @@ impl Default for PeriodicAdvertisingSyncManagerImpl {
 struct CreateSyncGuard {
     manager: Weak<PeriodicAdvertisingSyncManagerImpl>,
     reg_id: i32,
-    request_id: u64,
+    sync_request_token: u64,
     advertising_sid: AdvertisingSid,
     address: Address,
     completed: bool,
@@ -262,7 +262,7 @@ impl Drop for CreateSyncGuard {
             // 1. Remove from pending_requests.
             let mut reg_id_empty = false;
             if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&self.reg_id) {
-                senders_map.remove(&self.request_id);
+                senders_map.remove(&self.sync_request_token);
                 if senders_map.is_empty() {
                     registry.pending_requests.create_sync.remove(&self.reg_id);
                     reg_id_empty = true;
@@ -324,9 +324,12 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         let addr = params.advertiser_addr;
         let key = (advertising_sid, addr);
 
-        info!("create_sync: reg_id: {}, addr: {}", reg_id, params.advertiser_addr);
+        let sync_request_token = NEXT_SYNC_REQUEST_TOKEN.fetch_add(1, Ordering::Relaxed);
 
-        let request_id = NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed);
+        info!(
+            "create_sync: reg_id: {}, token: {}, addr: {}",
+            reg_id, sync_request_token, params.advertiser_addr
+        );
 
         let (receiver, _guard) = {
             let mut sync_registry = self.sync_registry.lock().unwrap();
@@ -342,7 +345,10 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 .cloned();
 
             if let Some(info) = existing_info {
-                info!("create_sync: returning existing sync for reg_id {}", reg_id);
+                info!(
+                    "create_sync: token: {}, returning existing sync for reg_id {}",
+                    sync_request_token, reg_id
+                );
                 let handle = info.sync_handle;
 
                 // Increment physical reference count.
@@ -366,13 +372,13 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             // Create a new pending request.
             let (sender, receiver) = oneshot::channel();
 
-            // Add this sender to the reg_id -> request_id pending map.
+            // Add this sender to the reg_id -> sync_request_token pending map.
             sync_registry
                 .pending_requests
                 .create_sync
                 .entry(reg_id)
                 .or_default()
-                .insert(request_id, sender);
+                .insert(sync_request_token, sender);
 
             // 2. Check if an FFI call is already in progress for this physical sync source.
             let mut ffi_needed = false;
@@ -391,9 +397,9 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
 
             if ffi_needed {
                 info!(
-                    "create_sync: No ongoing hardware sync for {:?}, calling \
+                    "create_sync: token: {}, No ongoing hardware sync for {:?}, calling \
                      shim.create_sync",
-                    key
+                    sync_request_token, key
                 );
                 self.shim.lock().unwrap().pin_mut().create_sync(
                     params.advertising_sid.into(),
@@ -405,9 +411,9 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                 );
             } else {
                 info!(
-                    "create_sync: Attaching to ongoing hardware sync for \
+                    "create_sync: token: {}, Attaching to ongoing hardware sync for \
                      {:?}",
-                    key
+                    sync_request_token, key
                 );
             }
 
@@ -415,7 +421,7 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             let guard = CreateSyncGuard {
                 manager: self.weak_self.clone(),
                 reg_id,
-                request_id,
+                sync_request_token,
                 advertising_sid,
                 address: addr,
                 completed: false,
