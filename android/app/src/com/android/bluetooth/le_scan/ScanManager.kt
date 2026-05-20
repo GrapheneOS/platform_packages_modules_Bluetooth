@@ -249,7 +249,6 @@ constructor(
             )
         }
         Log.d(TAG, "MSFT: isSupported=$isMsftSupported, useFiltering=$useMsftFiltering")
-        Log.d(TAG, "Number of scanFilterHardwareOffloadSlots=$numOfOffloadedScanFilterSupported")
     }
 
     fun cleanup() {
