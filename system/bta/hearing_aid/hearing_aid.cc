@@ -50,11 +50,11 @@
 
 #include "audio/asrc/asrc_resampler.h"
 #include "bta/include/bta_gatt_api.h"
+#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_hearing_aid_api.h"
 #include "btif/include/btif_profile_storage.h"
 #include "embdrv/g722/g722_enc_dec.h"
-#include "gatt/database.h"
 #include "hardware/bt_gatt_types.h"
 #include "hardware/bt_hearing_aid.h"
 #include "hci/controller.h"

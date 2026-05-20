@@ -44,6 +44,7 @@
 #include <utility>
 #include <vector>
 
+#include "bta/include/bta_gatt_database.h"
 #include "bta_api.h"
 #include "bta_csis_api.h"
 #include "bta_gatt_api.h"
@@ -53,7 +54,6 @@
 #include "btif/include/btif_storage.h"
 #include "crypto_toolbox/crypto_toolbox.h"
 #include "csis_types.h"
-#include "gatt/database.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/bt_trace.h"
 #include "main/shim/le_scanning_manager.h"

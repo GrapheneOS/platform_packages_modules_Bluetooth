@@ -39,12 +39,12 @@
 
 #include "base/functional/callback.h"
 #include "bta/include/bta_gatt_api.h"
+#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_vcp_controller_api.h"
 #include "bta/le_audio/le_audio_types.h"
 #include "bta/vcp/vcp_controller_devices.h"
 #include "bta_groups.h"
-#include "gatt/database.h"
 #include "gd/common/utils.h"
 #include "osi/include/alarm.h"
 #include "osi/include/osi.h"

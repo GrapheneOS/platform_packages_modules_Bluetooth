@@ -16,7 +16,7 @@
  *
  ******************************************************************************/
 
-#include "database.h"
+#include "bta/include/bta_gatt_database.h"
 
 #include <bluetooth/log.h>
 #include <bluetooth/types/uuid.h>

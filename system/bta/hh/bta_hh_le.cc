@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "bta/hh/bta_hh_int.h"
+#include "bta/include/bta_gatt_database.h"
 #include "bta/include/bta_gatt_queue.h"
 #include "bta/include/bta_hh_co.h"
 #include "bta/include/bta_le_audio_api.h"
@@ -43,7 +44,6 @@
 #include "bta_gatt_api.h"
 #include "bta_hh_api.h"
 #include "device/include/interop.h"
-#include "gatt/database.h"
 #include "hardware/bt_gatt_types.h"
 #include "osi/include/allocator.h"
 #include "osi/include/osi.h"    // ARRAY_SIZE

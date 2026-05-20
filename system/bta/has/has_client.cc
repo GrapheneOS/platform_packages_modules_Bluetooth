@@ -43,13 +43,13 @@
 #include <variant>
 #include <vector>
 
+#include "bta/include/bta_gatt_database.h"
 #include "bta_csis_api.h"
 #include "bta_gatt_api.h"
 #include "bta_gatt_queue.h"
 #include "bta_has_api.h"
 #include "bta_le_audio_uuids.h"
 #include "btif/include/btif_profile_storage.h"
-#include "gatt/database.h"
 #include "has_ctp.h"
 #include "has_journal.h"
 #include "has_preset.h"

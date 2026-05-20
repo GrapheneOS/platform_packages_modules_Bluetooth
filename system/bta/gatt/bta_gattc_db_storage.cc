@@ -28,7 +28,7 @@
 #include <vector>
 
 #include "bta/gatt/bta_gattc_int.h"
-#include "gatt/database.h"
+#include "bta/include/bta_gatt_database.h"
 #include "stack/include/gattdefs.h"
 
 using namespace bluetooth;

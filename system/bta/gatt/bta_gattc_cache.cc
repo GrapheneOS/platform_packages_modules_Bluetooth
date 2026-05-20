@@ -38,7 +38,7 @@
 #include <vector>
 
 #include "bta/gatt/bta_gattc_int.h"
-#include "bta/gatt/database.h"
+#include "bta/include/bta_gatt_database.h"
 #include "device/include/interop.h"
 #include "internal_include/bt_target.h"
 #include "osi/include/allocator.h"

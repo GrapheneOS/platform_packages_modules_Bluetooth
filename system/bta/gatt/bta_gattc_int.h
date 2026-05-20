@@ -34,9 +34,9 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "bta/gatt/database.h"
 #include "bta/gatt/database_builder.h"
 #include "bta/include/bta_gatt_api.h"
+#include "bta/include/bta_gatt_database.h"
 #include "bta/sys/bta_sys.h"
 #include "internal_include/bt_target.h"
 #include "stack/include/bt_hdr.h"

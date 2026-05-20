@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-#include "bta/gatt/database.h"
+#include "bta/include/bta_gatt_database.h"
 #include "internal_include/bt_target.h"
 #include "internal_include/bt_trace.h"
 #include "stack/include/gattdefs.h"
