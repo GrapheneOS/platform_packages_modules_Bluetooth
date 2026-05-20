@@ -26,6 +26,7 @@ static std::list<std::function<void(MockCodecInterface*, bool)>> mock_life_liste
 namespace bluetooth::le_audio {
 
 using ::testing::_;
+using ::testing::NiceMock;
 using ::testing::Return;
 
 struct CodecInterface::Impl : public MockCodecInterface {
@@ -44,7 +45,7 @@ public:
 };
 
 CodecInterface::CodecInterface(const types::LeAudioCodecId& codec_id) {
-  impl = new Impl(codec_id);
+  impl = new NiceMock<Impl>(codec_id);
   for (auto& foo : mock_life_listener_list) {
     foo(impl, false);
   }
