@@ -158,7 +158,7 @@ constructor(
     private var testModeHandler: Handler? = null
 
     init {
-        Log.i(TAG, "Created in Kotlin")
+        Log.d(TAG, "Created")
         post { onDisplayChanged(adapterService.displayListener.isScreenOn()) }
     }
 

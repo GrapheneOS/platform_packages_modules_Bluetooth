@@ -948,7 +948,7 @@ constructor(
     }
 
     private fun configureRegularScanParams() {
-        val header = "configureRegularScanParams(): "
+        val header = "configureRegularScanParams():"
         var newScanSetting1m = Int.MIN_VALUE
         var newScanSettingCoded = Int.MIN_VALUE
         val client1m = getAggressiveClient(regularScanClients, use1mPhy = true, isBatch = false)
@@ -1013,7 +1013,7 @@ constructor(
             nativeInterface.scan(true, "configureRegularScanParams")
             recordScanRadioStart(client1m, clientCoded, newScanSetting1m, newScanSettingCoded)
         } else {
-            Log.d(TAG, header + "Queue empty, scan stopped")
+            Log.d(TAG, header + " Queue empty, scan stopped")
         }
         lastConfiguredScanSetting1m = newScanSetting1m
         lastConfiguredScanSettingCoded = newScanSettingCoded

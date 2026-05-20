@@ -92,7 +92,7 @@ class ScanClient(private val app: ScannerApp) {
     }
 
     override fun toString() =
-        "ScanClient(${appScanStats.name}, $scannerId, mode[${ScanMode(requestedScanMode)}" +
+        "Client(${appScanStats.name}, $scannerId, mode[${ScanMode(requestedScanMode)}" +
             ", used=${ScanMode(adjustedScanMode)}])"
 
     /**

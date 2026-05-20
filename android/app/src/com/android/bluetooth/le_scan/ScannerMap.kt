@@ -32,8 +32,6 @@ import com.android.bluetooth.util.indent
 import com.android.bluetooth.util.toTable
 import java.util.UUID
 
-private const val TAG = ScanUtil.TAG_PREFIX + "ScannerMap"
-
 /** List of our registered scanners. */
 class ScannerMap(
     private val adapterService: AdapterService,
