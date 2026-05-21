@@ -1311,7 +1311,7 @@ struct iso_impl {
     STREAM_TO_UINT8(evt.ft_p_to_c, data);
     STREAM_TO_UINT16(evt.max_pdu_c_to_p, data);
     STREAM_TO_UINT16(evt.max_pdu_p_to_c, data);
-    STREAM_TO_UINT16(evt.iso_itv, data);
+    STREAM_TO_UINT16(evt.iso_interval, data);
 
     stream_ptr->state_flags &= ~kStateFlagIsConnecting;
 
