@@ -388,7 +388,7 @@ impl SbcEncoder {
         let bitrate_num =
             BITS_PER_BYTE as u32 * bytes_per_single_sbc_frame as u32 * config.sample_rate;
         let bitrate_den = num_subbands * num_blocks * KBPS_CONVERSION_FACTOR;
-        let target_bitrate = bitrate_num / bitrate_den;
+        let target_bitrate = bitrate_num.div_ceil(bitrate_den);
         params.u16_bit_rate = target_bitrate as u16;
 
         if max_encoded_bytes_per_packet < max_sbc_frames_per_packet * bytes_per_single_sbc_frame {
