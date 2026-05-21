@@ -141,6 +141,8 @@
     <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"Selecciona un flux d\'àudio per escoltar-lo al teu dispositiu <xliff:g id="DEVICE_NAME">%1$s</xliff:g>"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"Connecta"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"No s\'ha pogut connectar al flux d\'àudio de <xliff:g id="STREAM_NAME">%1$s</xliff:g> al teu dispositiu <xliff:g id="DEVICE_NAME">%2$s</xliff:g>."</string>
+    <!-- no translation found for auracast_poor_quality_toast (5636961387582469837) -->
+    <skip />
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"A prop"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"Flux desconegut"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"dispositius"</string>

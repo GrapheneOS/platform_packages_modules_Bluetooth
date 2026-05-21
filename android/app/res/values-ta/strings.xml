@@ -141,6 +141,8 @@
     <string name="auracast_multiple_listen_on_device_message" msgid="746802855378674404">"உங்கள் <xliff:g id="DEVICE_NAME">%1$s</xliff:g> சாதனத்தில் கேட்க ஆடியோ ஸ்ட்ரீமைத் தேர்ந்தெடுங்கள்"</string>
     <string name="auracast_connect_action" msgid="7157544449029291355">"இணை"</string>
     <string name="auracast_connection_failed_message" msgid="6490085541428198952">"உங்கள் <xliff:g id="DEVICE_NAME">%2$s</xliff:g> சாதனத்தில் <xliff:g id="STREAM_NAME">%1$s</xliff:g> ஆடியோ ஸ்ட்ரீமுடன் இணைக்க முடியவில்லை."</string>
+    <!-- no translation found for auracast_poor_quality_toast (5636961387582469837) -->
+    <skip />
     <string name="auracast_default_stream_name" msgid="2824625871526576239">"அருகிலுள்ளவை"</string>
     <string name="auracast_unknown_stream_name" msgid="2320757329915877836">"அறியப்படாத ஸ்ட்ரீம்"</string>
     <string name="auracast_default_device_name" msgid="15748131701036354">"சாதனங்கள்"</string>
