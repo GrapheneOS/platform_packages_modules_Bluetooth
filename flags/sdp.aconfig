@@ -25,3 +25,13 @@ flag {
     description: "Enables the ServiceDiscoveryServer service class and the ServiceDatabaseState attribute."
     bug: "460011459"
 }
+
+flag {
+    name: "safe_sdp_dumpsys"
+    namespace: "bluetooth"
+    description: "Run SDP dumpsys on the main thread to prevent data races and crashes"
+    bug: "515278375"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
