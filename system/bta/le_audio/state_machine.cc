@@ -2895,6 +2895,126 @@ private:
     return true;
   }
 
+  /* Internal helper for filling in the QoS parameters for an ASE, based
+   * on the codec configure state and the preferred ASE QoS parameters.
+   * Note: The whole group state dependent parameters (out_cfg.framing, and
+   *       out.cfg.presentation_delay) are calculated later, in the
+   *       PrepareAndSendConfigQos(), once the whole group transitions to a
+   *       proper state.
+   */
+  bool UpdateAseQosConfiguration(
+          LeAudioDevice* leAudioDevice,
+          const struct bluetooth::le_audio::client_parser::ascs::ase_codec_configured_state_params&
+                  rsp,
+          bluetooth::le_audio::types::AseQosPreferences& out_qos_pref,
+          bluetooth::le_audio::types::AseQosConfiguration& out_qos_cfg) {
+    /* Store the QoS preferences */
+    out_qos_pref.supported_framing = rsp.framing;
+    out_qos_pref.preferred_phy = rsp.preferred_phy;
+    out_qos_pref.preferred_retrans_nb = rsp.preferred_retrans_nb;
+    out_qos_pref.pres_delay_min = rsp.pres_delay_min;
+    out_qos_pref.pres_delay_max = rsp.pres_delay_max;
+    out_qos_pref.preferred_pres_delay_min = rsp.preferred_pres_delay_min;
+    out_qos_pref.preferred_pres_delay_max = rsp.preferred_pres_delay_max;
+
+    if (!com_android_bluetooth_flags_leaudio_refactor_qos_arbitration()) {
+      /* Validate and update QoS to be consistent */
+      if ((!out_qos_cfg.max_transport_latency ||
+           out_qos_cfg.max_transport_latency > rsp.max_transport_latency) ||
+          !out_qos_cfg.retrans_nb || !out_qos_cfg.phy) {
+        out_qos_cfg.max_transport_latency = rsp.max_transport_latency;
+        out_qos_cfg.retrans_nb = rsp.preferred_retrans_nb;
+        out_qos_cfg.phy = leAudioDevice->GetPreferredPhyBitmask(rsp.preferred_phy);
+        log::info(
+                "Using server preferred QoS settings. Max Transport Latency: {}, "
+                "Retransmission Number: {}, Phy: {}",
+                out_qos_cfg.max_transport_latency, out_qos_cfg.retrans_nb, out_qos_cfg.phy);
+      }
+      return true;
+    }
+
+    /* Ignore if we don't support at least one of the preferred Phys */
+    auto const new_phy_preference = leAudioDevice->GetPreferredPhyBitmask(rsp.preferred_phy);
+    if (new_phy_preference == 0) {
+      if (out_qos_cfg.phy == 0) {
+        log::error("New Phy: {} preference not supported, but QoS must be set", rsp.preferred_phy);
+        return false;
+      } else {
+        log::warn("New Phy: {} preference not supported, keep previous: {}", rsp.preferred_phy,
+                  out_qos_cfg.phy);
+      }
+    }
+
+    bool const no_local_provider_preference = (out_qos_cfg.max_transport_latency == 0);
+    bool qos_updated = false;
+
+    // 1. PHY resolution (Adopts peer preference to maximize packet transmission speed and
+    // schedule margins)
+    if (new_phy_preference != 0 && out_qos_cfg.phy != new_phy_preference) {
+      log::info("PHY configuration adjusted: {} -> {}", out_qos_cfg.phy, new_phy_preference);
+      out_qos_cfg.phy = new_phy_preference;
+      qos_updated = true;
+    }
+
+    // 2. Transport Latency Resolution (Strict Capability Constraint)
+    // - Initial set if not set yet
+    // - TIGHTEN if the peer reports a smaller maximum support limit
+    // - KEEP strict target latency if the peer has a looser capability ceiling limit
+    if (rsp.max_transport_latency != 0) {
+      if (no_local_provider_preference) {
+        log::info("Transport latency initial target configured: {} ms", rsp.max_transport_latency);
+        out_qos_cfg.max_transport_latency = rsp.max_transport_latency;
+        qos_updated = true;
+      } else if (rsp.max_transport_latency < out_qos_cfg.max_transport_latency) {
+        log::info("Transport latency tightened by peer capability constraints: {} -> {} ms",
+                  out_qos_cfg.max_transport_latency, rsp.max_transport_latency);
+        out_qos_cfg.max_transport_latency = rsp.max_transport_latency;
+        qos_updated = true;
+      } else if (rsp.max_transport_latency > out_qos_cfg.max_transport_latency) {
+        log::info("Tighter target latency preserved: client wants {} ms, peer supports up to {} ms",
+                  out_qos_cfg.max_transport_latency, rsp.max_transport_latency);
+      }
+    }
+
+    // 3. Retransmission Target Resolution (Reliability bound by tight timing latency budget)
+    // - Initial set if not set yet
+    // - REDUCE if peer recommends a smaller retry number (to save pipe space)
+    // - Only EXPAND to peer's higher preference if the latency limit is also relaxed
+    if (no_local_provider_preference) {
+      log::info("Retransmission number initial configuration adopted: {}",
+                rsp.preferred_retrans_nb);
+      out_qos_cfg.retrans_nb = rsp.preferred_retrans_nb;
+      qos_updated = true;
+    } else if (rsp.preferred_retrans_nb < out_qos_cfg.retrans_nb) {
+      log::info("Retransmission number reduced to save pipe bandwidth: {} -> {}",
+                out_qos_cfg.retrans_nb, rsp.preferred_retrans_nb);
+      out_qos_cfg.retrans_nb = rsp.preferred_retrans_nb;
+      qos_updated = true;
+    } else if (rsp.preferred_retrans_nb > out_qos_cfg.retrans_nb) {
+      if (out_qos_cfg.max_transport_latency == rsp.max_transport_latency) {
+        log::info(
+                "Retransmission number increased to match peer's preferred reliability budget: "
+                "{} -> {}",
+                out_qos_cfg.retrans_nb, rsp.preferred_retrans_nb);
+        out_qos_cfg.retrans_nb = rsp.preferred_retrans_nb;
+        qos_updated = true;
+      } else {
+        log::info(
+                "Retransmission expansion rejected to preserve tight transport latency budget: "
+                "kept {}",
+                out_qos_cfg.retrans_nb);
+      }
+    }
+
+    if (qos_updated) {
+      log::info(
+              "Using negotiated QoS settings. Max Transport Latency: {}, "
+              "Retransmission Number: {}, Phy: {}",
+              out_qos_cfg.max_transport_latency, out_qos_cfg.retrans_nb, out_qos_cfg.phy);
+    }
+    return true;
+  }
+
   void AseStateMachineProcessCodecConfigured(
           struct bluetooth::le_audio::client_parser::ascs::ase_rsp_hdr& /*arh*/, struct ase* ase,
           const uint8_t* data, uint16_t len, LeAudioDeviceGroup* group,
@@ -2904,40 +3024,6 @@ private:
 
       return;
     }
-
-    /* Internal helper for filling in the QoS parameters for an ASE, based
-     * on the codec configure state and the prefferend ASE QoS parameters.
-     * Note: The whole group state dependent parameters (out_cfg.framing, and
-     *       out.cfg.presentation_delay) are calculated later, in the
-     *       PrepareAndSendConfigQos(), once the whole group transitions to a
-     *       proper state.
-     */
-    auto qos_config_update = [leAudioDevice](
-                                     const struct bluetooth::le_audio::client_parser::ascs::
-                                             ase_codec_configured_state_params& rsp,
-                                     bluetooth::le_audio::types::AseQosPreferences& out_qos,
-                                     bluetooth::le_audio::types::AseQosConfiguration& out_cfg) {
-      out_qos.supported_framing = rsp.framing;
-      out_qos.preferred_phy = rsp.preferred_phy;
-      out_qos.preferred_retrans_nb = rsp.preferred_retrans_nb;
-      out_qos.pres_delay_min = rsp.pres_delay_min;
-      out_qos.pres_delay_max = rsp.pres_delay_max;
-      out_qos.preferred_pres_delay_min = rsp.preferred_pres_delay_min;
-      out_qos.preferred_pres_delay_max = rsp.preferred_pres_delay_max;
-
-      /* Validate and update QoS to be consistent */
-      if ((!out_cfg.max_transport_latency ||
-           out_cfg.max_transport_latency > rsp.max_transport_latency) ||
-          !out_cfg.retrans_nb || !out_cfg.phy) {
-        out_cfg.max_transport_latency = rsp.max_transport_latency;
-        out_cfg.retrans_nb = rsp.preferred_retrans_nb;
-        out_cfg.phy = leAudioDevice->GetPreferredPhyBitmask(rsp.preferred_phy);
-        log::info(
-                "Using server preferred QoS settings. Max Transport Latency: {}, "
-                "Retransmission Number: {}, Phy: {}",
-                out_cfg.max_transport_latency, out_cfg.retrans_nb, out_cfg.phy);
-      }
-    };
 
     auto is_config_matching = [](const struct ase* ase,
                                  const struct bluetooth::le_audio::client_parser::ascs::
@@ -3007,7 +3093,11 @@ private:
           }
         }
 
-        qos_config_update(rsp, ase->qos_preferences, ase->qos_config);
+        if (!UpdateAseQosConfiguration(leAudioDevice, rsp, ase->qos_preferences, ase->qos_config)) {
+          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                  group->group_id_, StateMachineInvalidStatus::INVALID_DEVICE_CONFIGURATION);
+          return;
+        }
         SetAseState(leAudioDevice, ase, AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
 
         if (com_android_bluetooth_flags_leaudio_state_machine_improvement()) {
@@ -3147,7 +3237,11 @@ private:
 
         /* This may be a notification from a re-configured ASE */
         ase->reconfigure = false;
-        qos_config_update(rsp, ase->qos_preferences, ase->qos_config);
+        if (!UpdateAseQosConfiguration(leAudioDevice, rsp, ase->qos_preferences, ase->qos_config)) {
+          state_machine_callbacks_->OnStateMachineInvalidStatusCb(
+                  group->group_id_, StateMachineInvalidStatus::INVALID_DEVICE_CONFIGURATION);
+          return;
+        }
 
         if (com_android_bluetooth_flags_leaudio_state_machine_improvement()) {
           if (!ase->active) {
