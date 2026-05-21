@@ -452,7 +452,7 @@ final class HapClientStateMachine extends StateMachine {
         private void processConnectionEvent(int state) {
             switch (state) {
                 case STATE_DISCONNECTED -> {
-                    Log.i(TAG, mStateLog + "Disconnected but still in allowlist");
+                    Log.i(TAG, mStateLog + "Disconnected");
                     transitionTo(mDisconnected);
                 }
                 case STATE_DISCONNECTING -> {
