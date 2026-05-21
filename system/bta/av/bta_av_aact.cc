@@ -1810,9 +1810,8 @@ void bta_av_setconfig_rej(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t avdt_handle = p_data->ci_setconfig.avdt_handle;
   uint8_t err_code = p_data->ci_setconfig.err_code;
 
-  log::info("sep_idx={} avdt_handle={} bta_handle=0x{:x} err_code=0x{:x}", p_scb->sep_idx,
-            p_scb->avdt_handle, p_scb->hndl, err_code);
-
+  log::info("sep_idx={} avdt_handle={} bta_handle=0x{:x} err_code={}({})", p_scb->sep_idx,
+            p_scb->avdt_handle, p_scb->hndl, avdt_err_code_to_string(err_code), err_code);
   // The error code might not be set when the configuration is rejected
   // based on the current AVDTP state.
   if (err_code == AVDT_SUCCESS) {
@@ -2455,11 +2454,11 @@ void bta_av_start_ok(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
  *
  ******************************************************************************/
 void bta_av_start_failed(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
-  uint8_t err_code = p_data ? p_data->str_msg.msg.start_cfm.err_code : -1;
+  uint8_t err_code = p_data ? p_data->str_msg.msg.start_cfm.err_code : 0xFF;
 
-  log::error("peer {} bta_handle:0x{:x} audio_open_cnt:{} started:{} co_started:{} status:{}",
+  log::error("peer {} bta_handle:0x{:x} audio_open_cnt:{} started:{} co_started:{} status:{}({})",
              p_scb->PeerAddress(), p_scb->hndl, bta_av_cb.audio_open_cnt, p_scb->started,
-             p_scb->co_started, err_code);
+             p_scb->co_started, avdt_err_code_to_string(err_code), err_code);
 
   if (!p_scb->started && !p_scb->co_started) {
     bta_sys_idle(BTA_ID_AV, p_scb->app_id, p_scb->PeerAddress());
@@ -2563,15 +2562,17 @@ void bta_av_suspend_cfm(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t err_code = p_data->str_msg.msg.hdr.err_code;
   p_scb->suspending = false;
 
-  log::debug("peer {} bta_handle:0x{:x} audio_open_cnt:{} err_code:{} scb_started:{}",
-             p_scb->PeerAddress(), p_scb->hndl, bta_av_cb.audio_open_cnt, err_code, p_scb->started);
+  log::debug("peer {} bta_handle:0x{:x} audio_open_cnt:{} err_code:{}({}) scb_started:{}",
+             p_scb->PeerAddress(), p_scb->hndl, bta_av_cb.audio_open_cnt,
+             avdt_err_code_to_string(err_code), err_code, p_scb->started);
 
   if (!p_scb->started) {
     /* handle the condition where there is a collision of SUSPEND req from
      *either side
      ** Second SUSPEND req could be rejected. Do not treat this as a failure
      */
-    log::warn("already suspended, ignore, err_code {}", err_code);
+    log::warn("already suspended, ignore, err_code={}({})",
+              avdt_err_code_to_string(err_code), err_code);
     return;
   }
 
@@ -2792,7 +2793,7 @@ void bta_av_rcfg_discntd(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* /*p_data*/) {
  ******************************************************************************/
 void bta_av_suspend_cont(tBTA_AV_SCB* p_scb, tBTA_AV_DATA* p_data) {
   uint8_t err_code = p_data->str_msg.msg.hdr.err_code;
-  log::debug("err_code={}", err_code);
+  log::debug("err_code={}({})", avdt_err_code_to_string(err_code), err_code);
 
   p_scb->started = false;
   p_scb->cong = false;
