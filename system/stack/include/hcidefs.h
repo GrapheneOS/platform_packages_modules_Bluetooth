@@ -625,6 +625,8 @@ constexpr uint8_t HCI_LE_STATES_INIT_CENTRAL_PERIPHERAL_BIT = 41;
 #define HCI_BLE_BIG_SYNC_EST_EVT 0x1d
 #define HCI_BLE_BIG_SYNC_LOST_EVT 0x1e
 #define HCI_BLE_REQ_PEER_SCA_CPL_EVT 0x1f
+// TODO(b/513494906): Update temporary assigned numbers
+#define HCI_BLE_CIS_UPDATE_EVT 0xf7
 
 /*Iso HDT subevents*/
 /* TODO(b/519140077): Temporary event code, check value of final spec from SIG */

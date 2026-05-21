@@ -28,6 +28,7 @@
 #include "hci/include/hci_layer.h"
 #include "osi/include/allocator.h"
 #include "stack/btm/btm_dev.h"
+#include "stack/btm/btm_iso_impl.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/btm_log_history.h"
@@ -3108,6 +3109,18 @@ TEST_F(IsoManagerTest, AddCigConfig) {
   IsoManager::GetInstance()->AddCigConfig(cig_id, cig_cfg_params);
 }
 
+TEST_F(IsoManagerTest, UpdateCigFromCentral) {
+  const uint8_t cig_id = 1;
+  const uint8_t role = 0x00;
+  const uint16_t conn_handle = 0;
+  const uint8_t config_id = 1;
+  const uint16_t update_offset = 0;
+  IsoManager::GetInstance()->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+  EXPECT_CALL(hcic_interface_, UpdateCig(cig_id, role, conn_handle, config_id, update_offset, _))
+          .Times(1);
+  IsoManager::GetInstance()->UpdateCigFromCentral(cig_id, config_id, update_offset);
+}
+
 TEST_F(IsoManagerTest, SetupIsoDataPathValid) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
@@ -4284,6 +4297,14 @@ TEST_F(IsoManagerDeathTestNoCleanup, HandleApiCallsWhenStopped) {
   IsoManager::GetInstance()->RemoveCig(volatile_test_cig_create_cmpl_evt_.cig_id);
   (void)IsoManager::GetInstance()->GetNumberOfActiveIso();
 
+  {
+    bluetooth::hci::iso_manager::cig_config_params cig_cfg_params = {};
+    IsoManager::GetInstance()->AddCigConfig(volatile_test_cig_create_cmpl_evt_.cig_id,
+                                            cig_cfg_params);
+    IsoManager::GetInstance()->UpdateCigFromCentral(volatile_test_cig_create_cmpl_evt_.cig_id, 1,
+                                                    0);
+  }
+
   IsoManager::GetInstance()->CreateBig(client_handle, volatile_test_big_params_evt_.big_handle,
                                        kDefaultBigParams);
   IsoManager::GetInstance()->TerminateBig(volatile_test_big_params_evt_.big_handle, 0x16);
@@ -4496,6 +4517,65 @@ TEST_F(IsoManagerTest, DeregisterAfterRemoveCig) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);
   ASSERT_EQ(evt.status, HCI_SUCCESS);
+}
+
+TEST_F(IsoManagerTest, CisUpdateEvent) {
+  const uint8_t cig_id = 1;
+  const uint16_t cis_handle = 0x0EFF;  // From kDefaultCigParamsEvt
+  const uint8_t config_id = 2;
+  const uint8_t status = HCI_SUCCESS;
+
+  IsoManager::GetInstance()->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+
+  // Establish CIS so we have a valid stream pointer
+  bluetooth::hci::iso_manager::cis_establish_params params;
+  params.conn_pairs.push_back({cis_handle, 1});
+  IsoManager::GetInstance()->EstablishCis(params);
+
+  // Expect the callback
+  EXPECT_CALL(*cig_callbacks_, OnCisEvent(bluetooth::hci::iso_manager::kIsoEventCisUpdateCmpl, _))
+          .WillOnce([&](uint8_t /* event */, void* data) {
+            auto* evt = static_cast<bluetooth::hci::iso_manager::cis_update_evt*>(data);
+            EXPECT_EQ(evt->status, status);
+            EXPECT_EQ(evt->cig_id, cig_id);
+            EXPECT_EQ(evt->cis_conn_hdl, cis_handle);
+            EXPECT_EQ(evt->config_id, config_id);
+            EXPECT_EQ(evt->state, bluetooth::hci::kIsoUpdateStateCompleted);
+            EXPECT_EQ(evt->max_sdu_c_to_p, 128);
+            EXPECT_EQ(evt->hdt_mic_length, 4);
+          });
+
+  // Construct the HCI event (using current length 45)
+  std::vector<uint8_t> buf(bluetooth::hci::iso_manager::kCisUpdateEvtLen);
+  uint8_t* p = buf.data();
+  UINT8_TO_STREAM(p, status);
+  UINT16_TO_STREAM(p, cis_handle);
+  UINT8_TO_STREAM(p, config_id);
+  UINT8_TO_STREAM(p, 1);                                         // tl_group_id
+  UINT8_TO_STREAM(p, bluetooth::hci::kIsoUpdateStateCompleted);  // state
+  UINT16_TO_STREAM(p, 100);                                      // seq_nb
+  UINT24_TO_STREAM(p, 0x1234);                                   // cig_sync_delay
+  UINT24_TO_STREAM(p, 0x5678);                                   // cis_sync_delay
+  UINT24_TO_STREAM(p, 10000);                                    // trans_lat_c_to_p
+  UINT24_TO_STREAM(p, 10000);                                    // trans_lat_p_to_c
+  UINT8_TO_STREAM(p, 1);                                         // phy_c_to_p
+  UINT8_TO_STREAM(p, 2);                                         // phy_p_to_c
+  UINT8_TO_STREAM(p, 1);                                         // nse
+  UINT8_TO_STREAM(p, 2);                                         // bn_c_to_p
+  UINT8_TO_STREAM(p, 2);                                         // bn_p_to_c
+  UINT8_TO_STREAM(p, 2);                                         // ft_c_to_p
+  UINT8_TO_STREAM(p, 2);                                         // ft_p_to_c
+  UINT16_TO_STREAM(p, 251);                                      // max_pdu_c_to_p
+  UINT16_TO_STREAM(p, 251);                                      // max_pdu_p_to_c
+  UINT16_TO_STREAM(p, 1000);                                     // iso_interval
+  UINT24_TO_STREAM(p, 2000);                                     // sub_interval
+  UINT16_TO_STREAM(p, 128);                                      // max_sdu_c_to_p
+  UINT16_TO_STREAM(p, 128);                                      // max_sdu_p_to_c
+  UINT16_TO_STREAM(p, 0x03);                                     // rates_c_to_p
+  UINT16_TO_STREAM(p, 0x03);                                     // rates_p_to_c
+  UINT8_TO_STREAM(p, 4);                                         // hdt_mic_length
+
+  IsoManager::GetInstance()->HandleHciEvent(HCI_BLE_CIS_UPDATE_EVT, buf.data(), buf.size());
 }
 
 class IncomingCisTest : public IsoManagerTest {

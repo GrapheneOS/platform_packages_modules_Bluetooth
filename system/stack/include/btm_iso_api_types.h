@@ -42,6 +42,14 @@ constexpr uint8_t kIsoCigPhy2M = 0x02;
 constexpr uint8_t kIsoCigPhyC = 0x04;
 constexpr uint8_t kIsoCigPhyHdt = 0x10;
 
+constexpr uint8_t kIsoUpdateStateCreated = 0x00;
+constexpr uint8_t kIsoUpdateStateInitiated = 0x01;
+constexpr uint8_t kIsoUpdateStateCompleted = 0x02;
+constexpr uint8_t kIsoUpdateStateRemoved = 0x03;
+
+constexpr uint8_t kIsoCigUpdateRoleCentral = 0x00;
+constexpr uint8_t kIsoCigUpdateRolePeripheral = 0x01;
+
 namespace iso_manager {
 
 // A handle to identify a registered ISO client.
@@ -74,11 +82,13 @@ constexpr uint8_t kIsoEventCisDisconnected = 0x02;
 constexpr uint8_t kIsoEventBisDataAvailable = 0x03;
 constexpr uint8_t kIsoEventCisRequest = 0x04;
 constexpr uint8_t kIsoEventCisRequestRejectStatus = 0x05;
+constexpr uint8_t kIsoEventCisUpdateCmpl = 0x06;
 
 constexpr uint8_t kIsoEventCigOnCreateCmpl = 0x00;
 constexpr uint8_t kIsoEventCigOnReconfigureCmpl = 0x01;
 constexpr uint8_t kIsoEventCigOnRemoveCmpl = 0x02;
 constexpr uint8_t kIsoEventCigOnAddConfigCmpl = 0x03;
+constexpr uint8_t kIsoEventCigOnUpdateCmpl = 0x04;
 
 enum class BigSourceEvent : uint8_t {
   kCreateCmpl = 0x00,
@@ -171,6 +181,36 @@ struct cis_establish_cmpl_evt {
   uint16_t tl_group_id;
   uint16_t encryption_enabled;
   uint16_t mic_length;
+};
+
+struct cis_update_evt {
+  uint8_t status;
+  uint8_t cig_id;
+  uint16_t cis_conn_hdl;
+  uint8_t config_id;
+  uint8_t tl_group_id;
+  uint8_t state;
+  uint16_t update_packet_sequence_number;
+  uint32_t cig_sync_delay;
+  uint32_t cis_sync_delay;
+  uint32_t trans_lat_c_to_p;
+  uint32_t trans_lat_p_to_c;
+  uint8_t phy_c_to_p;
+  uint8_t phy_p_to_c;
+  uint8_t nse;
+  uint8_t bn_c_to_p;
+  uint8_t bn_p_to_c;
+  uint8_t ft_c_to_p;
+  uint8_t ft_p_to_c;
+  uint16_t max_pdu_c_to_p;
+  uint16_t max_pdu_p_to_c;
+  uint16_t iso_interval;
+  uint32_t sub_itv;
+  uint16_t max_sdu_c_to_p;
+  uint16_t max_sdu_p_to_c;
+  uint16_t rates_c_to_p;
+  uint16_t rates_p_to_c;
+  uint8_t hdt_mic_length;
 };
 
 struct cis_request_evt {
@@ -285,6 +325,12 @@ struct bis_data_evt {
 };
 
 struct add_cig_config_cmpl_evt {
+  uint8_t status;
+  uint8_t cig_id;
+  uint8_t config_id;
+};
+
+struct cig_update_cmpl_evt {
   uint8_t status;
   uint8_t cig_id;
   uint8_t config_id;

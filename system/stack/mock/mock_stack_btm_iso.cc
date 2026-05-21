@@ -165,6 +165,13 @@ void IsoManager::AddCigConfig(
   pimpl_->AddCigConfig(cig_id, std::move(cig_cfg_params));
 }
 
+void IsoManager::UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset) {
+  if (!pimpl_) {
+    return;
+  }
+  pimpl_->UpdateCigFromCentral(cig_id, config_id, update_offset);
+}
+
 void IsoManager::HandleIsoData(void* p_msg) {
   if (!pimpl_) {
     return;

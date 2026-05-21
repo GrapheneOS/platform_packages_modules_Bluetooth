@@ -204,6 +204,12 @@ void IsoManager::AddCigConfig(uint8_t cig_id, struct cig_config_params cig_cfg_p
   }
 }
 
+void IsoManager::UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset) {
+  if (pimpl_->IsRunning()) {
+    pimpl_->iso_impl_->update_cig_from_central(cig_id, config_id, update_offset);
+  }
+}
+
 void IsoManager::HandleHciEvent(uint8_t sub_code, uint8_t* params, uint16_t length) {
   if (pimpl_->IsRunning()) {
     pimpl_->iso_impl_->on_iso_event(sub_code, params, length);

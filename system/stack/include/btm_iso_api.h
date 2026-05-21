@@ -150,6 +150,18 @@ public:
   virtual void AddCigConfig(uint8_t cig_id, struct iso_manager::cig_config_params cig_cfg_params);
 
   /**
+   * Initiates a parameter update for all CISes in a CIG.
+   *
+   * @param cig_id The id of the CIG to be updated.
+   * @param config_id The id of the target configuration to apply.
+   * @param update_offset Minimum offset, in units of 1.25 milliseconds,
+   * between the time when this command is received and the start time of the
+   * CIS event associated with the update instant
+   *
+   */
+  virtual void UpdateCigFromCentral(uint8_t cig_id, uint8_t config_id, uint16_t update_offset);
+
+  /**
    * Initiates creation of isochronous data path for connected isochronous
    * stream.
    *
