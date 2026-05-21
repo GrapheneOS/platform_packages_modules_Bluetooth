@@ -361,8 +361,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
                 .bd_addr{},
                 .hci_status{},
                 .psm{},
-                .l2cap_result =
-                        static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM),
+                .l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_PSM),
                 .l2cap_status{},
                 .remote_cid{},
                 .lcids{},
@@ -441,9 +440,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       num_of_channels = (p_pkt_end - p) / sizeof(uint16_t);
       if (num_of_channels > L2CAP_CREDIT_BASED_MAX_CIDS) {
         log::warn("L2CAP - invalid number of channels requested: {}", num_of_channels);
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, L2CAP_CREDIT_BASED_MAX_CIDS,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        l2cu_reject_credit_based_conn_req(p_lcb, id, L2CAP_CREDIT_BASED_MAX_CIDS,
+                                          tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         return;
       }
 
@@ -457,7 +455,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (p_rcb == NULL) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+                                          tL2CAP_LE_RESULT_CODE::NO_PSM);
         return;
       }
 
@@ -467,7 +465,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
           (*p_rcb->api.pL2CA_CreditBasedCollisionInd_Cb)(p_lcb->remote_bd_addr);
         }
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+                                          tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         return;
       }
 
@@ -476,16 +474,15 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (!p_rcb->api.pL2CA_CreditBasedConnectInd_Cb) {
         log::warn("L2CAP - rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
         l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
-                                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+                                          tL2CAP_LE_RESULT_CODE::NO_PSM);
         return;
       }
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
         log::error("reject conn request");
-        l2cu_reject_credit_based_conn_req(
-                p_lcb, id, num_of_channels,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        l2cu_reject_credit_based_conn_req(p_lcb, id, num_of_channels,
+                                          tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         return;
       }
 
@@ -497,8 +494,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         if (temp_p_ccb) {
           log::warn("L2CAP - rcvd conn req for duplicated cid: 0x{:04x}", rcid);
           p_lcb->pending_ecoc_connection_cids[i] = 0;
-          p_lcb->pending_l2cap_result = static_cast<tL2CAP_CONN>(
-                  tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED);
+          p_lcb->pending_l2cap_result =
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED);
         } else {
           /* Allocate a ccb for this.*/
           temp_p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
@@ -506,7 +503,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
             log::error("L2CAP - unable to allocate CCB");
             p_lcb->pending_ecoc_connection_cids[i] = 0;
             p_lcb->pending_l2cap_result =
-                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
             continue;
           }
 
@@ -571,8 +568,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       if (!p_ccb) {
         tL2C_CONN_INFO con_info{};
         log::verbose("Cannot find matching connection req");
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_SOURCE_CID);
         l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
         return;
       }
@@ -588,23 +584,17 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       /* When one of these result is sent back that means,
        * all the channels has been rejected
        */
-      if (con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM) ||
+      if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_PSM) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHORIZATION) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS) ||
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::UNACCEPTABLE_PARAMETERS) ||
           con_info.l2cap_result ==
-                  static_cast<tL2CAP_CONN>(
-                          tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS)) {
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS)) {
         log::error("L2CAP - not accepted. Status {}", con_info.l2cap_result);
         l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         return;
@@ -612,8 +602,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
         l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         return;
       }
@@ -625,9 +614,9 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         log::error("Incorrect response.expected num of channels = {} received num of channels = {}",
                    num_of_channels, p_lcb->pending_ecoc_conn_cnt);
         if (com_android_bluetooth_flags_reject_invalid_eatt_channels_in_response()) {
-            con_info.l2cap_result =
-              static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS);
-            l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
+          con_info.l2cap_result =
+                  static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS);
+          l2cble_handle_connect_rsp_neg(p_lcb, &con_info);
         }
         return;
       }
@@ -663,8 +652,8 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
             temp_p_ccb = l2cu_find_ccb_by_cid(p_lcb, cid);
 
             if (temp_p_ccb != nullptr) {
-              con_info.l2cap_result = static_cast<tL2CAP_CONN>(
-                      tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS);
+              con_info.l2cap_result =
+                      static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::UNACCEPTABLE_PARAMETERS);
               l2c_csm_execute(temp_p_ccb, L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG, &con_info);
             } else {
               log::error("L2CAP - cannot find CCB for cid: {}", cid);
@@ -825,20 +814,20 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       p_ccb = l2cu_find_ccb_by_remote_cid(p_lcb, rcid);
       if (p_ccb) {
         log::warn("L2CAP - rcvd conn req for duplicated cid: 0x{:04x}", rcid);
-        l2cu_reject_ble_coc_connection(
-                p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED);
+        l2cu_reject_ble_coc_connection(p_lcb, id,
+                                       tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED);
         break;
       }
 
       p_rcb = l2cu_find_ble_rcb_by_psm(con_info.psm);
       if (p_rcb == NULL) {
         log::warn("L2CAP - rcvd conn req for unknown PSM: 0x{:04x}", con_info.psm);
-        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_PSM);
         break;
       } else {
         if (!p_rcb->api.pL2CA_ConnectInd_Cb) {
           log::warn("L2CAP - rcvd conn req for outgoing-only connection PSM: {}", con_info.psm);
-          l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM);
+          l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_PSM);
           break;
         }
       }
@@ -847,14 +836,13 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
       p_ccb = l2cu_allocate_ccb(p_lcb, 0, con_info.psm == BT_PSM_EATT /* is_eatt */);
       if (p_ccb == NULL) {
         log::error("L2CAP - unable to allocate CCB");
-        l2cu_reject_ble_coc_connection(p_lcb, id,
-                                       tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+        l2cu_reject_ble_coc_connection(p_lcb, id, tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         break;
       }
 
       /* validate the parameters */
       if (!validate_l2cap_params(mtu, mps)) {
-        l2cu_reject_ble_connection(p_ccb, id, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+        l2cu_reject_ble_connection(p_ccb, id, tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
         break;
       }
 
@@ -914,8 +902,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
                 p_ccb->remote_cid, p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps,
                 p_ccb->peer_conn_cfg.credits, con_info.l2cap_result);
 
-        if (con_info.l2cap_result ==
-            static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK)) {
+        if (con_info.l2cap_result == static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::CONN_OK)) {
           if (validate_l2cap_params(p_ccb->peer_conn_cfg.mtu, p_ccb->peer_conn_cfg.mps)) {
             p_ccb->tx_mps = p_ccb->peer_conn_cfg.mps;
             p_ccb->ble_sdu = NULL;
@@ -924,8 +911,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
             p_ccb->peer_cfg.fcr.mode = L2CAP_FCR_LE_COC_MODE;
             l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP, &con_info);
           } else {
-            con_info.l2cap_result =
-                    static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES);
+            con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::NO_RESOURCES);
             l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
             break;
           }
@@ -935,8 +921,7 @@ void l2cble_process_sig_cmd(tL2C_LCB* p_lcb, uint8_t* p, uint16_t pkt_len) {
         }
       } else {
         log::verbose("I DO NOT remember the connection req");
-        con_info.l2cap_result =
-                static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID);
+        con_info.l2cap_result = static_cast<tL2CAP_CONN>(tL2CAP_LE_RESULT_CODE::INVALID_SOURCE_CID);
         l2c_csm_execute(p_ccb, L2CEVT_L2CAP_CONNECT_RSP_NEG, &con_info);
       }
     } break;
@@ -1430,7 +1415,7 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
 
   if (!p_callback) {
     log::error("No callback function");
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   p_lcb = l2cu_find_lcb_by_bd_addr(bd_addr, BT_TRANSPORT_LE);
@@ -1438,14 +1423,14 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
   if (!p_lcb) {
     log::error("Security check for unknown device");
     p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_UNKNOWN_ADDR);
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   tL2CAP_SEC_DATA* p_buf = (tL2CAP_SEC_DATA*)osi_malloc((uint16_t)sizeof(tL2CAP_SEC_DATA));
   if (!p_buf) {
     log::error("No resources for connection");
     p_callback(bd_addr, BT_TRANSPORT_LE, p_ref_data, tBTM_STATUS::BTM_NO_RESOURCES);
-    return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES;
+    return tL2CAP_LE_RESULT_CODE::NO_RESOURCES;
   }
 
   p_buf->psm = psm;
@@ -1458,20 +1443,20 @@ tL2CAP_LE_RESULT_CODE l2ble_sec_access_req(const RawAddress& bd_addr, uint16_t p
 
   switch (result) {
     case tBTM_STATUS::BTM_SUCCESS:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK;
+      return tL2CAP_LE_RESULT_CODE::CONN_OK;
     case tBTM_STATUS::BTM_ILLEGAL_VALUE:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM;
+      return tL2CAP_LE_RESULT_CODE::NO_PSM;
     case tBTM_STATUS::BTM_NOT_AUTHENTICATED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION;
     case tBTM_STATUS::BTM_NOT_ENCRYPTED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP;
     case tBTM_STATUS::BTM_NOT_AUTHORIZED:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHORIZATION;
     case tBTM_STATUS::BTM_INSUFFICIENT_ENCRYPT_KEY_SIZE:
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE;
+      return tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP_KEY_SIZE;
     default:
       log::error("unexpected return value: {}", btm_status_text(result));
-      return tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS;
+      return tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS;
   }
 }
 

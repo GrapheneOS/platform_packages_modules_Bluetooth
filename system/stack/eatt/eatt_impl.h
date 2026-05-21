@@ -169,8 +169,7 @@ struct eatt_impl {
     };
 
     if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(
-                bda, identifier, lcids, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK,
-                &local_coc_cfg)) {
+                bda, identifier, lcids, tL2CAP_LE_RESULT_CODE::CONN_OK, &local_coc_cfg)) {
       log::warn("Unable to respond L2CAP le_coc credit indication peer:{}", bda);
       return false;
     }
@@ -267,8 +266,8 @@ struct eatt_impl {
         std::vector<uint16_t> empty;
         log::error("Insufficient key size ({}<{}) for device {}", key_size, min_key_size, bda);
         if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(
-                    bda, identifier, empty,
-                    tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE, nullptr)) {
+                    bda, identifier, empty, tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP_KEY_SIZE,
+                    nullptr)) {
           log::warn("Unable to respond L2CAP le_coc credit indication peer:{}", bda);
         }
         return;
@@ -307,10 +306,9 @@ struct eatt_impl {
         !get_security_client_interface().BTM_IsEncrypted(bda, BT_TRANSPORT_LE)) {
       /* If Link is not encrypted, we shall not accept EATT channel creation. */
       std::vector<uint16_t> empty;
-      tL2CAP_LE_RESULT_CODE result =
-              tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION;
+      tL2CAP_LE_RESULT_CODE result = tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION;
       if (get_security_client_interface().BTM_IsBonded(bda, BT_TRANSPORT_LE)) {
-        result = tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP;
+        result = tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP;
       }
       log::error("ACL to device {} is unencrypted.", bda);
       if (!stack::l2cap::get_interface().L2CA_ConnectCreditBasedRsp(bda, identifier, empty, result,
@@ -386,7 +384,7 @@ struct eatt_impl {
       return;
     }
 
-    if (result != tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK) {
+    if (result != tL2CAP_LE_RESULT_CODE::CONN_OK) {
       log::error("Could not connect CoC result: 0x{:x}", result);
       remove_channel_by_cid(eatt_dev, lcid);
 

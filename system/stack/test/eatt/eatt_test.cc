@@ -106,9 +106,8 @@ protected:
       ASSERT_TRUE(channel->state_ == EattChannelState::EATT_CHANNEL_PENDING);
 
       if (i < num_of_accepted_connections) {
-        l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(
-                test_address, cid, EATT_MIN_MTU_MPS,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK);
+        l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, cid, EATT_MIN_MTU_MPS,
+                                                       tL2CAP_LE_RESULT_CODE::CONN_OK);
         connected_cids_.push_back(cid);
 
         ASSERT_TRUE(channel->state_ == EattChannelState::EATT_CHANNEL_OPENED);
@@ -152,7 +151,7 @@ protected:
     // Let the remote connect while we are trying to connect
     EXPECT_CALL(mock_stack_l2cap_interface_,
                 L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
-                                           tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK, _))
+                                           tL2CAP_LE_RESULT_CODE::CONN_OK, _))
             .WillOnce(Return(true));
     l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
                                                    EATT_MIN_MTU_MPS, 1);
@@ -170,9 +169,8 @@ protected:
       ASSERT_TRUE(channel->state_ == EattChannelState::EATT_CHANNEL_PENDING);
 
       if (i < num_of_accepted_connections) {
-        l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(
-                test_address, cid, EATT_MIN_MTU_MPS,
-                tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK);
+        l2cap_app_info_.pL2CA_CreditBasedConnectCfm_Cb(test_address, cid, EATT_MIN_MTU_MPS,
+                                                       tL2CAP_LE_RESULT_CODE::CONN_OK);
         connected_cids_.push_back(cid);
 
         ASSERT_TRUE(channel->state_ == EattChannelState::EATT_CHANNEL_OPENED);
@@ -282,7 +280,7 @@ TEST_F(EattTest, IncomingEattConnectionByUnknownDevice) {
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(true));
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
-                                         tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK, _))
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
           .WillOnce(Return(true));
 
   l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
@@ -309,7 +307,7 @@ TEST_F(EattTest, IncomingEattConnectionByKnownDevice) {
 
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
-                                         tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK, _))
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
           .WillOnce(Return(true));
 
   l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
@@ -337,10 +335,9 @@ TEST_F(EattTest, IncomingEattConnectionByKnownDeviceEncryptionOff) {
   eatt_instance_->Connect(test_address);
   std::vector<uint16_t> incoming_cids{71, 72, 73, 74, 75};
 
-  EXPECT_CALL(
-          mock_stack_l2cap_interface_,
-          L2CA_ConnectCreditBasedRsp(test_address, 1, _,
-                                     tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP, _))
+  EXPECT_CALL(mock_stack_l2cap_interface_,
+              L2CA_ConnectCreditBasedRsp(test_address, 1, _,
+                                         tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP, _))
           .WillOnce(Return(true));
 
   l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
@@ -355,9 +352,8 @@ TEST_F(EattTest, IncomingEattConnectionByUnknownDeviceEncryptionOff) {
   ON_CALL(mock_btm_security_, BTM_IsEncrypted(_, _)).WillByDefault(Return(false));
   ON_CALL(mock_btm_security_, BTM_IsBonded(_, _)).WillByDefault(Return(false));
   EXPECT_CALL(mock_stack_l2cap_interface_,
-              L2CA_ConnectCreditBasedRsp(
-                      test_address, 1, _,
-                      tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION, _))
+              L2CA_ConnectCreditBasedRsp(test_address, 1, _,
+                                         tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION, _))
           .WillOnce(Return(true));
 
   l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,
@@ -373,7 +369,7 @@ TEST_F(EattTest, ReconnectInitiatedByRemoteSucceed) {
 
   EXPECT_CALL(mock_stack_l2cap_interface_,
               L2CA_ConnectCreditBasedRsp(test_address, 1, incoming_cids,
-                                         tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK, _))
+                                         tL2CAP_LE_RESULT_CODE::CONN_OK, _))
           .WillOnce(Return(true));
 
   l2cap_app_info_.pL2CA_CreditBasedConnectInd_Cb(test_address, incoming_cids, BT_PSM_EATT,

@@ -3291,7 +3291,7 @@ void l2cu_send_peer_credit_based_conn_res(tL2C_CCB* p_ccb, std::vector<uint16_t>
   UINT16_TO_STREAM(p, p_ccb->local_conn_cfg.mps);     /* MPS */
   UINT16_TO_STREAM(p, p_ccb->local_conn_cfg.credits); /* initial credit */
 
-  if (result == tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK) {
+  if (result == tL2CAP_LE_RESULT_CODE::CONN_OK) {
     /* In case of success, we need to check if stack
      * did not have previous result stored e.g. when there was no
      * resources for allocation all the requrested channels,

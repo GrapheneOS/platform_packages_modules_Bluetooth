@@ -402,24 +402,24 @@ static void l2c_csm_closed(tL2C_CCB* p_ccb, tL2CEVT event, void* p_data) {
                 p_ccb->p_lcb->remote_bd_addr, p_ccb->p_rcb->psm, false, &l2c_link_sec_comp, p_ccb);
 
         switch (result) {
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHORIZATION:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_UNACCEPTABLE_PARAMETERS:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_PARAMETERS:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP_KEY_SIZE:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_ENCRYP:
+          case tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHORIZATION:
+          case tL2CAP_LE_RESULT_CODE::UNACCEPTABLE_PARAMETERS:
+          case tL2CAP_LE_RESULT_CODE::INVALID_PARAMETERS:
+          case tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION:
+          case tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP_KEY_SIZE:
+          case tL2CAP_LE_RESULT_CODE::INSUFFICIENT_ENCRYP:
             l2cu_reject_ble_connection(p_ccb, p_ccb->remote_id, result);
             l2cu_release_ccb(p_ccb);
             break;
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_PSM:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_NO_RESOURCES:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INVALID_SOURCE_CID:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_SOURCE_CID_ALREADY_ALLOCATED:
+          case tL2CAP_LE_RESULT_CODE::CONN_OK:
+          case tL2CAP_LE_RESULT_CODE::NO_PSM:
+          case tL2CAP_LE_RESULT_CODE::NO_RESOURCES:
+          case tL2CAP_LE_RESULT_CODE::INVALID_SOURCE_CID:
+          case tL2CAP_LE_RESULT_CODE::SOURCE_CID_ALREADY_ALLOCATED:
             break;
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_PENDING:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_PENDING_AUTHENTICATION:
-          case tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_PENDING_AUTHORIZATION:
+          case tL2CAP_LE_RESULT_CODE::CONN_PENDING:
+          case tL2CAP_LE_RESULT_CODE::CONN_PENDING_AUTHENTICATION:
+          case tL2CAP_LE_RESULT_CODE::CONN_PENDING_AUTHORIZATION:
             log::warn("Received unexpected connection request return code:{}",
                       l2cap_le_result_code_text(result));
             break;
@@ -677,9 +677,8 @@ static void l2c_csm_term_w4_sec_comp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_dat
                            l2c_ccb_timer_timeout, p_ccb);
       } else {
         if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
-          l2cu_reject_ble_connection(
-                  p_ccb, p_ccb->remote_id,
-                  tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_INSUFFICIENT_AUTHENTICATION);
+          l2cu_reject_ble_connection(p_ccb, p_ccb->remote_id,
+                                     tL2CAP_LE_RESULT_CODE::INSUFFICIENT_AUTHENTICATION);
         } else {
           l2cu_send_peer_connect_rsp(p_ccb, tL2CAP_CONN::SECURITY_BLOCK, 0);
         }
@@ -800,7 +799,7 @@ static void l2c_csm_w4_l2cap_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p
                    tL2CAP_CONN::OK);
 
       (*credit_based_connect_cfm)(p_lcb->remote_bd_addr, p_ccb->local_cid, p_ci->peer_mtu,
-                                  tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK);
+                                  tL2CAP_LE_RESULT_CODE::CONN_OK);
       break;
 
     case L2CEVT_L2CAP_CREDIT_BASED_CONNECT_RSP_NEG:
@@ -961,7 +960,7 @@ static void l2c_csm_w4_l2ca_connect_rsp(tL2C_CCB* p_ccb, tL2CEVT event, void* p_
       if (p_ccb->p_lcb->transport == BT_TRANSPORT_LE) {
         /* Result should be OK or Reject */
         if ((!p_ci) || (p_ci->l2cap_result == tL2CAP_CONN::OK)) {
-          l2cble_credit_based_conn_res(p_ccb, tL2CAP_LE_RESULT_CODE::L2CAP_LE_RESULT_CONN_OK);
+          l2cble_credit_based_conn_res(p_ccb, tL2CAP_LE_RESULT_CODE::CONN_OK);
           p_ccb->chnl_state = CST_OPEN;
           alarm_cancel(p_ccb->l2c_ccb_timer);
         } else {
