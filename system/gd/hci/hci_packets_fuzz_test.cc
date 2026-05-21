@@ -130,7 +130,10 @@ void RunHciPacketFuzzTest(const uint8_t* data, size_t size) {
   if (data == nullptr) {
     return;
   }
+  // Cap size to 255 so that payload_bytes (size - header_size) never exceeds 255,
+  // ensuring generated packets pass the PDL asserts (e.g. ASSERT(payload_bytes < 256)).
+  size_t capped_size = std::min(size, static_cast<size_t>(255));
   for (auto test_function : bluetooth::hci::hci_packet_fuzz_tests) {
-    test_function(data, size);
+    test_function(data, capped_size);
   }
 }
