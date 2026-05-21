@@ -1030,6 +1030,15 @@ public class GattService extends ProfileService {
         }
         final var clientIf = clientApp.getId();
         Log.v(TAG, "writeCharacteristic(" + device + ")");
+        if (Flags.fixGattSignedWrite()) {
+            // Native layer does not accept WRITE_TYPE_SIGNED, map to WRITE_TYPE_NO_RESPONSE
+            if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_SIGNED) {
+                if (authReq == 0) {
+                    authReq = 1; // BluetoothGatt.AUTHENTICATION_NO_MITM
+                }
+                writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE;
+            }
+        }
         if (mReliableQueue.contains(device)) {
             writeType = 3; // Prepared write
         }

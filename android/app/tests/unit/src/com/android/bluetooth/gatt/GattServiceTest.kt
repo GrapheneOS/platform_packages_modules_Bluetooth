@@ -20,6 +20,7 @@ import android.app.ActivityManager
 import android.app.compat.CompatChanges
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.IBluetoothGattCallback
@@ -586,6 +587,64 @@ class GattServiceTest(flags: FlagsWrapper) {
             service.writeCharacteristic(gattCallback, device, handle, writeType, authReq, value)
         assertThat(writeCharacteristicResult)
             .isEqualTo(BluetoothStatusCodes.ERROR_DEVICE_NOT_CONNECTED)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FIX_GATT_SIGNED_WRITE)
+    fun clientWriteCharacteristic_Signed() {
+        val handle = 2
+        val writeType = BluetoothGattCharacteristic.WRITE_TYPE_SIGNED
+        val authReq = 0
+        val value = byteArrayOf(5, 6)
+
+        // Simulate connection to add permit
+        service.onConnectedFromNative(
+            CLIENT_IF,
+            CLIENT_CONN_ID,
+            BluetoothDevice.TRANSPORT_LE,
+            BluetoothGatt.GATT_SUCCESS,
+            device,
+        )
+
+        service.writeCharacteristic(gattCallback, device, handle, writeType, authReq, value)
+
+        // Verify that native layer receives WRITE_TYPE_NO_RESPONSE and AUTHENTICATION_NO_MITM (1)
+        verify(nativeInterface)
+            .gattClientWriteCharacteristic(
+                CLIENT_CONN_ID,
+                handle,
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
+                1,
+                value,
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FIX_GATT_SIGNED_WRITE)
+    fun clientWriteCharacteristic_Signed_WithAuthReq() {
+        val handle = 2
+        val writeType = BluetoothGattCharacteristic.WRITE_TYPE_SIGNED
+        val authReq = 2
+        val value = byteArrayOf(5, 6)
+
+        service.onConnectedFromNative(
+            CLIENT_IF,
+            CLIENT_CONN_ID,
+            BluetoothDevice.TRANSPORT_LE,
+            BluetoothGatt.GATT_SUCCESS,
+            device,
+        )
+
+        service.writeCharacteristic(gattCallback, device, handle, writeType, authReq, value)
+
+        verify(nativeInterface)
+            .gattClientWriteCharacteristic(
+                CLIENT_CONN_ID,
+                handle,
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
+                authReq,
+                value,
+            )
     }
 
     @Test
