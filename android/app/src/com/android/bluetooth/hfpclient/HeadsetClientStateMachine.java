@@ -1675,6 +1675,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         for (Integer idx : callAddedIds) {
             HfpClientCall c = mCallsUpdate.get(idx);
             c.setParent(null);
+            c.setAudioRoute(audioStateToRoute(mAudioState));
             mCalls.put(idx, c);
             onCallAdded(c);
         }
@@ -1694,6 +1695,7 @@ public class HeadsetClientStateMachine extends StateMachine {
                 HfpClientCall c = mCalls.get(idx);
                 mConference.addCall(c);
             }
+            mConference.setAudioRoute(audioStateToRoute(mAudioState));
             onConferenceAdded(mConference);
             for (Integer idx : addedConferencedCalls) {
                 HfpClientCall c = mCalls.get(idx);
@@ -1922,6 +1924,7 @@ public class HeadsetClientStateMachine extends StateMachine {
         debug("requestPlaceCall(call=" + call + ")");
 
         mCalls.put(HF_ORIGINATED_CALL_ID, call);
+        call.setAudioRoute(audioStateToRoute(mAudioState));
         onCallAdded(call);
 
         if (mNativeInterface.dial(mDevice, call.getUri())) {
@@ -2507,7 +2510,18 @@ public class HeadsetClientStateMachine extends StateMachine {
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
         mService.sendBroadcast(intent, BLUETOOTH_CONNECT, Util.getTempBroadcastBundle());
 
-        HfpClientConnectionService.onAudioStateChanged(mDevice, newState, prevState);
+        // Update calls and conference with the new audio state. "Connected" means the audio is
+        // pulled local to us. Otherwise, the audio is non-existent or on the remote side.
+        Call.AudioRoute route = audioStateToRoute(newState);
+        for (HfpClientCall call : mCalls.values()) {
+            call.setAudioRoute(route);
+            HfpClientConnectionService.onCallChanged(mDevice, call);
+        }
+
+        if (mConference != null) {
+            mConference.setAudioRoute(route);
+            HfpClientConnectionService.onConferenceCallChanged(mDevice, mConference);
+        }
     }
 
     static int getConnectionStateFromAudioState(int audioState) {
@@ -2766,6 +2780,12 @@ public class HeadsetClientStateMachine extends StateMachine {
                 .append(", obj=")
                 .append(msg.obj);
         return builder.toString();
+    }
+
+    private static Call.AudioRoute audioStateToRoute(int audioState) {
+        return audioState == BluetoothHeadsetClient.STATE_AUDIO_CONNECTED
+                ? Call.AudioRoute.LOCAL
+                : Call.AudioRoute.REMOTE;
     }
 
     static String featureToString(int feature) {

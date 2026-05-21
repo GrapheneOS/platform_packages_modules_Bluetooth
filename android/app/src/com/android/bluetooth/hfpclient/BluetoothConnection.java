@@ -35,15 +35,27 @@ import java.util.UUID;
 class BluetoothConnection extends Connection {
     private static final String TAG = BluetoothConnection.class.getSimpleName();
 
-    private static final String EVENT_SCO_CONNECT = "com.android.bluetooth.hfpclient.SCO_CONNECT";
-    private static final String EVENT_SCO_DISCONNECT =
+    // Audio route control is not directly hooked into Telecom or Audio for sink-side calling
+    // protocols. We instead leverage custom actions and call events to drive audio routing. Call
+    // extras contain an int with KEY_AUDIO_STATE which has the current audio route state. The
+    // EVENT_CONNECT_AUDIO and EVENT_DISCONNECT_AUDIO can be sent by InCallServices to request that
+    // audio be pulled local to this device, or sent back to the remote device for private mode.
+    // The AUDIO_STATE_LOCAL and AUDIO_STATE_REMOTE state integers below are 0 and 2 because they
+    // used to be modeled off of connection states, 0 (DISCONNECTED) and 2 (CONNECTED) when this
+    // was HFP Hands-Free and SCO based only.
+    public static final String KEY_AUDIO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
+    public static final String EVENT_CONNECT_AUDIO = "com.android.bluetooth.hfpclient.SCO_CONNECT";
+    public static final String EVENT_DISCONNECT_AUDIO =
             "com.android.bluetooth.hfpclient.SCO_DISCONNECT";
+    public static final int AUDIO_STATE_REMOTE = 0;
+    public static final int AUDIO_STATE_LOCAL = 2;
 
     private final BluetoothDevice mDevice;
     private final HfpClientConnectionService mConnServ;
     private DirectCall mCurrentCall;
 
     private Call.State mPreviousCallState = Call.State.UNKNOWN;
+    private final Bundle mAudioState = new Bundle();
     private boolean mClosed;
     private boolean mClosing = false;
     private boolean mLocalDisconnect;
@@ -85,6 +97,13 @@ class BluetoothConnection extends Connection {
                 && getState() != Connection.STATE_DISCONNECTED;
     }
 
+    void setAudioState(Call.AudioRoute route) {
+        int audioState = (route == Call.AudioRoute.LOCAL ? AUDIO_STATE_LOCAL : AUDIO_STATE_REMOTE);
+        debug("setAudioState(audioState=" + audioState + ")");
+        mAudioState.putInt(KEY_AUDIO_STATE, audioState);
+        setExtras(mAudioState);
+    }
+
     void updateCall(DirectCall call) {
         if (call == null) {
             error("Updating call to a null value.");
@@ -95,6 +114,7 @@ class BluetoothConnection extends Connection {
 
     void handleCallChanged() {
         Call.State state = mCurrentCall.getState();
+        Call.AudioRoute route = mCurrentCall.getAudioRoute();
 
         debug("Got call state change to " + state);
         switch (state) {
@@ -126,6 +146,8 @@ class BluetoothConnection extends Connection {
                         | (getState() == STATE_ACTIVE || getState() == STATE_HOLDING
                                 ? CAPABILITY_HOLD
                                 : 0));
+
+        setAudioState(route);
 
         mPreviousCallState = state;
     }
@@ -220,8 +242,8 @@ class BluetoothConnection extends Connection {
             return;
         }
         switch (event) {
-            case EVENT_SCO_CONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.LOCAL);
-            case EVENT_SCO_DISCONNECT -> mCurrentCall.requestAudioRoute(Call.AudioRoute.REMOTE);
+            case EVENT_CONNECT_AUDIO -> mCurrentCall.requestAudioRoute(Call.AudioRoute.LOCAL);
+            case EVENT_DISCONNECT_AUDIO -> mCurrentCall.requestAudioRoute(Call.AudioRoute.REMOTE);
             default -> {} // Nothing to do
         }
     }

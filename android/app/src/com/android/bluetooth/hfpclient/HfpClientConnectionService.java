@@ -310,43 +310,6 @@ public class HfpClientConnectionService extends ConnectionService {
         callingDevice.onConferenceCallChanged(call);
     }
 
-    /** Send a device audio state changed event to this service */
-    public static void onAudioStateChanged(BluetoothDevice device, int newState, int oldState) {
-        HfpClientConnectionService service = getInstance();
-        if (service == null) {
-            Log.w(
-                    TAG,
-                    "onAudioStateChanged("
-                            + ("device=" + device)
-                            + (", oldState=" + oldState)
-                            + (", newState=" + newState)
-                            + "): Service not available");
-            return;
-        }
-
-        BluetoothCallingDevice callingDevice = service.getCallingDevice(device);
-        if (callingDevice == null) {
-            Log.w(
-                    TAG,
-                    "onAudioStateChanged("
-                            + ("device=" + device)
-                            + (", oldState=" + oldState)
-                            + (", newState=" + newState)
-                            + "): Device doesn't exist");
-            return;
-        }
-
-        Log.d(
-                TAG,
-                "onAudioStateChanged("
-                        + ("device=" + device)
-                        + (", oldState=" + oldState)
-                        + (", newState=" + newState)
-                        + ")");
-
-        callingDevice.onAudioStateChange(newState, oldState);
-    }
-
     // -------------------------------------------------------------------------------------------//
     // TELECOM CONNECTION SERVICE FUNCTIONS                                                       //
     // -------------------------------------------------------------------------------------------//

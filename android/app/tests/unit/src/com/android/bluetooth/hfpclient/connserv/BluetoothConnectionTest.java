@@ -60,9 +60,6 @@ public class BluetoothConnectionTest {
     @Mock private DirectCall mCall2;
     @Mock private HfpClientConnectionService mHfpClientConnectionService;
 
-    private static final String EVENT_SCO_CONNECT = "com.android.bluetooth.hfpclient.SCO_CONNECT";
-    private static final String EVENT_SCO_DISCONNECT =
-            "com.android.bluetooth.hfpclient.SCO_DISCONNECT";
     private static final String TEST_NUMBER = "000-111-2222";
     private static final String TEST_NUMBER_2 = "444-555-6666";
 
@@ -80,6 +77,7 @@ public class BluetoothConnectionTest {
         doReturn(TEST_NUMBER).when(mCall).getUri();
         doReturn(null).when(mCall).getParent();
         doReturn(true).when(mCall).supportsFeature(Call.Feature.IN_BAND_RING);
+        doReturn(Call.AudioRoute.NONE).when(mCall).getAudioRoute();
 
         UUID uuid2 = UUID.randomUUID();
         doReturn(mDevice).when(mCall2).getDevice();
@@ -89,6 +87,7 @@ public class BluetoothConnectionTest {
         doReturn(TEST_NUMBER_2).when(mCall2).getUri();
         doReturn(null).when(mCall2).getParent();
         doReturn(true).when(mCall2).supportsFeature(Call.Feature.IN_BAND_RING);
+        doReturn(Call.AudioRoute.NONE).when(mCall2).getAudioRoute();
     }
 
     @Test
@@ -112,6 +111,7 @@ public class BluetoothConnectionTest {
                                 | Connection.CAPABILITY_SEPARATE_FROM_CONFERENCE
                                 | Connection.CAPABILITY_DISCONNECT_FROM_CONFERENCE
                                 | Connection.CAPABILITY_HOLD);
+        assertAudioRoute(Call.AudioRoute.NONE);
     }
 
     /*
@@ -176,6 +176,30 @@ public class BluetoothConnectionTest {
         mBluetoothConnection.updateCall(update);
 
         assertThat(mBluetoothConnection.getCall()).isEqualTo(update);
+    }
+
+    @Test
+    public void handleCallChanged_audioRouteToLocal() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
+        assertAudioRoute(Call.AudioRoute.NONE);
+
+        doReturn(Call.AudioRoute.LOCAL).when(mCall).getAudioRoute();
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertAudioRoute(Call.AudioRoute.LOCAL);
+    }
+
+    @Test
+    public void handleCallChanged_audioRouteToRemote() {
+        mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
+        assertAudioRoute(Call.AudioRoute.NONE);
+
+        doReturn(Call.AudioRoute.REMOTE).when(mCall).getAudioRoute();
+        mBluetoothConnection.updateCall(mCall);
+        mBluetoothConnection.handleCallChanged();
+
+        assertAudioRoute(Call.AudioRoute.REMOTE);
     }
 
     @Test
@@ -407,7 +431,8 @@ public class BluetoothConnectionTest {
     @Test
     public void onCallEvent_scoConnect() {
         mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-        mBluetoothConnection.onCallEvent(EVENT_SCO_CONNECT, /* extras= */ null);
+        mBluetoothConnection.onCallEvent(
+                BluetoothConnection.EVENT_CONNECT_AUDIO, /* extras= */ null);
 
         verify(mCall).requestAudioRoute(Call.AudioRoute.LOCAL);
     }
@@ -415,7 +440,8 @@ public class BluetoothConnectionTest {
     @Test
     public void onCallEvent_scoDisconnect() {
         mBluetoothConnection = new BluetoothConnection(mDevice, mCall, mHfpClientConnectionService);
-        mBluetoothConnection.onCallEvent(EVENT_SCO_DISCONNECT, /* extras= */ null);
+        mBluetoothConnection.onCallEvent(
+                BluetoothConnection.EVENT_DISCONNECT_AUDIO, /* extras= */ null);
 
         verify(mCall).requestAudioRoute(Call.AudioRoute.REMOTE);
     }
@@ -427,5 +453,16 @@ public class BluetoothConnectionTest {
 
         verify(mCall, never()).requestAudioRoute(Call.AudioRoute.LOCAL);
         verify(mCall, never()).requestAudioRoute(Call.AudioRoute.REMOTE);
+    }
+
+    private void assertAudioRoute(Call.AudioRoute expectedRoute) {
+        assertThat(mBluetoothConnection.getCall().getAudioRoute()).isEqualTo(expectedRoute);
+        assertThat(mBluetoothConnection.getExtras()).isNotNull();
+        int expectedState =
+                (expectedRoute == Call.AudioRoute.LOCAL
+                        ? BluetoothConnection.AUDIO_STATE_LOCAL
+                        : BluetoothConnection.AUDIO_STATE_REMOTE);
+        assertThat(mBluetoothConnection.getExtras().getInt(BluetoothConnection.KEY_AUDIO_STATE))
+                .isEqualTo(expectedState);
     }
 }

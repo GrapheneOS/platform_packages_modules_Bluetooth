@@ -88,8 +88,4 @@ public class HeadsetClientServiceInterface {
                 hC -> Collections.unmodifiableList(hC.getCurrentConferenceCalls(device)),
                 Collections.emptyList());
     }
-
-    public int getAudioState(BluetoothDevice device) {
-        return withHeadsetClient(hC -> hC.getAudioState(device), -1);
-    }
 }

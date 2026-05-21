@@ -72,6 +72,8 @@ import java.util.Optional;
 public class HfpClientConnectionServiceTest {
     @Rule public final StaticMockitoRule mMockitoRule = new StaticMockitoRule(AdapterService.class);
 
+    private static final String KEY_AUDIO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
+
     @Mock private AdapterService mAdapterService;
     @Mock private HeadsetClientService mHeadsetClientService;
     @Mock private HeadsetClientStateMachine mStateMachine;
@@ -375,11 +377,18 @@ public class HfpClientConnectionServiceTest {
         assertThat(connection).isNotNull();
         assertThat(connection.getCall()).isNotNull();
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.INCOMING);
+        assertThat(connection.getCall().getAudioRoute()).isEqualTo(Call.AudioRoute.NONE);
+        assertThat(connection.getExtras()).isNotNull();
+        assertThat(connection.getExtras().getInt(KEY_AUDIO_STATE)).isEqualTo(0);
 
         // Update the call
         call.setState(Call.State.ACTIVE);
+        call.setAudioRoute(Call.AudioRoute.LOCAL);
         HfpClientConnectionService.onCallChanged(mDevice, call);
         assertThat(connection.getCall().getState()).isEqualTo(Call.State.ACTIVE);
+        assertThat(connection.getCall().getAudioRoute()).isEqualTo(Call.AudioRoute.LOCAL);
+        assertThat(connection.getExtras()).isNotNull();
+        assertThat(connection.getExtras().getInt(KEY_AUDIO_STATE)).isEqualTo(2);
     }
 
     @Test
@@ -498,22 +507,6 @@ public class HfpClientConnectionServiceTest {
         HfpClientConnectionService.onConferenceCallChanged(mDevice, conference);
 
         verify(mockCallingDevice).onConferenceCallChanged(conference);
-    }
-
-    @Test
-    public void audioStateChanged_scoStateChanged() throws Exception {
-        createService();
-        setupDeviceConnection(mDevice);
-        HfpClientConnectionService.onAudioStateChanged(
-                mDevice,
-                HeadsetClientHalConstants.AUDIO_STATE_CONNECTED,
-                HeadsetClientHalConstants.AUDIO_STATE_CONNECTING);
-        BluetoothCallingDevice callingDevice =
-                mHfpClientConnectionService.getCallingDevice(mDevice);
-        assertThat(callingDevice).isNotNull();
-        assertThat(callingDevice.getDevice()).isEqualTo(mDevice);
-        assertThat(callingDevice.getAudioState())
-                .isEqualTo(HeadsetClientHalConstants.AUDIO_STATE_CONNECTED);
     }
 
     @Test

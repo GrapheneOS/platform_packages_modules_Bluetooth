@@ -18,8 +18,6 @@ package com.android.bluetooth.hfpclient;
 
 import static com.android.bluetooth.TestUtils.getTestDevice;
 import static com.android.bluetooth.TestUtils.mockGetSystemService;
-import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_CONNECTED;
-import static com.android.bluetooth.hfpclient.HeadsetClientHalConstants.AUDIO_STATE_DISCONNECTED;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -80,7 +78,6 @@ public class BluetoothCallingDeviceTest {
     private static final String TEST_NUMBER = "000-111-2222";
     private static final String TEST_NUMBER_2 = "111-222-3333";
     private static final String TEST_NUMBER_3 = "222-333-4444";
-    private static final String KEY_SCO_STATE = "com.android.bluetooth.hfpclient.SCO_STATE";
     private static final String TEST_PACKAGE = "test";
 
     private final BluetoothDevice mDevice = getTestDevice(54);
@@ -112,14 +109,14 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testConstructor_noExistingCalls_phoneAccountCreatedAudioRouteSet() {
-        initialize(AUDIO_STATE_CONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
     }
 
     @Test
     public void testConstructor_existingDirectCalls_phoneAccountCreatedAudioRouteSet() {
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         DirectCall call2 = createCall(1, Call.State.HELD, TEST_NUMBER_2, null);
-        initialize(AUDIO_STATE_CONNECTED, List.of(call1, call2), Collections.emptyList());
+        initialize(List.of(call1, call2), Collections.emptyList());
     }
 
     @Test
@@ -129,7 +126,7 @@ public class BluetoothCallingDeviceTest {
         ConferenceCall conference = new TestConferenceCall(mDevice, -2);
         conference.addCall(call1);
         conference.addCall(call2);
-        initialize(AUDIO_STATE_CONNECTED, List.of(call1, call2), List.of(conference));
+        initialize(List.of(call1, call2), List.of(conference));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -138,7 +135,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testCleanup_noCallsOrConference_unregistersAccount() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         mBluetoothCallingDevice.cleanup();
 
@@ -151,7 +148,7 @@ public class BluetoothCallingDeviceTest {
     public void testCleanup_withActiveCalls_disconnectsCallsAndUnregistersAccount() {
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         DirectCall call2 = createCall(1, Call.State.HELD, TEST_NUMBER_2, null);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), Collections.emptyList());
+        initialize(List.of(call1, call2), Collections.emptyList());
 
         mBluetoothCallingDevice.cleanup();
 
@@ -167,7 +164,7 @@ public class BluetoothCallingDeviceTest {
         ConferenceCall conference = new TestConferenceCall(mDevice, -2);
         conference.addCall(call1);
         conference.addCall(call2);
-        initialize(AUDIO_STATE_CONNECTED, List.of(call1, call2), List.of(conference));
+        initialize(List.of(call1, call2), List.of(conference));
 
         mBluetoothCallingDevice.cleanup();
 
@@ -185,7 +182,7 @@ public class BluetoothCallingDeviceTest {
     @Test
     public void testOnCreateIncomingConnection_existingUuid_returnsConnection() {
         DirectCall call = createCall(0, Call.State.INCOMING, TEST_NUMBER, null);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call), Collections.emptyList());
+        initialize(List.of(call), Collections.emptyList());
 
         BluetoothConnection connection =
                 mBluetoothCallingDevice.onCreateIncomingConnection(call.getUuid());
@@ -196,7 +193,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCreateIncomingConnection_unknownUuid_returnsNull() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
         assertThat(mBluetoothCallingDevice.onCreateIncomingConnection(UUID.randomUUID())).isNull();
     }
 
@@ -206,7 +203,7 @@ public class BluetoothCallingDeviceTest {
     public void testOnCreateOutgoingConnection_dialSucceeds_returnsConnection() {
         DirectCall call = createCall(0, Call.State.DIALING, TEST_NUMBER, null);
         doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
                 mBluetoothCallingDevice.onCreateOutgoingConnection(
@@ -219,7 +216,7 @@ public class BluetoothCallingDeviceTest {
     @Test
     public void testOnCreateOutgoingConnection_dialFails_returnsNull() {
         doReturn(null).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         BluetoothConnection connection =
                 mBluetoothCallingDevice.onCreateOutgoingConnection(
@@ -233,7 +230,7 @@ public class BluetoothCallingDeviceTest {
     @Test
     public void testOnCreateUnknownConnection_existingUuid_returnsConnection() {
         DirectCall call = createCall(0, Call.State.INCOMING, TEST_NUMBER, null);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call), Collections.emptyList());
+        initialize(List.of(call), Collections.emptyList());
 
         mBluetoothCallingDevice.onCallAdded(call);
 
@@ -246,7 +243,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCreateUnknownConnection_unknownUuid_returnsNull() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
         assertThat(mBluetoothCallingDevice.onCreateUnknownConnection(UUID.randomUUID())).isNull();
     }
 
@@ -258,7 +255,7 @@ public class BluetoothCallingDeviceTest {
     public void testOnConference_noExistingConference_conferenceCreated() {
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         DirectCall call2 = createCall(1, Call.State.HELD, TEST_NUMBER_2, null);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), Collections.emptyList());
+        initialize(List.of(call1, call2), Collections.emptyList());
 
         BluetoothConnection connection1 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
@@ -289,7 +286,7 @@ public class BluetoothCallingDeviceTest {
     public void testOnConference_existingConference_connectionsAddedToConference() {
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         DirectCall call2 = createCall(1, Call.State.HELD, TEST_NUMBER_2, null);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), Collections.emptyList());
+        initialize(List.of(call1, call2), Collections.emptyList());
 
         BluetoothConnection connection1 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
@@ -336,75 +333,12 @@ public class BluetoothCallingDeviceTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Audio State Changed
-    // ---------------------------------------------------------------------------------------------
-
-    @Test
-    public void testOnAudioStateChanged_withExistingCall_audioStateSetOnConnection() {
-        initialize(AUDIO_STATE_CONNECTED, Collections.emptyList(), Collections.emptyList());
-
-        DirectCall call = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
-        doReturn(call).when(mMockServiceInterface).dial(mDevice, TEST_NUMBER);
-
-        BluetoothConnection connection =
-                mBluetoothCallingDevice.onCreateOutgoingConnection(
-                        Uri.fromParts(PhoneAccount.SCHEME_TEL, TEST_NUMBER, /* fragment= */ null));
-
-        assertThat(connection.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
-
-        mBluetoothCallingDevice.onAudioStateChange(AUDIO_STATE_DISCONNECTED, AUDIO_STATE_CONNECTED);
-
-        assertThat(connection.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_DISCONNECTED);
-    }
-
-    @Test
-    public void testOnAudioStateChanged_withExistingConference_audioStateSetOnConference() {
-        initialize(AUDIO_STATE_CONNECTED, Collections.emptyList(), Collections.emptyList());
-
-        DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
-        DirectCall call2 = createCall(1, Call.State.ACTIVE, TEST_NUMBER_2, null);
-        mBluetoothCallingDevice.onCallAdded(call1);
-        mBluetoothCallingDevice.onCallAdded(call2);
-        BluetoothConnection connection1 =
-                mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
-        BluetoothConnection connection2 =
-                mBluetoothCallingDevice.onCreateUnknownConnection(call2.getUuid());
-        mBluetoothCallingDevice.onConnectionAssociated(connection1);
-        mBluetoothCallingDevice.onConnectionAssociated(connection2);
-
-        ConferenceCall conferenceCall = new TestConferenceCall(mDevice, -2);
-        mBluetoothCallingDevice.onConferenceCallAdded(conferenceCall);
-        conferenceCall.addCall(call1);
-        conferenceCall.addCall(call2);
-        mBluetoothCallingDevice.onCallChanged(call1);
-        mBluetoothCallingDevice.onCallChanged(call2);
-        mBluetoothCallingDevice.onConferenceCallChanged(conferenceCall);
-
-        BluetoothConference conference = mBluetoothCallingDevice.getConference();
-
-        assertThat(conference).isNotNull();
-        assertThat(conference.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
-        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
-        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE)).isEqualTo(AUDIO_STATE_CONNECTED);
-
-        mBluetoothCallingDevice.onAudioStateChange(AUDIO_STATE_DISCONNECTED, AUDIO_STATE_CONNECTED);
-
-        assertThat(conference.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_DISCONNECTED);
-        assertThat(connection1.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_DISCONNECTED);
-        assertThat(connection2.getExtras().getInt(KEY_SCO_STATE))
-                .isEqualTo(AUDIO_STATE_DISCONNECTED);
-    }
-
-    // ---------------------------------------------------------------------------------------------
     // Bluetooth Call Events - Add/Remove/Update
     // ---------------------------------------------------------------------------------------------
 
     @Test
     public void testOnCallAdded_newCall_callExists() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call);
@@ -414,7 +348,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallRemoved_existingCallIsTerminated_callRemoved() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call);
@@ -429,7 +363,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallRemoved_unknownCall_noOp() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call1);
@@ -444,7 +378,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallChanged_existingCall_callStateUpdated() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call);
@@ -452,6 +386,8 @@ public class BluetoothCallingDeviceTest {
         verifyCallsAndConferences(List.of(call), null);
 
         call.setState(Call.State.HELD);
+        call.setAudioRoute(Call.AudioRoute.LOCAL);
+
         mBluetoothCallingDevice.onCallChanged(call);
 
         verifyCallsAndConferences(List.of(call), null);
@@ -459,7 +395,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallChanged_unknownCall_treatsAsAdded() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call1);
@@ -474,7 +410,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallChanged_conferenceOfOneMadeBeforeAddingConference_conferenceNotCreated() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call);
@@ -499,7 +435,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallChanged_establishesConferenceOfTwo_conferenceCreated() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call1);
@@ -534,7 +470,7 @@ public class BluetoothCallingDeviceTest {
 
     @Test
     public void testOnCallChanged_establishesConferenceOfMany_conferenceCreated() {
-        initialize(AUDIO_STATE_DISCONNECTED, Collections.emptyList(), Collections.emptyList());
+        initialize(Collections.emptyList(), Collections.emptyList());
 
         DirectCall call1 = createCall(0, Call.State.ACTIVE, TEST_NUMBER, null);
         mBluetoothCallingDevice.onCallAdded(call1);
@@ -588,7 +524,7 @@ public class BluetoothCallingDeviceTest {
         ConferenceCall conference = new TestConferenceCall(mDevice, -2);
         conference.addCall(call1);
         conference.addCall(call2);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), List.of(conference));
+        initialize(List.of(call1, call2), List.of(conference));
 
         // Create, but don't associate the members with Telecom
         mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
@@ -605,7 +541,7 @@ public class BluetoothCallingDeviceTest {
         ConferenceCall conference = new TestConferenceCall(mDevice, -2);
         conference.addCall(call1);
         conference.addCall(call2);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), List.of(conference));
+        initialize(List.of(call1, call2), List.of(conference));
 
         // Create, but only associate one of the members with Telecom
         BluetoothConnection connection1 =
@@ -629,7 +565,7 @@ public class BluetoothCallingDeviceTest {
         ConferenceCall conference = new TestConferenceCall(mDevice, -2);
         conference.addCall(call1);
         conference.addCall(call2);
-        initialize(AUDIO_STATE_DISCONNECTED, List.of(call1, call2), List.of(conference));
+        initialize(List.of(call1, call2), List.of(conference));
 
         BluetoothConnection connection1 =
                 mBluetoothCallingDevice.onCreateUnknownConnection(call1.getUuid());
@@ -647,9 +583,7 @@ public class BluetoothCallingDeviceTest {
     // Utilities
     // ---------------------------------------------------------------------------------------------
 
-    private void initialize(
-            int audioState, List<DirectCall> calls, List<ConferenceCall> conferences) {
-        doReturn(audioState).when(mMockServiceInterface).getAudioState(mDevice);
+    private void initialize(List<DirectCall> calls, List<ConferenceCall> conferences) {
         doReturn(calls).when(mMockServiceInterface).getCurrentCalls(mDevice);
         doReturn(conferences).when(mMockServiceInterface).getCurrentConferenceCalls(mDevice);
 
@@ -658,9 +592,6 @@ public class BluetoothCallingDeviceTest {
 
         // verify device state
         assertThat(mBluetoothCallingDevice.getDevice()).isEqualTo(mDevice);
-
-        // Verify Audio State
-        assertThat(mBluetoothCallingDevice.getAudioState()).isEqualTo(audioState);
 
         // Verify Phone Account Registration
         int capabilities =
@@ -752,6 +683,8 @@ public class BluetoothCallingDeviceTest {
             BluetoothConnection connection = mBluetoothCallingDevice.getCalls().get(call.getUuid());
             assertThat(connection).isNotNull();
             assertThat(connection.getCall()).isEqualTo(call);
+            assertThat(connection.getCall().getState()).isEqualTo(call.getState());
+            assertThat(connection.getCall().getAudioRoute()).isEqualTo(call.getAudioRoute());
             if (connection.inConference()) {
                 assertThat(expectedConference).isNotNull();
                 assertThat(connection.getCall().getParent()).isEqualTo(expectedConference);
@@ -776,6 +709,9 @@ public class BluetoothCallingDeviceTest {
             assertThat(conference).isNotNull();
             ConferenceCall currentConference = conference.getConferenceCall();
             assertThat(currentConference).isEqualTo(expectedConference);
+            assertThat(currentConference.getState()).isEqualTo(expectedConference.getState());
+            assertThat(currentConference.getAudioRoute())
+                    .isEqualTo(expectedConference.getAudioRoute());
 
             for (Call child : expectedConference.getConferencedCalls()) {
                 BluetoothConnection connection =
