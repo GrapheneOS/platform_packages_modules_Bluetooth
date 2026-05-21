@@ -365,15 +365,18 @@ void avdt_ccb_event(AvdtpCcb* p_ccb, uint8_t event, tAVDT_CCB_EVT* p_data) {
   uint8_t action;
   int i;
 
-  log::verbose("CCB ccb={} event={} state={} p_ccb={}", avdt_ccb_to_idx(p_ccb),
-               avdt_ccb_evt_str[event], avdt_ccb_st_str[p_ccb->state], std::format_ptr(p_ccb));
+  log::verbose("CCB ccb={} event={} state={}", avdt_ccb_to_idx(p_ccb), avdt_ccb_evt_str[event],
+               avdt_ccb_st_str[p_ccb->state]);
 
   /* look up the state table for the current state */
   state_table = avdt_ccb_st_tbl[p_ccb->state];
 
   /* set next state */
-  if (p_ccb->state != state_table[event][AVDT_CCB_NEXT_STATE]) {
-    p_ccb->state = state_table[event][AVDT_CCB_NEXT_STATE];
+  auto next_state = state_table[event][AVDT_CCB_NEXT_STATE];
+  if (p_ccb->state != next_state) {
+    log::debug("CCB ccb={} event={} state={} next_state={}", avdt_ccb_to_idx(p_ccb),
+               avdt_ccb_evt_str[event], avdt_ccb_st_str[p_ccb->state], avdt_ccb_st_str[next_state]);
+    p_ccb->state = next_state;
   }
 
   /* execute action functions */
