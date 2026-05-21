@@ -193,6 +193,9 @@ cc_library_static {
 
 cc_defaults {
     name: "libbluetooth_gd_os_defaults",
+    defaults: [
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     srcs: [
         "os/handler.cc",
