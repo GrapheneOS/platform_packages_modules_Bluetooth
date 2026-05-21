@@ -1089,14 +1089,14 @@ public class RemoteDevicesTest {
         // Verify that getRemoteServices is called
         verify(mNativeInterface)
                 .getRemoteServices(
-                        argThat(address -> Arrays.equals(address, Util.getByteAddress(mDevice))),
+                        argThat(device -> device.getAddress().equals(mDevice.getAddress())),
                         eq(BluetoothDevice.TRANSPORT_AUTO));
 
         // Second call should not start another discovery because a timeout message is pending
         mRemoteDevices.fetchUuids(mDevice, BluetoothDevice.TRANSPORT_AUTO);
 
         // Verify that getRemoteServices is not called a second time
-        verify(mNativeInterface, times(1)).getRemoteServices(any(byte[].class), anyInt());
+        verify(mNativeInterface, times(1)).getRemoteServices(any(BluetoothDevice.class), anyInt());
     }
 
     private static Object[] getXEventArray(int batteryLevel, int numLevels) {

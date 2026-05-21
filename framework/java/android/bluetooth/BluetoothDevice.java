@@ -1665,8 +1665,8 @@ public final class BluetoothDevice implements Parcelable, Attributable {
 
     @Override
     public boolean equals(@Nullable Object o) {
-        if (o instanceof BluetoothDevice) {
-            return mAddress.equals(((BluetoothDevice) o).getAddress());
+        if (o instanceof BluetoothDevice other) {
+            return mAddress.equals(other.getAddress());
         }
         return false;
     }

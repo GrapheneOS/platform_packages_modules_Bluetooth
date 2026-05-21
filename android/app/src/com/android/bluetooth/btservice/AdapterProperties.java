@@ -397,7 +397,6 @@ public class AdapterProperties {
     }
 
     void cleanupPrevBondRecordsFor(BluetoothDevice device) {
-        String address = device.getAddress();
         String identityAddress = mService.getBrEdrAddress(device);
         int deviceType = mRemoteDevices.getDeviceProperties(device).getDeviceType();
         if (identityAddress == null) {
@@ -411,14 +410,12 @@ public class AdapterProperties {
         Iterator<BluetoothDevice> iterator = mBondedDevices.iterator();
         while (iterator.hasNext()) {
             BluetoothDevice existingDevice = iterator.next();
-            String existingAddress = existingDevice.getAddress();
             String existingIdentityAddress = mService.getBrEdrAddress(existingDevice);
             int existingDeviceType =
                     mRemoteDevices.getDeviceProperties(existingDevice).getDeviceType();
 
             boolean removeExisting = false;
-            if (identityAddress.equals(existingIdentityAddress)
-                    && !address.equals(existingAddress)) {
+            if (identityAddress.equals(existingIdentityAddress) && !device.equals(existingDevice)) {
                 // Existing device record should be removed only if the device type is LE-only
                 removeExisting = (existingDeviceType == BluetoothDevice.DEVICE_TYPE_LE);
             }
@@ -426,8 +423,7 @@ public class AdapterProperties {
             if (removeExisting) {
                 // Found an existing LE-only device with the same identity address but different
                 // pseudo address
-                int status =
-                        mService.getNative().removeBond(Util.getBytesFromAddress(existingAddress));
+                int status = mService.getNative().removeBond(existingDevice);
                 if (status == AbstractionLayer.BT_STATUS_SUCCESS) {
                     iterator.remove();
                     infoLog(

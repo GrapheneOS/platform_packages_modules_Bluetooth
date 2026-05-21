@@ -32,7 +32,6 @@ import static com.android.bluetooth.ChangeIds.ENFORCE_CONNECT;
 import static com.android.bluetooth.PermissionUtil.callerIsSystem;
 import static com.android.bluetooth.PermissionUtil.callerIsSystemOrActiveOrManagedUser;
 import static com.android.bluetooth.PermissionUtil.enforceConnectForDataDelivery;
-import static com.android.bluetooth.Util.getBytesFromAddress;
 import static com.android.bluetooth.Util.getUidPidString;
 import static com.android.bluetooth.Util.isBluetoothPairingHardeningSupported;
 
@@ -455,7 +454,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         }
 
         service.logUserBondResponse(device, false, source);
-        return service.getNative().cancelBond(getBytesFromAddress(device.getAddress()));
+        return service.getNative().cancelBond(device);
     }
 
     @Override
@@ -804,9 +803,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         deviceProp.setAlias(name);
         service.getNative()
                 .setDeviceProperty(
-                        Util.getByteAddress(device),
-                        AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME,
-                        name.getBytes());
+                        device, AbstractionLayer.BT_PROPERTY_REMOTE_FRIENDLY_NAME, name.getBytes());
 
         return BluetoothStatusCodes.SUCCESS;
     }
@@ -940,8 +937,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
         Log.i(
                 TAG,
                 "setPin: device=" + device + ", accept=" + accept + ", from " + getUidPidString());
-        return service.getNative()
-                .pinReply(getBytesFromAddress(device.getAddress()), accept, len, pinCode);
+        return service.getNative().pinReply(device, accept, len, pinCode);
     }
 
     @Override
@@ -976,7 +972,7 @@ class AdapterServiceBinder extends IBluetooth.Stub {
 
         return service.getNative()
                 .sspReply(
-                        getBytesFromAddress(device.getAddress()),
+                        device,
                         AbstractionLayer.BT_PAIRING_VARIANT_PASSKEY_CONFIRMATION,
                         accept,
                         0);

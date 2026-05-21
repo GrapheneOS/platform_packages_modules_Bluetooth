@@ -300,8 +300,7 @@ class BluetoothSocketManagerBinder extends IBluetoothSocketManager.Stub {
             return;
         }
 
-        mService.getNative()
-                .requestMaximumTxDataLength(Util.getBytesFromAddress(device.getAddress()));
+        mService.getNative().requestMaximumTxDataLength(device);
     }
 
     private void enforceActiveUser() {

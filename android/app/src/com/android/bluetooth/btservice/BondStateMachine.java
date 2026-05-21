@@ -402,7 +402,7 @@ public final class BondStateMachine extends StateMachine {
             return false;
         }
 
-        if (!mAdapterService.getNative().cancelBond(Util.getByteAddress(dev))) {
+        if (!mAdapterService.getNative().cancelBond(dev)) {
             logW("cancelBond: Unexpected error while cancelling bond:" + dev);
             return false;
         }
@@ -425,7 +425,7 @@ public final class BondStateMachine extends StateMachine {
             return false;
         }
 
-        int status = mAdapterService.getNative().removeBond(Util.getByteAddress(dev));
+        int status = mAdapterService.getNative().removeBond(dev);
         if (status != AbstractionLayer.BT_STATUS_SUCCESS) {
             if (Flags.guestModeRemoveBondHandling()
                     && status == AbstractionLayer.BT_STATUS_UNSUPPORTED) {
@@ -467,8 +467,6 @@ public final class BondStateMachine extends StateMachine {
         }
 
         logD("createBond: " + dev + ", transport: " + transport);
-        byte[] addr = Util.getByteAddress(dev);
-        int addrType = dev.getAddressType();
         boolean initiated;
 
         if (remoteP192Data != null || remoteP256Data != null) {
@@ -485,7 +483,7 @@ public final class BondStateMachine extends StateMachine {
             initiated =
                     mAdapterService
                             .getNative()
-                            .createBondOutOfBand(addr, transport, remoteP192Data, remoteP256Data);
+                            .createBondOutOfBand(dev, transport, remoteP192Data, remoteP256Data);
         } else {
             BluetoothStatsLog.write(
                     BluetoothStatsLog.BLUETOOTH_BOND_STATE_CHANGED,
@@ -497,7 +495,7 @@ public final class BondStateMachine extends StateMachine {
                     BluetoothProtoEnums.UNBOND_REASON_UNKNOWN,
                     mAdapterService.getMetricId(dev));
 
-            initiated = mAdapterService.getNative().createBond(addr, addrType, transport);
+            initiated = mAdapterService.getNative().createBond(dev, transport);
         }
 
         BluetoothStatsLog.write(

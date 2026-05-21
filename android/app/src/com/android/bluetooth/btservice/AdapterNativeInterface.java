@@ -84,28 +84,30 @@ public class AdapterNativeInterface {
         return getAdapterPropertyNative(type);
     }
 
-    boolean setDeviceProperty(byte[] address, int type, byte[] val) {
-        return setDevicePropertyNative(address, type, val);
+    boolean setDeviceProperty(BluetoothDevice device, int type, byte[] val) {
+        return setDevicePropertyNative(Util.getByteAddress(device), type, val);
     }
 
-    boolean getDeviceProperty(byte[] address, int type) {
-        return getDevicePropertyNative(address, type);
+    boolean getDeviceProperty(BluetoothDevice device, int type) {
+        return getDevicePropertyNative(Util.getByteAddress(device), type);
     }
 
-    boolean createBond(byte[] address, int addressType, int transport) {
-        return createBondNative(address, addressType, transport);
+    boolean createBond(BluetoothDevice device, int transport) {
+        return createBondNative(Util.getByteAddress(device), device.getAddressType(), transport);
     }
 
-    boolean createBondOutOfBand(byte[] address, int transport, OobData p192Data, OobData p256Data) {
-        return createBondOutOfBandNative(address, transport, p192Data, p256Data);
+    boolean createBondOutOfBand(
+            BluetoothDevice device, int transport, OobData p192Data, OobData p256Data) {
+        return createBondOutOfBandNative(
+                Util.getByteAddress(device), transport, p192Data, p256Data);
     }
 
-    int removeBond(byte[] address) {
-        return removeBondNative(address);
+    int removeBond(BluetoothDevice device) {
+        return removeBondNative(Util.getByteAddress(device));
     }
 
-    boolean cancelBond(byte[] address) {
-        return cancelBondNative(address);
+    boolean cancelBond(BluetoothDevice device) {
+        return cancelBondNative(Util.getByteAddress(device));
     }
 
     boolean pairingIsBusy() {
@@ -116,8 +118,8 @@ public class AdapterNativeInterface {
         generateLocalOobDataNative(transport);
     }
 
-    boolean sdpSearch(byte[] address, byte[] uuid) {
-        return sdpSearchNative(address, uuid);
+    boolean sdpSearch(BluetoothDevice device, byte[] uuid) {
+        return sdpSearchNative(Util.getByteAddress(device), uuid);
     }
 
     boolean startDiscovery() {
@@ -128,20 +130,20 @@ public class AdapterNativeInterface {
         return cancelDiscoveryNative();
     }
 
-    boolean pinReply(byte[] address, boolean accept, int len, byte[] pin) {
-        return pinReplyNative(address, accept, len, pin);
+    boolean pinReply(BluetoothDevice device, boolean accept, int len, byte[] pin) {
+        return pinReplyNative(Util.getByteAddress(device), accept, len, pin);
     }
 
-    boolean sspReply(byte[] address, int type, boolean accept, int passkey) {
-        return sspReplyNative(address, type, accept, passkey);
+    boolean sspReply(BluetoothDevice device, int type, boolean accept, int passkey) {
+        return sspReplyNative(Util.getByteAddress(device), type, accept, passkey);
     }
 
-    boolean getRemoteServices(byte[] address, int transport) {
-        return getRemoteServicesNative(address, transport);
+    boolean getRemoteServices(BluetoothDevice device, int transport) {
+        return getRemoteServicesNative(Util.getByteAddress(device), transport);
     }
 
-    boolean getRemoteMasInstances(byte[] address) {
-        return getRemoteMasInstancesNative(address);
+    boolean getRemoteMasInstances(BluetoothDevice device) {
+        return getRemoteMasInstancesNative(Util.getByteAddress(device));
     }
 
     int readEnergyInfo() {
@@ -152,20 +154,20 @@ public class AdapterNativeInterface {
         dumpNative(fd, arguments);
     }
 
-    byte[] obfuscateAddress(byte[] address) {
-        return obfuscateAddressNative(address);
+    byte[] obfuscateAddress(BluetoothDevice device) {
+        return obfuscateAddressNative(Util.getByteAddress(device));
     }
 
     boolean setBufferLengthMillis(int codec, int value) {
         return setBufferLengthMillisNative(codec, value);
     }
 
-    int getMetricId(byte[] address) {
-        return getMetricIdNative(address);
+    int getMetricId(BluetoothDevice device) {
+        return getMetricIdNative(Util.getByteAddress(device));
     }
 
     int connectSocket(
-            byte[] address,
+            byte[] address, // TODO require getBrEdrAddress to return a BluetoothDevice
             int type,
             byte[] uuid,
             int port,
@@ -216,12 +218,12 @@ public class AdapterNativeInterface {
                 maximumPacketSize);
     }
 
-    void requestMaximumTxDataLength(byte[] address) {
-        requestMaximumTxDataLengthNative(address);
+    void requestMaximumTxDataLength(BluetoothDevice device) {
+        requestMaximumTxDataLengthNative(Util.getByteAddress(device));
     }
 
-    boolean allowLowLatencyAudio(boolean allowed, byte[] address) {
-        return allowLowLatencyAudioNative(allowed, address);
+    boolean allowLowLatencyAudio(boolean allowed, BluetoothDevice device) {
+        return allowLowLatencyAudioNative(allowed, Util.getByteAddress(device));
     }
 
     void metadataChanged(BluetoothDevice device, int key, byte[] value) {

@@ -191,19 +191,15 @@ public class BondStateMachineTest {
         deviceProperties1.mBondState = BOND_BONDED;
         deviceProperties2.mBondState = BOND_BONDED;
 
-        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
-                .when(mNativeInterface)
-                .removeBond(any(byte[].class));
-        doReturn(true)
-                .when(mNativeInterface)
-                .createBond(any(byte[].class), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
+        doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
 
         // The removeBond() request for a bonded device should invoke the removeBondNative() call.
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device1);
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device2);
 
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES));
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES_2));
+        verify(mNativeInterface).removeBond(eq(device1));
+        verify(mNativeInterface).removeBond(eq(device2));
 
         mStateMachine.bondStateChangeCallback(
                 AbstractionLayer.BT_STATUS_SUCCESS,
@@ -230,14 +226,8 @@ public class BondStateMachineTest {
         sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device1);
         sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
 
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES_2),
-                        eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC),
-                        anyInt());
+        verify(mNativeInterface).createBond(eq(device1), anyInt());
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
     }
 
     @Test
@@ -257,14 +247,8 @@ public class BondStateMachineTest {
         sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device1);
         sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
 
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES), eq(BluetoothDevice.ADDRESS_TYPE_PUBLIC), anyInt());
-        verify(mNativeInterface)
-                .createBond(
-                        eq(TEST_BT_ADDR_BYTES_2),
-                        eq(BluetoothDevice.ADDRESS_TYPE_RANDOM),
-                        anyInt());
+        verify(mNativeInterface).createBond(eq(device1), anyInt());
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
     }
 
     @Test
@@ -915,15 +899,13 @@ public class BondStateMachineTest {
         BluetoothDevice device2 = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES_2);
         deviceProperties2.mBondState = BOND_BONDED;
 
-        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
-                .when(mNativeInterface)
-                .removeBond(any(byte[].class));
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
 
         // Send remove bond message for device 1
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device1);
 
         // Verify native removeBond called for device 1
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES));
+        verify(mNativeInterface).removeBond(eq(device1));
 
         // Verify we are still in StateIdle
         assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
@@ -932,7 +914,7 @@ public class BondStateMachineTest {
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device2);
 
         // Verify native removeBond called for device 2
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES_2));
+        verify(mNativeInterface).removeBond(eq(device2));
         assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
 
         // Now simulate callbacks
@@ -1035,18 +1017,16 @@ public class BondStateMachineTest {
         BluetoothDevice device = mRemoteDevices.getDevice(TEST_BT_ADDR_BYTES);
         deviceProperties.mBondState = BOND_BONDED;
 
-        doReturn(AbstractionLayer.BT_STATUS_SUCCESS)
-                .when(mNativeInterface)
-                .removeBond(any(byte[].class));
-        doReturn(true).when(mNativeInterface).createBond(any(byte[].class), anyInt(), anyInt());
+        doReturn(AbstractionLayer.BT_STATUS_SUCCESS).when(mNativeInterface).removeBond(any());
+        doReturn(true).when(mNativeInterface).createBond(any(), anyInt());
 
         // Send first remove bond message
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device);
-        verify(mNativeInterface).removeBond(eq(TEST_BT_ADDR_BYTES));
+        verify(mNativeInterface).removeBond(eq(device));
 
         // Send second remove bond message (duplicate)
         sendAndDispatchMessage(BondStateMachine.MESSAGE_REMOVE_BOND, device);
-        verify(mNativeInterface, times(2)).removeBond(eq(TEST_BT_ADDR_BYTES));
+        verify(mNativeInterface, times(2)).removeBond(eq(device));
 
         // Verify state is still Idle
         assertThat(mStateMachine.getCurrentState().getName()).isEqualTo("StateIdle");
@@ -1061,7 +1041,7 @@ public class BondStateMachineTest {
         sendAndDispatchMessage(BondStateMachine.MESSAGE_CREATE_BOND, device2);
 
         // Verify createBond is called immediately
-        verify(mNativeInterface).createBond(eq(TEST_BT_ADDR_BYTES_2), anyInt(), anyInt());
+        verify(mNativeInterface).createBond(eq(device2), anyInt());
     }
 
     @Test

@@ -5058,7 +5058,7 @@ public class AdapterService extends Service {
         if (device == null) {
             return new byte[0];
         }
-        return mNativeInterface.obfuscateAddress(Util.getByteAddress(device));
+        return mNativeInterface.obfuscateAddress(device);
     }
 
     /**
@@ -5103,7 +5103,7 @@ public class AdapterService extends Service {
         if (device == null) {
             return 0;
         }
-        return mNativeInterface.getMetricId(Util.getByteAddress(device));
+        return mNativeInterface.getMetricId(device);
     }
 
     public CompanionManager getCompanionManager() {
@@ -5182,7 +5182,7 @@ public class AdapterService extends Service {
      * @return boolean true if audio low latency is successfully allowed or disallowed
      */
     public boolean allowLowLatencyAudio(boolean allowed, BluetoothDevice device) {
-        return mNativeInterface.allowLowLatencyAudio(allowed, Util.getByteAddress(device));
+        return mNativeInterface.allowLowLatencyAudio(allowed, device);
     }
 
     /**

@@ -2198,18 +2198,12 @@ public class RemoteDevices {
             boolean startedLeServiceDiscovery = false;
             boolean startedBredrServiceDiscovery = false;
             if (deviceProperties.getConnectionHandle(TRANSPORT_LE) != BluetoothDevice.ERROR) {
-                mAdapterService
-                        .getNative()
-                        .getRemoteServices(
-                                Util.getBytesFromAddress(device.getAddress()), TRANSPORT_LE);
+                mAdapterService.getNative().getRemoteServices(device, TRANSPORT_LE);
                 startedLeServiceDiscovery = true;
             }
 
             if (deviceProperties.getConnectionHandle(TRANSPORT_BREDR) != BluetoothDevice.ERROR) {
-                mAdapterService
-                        .getNative()
-                        .getRemoteServices(
-                                Util.getBytesFromAddress(device.getAddress()), TRANSPORT_BREDR);
+                mAdapterService.getNative().getRemoteServices(device, TRANSPORT_BREDR);
                 startedBredrServiceDiscovery = true;
             }
 
@@ -2230,9 +2224,7 @@ public class RemoteDevices {
                         + device
                         + " transport:"
                         + Util.transportToString(transport));
-        mAdapterService
-                .getNative()
-                .getRemoteServices(Util.getBytesFromAddress(device.getAddress()), transport);
+        mAdapterService.getNative().getRemoteServices(device, transport);
     }
 
     void triggerUuidNotification(BluetoothDevice device) {
