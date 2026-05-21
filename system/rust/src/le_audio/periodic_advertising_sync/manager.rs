@@ -293,6 +293,22 @@ impl Drop for CreateSyncGuard {
     }
 }
 
+struct SyncTransferGuard {
+    registry: Arc<Mutex<SyncRegistry>>,
+    address: Address,
+    pa_source: PaSource,
+    completed: bool,
+}
+
+impl Drop for SyncTransferGuard {
+    fn drop(&mut self) {
+        if !self.completed {
+            let mut registry = self.registry.lock().unwrap();
+            registry.pending_requests.sync_transfer.remove(&(self.address, self.pa_source));
+        }
+    }
+}
+
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
 const HCI_TIMEOUT_UNIT_MS: u128 = 10;
 
@@ -495,8 +511,15 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             }
         }
 
-        let sync_registry = self.sync_registry.clone();
+        let guard = SyncTransferGuard {
+            registry: self.sync_registry.clone(),
+            address,
+            pa_source,
+            completed: is_pending,
+        };
+
         async move {
+            let mut guard = guard;
             if is_pending {
                 return Err(PeriodicAdvertisingSyncError::AlreadyInProgress);
             }
@@ -507,8 +530,8 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             };
             if let Err(error) = &result {
                 error!("sync_transfer failed: address: {}, error: {:?}", address, error);
-                let mut registry = sync_registry.lock().unwrap();
-                registry.pending_requests.sync_transfer.remove(&(address, pa_source));
+            } else {
+                guard.completed = true;
             }
             result
         }
@@ -547,8 +570,15 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             }
         }
 
-        let sync_registry = self.sync_registry.clone();
+        let guard = SyncTransferGuard {
+            registry: self.sync_registry.clone(),
+            address,
+            pa_source,
+            completed: is_pending,
+        };
+
         async move {
+            let mut guard = guard;
             if is_pending {
                 return Err(PeriodicAdvertisingSyncError::AlreadyInProgress);
             }
@@ -559,8 +589,8 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
             };
             if let Err(error) = &result {
                 error!("set_info_transfer failed: address: {}, error: {:?}", address, error);
-                let mut registry = sync_registry.lock().unwrap();
-                registry.pending_requests.sync_transfer.remove(&(address, pa_source));
+            } else {
+                guard.completed = true;
             }
             result
         }
@@ -602,6 +632,7 @@ mod test {
 
     use futures::StreamExt;
     use googletest::prelude::*;
+    use tokio::task;
 
     use crate::Address;
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
@@ -621,7 +652,7 @@ mod test {
             if predicate() {
                 return true;
             }
-            tokio::task::yield_now().await;
+            task::yield_now().await;
         }
         false
     }
@@ -1092,19 +1123,27 @@ mod test {
         // Start first transfer (active).
         let _transfer_fut1 = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
 
-        // Attempt second concurrent transfer to the same address and source.
+        // Attempt second concurrent transfer to the same address and source (will be blocked).
         let transfer_fut2 = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
 
-        // Verify that the second transfer immediately returns AlreadyInProgress.
-        let result = transfer_fut2.await;
-        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
+        // Drop the duplicate/blocked transfer request future without awaiting it.
+        // This drops the second request's SyncTransferGuard.
+        drop(transfer_fut2);
 
-        // Verify that the first request's sender is still in the map (not corrupted/cleared).
-        let registry = manager.sync_registry.lock().unwrap();
-        expect_that!(
-            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
-            is_true()
-        );
+        // Verify that dropping the duplicate request's guard did NOT clear/corrupt the first
+        // request's map entry.
+        {
+            let registry = manager.sync_registry.lock().unwrap();
+            expect_that!(
+                registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+                is_true()
+            );
+        }
+
+        // Re-attempt a third concurrent transfer, which should STILL be blocked.
+        let transfer_fut3 = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
+        let result = transfer_fut3.await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
     }
 
     #[googletest::test]
@@ -1125,7 +1164,7 @@ mod test {
         expect_that!(result, err(anything())); // Expect timeout error.
 
         // Wait for background tasks/yield.
-        tokio::task::yield_now().await;
+        task::yield_now().await;
 
         // Verify that the request is removed from pending_requests.
         let registry = manager.sync_registry.lock().unwrap();
@@ -1150,19 +1189,27 @@ mod test {
         // Start first transfer (active).
         let _transfer_fut1 = manager.set_info_transfer(address, 0, 0, PaSource::Local);
 
-        // Attempt second concurrent transfer to the same address and source.
+        // Attempt second concurrent transfer (will be blocked).
         let transfer_fut2 = manager.set_info_transfer(address, 0, 0, PaSource::Local);
 
-        // Verify that the second transfer immediately returns AlreadyInProgress.
-        let result = transfer_fut2.await;
-        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
+        // Drop the duplicate/blocked transfer request future without awaiting it.
+        // This drops the second request's SyncTransferGuard.
+        drop(transfer_fut2);
 
-        // Verify that the first request's sender is still in the map (not corrupted/cleared).
-        let registry = manager.sync_registry.lock().unwrap();
-        expect_that!(
-            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
-            is_true()
-        );
+        // Verify that dropping the duplicate request's guard did NOT clear/corrupt the first
+        // request's map entry.
+        {
+            let registry = manager.sync_registry.lock().unwrap();
+            expect_that!(
+                registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+                is_true()
+            );
+        }
+
+        // Re-attempt a third concurrent transfer, which should STILL be blocked.
+        let transfer_fut3 = manager.set_info_transfer(address, 0, 0, PaSource::Local);
+        let result = transfer_fut3.await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::AlreadyInProgress)));
     }
 
     #[googletest::test]
@@ -1311,5 +1358,56 @@ mod test {
         // Verify that the future immediately resolves to Err(InvalidHandle) (fails fast).
         let result = create_fut.await;
         expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::InvalidHandle)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_sync_transfer_cancellation_does_not_leak() {
+        // Verify that dropping the future (cancellation) of sync_transfer before completion
+        // removes the entry from pending_requests.sync_transfer.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        let transfer_fut = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local);
+
+        // Wrap it in a very short timeout to drop it.
+        let result = time::timeout(Duration::from_millis(10), transfer_fut).await;
+        expect_that!(result, err(anything()));
+
+        tokio::task::yield_now().await;
+
+        // Verify that the request is removed from pending_requests.sync_transfer
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(
+            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+            is_false()
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_set_info_transfer_cancellation_does_not_leak() {
+        // Verify that dropping the future (cancellation) of set_info_transfer before completion
+        // removes the entry from pending_requests.sync_transfer.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        let transfer_fut = manager.set_info_transfer(address, 0, 0, PaSource::Local);
+
+        // Wrap it in a very short timeout to drop it.
+        let result = time::timeout(Duration::from_millis(10), transfer_fut).await;
+        expect_that!(result, err(anything()));
+
+        tokio::task::yield_now().await;
+
+        // Verify that the request is removed from pending_requests.sync_transfer
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(
+            registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
+            is_false()
+        );
     }
 }
