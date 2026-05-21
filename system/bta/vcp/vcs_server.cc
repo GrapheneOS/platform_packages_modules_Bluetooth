@@ -21,6 +21,7 @@
 #include <base/memory/weak_ptr.h>
 #include <bluetooth/log.h>
 
+#include <mutex>
 #include <variant>
 #include <vector>
 
@@ -32,23 +33,25 @@ using bluetooth::stack::tGATT_REQ_CBACK;
 namespace bluetooth::vcs {
 
 // Static instance lifetime management
-static std::shared_ptr<VcsServer> instance = nullptr;
-std::shared_ptr<VcsServer> InstantiateVcsServer() {
-  if (!instance) {
-    struct VcsServerImpl : public VcsServer {};
-    instance = std::make_shared<VcsServerImpl>();
-  }
-  return instance;
+static std::weak_ptr<VcsServer> instance;
+static std::mutex instance_mutex;
+
+static std::shared_ptr<VcsServer> GetInstanceForCallback() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  return instance.lock();
 }
 
-void ReleaseVcsServer(std::shared_ptr<VcsServer> shared_instance) {
-  if (instance.get() != shared_instance.get()) {
-    log::error("Not a valid VcsServer instance!");
-    return;
+std::shared_ptr<VcsServer> VcsServer::Get() {
+  std::scoped_lock<std::mutex> lock(instance_mutex);
+  auto shared_instance = instance.lock();
+  if (shared_instance) {
+    return shared_instance;
   }
-  // Just let the returned shared_instance to go out of scope to release it,
-  // and release the static instance.
-  instance.reset();
+
+  struct VcsServerImpl : public VcsServer {};
+  shared_instance = std::make_shared<VcsServerImpl>();
+  instance = shared_instance;
+  return shared_instance;
 }
 
 // Separates the implementation details from the interface
@@ -178,11 +181,11 @@ struct VcsServer::service_impl {
   static void OnGattConnStatic(AppId /*app_id*/, const RawAddress& remote_bda, tCONN_ID conn_id,
                                bool connected, tGATT_DISCONN_REASON /*reason*/,
                                tBT_TRANSPORT transport) {
-    if (instance) {
+    if (auto shared_instance = GetInstanceForCallback()) {
       if (connected) {
-        instance->service_impl_->OnGattConnect(remote_bda, conn_id, transport);
+        shared_instance->service_impl_->OnGattConnect(remote_bda, conn_id, transport);
       } else {
-        instance->service_impl_->OnGattDisconnect(remote_bda, conn_id);
+        shared_instance->service_impl_->OnGattDisconnect(remote_bda, conn_id);
       }
     }
   }
@@ -190,9 +193,9 @@ struct VcsServer::service_impl {
   static void OnGattReadCharacteristicStatic(tCONN_ID conn_id, uint32_t trans_id,
                                              const RawAddress& remote_bda, uint16_t handle,
                                              uint16_t offset, bool is_long) {
-    if (instance) {
-      instance->service_impl_->OnGattReadCharacteristic(conn_id, trans_id, remote_bda, handle,
-                                                        offset, is_long);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattReadCharacteristic(conn_id, trans_id, remote_bda,
+                                                               handle, offset, is_long);
     }
   }
 
@@ -200,18 +203,18 @@ struct VcsServer::service_impl {
                                               const RawAddress& remote_bda, uint16_t handle,
                                               uint16_t offset, bool need_rsp, bool is_prep,
                                               uint8_t* value, uint16_t len) {
-    if (instance) {
-      instance->service_impl_->OnGattWriteCharacteristic(conn_id, trans_id, remote_bda, handle,
-                                                         offset, need_rsp, is_prep, value, len);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattWriteCharacteristic(
+              conn_id, trans_id, remote_bda, handle, offset, need_rsp, is_prep, value, len);
     }
   }
 
   static void OnGattReadDescriptorStatic(tCONN_ID conn_id, uint32_t trans_id,
                                          const RawAddress& /*remote_bda*/, uint16_t handle,
                                          uint16_t offset, bool is_long) {
-    if (instance) {
-      instance->service_impl_->device_tracker_.OnGattReadDescriptor(conn_id, trans_id, handle,
-                                                                    offset, is_long);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->device_tracker_.OnGattReadDescriptor(conn_id, trans_id,
+                                                                           handle, offset, is_long);
     }
   }
 
@@ -219,9 +222,9 @@ struct VcsServer::service_impl {
                                           const RawAddress& /*remote_bda*/, uint16_t handle,
                                           uint16_t offset, bool need_rsp, bool is_prep,
                                           uint8_t* value, uint16_t len) {
-    if (instance) {
-      instance->service_impl_->OnGattWriteDescriptor(conn_id, trans_id, handle, offset, need_rsp,
-                                                     is_prep, value, len);
+    if (auto shared_instance = GetInstanceForCallback()) {
+      shared_instance->service_impl_->OnGattWriteDescriptor(conn_id, trans_id, handle, offset,
+                                                            need_rsp, is_prep, value, len);
     }
   }
 

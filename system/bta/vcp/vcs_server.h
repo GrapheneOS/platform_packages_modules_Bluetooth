@@ -145,6 +145,16 @@ public:
    */
   virtual void Dump(std::stringstream& stream) const;
 
+  /**
+   * @brief Factory method to get a shared instance of the VcsServer.
+   *
+   * This is required to manage a single static (but shared) instance, needed by
+   * the static GATT callback API.
+   *
+   * @return A shared pointer to the VcsServer instance.
+   */
+  static std::shared_ptr<VcsServer> Get();
+
 protected:
   // Protected constructor and destructor for singleton-like pattern
   VcsServer();
@@ -154,23 +164,5 @@ private:
   struct service_impl;
   std::unique_ptr<service_impl> service_impl_;
 };
-
-/**
- * @brief Factory method to get a shared instance of the VcsServer.
- *
- * This is required to manage a single static (but shared) instance, needed by
- * the static GATT callback API.
- *
- * @return A shared pointer to the VcsServer instance.
- */
-std::shared_ptr<VcsServer> InstantiateVcsServer();
-
-/**
- * @brief Releases the shared instance of the VcsServer.
- *
- * @param shared_instance The shared pointer obtained from
- * `InstantiateVcsServer`.
- */
-void ReleaseVcsServer(std::shared_ptr<VcsServer> shared_instance);
 
 }  // namespace bluetooth::vcs

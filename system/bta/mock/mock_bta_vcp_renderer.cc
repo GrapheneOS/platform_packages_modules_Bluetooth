@@ -39,11 +39,9 @@ void VolumeRenderer::DebugDump(int /* fd */) { inc_func_call_count(__func__); }
 
 namespace bluetooth::vcs {
 
-std::shared_ptr<VcsServer> InstantiateVcsServer(void) {
+std::shared_ptr<VcsServer> VcsServer::Get(void) {
   inc_func_call_count(__func__);
   return nullptr;
 }
-
-void ReleaseVcsServer(std::shared_ptr<VcsServer> /*vcs*/) { inc_func_call_count(__func__); }
 
 }  // namespace bluetooth::vcs

@@ -32,12 +32,8 @@ namespace {
 
 class DefaultVcpServicesFactory : public VcpServicesFactory {
 public:
-  std::shared_ptr<vcs::VcsServer> InstantiateVcsServer() override {
-    return vcs::InstantiateVcsServer();
-  }
-  void ReleaseVcsServer(std::shared_ptr<vcs::VcsServer> vcs) override {
-    vcs::ReleaseVcsServer(std::move(vcs));
-  }
+  std::shared_ptr<vcs::VcsServer> InstantiateVcsServer() override { return vcs::VcsServer::Get(); }
+  void ReleaseVcsServer(std::shared_ptr<vcs::VcsServer> vcs) override { vcs.reset(); }
 };
 
 class VolumeRendererImpl : public VolumeRenderer, public vcs::VcsServer::Callbacks {

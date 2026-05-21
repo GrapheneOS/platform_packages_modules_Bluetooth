@@ -78,32 +78,32 @@ public:
     gatt::SetMockBtaGattServerInterface(&gatt_server_interface_);
     ON_CALL(gatt_server_interface_, HandleValueNotification(_, _, _))
             .WillByDefault(Return(GATT_SUCCESS));
-    vcs_ = InstantiateVcsServer();
+    vcs_ = VcsServer::Get();
   }
 
   void TearDown(void) override {
-    ReleaseVcsServer(std::move(vcs_));
+    vcs_.reset();
     reset_mock_btm_client_interface();
     gatt::SetMockBtaGattServerInterface(nullptr);
   }
 };
 
-TEST_F(VcsTestBase, InstantiateRelease) {
-  auto const old_ptr = vcs_.get();
-  ASSERT_NE(old_ptr, nullptr);
+TEST_F(VcsTestBase, Get) {
+  // vcs_ is initialized in SetUp.
+  auto const old_raw_ptr = vcs_.get();
+  ASSERT_NE(old_raw_ptr, nullptr);
 
-  // Make sure destructing not-registered client has no side effect
-  EXPECT_CALL(gatt_server_interface_, AppDeregister(_)).Times(0);
-  ReleaseVcsServer(std::move(vcs_));
-  ASSERT_EQ(vcs_.get(), nullptr);
+  // A second Get() should return the same instance.
+  auto second_vcs_ptr = VcsServer::Get();
+  ASSERT_EQ(old_raw_ptr, second_vcs_ptr.get());
 
-  // Reinstantiate
-  vcs_ = InstantiateVcsServer();
+  // Reset all shared_ptrs to the object.
+  vcs_.reset();
+  second_vcs_ptr.reset();
+
+  // The instance is now destroyed. Get a new one.
+  vcs_ = VcsServer::Get();
   ASSERT_NE(vcs_.get(), nullptr);
-
-  // New instantiating should return the same object
-  auto const vcs2 = InstantiateVcsServer();
-  ASSERT_EQ(vcs2.get(), vcs_.get());
 }
 
 TEST_F(VcsTestBase, RegisterGattService) {
