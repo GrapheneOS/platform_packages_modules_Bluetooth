@@ -65,12 +65,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
+  client_handler_.Clear();
+  client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
+
   fuzzClient.reset();
   hciLayer.reset();
   fuzzHal.reset();
-
-  client_handler_.Clear();
-  client_handler_.WaitUntilStopped(bluetooth::kHandlerStopTimeout);
 
   fake_timerfd_reset();
   return 0;
