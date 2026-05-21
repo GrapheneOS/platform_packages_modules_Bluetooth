@@ -25,25 +25,28 @@
 using namespace android;
 [[clang::no_destroy]] static std::once_flag gSmOnce;
 
+namespace {
 constexpr int32_t kRandomStringLength = 256;
-constexpr int32_t kPropertyValueMax = 92;
 constexpr int32_t kMaxBytes = 1000;
+}  // namespace
 
 extern "C" {
+struct android_namespace_t* android_get_exported_namespace(const char*);
 struct android_namespace_t* android_get_exported_namespace(const char*) { return nullptr; }
 }
 
-static void source_init_delayed(void) {}
-
+namespace {
 bool hearingAidOnResumeReq(bool /*start_media_task*/) { return true; }
 
 bool hearingAidOnSuspendReq() { return true; }
 
-auto streamCb = bluetooth::audio::hearing_aid::StreamCallbacks{
+const auto streamCb = bluetooth::audio::hearing_aid::StreamCallbacks{
         .on_resume_ = hearingAidOnResumeReq,
         .on_suspend_ = hearingAidOnSuspendReq,
 };
+}  // namespace
 
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FuzzedDataProvider fdp(data, size);
 
