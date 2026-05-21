@@ -9,7 +9,10 @@ package {
 
 cc_library_static {
     name: "libbt-audio-asrc",
-    defaults: [],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     srcs: [
         "asrc/asrc_resampler.cc",
         "asrc/asrc_tables.cc",
