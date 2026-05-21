@@ -362,6 +362,7 @@ cc_test {
         "libbluetooth_types",
         "libbt-audio-hal-interface",
         "libbt-bta-mock",
+        "libbt-btu-main-thread",
         "libbt-common",
         "libbt-stack-mock",
         "libosi_fake",
@@ -369,6 +370,7 @@ cc_test {
         "libbluetooth_sysprop_mock",
         "libbtcore",
         "libchrome",
+        "libevent",
         "libgmock",
     ],
 }

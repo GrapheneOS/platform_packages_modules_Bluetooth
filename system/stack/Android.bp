@@ -2471,6 +2471,7 @@ cc_test {
         "libbt-common",
         "libbt-stack-mock",
         "libchrome",
+        "libevent",
         "libflagtest",
         "libgmock",
         "liblog",

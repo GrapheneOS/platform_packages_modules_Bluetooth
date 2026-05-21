@@ -26,18 +26,24 @@
 
 #include "stack/include/sdp_api.h"
 
+#include <base/functional/bind.h>
 #include <bluetooth/log.h>
 #include <bluetooth/types/address.h>
 #include <bluetooth/types/uuid.h>
+#include <com_android_bluetooth_flags.h>
 #include <string.h>
 
+#include <chrono>
 #include <cstdint>
+#include <format>
+#include <future>
 #include <utility>
 
 #include "internal_include/bt_target.h"
 #include "main/shim/dumpsys.h"
 #include "stack/include/bt_types.h"
 #include "stack/include/bt_uuid16.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/sdp/internal/sdp_api.h"
 #include "stack/sdp/sdpint.h"
@@ -1122,9 +1128,77 @@ void SDP_DumpConnectionControlBlock(int fd, const tCONN_CB& conn_cb) {
   }
 }
 
+constexpr std::chrono::seconds kDumpsysTimeout = std::chrono::seconds(2);
+
+void sdp_dumpsys_write_string(std::string& output, const std::string& line) {
+  output.append(std::format("{} {}\n", DUMPSYS_TAG, line));
+}
+
+void sdp_dump_ccb(std::string& output, const tCONN_CB& conn_cb) {
+  if (conn_cb.device_address == RawAddress::kEmpty) {
+    return;
+  }
+  sdp_dumpsys_write_string(output, std::format("peer:{} discovery_state:{}", conn_cb.device_address,
+                                               sdp_disc_wait_text(conn_cb.disc_state)));
+  sdp_dumpsys_write_string(output, std::format("  connection_state:{} connection_flags:0x{:02x} "
+                                               "mtu:{} l2cap_cid:{}",
+                                               sdp_state_text(conn_cb.con_state), conn_cb.con_flags,
+                                               conn_cb.rem_mtu_size, conn_cb.connection_id));
+
+  if (conn_cb.sdp_conn_timer != nullptr) {
+    const uint64_t remaining_ms = alarm_get_remaining_ms(conn_cb.sdp_conn_timer);
+    if (remaining_ms) {
+      sdp_dumpsys_write_string(output, std::format("  timer_set:{} ms", remaining_ms));
+    }
+  }
+
+  if (conn_cb.num_handles >= kMaxSdpRecords) {
+    sdp_dumpsys_write_string(output,
+                             std::format("  WARNING - Number handles:{} exceeds max handles:{}",
+                                         conn_cb.num_handles, kMaxSdpRecords));
+  } else {
+    for (int i = 0; i < conn_cb.num_handles; i++) {
+      sdp_dumpsys_write_string(output, std::format("  handle:{}", conn_cb.handles[i]));
+    }
+  }
+}
+
+void sdp_dumpsys_internal(std::string& output) {
+  output.append(std::format(" ----- {} -----\n", DUMPSYS_TAG));
+  sdp_dumpsys_write_string(output,
+                           std::format("max_attribute_list_size:{} max_records_per_search:{}",
+                                       sdp_cb.max_attr_list_size, sdp_cb.max_recs_per_search));
+  for (unsigned i = 0; i < kMaxSdpConnections; i++) {
+    sdp_dump_ccb(output, sdp_cb.ccb[i]);
+  }
+}
+
 }  // namespace
 
 void SDP_Dumpsys(int fd) {
+  if (com_android_bluetooth_flags_safe_sdp_dumpsys()) {
+    if (!is_main_thread()) {
+      std::promise<std::string> promise;
+      std::future<std::string> future = promise.get_future();
+
+      auto collect_task = [](std::promise<std::string> promise) {
+        std::string output;
+        sdp_dumpsys_internal(output);
+        promise.set_value(output);
+      };
+
+      do_in_main_thread(base::BindOnce(collect_task, std::move(promise)));
+
+      if (future.wait_for(kDumpsysTimeout) == std::future_status::ready) {
+        std::string output = future.get();
+        dprintf(fd, "%s", output.c_str());
+      } else {
+        log::error("{} dumpsys timed out after {}s", DUMPSYS_TAG, kDumpsysTimeout.count());
+      }
+      return;
+    }
+  }
+
   LOG_DUMPSYS_TITLE(fd, DUMPSYS_TAG);
   LOG_DUMPSYS(fd, "max_attribute_list_size:%hu max_records_per_search:%hu",
               sdp_cb.max_attr_list_size, sdp_cb.max_recs_per_search);

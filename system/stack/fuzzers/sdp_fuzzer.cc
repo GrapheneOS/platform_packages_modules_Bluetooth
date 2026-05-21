@@ -23,10 +23,12 @@
 
 #include "bta/ag/bta_ag_int.h"
 #include "bta/sys/bta_sys.h"
+#include "btif_status.h"
 #include "osi/fake/fake_osi.h"
 #include "osi/include/allocator.h"
 #include "stack/include/bt_hdr.h"
 #include "stack/include/l2cdefs.h"
+#include "stack/include/main_thread.h"
 #include "stack/include/sdp_api.h"
 #include "stack/include/sdpdefs.h"
 #include "stack/mock/mock_stack_l2cap_interface.h"
@@ -39,6 +41,10 @@ using ::testing::Unused;
 // TODO: remove dependency on BTA symbols.
 bool bta_ag_get_swb_supported() { return false; }
 void bta_sys_add_uuid(uint16_t) {}
+
+bool is_main_thread() { return false; }
+
+BtStatus do_in_main_thread(base::OnceClosure task) { abort(); }
 
 namespace {
 
