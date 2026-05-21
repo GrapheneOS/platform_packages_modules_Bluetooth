@@ -357,7 +357,7 @@ struct iso_impl {
                          uint16_t len) {
     uint8_t cis_cnt;
     uint16_t conn_handle;
-    cig_create_cmpl_evt evt;
+    cig_create_cmpl_evt evt{};
 
     log::assert_that(len >= 3, "Invalid packet length: {}", len);
 
@@ -469,7 +469,7 @@ struct iso_impl {
   }
 
   void on_remove_cig(uint8_t cig_id, uint8_t* stream, uint16_t len) {
-    cig_remove_cmpl_evt evt;
+    cig_remove_cmpl_evt evt{};
 
     log::assert_that(len == 2, "Invalid packet length: {}", len);
 
@@ -529,7 +529,7 @@ struct iso_impl {
     STREAM_TO_UINT8(status, stream);
 
     for (auto cis_param : conn_params.conn_pairs) {
-      cis_establish_cmpl_evt evt;
+      cis_establish_cmpl_evt evt{};
 
       auto stream_ptr = GetStream(cis_param.cis_conn_handle);
       log::assert_that(stream_ptr != nullptr, "No such cis: {}", cis_param.cis_conn_handle);
@@ -1116,7 +1116,7 @@ struct iso_impl {
   void on_cis_request_reject_status(uint8_t* data, uint16_t len) {
     log::assert_that(len == 3, "Invalid packet length: {}", len);
 
-    reject_cis_request_reject_status evt;
+    reject_cis_request_reject_status evt{};
     STREAM_TO_UINT8(evt.status, data);
     STREAM_TO_UINT16(evt.cis_conn_hdl, data);
 
@@ -1146,7 +1146,7 @@ struct iso_impl {
   void process_cis_req_pkt(uint8_t len, uint8_t* data) {
     log::assert_that(len == 6, "Invalid packet length: {}", len);
 
-    cis_request_evt evt;
+    cis_request_evt evt{};
     STREAM_TO_UINT16(evt.acl_conn_hdl, data);
     STREAM_TO_UINT16(evt.cis_conn_hdl, data);
     STREAM_TO_UINT8(evt.cig_id, data);
@@ -1267,7 +1267,7 @@ struct iso_impl {
   }
 
   void process_cis_est_pkt(uint8_t len, uint8_t* data) {
-    cis_establish_cmpl_evt evt;
+    cis_establish_cmpl_evt evt{};
 
     log::assert_that(len == 28, "Invalid packet length: {}", len);
 
@@ -1505,7 +1505,7 @@ struct iso_impl {
   }
 
   void process_create_big_cmpl_pkt(uint8_t len, uint8_t* data) {
-    struct big_create_cmpl_evt evt;
+    big_create_cmpl_evt evt{};
 
     log::assert_that(len >= 18, "Invalid packet length: {}", len);
 
@@ -1588,7 +1588,7 @@ struct iso_impl {
   }
 
   void process_terminate_big_cmpl_pkt(uint8_t len, uint8_t* data) {
-    struct big_terminate_cmpl_evt evt;
+    big_terminate_cmpl_evt evt{};
 
     log::assert_that(len == 2, "Invalid packet length: {}", len);
 
@@ -1687,7 +1687,7 @@ struct iso_impl {
   void process_big_sync_est_pkt(uint8_t len, uint8_t* data) {
     log::assert_that(len >= 14, "Invalid packet length: {}", len);
 
-    struct big_sync_est_evt evt;
+    big_sync_est_evt evt{};
 
     STREAM_TO_UINT8(evt.status, data);
     STREAM_TO_UINT8(evt.big_handle, data);
@@ -1771,7 +1771,7 @@ struct iso_impl {
   void process_big_sync_lost_pkt(uint8_t len, uint8_t* data) {
     log::assert_that(len == 2, "Invalid packet length: {}", len);
 
-    struct big_sync_lost_evt evt;
+    big_sync_lost_evt evt{};
 
     STREAM_TO_UINT8(evt.big_handle, data);
     STREAM_TO_UINT8(evt.reason, data);
@@ -1810,7 +1810,7 @@ struct iso_impl {
   void on_big_terminate_sync_cmpl(uint8_t* stream, uint16_t len) {
     log::assert_that(len == 2, "Invalid packet length: {}", len);
 
-    big_terminate_sync_cmpl_evt evt;
+    big_terminate_sync_cmpl_evt evt{};
 
     STREAM_TO_UINT8(evt.status, stream);
     STREAM_TO_UINT8(evt.big_handle, stream);
