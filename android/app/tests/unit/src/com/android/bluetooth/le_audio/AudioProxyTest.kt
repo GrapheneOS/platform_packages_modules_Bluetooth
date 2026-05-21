@@ -18,6 +18,7 @@ package com.android.bluetooth.le_audio
 
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -334,5 +335,40 @@ class AudioProxyTest {
         testLooper.dispatchAll()
 
         Assert.assertFalse(audioProxy.createHwAudioSourceCalled)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_LEAUDIO_AUDIO_CONTEXT_ARBITER)
+    fun testCreateHwAudioSource_queriesPolicyManagerForUsage() {
+        val realAudioProxy =
+            object :
+                AudioProxy(context, Handler(testLooper.looper), adapterService, policyManager) {
+                public override fun createHwAudioSource(
+                    deviceInfo: AudioDeviceInfo,
+                    isPlayback: Boolean,
+                ): HwAudioSource {
+                    return super.createHwAudioSource(deviceInfo, isPlayback)
+                }
+            }
+
+        doReturn(AudioAttributes.USAGE_MEDIA)
+            .whenever(policyManager)
+            .getUsageForPendingActivationSinkStreamContext()
+        doReturn(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .whenever(policyManager)
+            .getUsageForPendingActivationSourceStreamContext()
+
+        try {
+            realAudioProxy.createHwAudioSource(mockPlaybackDeviceInfo, isPlayback = true)
+        } catch (e: Exception) {}
+
+        verify(policyManager).getUsageForPendingActivationSinkStreamContext()
+        verify(policyManager, never()).getUsageForPendingActivationSourceStreamContext()
+
+        try {
+            realAudioProxy.createHwAudioSource(mockRecordingDeviceInfo, isPlayback = false)
+        } catch (e: Exception) {}
+
+        verify(policyManager).getUsageForPendingActivationSourceStreamContext()
     }
 }
