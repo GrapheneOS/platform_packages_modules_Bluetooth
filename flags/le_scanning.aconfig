@@ -95,3 +95,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "use_map_for_scanner_tracking"
+    namespace: "bluetooth"
+    description: "Uses LinkedHashMap for scanner and registration tracking to improve lookup performance and data integrity"
+    bug: "515226596"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
