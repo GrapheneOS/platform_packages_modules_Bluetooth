@@ -2067,16 +2067,6 @@ impl CommandHandler {
 
                 self.context.lock().unwrap().qa_dbus.as_mut().unwrap().send_hid_data(addr, data);
             }
-            "virtual-unplug" => {
-                let addr = RawAddress::from_string(get_arg(args, 1)?).ok_or("Invalid Address")?;
-                self.context
-                    .lock()
-                    .unwrap()
-                    .qa_dbus
-                    .as_mut()
-                    .unwrap()
-                    .send_hid_virtual_unplug(addr);
-            }
             _ => return Err(CommandError::InvalidArgs),
         };
 

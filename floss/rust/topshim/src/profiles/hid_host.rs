@@ -348,12 +348,6 @@ mod ffi {
             transport: BtTransport,
             reconnect_policy: BthhReconnectPolicy,
         ) -> u32;
-        fn virtual_unplug(
-            self: &HhIntf,
-            addr: RawAddress,
-            addr_type: BtAddrType,
-            transport: BtTransport,
-        ) -> u32;
         fn get_idle_time(
             self: &HhIntf,
             addr: RawAddress,
@@ -572,17 +566,6 @@ impl HidHost {
             transport.into(),
             reconnect_policy.into(),
         ))
-    }
-
-    #[log_args]
-    #[profile_enabled_or(BtStatus::NotReady)]
-    pub fn virtual_unplug(
-        &self,
-        addr: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-    ) -> BtStatus {
-        BtStatus::from(self.internal.virtual_unplug(addr, address_type.into(), transport.into()))
     }
 
     #[log_args]

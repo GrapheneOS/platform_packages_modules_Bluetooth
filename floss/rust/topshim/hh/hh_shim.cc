@@ -83,11 +83,6 @@ tBT_STATUS_LEGACY HhIntf::disconnect(RawAddress addr, tBLE_ADDR_TYPE addr_type,
   return toLegacyStatus(hh_intf_->disconnect(addr, addr_type, transport, reconnect_policy));
 }
 
-tBT_STATUS_LEGACY HhIntf::virtual_unplug(RawAddress addr, tBLE_ADDR_TYPE addr_type,
-                                         tBT_TRANSPORT transport) const {
-  return toLegacyStatus(hh_intf_->virtual_unplug(addr, addr_type, transport));
-}
-
 tBT_STATUS_LEGACY HhIntf::get_idle_time(RawAddress addr, tBLE_ADDR_TYPE addr_type,
                                         tBT_TRANSPORT transport) const {
   return toLegacyStatus(hh_intf_->get_idle_time(addr, addr_type, transport));
