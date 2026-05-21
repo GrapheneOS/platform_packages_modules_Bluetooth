@@ -217,6 +217,10 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
     log::error("length {}", p_msg->browse_len);
     return AVRC_STS_BAD_PARAM;
   }
+  if (p_msg->p_browse_data == nullptr) {
+    log::error("NULL p_browse_data");
+    return AVRC_STS_BAD_PARAM;
+  }
 
   uint8_t* p = p_msg->p_browse_data;
 
@@ -235,7 +239,7 @@ static tAVRC_STS avrc_pars_browse_rsp(tAVRC_MSG_BROWSE* p_msg, tAVRC_RESPONSE* p
 
   if (p_msg->browse_len < (pkt_len + 3)) {
     log::warn("message length {} too short: must be at least {}", p_msg->browse_len, pkt_len + 3);
-    return AVRC_STS_INTERNAL_ERR;
+    return AVRC_STS_BAD_PARAM;
   }
 
   switch (pdu) {
@@ -533,6 +537,10 @@ browse_length_error:
  ******************************************************************************/
 static tAVRC_STS avrc_ctrl_pars_vendor_rsp(tAVRC_MSG_VENDOR* p_msg, tAVRC_RESPONSE* p_result,
                                            uint8_t* /* p_buf */, uint16_t* /* buf_len */) {
+  if (p_msg->p_vendor_data == nullptr) {
+    log::error("NULL p_vendor_data");
+    return AVRC_STS_INTERNAL_ERR;
+  }
   if (p_msg->vendor_len < 4) {
     log::warn("message length {} too short: must be at least 4", p_msg->vendor_len);
     return AVRC_STS_INTERNAL_ERR;

@@ -78,6 +78,37 @@ TEST_F(StackAvrcpTest, test_avrcp_parse_browse_rsp) {
   EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, scratch_buf, &scratch_buf_len), AVRC_STS_BAD_CMD);
 }
 
+TEST_F(StackAvrcpTest, test_avrcp_parse_browse_rsp_null_browse_data) {
+  uint8_t scratch_buf[512]{};
+  uint16_t scratch_buf_len = 512;
+  tAVRC_MSG msg{};
+  tAVRC_RESPONSE result{};
+
+  msg.hdr.opcode = AVRC_OP_BROWSE;
+  msg.browse.p_browse_data = nullptr;
+  msg.browse.browse_len = 13;
+  EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, scratch_buf, &scratch_buf_len),
+            AVRC_STS_BAD_PARAM);
+}
+
+TEST_F(StackAvrcpTest, test_avrcp_parse_browse_rsp_pkt_len_mismatch) {
+  uint8_t scratch_buf[512]{};
+  uint16_t scratch_buf_len = 512;
+  tAVRC_MSG msg{};
+  tAVRC_RESPONSE result{};
+  uint8_t browse_rsp_buf[512]{};
+
+  msg.hdr.opcode = AVRC_OP_BROWSE;
+
+  browse_rsp_buf[0] = AVRC_PDU_GET_ITEM_ATTRIBUTES;
+  uint8_t* p = &browse_rsp_buf[1];
+  UINT16_TO_BE_STREAM(p, 0x000a);  // parameter length;
+  msg.browse.p_browse_data = browse_rsp_buf;
+  msg.browse.browse_len = 5;  // Less than pkt_len (10) + 3
+  EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, scratch_buf, &scratch_buf_len),
+            AVRC_STS_BAD_PARAM);
+}
+
 TEST_F(StackAvrcpTest, test_avrcp_parse_browse_cmd) {
   uint8_t scratch_buf[512]{};
   tAVRC_MSG msg{};
@@ -3552,6 +3583,18 @@ TEST_F(StackAvrcpTest, AVRC_ParsCommand_abort_continuation_rsp_internal_err) {
   EXPECT_EQ(AVRC_ParsCommand(&msg, &result, buf, buf_len), AVRC_STS_INTERNAL_ERR);
 }
 
+TEST_F(StackAvrcpTest, AVRC_ParsCommand_browsing_null_browse_data) {
+  tAVRC_COMMAND result{};
+  uint8_t buf[255];
+  uint16_t buf_len = sizeof(buf);
+  tAVRC_MSG msg = {.browse = {
+                           .hdr = {.opcode = AVRC_OP_BROWSE},
+                           .p_browse_data = nullptr,
+                           .browse_len = 3,
+                   }};
+  EXPECT_EQ(AVRC_ParsCommand(&msg, &result, buf, buf_len), AVRC_STS_BAD_CMD);
+}
+
 TEST_F(StackAvrcpTest, AVRC_ParsCommand_browsing_too_short) {
   // Test for a browsing message with a length less than the minimum required 3 bytes.
   tAVRC_COMMAND result{};
@@ -4128,7 +4171,7 @@ TEST_F(StackAvrcpTest, AVRC_Ctrl_ParsResponse_browse_pkt_len_too_short) {
   tAVRC_RESPONSE result{};
   uint8_t p_buf[255];
   uint16_t buf_len = sizeof(p_buf);
-  EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, p_buf, &buf_len), AVRC_STS_INTERNAL_ERR);
+  EXPECT_EQ(AVRC_Ctrl_ParsResponse(&msg, &result, p_buf, &buf_len), AVRC_STS_BAD_PARAM);
 }
 
 TEST_F(StackAvrcpTest, AVRC_Ctrl_ParsResponse_browse_default_case) {
