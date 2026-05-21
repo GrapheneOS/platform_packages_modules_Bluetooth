@@ -78,6 +78,7 @@ constexpr uint8_t kIsoEventCisRequestRejectStatus = 0x05;
 constexpr uint8_t kIsoEventCigOnCreateCmpl = 0x00;
 constexpr uint8_t kIsoEventCigOnReconfigureCmpl = 0x01;
 constexpr uint8_t kIsoEventCigOnRemoveCmpl = 0x02;
+constexpr uint8_t kIsoEventCigOnAddConfigCmpl = 0x03;
 
 enum class BigSourceEvent : uint8_t {
   kCreateCmpl = 0x00,
@@ -99,6 +100,20 @@ struct cig_create_params {
   uint16_t max_trans_lat_c_to_p;
   uint16_t max_trans_lat_p_to_c;
   std::vector<EXT_CIS_CFG> cis_cfgs;
+};
+
+struct cig_config_params {
+  uint8_t config_id;
+  uint8_t config_group_id;
+  uint8_t tl_group_id;
+  uint32_t sdu_interval_c_to_p;
+  uint32_t sdu_interval_p_to_c;
+  uint8_t sca;
+  uint8_t packing;
+  uint8_t framing;
+  uint16_t max_trans_lat_c_to_p;
+  uint16_t max_trans_lat_p_to_c;
+  std::vector<EXT_ADD_CIS_CFG> cis_cfgs;
 };
 
 struct cig_remove_cmpl_evt {
@@ -267,6 +282,12 @@ struct bis_data_evt {
   uint16_t evt_lost;
   uint16_t seq_nb;
   BT_HDR* p_msg;
+};
+
+struct add_cig_config_cmpl_evt {
+  uint8_t status;
+  uint8_t cig_id;
+  uint8_t config_id;
 };
 
 }  // namespace iso_manager

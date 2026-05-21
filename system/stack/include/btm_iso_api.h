@@ -131,6 +131,25 @@ public:
   virtual void DisconnectCis(uint16_t conn_handle, uint8_t reason);
 
   /**
+   * Sets the default offset for CIS (Connected Isochronous Stream) updates.
+   *
+   * @param update_offset Update offset, in units of 1.25 milliseconds,
+   * from the time Connected Isochronous Stream Update procedure is initiated
+   * to the update instant.
+   *
+   */
+  virtual void SetDefaultCisUpdateOffset(uint16_t update_offset);
+
+  /**
+   * Adds a new configuration to an existing Connected Isochronous Group (CIG).
+   *
+   * @param cig_id CIG ID
+   * @param cig_cfg_params CIG config parameter
+   *
+   */
+  virtual void AddCigConfig(uint8_t cig_id, struct iso_manager::cig_config_params cig_cfg_params);
+
+  /**
    * Initiates creation of isochronous data path for connected isochronous
    * stream.
    *

@@ -59,6 +59,9 @@ namespace iso_manager {
 static constexpr uint8_t kIsoHeaderWithTsLen = 12;
 static constexpr uint8_t kIsoHeaderWithoutTsLen = 8;
 
+static constexpr uint8_t kCigConfigCmplEvtLen = 3;
+static constexpr uint8_t kHciStatusLen = 1;
+
 static constexpr uint16_t kStateFlagsNone = 0x00;
 static constexpr uint16_t kStateFlagIsConnecting = 0x01;
 static constexpr uint16_t kStateFlagIsConnected = 0x02;
@@ -576,6 +579,59 @@ struct iso_impl {
 
     // Only set inactive after last stream removal.
     notify_iso_traffic_active(false);
+  }
+
+  void on_set_default_cis_update_offset_cmpl(uint8_t* stream, uint16_t len) {
+    // For now, just log it.
+    uint8_t status;
+
+    log::assert_that(len == kHciStatusLen, "Invalid packet length: {}", len);
+
+    STREAM_TO_UINT8(status, stream);
+
+    log::info("on_set_default_cis_update_offset_cmpl status: {}", status);
+  }
+
+  void on_add_cig_config_cmpl(uint8_t* stream, uint16_t len) {
+    log::assert_that(len == kCigConfigCmplEvtLen, "Invalid packet length: {}", len);
+
+    add_cig_config_cmpl_evt evt{};
+    STREAM_TO_UINT8(evt.status, stream);
+    STREAM_TO_UINT8(evt.cig_id, stream);
+    STREAM_TO_UINT8(evt.config_id, stream);
+
+    auto* iso_client = get_client_callbacks_from_cig(evt.cig_id);
+    if (com_android_bluetooth_flags_btm_iso_safe_cleanup()) {
+      if (iso_client == nullptr) {
+        log::error("Cannot find iso_client for cig_id: {}", evt.cig_id);
+        return;
+      }
+    } else {
+      log::assert_that(iso_client != nullptr, "Cannot find iso_client for cig_id: {}", evt.cig_id);
+    }
+    log::assert_that(iso_client->cig_callbacks != nullptr, "Invalid CIG callbacks");
+    iso_client->cig_callbacks->OnCigEvent(kIsoEventCigOnAddConfigCmpl, &evt);
+  }
+
+  void set_default_cis_update_offset(uint16_t update_offset) {
+    btsnd_hcic_ble_set_default_cis_update_params(
+            update_offset, base::BindOnce(&iso_impl::on_set_default_cis_update_offset_cmpl,
+                                          weak_factory_.GetWeakPtr()));
+  }
+
+  void add_cig_config(uint8_t cig_id, struct cig_config_params cig_cfg_params) {
+    log::assert_that(cig_id_to_group_map_.find(cig_id) != cig_id_to_group_map_.end(),
+                     "No such cig: {}", cig_id);
+    log::assert_that(cig_cfg_params.cis_cfgs.size() <= std::numeric_limits<uint8_t>::max(),
+                     "Too many CIS configurations");
+    btsnd_hcic_ble_add_cig_configuration(
+            cig_id, cig_cfg_params.config_id, cig_cfg_params.config_group_id,
+            cig_cfg_params.tl_group_id, cig_cfg_params.sdu_interval_c_to_p,
+            cig_cfg_params.sdu_interval_p_to_c, cig_cfg_params.sca, cig_cfg_params.packing,
+            cig_cfg_params.framing, cig_cfg_params.max_trans_lat_c_to_p,
+            cig_cfg_params.max_trans_lat_p_to_c, cig_cfg_params.cis_cfgs.size(),
+            cig_cfg_params.cis_cfgs.data(),
+            base::BindOnce(&iso_impl::on_add_cig_config_cmpl, weak_factory_.GetWeakPtr()));
   }
 
   void remove_cig(uint8_t cig_id, bool force) {

@@ -3069,6 +3069,45 @@ TEST_F(IsoManagerTest, BigSyncMissingCallbacksCleanupFails) {
                                             est_buf.size());
 }
 
+TEST_F(IsoManagerTest, EstablishCisWithConfigId) {
+  uint8_t config_id = 1;
+  bluetooth::hci::iso_manager::cis_establish_params conn_params = {
+          .config_id = config_id,
+          .conn_pairs = {{0x0EFF, 1}, {0x00FF, 1}},
+  };
+  IsoManager::GetInstance()->CreateCig(client_handle_, kDefaultCigParamsEvt.cig_id,
+                                       kDefaultCigParams);
+  EXPECT_CALL(hcic_interface_, CreateCis(config_id, _, _, _)).Times(1);
+  IsoManager::GetInstance()->EstablishCis(conn_params);
+}
+
+TEST_F(IsoManagerTest, SetDefaultCisUpdateOffset) {
+  const uint16_t offset = 100;
+  EXPECT_CALL(hcic_interface_, SetDefaultCisUpdateParams(offset, _)).Times(1);
+  IsoManager::GetInstance()->SetDefaultCisUpdateOffset(offset);
+}
+
+TEST_F(IsoManagerTest, AddCigConfig) {
+  const uint8_t cig_id = 1;
+  bluetooth::hci::iso_manager::cig_config_params cig_cfg_params = {
+          .config_id = 1,
+          .config_group_id = 1,
+          .tl_group_id = 1,
+          .sdu_interval_c_to_p = 10000,
+          .sdu_interval_p_to_c = 10000,
+          .sca = 0,
+          .packing = 0,
+          .framing = 0,
+          .max_trans_lat_c_to_p = 10,
+          .max_trans_lat_p_to_c = 10,
+          .cis_cfgs = {{0x0EFF, 100, 100, 1, 1, 1, 1, 0, 0}},
+  };
+  IsoManager::GetInstance()->CreateCig(client_handle_, cig_id, kDefaultCigParams);
+  EXPECT_CALL(hcic_interface_, AddCigConfiguration(_, _, _, _, _, _, _, _, _, _, _, _, _, _))
+          .Times(1);
+  IsoManager::GetInstance()->AddCigConfig(cig_id, cig_cfg_params);
+}
+
 TEST_F(IsoManagerTest, SetupIsoDataPathValid) {
   IsoManager::GetInstance()->CreateCig(client_handle_, volatile_test_cig_create_cmpl_evt_.cig_id,
                                        kDefaultCigParams);

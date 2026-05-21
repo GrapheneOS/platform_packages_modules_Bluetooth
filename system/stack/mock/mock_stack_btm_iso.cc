@@ -150,6 +150,21 @@ void IsoManager::BigTerminateSync(uint8_t big_handle) {
   pimpl_->BigTerminateSync(big_handle);
 }
 
+void IsoManager::SetDefaultCisUpdateOffset(uint16_t update_offset) {
+  if (!pimpl_) {
+    return;
+  }
+  pimpl_->SetDefaultCisUpdateOffset(update_offset);
+}
+
+void IsoManager::AddCigConfig(
+        uint8_t cig_id, struct bluetooth::hci::iso_manager::cig_config_params cig_cfg_params) {
+  if (!pimpl_) {
+    return;
+  }
+  pimpl_->AddCigConfig(cig_id, std::move(cig_cfg_params));
+}
+
 void IsoManager::HandleIsoData(void* p_msg) {
   if (!pimpl_) {
     return;
