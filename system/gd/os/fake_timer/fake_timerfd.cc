@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <map>
+#include <mutex>
 
 namespace bluetooth {
 namespace os {
@@ -34,6 +35,7 @@ public:
   uint64_t period_ms;
 };
 
+static std::mutex fake_timers_mutex;
 static std::map<int, FakeTimerFd*> fake_timers;
 static uint64_t clock = 0;
 static uint64_t max_clock = UINT64_MAX;
@@ -49,6 +51,7 @@ int fake_timerfd_create(int /* clockid */, int /* flags */) {
   }
 
   FakeTimerFd* entry = new FakeTimerFd();
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
   fake_timers[fd] = entry;
   entry->fd = fd;
   return fd;
@@ -56,6 +59,7 @@ int fake_timerfd_create(int /* clockid */, int /* flags */) {
 
 int fake_timerfd_settime(int fd, int /* flags */, const struct itimerspec* new_value,
                          struct itimerspec* /* old_value */) {
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
   if (fake_timers.find(fd) == fake_timers.end()) {
     return -1;
   }
@@ -75,15 +79,19 @@ int fake_timerfd_settime(int fd, int /* flags */, const struct itimerspec* new_v
 }
 
 int fake_timerfd_close(int fd) {
-  auto timer_iterator = fake_timers.find(fd);
-  if (timer_iterator != fake_timers.end()) {
-    delete timer_iterator->second;
-    fake_timers.erase(timer_iterator);
+  {
+    std::lock_guard<std::mutex> lock(fake_timers_mutex);
+    auto timer_iterator = fake_timers.find(fd);
+    if (timer_iterator != fake_timers.end()) {
+      delete timer_iterator->second;
+      fake_timers.erase(timer_iterator);
+    }
   }
   return close(fd);
 }
 
 void fake_timerfd_reset() {
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
   clock = 0;
   max_clock = UINT64_MAX;
   // if there are entries still here, it is a failure of our users to clean up
@@ -117,12 +125,14 @@ static bool fire_next_event(uint64_t new_clock) {
     to_fire->trigger_ms += to_fire->period_ms;
   }
   to_fire->active = is_periodic;
+  int fd_to_write = to_fire->fd;
   uint64_t value = 1;
-  (void)write(to_fire->fd, &value, sizeof(uint64_t));
+  (void)write(fd_to_write, &value, sizeof(uint64_t));
   return true;
 }
 
 void fake_timerfd_advance(uint64_t ms) {
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
   uint64_t new_clock = clock + ms;
   if (new_clock < clock) {
     new_clock = max_clock;
@@ -132,9 +142,15 @@ void fake_timerfd_advance(uint64_t ms) {
   clock = new_clock;
 }
 
-void fake_timerfd_cap_at(uint64_t ms) { max_clock = ms; }
+void fake_timerfd_cap_at(uint64_t ms) {
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
+  max_clock = ms;
+}
 
-uint64_t fake_timerfd_get_clock() { return clock; }
+uint64_t fake_timerfd_get_clock() {
+  std::lock_guard<std::mutex> lock(fake_timers_mutex);
+  return clock;
+}
 
 }  // namespace fake_timer
 }  // namespace os
