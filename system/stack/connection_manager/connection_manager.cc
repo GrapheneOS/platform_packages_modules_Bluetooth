@@ -347,18 +347,20 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
   if (it != bgconn_dev.end()) {
     // device already in the acceptlist, just add interested app to the list
     if (it->second.doing_bg_conn.count(app_id)) {
-      log::debug("app_id={}, already doing background connection to address={}",
-                 static_cast<int>(app_id), address);
       // if the device is not in the accept list, retry
       if (it->second.is_in_accept_list) {
+        log::info(
+                "app_id={}, address={}, app already doing background connection to device already "
+                "in accept list",
+                static_cast<int>(app_id), address);
         return true;
       }
     }
 
     // Already in acceptlist ?
     if (it->second.is_in_accept_list) {
-      log::debug("app_id={}, address={}, already in accept list", static_cast<int>(app_id),
-                 address);
+      log::info("app_id={}, address={}, device already in accept list", static_cast<int>(app_id),
+                address);
       in_acceptlist = true;
     } else {
       is_targeted_announcement_enabled = !it->second.doing_targeted_announcements_conn.empty();
@@ -368,7 +370,8 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
   if (!in_acceptlist) {
     // the device is not in the acceptlist
     if (is_targeted_announcement_enabled) {
-      log::debug("Targeted announcement enabled, do not add to AcceptList");
+      log::info("app_id={}, address={}, targeted announcement enabled, do not add to accept list",
+                static_cast<int>(app_id), address);
     } else {
       if (accept_list_is_full()) {
         log::warn("accept list is full ({}), can't add {}",
@@ -376,6 +379,7 @@ bool background_connect_add(uint8_t app_id, const RawAddress& address) {
         return false;
       }
 
+      log::info("app_id={}, address={}, adding to accept list", static_cast<int>(app_id), address);
       ACL_AcceptLeConnectionFrom(BTM_Sec_GetAddressWithType(address), false, false);
 
       bgconn_dev[address].is_in_accept_list = true;

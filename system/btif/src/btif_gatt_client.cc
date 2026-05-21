@@ -385,19 +385,21 @@ void btif_gattc_open_impl(int app_id, RawAddress address, tBLE_ADDR_TYPE addr_ty
     transport = (device_type == BT_DEVICE_TYPE_BREDR) ? BT_TRANSPORT_BR_EDR : BT_TRANSPORT_LE;
   }
 
-  // Connect!
-  log::info("Transport={}, device type={}, address={}, address type={}, auto_mtu_enabled={}",
-            bt_transport_text(transport), DeviceTypeText(device_type), address, addr_type,
-            auto_mtu_enabled);
-
-  tBTM_BLE_CONN_TYPE type;
+  tBTM_BLE_CONN_TYPE conn_type;
   if (is_direct) {
-    type = opportunistic ? BTM_BLE_OPPORTUNISTIC : BTM_BLE_DIRECT_CONNECTION;
+    conn_type = opportunistic ? BTM_BLE_OPPORTUNISTIC : BTM_BLE_DIRECT_CONNECTION;
   } else {
-    type = BTM_BLE_BKG_CONNECT_ALLOW_LIST;
+    conn_type = BTM_BLE_BKG_CONNECT_ALLOW_LIST;
   }
 
-  BTA_GATTC_Open(app_id, address, addr_type, type, transport, preferred_mtu, prefer_relax_mode,
+  // Connect!
+  log::info(
+          "Transport={}, device_type={}, address={}, addr_type={}, conn_type={}, "
+          "auto_mtu_enabled={}",
+          bt_transport_text(transport), DeviceTypeText(device_type), address,
+          AddressTypeText(addr_type), conn_type, auto_mtu_enabled);
+
+  BTA_GATTC_Open(app_id, address, addr_type, conn_type, transport, preferred_mtu, prefer_relax_mode,
                  auto_mtu_enabled);
 }
 

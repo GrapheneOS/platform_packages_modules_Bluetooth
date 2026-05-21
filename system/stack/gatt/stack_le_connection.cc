@@ -125,10 +125,11 @@ bool leConnectionConnect(AppId app_id, const RawAddress& bd_addr, tBLE_ADDR_TYPE
       log::warn("Unable to add RPA {} to background connection app_id={}", bd_addr, app_id);
       ret = false;
     } else {
-      log::debug("Adding to background connect to device:{}", bd_addr);
       if (connection_type == BTM_BLE_BKG_CONNECT_ALLOW_LIST) {
+        log::debug("Adding device to background connect: {}", bd_addr);
         ret = connection_manager::background_connect_add(app_id, bd_addr);
       } else {
+        log::info("Adding device to targeted announcements: {}", bd_addr);
         ret = connection_manager::background_connect_targeted_announcement_add(app_id, bd_addr);
       }
     }
