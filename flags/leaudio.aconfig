@@ -545,8 +545,6 @@ flag {
     }
 }
 
-
-
 flag {
     name: "leaudio_dynamic_direction_opening_by_default"
     namespace: "bluetooth"
@@ -565,4 +563,11 @@ flag {
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+flag {
+    name: "leaudio_audio_context_arbiter"
+    namespace: "bluetooth"
+    description: "Set Audio Attribute usage according to highest priority streaming context"
+    bug: "515323774"
 }
