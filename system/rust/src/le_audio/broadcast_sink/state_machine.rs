@@ -52,6 +52,7 @@ const BIG_SYNC_TIMEOUT: Duration = Duration::from_secs(1);
 pub enum StateMachineMessage<Backend: BroadcastSinkBackend> {
     // --- PA related ---
     CreatePaSync {
+        broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     },
@@ -273,8 +274,8 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
     ) -> bool {
         match message {
             // --- PA related ---
-            StateMachineMessage::CreatePaSync { params, responder } => {
-                self.on_create_pa_sync(params, responder).await
+            StateMachineMessage::CreatePaSync { broadcast_id, params, responder } => {
+                self.on_create_pa_sync(broadcast_id, params, responder).await
             }
             StateMachineMessage::TerminatePaSync { responder } => {
                 *pa_sync_event_stream = None;
@@ -400,6 +401,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn on_create_pa_sync(
         &mut self,
+        broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<BroadcastSinkResult<()>>,
     ) {
@@ -417,7 +419,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
         let mut task = ManagedTask::default();
         task.set(
             tokio::spawn(async move {
-                Self::task_create_pa_sync(context, params, &state_name).await;
+                Self::task_create_pa_sync(context, broadcast_id, params, &state_name).await;
             })
             .abort_handle(),
         );
@@ -953,10 +955,12 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> StateMachine<Backend> {
 
     async fn task_create_pa_sync(
         context: Arc<StateMachineContext<Backend>>,
+        broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
         state_name: &str,
     ) {
-        match context.backend.pa_sync_manager.create_sync(params).await {
+        let reg_id = u32::from(broadcast_id) as i32;
+        match context.backend.pa_sync_manager.create_sync(reg_id, params).await {
             Ok(pa_sync) => {
                 let pa_sync_data =
                     Arc::new(PaSyncData { pa_sync, broadcast_metadata: Mutex::new(None) });

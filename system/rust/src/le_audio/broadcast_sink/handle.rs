@@ -53,10 +53,14 @@ impl LeAudioBroadcastSink for LeAudioBroadcastSinkHandle {
         let _ = self.0.try_send(WorkerMessage::Cleanup);
     }
 
-    fn create_pa_sync(&mut self, params: PeriodicAdvertisingCreateSyncParameters) -> Result<()> {
+    fn create_pa_sync(
+        &mut self,
+        broadcast_id: lea_types::BroadcastId,
+        params: PeriodicAdvertisingCreateSyncParameters,
+    ) -> Result<()> {
         let (response_sender, response_receiver) = sync_mpsc::channel();
         self.send_and_wait(
-            WorkerMessage::CreatePaSync { params, responder: response_sender },
+            WorkerMessage::CreatePaSync { broadcast_id, params, responder: response_sender },
             response_receiver,
         )
     }
@@ -158,7 +162,6 @@ mod test {
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
             advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr: Address::default(),
             advertiser_addr_type: AddressType::PublicDeviceAddress,
@@ -167,12 +170,17 @@ mod test {
         };
 
         let params_clone = params.clone();
-        let handle_task = task::spawn_blocking(move || handle.create_pa_sync(params_clone));
+        let handle_task =
+            task::spawn_blocking(move || handle.create_pa_sync(TEST_BROADCAST_ID, params_clone));
 
         let message = receiver.recv().await;
         expect_that!(
             message,
-            some(matches_pattern!(WorkerMessage::CreatePaSync { params: eq(&params), .. }))
+            some(matches_pattern!(WorkerMessage::CreatePaSync {
+                broadcast_id: eq(&TEST_BROADCAST_ID),
+                params: eq(&params),
+                ..
+            }))
         );
 
         if let Some(WorkerMessage::CreatePaSync { responder, .. }) = message {
@@ -363,7 +371,6 @@ mod test {
         let mut handle = LeAudioBroadcastSinkHandle::new(sender);
 
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id: TEST_BROADCAST_ID,
             advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr: Address::default(),
             advertiser_addr_type: AddressType::PublicDeviceAddress,
@@ -372,7 +379,8 @@ mod test {
         };
 
         // Spawn the handle call in a blocking task since it waits for the response.
-        let handle_task = task::spawn_blocking(move || handle.create_pa_sync(params));
+        let handle_task =
+            task::spawn_blocking(move || handle.create_pa_sync(TEST_BROADCAST_ID, params));
 
         // Consume the message from the worker channel but do NOT send any response back.
         let _message = receiver.recv().await;

@@ -46,7 +46,6 @@ use thiserror::Error;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::Address;
-use crate::le_audio::types::BroadcastId;
 use crate::pdl::hci::{AddressType, DataStatus, HciStatus};
 
 /// Sync handle for periodic advertising synchronization.
@@ -56,7 +55,7 @@ pub struct SyncHandle(u16);
 
 /// Advertising Set ID (SID).
 #[bt_handle(mask = 0xf)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash)]
 #[repr(transparent)]
 pub struct AdvertisingSid(u8);
 
@@ -85,9 +84,6 @@ impl TryFrom<i32> for PaSource {
 /// Represents the parameters for starting PA sync.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeriodicAdvertisingCreateSyncParameters {
-    /// The unique identifier for the broadcast source.
-    /// It would be used as registration id for native gd periodic synchronization.
-    pub broadcast_id: BroadcastId,
     /// The advertising SID.
     pub advertising_sid: AdvertisingSid,
     /// The address type of the broadcaster.
@@ -222,6 +218,7 @@ pub trait PeriodicAdvertisingSyncManager: Send + Sync + 'static {
     /// lease on the existing synchronization.
     fn create_sync(
         &self,
+        reg_id: i32,
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send;
 

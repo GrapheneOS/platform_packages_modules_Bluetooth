@@ -39,6 +39,7 @@ const MPSC_CHANNEL_BUFFER_SIZE: usize = 10;
 #[derive(Debug)]
 pub enum WorkerMessage {
     CreatePaSync {
+        broadcast_id: lea_types::BroadcastId,
         params: PeriodicAdvertisingCreateSyncParameters,
         responder: std::sync::mpsc::Sender<Result<()>>,
     },
@@ -132,9 +133,7 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
 
     async fn handle_worker_message(&mut self, message: WorkerMessage) -> bool {
         match message {
-            WorkerMessage::CreatePaSync { params, responder } => {
-                let broadcast_id = params.broadcast_id;
-
+            WorkerMessage::CreatePaSync { broadcast_id, params, responder } => {
                 let sender = self.sources.state_machines.entry(broadcast_id).or_insert_with(|| {
                     let (sender, receiver) = mpsc::channel(MPSC_CHANNEL_BUFFER_SIZE);
                     let backend = self.backend.clone();
@@ -149,8 +148,9 @@ impl<Backend: BroadcastSinkBackend + fmt::Debug> Worker<Backend> {
                     sender
                 });
 
-                if let Err(error) =
-                    sender.send(StateMachineMessage::CreatePaSync { params, responder }).await
+                if let Err(error) = sender
+                    .send(StateMachineMessage::CreatePaSync { broadcast_id, params, responder })
+                    .await
                 {
                     error!("Failed to send CreatePaSync to broadcast_id {broadcast_id}: {error}.");
                 }
@@ -319,11 +319,8 @@ mod test {
     const CHANNEL_CAPACITY: usize = 1;
     const TEST_BROADCAST_ID: lea_types::BroadcastId = lea_types::BroadcastId::from_masked(42);
 
-    fn create_test_pa_sync_params(
-        broadcast_id: lea_types::BroadcastId,
-    ) -> PeriodicAdvertisingCreateSyncParameters {
+    fn create_test_pa_sync_params() -> PeriodicAdvertisingCreateSyncParameters {
         PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id,
             advertising_sid: Default::default(),
             advertiser_addr_type: crate::pdl::hci::AddressType::PublicDeviceAddress,
             advertiser_addr: crate::Address::default(),
@@ -512,7 +509,8 @@ mod test {
 
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
-                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                broadcast_id: TEST_BROADCAST_ID,
+                params: create_test_pa_sync_params(),
                 responder: response_sender,
             })
             .await;
@@ -569,7 +567,8 @@ mod test {
         for _ in 0..3 {
             worker
                 .handle_worker_message(WorkerMessage::CreatePaSync {
-                    params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                    broadcast_id: TEST_BROADCAST_ID,
+                    params: create_test_pa_sync_params(),
                     responder: resp_sender.clone(),
                 })
                 .await;
@@ -596,7 +595,8 @@ mod test {
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
-                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                broadcast_id: TEST_BROADCAST_ID,
+                params: create_test_pa_sync_params(),
                 responder: resp_sender,
             })
             .await;
@@ -633,7 +633,8 @@ mod test {
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
-                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                broadcast_id: TEST_BROADCAST_ID,
+                params: create_test_pa_sync_params(),
                 responder: resp_sender,
             })
             .await;
@@ -671,7 +672,8 @@ mod test {
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
-                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                broadcast_id: TEST_BROADCAST_ID,
+                params: create_test_pa_sync_params(),
                 responder: resp_sender,
             })
             .await;
@@ -707,7 +709,8 @@ mod test {
         let (resp_sender, _resp_receiver) = std::sync::mpsc::channel();
         worker
             .handle_worker_message(WorkerMessage::CreatePaSync {
-                params: create_test_pa_sync_params(TEST_BROADCAST_ID),
+                broadcast_id: TEST_BROADCAST_ID,
+                params: create_test_pa_sync_params(),
                 responder: resp_sender,
             })
             .await;

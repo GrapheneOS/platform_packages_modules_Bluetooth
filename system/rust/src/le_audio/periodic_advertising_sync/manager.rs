@@ -30,7 +30,7 @@ use std::collections::hash_map::Entry;
 use std::fmt;
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time;
@@ -46,14 +46,14 @@ use crate::le_audio::periodic_advertising_sync::traits::{
     PeriodicAdvertisingSyncManager, Result, SyncHandle,
 };
 
-use crate::le_audio::types::BroadcastId;
-
 // Pending requests for the manager to process.
 #[derive(Default)]
 pub(super) struct PendingRequests {
-    // Maps reg_id (BroadcastId) to map of request_id -> sender.
+    // Maps reg_id to map of request_id -> sender.
     pub create_sync:
         HashMap<i32, HashMap<u64, oneshot::Sender<Result<PeriodicAdvertisingSyncInfo>>>>,
+    // Maps (advertising_sid, advertiser_addr) to the list of reg_ids waiting for it.
+    pub ongoing_hardware_syncs: HashMap<(AdvertisingSid, Address), Vec<i32>>,
     // Maps (peer Address, pa_source) to the sender for sync transfer operations.
     pub sync_transfer: HashMap<(Address, PaSource), oneshot::Sender<Result<()>>>,
 }
@@ -63,10 +63,12 @@ pub(super) struct PendingRequests {
 pub(super) struct SyncRegistry {
     // Ongoing PA sync requests.
     pub pending_requests: PendingRequests,
-    // Currently established PA syncs by broadcast id.
-    pub active_syncs: HashMap<BroadcastId, PeriodicAdvertisingSyncInfo>,
+    // Currently established PA syncs by registration id.
+    pub active_syncs: HashMap<i32, PeriodicAdvertisingSyncInfo>,
     // Reference counts for sync handles.
     pub ref_counts: HashMap<SyncHandle, usize>,
+    // Logical reference counts for registration ids.
+    pub logical_ref_counts: HashMap<i32, usize>,
     // Active event subscribers mapped by SyncHandle.
     pub event_subscribers:
         HashMap<SyncHandle, Vec<mpsc::UnboundedSender<PeriodicAdvertisingSyncEvent>>>,
@@ -83,12 +85,22 @@ impl SyncRegistry {
             });
         }
     }
+
+    // Fails all pending create sync requests for a specific registration ID with an error.
+    pub fn fail_pending_create(&mut self, reg_id: i32, error: PeriodicAdvertisingSyncError) {
+        if let Some(senders_map) = self.pending_requests.create_sync.remove(&reg_id) {
+            for sender in senders_map.into_values() {
+                let _ = sender.send(Err(error.clone()));
+            }
+        }
+    }
 }
 
 /// Concrete implementation of PeriodicAdvertisingSyncManager using the FFI shim.
 pub struct PeriodicAdvertisingSyncManagerImpl {
     shim: Mutex<UniquePtr<pa_ffi::BleScannerInterfaceShim>>,
     sync_registry: Arc<Mutex<SyncRegistry>>,
+    weak_self: Weak<Self>,
 }
 
 impl fmt::Debug for PeriodicAdvertisingSyncManagerImpl {
@@ -99,8 +111,9 @@ impl fmt::Debug for PeriodicAdvertisingSyncManagerImpl {
 
 static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(0);
 
-static GLOBAL_MANAGER: Lazy<Arc<PeriodicAdvertisingSyncManagerImpl>> =
-    Lazy::new(|| Arc::new(PeriodicAdvertisingSyncManagerImpl::new()));
+static GLOBAL_MANAGER: Lazy<Arc<PeriodicAdvertisingSyncManagerImpl>> = Lazy::new(|| {
+    Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()))
+});
 
 impl PeriodicAdvertisingSyncManagerImpl {
     /// Returns the global instance of the manager.
@@ -109,31 +122,62 @@ impl PeriodicAdvertisingSyncManagerImpl {
     }
 
     // Creates a new `PeriodicAdvertisingSyncManager` instance.
-    fn new() -> Self {
+    fn new(weak_self: Weak<Self>) -> Self {
         let shim = Mutex::new(pa_ffi::get_ble_scanner_interface_shim());
         let sync_registry = Arc::new(Mutex::new(SyncRegistry::default()));
 
-        let callbacks = Box::new(PeriodicAdvertisingSyncCallbacks::new(sync_registry.clone()));
+        let callbacks = Box::new(PeriodicAdvertisingSyncCallbacks::new(
+            sync_registry.clone(),
+            weak_self.clone(),
+        ));
         const SCANNER_CLIENT_ID_LE_AUDIO: u8 = 0x01;
         shim.lock()
             .unwrap()
             .pin_mut()
             .register_callbacks_native(callbacks, SCANNER_CLIENT_ID_LE_AUDIO);
 
-        Self { shim, sync_registry }
+        Self { shim, sync_registry, weak_self }
     }
 
-    fn terminate_sync_internal(&self, handle: SyncHandle, broadcast_id: BroadcastId) -> Result<()> {
-        info!("terminate_sync_internal: handle: {}, broadcast_id: {}", handle, broadcast_id);
+    fn terminate_sync_internal(&self, handle: SyncHandle, reg_id: i32) -> Result<()> {
+        info!("terminate_sync_internal: handle: {}, reg_id: {}", handle, reg_id);
         let mut sync_registry = self.sync_registry.lock().unwrap();
 
-        // Check if the physical sync still exists (hasn't been lost).
-        let new_count = {
+        // 1. Decrement logical reference count for this reg_id.
+        let new_logical_count = {
+            let count = match sync_registry.logical_ref_counts.get_mut(&reg_id) {
+                Some(c) => c,
+                None => {
+                    info!(
+                        "terminate_sync_internal: reg_id {} not found in \
+                         logical_ref_counts",
+                        reg_id
+                    );
+                    return Ok(());
+                }
+            };
+            *count = count.saturating_sub(1);
+            *count
+        };
+
+        if new_logical_count == 0 {
+            info!(
+                "terminate_sync_internal: logical count for reg_id {} \
+                 reached 0, removing from active_syncs",
+                reg_id
+            );
+            sync_registry.logical_ref_counts.remove(&reg_id);
+            sync_registry.active_syncs.remove(&reg_id);
+        }
+
+        // 2. Decrement physical reference count for this handle.
+        let new_physical_count = {
             let count = match sync_registry.ref_counts.get_mut(&handle) {
                 Some(c) => c,
                 None => {
                     info!(
-                        "terminate_sync_internal: handle {} already gone (sync lost), skipping",
+                        "terminate_sync_internal: handle {} already gone \
+                         (sync lost), skipping physical termination",
                         handle
                     );
                     return Ok(());
@@ -143,25 +187,36 @@ impl PeriodicAdvertisingSyncManagerImpl {
             *count
         };
 
-        if new_count > 0 {
+        if new_physical_count > 0 {
             info!(
-                "terminate_sync_internal: handle {} still has {} active leases",
-                handle, new_count
+                "terminate_sync_internal: handle {} still has {} active \
+                 physical leases",
+                handle, new_physical_count
             );
             return Ok(());
         }
 
-        // Final cleanup for this handle (count is 0).
+        // 3. Final physical cleanup (physical count is 0).
         sync_registry.ref_counts.remove(&handle);
         sync_registry.event_subscribers.remove(&handle);
-        sync_registry.active_syncs.remove(&broadcast_id);
 
         info!(
-            "terminate_sync_internal: count reached 0, calling shim.terminate_sync for {}",
+            "terminate_sync_internal: physical count reached 0, calling \
+             shim.terminate_sync for {}",
             handle
         );
         self.shim.lock().unwrap().pin_mut().terminate_sync(handle.into());
         Ok(())
+    }
+
+    pub(super) fn force_terminate_sync(&self, handle: SyncHandle, reg_id: i32) {
+        info!("force_terminate_sync: handle: {}, reg_id: {}", handle, reg_id);
+        let mut sync_registry = self.sync_registry.lock().unwrap();
+        sync_registry.active_syncs.remove(&reg_id);
+        sync_registry.ref_counts.remove(&handle);
+        sync_registry.event_subscribers.remove(&handle);
+        sync_registry.logical_ref_counts.remove(&reg_id);
+        self.shim.lock().unwrap().pin_mut().terminate_sync(handle.into());
     }
 
     fn subscribe_events_internal(
@@ -182,7 +237,59 @@ impl PeriodicAdvertisingSyncManagerImpl {
 
 impl Default for PeriodicAdvertisingSyncManagerImpl {
     fn default() -> Self {
-        Self::new()
+        Self::new(Weak::new())
+    }
+}
+
+struct CreateSyncGuard {
+    manager: Weak<PeriodicAdvertisingSyncManagerImpl>,
+    reg_id: i32,
+    request_id: u64,
+    advertising_sid: AdvertisingSid,
+    address: Address,
+    completed: bool,
+}
+
+impl Drop for CreateSyncGuard {
+    fn drop(&mut self) {
+        if self.completed {
+            return;
+        }
+        if let Some(manager) = self.manager.upgrade() {
+            let mut registry = manager.sync_registry.lock().unwrap();
+            let key = (self.advertising_sid, self.address);
+
+            // 1. Remove from pending_requests.
+            let mut reg_id_empty = false;
+            if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&self.reg_id) {
+                senders_map.remove(&self.request_id);
+                if senders_map.is_empty() {
+                    registry.pending_requests.create_sync.remove(&self.reg_id);
+                    reg_id_empty = true;
+                }
+            }
+
+            // 2. If this reg_id has no more pending requests, remove it from
+            // ongoing_hardware_syncs.
+            if reg_id_empty {
+                let mut should_cancel = false;
+                if let Some(waiters) =
+                    registry.pending_requests.ongoing_hardware_syncs.get_mut(&key)
+                {
+                    waiters.retain(|&id| id != self.reg_id);
+                    if waiters.is_empty() {
+                        registry.pending_requests.ongoing_hardware_syncs.remove(&key);
+                        should_cancel = true;
+                    }
+                }
+
+                if should_cancel {
+                    // Last waiter dropped, cancel the sync.
+                    drop(registry);
+                    let _ = manager.create_sync_cancel(self.advertising_sid, self.address);
+                }
+            }
+        }
     }
 }
 
@@ -194,39 +301,84 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
 
     fn create_sync(
         &self,
+        reg_id: i32,
         params: PeriodicAdvertisingCreateSyncParameters,
     ) -> impl Future<Output = Result<Arc<Self::Sync>>> + Send {
-        let broadcast_id = params.broadcast_id;
-        let reg_id = u32::from(broadcast_id) as i32;
         let advertising_sid = params.advertising_sid;
         let addr = params.advertiser_addr;
+        let key = (advertising_sid, addr);
 
         info!("create_sync: reg_id: {}, addr: {}", reg_id, params.advertiser_addr);
 
         let request_id = NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed);
 
-        let receiver = {
+        let (receiver, _guard) = {
             let mut sync_registry = self.sync_registry.lock().unwrap();
 
-            // Check if already active.
-            if let Some(info) = sync_registry.active_syncs.get(&broadcast_id).cloned() {
-                info!("create_sync: returning existing sync for broadcast_id {}", broadcast_id);
+            // 1. Check if already active (by Sid and Address).
+            let existing_info = sync_registry
+                .active_syncs
+                .values()
+                .find(|info| {
+                    info.advertising_sid == params.advertising_sid
+                        && info.advertiser_addr == params.advertiser_addr
+                })
+                .cloned();
+
+            if let Some(info) = existing_info {
+                info!("create_sync: returning existing sync for reg_id {}", reg_id);
                 let handle = info.sync_handle;
+
+                // Increment physical reference count.
                 *sync_registry.ref_counts.entry(handle).or_insert(0) += 1;
+
+                // Increment logical reference count for THIS reg_id.
+                *sync_registry.logical_ref_counts.entry(reg_id).or_insert(0) += 1;
+
+                // Resolve registration ID mismatch.
+                let mut info_clone = info.clone();
+                info_clone.reg_id = reg_id;
+                sync_registry.active_syncs.insert(reg_id, info_clone.clone());
+
                 return ready(Ok(Arc::new(PeriodicAdvertisingSyncImpl {
-                    manager: Self::get_instance(),
-                    info,
+                    manager: self.weak_self.upgrade().unwrap(),
+                    info: info_clone,
                 })))
                 .left_future();
             }
 
+            // Create a new pending request.
             let (sender, receiver) = oneshot::channel();
 
-            // Check if already in progress.
-            let senders_map = sync_registry.pending_requests.create_sync.entry(reg_id).or_default();
-            if !senders_map.is_empty() {
-                info!("create_sync: attaching to in-progress sync for reg_id {}", reg_id);
-            } else {
+            // Add this sender to the reg_id -> request_id pending map.
+            sync_registry
+                .pending_requests
+                .create_sync
+                .entry(reg_id)
+                .or_default()
+                .insert(request_id, sender);
+
+            // 2. Check if an FFI call is already in progress for this physical sync source.
+            let mut ffi_needed = false;
+            let waiters =
+                sync_registry.pending_requests.ongoing_hardware_syncs.entry(key).or_insert_with(
+                    || {
+                        ffi_needed = true;
+                        Vec::new()
+                    },
+                );
+
+            // Append to the waiters list if not already present.
+            if !waiters.contains(&reg_id) {
+                waiters.push(reg_id);
+            }
+
+            if ffi_needed {
+                info!(
+                    "create_sync: No ongoing hardware sync for {:?}, calling \
+                     shim.create_sync",
+                    key
+                );
                 self.shim.lock().unwrap().pin_mut().create_sync(
                     params.advertising_sid.into(),
                     params.advertiser_addr,
@@ -235,35 +387,53 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
                     (params.sync_timeout.as_millis() / HCI_TIMEOUT_UNIT_MS) as u16,
                     reg_id,
                 );
+            } else {
+                info!(
+                    "create_sync: Attaching to ongoing hardware sync for \
+                     {:?}",
+                    key
+                );
             }
-            senders_map.insert(request_id, sender);
-            receiver
+
+            // Instantiate the CreateSyncGuard.
+            let guard = CreateSyncGuard {
+                manager: self.weak_self.clone(),
+                reg_id,
+                request_id,
+                advertising_sid,
+                address: addr,
+                completed: false,
+            };
+
+            (receiver, guard)
         };
 
         async move {
+            // Capture the guard to ensure it remains alive during the future execution.
+            let mut guard = _guard;
             let local_timeout = params.sync_timeout + DEFAULT_TIMEOUT;
-            let result = match time::timeout(local_timeout, receiver).await {
-                Ok(Ok(Ok(info))) => Ok(Arc::new(PeriodicAdvertisingSyncImpl {
-                    manager: Self::get_instance(),
-                    info,
-                })),
 
-                Ok(Ok(Err(hci_err))) => Err(hci_err),
-                Ok(Err(_)) => Err(PeriodicAdvertisingSyncError::ChannelClosed),
+            let result = match time::timeout(local_timeout, receiver).await {
+                Ok(Ok(Ok(info))) => {
+                    guard.completed = true;
+                    Ok(Arc::new(PeriodicAdvertisingSyncImpl {
+                        manager: self.weak_self.upgrade().unwrap(),
+                        info,
+                    }))
+                }
+                Ok(Ok(Err(hci_err))) => {
+                    guard.completed = true;
+                    Err(hci_err)
+                }
+                Ok(Err(_)) => {
+                    guard.completed = true; // Channel closed is an explicit finish
+                    Err(PeriodicAdvertisingSyncError::ChannelClosed)
+                }
                 Err(_) => {
-                    let _ = self.create_sync_cancel(advertising_sid, addr);
+                    // Guard will drop here and trigger CreateSyncGuard::drop
                     Err(PeriodicAdvertisingSyncError::Timeout)
                 }
             };
-
-            // Cleanup pending requests on any exit.
-            let mut registry = self.sync_registry.lock().unwrap();
-            if let Some(senders_map) = registry.pending_requests.create_sync.get_mut(&reg_id) {
-                senders_map.remove(&request_id);
-                if senders_map.is_empty() {
-                    registry.pending_requests.create_sync.remove(&reg_id);
-                }
-            }
 
             if let Err(error) = &result {
                 error!(
@@ -301,7 +471,8 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         pa_source: PaSource,
     ) -> impl Future<Output = Result<()>> + Send {
         info!(
-            "sync_transfer: address: {}, service_data: {}, sync_handle: {}, pa_source: {:?}",
+            "sync_transfer: address: {}, service_data: {}, sync_handle: {}, \
+             pa_source: {:?}",
             address, service_data, sync_handle, pa_source
         );
         let (sender, receiver) = oneshot::channel();
@@ -351,7 +522,8 @@ impl PeriodicAdvertisingSyncManager for PeriodicAdvertisingSyncManagerImpl {
         pa_source: PaSource,
     ) -> impl Future<Output = Result<()>> + Send {
         info!(
-            "set_info_transfer: address: {}, service_data: {}, advertising_handle: {}, pa_source: {:?}",
+            "set_info_transfer: address: {}, service_data: {}, \
+             advertising_handle: {}, pa_source: {:?}",
             address, service_data, advertising_handle, pa_source
         );
 
@@ -420,8 +592,7 @@ impl PeriodicAdvertisingSync for PeriodicAdvertisingSyncImpl {
 
 impl Drop for PeriodicAdvertisingSyncImpl {
     fn drop(&mut self) {
-        let broadcast_id = BroadcastId::from_masked(self.info.reg_id as u32);
-        let _ = self.manager.terminate_sync_internal(self.info.sync_handle, broadcast_id);
+        let _ = self.manager.terminate_sync_internal(self.info.sync_handle, self.info.reg_id);
     }
 }
 
@@ -434,13 +605,12 @@ mod test {
 
     use crate::Address;
     use crate::le_audio::periodic_advertising_sync::traits::AdvertisingSid;
-    use crate::le_audio::types::BroadcastId;
-    use crate::pdl::hci::AddressType;
+    use crate::pdl::hci::{AddressType, HciStatus};
     use std::time::Duration;
 
     const TEST_SYNC_HANDLE_1: SyncHandle = SyncHandle::from_masked(1);
     const TEST_SYNC_HANDLE_2: SyncHandle = SyncHandle::from_masked(2);
-    const TEST_BROADCAST_ID: BroadcastId = BroadcastId::from_masked(1);
+    const TEST_REG_ID: i32 = 1;
     const TEST_ADVERTISING_SID: AdvertisingSid = AdvertisingSid::from_masked(1);
 
     async fn wait_for_condition<F>(mut predicate: F) -> bool
@@ -456,11 +626,8 @@ mod test {
         false
     }
 
-    fn create_test_pa_sync_params(
-        broadcast_id: BroadcastId,
-    ) -> PeriodicAdvertisingCreateSyncParameters {
+    fn create_test_pa_sync_params() -> PeriodicAdvertisingCreateSyncParameters {
         PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id,
             advertising_sid: TEST_ADVERTISING_SID,
             advertiser_addr_type: AddressType::PublicDeviceAddress,
             advertiser_addr: Address::default(),
@@ -484,7 +651,7 @@ mod test {
     #[googletest::test]
     fn test_new_initializes_manager_with_valid_shim() {
         // Verify that creating a new manager correctly initializes the underlying FFI shim.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let manager = PeriodicAdvertisingSyncManagerImpl::new(Weak::new());
         expect_that!(manager.shim.lock().unwrap().is_null(), is_false());
     }
 
@@ -492,7 +659,7 @@ mod test {
     #[tokio::test]
     async fn test_broadcast_event_reaches_relevant_subscribers_only() {
         // Verify that events are only delivered to subscribers of the specific handle.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let manager = PeriodicAdvertisingSyncManagerImpl::new(Weak::new());
 
         let mut stream1 = Box::pin(manager.subscribe_events_internal(TEST_SYNC_HANDLE_1));
         let mut stream2 = Box::pin(manager.subscribe_events_internal(TEST_SYNC_HANDLE_2));
@@ -520,7 +687,7 @@ mod test {
     async fn test_broadcast_event_removes_dropped_subscribers() {
         // Verify that the manager automatically cleans up and removes event subscribers that have
         // been dropped.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let manager = PeriodicAdvertisingSyncManagerImpl::new(Weak::new());
 
         {
             let _stream = manager.subscribe_events_internal(TEST_SYNC_HANDLE_1);
@@ -562,13 +729,13 @@ mod test {
     async fn test_create_sync_removes_pending_request_on_timeout() {
         // Verify that a synchronization request that times out is properly removed from the
         // pending requests registry.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
-        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
 
         // This will timeout because we don't trigger the FFI callback.
         let wait_time = DEFAULT_TIMEOUT + params.sync_timeout + Duration::from_secs(1);
-        let result = time::timeout(wait_time, manager.create_sync(params)).await;
+        let result = time::timeout(wait_time, manager.create_sync(TEST_REG_ID, params)).await;
 
         expect_that!(result, ok(err(eq(&PeriodicAdvertisingSyncError::Timeout))));
         expect_that!(
@@ -578,7 +745,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .contains_key(&reg_id),
+                .contains_key(&TEST_REG_ID),
             is_false()
         );
     }
@@ -586,21 +753,22 @@ mod test {
     #[googletest::test]
     #[tokio::test]
     async fn test_create_sync_shared_increments_ref_count() {
-        // Verify that creating a sync for an already active broadcast ID returns the same info
+        // Verify that creating a sync for an already active reg id returns the same info
         // and increments the reference count.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
-        let info =
-            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
         }
 
-        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
+        let params = create_test_pa_sync_params();
 
-        let result = manager.create_sync(params).await;
+        let result = manager.create_sync(TEST_REG_ID, params).await;
         expect_that!(result, ok(anything()));
 
         expect_that!(
@@ -611,22 +779,22 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
-    async fn test_multiple_concurrent_waiters_for_same_id_are_all_satisfied() {
+    async fn test_multiple_concurrent_waiters_for_same_reg_id_are_all_satisfied() {
         // Verify that when multiple components concurrently request synchronization for the same
         // source, they all receive a valid lease when the underlying sync is established.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
 
         // Start multiple concurrent sync requests.
         let mut handlers = Vec::new();
         for _ in 0..3 {
             let m = manager.clone();
             let p = params.clone();
-            handlers.push(tokio::spawn(async move { m.create_sync(p).await }));
+            handlers.push(tokio::spawn(async move { m.create_sync(TEST_REG_ID, p).await }));
         }
 
         // Wait for all requests to register themselves in the pending queue.
-        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
         let registered = wait_for_condition(|| {
             manager
                 .sync_registry
@@ -634,7 +802,7 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .get(&reg_id)
+                .get(&TEST_REG_ID)
                 .map_or(0, |v| v.len())
                 == 3
         })
@@ -642,9 +810,12 @@ mod test {
         expect_that!(registered, is_true());
 
         // Trigger the FFI callback.
-        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
         callbacks.on_periodic_advertising_sync_created(
-            reg_id,
+            TEST_REG_ID,
             crate::pdl::hci::HciStatus::Success.into(),
             TEST_SYNC_HANDLE_1.into(),
             TEST_ADVERTISING_SID.into(),
@@ -655,9 +826,11 @@ mod test {
         );
 
         // Verify all received a valid lease for the same handle.
+        let mut _leases = Vec::new();
         for h in handlers {
             let lease = h.await.expect("Join failed").expect("Should succeed");
             expect_that!(lease.handle(), eq(TEST_SYNC_HANDLE_1));
+            _leases.push(lease);
         }
 
         expect_that!(
@@ -671,15 +844,16 @@ mod test {
     async fn test_drop_and_recreate_sync_race() {
         // Verify that restarting a synchronization immediately after dropping the last lease
         // correctly manages the reference count.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let info =
-            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
 
         // 1. Setup an active sync with 1 lease.
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
         }
 
         // 2. Drop the lease and wait for the background cleanup task to finish.
@@ -688,20 +862,16 @@ mod test {
         let cleared = wait_for_condition(|| {
             let reg = manager.sync_registry.lock().unwrap();
             !reg.ref_counts.contains_key(&TEST_SYNC_HANDLE_1)
-                && !reg.active_syncs.contains_key(&TEST_BROADCAST_ID)
+                && !reg.active_syncs.contains_key(&TEST_REG_ID)
         })
         .await;
         expect_that!(cleared, is_true());
 
         // 3. Now start sync again. It should be recognized as a fresh request (pending).
-        let params = create_test_pa_sync_params(TEST_BROADCAST_ID);
-        let reg_id = u32::from(TEST_BROADCAST_ID) as i32;
-        let create_fut = manager.create_sync(params);
+        let params = create_test_pa_sync_params();
+        let create_fut = manager.create_sync(TEST_REG_ID, params);
 
-        // Wrap in timeout and verify it remains pending (waiting for FFI).
-        let result = time::timeout(Duration::from_millis(100), create_fut).await;
-        expect_that!(result, err(anything())); // Should timeout as it is now pending.
-
+        // Verify it is registered in pending_requests immediately.
         expect_that!(
             manager
                 .sync_registry
@@ -709,34 +879,46 @@ mod test {
                 .unwrap()
                 .pending_requests
                 .create_sync
-                .contains_key(&reg_id),
+                .contains_key(&TEST_REG_ID),
             is_true()
         );
+
+        // Wrap in timeout and verify it remains pending (waiting for FFI).
+        let result = time::timeout(Duration::from_millis(100), create_fut).await;
+        expect_that!(result, err(anything())); // Should timeout as it is now pending.
     }
 
     #[googletest::test]
     #[tokio::test]
     async fn test_ref_count_manages_physical_sync_lifecycle() {
         // Verify that physical synchronization is only stopped when the last lease is dropped.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 0);
+            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 0);
         }
 
         // Create two leases manually.
         let lease1 =
             Arc::new(PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() });
-        *manager.sync_registry.lock().unwrap().ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() +=
-            1;
+        {
+            let mut reg = manager.sync_registry.lock().unwrap();
+            *reg.ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() += 1;
+            *reg.logical_ref_counts.get_mut(&TEST_REG_ID).unwrap() += 1;
+        }
 
         let _lease2 =
             Arc::new(PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() });
-        *manager.sync_registry.lock().unwrap().ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() +=
-            1;
+        {
+            let mut reg = manager.sync_registry.lock().unwrap();
+            *reg.ref_counts.get_mut(&TEST_SYNC_HANDLE_1).unwrap() += 1;
+            *reg.logical_ref_counts.get_mut(&TEST_REG_ID).unwrap() += 1;
+        }
 
         // Drop first lease and yield control.
         drop(lease1);
@@ -760,18 +942,23 @@ mod test {
     #[tokio::test]
     async fn test_drop_lease_after_sync_lost_is_ignored() {
         // Verify that if synchronization is lost, dropping leases is safe.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
         }
         let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
 
         // Simulate Sync Lost.
-        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
         callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE_1.into());
 
         // Drop lease and yield.
@@ -788,17 +975,22 @@ mod test {
     #[tokio::test]
     async fn test_concurrent_drop_and_sync_lost() {
         // Verify race condition stability using yielding.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, 1);
 
         {
             let mut sync_registry = manager.sync_registry.lock().unwrap();
-            sync_registry.active_syncs.insert(TEST_BROADCAST_ID, info.clone());
+            sync_registry.active_syncs.insert(TEST_REG_ID, info.clone());
             sync_registry.ref_counts.insert(TEST_SYNC_HANDLE_1, 1);
+            sync_registry.logical_ref_counts.insert(TEST_REG_ID, 1);
         }
         let lease = PeriodicAdvertisingSyncImpl { manager: manager.clone(), info: info.clone() };
 
-        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
         let drop_task = tokio::spawn(async move { drop(lease) });
         let lost_task = tokio::spawn(async move {
             callbacks.on_periodic_advertising_sync_lost(TEST_SYNC_HANDLE_1.into())
@@ -818,7 +1010,7 @@ mod test {
     #[tokio::test]
     async fn test_create_sync_cancel_is_safe() {
         // Verify that create_sync_cancel can be called safely and returns Ok.
-        let manager = PeriodicAdvertisingSyncManagerImpl::new();
+        let manager = PeriodicAdvertisingSyncManagerImpl::new(Weak::new());
         let result = manager.create_sync_cancel(TEST_ADVERTISING_SID, Address::default());
         expect_that!(result, ok(anything()));
     }
@@ -828,7 +1020,8 @@ mod test {
     async fn test_set_info_transfer_timeout_returns_error() {
         // Verify that a set info transfer operation correctly times out if the controller fails to
         // report completion within the expected window.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let address = Address::from_be_bytes([1, 2, 3, 4, 5, 6]);
 
         let result = manager.set_info_transfer(address, 0, 0, PaSource::Local).await;
@@ -840,9 +1033,9 @@ mod test {
     async fn test_sync_transfer_timeout_returns_error() {
         // Verify that a sync transfer operation correctly times out if the controller fails to
         // report completion within the expected window.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let info =
-            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
         let address = Address::from_be_bytes([1, 2, 3, 4, 5, 6]);
 
         let result = manager.sync_transfer(address, 0, info.sync_handle, PaSource::Local).await;
@@ -853,9 +1046,9 @@ mod test {
     #[tokio::test]
     async fn test_sync_transfer_success() {
         // Verify that a sync transfer operation succeeds when the FFI callback is received.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let info =
-            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
 
         let manager_clone = manager.clone();
@@ -877,7 +1070,10 @@ mod test {
         expect_that!(registered, is_true());
 
         // Trigger the FFI callback.
-        let callbacks = PeriodicAdvertisingSyncCallbacks::new(manager.sync_registry.clone());
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
         callbacks.on_periodic_advertising_sync_transferred(1, 0, address);
 
         let result = lease_handle.await.expect("Join failed");
@@ -888,9 +1084,9 @@ mod test {
     #[tokio::test]
     async fn test_sync_transfer_already_in_progress() {
         // Verify that a duplicate sync transfer operation returns AlreadyInProgress error.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
-        let info =
-            create_test_info_with_id(TEST_SYNC_HANDLE_1, u32::from(TEST_BROADCAST_ID) as i32);
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let info = create_test_info_with_id(TEST_SYNC_HANDLE_1, TEST_REG_ID);
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
 
         // Start first transfer (active).
@@ -913,9 +1109,42 @@ mod test {
 
     #[googletest::test]
     #[tokio::test]
+    async fn test_create_sync_cancel_on_cancellation() {
+        // Verify that dropping the future (cancellation) before callback
+        // triggers create_sync_cancel.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
+        let address = params.advertiser_addr;
+
+        // Start a create_sync request.
+        let create_fut = manager.create_sync(TEST_REG_ID, params.clone());
+
+        // Drop it by wrapping in a very short timeout that we expect to expire.
+        let result = time::timeout(Duration::from_millis(10), create_fut).await;
+        expect_that!(result, err(anything())); // Expect timeout error.
+
+        // Wait for background tasks/yield.
+        tokio::task::yield_now().await;
+
+        // Verify that the request is removed from pending_requests.
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(registry.pending_requests.create_sync.contains_key(&TEST_REG_ID), is_false());
+        expect_that!(
+            registry
+                .pending_requests
+                .ongoing_hardware_syncs
+                .contains_key(&(TEST_ADVERTISING_SID, address)),
+            is_false()
+        );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
     async fn test_set_info_transfer_already_in_progress() {
         // Verify that a duplicate set info transfer operation returns AlreadyInProgress error.
-        let manager = Arc::new(PeriodicAdvertisingSyncManagerImpl::new());
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
         let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
 
         // Start first transfer (active).
@@ -934,5 +1163,153 @@ mod test {
             registry.pending_requests.sync_transfer.contains_key(&(address, PaSource::Local)),
             is_true()
         );
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_orphan_sync_is_terminated() {
+        // Verify that a success callback without pending waiters triggers
+        // force_terminate_sync immediately.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
+
+        let address = Address::from_be_bytes([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+
+        // Trigger callbacks with no waiters registered in ongoing_hardware_syncs
+        // or pending_requests.
+        callbacks.on_periodic_advertising_sync_created(
+            TEST_REG_ID,
+            HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_1.into(),
+            TEST_ADVERTISING_SID.into(),
+            AddressType::PublicDeviceAddress.into(),
+            address,
+            1,
+            100,
+        );
+
+        // Since it was an orphan sync, the callbacks should have immediately
+        // called manager.force_terminate_sync.
+        // This removes it from active_syncs, ref_counts, logical_ref_counts, and event_subscribers.
+        let registry = manager.sync_registry.lock().unwrap();
+        expect_that!(registry.active_syncs.contains_key(&TEST_REG_ID), is_false());
+        expect_that!(registry.ref_counts.contains_key(&TEST_SYNC_HANDLE_1), is_false());
+        expect_that!(registry.logical_ref_counts.contains_key(&TEST_REG_ID), is_false());
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_concurrent_create_sync_different_reg_ids_shares_ffi_request() {
+        // Verify that making concurrent requests to the same physical source with different reg_ids
+        // issues only one FFI request and satisfies all waiters upon callback.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
+        let address = params.advertiser_addr;
+
+        // Start first request under reg_id 1.
+        let create_fut1 = manager.create_sync(1, params.clone());
+
+        // Start second request under reg_id 2 (same physical source, different reg_id).
+        let create_fut2 = manager.create_sync(2, params.clone());
+
+        // Wait for both to be registered in pending_requests.
+        let registered = wait_for_condition(|| {
+            let reg = manager.sync_registry.lock().unwrap();
+            reg.pending_requests.create_sync.contains_key(&1)
+                && reg.pending_requests.create_sync.contains_key(&2)
+                && reg.pending_requests.ongoing_hardware_syncs.get(&(TEST_ADVERTISING_SID, address))
+                    == Some(&vec![1, 2])
+        })
+        .await;
+        expect_that!(registered, is_true());
+
+        // Trigger FFI callback.
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
+        callbacks.on_periodic_advertising_sync_created(
+            1, // Callback reg_id (original requesting reg_id)
+            HciStatus::Success.into(),
+            TEST_SYNC_HANDLE_1.into(),
+            TEST_ADVERTISING_SID.into(),
+            AddressType::PublicDeviceAddress.into(),
+            address,
+            1,
+            100,
+        );
+
+        // Both futures should resolve successfully to a valid lease.
+        let lease1 = create_fut1.await.expect("Lease 1 should succeed");
+        let lease2 = create_fut2.await.expect("Lease 2 should succeed");
+
+        expect_that!(lease1.handle(), eq(TEST_SYNC_HANDLE_1));
+        expect_that!(lease2.handle(), eq(TEST_SYNC_HANDLE_1));
+
+        // Verify registration state in manager.
+        let reg = manager.sync_registry.lock().unwrap();
+        // Both reg_ids should be active.
+        expect_that!(reg.active_syncs.contains_key(&1), is_true());
+        expect_that!(reg.active_syncs.contains_key(&2), is_true());
+
+        // Check logical ref counts.
+        expect_that!(reg.logical_ref_counts.get(&1), some(eq(&1)));
+        expect_that!(reg.logical_ref_counts.get(&2), some(eq(&1)));
+
+        // Physical ref count should be 2 (1 from each unique future lease).
+        expect_that!(reg.ref_counts.get(&TEST_SYNC_HANDLE_1), some(eq(&2)));
+    }
+
+    #[googletest::test]
+    #[tokio::test]
+    async fn test_create_sync_fails_fast_on_invalid_callback_handle() {
+        // Verify that when the controller returns an invalid sync handle in callback,
+        // the manager immediately fails all pending oneshot senders associated with that reg_id
+        // rather than waiting for a timeout.
+        let manager =
+            Arc::new_cyclic(|weak_self| PeriodicAdvertisingSyncManagerImpl::new(weak_self.clone()));
+        let params = create_test_pa_sync_params();
+
+        // Start a create_sync request.
+        let create_fut = manager.create_sync(TEST_REG_ID, params);
+
+        // Wait for it to register in the pending queue.
+        let registered = wait_for_condition(|| {
+            manager
+                .sync_registry
+                .lock()
+                .unwrap()
+                .pending_requests
+                .create_sync
+                .contains_key(&TEST_REG_ID)
+        })
+        .await;
+        expect_that!(registered, is_true());
+
+        // Trigger the FFI callback with an invalid sync handle (0xffff violates the mask 0xeff).
+        let callbacks = PeriodicAdvertisingSyncCallbacks::new(
+            manager.sync_registry.clone(),
+            Arc::downgrade(&manager),
+        );
+        callbacks.on_periodic_advertising_sync_created(
+            TEST_REG_ID,
+            HciStatus::Success.into(),
+            0xffff, // Invalid sync handle
+            TEST_ADVERTISING_SID.into(),
+            AddressType::PublicDeviceAddress.into(),
+            Address::default(),
+            1,
+            100,
+        );
+
+        // Verify that the future immediately resolves to Err(InvalidHandle) (fails fast).
+        let result = create_fut.await;
+        expect_that!(result, err(eq(&PeriodicAdvertisingSyncError::InvalidHandle)));
     }
 }

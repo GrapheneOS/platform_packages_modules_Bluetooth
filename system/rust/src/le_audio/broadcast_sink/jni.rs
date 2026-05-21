@@ -209,7 +209,6 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
             return Ok(());
         };
         let params = PeriodicAdvertisingCreateSyncParameters {
-            broadcast_id,
             advertising_sid,
             advertiser_addr: address,
             advertiser_addr_type: match advertiser_addr_type {
@@ -222,7 +221,7 @@ pub extern "system" fn Java_com_android_bluetooth_broadcastsink_LeAudioBroadcast
 
         let mut state_guard = STATE.lock().unwrap();
         if let Some(state) = state_guard.as_mut()
-            && let Err(error) = state.sink.create_pa_sync(params)
+            && let Err(error) = state.sink.create_pa_sync(broadcast_id, params)
         {
             error!("Failed to create PA sync: {error:?}");
         }
