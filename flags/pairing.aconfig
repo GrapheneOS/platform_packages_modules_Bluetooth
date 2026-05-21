@@ -311,3 +311,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "device_property_cleanup"
+    namespace: "bluetooth"
+    description: "Remove all related device properties on bond removal"
+    bug: "515404631"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
