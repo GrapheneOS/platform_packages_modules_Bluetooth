@@ -33,6 +33,7 @@ using testing::Test;
 
 using bluetooth::audio::hfp::HfpClientInterface;
 
+namespace {
 bool sink_client_read_called = false;
 bool source_client_write_called = false;
 bool stream_started_called = false;
@@ -41,6 +42,7 @@ bluetooth::audio::aidl::BluetoothAudioCtrlAck stream_started_ack;
 bool update_audio_config_called = false;
 bool start_session_called = false;
 bool end_session_called = false;
+}  // namespace
 
 namespace bluetooth::audio {
 namespace {
