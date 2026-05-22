@@ -16,20 +16,25 @@ import random
 import string
 import threading
 import time
+from typing import Any, Dict, List, Optional
 import uuid
+
+import grpc
 
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-from pandora.host_grpc import Host
-from pandora.host_pb2 import RANDOM
-from pandora.security_grpc import Security
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
 from pandora.gatt_grpc import GATT
 from pandora.hap_grpc import HAP
-from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest
+from pandora.hap_pb2 import PresetRecord
+from pandora.host_grpc import Host
+from pandora.host_pb2 import RANDOM, Connection
 from pandora.le_audio_grpc import LeAudio
+from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest
+from pandora.security_grpc import Security
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 BASE_UUID = uuid.UUID("00000000-0000-1000-8000-00805F9B34FB")
 SINK_ASE_UUID = 0x2BC4
@@ -42,37 +47,40 @@ AUDIO_SIGNAL_AMPLITUDE = 0.8
 AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 
-def short_uuid(full: uuid.UUID) -> int:
+def short_uuid(full: str) -> int:
     return (uuid.UUID(full).int - BASE_UUID.int) >> 96
 
 
 class HAPProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.hap = HAP(channel)
-        self.gatt = GATT(channel)
-        self.host = Host(channel)
-        self.security = Security(channel)
-        self.pairing_events = self.security.OnPairing()
-        self.discovered_services = None
-        self.preset_list = None
-        self.rootcanal = rootcanal
-        self.connection = None
+        self.hap: HAP = HAP(channel)
+        self.gatt: GATT = GATT(channel)
+        self.host: Host = Host(channel)
+        self.security: Security = Security(channel)
+        self.le_audio: LeAudio = LeAudio(channel)
+        self.pairing_events: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.preset_list: Optional[List[PresetRecord]] = None
+        self.rootcanal: RootCanal = rootcanal
+        self.connection: Optional[Connection] = None
 
-        def convert_frame(data):
+        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)
 
-        self.audio = AudioSignal(
+        self.audio: AudioSignal = AudioSignal(
             lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE, AUDIO_SIGNAL_SAMPLING_RATE)
+            AUDIO_SIGNAL_AMPLITUDE,
+            AUDIO_SIGNAL_SAMPLING_RATE,
+        )
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
 
     @assert_description
-    def MMI_IUT_MTU_EXCHANGE(self, **kwargs):
+    def MMI_IUT_MTU_EXCHANGE(self, **kwargs: Any) -> str:
         """
         Please send exchange MTU command to the PTS with MTU size greater than
         49.
@@ -83,7 +91,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def ORDER_IUT_SEND_PRESET_WRITE_NAME(self, test: str, index: str, **kwargs):
+    def ORDER_IUT_SEND_PRESET_WRITE_NAME(self, test: str, index: str, **kwargs: Any) -> str:
         """
         Please write preset name to index: (?P<index>[0-9]*) with random string.
         """
@@ -96,24 +104,24 @@ class HAPProxy(ProfileProxy):
             self.preset_list = self.hap.WaitPresetChanged().preset_record_list
             assert self.preset_list
 
-        preset_name = ''.join(random.choice(string.ascii_lowercase) for i in range(10))
+        preset_name = "".join(random.choice(string.ascii_lowercase) for i in range(10))
 
         self.hap.WritePresetName(connection=self.connection, index=int(index), name=preset_name)
 
         return "OK"
 
     @assert_description
-    def IUT_ORDER_WRITE_READ_ALL_PRESET(self, test: str, **kwargs):
+    def IUT_ORDER_WRITE_READ_ALL_PRESET(self, test: str, **kwargs: Any) -> str:
         """
         Please write Read Preset opcode with index 0x01 and num presets to 0xff.
         """
 
         assert self.connection is not None
 
-        self.preset_list = self.hap.WaitPresetChanged()
+        self.preset_list = self.hap.WaitPresetChanged().preset_record_list
         assert self.preset_list
 
-        responseMessage = self.hap.GetAllPresetRecords(connection=self.connection)
+        responseMessage = self.hap.GetAllPresets(connection=self.connection)
 
         self.log(f"Received preset record:\n")
         for presetRecord in responseMessage.preset_record_list:
@@ -125,7 +133,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_CONFIRM_READY_TO_RECEIVE_preset_list(self, test: str, **kwargs):
+    def IUT_CONFIRM_READY_TO_RECEIVE_preset_list(self, test: str, **kwargs: Any) -> str:
         """
         Please click OK when IUT is ready to receive Preset Changed message.
         """
@@ -136,7 +144,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_CONFIRM_NEW_PRESET_RECORD(self, test: str, **kwargs):
+    def IUT_CONFIRM_NEW_PRESET_RECORD(self, test: str, **kwargs: Any) -> str:
         """
         Please confirm that new preset record was added to IUT's internal list.
         """
@@ -144,7 +152,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_READ_PRESET_INDEX(self, test: str, index: str, num_presets: str, **kwargs):
+    def IUT_READ_PRESET_INDEX(self, test: str, index: str, num_presets: str, **kwargs: Any) -> str:
         """
         Please write Read Preset Index opcode with index: (?P<index>[0-9]*), numPresets: (?P<num_presets>[0-9]*).
         """
@@ -155,7 +163,7 @@ class HAPProxy(ProfileProxy):
         self.preset_list = self.hap.WaitPresetChanged().preset_record_list
         assert self.preset_list
 
-        responseMessage = self.hap.GetPresetRecord(connection=self.connection, index=int(index))
+        responseMessage = self.hap.GetPreset(connection=self.connection, index=int(index))
 
         self.log(f"Received preset record:\n"
                  f"    Index: {responseMessage.preset_record.index}\n"
@@ -166,7 +174,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_CONFIGURE_TO_STREAMING_STATE(self, test: str, **kwargs):
+    def IUT_CONFIGURE_TO_STREAMING_STATE(self, test: str, **kwargs: Any) -> str:
         """
         Please configure to Streaming state.
         """
@@ -176,7 +184,8 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def IUT_ORDER_WRITE_SET_ACTIVE_PRESET_INDEX_SYNC_LOCALLY(self, test: str, index: str, **kwargs):
+    def IUT_ORDER_WRITE_SET_ACTIVE_PRESET_INDEX_SYNC_LOCALLY(self, test: str, index: str,
+                                                             **kwargs: Any) -> str:
         """
         Please write Set Active Preset Synchronized Locally opcode with index: (?P<index>[0-9]*).
         """
@@ -186,7 +195,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_ORDER_WRITE_SET_NEXT_PRESET_INDEX_SYNC_LOCALLY(self, test: str, **kwargs):
+    def IUT_ORDER_WRITE_SET_NEXT_PRESET_INDEX_SYNC_LOCALLY(self, test: str, **kwargs: Any) -> str:
         """
         Please write Set Next Preset Synchronized Locally opcode
         """
@@ -196,7 +205,8 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_ORDER_WRITE_SET_PREVIOUS_PRESET_INDEX_SYNC_LOCALLY(self, test: str, **kwargs):
+    def IUT_ORDER_WRITE_SET_PREVIOUS_PRESET_INDEX_SYNC_LOCALLY(self, test: str,
+                                                               **kwargs: Any) -> str:
         """
         Please write Set Previous Preset Synchronized Locally opcode.
         """
@@ -207,7 +217,7 @@ class HAPProxy(ProfileProxy):
 
     @match_description
     def IUT_ORDER_WRITE_SET_ACTIVE_PRESET_INDEX_DO_NOT_EXPECT_TO_RECEIVE(
-            self, test: str, index: str, **kwargs):
+            self, test: str, index: str, **kwargs: Any) -> str:
         """
         Please write Set Active Preset opcode with index: (?P<index>[0-9]*). Do not expect to
         receive the message
@@ -218,15 +228,15 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_CONFIRM_READY_TO_RECEIVE_PRESET_CHANGED(self, test: str, **kwargs):
+    def IUT_CONFIRM_READY_TO_RECEIVE_PRESET_CHANGED(self, test: str, **kwargs: Any) -> str:
         """
-      Please click OK when IUT is ready to receive Preset Changed message.
-      """
+        Please click OK when IUT is ready to receive Preset Changed message.
+        """
 
         return "OK"
 
     @match_description
-    def IUT_ORDER_WRITE_SET_ACTIVE_PRESET_INDEX(self, test: str, index: str, **kwargs):
+    def IUT_ORDER_WRITE_SET_ACTIVE_PRESET_INDEX(self, test: str, index: str, **kwargs: Any) -> str:
         """
         Please write Set Active Preset opcode with index: (?P<index>[0-9]*).
         """
@@ -236,7 +246,7 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
         """
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
@@ -252,7 +262,7 @@ class HAPProxy(ProfileProxy):
         assert False
 
     @assert_description
-    def _mmi_20100(self, test, pts_addr: bytes, **kwargs):
+    def _mmi_20100(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -263,7 +273,7 @@ class HAPProxy(ProfileProxy):
 
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
@@ -271,8 +281,8 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20103(self, **kwargs):
-        """
+    def _mmi_20103(self, **kwargs: Any) -> str:
+        r"""
         Please take action to discover the (Active Preset Index|Hearing Aid Features) characteristic
         from the Hearing Access. Discover the primary service if needed.
         Description: Verify that the Implementation Under Test \(IUT\) can send
@@ -284,8 +294,8 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs):
-        """
+    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs: Any) -> str:
+        r"""
         Please write to Client Characteristic Configuration Descriptor
         of (?P<characteristic_name>(ASE Control Point|Sink Audio Stream Endpoint|Active Preset Index))
         characteristic to enable (?P<type>(notification|indication)).
@@ -294,22 +304,22 @@ class HAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs):
-        """
+    def _mmi_20107(self, test: str, characteristic_name: str, handle: str, **kwargs: Any) -> str:
+        r"""
         Please send Read Request to read (?P<characteristic_name>.*) characteristic with handle = (?P<handle>\S*).
         """
 
-        handle = int(handle, base=16)
+        handle_int = int(handle, base=16)
 
         self.gatt.ReadCharacteristicFromHandle(
             connection=self.connection,
-            handle=handle,
+            handle=handle_int,
         )
 
         return "OK"
 
     @assert_description
-    def _mmi_20206(self, **kwargs):
+    def _mmi_20206(self, **kwargs: Any) -> str:
         """
         Please verify that for each supported characteristic, attribute
         handle/UUID pair(s) is returned to the upper tester.Hearing Aid
