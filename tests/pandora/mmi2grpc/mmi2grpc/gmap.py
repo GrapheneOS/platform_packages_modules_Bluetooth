@@ -13,18 +13,22 @@
 # limitations under the License.
 
 import threading
+from typing import Any, Optional
 
+import grpc
 from mmi2grpc._audio import AudioSignal
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
-from pandora.host_grpc import Host
-from pandora.host_pb2 import PUBLIC, RANDOM
-from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import LE_LEVEL3, PairingEventAnswer
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import Stream, StreamStream
 from pandora.gatt_grpc import GATT
-from pandora.le_audio_pb2 import LeAudioPlaybackAudioRequest, AUDIO_USAGE_GAME, AUDIO_SOURCE_VOICE_PERFORMANCE
+from pandora.host_grpc import Host
+from pandora.host_pb2 import Connection, PUBLIC, RANDOM, AdvertiseResponse
 from pandora.le_audio_grpc import LeAudio
+from pandora.le_audio_pb2 import (AUDIO_SOURCE_VOICE_PERFORMANCE, AUDIO_USAGE_GAME,
+                                  LeAudioPlaybackAudioRequest, LeAudioCaptureAudioResponse)
+from pandora.security_grpc import Security, SecurityStorage
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 AUDIO_SIGNAL_AMPLITUDE = 0.8
 AUDIO_SIGNAL_SAMPLING_RATE = 44100
@@ -32,32 +36,36 @@ AUDIO_SIGNAL_SAMPLING_RATE = 44100
 
 class GMAPProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.security_storage = SecurityStorage(channel)
-        self.rootcanal = rootcanal
-        self.gatt = GATT(channel)
-        self.host = Host(channel)
-        self.le_audio = LeAudio(channel)
-        self.security = Security(channel)
-        self.pairing_events = self.security.OnPairing()
-        self.discovered_services = None
-        self.connection = None
-        self.is_recording_active = False
+        self.security_storage: SecurityStorage = SecurityStorage(channel)
+        self.rootcanal: RootCanal = rootcanal
+        self.gatt: GATT = GATT(channel)
+        self.host: Host = Host(channel)
+        self.le_audio: LeAudio = LeAudio(channel)
+        self.security: Security = Security(channel)
+        self.pairing_events: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.connection: Optional[Connection] = None
+        self.is_recording_active: bool = False
+        self.capture_stream: Optional[Stream[LeAudioCaptureAudioResponse]] = None
+        self.advertise: Optional[Stream[AdvertiseResponse]] = None
 
-        def convert_frame(data):
+        def convert_frame(data: bytes) -> LeAudioPlaybackAudioRequest:
             return LeAudioPlaybackAudioRequest(data=data)
 
-        self.audio = AudioSignal(
+        self.audio: AudioSignal = AudioSignal(
             lambda frames: self.le_audio.LeAudioPlaybackAudio(map(convert_frame, frames)),
-            AUDIO_SIGNAL_AMPLITUDE, AUDIO_SIGNAL_SAMPLING_RATE)
+            AUDIO_SIGNAL_AMPLITUDE,
+            AUDIO_SIGNAL_SAMPLING_RATE,
+        )
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
         return "OK"
 
     @assert_description
-    def _mmi_20100(self, test, pts_addr: bytes, **kwargs):
+    def _mmi_20100(self, test: str, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -69,15 +77,16 @@ class GMAPProxy(ProfileProxy):
         self.security_storage.DeleteBond(public=pts_addr)
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
+            assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
-        """
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
+        r"""
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
 
@@ -92,8 +101,8 @@ class GMAPProxy(ProfileProxy):
         assert False
 
     @match_description
-    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs):
-        """
+    def _mmi_20106(self, test: str, characteristic_name: str, type: str, **kwargs: Any) -> str:
+        r"""
         Please write to Client Characteristic Configuration Descriptor
         of (?P<characteristic_name>(ASE Control Point|Sink Audio Stream Endpoint|Active Preset Index))
         characteristic to enable (?P<type>(notification|indication)).
@@ -102,26 +111,30 @@ class GMAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_311(self, num_ases: int, ase_role: str, **kwargs):
-        """
+    def _mmi_311(self, num_ases: int, ase_role: str, **kwargs: Any) -> str:
+        r"""
         Please configure (?P<num_ases>\d) (?P<ase_role>SINK|SOURCE) ASE[s]? with Config Setting: .
         After that, configure
         to streaming state.
         """
 
-        def start_capture():
+        def start_capture() -> None:
+            assert self.connection is not None
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
             self.is_recording_active = True
 
         self.log(f"ASE role: {ase_role}")
+        assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
         if "SINK" in ase_role:
             self.le_audio.LeAudioStart(connection=self.connection, audioUsage=AUDIO_USAGE_GAME)
             self.audio.start()
         elif "SOURCE" in ase_role:
             capture_thread = threading.Thread(target=start_capture)
-            self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
-                                                 audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE)
+            self.le_audio.LeAudioPrepareRecorder(
+                connection=self.connection,
+                audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE,
+            )
             capture_thread.start()
         else:
             assert False
@@ -129,28 +142,34 @@ class GMAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_313(self, num_sink_ases: int, num_source_ases: int, **kwargs):
-        """
+    def _mmi_313(self, num_sink_ases: int, num_source_ases: int, **kwargs: Any) -> str:
+        r"""
         Please configure (?P<num_sink_ases>\d) SINK and (?P<num_source_ases>\d) SOURCE ASE with Config Setting: .
         After
         that, configure both ASEes to streaming state.
         """
 
-        def start_playback():
+        def start_playback() -> None:
             self.audio.start()
 
-        def start_capture():
+        def start_capture() -> None:
+            assert self.connection is not None
             self.capture_stream = self.le_audio.LeAudioCaptureAudio(connection=self.connection)
             self.is_recording_active = True
 
         capture_thread = threading.Thread(target=start_capture)
         playback_thread = threading.Thread(target=start_playback)
+        assert self.connection is not None
         self.le_audio.Open(connection=self.connection)
-        self.le_audio.LeAudioPrepareRecorder(connection=self.connection,
-                                             audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE)
-        self.le_audio.LeAudioStart(connection=self.connection,
-                                   audioUsage=AUDIO_USAGE_GAME,
-                                   metadataTag="VX_AOSP_bidirectional")
+        self.le_audio.LeAudioPrepareRecorder(
+            connection=self.connection,
+            audioSource=AUDIO_SOURCE_VOICE_PERFORMANCE,
+        )
+        self.le_audio.LeAudioStart(
+            connection=self.connection,
+            audioUsage=AUDIO_USAGE_GAME,
+            metadataTag="VX_AOSP_bidirectional",
+        )
 
         capture_thread.start()
         playback_thread.start()
@@ -160,21 +179,23 @@ class GMAPProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def _mmi_368(self, **kwargs):
+    def _mmi_368(self, **kwargs: Any) -> str:
         """
         After processed audio stream data, please release the audio stream
         """
         if self.audio.thread is not None:
             self.audio.wait_complete()
+            assert self.connection is not None
             self.le_audio.LeAudioStop(connection=self.connection)
 
         if self.is_recording_active:
+            assert self.connection is not None
             self.le_audio.LeAudioStopRecorder(connection=self.connection)
 
         return "OK"
 
     @assert_description
-    def _mmi_20001(self, **kwargs):
+    def _mmi_20001(self, **kwargs: Any) -> str:
         """
         Please prepare IUT into a connectable mode.
 
@@ -190,12 +211,21 @@ class GMAPProxy(ProfileProxy):
         return "OK"
 
     @match_description
-    def _mmi_20206(self, gmap_role_att_handle: str, gmap_role_handle: str,
-                   ugg_features_att_handle: str, ugg_features_handle: str,
-                   ugt_features_att_handle: str, ugt_features_handle: str,
-                   bgs_features_att_handle: str, bgs_features_handle: str,
-                   bgr_features_att_handle: str, bgr_features_handle: str, **kwargs):
-        """
+    def _mmi_20206(
+        self,
+        gmap_role_att_handle: str,
+        gmap_role_handle: str,
+        ugg_features_att_handle: str,
+        ugg_features_handle: str,
+        ugt_features_att_handle: str,
+        ugt_features_handle: str,
+        bgs_features_att_handle: str,
+        bgs_features_handle: str,
+        bgr_features_att_handle: str,
+        bgr_features_handle: str,
+        **kwargs: Any,
+    ) -> str:
+        r"""
         Please verify that for each supported characteristic, attribute
         handle\/UUID pair\(s\) is returned to the upper tester.GMAP Role: Attribute
         Handle = (?P<gmap_role_att_handle>\S*)
