@@ -17,50 +17,54 @@ Copied from tools/rootcanal/scripts/test_channel.py
 
 import enum
 import socket
-from time import sleep
+from typing import Any, Iterable, List, Optional, Tuple
 
 
 class Connection:
+    _socket: socket.socket
 
-    def __init__(self, port):
+    def __init__(self, port: int) -> None:
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.connect(("localhost", port))
 
-    def close(self):
+    def close(self) -> None:
         self._socket.close()
 
-    def send(self, data):
+    def send(self, data: str) -> None:
         self._socket.sendall(data.encode())
 
-    def receive(self, size):
+    def receive(self, size: int) -> bytes:
         return self._socket.recv(size)
 
 
 class TestChannel:
+    _connection: Connection
+    _closed: bool
 
-    def __init__(self, port):
+    def __init__(self, port: int) -> None:
         self._connection = Connection(port)
         self._closed = False
 
-    def close(self):
+    def close(self) -> None:
         self._connection.close()
         self._closed = True
 
-    def send_command(self, name, args):
-        args = [str(arg) for arg in args]
+    def send_command(self, name: str, args: Iterable[Any]) -> Optional[str]:
+        args_str = [str(arg) for arg in args]
         name_size = len(name)
-        args_size = len(args)
-        self.lint_command(name, args, name_size, args_size)
+        args_size = len(args_str)
+        self.lint_command(name, args_str, name_size, args_size)
         encoded_name = chr(name_size) + name
-        encoded_args = chr(args_size) + "".join(chr(len(arg)) + arg for arg in args)
+        encoded_args = chr(args_size) + "".join(chr(len(arg)) + arg for arg in args_str)
         command = encoded_name + encoded_args
         if self._closed:
-            return
+            return None
         self._connection.send(command)
         if name != "CLOSE_TEST_CHANNEL":
             return self.receive_response().decode()
+        return None
 
-    def receive_response(self):
+    def receive_response(self) -> bytes:
         if self._closed:
             return b"Closed"
         size_chars = self._connection.receive(4)
@@ -72,7 +76,7 @@ class TestChannel:
         response = self._connection.receive(response_size)
         return response
 
-    def lint_command(self, name, args, name_size, args_size):
+    def lint_command(self, name: str, args: List[str], name_size: int, args_size: int) -> None:
         assert name_size == len(name) and args_size == len(args)
         try:
             name.encode()
@@ -96,18 +100,20 @@ class Dongle(enum.Enum):
 
 
 class RootCanal:
+    channel: TestChannel
+    disconnected_dev_phys: Optional[Any]
 
-    def __init__(self, port):
+    def __init__(self, port: int) -> None:
         self.channel = TestChannel(port)
         self.disconnected_dev_phys = None
 
         # discard initialization messages
         self.channel.receive_response()
 
-    def close(self):
+    def close(self) -> None:
         self.channel.close()
 
-    def select_pts_dongle(self, dongle: Dongle):
+    def select_pts_dongle(self, dongle: Dongle) -> None:
         """Use the control port to dynamically reconfigure the controller
         properties for the dongle used by the PTS tester.
 
@@ -120,7 +126,7 @@ class RootCanal:
         pts_id = max([id for (id, _) in devices])
         self.channel.send_command("set_device_configuration", [pts_id, dongle.value])
 
-    def move_out_of_range(self):
+    def move_out_of_range(self) -> None:
         """Space out the connected devices to generate a supervision
         timeout for all existing connections."""
         # Disconnect all devices from all phys.
@@ -130,7 +136,7 @@ class RootCanal:
                 if device_id in phy_devices:
                     self.channel.send_command("del_device_from_phy", [device_id, phy_id])
 
-    def move_in_range(self):
+    def move_in_range(self) -> None:
         """Move the connected devices to the same point to ensure
         the reconnection of previous links."""
         # Reconnect all devices to all phys.
@@ -145,12 +151,14 @@ class RootCanal:
                 if phy_name in target_phys and not device_id in phy_devices:
                     self.channel.send_command("add_device_to_phy", [device_id, phy_id])
 
-    def _read_device_list(self):
+    def _read_device_list(self) -> Tuple[List[Tuple[int, str]], List[Tuple[int, str, List[int]]]]:
         """Query the list of connected devices."""
         response = self.channel.send_command("list", [])
+        if response is None:
+            return ([], [])
 
-        devices = []
-        phys = []
+        devices: List[Tuple[int, str]] = []
+        phys: List[Tuple[int, str, List[int]]] = []
         category = None
 
         for line in response.split("\n"):
