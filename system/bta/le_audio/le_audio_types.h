@@ -354,6 +354,7 @@ constexpr uint16_t kMaxTransportLatencyMin = 0x0005;
 constexpr uint16_t kMaxTransportLatencyMax = 0x0FA0;
 
 constexpr uint8_t kInvalidTlGroupId = 0xFF;
+constexpr uint8_t kDefaultConfigId = 0;
 constexpr uint8_t kMaxTlGroupCount = 32;
 
 enum class CigState : uint8_t { NONE, CREATING, CREATED, REMOVING, RECOVERING, RECONFIGURING };

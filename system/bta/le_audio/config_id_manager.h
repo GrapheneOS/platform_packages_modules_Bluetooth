@@ -34,9 +34,9 @@ public:
   void InitDefaultConfigEntry(const LeAudioDeviceGroup* group);
   std::optional<types::ConfigIdEntry> AcquireConfigEntry(const LeAudioDeviceGroup* group);
   void ResetConfigId();
-  void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t id, types::ConfigIdState state,
-                           uint16_t connection_handle);
-  types::ConfigIdState GetConfigIdState(uint8_t id) const;
+  void SetCisConfigIdState(const LeAudioDeviceGroup* group, uint8_t config_id,
+                           types::ConfigIdState state, uint16_t connection_handle);
+  types::ConfigIdState GetConfigIdState(uint8_t config_id) const;
 
 private:
   ConfigIdManager();
