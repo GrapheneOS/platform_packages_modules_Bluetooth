@@ -13,36 +13,38 @@
 # limitations under the License.
 
 import threading
+from typing import Any, Optional
 
+import grpc
 from mmi2grpc._helpers import assert_description, match_description
 from mmi2grpc._proxy import ProfileProxy
-from mmi2grpc._rootcanal import Dongle
+from mmi2grpc._rootcanal import Dongle, RootCanal
+from pandora._utils import StreamStream
+from pandora.gatt_grpc import GATT
 from pandora.host_grpc import Host
-from pandora.host_pb2 import RANDOM
+from pandora.host_pb2 import Connection, RANDOM
+from pandora.le_audio_grpc import LeAudio
 from pandora.mediaplayer_grpc import MediaPlayer
 from pandora.security_grpc import Security, SecurityStorage
-from pandora.security_pb2 import PairingEventAnswer, LE_LEVEL3
-from pandora.gatt_grpc import GATT
-from pandora.le_audio_grpc import LeAudio
+from pandora.security_pb2 import LE_LEVEL3, PairingEvent, PairingEventAnswer
 
 
 class GMCSProxy(ProfileProxy):
 
-    def __init__(self, channel, rootcanal):
+    def __init__(self, channel: grpc.Channel, rootcanal: RootCanal) -> None:
         super().__init__(channel)
-        self.advertise = None
-        self.security_storage = SecurityStorage(channel)
-        self.rootcanal = rootcanal
-        self.gatt = GATT(channel)
-        self.host = Host(channel)
-        self.le_audio = LeAudio(channel)
-        self.security = Security(channel)
-        self.pairing_events = self.security.OnPairing()
-        self.discovered_services = None
-        self.connection = None
-        self.media_player = MediaPlayer(channel)
+        self.security_storage: SecurityStorage = SecurityStorage(channel)
+        self.rootcanal: RootCanal = rootcanal
+        self.gatt: GATT = GATT(channel)
+        self.host: Host = Host(channel)
+        self.le_audio: LeAudio = LeAudio(channel)
+        self.security: Security = Security(channel)
+        self.pairing_events: StreamStream[PairingEventAnswer,
+                                          PairingEvent] = self.security.OnPairing()
+        self.connection: Optional[Connection] = None
+        self.media_player: MediaPlayer = MediaPlayer(channel)
 
-    def test_started(self, test: str, **kwargs):
+    def test_started(self, test: str, *args: Any, **kwargs: Any) -> str:
         self.rootcanal.select_pts_dongle(Dongle.LAIRD_BL654)
 
         if test in [
@@ -59,7 +61,7 @@ class GMCSProxy(ProfileProxy):
         return "OK"
 
     @assert_description
-    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs):
+    def IUT_INITIATE_CONNECTION(self, pts_addr: bytes, **kwargs: Any) -> str:
         """
         Please initiate a GATT connection to the PTS.
 
@@ -71,15 +73,16 @@ class GMCSProxy(ProfileProxy):
         self.security_storage.DeleteBond(public=pts_addr)
         self.connection = self.host.ConnectLE(own_address_type=RANDOM, public=pts_addr).connection
 
-        def secure():
+        def secure() -> None:
+            assert self.connection is not None
             self.security.Secure(connection=self.connection, le=LE_LEVEL3)
 
         threading.Thread(target=secure).start()
         return "OK"
 
     @match_description
-    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs):
-        """
+    def _mmi_2004(self, pts_addr: bytes, passkey: str, **kwargs: Any) -> str:
+        r"""
         Please confirm that 6 digit number is matched with (?P<passkey>[0-9]+).
         """
 
@@ -95,7 +98,7 @@ class GMCSProxy(ProfileProxy):
             f"Passkey {passkey} not matched with any pairing event for {pts_addr}.")
 
     @assert_description
-    def _mmi_4(self, **kwargs):
+    def _mmi_4(self, **kwargs: Any) -> str:
         """
         Please configure an initial state to Inactive state
         """
