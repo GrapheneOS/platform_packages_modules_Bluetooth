@@ -14,38 +14,20 @@
 """Audio tools."""
 
 import itertools
-import math
-import os
 from threading import Thread
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 import numpy as np
-# from scipy.io import wavfile
 
 SINE_FREQUENCY = 440
 SINE_DURATION = 1.
 
-# File which stores the audio signal output data (after transport).
-# Used for running comparisons with the generated audio signal.
-OUTPUT_WAV_FILE = '/tmp/audiodata'
-
-WAV_RIFF_SIZE_OFFSET = 4
-WAV_DATA_SIZE_OFFSET = 40
-
-
-def _fixup_wav_header(path):
-    with open(path, 'r+b') as f:
-        f.seek(0, os.SEEK_END)
-        file_size = f.tell()
-        for offset in [WAV_RIFF_SIZE_OFFSET, WAV_DATA_SIZE_OFFSET]:
-            size = file_size - offset - 4
-            f.seek(offset)
-            f.write(size.to_bytes(4, byteorder='little'))
-
 
 class AudioSignal:
-    """Audio signal generator and verifier."""
+    """Audio signal generator."""
 
-    def __init__(self, transport, amplitude, fs):
+    def __init__(self, transport: Callable[[Iterable[bytes]], None], amplitude: float,
+                 fs: int) -> None:
         """Init AudioSignal class.
 
         Args:
@@ -53,17 +35,17 @@ class AudioSignal:
             amplitude: amplitude of the signal to generate.
             fs: sampling rate of the signal to generate.
         """
-        self.transport = transport
-        self.amplitude = amplitude
-        self.fs = fs
-        self.thread = None
+        self.transport: Callable[[Iterable[bytes]], None] = transport
+        self.amplitude: float = amplitude
+        self.fs: int = fs
+        self.thread: Optional[Thread] = None
 
-    def start(self, duration_s: float = 8.0):
+    def start(self, duration_s: float = 8.0) -> None:
         """Generates the audio signal and send it to the transport."""
         self.thread = Thread(target=self._run, args=(duration_s,))
         self.thread.start()
 
-    def _run(self, duration_s: float):
+    def _run(self, duration_s: float) -> None:
         sine = self._generate_sine(SINE_FREQUENCY, SINE_DURATION)
 
         # Interleaved audio.
@@ -75,35 +57,13 @@ class AudioSignal:
 
         self.transport(audio)
 
-    def _generate_sine(self, f, duration):
+    def _generate_sine(self, f: float, duration: float) -> np.ndarray:
         sine = self.amplitude * \
             np.sin(2 * np.pi * np.arange(self.fs * duration) * (f / self.fs))
         s16le = (sine * 32767).astype('<i2')
         return s16le
 
-    def verify(self):
-        """Verifies that the audio signal is correctly output."""
-        assert self.thread is not None
-        self.thread.join()
-        self.thread = None
-
-        _fixup_wav_header(OUTPUT_WAV_FILE)
-
-        samplerate, data = wavfile.read(OUTPUT_WAV_FILE)
-        # Take one second of audio after the first second.
-        audio = data[samplerate:samplerate * 2, 0].astype(np.float) / 32767
-        assert len(audio) == samplerate
-
-        spectrum = np.abs(np.fft.fft(audio))
-        frequency = np.fft.fftfreq(samplerate, d=1 / samplerate)
-        amplitudes = spectrum / (samplerate / 2)
-        index = np.where(frequency == SINE_FREQUENCY)
-        amplitude = amplitudes[index][0]
-
-        match_amplitude = math.isclose(amplitude, self.amplitude, rel_tol=1e-03)
-
-        return match_amplitude
-
-    def wait_complete(self):
+    def wait_complete(self) -> None:
         """Waits until the audio signal is generated and sent."""
+        assert self.thread is not None
         self.thread.join()
