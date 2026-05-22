@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <com_android_bluetooth_flags.h>
+#include <flag_macros.h>
 #include <gtest/gtest.h>
 #include <string.h>
 
@@ -28,6 +30,8 @@
 #include "stack/gatt/gatt_int.h"
 #include "stack/include/gatt_api.h"
 #include "test/common/mock_functions.h"
+
+#define TEST_BT com::android::bluetooth::flags
 
 namespace param {
 struct {
@@ -439,4 +443,38 @@ TEST_F(BtaGattTest, bta_gattc_op_cmpl_config_other_command_queued) {
   // Cleanup
   osi_free(command_queue);
   bta_gattc_cb.clcb_set.clear();
+}
+
+TEST_F_WITH_FLAGS(BtaGattTest, bta_gattc_op_cmpl_during_discovery_write,
+                  REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(TEST_BT,
+                                                      gatt_op_completion_during_discovery_fix))) {
+  tBTA_GATTC_DATA* command_queue = (tBTA_GATTC_DATA*)osi_calloc(sizeof(tBTA_GATTC_DATA));
+  command_queue->api_write =  // tBTA_GATTC_API_WRITE
+          {
+                  .hdr =
+                          {
+                                  .event = BTA_GATTC_API_WRITE_EVT,
+                          },
+                  .handle = 123,
+                  .write_cb = bta_gatt_write_complete_callback,
+                  .write_cb_data = static_cast<void*>(this),
+          };
+
+  client_channel_control_block.p_q_cmd = command_queue;
+  client_channel_control_block.request_during_discovery = BTA_GATTC_DISCOVER_REQ_NONE;
+
+  tBTA_GATTC_DATA data = {
+          .op_cmpl =
+                  {
+                          .op_code = GATTC_OPTYPE_WRITE,
+                          .status = GATT_SUCCESS,
+                          .p_cmpl = &gatt_cl_complete,
+                  },
+  };
+
+  bta_gattc_op_cmpl_during_discovery(&client_channel_control_block, &data);
+  ASSERT_EQ(456, param::bta_gatt_write_complete_callback.conn_id);
+  ASSERT_EQ(2, param::bta_gatt_write_complete_callback.handle);
+  ASSERT_EQ(GATT_SUCCESS, param::bta_gatt_write_complete_callback.status);
+  ASSERT_EQ(this, param::bta_gatt_write_complete_callback.data);
 }

@@ -359,6 +359,12 @@ void bta_gattc_op_cmpl_during_discovery(tBTA_GATTC_CLCB* p_clcb, const tBTA_GATT
       break;
     }
     case BTA_GATTC_DISCOVER_REQ_NONE:
+      if (com_android_bluetooth_flags_gatt_op_completion_during_discovery_fix()) {
+        if (p_clcb->p_q_cmd != NULL) {
+          bta_gattc_op_cmpl(p_clcb, p_data);
+        }
+      }
+      break;
     default:
       break;
   }
