@@ -121,6 +121,7 @@ bluetooth_tidy_checks = [
     "bugprone-dangling-handle",
     "bugprone-use-after-move",
     "clang-analyzer-core.*",
+    "clang-analyzer-cplusplus.NewDeleteLeaks",
 
     // TODO: remove the bypass and properly fix occurrences.
     "-clang-analyzer-core.DivideZero",
