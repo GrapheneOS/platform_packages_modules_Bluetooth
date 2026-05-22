@@ -2,7 +2,7 @@ use crate::btif::{BtStatus, RawAddress, ToggleableProfile};
 use crate::topstack::get_dispatchers;
 
 use bitflags::bitflags;
-use bt_logger_attr::LogUseDebug;
+use bt_logger_attr::{LogRecursive, LogUseDebug};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::FromPrimitive;
 use std::convert::{TryFrom, TryInto};
@@ -12,7 +12,7 @@ use topshim_macros::{cb_variant, log_args, profile_enabled_or, profile_enabled_o
 
 use log::warn;
 
-#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone)]
+#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone, LogUseDebug)]
 #[repr(u32)]
 pub enum BtavConnectionState {
     Disconnected = 0,
@@ -27,7 +27,7 @@ impl From<u32> for BtavConnectionState {
     }
 }
 
-#[derive(Debug, FromPrimitive, PartialEq, PartialOrd)]
+#[derive(Debug, FromPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtavAudioState {
     RemoteSuspend = 0,
@@ -84,7 +84,7 @@ impl From<i32> for A2dpCodecPriority {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, LogRecursive)]
 pub struct A2dpError {
     /// Standard BT status come from a function return or the cloest approximation to the real
     /// error.

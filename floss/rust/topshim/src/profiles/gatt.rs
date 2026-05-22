@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use std::ffi::CString;
 
+use bt_logger::{Logger, LoggerOptions, LoggerVerbosity};
 use bt_logger_attr::LogUseDebug;
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial, log_args};
 
@@ -23,6 +24,12 @@ pub type BtGattNotifyParams = bindings::btgatt_notify_params_t;
 
 #[gen_cxx_extern_trivial]
 pub type BtGattDbElement = bindings::btgatt_db_element_t;
+
+bt_logger::impl_logger_formatter_use_debug!(
+    Box<BtGattReadParams>,
+    Box<BtGattNotifyParams>,
+    BtGattDbElement
+);
 
 #[gen_cxx_extern_trivial]
 pub type BtGattOffloadResult = bindings::btgatt_offload_result_t;
@@ -606,6 +613,24 @@ pub type MsftAdvMonitor = ffi::RustMsftAdvMonitor;
 pub type MsftAdvMonitorPattern = ffi::RustMsftAdvMonitorPattern;
 pub type MsftAdvMonitorAddress = ffi::RustMsftAdvMonitorAddress;
 
+#[bt_logger_attr::build_formatter_for_existing_type]
+struct AdvertisingTrackInfo {
+    monitor_handle: u8,
+    scanner_id: u8,
+    filter_index: u8,
+    advertiser_state: u8,
+    advertiser_info_present: u8,
+    advertiser_address: RawAddress,
+    advertiser_address_type: u8,
+    tx_power: u8,
+    rssi: i8,
+    timestamp: u16,
+    adv_packet_len: u8,
+    adv_packet: Vec<u8>,
+    scan_response_len: u8,
+    scan_response: Vec<u8>,
+}
+
 #[gen_cxx_extern_trivial]
 pub type GattFilterParam = bindings::btgatt_filt_param_setup_t;
 
@@ -853,30 +878,36 @@ cb_variant!(
 cb_variant!(
     GattClientCb,
     gc_notify_cb -> GattClientCallbacks::Notify,
-    i32, BtGattNotifyParams -> Box::<BtGattNotifyParams>
+    i32, BtGattNotifyParams -> Box::<BtGattNotifyParams>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
     GattClientCb,
     gc_read_characteristic_cb -> GattClientCallbacks::ReadCharacteristic,
-    i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>
+    i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
     GattClientCb,
     gc_write_characteristic_cb -> GattClientCallbacks::WriteCharacteristic,
-    i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>);
+    i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
+);
 
 cb_variant!(
     GattClientCb,
     gc_read_descriptor_cb -> GattClientCallbacks::ReadDescriptor,
-    i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>
+    i32, i32 -> GattStatus, BtGattReadParams -> Box::<BtGattReadParams>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
     GattClientCb,
     gc_write_descriptor_cb -> GattClientCallbacks::WriteDescriptor,
-    i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>
+    i32, i32 -> GattStatus, u16, &[u8] -> Vec::<u8>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
@@ -906,7 +937,8 @@ cb_variant!(
 cb_variant!(
     GattClientCb,
     gc_get_gatt_db_cb -> GattClientCallbacks::GetGattDb,
-    i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>
+    i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
@@ -947,7 +979,8 @@ cb_variant!(
 cb_variant!(
     GattServerCb,
     gs_service_added_cb -> GattServerCallbacks::ServiceAdded,
-    i32 -> GattStatus, i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>
+    i32 -> GattStatus, i32, &[BtGattDbElement] -> Vec::<BtGattDbElement>,
+    {}, Logger::Enable(LoggerOptions::LogMethodNameOnly, LoggerVerbosity::Verbose)
 );
 
 cb_variant!(
@@ -1082,7 +1115,8 @@ cb_variant!(
         // ffi, we do the vector separation at the cxx layer. The usize is consumed during
         // conversion.
         let _9 : Vec<u8> = ptr_to_vec(_9, _10);
-    }
+    },
+    Logger::Disable
 );
 
 cb_variant!(

@@ -47,7 +47,7 @@ impl From<EscoCodingFormat> for u8 {
     }
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone)]
+#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone, LogUseDebug)]
 #[repr(u32)]
 pub enum BthfConnectionState {
     Disconnected = 0,
@@ -63,7 +63,7 @@ impl From<u32> for BthfConnectionState {
     }
 }
 
-#[derive(Debug, FromPrimitive, PartialEq, PartialOrd, Clone)]
+#[derive(Debug, FromPrimitive, PartialEq, PartialOrd, Clone, LogUseDebug)]
 #[repr(u32)]
 pub enum BthfAudioState {
     Disconnected = 0,
@@ -297,6 +297,7 @@ pub type CallState = ffi::CallState;
 pub type CallInfo = ffi::CallInfo;
 pub type PhoneState = ffi::PhoneState;
 pub type CallHoldCommand = ffi::CallHoldCommand;
+bt_logger::impl_logger_formatter_use_debug!(CallHoldCommand);
 
 // CallState (non-primitive) cannot be directly cast to u8.
 impl From<CallState> for u8 {

@@ -73,6 +73,7 @@ pub mod ffi {
 
 pub type BtCsisConnectionState = ffi::BtCsisConnectionState;
 pub type BtCsisGroupLockStatus = ffi::BtCsisGroupLockStatus;
+bt_logger::impl_logger_formatter_use_debug!(BtCsisConnectionState, BtCsisGroupLockStatus);
 
 #[derive(Debug)]
 pub enum CsisClientCallbacks {

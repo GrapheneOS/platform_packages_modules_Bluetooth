@@ -73,6 +73,7 @@ pub mod ffi {
 }
 
 pub type BtVcConnectionState = ffi::BtVcConnectionState;
+bt_logger::impl_logger_formatter_use_debug!(BtVcConnectionState);
 
 #[derive(Debug)]
 pub enum VolumeControlCallbacks {

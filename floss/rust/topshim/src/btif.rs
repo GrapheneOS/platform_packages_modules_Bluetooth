@@ -5,7 +5,7 @@
 use crate::bindings::root as bindings;
 use crate::topstack::get_dispatchers;
 use crate::utils::LTCheckedPtrMut;
-use bt_logger_attr::LogUseDebug;
+use bt_logger_attr::{LogRecursive, LogUseDebug};
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::{FromPrimitive, ToPrimitive};
 use std::convert::TryFrom;
@@ -56,7 +56,7 @@ impl From<u8> for BtTransport {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtAddrType {
     Public,
@@ -128,7 +128,7 @@ impl From<PairingVariant> for CxxPairingVariant {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtBondState {
     NotBonded = 0,
@@ -190,7 +190,7 @@ impl From<i32> for BtConnectionState {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtAclState {
     Connected = 0,
@@ -220,7 +220,7 @@ impl From<BtAclState> for CxxBtAclState {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtDeviceType {
     Unknown = 0,
@@ -286,7 +286,7 @@ impl From<BtPropertyType> for CxxBtPropertyType {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtDiscoveryState {
     Stopped = 0x0,
@@ -343,7 +343,7 @@ pub enum BtStatus {
     Unknown = 0xff,
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtConnectionDirection {
     Unknown = 0,
@@ -501,7 +501,7 @@ impl From<BtDiscMode> for u32 {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtThreadEvent {
     Associate = 0,
@@ -524,6 +524,11 @@ impl From<CxxBtThreadEvent> for BtThreadEvent {
 pub type BtLocalLeFeatures = bindings::bt_local_le_features_t;
 pub type BtRemoteVersion = bindings::bt_remote_version_t;
 pub type BtVendorProductInfo = bindings::bt_vendor_product_info_t;
+bt_logger::impl_logger_formatter_use_debug!(
+    BtLocalLeFeatures,
+    BtRemoteVersion,
+    BtVendorProductInfo,
+);
 
 pub type BtHciErrorCode = u8;
 
@@ -715,7 +720,7 @@ impl Display for DisplayUuid<'_> {
 }
 
 /// All supported Bluetooth properties after conversion.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub enum BluetoothProperty {
     BdName(String),
     BdAddr(RawAddress),
@@ -1009,6 +1014,16 @@ impl Display for DisplayAddress<'_> {
 
 #[gen_cxx_extern_trivial]
 pub type AclLinkSpec = bindings::AclLinkSpec;
+impl bt_logger::LoggerFormatter for AclLinkSpec {
+    fn log(data: &Self) -> String {
+        format!(
+            "AclLinkSpec {{ addr_type: {}, addr: {}, transport: {} }}",
+            bt_logger::LoggerFormatter::log(&BtAddrType::from(data.addrt.type_)),
+            bt_logger::LoggerFormatter::log(&data.addrt.bda),
+            bt_logger::LoggerFormatter::log(&BtTransport::from(data.transport)),
+        )
+    }
+}
 
 #[gen_cxx_extern_trivial]
 type CxxPairingType = bindings::PairingType;

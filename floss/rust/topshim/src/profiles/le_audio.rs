@@ -223,6 +223,8 @@ pub type SourceMetadata = ffi::SourceMetadata;
 pub type SinkMetadata = ffi::SinkMetadata;
 
 bt_logger::impl_logger_formatter_use_debug!(
+    BtLeAudioCodecConfig,
+    BtLeAudioConnectionState,
     BtLeAudioDirection,
     BtLeAudioGroupStatus,
     BtLeAudioGroupNodeStatus,

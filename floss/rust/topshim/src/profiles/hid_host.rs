@@ -16,7 +16,7 @@ use topshim_macros::{
 
 use log::warn;
 
-#[derive(Debug, FromPrimitive, PartialEq, PartialOrd, Copy, Clone)]
+#[derive(Debug, FromPrimitive, PartialEq, PartialOrd, Copy, Clone, LogUseDebug)]
 #[repr(u32)]
 pub enum BthhConnectionState {
     Connected = 0,
@@ -53,7 +53,7 @@ impl From<bindings::bthh_connection_state_t> for BthhConnectionState {
     }
 }
 
-#[derive(Debug, PartialEq, PartialOrd)]
+#[derive(Debug, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u8)]
 pub enum BthhStatus {
     Ok = 0,
@@ -127,8 +127,9 @@ impl From<BthhStatus> for CxxBthhStatus {
 
 #[gen_cxx_extern_trivial]
 pub type BthhHidInfo = bindings::bthh_hid_info_t;
+bt_logger::impl_logger_formatter_use_debug!(Box<BthhHidInfo>);
 
-#[derive(Debug, PartialEq, PartialOrd)]
+#[derive(Debug, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BthhProtocolMode {
     ReportMode = 0,

@@ -21,7 +21,7 @@ use bt_logger_attr::LogRecursive;
 use bt_utils::array_utils;
 use bt_utils::cod::{is_cod_hid_combo, is_cod_hid_keyboard};
 use bt_utils::uhid::UHid;
-use btif_macros::{btif_callback, btif_callbacks_dispatcher, log_cb_args};
+use btif_macros::{btif_callback, btif_callbacks_dispatcher};
 
 use log::{debug, error, warn};
 use num_derive::{FromPrimitive, ToPrimitive};
@@ -1711,7 +1711,6 @@ pub fn get_bt_dispatcher(tx: Sender<Message>) -> BaseCallbacksDispatcher {
 }
 
 impl BtifBluetoothCallbacks for Bluetooth {
-    #[log_cb_args]
     fn adapter_properties_changed(&mut self, status: BtStatus, properties: Vec<BluetoothProperty>) {
         if status != BtStatus::Success {
             return;
@@ -1752,7 +1751,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn device_found(&mut self, properties: Vec<BluetoothProperty>) {
         let device_info = BluetoothDevice::from_properties(&properties);
         self.check_new_property_and_potentially_connect_profiles(device_info.address, &properties);
@@ -1780,7 +1778,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         });
     }
 
-    #[log_cb_args]
     fn discovery_state(&mut self, state: BtDiscoveryState) {
         let is_discovering = state == BtDiscoveryState::Started;
 
@@ -1828,7 +1825,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn ssp_request(&mut self, remote_addr: RawAddress, variant: PairingVariant, passkey: u32) {
         // Accept the Just-Works pairing that we initiated or accept incoming ssp pairing if the
         // policy enabled, reject otherwise.
@@ -1857,7 +1853,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         });
     }
 
-    #[log_cb_args]
     fn pin_request(
         &mut self,
         remote_addr: RawAddress,
@@ -1901,7 +1896,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn bond_state(
         &mut self,
         status: BtStatus,
@@ -1980,7 +1974,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn remote_device_properties_changed(
         &mut self,
         _status: BtStatus,
@@ -2022,7 +2015,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn acl_state(
         &mut self,
         status: BtStatus,
@@ -2123,7 +2115,6 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn thread_event(&mut self, event: BtThreadEvent) {
         match event {
             BtThreadEvent::Associate => {
@@ -2139,8 +2130,7 @@ impl BtifBluetoothCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
-    fn key_missing(&mut self, addr: RawAddress, reason: u8) {
+    fn key_missing(&mut self, addr: RawAddress, _reason: u8) {
         if let Some(d) = self.remote_devices.get(&addr) {
             self.callbacks.for_all_callbacks(|callback| {
                 callback.on_device_key_missing(d.info.clone());
@@ -2967,7 +2957,6 @@ impl IBluetooth for Bluetooth {
 }
 
 impl BtifSdpCallbacks for Bluetooth {
-    #[log_cb_args]
     fn sdp_search(
         &mut self,
         status: BtStatus,
@@ -3009,7 +2998,6 @@ impl BtifSdpCallbacks for Bluetooth {
 }
 
 impl BtifHHCallbacks for Bluetooth {
-    #[log_cb_args]
     fn connection_state(
         &mut self,
         address: RawAddress,
@@ -3088,57 +3076,52 @@ impl BtifHHCallbacks for Bluetooth {
         }
     }
 
-    #[log_cb_args]
     fn hid_info(
         &mut self,
-        address: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        info: Box<BthhHidInfo>,
+        _address: RawAddress,
+        _address_type: BtAddrType,
+        _transport: BtTransport,
+        _info: Box<BthhHidInfo>,
     ) {
     }
 
-    #[log_cb_args]
     fn protocol_mode(
         &mut self,
-        address: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        status: BthhStatus,
-        mode: BthhProtocolMode,
+        _address: RawAddress,
+        _address_type: BtAddrType,
+        _transport: BtTransport,
+        _status: BthhStatus,
+        _mode: BthhProtocolMode,
     ) {
     }
 
-    #[log_cb_args]
     fn idle_time(
         &mut self,
-        address: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        status: BthhStatus,
-        idle_rate: i32,
+        _address: RawAddress,
+        _address_type: BtAddrType,
+        _transport: BtTransport,
+        _status: BthhStatus,
+        _idle_rate: i32,
     ) {
     }
 
-    #[log_cb_args]
     fn get_report(
         &mut self,
-        address: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        status: BthhStatus,
+        _address: RawAddress,
+        _address_type: BtAddrType,
+        _transport: BtTransport,
+        _status: BthhStatus,
         _data: Vec<u8>,
-        size: i32,
+        _size: i32,
     ) {
     }
 
-    #[log_cb_args]
     fn handshake(
         &mut self,
-        address: RawAddress,
-        address_type: BtAddrType,
-        transport: BtTransport,
-        status: BthhStatus,
+        _address: RawAddress,
+        _address_type: BtAddrType,
+        _transport: BtTransport,
+        _status: BthhStatus,
     ) {
     }
 }

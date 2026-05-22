@@ -14,7 +14,7 @@ use bt_topshim::profiles::gatt::{
 };
 use bt_topshim::sysprop;
 use bt_utils::{adv_parser, array_utils};
-use btif_macros::{btif_callback, btif_callbacks_dispatcher, log_cb_args};
+use btif_macros::{btif_callback, btif_callbacks_dispatcher};
 
 use crate::bluetooth::{Bluetooth, BluetoothDevice};
 use crate::bluetooth_adv::{
@@ -2865,7 +2865,6 @@ pub(crate) trait BtifGattClientCallbacks {
 }
 
 impl BtifGattClientCallbacks for BluetoothGatt {
-    #[log_cb_args]
     fn register_client_cb(&mut self, status: GattStatus, client_id: i32, app_uuid: Uuid) {
         self.context_map.set_client_id(&app_uuid, client_id);
 
@@ -2883,7 +2882,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn connect_cb(
         &mut self,
         conn_id: i32,
@@ -2902,7 +2900,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn disconnect_cb(
         &mut self,
         conn_id: i32,
@@ -2935,7 +2932,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         });
     }
 
-    #[log_cb_args]
     fn register_for_notification_cb(
         &mut self,
         _conn_id: i32,
@@ -2971,7 +2967,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn write_characteristic_cb(
         &mut self,
         conn_id: i32,
@@ -3017,7 +3012,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn write_descriptor_cb(
         &mut self,
         conn_id: i32,
@@ -3032,7 +3026,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn execute_write_cb(&mut self, conn_id: i32, status: GattStatus) {
         let Some(addr) = self.context_map.get_address_by_conn_id(conn_id) else { return };
         let Some(client) = self.context_map.get_client_by_conn_id(conn_id) else { return };
@@ -3041,7 +3034,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn read_remote_rssi_cb(
         &mut self,
         client_id: i32,
@@ -3055,7 +3047,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn configure_mtu_cb(&mut self, conn_id: i32, status: GattStatus, mtu: i32) {
         let Some(addr) = self.context_map.get_address_by_conn_id(conn_id) else { return };
         let Some(client) = self.context_map.get_client_by_conn_id(conn_id) else { return };
@@ -3064,7 +3055,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn congestion_cb(&mut self, conn_id: i32, congested: bool) {
         if let Some(client) = self.context_map.get_client_by_conn_id_mut(conn_id) {
             client.is_congested = congested;
@@ -3097,7 +3087,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn phy_updated_cb(&mut self, conn_id: i32, tx_phy: u8, rx_phy: u8, status: GattStatus) {
         let Some(addr) = self.context_map.get_address_by_conn_id(conn_id) else { return };
         let Some(client) = self.context_map.get_client_by_conn_id(conn_id) else { return };
@@ -3111,7 +3100,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn read_phy_cb(
         &mut self,
         client_id: i32,
@@ -3131,7 +3119,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn conn_updated_cb(
         &mut self,
         conn_id: i32,
@@ -3147,7 +3134,6 @@ impl BtifGattClientCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn service_changed_cb(&mut self, conn_id: i32) {
         let Some(addr) = self.context_map.get_address_by_conn_id(conn_id) else { return };
         let Some(client) = self.context_map.get_client_by_conn_id(conn_id) else { return };
@@ -3289,7 +3275,6 @@ pub(crate) trait BtifGattServerCallbacks {
 }
 
 impl BtifGattServerCallbacks for BluetoothGatt {
-    #[log_cb_args]
     fn register_server_cb(&mut self, status: GattStatus, server_id: i32, app_uuid: Uuid) {
         self.server_context_map.set_server_id(&app_uuid, server_id);
 
@@ -3308,7 +3293,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn connection_cb(
         &mut self,
         conn_id: i32,
@@ -3367,7 +3351,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn service_deleted_cb(&mut self, status: GattStatus, server_id: i32, handle: i32) {
         if status == GattStatus::Success {
             self.server_context_map.delete_service(server_id, handle);
@@ -3382,7 +3365,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn request_read_characteristic_cb(
         &mut self,
         conn_id: i32,
@@ -3402,7 +3384,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn request_read_descriptor_cb(
         &mut self,
         conn_id: i32,
@@ -3422,7 +3403,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn request_write_characteristic_cb(
         &mut self,
         conn_id: i32,
@@ -3453,7 +3433,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn request_write_descriptor_cb(
         &mut self,
         conn_id: i32,
@@ -3484,7 +3463,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn request_exec_write_cb(
         &mut self,
         conn_id: i32,
@@ -3502,7 +3480,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn indication_sent_cb(&mut self, conn_id: i32, mut status: GattStatus) {
         (|| {
             let address = self.server_context_map.get_address_from_conn_id(conn_id)?;
@@ -3526,7 +3503,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         })();
     }
 
-    #[log_cb_args]
     fn congestion_cb(&mut self, conn_id: i32, congested: bool) {
         if let Some(server) = self.server_context_map.get_mut_by_conn_id(conn_id) {
             server.is_congested = congested;
@@ -3545,7 +3521,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn mtu_changed_cb(&mut self, conn_id: i32, mtu: i32) {
         (|| {
             let address = self.server_context_map.get_address_from_conn_id(conn_id)?;
@@ -3561,7 +3536,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         })();
     }
 
-    #[log_cb_args]
     fn phy_updated_cb(&mut self, conn_id: i32, tx_phy: u8, rx_phy: u8, status: GattStatus) {
         (|| {
             let address = self.server_context_map.get_address_from_conn_id(conn_id)?;
@@ -3582,7 +3556,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         })();
     }
 
-    #[log_cb_args]
     fn read_phy_cb(
         &mut self,
         server_id: i32,
@@ -3604,7 +3577,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         }
     }
 
-    #[log_cb_args]
     fn conn_updated_cb(
         &mut self,
         conn_id: i32,
@@ -3633,7 +3605,6 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         })();
     }
 
-    #[log_cb_args]
     fn subrate_chg_cb(
         &mut self,
         conn_id: i32,
@@ -3641,7 +3612,7 @@ impl BtifGattServerCallbacks for BluetoothGatt {
         latency: u16,
         cont_num: u16,
         timeout: u16,
-        subrate_mode: u8,
+        _subrate_mode: u8,
         status: GattStatus,
     ) {
         (|| {
@@ -3758,63 +3729,29 @@ pub(crate) trait BtifGattScannerInbandCallbacks {
 }
 
 impl BtifGattScannerInbandCallbacks for BluetoothGatt {
-    #[log_cb_args]
-    fn inband_status_callback(&mut self, scanner_id: u8, btm_status: u8) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::StatusCallback(scanner_id, btm_status)
-        );
-    }
+    fn inband_status_callback(&mut self, _scanner_id: u8, _btm_status: u8) {}
 
-    #[log_cb_args]
-    fn inband_enable_callback(&mut self, action: u8, btm_status: u8) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::EnableCallback(action, btm_status)
-        );
-    }
+    fn inband_enable_callback(&mut self, _action: u8, _btm_status: u8) {}
 
-    #[log_cb_args]
     fn inband_filter_param_setup_callback(
         &mut self,
-        scanner_id: u8,
-        available_space: u8,
-        action_type: u8,
-        btm_status: u8,
+        _scanner_id: u8,
+        _available_space: u8,
+        _action_type: u8,
+        _btm_status: u8,
     ) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::FilterParamSetupCallback(
-                scanner_id,
-                available_space,
-                action_type,
-                btm_status
-            )
-        );
     }
 
-    #[log_cb_args]
     fn inband_filter_config_callback(
         &mut self,
-        filter_index: u8,
-        filter_type: u8,
-        available_space: u8,
-        action: u8,
-        btm_status: u8,
+        _filter_index: u8,
+        _filter_type: u8,
+        _available_space: u8,
+        _action: u8,
+        _btm_status: u8,
     ) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::FilterConfigCallback(
-                filter_index,
-                filter_type,
-                available_space,
-                action,
-                btm_status,
-            )
-        );
     }
 
-    #[log_cb_args]
     fn inband_msft_adv_monitor_add_callback(&mut self, monitor_handle: u8, status: u8) {
         if !self.enabled {
             return;
@@ -3856,7 +3793,6 @@ impl BtifGattScannerInbandCallbacks for BluetoothGatt {
         self.msft_run_queue_and_update_scan();
     }
 
-    #[log_cb_args]
     fn inband_msft_adv_monitor_remove_callback(&mut self, status: u8) {
         if !self.enabled {
             return;
@@ -3876,7 +3812,6 @@ impl BtifGattScannerInbandCallbacks for BluetoothGatt {
         self.msft_run_queue_and_update_scan();
     }
 
-    #[log_cb_args]
     fn inband_msft_adv_monitor_enable_callback(&mut self, status: u8) {
         if !self.enabled {
             return;
@@ -3906,77 +3841,35 @@ impl BtifGattScannerInbandCallbacks for BluetoothGatt {
         self.msft_run_queue_and_update_scan();
     }
 
-    #[log_cb_args]
     fn inband_start_sync_callback(
         &mut self,
-        status: u8,
-        sync_handle: u16,
-        advertising_sid: u8,
-        address_type: u8,
-        address: RawAddress,
-        phy: u8,
-        interval: u16,
+        _status: u8,
+        _sync_handle: u16,
+        _advertising_sid: u8,
+        _address_type: u8,
+        _address: RawAddress,
+        _phy: u8,
+        _interval: u16,
     ) {
-        log::debug!(
-            "Callback received: StartSyncCallback({}, {}, {}, {}, {}, {}, {})",
-            status,
-            sync_handle,
-            advertising_sid,
-            address_type,
-            DisplayAddress(&address),
-            phy,
-            interval
-        );
     }
 
-    #[log_cb_args]
     fn inband_sync_report_callback(
         &mut self,
-        sync_handle: u16,
-        tx_power: i8,
-        rssi: i8,
-        status: u8,
-        data: Vec<u8>,
+        _sync_handle: u16,
+        _tx_power: i8,
+        _rssi: i8,
+        _status: u8,
+        _data: Vec<u8>,
     ) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::SyncReportCallback(
-                sync_handle,
-                tx_power,
-                rssi,
-                status,
-                data
-            )
-        );
     }
 
-    #[log_cb_args]
-    fn inband_sync_lost_callback(&mut self, sync_handle: u16) {
-        log::debug!(
-            "Callback received: {:#?}",
-            GattScannerInbandCallbacks::SyncLostCallback(sync_handle,)
-        );
-    }
+    fn inband_sync_lost_callback(&mut self, _sync_handle: u16) {}
 
-    #[log_cb_args]
-    fn inband_sync_transfer_callback(&mut self, status: u8, address: RawAddress) {
-        log::debug!(
-            "Callback received: SyncTransferCallback({}, {})",
-            status,
-            DisplayAddress(&address)
-        );
-    }
+    fn inband_sync_transfer_callback(&mut self, _status: u8, _address: RawAddress) {}
 }
 
 impl BtifGattScannerCallbacks for BluetoothGatt {
     fn on_scanner_registered(&mut self, uuid: Uuid, scanner_id: u8, status: GattStatus) {
-        debug!(
-            "on_scanner_registered UUID = {}, scanner_id = {}, status = {}",
-            DisplayUuid(&uuid),
-            scanner_id,
-            status
-        );
-
         let scanner_info = self.scanners.get_mut(&uuid);
 
         if let Some(info) = scanner_info {
@@ -4033,7 +3926,6 @@ impl BtifGattScannerCallbacks for BluetoothGatt {
         });
     }
 
-    #[log_cb_args]
     fn on_track_adv_found_lost(&mut self, track_adv_info: AdvertisingTrackInfo) {
         let addr = track_adv_info.advertiser_address;
         let display_addr = DisplayAddress(&addr);
@@ -4156,7 +4048,6 @@ impl BtifGattScannerCallbacks for BluetoothGatt {
 }
 
 impl BtifGattAdvCallbacks for BluetoothGatt {
-    #[log_cb_args]
     fn on_advertising_set_started(
         &mut self,
         reg_id: i32,
@@ -4172,22 +4063,18 @@ impl BtifGattAdvCallbacks for BluetoothGatt {
         );
     }
 
-    #[log_cb_args]
     fn on_advertising_enabled(&mut self, adv_id: u8, enabled: bool, status: AdvertisingStatus) {
         self.adv_manager.get_impl().on_advertising_enabled(adv_id, enabled, status);
     }
 
-    #[log_cb_args]
     fn on_advertising_data_set(&mut self, adv_id: u8, status: AdvertisingStatus) {
         self.adv_manager.get_impl().on_advertising_data_set(adv_id, status);
     }
 
-    #[log_cb_args]
     fn on_scan_response_data_set(&mut self, adv_id: u8, status: AdvertisingStatus) {
         self.adv_manager.get_impl().on_scan_response_data_set(adv_id, status);
     }
 
-    #[log_cb_args]
     fn on_advertising_parameters_updated(
         &mut self,
         adv_id: u8,
@@ -4197,7 +4084,6 @@ impl BtifGattAdvCallbacks for BluetoothGatt {
         self.adv_manager.get_impl().on_advertising_parameters_updated(adv_id, tx_power, status);
     }
 
-    #[log_cb_args]
     fn on_periodic_advertising_parameters_updated(
         &mut self,
         adv_id: u8,
@@ -4206,12 +4092,10 @@ impl BtifGattAdvCallbacks for BluetoothGatt {
         self.adv_manager.get_impl().on_periodic_advertising_parameters_updated(adv_id, status);
     }
 
-    #[log_cb_args]
     fn on_periodic_advertising_data_set(&mut self, adv_id: u8, status: AdvertisingStatus) {
         self.adv_manager.get_impl().on_periodic_advertising_data_set(adv_id, status);
     }
 
-    #[log_cb_args]
     fn on_periodic_advertising_enabled(
         &mut self,
         adv_id: u8,
@@ -4221,7 +4105,6 @@ impl BtifGattAdvCallbacks for BluetoothGatt {
         self.adv_manager.get_impl().on_periodic_advertising_enabled(adv_id, enabled, status);
     }
 
-    #[log_cb_args]
     fn on_own_address_read(&mut self, adv_id: u8, addr_type: u8, address: RawAddress) {
         self.adv_manager.get_impl().on_own_address_read(adv_id, addr_type, address);
     }
