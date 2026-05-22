@@ -33,6 +33,7 @@
 #include "bta_gatt_queue_mock.h"
 #include "btm_api_mock.h"
 #include "client_parser.h"
+#include "config_id_manager.h"
 #include "hci/controller_mock.h"
 #include "internal_include/stack_config.h"
 #include "le_audio/le_audio_types.h"
@@ -13455,6 +13456,117 @@ TEST_F(StateMachineTest, testInvalidRemoteBehavior_SendingNewConfigurationWhileC
                       leaudio_group_id, StateMachineInvalidStatus::INVALID_ASE_STATE_TRANSITION))
           .Times(AtLeast(1));
   InjectConfiguredNotification(group);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+}
+
+class StateMachineIpuTest : public StateMachineTestBase {
+protected:
+  void SetUp() override {
+    ConfigCodecManagerMock(types::CodecLocation::HOST);
+    ::bluetooth::le_audio::AudioSetConfigurationProvider::Initialize(
+            ::bluetooth::le_audio::types::CodecLocation::HOST);
+    StateMachineTestBase::SetUp();
+    set_com_android_bluetooth_flags_core_ipu_support(true);
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "true");
+    LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisTransportLatencyChange())
+            .WillByDefault(Return(true));
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, SupportsCisParameterUpdate())
+            .WillByDefault(Return(true));
+    ON_CALL(*bluetooth::hci::testing::mock_controller_, GetCisUpdateCapabilities())
+            .WillByDefault(Return(2));
+
+    ON_CALL(btm_manager_interface, AclPeerSupportsCisParameterUpdate(_))
+            .WillByDefault(Return(true));
+    ON_CALL(btm_manager_interface, AclPeerSupportsCisTransportLatencyChange(_))
+            .WillByDefault(Return(true));
+
+    ConfigIdManager::GetInstance()->Start();
+  }
+
+  void TearDown() override {
+    ConfigIdManager::GetInstance()->Stop();
+    bluetooth::os::SetSystemProperty("bluetooth.le_audio.ipu.enabled", "false");
+    LeAudioDeviceGroup::ClearIsIpuEnabledCacheForTest();
+    com_android_bluetooth_flags_reset_flags();
+    StateMachineTestBase::TearDown();
+  }
+};
+
+TEST_F(StateMachineIpuTest, testIpuSeamlessResumeWithSameConfig) {
+  const auto context_type = kContextTypeRingtone;
+  const int leaudio_group_id = 4;
+  channel_count_ = kLeAudioCodecChannelCountSingleChannel | kLeAudioCodecChannelCountTwoChannel;
+
+  auto* group = PrepareSingleTestDeviceGroup(leaudio_group_id, context_type);
+  auto* leAudioDevice = group->GetFirstDevice();
+
+  // --- Step 1: Start Stream ---
+  PrepareConfigureCodecHandler(group, 1);
+  PrepareConfigureQosHandler(group, 1);
+  PrepareEnableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(1);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(1);
+
+  InjectInitialIdleNotification(group);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // --- Step 2: Suspend Stream (IPU Trigger) ---
+  group_is_suspending_ = true;
+  group->SetPendingConfiguration();
+  PrepareDisableHandler(group, 1);
+
+  EXPECT_CALL(*mock_iso_manager_, RemoveCig(_, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, DisconnectCis(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::SUSPENDING))
+          .Times(1);
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id,
+                             bluetooth::le_audio::GroupStreamStatus::CONFIGURED_AUTONOMOUS))
+          .Times(1);
+
+  LeAudioGroupStateMachine::Get()->SuspendStream(group);
+  SyncOnMainLoop();
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+  ASSERT_EQ(group->cig.GetState(), types::CigState::CREATED);
+  Mock::VerifyAndClearExpectations(&mock_callbacks_);
+  Mock::VerifyAndClearExpectations(mock_iso_manager_);
+
+  // --- Step 3: Resume Stream (IPU Resume) ---
+  group_is_suspending_ = false;
+  PrepareEnableHandler(group, 1);
+
+  // We expect NO CIG creation or CIS establishment because they are kept connected
+  EXPECT_CALL(*mock_iso_manager_, CreateCig(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, EstablishCis(_)).Times(0);
+  EXPECT_CALL(*mock_iso_manager_, SetupIsoDataPath(_, _)).Times(0);
+
+  EXPECT_CALL(mock_callbacks_,
+              StatusReportCb(leaudio_group_id, bluetooth::le_audio::GroupStreamStatus::STREAMING))
+          .Times(1);
+
+  StartStream_onMainloop(group, context_type,
+                         {.sink = types::AudioContexts(context_type),
+                          .source = types::AudioContexts(context_type)});
+
+  ASSERT_EQ(group->GetState(), types::AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
   Mock::VerifyAndClearExpectations(&mock_callbacks_);
 }
 

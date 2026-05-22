@@ -40,12 +40,14 @@
 #include "bta_gatt_queue.h"
 #include "client_parser.h"
 #include "codec_manager.h"
+#include "config_id_manager.h"
 #include "device_groups.h"
 #include "devices.h"
 #include "hardware/bt_le_audio.h"
 #include "hci/controller.h"
 #include "hci/hci_packets.h"
 #include "internal_include/bt_trace.h"
+#include "iso_update_policy.h"
 #include "le_audio_health_status.h"
 #include "le_audio_log_history.h"
 #include "le_audio_types.h"
@@ -128,15 +130,19 @@ using bluetooth::le_audio::StateMachineInvalidStatus;
 using bluetooth::hci::ErrorCode;
 using bluetooth::hci::ErrorCodeText;
 using bluetooth::le_audio::CodecManager;
+using bluetooth::le_audio::ConfigIdManager;
 using bluetooth::le_audio::DsaMode;
 using bluetooth::le_audio::DsaModes;
+using bluetooth::le_audio::IsoUpdatePolicy;
 using bluetooth::le_audio::types::ase;
 using bluetooth::le_audio::types::AseState;
 using bluetooth::le_audio::types::AudioContexts;
 using bluetooth::le_audio::types::BidirectionalPair;
 using bluetooth::le_audio::types::CigState;
 using bluetooth::le_audio::types::CisState;
+using bluetooth::le_audio::types::ConfigIdState;
 using bluetooth::le_audio::types::DataPathState;
+using bluetooth::le_audio::types::kDefaultConfigId;
 using bluetooth::le_audio::types::LeAudioContextType;
 using bluetooth::le_audio::types::LeAudioLtvMap;
 using bluetooth::le_audio::utils::IsCodecUsingLtvFormat;
@@ -182,7 +188,11 @@ static std::vector<T> BuildCisConfigs(LeAudioDeviceGroup* group,
   std::vector<T> cis_cfgs;
   for (const auto& cis : group->cig.GetCises()) {
     T cis_cfg = {};
-    cis_cfg.cis_id = cis.id;
+    if constexpr (std::is_same_v<T, EXT_CIS_CFG>) {
+      cis_cfg.cis_id = cis.id;
+    } else if constexpr (std::is_same_v<T, EXT_ADD_CIS_CFG>) {
+      cis_cfg.cis_conn_handle = cis.conn_handle;
+    }
 
     cis_cfg.phy_c_to_p = qos_config.phy_c_to_p;
     cis_cfg.phy_p_to_c = qos_config.phy_p_to_c;
@@ -202,7 +212,9 @@ static std::vector<T> BuildCisConfigs(LeAudioDeviceGroup* group,
       cis_cfg.hdt_rates_p_to_c =
               (kHdtRate2 | kHdtRate3 | kHdtRate4 | kHdtRate6 | kHdtRate7_5);  // 0x001F
       cis_cfg.hdt_mic_length = kHdtMicLength128Bits;                          // 0x02
-      cis_cfg.hdt_packet_format = kHdtPacketFormatAnySupported;               // 0x00
+      if constexpr (std::is_same_v<T, EXT_CIS_CFG>) {
+        cis_cfg.hdt_packet_format = kHdtPacketFormatAnySupported;  // 0x00
+      }
     }
 
     if (cis.type == bluetooth::le_audio::types::CisType::CIS_TYPE_BIDIRECTIONAL) {
@@ -486,7 +498,13 @@ public:
                        const BidirectionalPair<AudioContexts>& metadata_context_types,
                        BidirectionalPair<std::vector<uint8_t>> ccid_lists,
                        bool configure_qos) override {
-    if (group->GetState() > AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED) {
+    if (group == nullptr) {
+      log::warn("Group is null.");
+      return false;
+    }
+
+    bool should_teardown = IsoUpdatePolicy::IsTeardownCisRequired(*group);
+    if (should_teardown && group->GetState() > AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED) {
       log::error("Stream should be stopped or in configured stream. Current state: {}",
                  ToString(group->GetState()));
       return false;
@@ -504,8 +522,10 @@ public:
       log::info("Could not activate device, try to configure it again");
     }
 
-    group->Deactivate();
-    ReleaseCisIds(group);
+    if (should_teardown) {
+      group->Deactivate();
+      ReleaseCisIds(group);
+    }
 
     if (!group->Configure(context_type, metadata_context_types, ccid_lists)) {
       log::error("Could not configure ASEs for group {} content type {}", group->group_id_,
@@ -514,11 +534,15 @@ public:
       return false;
     }
 
-    group->cig.GenerateCisIds(context_type);
-    if (configure_qos) {
-      SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+    if (!should_teardown) {
+      SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING);
     } else {
-      SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+      group->cig.GenerateCisIds(context_type);
+      if (configure_qos) {
+        SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
+      } else {
+        SetTargetState(group, AseState::BTA_LE_AUDIO_ASE_STATE_CODEC_CONFIGURED);
+      }
     }
     return PrepareAndSendCodecConfigToTheGroup(group);
   }
@@ -800,6 +824,9 @@ public:
       }
 
       group->cig.SetState(CigState::NONE);
+      if (group->IsIsoParameterUpdateSupported()) {
+        ConfigIdManager::GetInstance()->ResetConfigId();
+      }
       log::error(", failed to create CIG, reason: 0x{:02x}, new cig state: {}", status,
                  ToString(group->cig.GetState()));
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
@@ -812,6 +839,12 @@ public:
                      ToString(group->cig.GetState()));
 
     group->cig.SetState(CigState::CREATED);
+    if (group->IsIsoParameterUpdateSupported()) {
+      for (auto handle : conn_handles) {
+        ConfigIdManager::GetInstance()->SetCisConfigIdState(group, kDefaultConfigId,
+                                                            ConfigIdState::CREATED, handle);
+      }
+    }
     log::info("Group: {}, id: {} cig state: {}, number of cis handles: {}", std::format_ptr(group),
               group->group_id_, ToString(group->cig.GetState()),
               static_cast<int>(conn_handles.size()));
@@ -1009,12 +1042,13 @@ public:
     }
 
     bool do_disconnect = false;
+    bool should_teardown = IsoUpdatePolicy::IsTeardownCisRequired(*group);
 
     auto ases_pair = leAudioDevice->GetAsesByCisConnHdl(conn_hdl);
     if (ases_pair.sink && (ases_pair.sink->data_path_state == DataPathState::REMOVING)) {
       set_ase_data_path(leAudioDevice->address_, ases_pair.sink, DataPathState::IDLE);
 
-      if (ases_pair.sink->cis_state == CisState::CONNECTED) {
+      if (should_teardown && ases_pair.sink->cis_state == CisState::CONNECTED) {
         ases_pair.sink->cis_state = CisState::DISCONNECTING;
         do_disconnect = true;
       }
@@ -1023,7 +1057,7 @@ public:
     if (ases_pair.source && (ases_pair.source->data_path_state == DataPathState::REMOVING)) {
       set_ase_data_path(leAudioDevice->address_, ases_pair.source, DataPathState::IDLE);
 
-      if (ases_pair.source->cis_state == CisState::CONNECTED) {
+      if (should_teardown && ases_pair.source->cis_state == CisState::CONNECTED) {
         ases_pair.source->cis_state = CisState::DISCONNECTING;
         do_disconnect = true;
       }
@@ -1426,6 +1460,11 @@ public:
 
     if (bluetooth::os::GetSystemPropertyBool("persist.bluetooth.iso_link_quality_report", false)) {
       leAudioDevice->StartLinkQualityReports(event->cis_conn_hdl);
+    }
+
+    if (group->IsIsoParameterUpdateSupported()) {
+      ConfigIdManager::GetInstance()->SetCisConfigIdState(
+              group, event->config_id, ConfigIdState::ACTIVE, event->cis_conn_hdl);
     }
 
     if (!leAudioDevice->HaveAllActiveAsesCisEst()) {
@@ -1925,6 +1964,10 @@ private:
       return false;
     }
 
+    if (group->IsIsoParameterUpdateSupported()) {
+      ConfigIdManager::GetInstance()->InitDefaultConfigEntry(group);
+    }
+
     auto qos_config = group->GetActiveCigQosConfig();
     if (!qos_config) {
       return false;
@@ -2202,6 +2245,102 @@ private:
         state_machine_callbacks_->OnStateMachineInvalidStatusCb(
                 group->group_id_, StateMachineInvalidStatus::INVALID_ASE_STATE_TRANSITION);
         break;
+    }
+  }
+
+  bool AddCigConfiguration(LeAudioDeviceGroup* group) {
+    auto* config_id_manager = ConfigIdManager::GetInstance();
+    auto entry = config_id_manager->AcquireConfigEntry(group);
+    if (!entry) {
+      log::error("Group {}, id: {} couldn't get or assign the config id for active config",
+                 std::format_ptr(group), group->group_id_);
+      return false;
+    }
+
+    if (group->cig.GetState() != CigState::CREATED) {
+      log::error("Group {}, id: {} has invalid cig state: {} (expected CREATED)",
+                 std::format_ptr(group), group->group_id_, ToString(group->cig.GetState()));
+      return false;
+    }
+
+    auto qos_config = group->GetActiveCigQosConfig();
+    if (!qos_config) {
+      log::error("Group {}, id: {} couldn't get the QOS config", std::format_ptr(group),
+                 group->group_id_);
+      return false;
+    }
+
+    for (const auto& cis : group->cig.GetCises()) {
+      config_id_manager->SetCisConfigIdState(group, *entry->config_id, ConfigIdState::CREATING,
+                                             cis.conn_handle);
+    }
+
+    bluetooth::hci::iso_manager::cig_config_params cig_cfg_params = {
+            .config_id = *entry->config_id,
+            .tl_group_id = entry->tl_group_id,
+            .sdu_interval_c_to_p = qos_config->sdu_interval_c_to_p,
+            .sdu_interval_p_to_c = qos_config->sdu_interval_p_to_c,
+            .sca = qos_config->sca,
+            .packing = qos_config->packing,
+            .framing = qos_config->framing,
+            .max_trans_lat_c_to_p = qos_config->max_trans_lat_c_to_p,
+            .max_trans_lat_p_to_c = qos_config->max_trans_lat_p_to_c,
+            .cis_cfgs = BuildCisConfigs<EXT_ADD_CIS_CFG>(group, *qos_config),
+    };
+
+    IsoManager::GetInstance()->AddCigConfig(group->group_id_, std::move(cig_cfg_params));
+    log::info("Group: {}, id: {} cig state: {}, add config id: {}", std::format_ptr(group),
+              group->group_id_, ToString(group->cig.GetState()), common::ToString(*entry));
+
+    return true;
+  }
+
+  bool AddOrUpdateCigConfiguration(LeAudioDeviceGroup* group) {
+    if (!group->IsIsoParameterUpdateSupported()) {
+      return true;
+    }
+
+    auto entry = ConfigIdManager::GetInstance()->AcquireConfigEntry(group);
+    if (!entry) {
+      log::warn("Group: {}, id: {} removing CIG and disconnecting CIS due to missing configuration",
+                std::format_ptr(group), group->group_id_);
+      // TODO(b/523083741): Add a mechanism to remove configuration to avoid CIG teardown
+      RemoveCigForGroup(group);
+      return false;
+    }
+
+    log::info("Group: {}, id: {} cig state: {}, config id: {}, config state: {}",
+              std::format_ptr(group), group->group_id_, ToString(group->cig.GetState()),
+              entry->config_id ? std::to_string(*entry->config_id) : "none",
+              common::ToString(entry->state));
+
+    switch (entry->state) {
+      case ConfigIdState::INITIAL:
+        if (!AddCigConfiguration(group)) {
+          log::error(
+                  "Group: {}, id: {} removing CIG and disconnecting CIS due to procedure failure",
+                  std::format_ptr(group), group->group_id_);
+          group->cig.SetState(CigState::RECOVERING);
+          IsoManager::GetInstance()->RemoveCig(group->group_id_, true);
+        }
+        return false;
+      case ConfigIdState::CREATING:
+      case ConfigIdState::PENDING_UPDATE:
+        log::info("Group: {}, id: {} pending the configuration definition process, waiting...",
+                  std::format_ptr(group), group->group_id_);
+        return false;
+      case ConfigIdState::CREATED: {
+        uint16_t update_offset = 0;
+        IsoManager::GetInstance()->UpdateCigFromCentral(group->group_id_, *entry->config_id,
+                                                        update_offset);
+        return false;
+      }
+      case ConfigIdState::ACTIVE:
+        return true;
+      default:
+        log::warn("Group: {}, id: {} unexpected configuration state: {}", std::format_ptr(group),
+                  group->group_id_, common::ToString(entry->state));
+        return false;
     }
   }
 
@@ -2611,6 +2750,9 @@ private:
         if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_STREAMING ||
             group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
           if (cig_state == CigState::CREATED) {
+            if (!AddOrUpdateCigConfiguration(group)) {
+              return;
+            }
             /* It can happen on the earbuds switch scenario. When one device
              * is getting remove while other is adding to the stream and CIG is
              * already created.
@@ -3755,6 +3897,13 @@ private:
       return;
     }
 
+    bool should_teardown = IsoUpdatePolicy::IsTeardownCisRequired(*group);
+    if (!should_teardown) {
+      log::info("Seamless update, skipping CIS creation");
+      // TODO(b/524422664): Send Receiver Start Ready for Source ASEs during seamless update
+      return;
+    }
+
     /* Try to create CISes for the group */
     if (!CisCreate(group)) {
       state_machine_callbacks_->OnStateMachineInvalidStatusCb(
@@ -3781,9 +3930,16 @@ private:
       group->SetState(AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED);
     }
 
+    bool should_teardown = IsoUpdatePolicy::IsTeardownCisRequired(*group);
     /* Transition to QoS configured is done by CIS disconnection */
-    if (group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
+    if (should_teardown &&
+        group->GetTargetState() == AseState::BTA_LE_AUDIO_ASE_STATE_QOS_CONFIGURED) {
       ReleaseDataPath(group);
+    } else if (group->IsPendingConfiguration()) {
+      cancel_watchdog_if_needed(group->group_id_);
+
+      state_machine_callbacks_->StatusReportCb(group->group_id_,
+                                               GroupStreamStatus::CONFIGURED_AUTONOMOUS);
     } else {
       log::error(", invalid state transition, from: {} , to: {}", ToString(group->GetState()),
                  ToString(group->GetTargetState()));
