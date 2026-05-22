@@ -2145,6 +2145,7 @@ cc_test {
             ],
             sanitize: {
                 all_undefined: false,
+                address: false, // TODO(b/481480264) - Mts can't run with asan
                 diag: {
                     undefined: false,
                 },
