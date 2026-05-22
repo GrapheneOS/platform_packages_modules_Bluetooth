@@ -7,3 +7,10 @@ flag {
     description: "Encrypted Advertising Data Process"
     bug: "500270848"
 }
+
+flag {
+    name: "bg_advertising_set_enabled"
+    namespace: "bluetooth"
+    description: "Enable background advertising sets"
+    bug: "517930075"
+}
