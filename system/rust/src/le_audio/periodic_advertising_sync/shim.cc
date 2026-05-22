@@ -36,8 +36,6 @@ using ::bluetooth::Uuid;
 using ::bluetooth::shim::ffi::PeriodicAdvertisingSyncCallbacks;
 using ::ffi::Address;
 
-namespace shim_ffi = ::bluetooth::shim::ffi;
-
 RawAddress ToRawAddress(Address addr) { return RawAddress::FromUint64(addr.value); }
 
 Address FromRawAddress(RawAddress raw_addr) { return {raw_addr.ToUint64()}; }

@@ -196,6 +196,8 @@ cc_test {
     name: "bluetooth_audio_hal_version_test",
     local_include_dirs: ["common"],
     defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
         "latest_android_hardware_audio_common_ndk_static",
         "latest_android_hardware_bluetooth_audio_ndk_static",
         "latest_android_media_audio_common_types_ndk_static",
@@ -222,11 +224,6 @@ cc_test {
         "libbt-audio-hal-interface",
     ],
     test_suites: ["general-tests"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-        "-Wextra",
-    ],
     sanitize: {
         address: true,
     },

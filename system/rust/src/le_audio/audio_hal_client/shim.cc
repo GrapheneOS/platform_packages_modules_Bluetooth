@@ -38,8 +38,6 @@ namespace bluetooth::le_audio {
 
 namespace lea_ffi = ::bluetooth::le_audio::ffi;
 
-using ::bluetooth::le_audio::types::LeAudioCodecId;
-
 // --- Sink Callbacks ---
 
 SinkAudioHalClientCallbacksShim::SinkAudioHalClientCallbacksShim(

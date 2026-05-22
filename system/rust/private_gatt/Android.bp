@@ -119,7 +119,13 @@ rust_test {
 
 cc_library_static {
     name: "libbluetooth_private_gatt_rs_bridge",
-    defaults: ["bluetooth_cflags"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
+    tidy_checks: [
+        "-misc-use-internal-linkage",
+    ],
     cflags: [
         // The generated code triggers these warnings.
         "-Wno-missing-prototypes",

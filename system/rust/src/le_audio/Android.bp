@@ -48,7 +48,10 @@ gensrcs {
 
 cc_library_static {
     name: "libbluetooth_le_audio_rs_bridge",
-    defaults: ["bluetooth_cflags"],
+    defaults: [
+        "bluetooth_cflags",
+        "bluetooth_tidy",
+    ],
     host_supported: true,
     cflags: [
         // The generated code triggers these warnings.

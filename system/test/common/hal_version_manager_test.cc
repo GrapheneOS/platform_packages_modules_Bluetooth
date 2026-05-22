@@ -20,7 +20,6 @@
 
 using bluetooth::audio::BluetoothAudioHalTransport;
 using bluetooth::audio::BluetoothAudioHalVersion;
-using bluetooth::audio::HalVersionManager;
 
 class BluetoothAudioHalVersionTest : public ::testing::Test {};
 
