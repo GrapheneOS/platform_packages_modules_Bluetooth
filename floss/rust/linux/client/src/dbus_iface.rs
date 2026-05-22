@@ -2,7 +2,7 @@
 
 use bt_topshim::btif::{
     BtAddrType, BtBondState, BtConnectionState, BtDeviceType, BtDiscMode, BtPropertyType, BtStatus,
-    BtTransport, BtVendorProductInfo, DisplayAddress, PairingVariant, RawAddress, Uuid,
+    BtTransport, BtVendorProductInfo, PairingVariant, RawAddress, Uuid,
 };
 use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::a2dp::{
@@ -348,11 +348,6 @@ impl DBusArg for BtSdpRecord {
         }
         Ok(map)
     }
-
-    // We don't log in btclient.
-    fn log(_data: &BtSdpRecord) -> String {
-        String::new()
-    }
 }
 
 impl DBusArg for RawAddress {
@@ -375,10 +370,6 @@ impl DBusArg for RawAddress {
 
     fn to_dbus(addr: RawAddress) -> Result<String, Box<dyn std::error::Error>> {
         Ok(addr.to_string())
-    }
-
-    fn log(addr: &RawAddress) -> String {
-        format!("{}", DisplayAddress(addr))
     }
 }
 
@@ -531,11 +522,6 @@ impl DBusArg for ScanFilterCondition {
             );
         }
         Ok(map)
-    }
-
-    // We don't log in btclient.
-    fn log(_data: &ScanFilterCondition) -> String {
-        String::new()
     }
 }
 

@@ -1,13 +1,14 @@
 use crate::btif::{BluetoothInterface, BtStatus, RawAddress, ToggleableProfile};
 use crate::topstack::get_dispatchers;
 
+use bt_logger_attr::LogUseDebug;
 use std::fmt::{Debug, Formatter, Result};
 use std::sync::{Arc, Mutex};
 use topshim_macros::{cb_variant, log_args, profile_enabled_or};
 
 use log::warn;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, LogUseDebug)]
 pub struct PlayerMetadata {
     pub title: String,
     pub artist: String,

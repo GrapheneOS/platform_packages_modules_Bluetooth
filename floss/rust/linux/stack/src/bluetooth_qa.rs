@@ -53,6 +53,12 @@ pub trait IBluetoothQACallback: RPCProxy {
     fn on_send_hid_data_completed(&mut self, status: BtStatus);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothQACallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothQACallback>")
+    }
+}
+
 pub struct BluetoothQA {
     tx: Sender<Message>,
     callbacks: Callbacks<dyn IBluetoothQACallback + Send>,

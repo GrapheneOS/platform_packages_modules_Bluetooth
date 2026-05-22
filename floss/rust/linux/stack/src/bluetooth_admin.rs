@@ -12,6 +12,7 @@ use crate::socket_manager::BluetoothSocketManager;
 use crate::uuid::{Profile, UuidHelper};
 use crate::{APIMessage, BluetoothAPI, Message, RPCProxy};
 
+use bt_logger_attr::LogRecursive;
 use bt_topshim::btif::{BtPropertyType, PairingVariant, RawAddress, Uuid};
 use bt_topshim::profiles::sdp::BtSdpRecord;
 use log::{info, warn};
@@ -40,7 +41,7 @@ pub trait IBluetoothAdmin {
 }
 
 /// Information of the effects to a remote device by the admin policies
-#[derive(PartialEq, Clone, Debug)]
+#[derive(PartialEq, Clone, Debug, LogRecursive)]
 pub struct PolicyEffect {
     /// Array of services that are blocked by policy
     pub service_blocked: Vec<Uuid>,
@@ -109,6 +110,12 @@ pub trait IBluetoothAdminPolicyCallback: RPCProxy {
         device: BluetoothDevice,
         new_policy_effect: Option<PolicyEffect>,
     );
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothAdminPolicyCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothAdminPolicyCallback>")
+    }
 }
 
 pub struct BluetoothAdmin {

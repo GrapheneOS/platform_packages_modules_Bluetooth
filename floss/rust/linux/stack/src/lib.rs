@@ -45,6 +45,7 @@ use crate::bluetooth_media::{BluetoothMedia, IBluetoothMedia, MediaActions};
 use crate::dis::{DeviceInformation, ServiceCallbacks};
 use crate::socket_manager::{BluetoothSocketManager, SocketActions};
 use crate::suspend::{Suspend, SuspendActions};
+use bt_logger_attr::LogUseDebug;
 use bt_topshim::btif::{
     BaseCallbacks, BtAclState, BtBondState, BtTransport, DisplayAddress, RawAddress, Uuid,
 };
@@ -238,7 +239,7 @@ pub enum APIMessage {
 ///
 /// Being in suspend mode means that the module pauses some activities if required for suspend and
 /// some subsequent API calls will be blocked with a retryable error.
-#[derive(FromPrimitive, ToPrimitive, Debug, PartialEq, Clone)]
+#[derive(FromPrimitive, ToPrimitive, Debug, PartialEq, Clone, LogUseDebug)]
 pub enum SuspendMode {
     Normal = 0,
     Suspending = 1,

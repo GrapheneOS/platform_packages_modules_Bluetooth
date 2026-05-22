@@ -5,6 +5,7 @@
 use crate::bindings::root as bindings;
 use crate::topstack::get_dispatchers;
 use crate::utils::LTCheckedPtrMut;
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::{FromPrimitive, ToPrimitive};
 use std::convert::TryFrom;
@@ -16,7 +17,7 @@ use std::vec::Vec;
 use std::{cmp, mem};
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial, gen_cxx_extern_trivial_tuple};
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Copy)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Copy, LogUseDebug)]
 #[repr(u32)]
 pub enum BtTransport {
     Auto = 0,
@@ -88,7 +89,7 @@ impl From<u8> for BtAddrType {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum PairingVariant {
     PasskeyConfirmation = 0,
@@ -229,7 +230,9 @@ pub enum BtDeviceType {
 }
 
 /// This is part of the DBus API, so avoid making change on it.
-#[derive(Clone, Debug, Eq, Hash, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Debug, Eq, Hash, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug,
+)]
 #[repr(u32)]
 pub enum BtPropertyType {
     BdName = 0x01,
@@ -313,7 +316,7 @@ impl From<BtDiscoveryState> for CxxBtDiscoveryState {
     }
 }
 
-#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtStatus {
     Success = 0,
@@ -477,7 +480,7 @@ impl From<BtScanMode> for CxxBtScanMode {
     }
 }
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtDiscMode {
     // reference to system/stack/btm/neighbor_inquiry.h
@@ -683,6 +686,12 @@ impl Display for Uuid {
             self.uu.0[8], self.uu.0[9],
             self.uu.0[10], self.uu.0[11], self.uu.0[12], self.uu.0[13], self.uu.0[14], self.uu.0[15]
         )
+    }
+}
+
+impl bt_logger::LoggerFormatter for Uuid {
+    fn log(data: &Self) -> String {
+        format!("{}", DisplayUuid(data))
     }
 }
 
@@ -975,6 +984,12 @@ impl RawAddress {
 
     pub fn empty() -> RawAddress {
         unsafe { bindings::RawAddress_kEmpty }
+    }
+}
+
+impl bt_logger::LoggerFormatter for RawAddress {
+    fn log(addr: &Self) -> String {
+        format!("{}", DisplayAddress(addr))
     }
 }
 

@@ -82,3 +82,9 @@ pub trait IBluetoothManagerCallback: RPCProxy {
     ///   * Desired default adapter re-appears and we should switch back.
     fn on_default_adapter_changed(&mut self, hci_interface: i32);
 }
+
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothManagerCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothManagerCallback>")
+    }
+}

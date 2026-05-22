@@ -225,10 +225,9 @@ pub fn generate_dbus_exporter(attr: TokenStream, item: TokenStream) -> TokenStre
                             let #ident = #ident.unwrap();
                         };
 
-                        args_debug = quote! {
-                            #args_debug
-                            <#arg_type as DBusArg>::log(&#ident),
-                        };
+                        args_debug.extend(quote! {
+                            <#arg_type as bt_logger::LoggerFormatter>::log(&#ident),
+                        });
 
                         if !args_debug_format.is_empty() {
                             args_debug_format.push_str(", ");
@@ -640,9 +639,6 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     let mut insert_map_fields = quote! {};
 
-    let mut log_format = String::new();
-    let mut log_args = quote! {};
-
     for field in ast.fields {
         let Some(field_ident) = field.ident else { continue };
 
@@ -703,26 +699,7 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
             let field_data__ = DBusArg::to_dbus(data__.#field_ident)?;
             map__.insert(String::from(#field_str), dbus::arg::Variant(Box::new(field_data__)));
         };
-
-        if !log_format.is_empty() {
-            log_format.push_str(", ");
-        }
-        log_format.push_str(field_str.as_str());
-        log_format.push_str(": {}");
-
-        log_args = quote! {
-            #log_args
-            <#field_type as DBusArg>::log(&data__.#field_ident),
-        };
     }
-
-    // Give an example type: struct BluetoothDevice { address: RawAddress, name: String }
-    // At this point the |log_format| would be: "address: {}, name: {}"
-    // Now, wrap it with curly braces and prepend the structure name so it becomes:
-    //     "BluetoothDevice { address: {}, name: {} }"
-    log_format.insert_str(0, " {{ ");
-    log_format.push_str(" }}");
-    log_format.insert_str(0, struct_ident.to_string().as_str());
 
     let r#gen = quote! {
         #[allow(dead_code)]
@@ -748,10 +725,6 @@ pub fn dbus_propmap(attr: TokenStream, item: TokenStream) -> TokenStream {
                 let mut map__: dbus::arg::PropMap = std::collections::HashMap::new();
                 #insert_map_fields
                 return Ok(map__);
-            }
-
-            fn log(data__: &#struct_ident) -> String {
-                format!(#log_format, #log_args)
             }
         }
     };
@@ -847,10 +820,9 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
                             #method_args DBusArg::to_dbus(#ident).unwrap(),
                         };
 
-                        args_debug = quote! {
-                            #args_debug
-                            <#arg_type as DBusArg>::log(&#ident),
-                        };
+                        args_debug.extend(quote! {
+                            <#arg_type as bt_logger::LoggerFormatter>::log(&#ident),
+                        });
 
                         if !args_debug_format.is_empty() {
                             args_debug_format.push_str(", ");
@@ -1022,10 +994,6 @@ pub fn dbus_proxy_obj(attr: TokenStream, item: TokenStream) -> TokenStream {
             fn to_dbus(_data: Box<dyn #trait_ + Send>) -> Result<Path<'static>, Box<dyn std::error::Error>> {
                 // This impl represents a remote DBus object, so `to_dbus` does not make sense.
                 panic!("not implemented");
-            }
-
-            fn log(_data: &Box<dyn #trait_ + Send>) -> String {
-                format!("Box<dyn>")
             }
         }
     };
@@ -1262,8 +1230,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                 Self: Sized;
 
             fn to_dbus(x: Self) -> Result<Self::DBusType, Box<dyn Error>>;
-
-            fn log(x: &Self) -> String;
         }
 
         // Types that implement dbus::arg::Append do not need any conversion.
@@ -1293,10 +1259,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
             fn to_dbus(data: T) -> Result<T, Box<dyn Error>> {
                 return Ok(data);
             }
-
-            fn log(data: &T) -> String {
-                format!("{:?}", data)
-            }
         }
 
         // Represent i8 as D-Bus's i16, since D-Bus only has unsigned type for BYTE.
@@ -1316,10 +1278,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
 
             fn to_dbus(data: std::fs::File) -> Result<std::fs::File, Box<dyn Error>> {
                 return Ok(data);
-            }
-
-            fn log(data: &std::fs::File) -> String {
-                format!("{:?}", data)
             }
         }
 
@@ -1352,17 +1310,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                     list.push(t);
                 }
                 Ok(list)
-            }
-
-            fn log(data: &Vec<T>) -> String {
-                format!(
-                    "[{}]",
-                    data
-                        .iter()
-                        .map(|d| <T as DBusArg>::log(d))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
             }
         }
 
@@ -1425,14 +1372,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
 
                 Ok(props)
             }
-
-            fn log(data: &Option<T>) -> String {
-                if let Some(d) = data.as_ref() {
-                    format!("Some({})", <T as DBusArg>::log(d))
-                } else {
-                    String::from("None")
-                }
-            }
         }
 
         impl<K: Eq + Hash + DBusArg, V: DBusArg> DBusArg for std::collections::HashMap<K, V>
@@ -1482,20 +1421,6 @@ pub fn generate_dbus_arg(_item: TokenStream) -> TokenStream {
                     map.insert(k, v);
                 }
                 Ok(map)
-            }
-
-            fn log(data: &std::collections::HashMap<K, V>) -> String {
-                format!(
-                    "{{{}}}",
-                    data.iter()
-                        .map(|(k, v)| format!(
-                            "{}: {}",
-                            <K as DBusArg>::log(k),
-                            <V as DBusArg>::log(v),
-                        ))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
             }
         }
     };

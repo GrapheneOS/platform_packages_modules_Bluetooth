@@ -1,5 +1,6 @@
 use crate::state_machine::{RealHciIndex, VirtualHciIndex};
 
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -248,7 +249,17 @@ pub fn write_floss_address_privacy_enabled(enabled: bool) -> std::io::Result<()>
 }
 
 #[derive(
-    Debug, Clone, Copy, Eq, PartialEq, FromPrimitive, ToPrimitive, Serialize, Deserialize, Default,
+    Debug,
+    Clone,
+    Copy,
+    Eq,
+    PartialEq,
+    FromPrimitive,
+    ToPrimitive,
+    Serialize,
+    Deserialize,
+    Default,
+    LogUseDebug,
 )]
 #[repr(u32)]
 pub enum UnstableAflagsUseMode {

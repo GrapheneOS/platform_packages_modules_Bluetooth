@@ -1,5 +1,6 @@
 //! Implementation of the Socket API (IBluetoothSocketManager).
 
+use bt_logger_attr::LogRecursive;
 use bt_topshim::btif::{
     BluetoothInterface, BtStatus, DisplayAddress, DisplayUuid, RawAddress, Uuid,
 };
@@ -57,7 +58,7 @@ pub const DYNAMIC_CHANNEL: i32 = -1;
 pub const INVALID_SOCKET_ID: SocketId = 0;
 
 /// Represents a listening socket.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BluetoothServerSocket {
     pub id: SocketId,
     pub sock_type: SocketType,
@@ -178,7 +179,7 @@ impl fmt::Display for BluetoothServerSocket {
 }
 
 /// Represents a connected socket.
-#[derive(Debug)]
+#[derive(Debug, LogRecursive)]
 pub struct BluetoothSocket {
     pub id: SocketId,
     pub remote_device: BluetoothDevice,
@@ -282,6 +283,12 @@ pub trait IBluetoothSocketManagerCallbacks: RPCProxy {
         result: BtStatus,
         socket: Option<BluetoothSocket>,
     );
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothSocketManagerCallbacks + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothSocketManagerCallbacks>")
+    }
 }
 
 pub trait IBluetoothSocketManager {

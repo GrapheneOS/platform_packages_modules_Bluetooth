@@ -10,9 +10,10 @@ use crate::bindings::root as bindings;
 use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid, ascii_to_string, ptr_to_vec};
 use crate::topstack::get_dispatchers;
 use crate::utils::{LTCheckedPtr, LTCheckedPtrMut};
+use bt_logger_attr::{LogRecursive, LogUseDebug};
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial_tuple, log_args};
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BtSdpType {
     Raw = 0,
@@ -48,7 +49,7 @@ impl From<&BtSdpRecord> for BtSdpType {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpHeaderOverlay {
     pub sdp_type: BtSdpType,
     pub uuid: Uuid,
@@ -110,7 +111,7 @@ impl From<bindings::_bluetooth_sdp_hdr_overlay> for BtSdpHeaderOverlay {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMasRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub mas_instance_id: u32,
@@ -129,7 +130,7 @@ impl From<bindings::_bluetooth_sdp_mas_record> for BtSdpMasRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMnsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_features: u32,
@@ -144,7 +145,7 @@ impl From<bindings::_bluetooth_sdp_mns_record> for BtSdpMnsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpPseRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_features: u32,
@@ -161,7 +162,7 @@ impl From<bindings::_bluetooth_sdp_pse_record> for BtSdpPseRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpPceRecord {
     pub hdr: BtSdpHeaderOverlay,
 }
@@ -174,7 +175,7 @@ impl From<bindings::_bluetooth_sdp_pce_record> for BtSdpPceRecord {
 
 pub type SupportedFormatsList = [u8; 15usize];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpOpsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_formats_list_len: i32,
@@ -191,7 +192,7 @@ impl From<bindings::_bluetooth_sdp_ops_record> for BtSdpOpsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpSapRecord {
     pub hdr: BtSdpHeaderOverlay,
 }
@@ -202,7 +203,7 @@ impl From<bindings::_bluetooth_sdp_sap_record> for BtSdpSapRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpDipRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub spec_id: u16,
@@ -230,7 +231,7 @@ impl From<bindings::_bluetooth_sdp_dip_record> for BtSdpDipRecord {
 pub type SupportedScenarios = [u8; 8usize];
 pub type SupportedDependencies = [u8; 2usize];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub struct BtSdpMpsRecord {
     pub hdr: BtSdpHeaderOverlay,
     pub supported_scenarios_mpsd: SupportedScenarios, // LibBluetooth expects big endian data
@@ -284,7 +285,7 @@ impl From<bindings::_bluetooth_sdp_mps_record> for BtSdpMpsRecord {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, LogRecursive)]
 pub enum BtSdpRecord {
     HeaderOverlay(BtSdpHeaderOverlay),
     MapMas(BtSdpMasRecord),

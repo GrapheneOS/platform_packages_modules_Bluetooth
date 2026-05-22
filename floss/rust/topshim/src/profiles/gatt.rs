@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use std::ffi::CString;
 
+use bt_logger_attr::LogUseDebug;
 use topshim_macros::{cb_variant, gen_cxx_extern_trivial, log_args};
 
 pub type BtGattValue = bindings::btgatt_value_t;
@@ -613,7 +614,7 @@ pub type AdvertiseParameters = bindings::AdvertiseParameters;
 #[gen_cxx_extern_trivial]
 pub type PeriodicAdvertisingParameters = bindings::PeriodicAdvertisingParameters;
 
-#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum GattStatus {
     Success = 0x00,
@@ -693,7 +694,7 @@ impl Display for GattStatus {
     }
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, FromPrimitive, ToPrimitive, Clone, Copy, Default, PartialEq, LogUseDebug)]
 #[repr(u32)]
 /// LE Discoverable modes.
 pub enum LeDiscMode {
@@ -716,7 +717,7 @@ impl From<LeDiscMode> for u32 {
     }
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, Clone, Copy, Default)]
+#[derive(Debug, FromPrimitive, ToPrimitive, Clone, Copy, Default, LogUseDebug)]
 #[repr(u8)]
 /// Represents LE PHY.
 pub enum LePhy {
@@ -739,7 +740,7 @@ impl From<LePhy> for u8 {
     }
 }
 
-#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum AdvertisingStatus {
     Success = 0x0,

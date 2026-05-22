@@ -1,5 +1,6 @@
 //! Anything related to audio and media API.
 
+use bt_logger_attr::LogRecursive;
 use bt_topshim::btif::{
     BluetoothInterface, BtBondState, BtStatus, BtTransport, DisplayAddress, RawAddress,
     ToggleableProfile,
@@ -310,6 +311,12 @@ pub trait IBluetoothMediaCallback: RPCProxy {
     fn on_lea_group_volume_changed(&mut self, group_id: i32, volume: u8);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothMediaCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothMediaCallback>")
+    }
+}
+
 pub trait IBluetoothTelephony {
     fn register_telephony_callback(
         &mut self,
@@ -358,8 +365,14 @@ pub trait IBluetoothTelephonyCallback: RPCProxy {
     fn on_telephony_event(&mut self, addr: RawAddress, event: u8, state: u8);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothTelephonyCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothTelephonyCallback>")
+    }
+}
+
 /// Serializable device used in.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 pub struct BluetoothAudioDevice {
     pub address: RawAddress,
     pub name: String,

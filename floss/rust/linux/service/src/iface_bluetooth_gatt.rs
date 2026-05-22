@@ -450,10 +450,6 @@ impl DBusArg for ScanFilterCondition {
         }
         Ok(map)
     }
-
-    fn log(condition: &ScanFilterCondition) -> String {
-        format!("{:?}", condition)
-    }
 }
 
 #[dbus_propmap(ScanFilter)]

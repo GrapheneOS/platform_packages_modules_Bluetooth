@@ -4,12 +4,13 @@ use std::ffi::CString;
 use std::fs::File;
 use std::os::unix::io::FromRawFd;
 
+use bt_logger_attr::LogUseDebug;
 use topshim_macros::{gen_cxx_extern_trivial_tuple, log_args};
 
 use crate::bindings::root as bindings;
 use crate::btif::{BluetoothInterface, BtStatus, RawAddress, Uuid};
 
-#[derive(Clone, Debug, FromPrimitive, ToPrimitive)]
+#[derive(Clone, Debug, FromPrimitive, ToPrimitive, LogUseDebug)]
 #[repr(u32)]
 /// Socket interface type.
 pub enum SocketType {

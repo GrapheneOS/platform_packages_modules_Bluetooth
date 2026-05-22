@@ -91,6 +91,12 @@ pub trait IBatteryServiceCallback: RPCProxy {
     fn on_battery_info_updated(&mut self, remote_address: RawAddress, battery_info: BatterySet);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBatteryServiceCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBatteryServiceCallback>")
+    }
+}
+
 impl BatteryService {
     /// Construct a new BatteryService with callbacks relaying messages through tx.
     pub fn new(

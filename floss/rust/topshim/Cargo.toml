@@ -21,6 +21,8 @@ build = "build.rs"
 
 [dependencies]
 # BT dependencies
+bt_logger = { path = "../logger" }
+bt_logger_attr = { path = "../logger/attr_macros" }
 topshim_macros = { path = "macros" }
 
 cxx = "1.0"

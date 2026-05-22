@@ -5,6 +5,7 @@ use crate::btif::{
 };
 use crate::topstack::get_dispatchers;
 
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::FromPrimitive;
 use std::fmt::{Debug, Formatter, Result};
@@ -164,7 +165,7 @@ impl From<BthhProtocolMode> for CxxBthhProtocolMode {
     }
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(u32)]
 pub enum BthhReportType {
     InputReport = 1,

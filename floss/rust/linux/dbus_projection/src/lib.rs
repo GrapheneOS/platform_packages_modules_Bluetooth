@@ -286,10 +286,6 @@ macro_rules! impl_dbus_arg_enum {
             fn to_dbus(data: $enum_type) -> Result<u32, Box<dyn std::error::Error>> {
                 return Ok(data.to_u32().unwrap());
             }
-
-            fn log(data: &$enum_type) -> String {
-                format!("{:?}", data)
-            }
         }
     };
 }
@@ -327,10 +323,6 @@ macro_rules! impl_dbus_arg_from_into {
                     )))),
                     Ok(result) => Ok(result),
                 }
-            }
-
-            fn log(data: &$rust_type) -> String {
-                format!("{:?}", data)
             }
         }
     };

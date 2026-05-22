@@ -1,7 +1,6 @@
 //! Anything related to the GATT API (IBluetoothGatt).
 
-use btif_macros::{btif_callback, btif_callbacks_dispatcher, log_cb_args};
-
+use bt_logger_attr::{LogRecursive, LogUseDebug};
 use bt_topshim::btif::{
     BluetoothInterface, BtStatus, BtTransport, DisplayAddress, DisplayUuid, RawAddress, Uuid,
 };
@@ -15,6 +14,7 @@ use bt_topshim::profiles::gatt::{
 };
 use bt_topshim::sysprop;
 use bt_utils::{adv_parser, array_utils};
+use btif_macros::{btif_callback, btif_callbacks_dispatcher, log_cb_args};
 
 use crate::bluetooth::{Bluetooth, BluetoothDevice};
 use crate::bluetooth_adv::{
@@ -689,7 +689,7 @@ pub trait IBluetoothGatt {
     fn server_read_phy(&self, server_id: i32, addr: RawAddress);
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 /// Represents a GATT Descriptor.
 pub struct BluetoothGattDescriptor {
     pub uuid: Uuid,
@@ -703,7 +703,7 @@ impl BluetoothGattDescriptor {
     }
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 /// Represents a GATT Characteristic.
 pub struct BluetoothGattCharacteristic {
     pub uuid: Uuid,
@@ -759,7 +759,7 @@ impl BluetoothGattCharacteristic {
     }
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 /// Represents a GATT Service.
 pub struct BluetoothGattService {
     pub uuid: Uuid,
@@ -1022,6 +1022,12 @@ pub trait IBluetoothGattCallback: RPCProxy {
     fn on_service_changed(&mut self, _addr: RawAddress);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothGattCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothGattCallback>")
+    }
+}
+
 /// Callback for GATT Server API.
 pub trait IBluetoothGattServerCallback: RPCProxy {
     /// When the `register_server` request is done.
@@ -1121,6 +1127,12 @@ pub trait IBluetoothGattServerCallback: RPCProxy {
     );
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothGattServerCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothGattServerCallback>")
+    }
+}
+
 /// Interface for scanner callbacks to clients, passed to
 /// `IBluetoothGatt::register_scanner_callback`.
 pub trait IScannerCallback: RPCProxy {
@@ -1147,6 +1159,12 @@ pub trait IScannerCallback: RPCProxy {
     fn on_suspend_mode_change(&mut self, suspend_mode: SuspendMode);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IScannerCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IScannerCallback>")
+    }
+}
+
 #[derive(Debug, FromPrimitive, ToPrimitive)]
 #[repr(u8)]
 /// GATT write type.
@@ -1164,7 +1182,7 @@ impl From<GattDbElementType> for i32 {
     }
 }
 
-#[derive(Debug, Default, FromPrimitive, ToPrimitive, Copy, Clone)]
+#[derive(Debug, Default, FromPrimitive, ToPrimitive, Copy, Clone, LogUseDebug)]
 #[repr(u8)]
 /// GATT write type.
 pub enum GattWriteType {
@@ -1175,7 +1193,7 @@ pub enum GattWriteType {
     WritePrepare = 3,
 }
 
-#[derive(Debug, Default, FromPrimitive, ToPrimitive, Clone, PartialEq)]
+#[derive(Debug, Default, FromPrimitive, ToPrimitive, Clone, PartialEq, LogUseDebug)]
 #[repr(u32)]
 /// Scan type configuration.
 pub enum ScanType {
@@ -1188,7 +1206,7 @@ pub enum ScanType {
 ///
 /// This configuration is general and supported on all Bluetooth hardware, irrelevant of the
 /// hardware filter offload (APCF or MSFT).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub struct ScanSettings {
     pub interval: i32,
     pub window: i32,
@@ -1220,7 +1238,7 @@ impl ScanSettings {
 }
 
 /// Represents scan result
-#[derive(Debug)]
+#[derive(Debug, LogRecursive)]
 pub struct ScanResult {
     pub name: String,
     pub address: RawAddress,
@@ -1240,7 +1258,7 @@ pub struct ScanResult {
     pub adv_data: Vec<u8>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogUseDebug)]
 pub struct ScanFilterPattern {
     /// Specifies the starting byte position of the pattern immediately following AD Type.
     pub start_position: u8,
@@ -1253,7 +1271,7 @@ pub struct ScanFilterPattern {
     pub content: Vec<u8>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub struct ScanFilterAddress {
     pub addr_type: u8,
     pub bd_addr: RawAddress,
@@ -1273,7 +1291,7 @@ pub enum ScanFilterConditionType {
 /// Represents the condition for matching advertisements.
 ///
 /// Only pattern-based matching is implemented.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub enum ScanFilterCondition {
     /// All advertisements are matched.
     All,
@@ -1296,7 +1314,7 @@ pub enum ScanFilterCondition {
 /// This filter is intentionally modelled close to the MSFT hardware offload filter.
 /// Reference:
 /// https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/microsoft-defined-bluetooth-hci-commands-and-events
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, LogRecursive)]
 pub struct ScanFilter {
     /// Advertisements with RSSI above or equal this value is considered "found".
     pub rssi_high_threshold: u8,

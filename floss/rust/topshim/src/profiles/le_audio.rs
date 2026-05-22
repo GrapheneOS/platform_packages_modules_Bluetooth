@@ -222,6 +222,17 @@ pub type BtLeAudioGroupStreamStatus = ffi::BtLeAudioGroupStreamStatus;
 pub type SourceMetadata = ffi::SourceMetadata;
 pub type SinkMetadata = ffi::SinkMetadata;
 
+bt_logger::impl_logger_formatter_use_debug!(
+    BtLeAudioDirection,
+    BtLeAudioGroupStatus,
+    BtLeAudioGroupNodeStatus,
+    BtLeAudioUsage,
+    BtLeAudioContentType,
+    BtLeAudioSource,
+    BtLeAudioUnicastMonitorModeStatus,
+    BtLeAudioGroupStreamStatus,
+);
+
 impl From<BtLeAudioGroupStatus> for i32 {
     fn from(value: BtLeAudioGroupStatus) -> Self {
         match value {

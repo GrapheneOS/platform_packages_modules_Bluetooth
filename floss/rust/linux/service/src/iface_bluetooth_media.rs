@@ -251,10 +251,6 @@ impl DBusArg for PlayerMetadata {
     ) -> Result<dbus::arg::PropMap, Box<dyn std::error::Error>> {
         Ok(std::collections::HashMap::new())
     }
-
-    fn log(metadata: &PlayerMetadata) -> String {
-        format!("{:?}", metadata)
-    }
 }
 
 #[generate_dbus_exporter(export_bluetooth_media_dbus_intf, "org.chromium.bluetooth.BluetoothMedia")]

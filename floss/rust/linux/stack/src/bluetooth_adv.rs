@@ -1,9 +1,9 @@
 //! BLE Advertising types and utilities
 
-use btif_macros::{btif_callback, btif_callbacks_dispatcher};
-
+use bt_logger_attr::LogRecursive;
 use bt_topshim::btif::{RawAddress, Uuid};
 use bt_topshim::profiles::gatt::{AdvertisingStatus, Gatt, GattAdvCallbacks, LeDiscMode, LePhy};
+use btif_macros::{btif_callback, btif_callbacks_dispatcher};
 
 use itertools::Itertools;
 use log::{debug, error, info, warn};
@@ -25,7 +25,7 @@ pub type RegId = i32;
 pub type ManfId = u16;
 
 /// Advertising parameters for each BLE advertising set.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 pub struct AdvertisingSetParameters {
     /// Discoverable modes.
     pub discoverable: LeDiscMode,
@@ -56,7 +56,7 @@ pub struct AdvertisingSetParameters {
 }
 
 /// Represents the data to be advertised and the scan response data for active scans.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, LogRecursive)]
 pub struct AdvertiseData {
     /// A list of service UUIDs within the advertisement that are used to identify
     /// the Bluetooth GATT services.
@@ -76,7 +76,7 @@ pub struct AdvertiseData {
 }
 
 /// Parameters of the periodic advertising packet for BLE advertising set.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, LogRecursive)]
 pub struct PeriodicAdvertisingParameters {
     /// Whether TX Power level will be included.
     pub include_tx_power: bool,
@@ -160,6 +160,12 @@ pub trait IAdvertisingSetCallback: RPCProxy {
 
     /// When advertising module changes its suspend mode due to system suspend/resume.
     fn on_suspend_mode_change(&mut self, suspend_mode: SuspendMode);
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IAdvertisingSetCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IAdvertisingSetCallback>")
+    }
 }
 
 // Advertising interval range.

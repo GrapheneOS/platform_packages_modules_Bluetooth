@@ -17,6 +17,7 @@ use bt_topshim::profiles::hid_host::{
 use bt_topshim::profiles::sdp::{BtSdpRecord, Sdp, SdpCallbacks, SdpCallbacksDispatcher};
 use bt_topshim::{controller, metrics, sysprop, topstack};
 
+use bt_logger_attr::LogRecursive;
 use bt_utils::array_utils;
 use bt_utils::cod::{is_cod_hid_combo, is_cod_hid_keyboard};
 use bt_utils::uhid::UHid;
@@ -328,7 +329,7 @@ pub enum AdapterActions {
 }
 
 /// Serializable device used in various apis.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, LogRecursive)]
 pub struct BluetoothDevice {
     pub address: RawAddress,
     pub name: String,
@@ -574,6 +575,12 @@ pub trait IBluetoothCallback: RPCProxy {
     fn on_sdp_record_created(&mut self, record: BtSdpRecord, handle: i32);
 }
 
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothCallback>")
+    }
+}
+
 pub trait IBluetoothConnectionCallback: RPCProxy {
     /// Notification sent when a remote device completes HCI connection.
     fn on_device_connected(&mut self, remote_device: BluetoothDevice);
@@ -583,6 +590,12 @@ pub trait IBluetoothConnectionCallback: RPCProxy {
 
     /// Notification sent when a remote device fails to complete HCI connection.
     fn on_device_connection_failed(&mut self, remote_device: BluetoothDevice, status: BtStatus);
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn IBluetoothConnectionCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn IBluetoothConnectionCallback>")
+    }
 }
 
 /// Implementation of the adapter API.

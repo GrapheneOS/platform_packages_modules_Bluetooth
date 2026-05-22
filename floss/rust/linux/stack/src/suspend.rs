@@ -7,8 +7,10 @@ use crate::bluetooth_media::BluetoothMedia;
 use crate::callbacks::Callbacks;
 use crate::uuid::Profile;
 use crate::{BluetoothGatt, Message, RPCProxy};
+use bt_logger_attr::LogUseDebug;
 use bt_topshim::btif::{BluetoothInterface, BtStatus, RawAddress};
 use bt_topshim::metrics;
+use bt_utils::socket::{BtSocket, HCI_DEV_NONE, HciChannels, MgmtCommand};
 use log::warn;
 use num_derive::{FromPrimitive, ToPrimitive};
 use std::collections::HashSet;
@@ -18,8 +20,6 @@ use tokio::sync::mpsc::Sender;
 use tokio::task::JoinHandle;
 use tokio::time;
 use tokio::time::Duration;
-
-use bt_utils::socket::{BtSocket, HCI_DEV_NONE, HciChannels, MgmtCommand};
 
 /// Defines the Suspend/Resume API.
 ///
@@ -60,6 +60,12 @@ pub trait ISuspendCallback: RPCProxy {
 
     /// Triggered when the stack has resumed the previous suspend.
     fn on_resumed(&mut self, suspend_id: i32);
+}
+
+impl bt_logger::LoggerFormatter for Box<dyn ISuspendCallback + Send> {
+    fn log(_data: &Self) -> String {
+        String::from("Box<dyn ISuspendCallback>")
+    }
 }
 
 /// When we resume, we will want to reconnect audio devices that were previously connected.
@@ -108,7 +114,7 @@ pub enum SuspendActions {
     DeviceDisconnected(RawAddress),
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive)]
+#[derive(Debug, FromPrimitive, ToPrimitive, LogUseDebug)]
 #[repr(u32)]
 pub enum SuspendType {
     NoWakesAllowed,

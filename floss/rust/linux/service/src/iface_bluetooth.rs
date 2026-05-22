@@ -1,7 +1,6 @@
 use bt_topshim::btif::{
     BtAddrType, BtBondState, BtConnectionState, BtDeviceType, BtDiscMode, BtPropertyType, BtStatus,
-    BtTransport, BtVendorProductInfo, DisplayAddress, DisplayUuid, PairingVariant, RawAddress,
-    Uuid,
+    BtTransport, BtVendorProductInfo, PairingVariant, RawAddress, Uuid,
 };
 use bt_topshim::profiles::ProfileConnectionState;
 use bt_topshim::profiles::hfp::EscoCodingFormat;
@@ -56,10 +55,6 @@ impl DBusArg for Uuid {
 
     fn to_dbus(data: Uuid) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         Ok(data.try_into()?)
-    }
-
-    fn log(data: &Uuid) -> String {
-        format!("{}", DisplayUuid(data))
     }
 }
 
@@ -437,10 +432,6 @@ impl DBusArg for BtSdpRecord {
         }
         Ok(map)
     }
-
-    fn log(record: &BtSdpRecord) -> String {
-        format!("{:?}", record)
-    }
 }
 
 impl DBusArg for RawAddress {
@@ -463,10 +454,6 @@ impl DBusArg for RawAddress {
 
     fn to_dbus(addr: RawAddress) -> Result<String, Box<dyn std::error::Error>> {
         Ok(addr.to_string())
-    }
-
-    fn log(addr: &RawAddress) -> String {
-        format!("{}", DisplayAddress(addr))
     }
 }
 

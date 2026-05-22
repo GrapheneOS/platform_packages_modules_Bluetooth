@@ -2,6 +2,7 @@ use crate::btif::{BluetoothInterface, BtStatus, RawAddress, ToggleableProfile};
 use crate::topstack::get_dispatchers;
 
 use bitflags::bitflags;
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::FromPrimitive;
 use std::convert::{TryFrom, TryInto};
@@ -20,7 +21,7 @@ pub enum HfpCodecId {
     LC3 = 0x03,
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone)]
+#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, Clone, LogUseDebug)]
 #[repr(u8)]
 pub enum EscoCodingFormat {
     ULAW = 0x00,
@@ -80,7 +81,7 @@ impl From<u32> for BthfAudioState {
 // This is used for codec-negotiation related methods that do not
 // concern with the coding format. Do not confuse this with |HfpCodecFormat|.
 bitflags! {
-    #[derive(Clone, Debug, Default)]
+    #[derive(Clone, Debug, Default, LogUseDebug)]
     pub struct HfpCodecBitId: i32 {
         const NONE = 0b000;
         const CVSD = 0b001;
@@ -111,7 +112,7 @@ impl TryFrom<i32> for HfpCodecBitId {
 }
 
 bitflags! {
-    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    #[derive(Clone, Copy, Debug, Default, PartialEq, LogUseDebug)]
     pub struct HfpCodecFormat: i32 {
         const NONE =             0b0000;
         const CVSD =             0b0001;

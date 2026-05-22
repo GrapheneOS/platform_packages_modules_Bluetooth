@@ -2,6 +2,7 @@ use crate::btif::{BtStatus, RawAddress, ToggleableProfile};
 use crate::topstack::get_dispatchers;
 
 use bitflags::bitflags;
+use bt_logger_attr::LogUseDebug;
 use num_derive::{FromPrimitive, ToPrimitive};
 use num_traits::cast::FromPrimitive;
 use std::convert::{TryFrom, TryInto};
@@ -40,7 +41,7 @@ impl From<u32> for BtavAudioState {
     }
 }
 
-#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd)]
+#[derive(Debug, FromPrimitive, ToPrimitive, PartialEq, PartialOrd, LogUseDebug)]
 #[repr(i32)]
 pub enum A2dpCodecIndex {
     SrcSbc = 0,
@@ -96,7 +97,7 @@ pub struct A2dpError {
 }
 
 bitflags! {
-    #[derive(Clone, Copy, Debug, PartialEq)]
+    #[derive(Clone, Copy, Debug, PartialEq, LogUseDebug)]
     pub struct A2dpCodecSampleRate: i32 {
         const RATE_NONE = 0x0;
         const RATE_44100 = 0x01;
@@ -125,7 +126,7 @@ impl TryFrom<i32> for A2dpCodecSampleRate {
 }
 
 bitflags! {
-    #[derive(Clone, Copy, Debug, PartialEq)]
+    #[derive(Clone, Copy, Debug, PartialEq, LogUseDebug)]
     pub struct A2dpCodecBitsPerSample: i32 {
         const SAMPLE_NONE = 0x0;
         const SAMPLE_16 = 0x01;
@@ -149,7 +150,7 @@ impl TryFrom<i32> for A2dpCodecBitsPerSample {
 }
 
 bitflags! {
-    #[derive(Clone, Copy, Debug, PartialEq)]
+    #[derive(Clone, Copy, Debug, PartialEq, LogUseDebug)]
     pub struct A2dpCodecChannelMode: i32 {
         const MODE_NONE = 0x0;
         const MODE_MONO = 0x01;
@@ -245,6 +246,8 @@ pub mod ffi {
 }
 
 pub type A2dpCodecConfig = ffi::A2dpCodecConfig;
+bt_logger::impl_logger_formatter_use_debug!(A2dpCodecConfig);
+
 pub type PresentationPosition = ffi::RustPresentationPosition;
 pub type FfiA2dpError<'a> = ffi::A2dpError<'a>;
 
